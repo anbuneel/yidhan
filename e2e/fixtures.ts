@@ -335,6 +335,10 @@ async function swipeCardRight(page: Page, card: Locator): Promise<void> {
         touchPoints: [{ x: startX + step * 18, y }],
       });
     }
+    // Hold still before lifting. Released at speed, Chrome treats the swipe as a
+    // fling, and a tap that stops a fling gets no click: the next press in the
+    // test would silently do nothing.
+    await page.waitForTimeout(150);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   } finally {
     await cdp.detach();
