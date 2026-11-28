@@ -207,7 +207,22 @@ function PullToRefreshGestureLayer({
     {
       target: containerRef,
       axis: 'y',
-      filterTaps: true,
+      // No `filterTaps` here. That filter stops every click whose gesture it did not
+      // see as a tap, and this gesture listens to touch events only: it never sees a
+      // mouse, trackpad or pen press, so it stopped every such click inside the
+      // library. On a touchscreen laptop no card could be opened, pinned or deleted
+      // once the gesture chunk loaded.
+      //
+      // What stops a click after a pull now: browsers send no click after a touch
+      // pan. That is the only protection for controls outside a card (the arrange
+      // bar, chapter toggles, a locked card's Retry). Inside a card there is a second
+      // one, but only sometimes: the card's own drag (SwipeableNoteCard) filters the
+      // click if more than 3px of pointermove reaches it before the browser cancels
+      // the pointer for the pan. If the browser cancels sooner, the card does not
+      // filter it either.
+      // 3px is the start distance `filterTaps` used to set, so the pull starts where
+      // it did.
+      threshold: 3,
       pointer: { touch: true },
     }
   );
