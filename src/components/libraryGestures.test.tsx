@@ -16,6 +16,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act, waitFor } from '@testing-library/react';
 import { PullToRefresh } from './PullToRefresh';
 import { SwipeableNoteCard } from './SwipeableNoteCard';
+import { LibraryArrangeBar } from './LibraryArrangeBar';
 import { createMockNote } from '../test/factories';
 import { REDUCED_MOTION_QUERY } from '../utils/springMotion';
 import {
@@ -239,8 +240,10 @@ describe('library gestures: where nothing should fire', () => {
     const del = deleteButton();
 
     touchPull(del, 10, [40, 100, 200, 300, 400]);
-    // Browsers send no click after a pull. If one arrives anyway, the card's drag
-    // saw the press move and filters it.
+    // Browsers send no click after a pull. This proves only the card's fallback:
+    // the card's drag saw 8px of pointermove before the cancel and filters the
+    // click. It does not prove a browser sends no click, and if the cancel comes
+    // before 3px of movement (touchPull's `fromY + 2`) the card does not filter it.
     click(del);
 
     await waitFor(() => expect(handlers.onRefresh).toHaveBeenCalledTimes(1));
@@ -322,5 +325,25 @@ describe('library gestures: a press on a card button reaches it', () => {
     // Enter and Space send a click with detail 0.
     openButton().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
     expect(handlers.onClick).toHaveBeenCalledWith(note.id);
+  });
+});
+
+describe('library gestures: controls outside a card', () => {
+  it('a mouse click on the arrange bar reaches it after the gesture chunk loads', async () => {
+    const onSortChange = vi.fn();
+    const { container } = render(
+      <PullToRefresh onRefresh={vi.fn().mockResolvedValue(undefined)}>
+        <LibraryArrangeBar
+          arrangement={{ basis: 'updated', sort: 'updated' }}
+          onBasisChange={vi.fn()}
+          onSortChange={onSortChange}
+        />
+      </PullToRefresh>
+    );
+    await waitFor(() => expect(container.querySelector('.z-50.pointer-events-none')).not.toBeNull());
+    await act(async () => {});
+
+    mouseClick(screen.getByRole('button', { name: 'Order notes by title' }));
+    expect(onSortChange).toHaveBeenCalledWith('title');
   });
 });
