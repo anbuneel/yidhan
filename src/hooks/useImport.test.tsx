@@ -67,7 +67,9 @@ describe('useImport when the import code cannot load', () => {
   });
 
   /** The backup code loads, and opening the file throws `error`. */
-  async function openBackupThatThrows(error: Error) {
+  async function openBackupThatThrows(
+    error: Error | ((classes: { BackupFormatError: new (m: string) => Error }) => Error)
+  ) {
     const { result } = hook();
     await act(async () => {
       await result.current.handleImportFile(new File(['{}'], 'notes.yidhan'));
@@ -76,7 +78,8 @@ describe('useImport when the import code cannot load', () => {
     class BackupPassphraseError extends Error {}
     loadOnDemand
       .mockImplementationOnce(() => Promise.resolve({
-        openEncryptedBackup: () => Promise.reject(error),
+        openEncryptedBackup: () =>
+          Promise.reject(typeof error === 'function' ? error({ BackupFormatError }) : error),
         BackupFormatError,
         BackupPassphraseError,
       }) as never)
@@ -92,6 +95,12 @@ describe('useImport when the import code cannot load', () => {
     const { KdfResultError } = await import('../lib/argon2');
     const result = await openBackupThatThrows(new KdfResultError());
     expect(result.current.backupRestore.error).toBe(new KdfResultError().message);
+  });
+
+  it('shows the damaged-file message when the backup is refused as damaged', async () => {
+    const message = 'This backup file looks incomplete or damaged. (memorySize is out of range)';
+    const result = await openBackupThatThrows(({ BackupFormatError }) => new BackupFormatError(message));
+    expect(result.current.backupRestore.error).toBe(message);
   });
 
   it('shows nothing when a lock cancelled the derivation', async () => {
