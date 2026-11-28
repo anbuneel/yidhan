@@ -4,10 +4,11 @@
     "Checked by scripts/check-bundle-budget.mjs after every build, and by e2e-sw/first-visit.spec.ts in a browser.",
     "Sizes in KB (1024 bytes): JS, CSS, HTML and text at gzip level 9; images and fonts as stored.",
     "limitKB is what the build may not exceed. Where it is above targetKB, it is the value measured in CI after the last landed step, rounded up to the next whole KB, plus 1 KB of headroom (DECISIONS.md, 2026-11-08): a feature that has to live in the entry path may grow it by a few hundred bytes without a budget decision. Lower it to the new measurement plus 1 KB as each step lands; never raise it otherwise without a DECISIONS.md entry.",
-    "Once a budget meets its target, limitKB is the lower of the target and the measurement plus 1 KB: the target is the promise, so CI never lets a build pass above it. landingJsBeforeLoad is at its 90 KB target with 0.1 KB to spare. appShellJs is under its 285 KB target at 279.8 KB after shell-size PR 3; the limit stays 280, set from PR 2's 278.8 KB.",
+    "Once a budget meets its target, limitKB is the lower of the target and the measurement plus 1 KB: the target is the promise, so CI never lets a build pass above it. landingJsBeforeLoad is at its 90 KB target with 0.1 KB to spare. appShellJs is under its 285 KB target at 276.0 KB after shell-size PR 5; the limit is 277.",
     "Shell-size PR 1 (docs/plans/2026-11-27-shell-size-and-snappiness-proposal.md) lowered appShellJs, largestChunk and precache to their measurements plus 1 KB. After PR 2 the owner lowered the appShellJs target 330 -> 285 KB (DECISIONS.md, 2026-11-27); the largestChunk and precache targets are unchanged.",
     "Shell-size PR 2 (library feel) moved the gesture libraries out of the shell: appShellJs 298.6 -> 278.8 KB, limit lowered to 280. The same split raised precache 962.5 -> 966.1 KB, limit raised to 968 (DECISIONS.md, 2026-11-28): the gesture libraries compress about 2.3 KB worse in a chunk of their own, and the PR adds about 1 KB of code.",
-    "Shell-size PR 3 (Argon2id in a worker, C1) raised precache 966.1 -> 978.2 KB, limit raised to 980 (DECISIONS.md, 2026-11-28, owner to confirm): the worker file holds its own copy of hash-wasm (11.4 KB gzip) beside the main-thread fallback chunk.",
+    "Shell-size PR 3 (Argon2id in a worker, C1) raised precache 966.1 -> 978.2 KB, limit raised to 980 (DECISIONS.md, 2026-11-28, owner confirmed): the worker file holds its own copy of hash-wasm (11.4 KB gzip) beside the main-thread fallback chunk.",
+    "Shell-size PR 5 (search index, A4 and C20) moved MiniSearch into a lazy vendor-minisearch chunk: appShellJs 279.8 -> 276.0 KB, limit lowered to 277 (target stays 285). The split raised precache 978.2 -> 980.7 KB, limit raised to 982 (pre-approved in DECISIONS.md, 2026-11-28).",
     "landingPageTotal: the browser spec counts every request until network idle; the build check can only count what index.html names, so it measures less.",
     "landingPageTotal and precache were raised on 2026-11-09 for the Newsreader display cut the owner chose for big titles (DECISIONS.md). Both targets moved with the limits, so the rule above still holds.",
     "precache.forbidden also keeps every HTML file but index.html out: the JavaScript-off documents for the public pages (item 60) serve only visitors who cannot run the worker."
@@ -25,10 +26,10 @@
     "reachesTargetWith": "step 5 (reached: 290.9 KB in the browser); raised for the display cut on 2026-11-09 (measured: 307.8 KB)"
   },
   "appShellJs": {
-    "limitKB": 280,
+    "limitKB": 277,
     "targetKB": 285,
     "measures": "JS to render the unlocked library, Editor excluded (gzip): the entry path, the app shell (lazy since step 5) and what it imports, and Sentry, which loads after load since step 2. Session Replay was removed (shell-size plan D2)",
-    "reachesTargetWith": "shell-size PR 2 (reached: 278.8 KB, A1c). The 285 KB target was set after it; the earlier 330 KB target was reached with step 7 (325.4 KB)"
+    "reachesTargetWith": "shell-size PR 2 (reached: 278.8 KB, A1c); shell-size PR 5 measured 276.0 KB (A4, C20). The 285 KB target was set after PR 2; the earlier 330 KB target was reached with step 7 (325.4 KB)"
   },
   "largestChunk": {
     "limitKB": 118,
@@ -37,7 +38,7 @@
     "reachesTargetWith": "step 5 (reached: 136.4 KB); shell-size PR 1 measured 116.1 KB"
   },
   "precache": {
-    "limitKB": 980,
+    "limitKB": 982,
     "targetKB": 1108,
     "measures": "Precache transfer: every URL in dist/sw.js, counted once",
     "maxPngKB": 100,

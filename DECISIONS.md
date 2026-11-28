@@ -19,6 +19,24 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-11-28 — Lazy search index with plain-scan fallback and single-copy staleness check (A4, C20)
+
+**Status:** Active
+
+**Why:** `useNoteSearch` statically imported `minisearch` (~6 KB gzip, ~18 KB raw) into the app shell and ran `htmlToPlainText` over every note during the first library render before first paint. Each `SearchDocument` also pinned an older copy of every note's raw HTML (`source`) across sync refreshes solely to detect staleness.
+
+**Decision:** Move `minisearch` into a lazy `vendor-minisearch` chunk loaded via `src/utils/miniSearchRuntime.ts` after the library paints on idle, or immediately on search focus, the search shortcut, or a free-text query. Practice Space (`/demo`) opts out of idle preload so visitors who do not search never fetch the chunk. On lock, sign-out, or user switch, the hook drops its in-memory state synchronously and bumps a generation counter so an in-flight chunk load cannot repopulate the index. If the chunk fails to load, the loader clears its in-flight promise, warns once, never reloads the page (a held save lives only in memory), and retries on the next search focus. Retry recovers from transient network failures and routine deploys whose `vendor-minisearch` hash stays unchanged; if a mid-session service worker update changes `vendor-minisearch`'s hash and drops the old chunk, retries request the same compiled URL baked into the running bundle and search stays on the plain-text fallback until the reader reloads.
+
+This split lowers `appShellJs` from 279.8 to 276.0 KB (`limitKB` 280 → 277, `targetKB` stays 285) and raises `precache` from 978.2 to 980.7 KB (`limitKB` 980 → 982, pre-approved by the owner on 2026-11-28 in the entry below).
+
+Before MiniSearch is ready — or if its chunk fails to load — free-text queries fall back to a synchronous plain-text scan (exact one-character tokens, prefix matching at two or more characters, exact quoted phrases, metadata filters, and title-first ordering with ties broken by library order). Because the fallback has no fuzzy matching, if it finds zero matches while MiniSearch is still loading, the hook holds the previous non-empty results (or filter-matching notes) so "No thoughts found" only appears after the real index answers or if the chunk fails to load. Plain-text documents extracted during the fallback scan are reused when MiniSearch attaches so `htmlToPlainText` runs once per note, and the active query upgrades automatically to MiniSearch's ranked and fuzzy results. Once the index exists, it stays on the main thread and reconciles synchronously on create, edit, delete, title-only rename, and lock.
+
+For staleness (C20), drop `SearchDocument.source` from the document handed to MiniSearch and keep a `contentRef` pointing to the note's latest live `note.content` string beside a `WeakMap<Note, IndexedEntry>` fast path. On an unchanged `Note` object, the `WeakMap` skips in O(1) while still catching rollbacks that restore an earlier `Note` object. After a sync refresh replaces the list with new decrypted `Note` objects, `contentRef === note.content` uses native string comparison and rebinds `contentRef = note.content` on match so the older decrypted string is released for GC and only one copy of the HTML stays in memory. Title-only edits reindex the title synchronously without reparsing unchanged HTML.
+
+**Rejected:** Holding all search results until MiniSearch loads (leaves search broken if a chunk import fails offline or after a service worker swap). Using `lazyWithRetry` (can reload the page and wipe held saves). Moving search to a Web Worker (already rejected on 2026-09-08; main-thread query latency is well under budget). Keying staleness on a JS content hash like `cyrb53` (measured 60–80 ms at 5,000 notes on every sync refresh versus ~3.5 ms for native `===`). Keying staleness on `contentHash` or `updatedAt` alone (`contentHash` is absent on Practice Space notes and stale during optimistic edits before encryption completes; `updatedAt` can collide within a millisecond and changes on tag edits in Practice Space).
+
+---
+
 ## 2026-11-28 — Precache limit raised 968 → 980 KB for the Argon2id worker
 
 **Status:** Active

@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+import { deriveArgon2id } from '../lib/argon2';
 import {
   BACKUP_FORMAT,
   BACKUP_FORMAT_VERSION,
@@ -12,6 +13,13 @@ import {
 } from './encryptedBackup';
 import { exportFullAccountData, parseImportedJSON } from './exportImport';
 import type { Note, Tag } from '../types';
+
+// The real KDF runs by default. The spy lets the bounds tests prove that a rejected
+// file never reaches it.
+vi.mock('../lib/argon2', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/argon2')>();
+  return { ...actual, deriveArgon2id: vi.fn(actual.deriveArgon2id) };
+});
 
 const PASSPHRASE = 'a-long-enough-backup-passphrase';
 
@@ -229,6 +237,162 @@ describe('a backup that will not open', () => {
       openEncryptedBackup(JSON.stringify(original), PASSPHRASE)
     ).rejects.toBeInstanceOf(BackupPassphraseError);
   }, KDF_TIMEOUT);
+});
+
+describe('KDF parameters read from the file are bounded', () => {
+  // A crafted file can ask for a derivation big enough to kill the worker or hang
+  // the tab. These run first: where the gate must hold, then where it must not fire.
+  let written: EncryptedBackupEnvelope;
+
+  beforeAll(async () => {
+    written = JSON.parse(await createEncryptedBackup('{}', PASSPHRASE)) as EncryptedBackupEnvelope;
+  }, KDF_TIMEOUT);
+
+  beforeEach(() => {
+    vi.mocked(deriveArgon2id).mockClear();
+  });
+
+  function withKdf(field: string, value: unknown): string {
+    const envelope = structuredClone(written);
+    (envelope.kdf as unknown as Record<string, unknown>)[field] = value;
+    return JSON.stringify(envelope);
+  }
+
+  const outside: Array<[string, unknown]> = [
+    ['memorySize', 8191],
+    ['memorySize', 131073],
+    ['memorySize', 4 * 1024 * 1024],
+    ['iterations', 5],
+    ['iterations', 1_000_000],
+    ['parallelism', 5],
+  ];
+  const malformed: unknown[] = [0, -1, 2.5, 'three', '65536', null, true, [3], {}];
+
+  for (const [field, value] of outside) {
+    it(`rejects ${field} = ${String(value)} without deriving a key`, async () => {
+      const error = await openEncryptedBackup(withKdf(field, value), PASSPHRASE).catch(
+        (e: unknown) => e
+      );
+      expect(error).toBeInstanceOf(BackupFormatError);
+      expect((error as Error).message).toMatch(/incomplete or damaged.*out of range/i);
+      expect(deriveArgon2id).not.toHaveBeenCalled();
+    });
+  }
+
+  for (const field of ['memorySize', 'iterations', 'parallelism']) {
+    for (const value of malformed) {
+      it(`rejects ${field} = ${JSON.stringify(value)} without deriving a key`, async () => {
+        const error = await openEncryptedBackup(withKdf(field, value), PASSPHRASE).catch(
+          (e: unknown) => e
+        );
+        expect(error).toBeInstanceOf(BackupFormatError);
+        expect((error as Error).message).toMatch(/incomplete or damaged/i);
+        expect(deriveArgon2id).not.toHaveBeenCalled();
+      });
+    }
+
+    // Raw JSON text. 1e309 and -1e309 are valid JSON that overflow to Infinity and
+    // -Infinity, so they reach the isFinite check. -0 and 1e20 are finite but not
+    // allowed integers.
+    const raw: Array<[string, RegExp]> = [
+      ['1e309', /is not a number/i],
+      ['-1e309', /is not a number/i],
+      ['-0', /out of range/i],
+      ['1e20', /out of range/i],
+    ];
+    for (const [text, message] of raw) {
+      it(`rejects ${field} = ${text} without deriving a key`, async () => {
+        const file = withKdf(field, '__X__').replace('"__X__"', text);
+        const error = await openEncryptedBackup(file, PASSPHRASE).catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(BackupFormatError);
+        expect((error as Error).message).toMatch(message);
+        expect(deriveArgon2id).not.toHaveBeenCalled();
+      });
+    }
+
+    // NaN is not JSON at all, so a file that writes it fails at parse.
+    it(`rejects ${field} = NaN without deriving a key`, async () => {
+      const file = withKdf(field, '__X__').replace('"__X__"', 'NaN');
+      await expect(openEncryptedBackup(file, PASSPHRASE)).rejects.toBeInstanceOf(
+        BackupFormatError
+      );
+      expect(deriveArgon2id).not.toHaveBeenCalled();
+    });
+
+    it(`rejects a missing ${field} without deriving a key`, async () => {
+      const envelope = structuredClone(written);
+      delete (envelope.kdf as unknown as Record<string, unknown>)[field];
+      await expect(openEncryptedBackup(JSON.stringify(envelope), PASSPHRASE)).rejects.toBeInstanceOf(
+        BackupFormatError
+      );
+      expect(deriveArgon2id).not.toHaveBeenCalled();
+    });
+  }
+
+  // Raw JSON text, so -1e309 reaches the parser as written and becomes -Infinity.
+  for (const raw of ['0', '-1', '0.5', '-1e309']) {
+    it(`rejects formatVersion = ${raw} without deriving a key`, async () => {
+      const text = JSON.stringify({ ...written, formatVersion: '__V__' }).replace(
+        '"__V__"',
+        raw
+      );
+      await expect(openEncryptedBackup(text, PASSPHRASE)).rejects.toBeInstanceOf(
+        BackupFormatError
+      );
+      await expect(openEncryptedBackup(text, PASSPHRASE)).rejects.toThrow(
+        /incomplete or damaged/i
+      );
+      expect(deriveArgon2id).not.toHaveBeenCalled();
+    });
+  }
+
+  it('rejects a salt one byte too long without deriving a key', async () => {
+    const envelope = structuredClone(written);
+    const salt = new Uint8Array(17);
+    envelope.kdf.salt = btoa(String.fromCharCode(...salt));
+    await expect(openEncryptedBackup(JSON.stringify(envelope), PASSPHRASE)).rejects.toThrow(
+      /salt is the wrong length/i
+    );
+    expect(deriveArgon2id).not.toHaveBeenCalled();
+  });
+
+  it('opens a backup written by the current code', async () => {
+    const file = await createEncryptedBackup(makePayload(), PASSPHRASE);
+    const restored = parseImportedJSON(await openEncryptedBackup(file, PASSPHRASE));
+    expect(restored.notes).toHaveLength(2);
+  }, KDF_TIMEOUT);
+
+  it('opens a backup whose iterations is written as 3.0', async () => {
+    // 3.0 in JSON is the integer 3, the value this backup was sealed with.
+    const file = await createEncryptedBackup(makePayload(), PASSPHRASE);
+    const text = file.replace(/"iterations":\s*3(?=\D)/, '"iterations": 3.0');
+    expect(text).toContain('"iterations": 3.0');
+    const restored = parseImportedJSON(await openEncryptedBackup(text, PASSPHRASE));
+    expect(restored.notes).toHaveLength(2);
+  }, KDF_TIMEOUT);
+
+  // Values at each bound pass the gate and reach the KDF with the file's own values.
+  // The derivation is stubbed: a real one at 128 MB is too slow for a unit test, and
+  // the stub key cannot open the file, so success here is a passphrase error.
+  const inside: Array<[string, number]> = [
+    ['memorySize', 8192],
+    ['memorySize', 131072],
+    ['iterations', 1],
+    ['iterations', 4],
+    ['parallelism', 1],
+    ['parallelism', 4],
+  ];
+
+  for (const [field, value] of inside) {
+    it(`lets ${field} = ${value} through to the KDF`, async () => {
+      vi.mocked(deriveArgon2id).mockResolvedValueOnce(new Uint8Array(32));
+      await expect(openEncryptedBackup(withKdf(field, value), PASSPHRASE)).rejects.toBeInstanceOf(
+        BackupPassphraseError
+      );
+      expect(deriveArgon2id).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(deriveArgon2id).mock.calls[0][0]).toMatchObject({ [field]: value });
+    });
+  }
 });
 
 describe('buildBackupFilename', () => {
