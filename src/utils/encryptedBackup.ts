@@ -28,6 +28,35 @@ const BACKUP_ARGON2_PARAMS = {
   hashLength: 32, // one AES-256 key; no HMAC half is needed here
 } as const;
 
+/**
+ * Bounds on the KDF parameters a backup file names. The file is untrusted: without
+ * these, a crafted file could ask for gigabytes or millions of passes, which kills
+ * the worker or, on the main-thread fallback, hangs or crashes the tab.
+ *
+ * Every backup the app has written used `BACKUP_ARGON2_PARAMS` above (p=1, t=3,
+ * m=64 MB); git history shows no other values. Each range holds that value with room
+ * for a future cost change, and no more. Raise a bound in the same change that writes
+ * a value outside it, or files that change writes will not open.
+ */
+const KDF_PARAM_BOUNDS = {
+  // KiB. Floor 8 MB: well under the 64 MB ever written, and above Argon2's own
+  // minimum of 8 KiB per lane. Ceiling 128 MB: 2x the written value.
+  memorySize: { min: 8 * 1024, max: 128 * 1024 },
+  // Floor 1: the Argon2 minimum. Ceiling 4: one pass above the 3 ever written.
+  //
+  // Together the two ceilings cap the worst case. Measured with hash-wasm in Node
+  // (median of 5): 64 MB x 3 = 401 ms, 128 MB x 4 = 1,203 ms, about 3x a normal
+  // open. Review measured 256 MB x 8 at about 23 s. The ceiling matters because a
+  // worker that fails the allocation retries the same derivation on the main thread
+  // (src/lib/argon2.ts), which freezes the tab for as long as it runs.
+  iterations: { min: 1, max: 4 },
+  // Floor 1: the Argon2 minimum, and the value ever written. Ceiling 4: hash-wasm runs
+  // lanes on one thread, so more lanes buy nothing here; 4 leaves room for a change.
+  // At 128 MB x 4, p=4 measured the same as p=1.
+  parallelism: { min: 1, max: 4 },
+} as const;
+
+/** The salt is always 16 bytes; a file with any other length is rejected outright. */
 const SALT_LENGTH_BYTES = 16;
 const IV_LENGTH_BYTES = 12;
 /** AES-GCM appends a 16-byte tag; anything shorter cannot be a sealed payload. */
@@ -165,6 +194,18 @@ function decodeOrThrow(value: unknown, field: string): Uint8Array {
  * not open it" are different problems and a reader can only act on one of them.
  */
 export function parseBackupEnvelope(fileText: string): EncryptedBackupEnvelope {
+  return readBackupEnvelope(fileText).envelope;
+}
+
+/** The checked envelope and the bytes decoded while checking it, so none is decoded twice. */
+interface ReadEnvelope {
+  envelope: EncryptedBackupEnvelope;
+  salt: Uint8Array;
+  iv: Uint8Array;
+  ciphertext: Uint8Array;
+}
+
+function readBackupEnvelope(fileText: string): ReadEnvelope {
   if (fileText.length > MAX_BACKUP_FILE_SIZE) {
     throw new BackupFormatError('This backup file is too large to open.');
   }
@@ -188,7 +229,13 @@ export function parseBackupEnvelope(fileText: string): EncryptedBackupEnvelope {
     throw new BackupFormatError('This does not look like a Yidhan backup.');
   }
 
-  if (typeof envelope.formatVersion !== 'number') {
+  // Version 1 is the first. Zero, negatives, fractions and -1e309 (valid JSON that
+  // parses to -Infinity) are damage, not an older format.
+  if (
+    typeof envelope.formatVersion !== 'number' ||
+    !Number.isSafeInteger(envelope.formatVersion) ||
+    envelope.formatVersion < 1
+  ) {
     throw new BackupFormatError(DAMAGED);
   }
 
@@ -221,14 +268,21 @@ export function parseBackupEnvelope(fileText: string): EncryptedBackupEnvelope {
     throw new BackupFormatError(`${DAMAGED} (its contents are missing)`);
   }
 
+  // Fail closed: a value outside its bounds rejects the file. There is no fallback to
+  // the default parameters, which would derive the wrong key and only look like a
+  // wrong passphrase.
   for (const field of ['iterations', 'memorySize', 'parallelism'] as const) {
-    const value = envelope.kdf[field];
-    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+    const value: unknown = envelope.kdf[field];
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
       throw new BackupFormatError(`${DAMAGED} (${field} is not a number)`);
+    }
+    const { min, max } = KDF_PARAM_BOUNDS[field];
+    if (!Number.isSafeInteger(value) || value < min || value > max) {
+      throw new BackupFormatError(`${DAMAGED} (${field} is out of range)`);
     }
   }
 
-  return envelope as EncryptedBackupEnvelope;
+  return { envelope: envelope as EncryptedBackupEnvelope, salt, iv, ciphertext };
 }
 
 /**
@@ -241,11 +295,10 @@ export async function openEncryptedBackup(
   fileText: string,
   passphrase: string
 ): Promise<string> {
-  const envelope = parseBackupEnvelope(fileText);
+  const { envelope, salt, iv, ciphertext } = readBackupEnvelope(fileText);
 
   // Read the parameters from the file rather than from the constants above, so a
   // backup made under different costs still opens after they are changed.
-  const salt = fromBase64(envelope.kdf.salt);
   const keyBytes = await deriveArgon2id({
     password: passphrase,
     salt,
@@ -266,11 +319,11 @@ export async function openEncryptedBackup(
     plaintext = await crypto.subtle.decrypt(
       {
         name: 'AES-GCM',
-        iv: fromBase64(envelope.cipher.iv) as BufferSource,
+        iv: iv as BufferSource,
         additionalData: buildAad(envelope.formatVersion, envelope.kdf.salt) as BufferSource,
       },
       key,
-      fromBase64(envelope.ciphertext) as BufferSource
+      ciphertext as BufferSource
     );
   } catch {
     // GCM does not distinguish a wrong key from tampering, and it does not need to:

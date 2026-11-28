@@ -185,6 +185,7 @@ function SwipeableNoteCardGestureLayer({
 
   return (
     <animated.div
+      data-testid="swipe-action"
       className="absolute inset-y-0 left-0 flex items-center justify-start pl-6 pointer-events-none"
       style={{
         opacity: pinOpacity,
@@ -244,6 +245,7 @@ export const SwipeableNoteCard = memo(function SwipeableNoteCard({
   return (
     <div
       ref={containerRef}
+      data-testid="swipeable-note-card"
       className="relative overflow-hidden touch-pan-y"
       style={{ borderRadius: 'var(--radius-card)' }}
     >
