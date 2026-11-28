@@ -273,31 +273,50 @@ export async function pinNoteFromLibrary(page: Page, title: string): Promise<voi
 }
 
 /**
- * Unpin a note from the library view. A pinned card keeps its Unpin button on
- * every layout, including phone cards, so this presses it.
+ * Unpin a note from the library view.
+ *
+ * A pinned card shows an Unpin button unless it is a compact card outside the
+ * pinned row. One or two pins sit in a row of compact cards that keep the button;
+ * from three pins on, the chapter is a grid and compact (phone) cards drop it
+ * (`ChapterSection`'s `isPinnedRow`, `NoteCard`'s `keepPin`). With no button, a
+ * phone user swipes the card right, which unpins it.
  */
 export async function unpinNoteFromLibrary(page: Page, title: string): Promise<void> {
   const card = noteCard(page, title);
   const unpin = card.getByRole('button', { name: 'Unpin note', exact: true });
+  await expect(card).toBeVisible();
 
-  if (await isTouchScreen(page)) {
-    await unpin.tap();
-  } else {
+  if (!(await isTouchScreen(page))) {
     await card.hover();
     await unpin.click();
+  } else if ((await unpin.count()) > 0) {
+    await unpin.tap();
+  } else {
+    await swipeCardRight(page, card);
   }
 }
 
 /**
- * Swipe a library card right with one finger, far enough to pin it.
+ * The action a touch card's swipe would take: its label reads "Pin" or "Unpin".
+ * Present only once the swipe layer has loaded.
+ */
+export function swipeAction(page: Page, title: string): Locator {
+  return page
+    .getByTestId('swipeable-note-card')
+    .filter({ has: noteCard(page, title) })
+    .getByTestId('swipe-action');
+}
+
+/**
+ * Swipe a library card right with one finger, far enough to pin or unpin it.
  *
  * Playwright has no touch drag, so this sends real touch input through the Chrome
  * DevTools Protocol. Chromium projects only. It waits for the swipe layer first:
  * swipe loads after first paint, and a swipe before then does nothing.
  */
 async function swipeCardRight(page: Page, card: Locator): Promise<void> {
-  const swipeable = page.locator('.touch-pan-y').filter({ has: card });
-  await expect(swipeable.locator('> .absolute.inset-y-0')).toHaveCount(1);
+  const swipeable = page.getByTestId('swipeable-note-card').filter({ has: card });
+  await expect(swipeable.getByTestId('swipe-action')).toHaveCount(1);
 
   const box = await card.boundingBox();
   if (!box) throw new Error('The card to swipe is not on screen.');
