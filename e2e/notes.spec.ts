@@ -10,6 +10,7 @@ import {
   noteCard,
   pinNoteFromLibrary,
   unpinNoteFromLibrary,
+  swipeAction,
   searchInput,
   press,
 } from './fixtures';
@@ -19,12 +20,9 @@ function pinnedSection(page: Page) {
   return page.getByTestId('library-view').getByRole('region', { name: /^Pinned - \d+ notes?$/ });
 }
 
-/** The label on a touch card's swipe action: "Pin" or "Unpin". */
-function swipeActionLabel(page: Page, title: string) {
-  return page
-    .locator('.touch-pan-y')
-    .filter({ has: noteCard(page, title) })
-    .locator('> .absolute.inset-y-0 span');
+/** Library cards are compact below 700px (`ChapteredLibrary`'s compact query). */
+function isCompactLibrary(page: Page) {
+  return page.evaluate(() => window.matchMedia('(max-width: 699px)').matches);
 }
 
 test.describe('Notes', () => {
@@ -309,11 +307,15 @@ test.describe('Notes', () => {
 
       // The card leaves the pinned section and offers Pin again
       await expect(pinnedCard).toHaveCount(0, { timeout: 3000 });
+      await expect(card).toBeVisible();
       await expect(card.getByRole('button', { name: 'Unpin note', exact: true })).toHaveCount(0);
-      if (await card.evaluate((el) => el.classList.contains('note-card-compact'))) {
+      if (await isCompactLibrary(page)) {
         // Compact cards (phones) have no Pin button; swiping right pins them. The
-        // swipe now offers Pin again instead of Unpin.
-        await expect(swipeActionLabel(page, noteTitle)).toHaveText('Pin', { useInnerText: true });
+        // swipe offers Pin again, and pinning by swipe works.
+        await expect(card.getByRole('button', { name: 'Pin note', exact: true })).toHaveCount(0);
+        await expect(swipeAction(page, noteTitle)).toHaveText('Pin', { useInnerText: true });
+        await pinNoteFromLibrary(page, noteTitle);
+        await expect(pinnedCard).toBeVisible();
       } else {
         await expect(card.getByRole('button', { name: 'Pin note', exact: true })).toBeVisible();
       }
