@@ -311,6 +311,23 @@ describe('KDF parameters read from the file are bounded', () => {
     });
   }
 
+  // Raw JSON text, so -1e309 reaches the parser as written and becomes -Infinity.
+  for (const raw of ['0', '-1', '0.5', '-1e309']) {
+    it(`rejects formatVersion = ${raw} without deriving a key`, async () => {
+      const text = JSON.stringify({ ...written, formatVersion: '__V__' }).replace(
+        '"__V__"',
+        raw
+      );
+      await expect(openEncryptedBackup(text, PASSPHRASE)).rejects.toBeInstanceOf(
+        BackupFormatError
+      );
+      await expect(openEncryptedBackup(text, PASSPHRASE)).rejects.toThrow(
+        /incomplete or damaged/i
+      );
+      expect(deriveArgon2id).not.toHaveBeenCalled();
+    });
+  }
+
   it('rejects a salt one byte too long without deriving a key', async () => {
     const envelope = structuredClone(written);
     const salt = new Uint8Array(17);

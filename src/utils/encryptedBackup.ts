@@ -217,7 +217,13 @@ export function parseBackupEnvelope(fileText: string): EncryptedBackupEnvelope {
     throw new BackupFormatError('This does not look like a Yidhan backup.');
   }
 
-  if (typeof envelope.formatVersion !== 'number') {
+  // Version 1 is the first. Zero, negatives, fractions and -1e309 (valid JSON that
+  // parses to -Infinity) are damage, not an older format.
+  if (
+    typeof envelope.formatVersion !== 'number' ||
+    !Number.isSafeInteger(envelope.formatVersion) ||
+    envelope.formatVersion < 1
+  ) {
     throw new BackupFormatError(DAMAGED);
   }
 
