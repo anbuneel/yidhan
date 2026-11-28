@@ -194,6 +194,18 @@ function decodeOrThrow(value: unknown, field: string): Uint8Array {
  * not open it" are different problems and a reader can only act on one of them.
  */
 export function parseBackupEnvelope(fileText: string): EncryptedBackupEnvelope {
+  return readBackupEnvelope(fileText).envelope;
+}
+
+/** The checked envelope and the bytes decoded while checking it, so none is decoded twice. */
+interface ReadEnvelope {
+  envelope: EncryptedBackupEnvelope;
+  salt: Uint8Array;
+  iv: Uint8Array;
+  ciphertext: Uint8Array;
+}
+
+function readBackupEnvelope(fileText: string): ReadEnvelope {
   if (fileText.length > MAX_BACKUP_FILE_SIZE) {
     throw new BackupFormatError('This backup file is too large to open.');
   }
@@ -270,7 +282,7 @@ export function parseBackupEnvelope(fileText: string): EncryptedBackupEnvelope {
     }
   }
 
-  return envelope as EncryptedBackupEnvelope;
+  return { envelope: envelope as EncryptedBackupEnvelope, salt, iv, ciphertext };
 }
 
 /**
@@ -283,11 +295,10 @@ export async function openEncryptedBackup(
   fileText: string,
   passphrase: string
 ): Promise<string> {
-  const envelope = parseBackupEnvelope(fileText);
+  const { envelope, salt, iv, ciphertext } = readBackupEnvelope(fileText);
 
   // Read the parameters from the file rather than from the constants above, so a
   // backup made under different costs still opens after they are changed.
-  const salt = fromBase64(envelope.kdf.salt);
   const keyBytes = await deriveArgon2id({
     password: passphrase,
     salt,
@@ -308,11 +319,11 @@ export async function openEncryptedBackup(
     plaintext = await crypto.subtle.decrypt(
       {
         name: 'AES-GCM',
-        iv: fromBase64(envelope.cipher.iv) as BufferSource,
+        iv: iv as BufferSource,
         additionalData: buildAad(envelope.formatVersion, envelope.kdf.salt) as BufferSource,
       },
       key,
-      fromBase64(envelope.ciphertext) as BufferSource
+      ciphertext as BufferSource
     );
   } catch {
     // GCM does not distinguish a wrong key from tampering, and it does not need to:
