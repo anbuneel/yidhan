@@ -4,9 +4,13 @@
  * Keeps `minisearch` out of the static app-shell bundle. The library loads after
  * first library paint (idle), or immediately on search focus, shortcut, or query.
  *
- * A failed chunk import (for example after a mid-session service worker activation)
- * clears the in-flight promise and returns null without reloading the page: a held
- * save lives only in memory. The next search focus retries cleanly.
+ * A failed chunk import clears the in-flight promise and returns null without
+ * reloading the page: a held save lives only in memory. The next search focus
+ * retries, which recovers from transient network failures and from routine
+ * deploys that leave `vendor-minisearch`'s content hash unchanged in the precache.
+ * If a mid-session service worker update changes `vendor-minisearch`'s hash and
+ * drops the old file, each retry requests the same compiled URL baked into this
+ * bundle and search stays on the plain-text fallback until the reader reloads.
  */
 import type MiniSearch from 'minisearch';
 
