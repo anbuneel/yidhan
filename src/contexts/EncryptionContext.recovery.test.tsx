@@ -222,6 +222,12 @@ describe('recovery kit (item 26)', () => {
     expect(h.ctx.recoveryScreen).not.toBe('reset');
     expect(h.ctx.isUnlocked).toBe(true);
     await expectKeysOpenNote(h.ctx.keys);
+    // A lock after the recovery shows the unlock screen, not the boot screen.
+    act(() => h.ctx.lockVault('manual'));
+    expect(h.ctx.isRestoringKeys).toBe(false);
+    refreshAuth(app);
+    await act(async () => { await h.ctx.unlockWithPassphrase(NEW_PASSPHRASE); });
+    expect(h.ctx.isUnlocked).toBe(true);
 
     // §2.1: one write, both versions advanced, the recovery wrap carried over.
     const newVault = serverVault();
