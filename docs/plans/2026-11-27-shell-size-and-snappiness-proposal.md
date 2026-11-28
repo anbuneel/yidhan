@@ -160,8 +160,15 @@ it and its six findings were fixed. Merged without the multi-agent review that
 Android device, Firefox, Safari. Open follow-up: `openEncryptedBackup` takes Argon2id
 cost parameters from the backup file with no upper cap.
 
-Still to do from the plan: the target and C7 (#314, open), PR 5 (#316, open), then
-PR 4, then PR 6.
+**The target and C7 landed 2026-11-28 (#314).** `appShellJs.targetKB` is 285, down from
+330 (`DECISIONS.md`). The boot loader shows after 150 ms with no minimum hold, on one
+clock shared by the chunk fallback and the app gate. `isRestoringKeys` keeps the
+unlock screen from flashing while stored keys are checked. App shell 279.9 KB gzip,
+0.1 KB under the 280 limit; PR 5 takes about 4 KB out. Opus built it; Gemini reviewed
+it and four of its five findings were fixed. Not fixed, by choice: a tab left on the
+public page can flash the unlock screen when another tab signs in.
+
+Still to do from the plan: PR 5 (#316, open), then PR 4, then PR 6.
 
 No PR unless a measurement justifies it: A6, A8, C14, C18.
 
