@@ -58,6 +58,12 @@ interface EncryptionContextType {
   /** Whether encryption has been set up (salt exists in user_metadata) */
   isEncryptionSetup: boolean;
   /**
+   * The first key restore for this user (sessionStorage, then a remembered browser)
+   * has not settled yet. App counts it as boot, so a reload does not paint the unlock
+   * screen for the frames before the restored keys arrive (shell-size plan C7).
+   */
+  isRestoringKeys: boolean;
+  /**
    * Item 27, step 1 to step 2: make the vault key and wrap it under `passphrase`.
    * Nothing is written until the recovery kit it makes is committed; that write
    * sets the account up. The caller must `discard` the setup.
@@ -349,6 +355,21 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
   const { user } = useAuth();
   const [keyState, setKeyState] = useState<KeyState>({ keys: null, userId: null });
   const sessionRestoreAttemptedRef = useRef<string | null>(null);
+  /** The user whose first restore attempt has finished, kept or not. */
+  const [restoreSettledFor, setRestoreSettledFor] = useState<string | null>(null);
+  /** Bumped by each restore attempt. Only the latest may settle `restoreSettledFor`. */
+  const restoreAttemptRef = useRef(0);
+  /**
+   * The keys for `userId` were installed or held by a verified path (unlock, setup,
+   * recovery), so no restore is wanted for it. Mark it attempted, so auto-lock does
+   * not trigger a re-restore, and settled, so `isRestoringKeys` is false after a lock.
+   * Every restore still verifies its key-check; this only stops waiting for one.
+   */
+  const markRestoreSettled = useCallback((userId: string) => {
+    sessionRestoreAttemptedRef.current = userId;
+    restoreAttemptRef.current++;
+    setRestoreSettledFor(userId);
+  }, []);
   /**
    * Bumped by every lock and every passphrase unlock. A recovery-key lookup still
    * in flight from before is stale: its keys are zeroed, never installed.
@@ -459,6 +480,8 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
     sessionRestoreAttemptedRef.current = currentUserId;
 
     let cancelled = false;
+    const restoringFor = currentUserId;
+    const attempt = ++restoreAttemptRef.current;
     (async () => {
       try {
         const { keyCheck, keyCheckIv, keyCheckVersion } = await resolveRestoreKeyCheck(keyCheckMetadataJson);
@@ -523,6 +546,11 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
           console.warn('[EncryptionContext] Session restore failed, passphrase required:', err);
           clearSession(currentUserId);
         }
+      } finally {
+        // Even when cancelled: the attempt runs once per user, so nothing else would
+        // settle it, and a flag stuck on would hold the boot screen. But an attempt
+        // overtaken by a newer one (another user's) must not settle over it.
+        if (attempt === restoreAttemptRef.current) setRestoreSettledFor(restoringFor);
       }
     })();
     return () => { cancelled = true; };
@@ -632,6 +660,8 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
     return keyState.keys;
   }, [keyState, currentUserId]);
   const isUnlocked = keys !== null;
+  const isRestoringKeys =
+    currentUserId !== null && isEncryptionSetup && !isUnlocked && restoreSettledFor !== currentUserId;
 
   /** Install keys the server has just confirmed, as every unlock does. */
   const installKeys = useCallback((userId: string, installed: DerivedKeys, source: string) => {
@@ -647,8 +677,8 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
       });
     }
     // Mark restore as attempted so auto-lock doesn't trigger immediate re-restore
-    sessionRestoreAttemptedRef.current = userId;
-  }, []);
+    markRestoreSettled(userId);
+  }, [markRestoreSettled]);
 
   /**
    * Item 27: set up a new account straight into the wrapped vault. Nothing is
@@ -689,7 +719,7 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
             // The account is complete: a refresh from here restores into the
             // library, verified against the vault key-check like any restore.
             persistSession(userId, prepared.keys);
-            sessionRestoreAttemptedRef.current = userId;
+            markRestoreSettled(userId);
             setSetupWrittenUserId(userId);
             setSetupFlow({ userId, keys: prepared.keys, epoch });
           },
@@ -708,7 +738,7 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
         }
       },
     };
-  }, [user, isEncryptionSetup]);
+  }, [user, isEncryptionSetup, markRestoreSettled]);
 
   const finishAccountSetup = useCallback(() => {
     const flow = setupFlow;
@@ -829,8 +859,8 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
     persistSession(pending.userId, pending.keys);
     // A failed write here only means the next restart asks for the passphrase.
     if (isRememberBrowserEnabled(pending.userId)) persistLocal(pending.userId, pending.keys);
-    sessionRestoreAttemptedRef.current = pending.userId;
-  }, [recovery, currentUserId]);
+    markRestoreSettled(pending.userId);
+  }, [recovery, currentUserId, markRestoreSettled]);
 
   const prepareRecoveryKit = useCallback(async (options?: { replace?: boolean }): Promise<PreparedRecoveryKit> => {
     const current = keyState;
@@ -908,6 +938,7 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
       keys,
       isUnlocked,
       isEncryptionSetup,
+      isRestoringKeys,
       beginAccountSetup,
       finishAccountSetup,
       setupScreen,
@@ -926,6 +957,7 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
     keys,
     isUnlocked,
     isEncryptionSetup,
+    isRestoringKeys,
     beginAccountSetup,
     finishAccountSetup,
     setupScreen,

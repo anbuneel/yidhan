@@ -237,6 +237,27 @@ describe('three-step setup (item 27)', () => {
     expect(telemetryText()).not.toContain(kit.displayKey);
   }, 60_000);
 
+  // Gemini, PR 314: a new account never runs a restore, so nothing settled it and
+  // isRestoringKeys stayed true at step 3 and, for good, after a manual lock.
+  it('is never restoring keys during or after setup, including after a manual lock', async () => {
+    const app = openApp();
+    expect(h.ctx.isRestoringKeys).toBe(false);
+    const setup = await begin();
+    await commit(setup.prepareRecoveryKit());
+    expect(h.ctx.isEncryptionSetup).toBe(true);
+    expect(h.ctx.isUnlocked).toBe(false);
+    expect(h.ctx.isRestoringKeys).toBe(false);
+
+    refreshAuth(app);
+    act(() => { h.ctx.finishAccountSetup(); });
+    expect(h.ctx.isUnlocked).toBe(true);
+
+    act(() => { h.ctx.lockVault('manual'); });
+    expect(h.ctx.isUnlocked).toBe(false);
+    expect(h.ctx.isRestoringKeys).toBe(false);
+    app.unmount();
+  }, 60_000);
+
   it('opens on the next sign-in with the passphrase, and with the recovery key, and with nothing else', async () => {
     const first = openApp();
     const setup = await begin();

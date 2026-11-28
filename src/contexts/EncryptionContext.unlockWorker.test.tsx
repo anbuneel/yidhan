@@ -205,6 +205,7 @@ describe('nothing unlocks after the derivation was overtaken', () => {
       expect(h.ctx.recoveryScreen).toBeNull();
       expect(sessionStorage.length).toBe(0);
       expect(mockReportReliabilityIssue).not.toHaveBeenCalled();
+      expect(h.ctx.isRestoringKeys).toBe(false);
       app.unmount();
     }, 30_000);
   }
@@ -233,6 +234,7 @@ describe('nothing unlocks after the derivation was overtaken', () => {
     expect(h.ctx.isUnlocked).toBe(false);
     expect(h.ctx.keys).toBeNull();
     expect(sessionStorage.length).toBe(0);
+    await waitFor(() => expect(h.ctx.isRestoringKeys).toBe(false));
     app.unmount();
   }, 30_000);
 
@@ -266,6 +268,7 @@ describe('nothing unlocks after the derivation was overtaken', () => {
     // Superseded: neither a wrong passphrase nor an unlock.
     expect(first.settled()).toEqual({ error: expect.any(KdfCancelledError) });
     expect(h.ctx.isUnlocked).toBe(false);
+    expect(h.ctx.isRestoringKeys).toBe(false);
     await act(async () => { second.worker.release(); await second.promise; });
     expect(h.ctx.isUnlocked).toBe(true);
     app.unmount();
