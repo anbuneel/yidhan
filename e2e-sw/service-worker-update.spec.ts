@@ -18,7 +18,7 @@
  * does — so the test never mutates tracked source.
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import type { Server } from 'node:http';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -31,6 +31,28 @@ import { buildForProduction, repoRoot, startStaticServer } from './productionBui
  * exactly "is this revision the one being served?".
  */
 const V2_REVISION = 'f'.repeat(32);
+
+/**
+ * Errors from a navigation that another navigation (autoUpdate's own reload) cut
+ * short. Anything else is a real failure and is rethrown.
+ */
+const CUT_SHORT_NAVIGATION =
+  /net::ERR_ABORTED|interrupted by another navigation|Execution context was destroyed|frame was detached/i;
+
+function ignoreCutShortNavigation(error: unknown): void {
+  if (error instanceof Error && CUT_SHORT_NAVIGATION.test(error.message)) return;
+  throw error;
+}
+
+/** The v2 marker count; 0 while a navigation tears the page down under the query. */
+async function markerCount(page: Page): Promise<number> {
+  try {
+    return await page.locator('#sw-smoke-marker').count();
+  } catch (error) {
+    ignoreCutShortNavigation(error);
+    return 0;
+  }
+}
 
 test.describe('service worker updates', () => {
   test.describe.configure({ mode: 'serial' });
@@ -131,14 +153,18 @@ test.describe('service worker updates', () => {
 
     // 'live' is true from `activating`. autoUpdate's registerSW then reloads the page
     // itself on `activated` (vite-plugin-pwa, client/build/register.js), which can land
-    // on top of a reload started here and abort it (net::ERR_ABORTED). So reload until
-    // the page shows v2, and treat an aborted navigation as one more try. This still
-    // proves the move: a reload under a worker parked in `waiting` serves v1 again.
+    // on top of a reload started here and abort it (net::ERR_ABORTED). So look for v2
+    // first, reload only when it is not there yet, and treat a navigation that was cut
+    // short as one more try. Any other error fails the test. This still proves the
+    // move: a reload under a worker parked in `waiting` serves v1 again, so under
+    // `prompt` the marker never appears and the poll times out.
     await expect
       .poll(
         async () => {
-          await page.reload({ waitUntil: 'load' }).catch(() => undefined);
-          return page.locator('#sw-smoke-marker').count().catch(() => 0);
+          const shown = await markerCount(page);
+          if (shown > 0) return shown;
+          await page.reload({ waitUntil: 'load' }).catch(ignoreCutShortNavigation);
+          return markerCount(page);
         },
         { message: 'the client should end up on the new build', timeout: 15000 }
       )
