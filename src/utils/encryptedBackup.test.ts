@@ -270,9 +270,11 @@ describe('KDF parameters read from the file are bounded', () => {
 
   for (const [field, value] of outside) {
     it(`rejects ${field} = ${String(value)} without deriving a key`, async () => {
-      await expect(openEncryptedBackup(withKdf(field, value), PASSPHRASE)).rejects.toThrow(
-        /incomplete or damaged/i
+      const error = await openEncryptedBackup(withKdf(field, value), PASSPHRASE).catch(
+        (e: unknown) => e
       );
+      expect(error).toBeInstanceOf(BackupFormatError);
+      expect((error as Error).message).toMatch(/incomplete or damaged.*out of range/i);
       expect(deriveArgon2id).not.toHaveBeenCalled();
     });
   }
@@ -289,17 +291,33 @@ describe('KDF parameters read from the file are bounded', () => {
       });
     }
 
-    // JSON has no NaN or Infinity. A file that writes them anyway is not valid JSON,
-    // so it fails at parse, before any bound is checked.
-    for (const value of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
-      it(`rejects ${field} = ${String(value)} without deriving a key`, async () => {
-        const text = withKdf(field, '__X__').replace('"__X__"', String(value));
-        await expect(openEncryptedBackup(text, PASSPHRASE)).rejects.toBeInstanceOf(
-          BackupFormatError
-        );
+    // Raw JSON text. 1e309 and -1e309 are valid JSON that overflow to Infinity and
+    // -Infinity, so they reach the isFinite check. -0 and 1e20 are finite but not
+    // allowed integers.
+    const raw: Array<[string, RegExp]> = [
+      ['1e309', /is not a number/i],
+      ['-1e309', /is not a number/i],
+      ['-0', /out of range/i],
+      ['1e20', /out of range/i],
+    ];
+    for (const [text, message] of raw) {
+      it(`rejects ${field} = ${text} without deriving a key`, async () => {
+        const file = withKdf(field, '__X__').replace('"__X__"', text);
+        const error = await openEncryptedBackup(file, PASSPHRASE).catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(BackupFormatError);
+        expect((error as Error).message).toMatch(message);
         expect(deriveArgon2id).not.toHaveBeenCalled();
       });
     }
+
+    // NaN is not JSON at all, so a file that writes it fails at parse.
+    it(`rejects ${field} = NaN without deriving a key`, async () => {
+      const file = withKdf(field, '__X__').replace('"__X__"', 'NaN');
+      await expect(openEncryptedBackup(file, PASSPHRASE)).rejects.toBeInstanceOf(
+        BackupFormatError
+      );
+      expect(deriveArgon2id).not.toHaveBeenCalled();
+    });
 
     it(`rejects a missing ${field} without deriving a key`, async () => {
       const envelope = structuredClone(written);
@@ -341,6 +359,15 @@ describe('KDF parameters read from the file are bounded', () => {
   it('opens a backup written by the current code', async () => {
     const file = await createEncryptedBackup(makePayload(), PASSPHRASE);
     const restored = parseImportedJSON(await openEncryptedBackup(file, PASSPHRASE));
+    expect(restored.notes).toHaveLength(2);
+  }, KDF_TIMEOUT);
+
+  it('opens a backup whose iterations is written as 3.0', async () => {
+    // 3.0 in JSON is the integer 3, the value this backup was sealed with.
+    const file = await createEncryptedBackup(makePayload(), PASSPHRASE);
+    const text = file.replace(/"iterations":\s*3(?=\D)/, '"iterations": 3.0');
+    expect(text).toContain('"iterations": 3.0');
+    const restored = parseImportedJSON(await openEncryptedBackup(text, PASSPHRASE));
     expect(restored.notes).toHaveLength(2);
   }, KDF_TIMEOUT);
 
