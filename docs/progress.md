@@ -1027,3 +1027,16 @@ not reconstructed here; see `docs/archive/` for the plans of that era.
   (`EncryptionContext.isRestoringKeys`), so it never paints the unlock screen. The
   service-worker update spec waits out autoUpdate's own reload and checks the page stays
   on the new build. Opus built it; Gemini reviews it before merge.
+- **2026-11-28** — Backup files must name sane Argon2id costs (#318). `parseBackupEnvelope`
+  rejects a `.yidhan` file whose `memorySize`, `iterations` or `parallelism` is not an
+  integer inside fixed bounds (8 to 128 MB, 1 to 4 passes, 1 to 4 lanes), or whose
+  `formatVersion` is not an integer of 1 or more, before any derivation. Worst case
+  about 1.2 s, three times a normal open. Every backup the app has written is inside
+  the bounds. Found in #315; Opus built it; Gemini reviewed it.
+- **2026-11-28** — Mouse clicks in the library work on touch devices (#317). On a
+  touch-capable device a mouse, trackpad or pen click did nothing once the gesture
+  chunk loaded: `PullToRefresh` used `filterTaps` on a touch-only gesture, which
+  stopped every click it had not seen as a tap. It now sets `threshold: 3` with no
+  `filterTaps`. The library fixtures tap on touch and click otherwise, and
+  `e2e/library-touch-mouse.spec.ts` covers a mouse on a touch desktop (signed in, so
+  CI skips it). Opus built it; Gemini reviewed it. Not checked on a real device.
