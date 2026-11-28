@@ -357,6 +357,8 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
   const sessionRestoreAttemptedRef = useRef<string | null>(null);
   /** The user whose first restore attempt has finished, kept or not. */
   const [restoreSettledFor, setRestoreSettledFor] = useState<string | null>(null);
+  /** Bumped by each restore attempt. Only the latest may settle `restoreSettledFor`. */
+  const restoreAttemptRef = useRef(0);
   /**
    * Bumped by every lock and every passphrase unlock. A recovery-key lookup still
    * in flight from before is stale: its keys are zeroed, never installed.
@@ -468,6 +470,7 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
 
     let cancelled = false;
     const restoringFor = currentUserId;
+    const attempt = ++restoreAttemptRef.current;
     (async () => {
       try {
         const { keyCheck, keyCheckIv, keyCheckVersion } = await resolveRestoreKeyCheck(keyCheckMetadataJson);
@@ -534,8 +537,9 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
         }
       } finally {
         // Even when cancelled: the attempt runs once per user, so nothing else would
-        // settle it, and a flag stuck on would hold the boot screen.
-        setRestoreSettledFor(restoringFor);
+        // settle it, and a flag stuck on would hold the boot screen. But an attempt
+        // overtaken by a newer one (another user's) must not settle over it.
+        if (attempt === restoreAttemptRef.current) setRestoreSettledFor(restoringFor);
       }
     })();
     return () => { cancelled = true; };

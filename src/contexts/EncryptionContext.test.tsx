@@ -975,6 +975,46 @@ describe('EncryptionContext isRestoringKeys (shell-size plan C7)', () => {
     expect(seen).toEqual(['restoring', 'unlocked', 'locked']);
   });
 
+  // Gemini, PR 314: a restore cancelled by a user change used to settle as its own
+  // user after the next user's restore had settled, leaving that user restoring for good.
+  it("a cancelled restore for the previous user does not undo the next user's settled state", async () => {
+    sessionStorage.setItem(
+      'yidhan-vault-user-1-vault-session',
+      JSON.stringify({ encKey: 'enc', hashKey: 'hash', salt: 'salt' })
+    );
+    let finishFirstRestore: (keys: ReturnType<typeof createFakeKeys>) => void = () => {};
+    mockImportSessionKeys.mockImplementationOnce(
+      () => new Promise((resolve) => { finishFirstRestore = resolve; })
+    );
+    mockVerifyKeyCheck.mockResolvedValue(true);
+    const seen: string[] = [];
+
+    const view = render(
+      <EncryptionProvider>
+        <StateProbe seen={seen} />
+      </EncryptionProvider>
+    );
+    // User A's restore is in flight.
+    await waitFor(() => expect(mockImportSessionKeys).toHaveBeenCalledTimes(1));
+    expect(screen.getByText('restoring')).toBeInTheDocument();
+
+    // Switch to user B, who has nothing to restore. B's restore settles first.
+    mockUseAuth.mockReturnValue({ user: { ...baseUser, id: 'vault-user-2' } });
+    view.rerender(
+      <EncryptionProvider>
+        <StateProbe seen={seen} />
+      </EncryptionProvider>
+    );
+    await waitFor(() => expect(screen.getByText('locked')).toBeInTheDocument());
+
+    // Then A's cancelled restore finishes.
+    await act(async () => { finishFirstRestore(createFakeKeys()); });
+    await act(async () => { await Promise.resolve(); });
+
+    expect(screen.getByText('locked')).toBeInTheDocument();
+    expect(seen[seen.length - 1]).toBe('locked');
+  });
+
   it('is never restoring for an account without encryption set up', () => {
     mockUseAuth.mockReturnValue({ user: { id: 'new-user', user_metadata: {} } });
     const seen: string[] = [];
