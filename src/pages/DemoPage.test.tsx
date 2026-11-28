@@ -1,9 +1,10 @@
 import { StrictMode } from 'react';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, act, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DemoPage } from './DemoPage';
 import { DEMO_SEARCH_INPUT_ID } from '../utils/searchFocus';
+import { mockViewportWidth } from '../test/viewport';
 import {
   DEMO_STORAGE_KEY,
   getDemoState,
@@ -106,6 +107,107 @@ describe('DemoPage keyboard shortcuts', () => {
     await user.keyboard('{Delete}');
 
     expect(screen.getByLabelText(firstCardLabel as string)).toBeInTheDocument();
+  });
+});
+
+// Below 640px the header used to hold two search inputs with one id, and Cmd/Ctrl+K
+// focused the first, hidden one. jsdom applies no CSS, so these tests read the viewport
+// through matchMedia and check which header slot holds the focused input.
+describe('DemoPage search focus by viewport width', () => {
+  let viewport: ReturnType<typeof mockViewportWidth> | null = null;
+
+  beforeEach(() => {
+    localStorage.clear();
+    editorLoaderControl.pendingPromise = null;
+  });
+
+  afterEach(() => {
+    viewport?.restore();
+    viewport = null;
+  });
+
+  const expectSearchFocusedIn = (slot: 'wide' | 'narrow') => {
+    expect(document.querySelectorAll(`#${DEMO_SEARCH_INPUT_ID}`)).toHaveLength(1);
+    expect(document.activeElement?.id).toBe(DEMO_SEARCH_INPUT_ID);
+    expect(screen.getByTestId(`header-center-${slot}`)).toContainElement(document.activeElement as HTMLElement);
+  };
+
+  it('on a wide screen Cmd+K focuses the row-1 search box', async () => {
+    viewport = mockViewportWidth(1280);
+    const user = userEvent.setup();
+    renderDemo();
+    await screen.findByTestId('library-view');
+
+    await user.keyboard('{Meta>}k{/Meta}');
+    await waitFor(() => expectSearchFocusedIn('wide'));
+  });
+
+  it('on a phone Cmd+K focuses the visible row-2 search box', async () => {
+    viewport = mockViewportWidth(375);
+    const user = userEvent.setup();
+    renderDemo();
+    await screen.findByTestId('library-view');
+
+    await user.keyboard('{Meta>}k{/Meta}');
+    await waitFor(() => expectSearchFocusedIn('narrow'));
+  });
+
+  it('on a phone Cmd+K does not pull focus out of an open dialog', async () => {
+    viewport = mockViewportWidth(375);
+    const user = userEvent.setup();
+    renderDemo();
+    await screen.findByTestId('library-view');
+
+    await user.keyboard('?');
+    const dialog = await screen.findByRole('dialog');
+
+    await user.keyboard('{Meta>}k{/Meta}');
+    // Give the rAF retries in scheduleSearchFocus time to run if they were scheduled.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(document.activeElement?.id).not.toBe(DEMO_SEARCH_INPUT_ID);
+    expect(dialog).toBeInTheDocument();
+  });
+
+  it('on a phone Cmd+K does not focus search while the editor is open', async () => {
+    viewport = mockViewportWidth(375);
+    const user = userEvent.setup();
+    renderDemo();
+    await screen.findByTestId('library-view');
+
+    fireEvent.click(screen.getByRole('button', { name: /^Open note: Welcome to Yidhan$/i }));
+    await screen.findByTestId('mock-demo-editor');
+
+    await user.keyboard('{Meta>}k{/Meta}');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(document.activeElement?.id).not.toBe(DEMO_SEARCH_INPUT_ID);
+    expect(screen.getByTestId('mock-demo-editor')).toBeInTheDocument();
+  });
+
+  it('on a phone Cmd+K still focuses the visible box after the page remounts', async () => {
+    viewport = mockViewportWidth(375);
+    const user = userEvent.setup();
+    const first = renderDemo();
+    await screen.findByTestId('library-view');
+    await user.keyboard('{Meta>}k{/Meta}');
+    await waitFor(() => expectSearchFocusedIn('narrow'));
+
+    first.unmount();
+    renderDemo();
+    await screen.findByTestId('library-view');
+
+    await user.keyboard('{Meta>}k{/Meta}');
+    await waitFor(() => expectSearchFocusedIn('narrow'));
+  });
+
+  it('keeps one search box, in the right slot, when a phone rotates past 640px', async () => {
+    viewport = mockViewportWidth(375);
+    const user = userEvent.setup();
+    renderDemo();
+    await screen.findByTestId('library-view');
+
+    viewport.resize(900);
+    await user.keyboard('{Meta>}k{/Meta}');
+    await waitFor(() => expectSearchFocusedIn('wide'));
   });
 });
 

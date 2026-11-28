@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.27.8', date: '2026-11-28', changes: [
+    { type: 'fix', text: 'On a phone or a narrow window, Ctrl+K (Cmd+K on a Mac) now puts the cursor in the search box. Before, it did nothing below 640 pixels wide' },
+  ] },
   { version: '3.27.7', date: '2026-11-28', changes: [
     { type: 'improvement', text: 'The library paints sooner on open. Search indexing now runs after your notes appear or when you open search, and uses less memory' },
   ] },
