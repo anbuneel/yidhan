@@ -260,9 +260,9 @@ describe('KDF parameters read from the file are bounded', () => {
 
   const outside: Array<[string, unknown]> = [
     ['memorySize', 8191],
-    ['memorySize', 262145],
+    ['memorySize', 131073],
     ['memorySize', 4 * 1024 * 1024],
-    ['iterations', 9],
+    ['iterations', 5],
     ['iterations', 1_000_000],
     ['parallelism', 5],
   ];
@@ -328,13 +328,13 @@ describe('KDF parameters read from the file are bounded', () => {
   }, KDF_TIMEOUT);
 
   // Values at each bound pass the gate and reach the KDF with the file's own values.
-  // The derivation is stubbed: a real one at 256 MB is too slow for a unit test, and
+  // The derivation is stubbed: a real one at 128 MB is too slow for a unit test, and
   // the stub key cannot open the file, so success here is a passphrase error.
   const inside: Array<[string, number]> = [
     ['memorySize', 8192],
-    ['memorySize', 262144],
+    ['memorySize', 131072],
     ['iterations', 1],
-    ['iterations', 8],
+    ['iterations', 4],
     ['parallelism', 1],
     ['parallelism', 4],
   ];

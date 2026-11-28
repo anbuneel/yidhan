@@ -40,14 +40,19 @@ const BACKUP_ARGON2_PARAMS = {
  */
 const KDF_PARAM_BOUNDS = {
   // KiB. Floor 8 MB: well under the 64 MB ever written, and above Argon2's own
-  // minimum of 8 KiB per lane. Ceiling 256 MB: 4x the written value. Much more risks
-  // a failed WebAssembly allocation on a phone.
-  memorySize: { min: 8 * 1024, max: 256 * 1024 },
-  // Floor 1: the Argon2 minimum. Ceiling 8: under 3x the 3 ever written. Time scales
-  // linearly, so 8 passes at 256 MB is about 11x the cost of a normal open.
-  iterations: { min: 1, max: 8 },
+  // minimum of 8 KiB per lane. Ceiling 128 MB: 2x the written value.
+  memorySize: { min: 8 * 1024, max: 128 * 1024 },
+  // Floor 1: the Argon2 minimum. Ceiling 4: one pass above the 3 ever written.
+  //
+  // Together the two ceilings cap the worst case. Measured with hash-wasm in Node
+  // (median of 5): 64 MB x 3 = 401 ms, 128 MB x 4 = 1,203 ms, about 3x a normal
+  // open. Review measured 256 MB x 8 at about 23 s. The ceiling matters because a
+  // worker that fails the allocation retries the same derivation on the main thread
+  // (src/lib/argon2.ts), which freezes the tab for as long as it runs.
+  iterations: { min: 1, max: 4 },
   // Floor 1: the Argon2 minimum, and the value ever written. Ceiling 4: hash-wasm runs
   // lanes on one thread, so more lanes buy nothing here; 4 leaves room for a change.
+  // At 128 MB x 4, p=4 measured the same as p=1.
   parallelism: { min: 1, max: 4 },
 } as const;
 
