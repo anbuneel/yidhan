@@ -24,9 +24,15 @@ export const APP_LOADER_DELAY_MS = 150;
 let bootClockStartedAt: number | null = null;
 let initialBootCompleted = false;
 
+/**
+ * Monotonic, so a wall-clock change during boot cannot stretch or skip the delay.
+ * Clamped to [0, APP_LOADER_DELAY_MS], so the wait can never exceed the delay.
+ */
 function msUntilLoaderShows(): number {
-  if (bootClockStartedAt === null) bootClockStartedAt = Date.now();
-  return Math.max(0, APP_LOADER_DELAY_MS - (Date.now() - bootClockStartedAt));
+  const now = performance.now();
+  if (bootClockStartedAt === null) bootClockStartedAt = now;
+  const remaining = APP_LOADER_DELAY_MS - (now - bootClockStartedAt);
+  return Math.min(APP_LOADER_DELAY_MS, Math.max(0, remaining));
 }
 
 /** Test hook: a fresh page load. */

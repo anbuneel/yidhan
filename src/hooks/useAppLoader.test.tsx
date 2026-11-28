@@ -98,6 +98,30 @@ describe('useAppBoot', () => {
     expect(second.phases).toEqual(['done']);
   });
 
+  // Each case reads the shared clock from a second boot screen (App's gate after
+  // Root's fallback), after the clocks moved.
+  it('is not shortened by a wall-clock jump during boot', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+    renderBoot(true).unmount();
+    // The Date clock jumps an hour ahead, as a time sync can do; 10 ms really passed.
+    vi.setSystemTime(Date.now() + 60 * 60 * 1000);
+    now.mockReturnValue(10);
+    const { result } = renderBoot(true);
+    expect(result.current).toBe('waiting');
+    now.mockRestore();
+  });
+
+  it('never waits longer than the delay, even if the clock reads earlier than its start', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    renderBoot(true).unmount();
+    vi.setSystemTime(Date.now() - 1000);
+    now.mockReturnValue(0);
+    const { result } = renderBoot(true);
+    act(() => vi.advanceTimersByTime(APP_LOADER_DELAY_MS));
+    expect(result.current).toBe('loader');
+    now.mockRestore();
+  });
+
   it('counts the delay once per page load, across the chunk fallback and App', () => {
     // Root's fallback waits while the app shell chunk loads...
     const fallback = render(<BootLoadingFallback message="Preparing your space..." />);
