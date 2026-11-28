@@ -1,4 +1,4 @@
-Status: PROPOSAL
+Status: COMPLETE
 Last verified: 2026-11-28
 
 # App shell size and snappiness — every idea, for review
@@ -123,13 +123,39 @@ reviews it. The two models work in separate worktrees.
 | 3. Unlock worker | Merged, #315 | 279.6 |
 | Target 285 and C7 | Merged, #314 | 279.9 |
 | 5. Search index | Merged, #316 | 276.0 |
-| 4. Decrypt cache | Not started. Waits on a large-account measurement | |
-| 6. Editor typing | Not started. Waits on a typing profile | |
+| 4. Decrypt cache | Dropped 2026-11-28 after measurement | |
+| 6. Editor typing | Dropped 2026-11-28 after measurement | |
 
-The CI limit is 277 KB and the target 285 KB. The unlock freeze is gone. The timing
-gains of PR 2 and PR 5 are not confirmed; a measurement session started 2026-11-28
-reruns the harness across these commits, profiles typing and measures a 300-note
-library. Nothing has been run on a real phone or touchscreen laptop.
+The CI limit is 277 KB and the target 285 KB. The unlock freeze is gone. Nothing has
+been run on a real phone or touchscreen laptop.
+
+**Measured 2026-11-28, and the plan closed.** Windows dev box, system Chrome, production
+builds on localhost, 4x CPU throttle, signed out. Each figure is the median of 7 runs.
+
+| | Before PR 1 | main (`005bc4f`) |
+|---|---|---|
+| Boot to library painted | 1,129 ms | 760 ms (-33%) |
+| Boot blocking time | 381 ms | 104 ms |
+
+- PR 2 (#313) cut boot to library by 18% (p=0.006). #314 cut it by a further 24%
+  (p=0.002). The same build run against itself differed by 0.5%.
+- PR 1 (#311) and PR 5 (#316) show no timing change here. Localhost hides byte
+  savings, and the demo library has 41 notes.
+- Typing did not change on any commit: 3 to 6 long tasks per 61 keys, the old base
+  included. The 45 long tasks in the PR 0 baseline did not reproduce.
+- **PR 6 dropped.** At 4x, typing p95 is 28 ms on a short note, 36 ms on a 400-word rich
+  note and 59 ms on a 2,500-word rich note. Only the long note costs about two frames a
+  key. Most of that is `editor.getHTML()` on every keystroke, which roadmap item 62
+  already holds.
+- **PR 4 dropped.** With 304 notes, the Dexie read plus decrypt takes 47 to 87 ms, under
+  the 100 ms gate set for C6. The repeat decrypt after a sync takes 10 to 50 ms. A cache
+  of decrypted text is a security cost these numbers do not pay for.
+- **New finding, moved to `docs/roadmap.md`.** With 304 notes the search index build is
+  one blocking task about a second after the cards paint: about 200 ms unthrottled and
+  300 to 440 ms at 4x. Most of it is DOMPurify parsing each note in `htmlToPlainText`.
+
+Not measured: a real phone, a shaped network, unlock and signed-in boot across
+commits, Firefox and Safari.
 
 **PR 0 landed 2026-11-27 (#309).** Baseline on a Windows dev box, 4x throttle: boot to
 library 1,231 ms, note open 910 ms cold and 573 ms warm, typing p95 83 ms with 45 long
@@ -198,8 +224,8 @@ Found along the way and fixed in their own PRs, outside this plan: mouse clicks 
 touch devices (#317), bounds on backup-file Argon2id costs (#318), and the search
 shortcut below 640px (#319).
 
-Still to do from the plan: PR 4 (decrypt cache; C6 needs a large-account
-measurement first), then PR 6 (editor typing; profile first). Neither is started.
+PR 4 (decrypt cache) and PR 6 (editor typing) were dropped on 2026-11-28 after the
+measurement above (`DECISIONS.md`, 2026-11-28). Nothing is left to build from this plan.
 
 No PR unless a measurement justifies it: A6, A8, C14, C18.
 

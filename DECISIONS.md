@@ -19,6 +19,29 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-11-28 — Shell-size plan closed; decrypt cache (PR 4) and editor typing (PR 6) dropped
+
+**Status:** Active
+
+**Why:** Both PRs were gated on a measurement. It ran on 2026-11-28: production builds,
+4x CPU throttle, a Windows dev box, no real phone. With 304 notes, the local read plus
+decrypt took 47 to 87 ms, under the 100 ms gate set for C6, and the repeat decrypt after
+a sync took 10 to 50 ms. Typing p95 was 28 ms on a short note, 36 ms on a 400-word rich
+note and 59 ms on a 2,500-word rich note.
+
+**Decision:** Build neither. The plan is complete with PRs 0, 1, 2, 3 and 5 and the
+285 KB target. Boot to library went from 1,129 to 760 ms and the app shell from 329.9
+to 276.1 KB gzip. The per-keystroke `getHTML()` cost stays on the roadmap as item 62.
+The measurement found one new cost, a 200 to 440 ms search index build after the
+library paints at 300 notes; that is a roadmap item, not part of this plan.
+
+**Rejected:** Building the decrypt cache anyway (it holds decrypted text in memory for a
+gain of tens of milliseconds). Building the typing change anyway (it touches the save
+path for about 10 ms a key on long notes only). Waiting for a real-phone run before
+deciding (a phone result can reopen either item from the roadmap).
+
+---
+
 ## 2026-11-28 — Lazy search index with plain-scan fallback and single-copy staleness check (A4, C20)
 
 **Status:** Active

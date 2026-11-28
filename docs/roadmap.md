@@ -112,6 +112,7 @@ the "done when" below is the summary, that document is the detail.
 | # | Item | Effort | Needs | Done when |
 |---|------|--------|-------|-----------|
 | 100 | Search results honour progressive rendering and virtualization instead of rendering every match at once | days | Needs #99 | 10k matching notes render in under 200 ms · #80 fixture |
+| — | Search index build no longer blocks after the library paints: build it in chunks that yield, or make `htmlToPlainText` cheaper than a DOMPurify pass per note. Measured 2026-11-28 with 304 notes: one task of about 200 ms, 300 to 440 ms at 4x CPU throttle | days |  | No task over 100 ms after cards paint with 300 notes at 4x throttle; search results unchanged · timing harness and the search unit tests |
 | 142 | Persisted encrypted search index | weeks | Start when #80 shows load-time indexing above 500 ms at the cohort's library size | Cold start with 10k notes reaches a searchable state under 1 s · #80 |
 
 ### Navigation

@@ -2,7 +2,7 @@
 
 A Playwright suite that times a production build under CPU throttling. It is a
 before/after tool for the shell-size and snappiness work
-(`docs/plans/2026-11-27-shell-size-and-snappiness-proposal.md`, item D1). It is not
+(`docs/archive/2026-11-27-shell-size-and-snappiness-proposal.md`, item D1). It is not
 a regression gate: CI checks only loose ceilings.
 
 ## What it measures

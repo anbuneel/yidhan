@@ -15,7 +15,7 @@ const chromiumLaunchOptions = chromiumExecutablePath
   : {};
 
 /**
- * Timing harness (item D1 in docs/plans/2026-11-27-shell-size-and-snappiness-proposal.md).
+ * Timing harness (item D1 in docs/archive/2026-11-27-shell-size-and-snappiness-proposal.md).
  *
  * Its own directory and config so `npm run e2e` and `npm run e2e:sw` keep their
  * cost: this suite builds for production and takes several throttled samples per

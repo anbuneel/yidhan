@@ -1,5 +1,5 @@
 /**
- * Timing harness — item D1 in docs/plans/2026-11-27-shell-size-and-snappiness-proposal.md.
+ * Timing harness — item D1 in docs/archive/2026-11-27-shell-size-and-snappiness-proposal.md.
  *
  * Times a production build under 4x CPU throttling and writes the medians to
  * perf-results/. It is a before/after tool: run it on main, run it on a branch,
