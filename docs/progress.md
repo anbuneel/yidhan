@@ -1040,3 +1040,18 @@ not reconstructed here; see `docs/archive/` for the plans of that era.
   `filterTaps`. The library fixtures tap on touch and click otherwise, and
   `e2e/library-touch-mouse.spec.ts` covers a mouse on a touch desktop (signed in, so
   CI skips it). Opus built it; Gemini reviewed it. Not checked on a real device.
+- **2026-11-28** — Search index pass, PR 5 of the shell-size and snappiness proposal
+  (items A4 and C20; built by Gemini, reviewed by Opus). `minisearch` moves out of the
+  static app shell into a lazy `vendor-minisearch` chunk loaded after the library paints
+  (idle) or immediately on search focus, `Cmd/Ctrl+K`, or typing; Practice Space (`/demo`)
+  skips idle preload so the chunk is not requested until search is used. Queries typed
+  before the index is ready fall back to a synchronous plain-text scan and upgrade to
+  MiniSearch once loaded without reparsing HTML; failed chunk loads leave the library
+  usable on the plain-text fallback without reloading and retry on the next search focus
+  (recovering transient failures; a service-worker update that changes `vendor-minisearch`'s
+  hash stays on fallback until reload). The index drops
+  synchronously on lock, sign-out, and user switch and cancels any in-flight build.
+  `SearchDocument.source` is removed from the MiniSearch document in favour of
+  comparing and rebinding the live `note.content` string reference alongside a
+  `WeakMap<Note, IndexedEntry>` fast path so sync refreshes release older HTML
+  allocations and title-only edits reindex without reparsing HTML.

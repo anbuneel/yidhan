@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.27.7', date: '2026-11-28', changes: [
+    { type: 'improvement', text: 'The library paints sooner on open. Search indexing now runs after your notes appear or when you open search, and uses less memory' },
+  ] },
   { version: '3.27.6', date: '2026-11-28', changes: [
     { type: 'fix', text: 'On a touchscreen laptop or a tablet with a trackpad, clicking a note in the library works again. A mouse or trackpad click on a note, or on its pin or delete button, did nothing a moment after the library loaded' },
   ] },
