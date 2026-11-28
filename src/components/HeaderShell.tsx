@@ -1,7 +1,29 @@
-import { useState, useEffect, useRef, useMemo, type ReactNode } from 'react';
+import { useState, useEffect, useRef, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import type { Theme } from '../types';
 import { useOptionalAuth } from '../contexts/authState';
 import { Logo } from './Logo';
+
+/**
+ * Tailwind v4's `sm` breakpoint. The center content (the search box on the library)
+ * sits in row 1 at or above it and in row 2 below it.
+ */
+const WIDE_HEADER_QUERY = '(min-width: 40rem)';
+
+function subscribeToHeaderWidth(onChange: () => void): () => void {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => {};
+  const mql = window.matchMedia(WIDE_HEADER_QUERY);
+  if (typeof mql.addEventListener === 'function') {
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }
+  mql.addListener?.(onChange);
+  return () => mql.removeListener?.(onChange);
+}
+
+function readIsWideHeader(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true;
+  return window.matchMedia(WIDE_HEADER_QUERY).matches;
+}
 
 /**
  * Extract initials from a full name or email
@@ -71,6 +93,10 @@ export function HeaderShell({
   const user = auth?.user ?? null;
   const isAuthenticated = !!user;
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  // The center renders in one slot only. Rendering it in both, one hidden by CSS, put
+  // two search inputs with the same id in the document, and focusing by id reached the
+  // hidden one below 640px. The CSS classes on each slot stay, so layout is unchanged.
+  const isWideHeader = useSyncExternalStore(subscribeToHeaderWidth, readIsWideHeader, () => true);
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
   // Get user display info
@@ -120,8 +146,11 @@ export function HeaderShell({
         </div>
 
         {/* Center Zone - Hidden on mobile, visible on desktop */}
-        <div className="hidden sm:flex flex-1 justify-center items-center min-w-0 mx-4">
-          {center}
+        <div
+          data-testid={center && isWideHeader ? 'header-center-wide' : undefined}
+          className="hidden sm:flex flex-1 justify-center items-center min-w-0 mx-4"
+        >
+          {isWideHeader ? center : null}
         </div>
 
         {/* Right Zone - Theme Toggle + Avatar/Sign in (fixed position) */}
@@ -369,8 +398,8 @@ export function HeaderShell({
       </div>
 
       {/* Row 2: Center content on mobile only */}
-      {center && (
-        <div className="sm:hidden pb-3">
+      {center && !isWideHeader && (
+        <div data-testid="header-center-narrow" className="sm:hidden pb-3">
           {center}
         </div>
       )}

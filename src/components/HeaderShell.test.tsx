@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HeaderShell } from './HeaderShell';
 import { BottomSheet } from './BottomSheet';
 // HeaderShell reads the optional form: the public shell renders it with no provider.
 import { useOptionalAuth as useAuth } from '../contexts/authState';
+import { mockViewportWidth } from '../test/viewport';
 
 // Mock the auth context
 vi.mock('../contexts/authState', () => ({
@@ -90,17 +91,68 @@ describe('HeaderShell', () => {
       expect(screen.queryByRole('img', { name: 'Yidhan' })).not.toBeInTheDocument();
     });
 
-    it('renders center content (in both desktop and mobile slots)', () => {
-      render(
-        <HeaderShell
-          {...defaultProps}
-          center={<input placeholder="Search..." />}
-        />
-      );
+    // Center content used to render in both slots, one hidden by CSS. Two copies of the
+    // search input shared one id, so anything that found it by id got the hidden one
+    // below 640px. It now renders once, in the slot the viewport shows.
+    describe('center slot', () => {
+      let viewport: ReturnType<typeof mockViewportWidth> | null = null;
+      afterEach(() => {
+        viewport?.restore();
+        viewport = null;
+      });
 
-      // Center content is rendered twice: desktop (hidden sm:flex) and mobile (sm:hidden)
-      const inputs = screen.getAllByPlaceholderText('Search...');
-      expect(inputs).toHaveLength(2);
+      const renderCenter = () =>
+        render(
+          <HeaderShell
+            {...defaultProps}
+            center={<input id="slot-search" placeholder="Search..." />}
+          />
+        );
+
+      it('renders the center once, in the row-1 slot, on a wide screen', () => {
+        viewport = mockViewportWidth(1024);
+        renderCenter();
+
+        expect(screen.getAllByPlaceholderText('Search...')).toHaveLength(1);
+        expect(document.querySelectorAll('#slot-search')).toHaveLength(1);
+        expect(screen.getByTestId('header-center-wide')).toContainElement(screen.getByPlaceholderText('Search...'));
+        expect(screen.queryByTestId('header-center-narrow')).not.toBeInTheDocument();
+      });
+
+      it('renders the center once, in the row-2 slot, below 640px', () => {
+        viewport = mockViewportWidth(375);
+        renderCenter();
+
+        expect(document.querySelectorAll('#slot-search')).toHaveLength(1);
+        expect(screen.getByTestId('header-center-narrow')).toContainElement(screen.getByPlaceholderText('Search...'));
+        expect(screen.queryByTestId('header-center-wide')).not.toBeInTheDocument();
+      });
+
+      it('treats exactly 640px as wide, matching Tailwind sm', () => {
+        viewport = mockViewportWidth(640);
+        renderCenter();
+        expect(screen.getByTestId('header-center-wide')).toBeInTheDocument();
+      });
+
+      it('moves the center to the other slot when the viewport crosses 640px', () => {
+        viewport = mockViewportWidth(1024);
+        renderCenter();
+
+        viewport.resize(375);
+        expect(screen.getByTestId('header-center-narrow')).toContainElement(screen.getByPlaceholderText('Search...'));
+        expect(document.querySelectorAll('#slot-search')).toHaveLength(1);
+
+        viewport.resize(800);
+        expect(screen.getByTestId('header-center-wide')).toContainElement(screen.getByPlaceholderText('Search...'));
+        expect(document.querySelectorAll('#slot-search')).toHaveLength(1);
+      });
+
+      it('renders neither slot when there is no center', () => {
+        viewport = mockViewportWidth(375);
+        render(<HeaderShell {...defaultProps} />);
+        expect(screen.queryByTestId('header-center-narrow')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('header-center-wide')).not.toBeInTheDocument();
+      });
     });
 
     it('renders right actions with separator', () => {
