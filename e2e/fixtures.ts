@@ -318,6 +318,8 @@ async function swipeCardRight(page: Page, card: Locator): Promise<void> {
   const swipeable = page.getByTestId('swipeable-note-card').filter({ has: card });
   await expect(swipeable.getByTestId('swipe-action')).toHaveCount(1);
 
+  // boundingBox() is in page coordinates as rendered; the touch must land on screen.
+  await card.scrollIntoViewIfNeeded();
   const box = await card.boundingBox();
   if (!box) throw new Error('The card to swipe is not on screen.');
   // Start left of centre, clear of the buttons in the corners.
