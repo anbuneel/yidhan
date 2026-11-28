@@ -168,7 +168,20 @@ unlock screen from flashing while stored keys are checked. App shell 279.9 KB gz
 it and four of its five findings were fixed. Not fixed, by choice: a tab left on the
 public page can flash the unlock screen when another tab signs in.
 
-Still to do from the plan: PR 5 (#316, open), then PR 4, then PR 6.
+**PR 5 landed 2026-11-28 (#316).** MiniSearch loads after paint in its own
+`vendor-minisearch` chunk (A4), and search documents no longer keep a second copy of
+each note's HTML (C20). Until the index loads, search uses a plain-text fallback and
+holds back "No thoughts found". App shell 279.9 → 276.0 KB gzip, limit 277. The
+precache limit rose 980 → 982 KB by the owner's decision. Gemini built it; Opus
+reviewed it and Gemini fixed the findings. The boot-time gain claimed for it could
+not be reproduced: reruns overlapped.
+
+Found along the way and fixed in their own PRs, outside this plan: mouse clicks on
+touch devices (#317), bounds on backup-file Argon2id costs (#318), and the search
+shortcut below 640px (#319).
+
+Still to do from the plan: PR 4 (decrypt cache; C6 needs a large-account
+measurement first), then PR 6 (editor typing; profile first). Neither is started.
 
 No PR unless a measurement justifies it: A6, A8, C14, C18.
 

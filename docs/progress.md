@@ -1055,3 +1055,8 @@ not reconstructed here; see `docs/archive/` for the plans of that era.
   comparing and rebinding the live `note.content` string reference alongside a
   `WeakMap<Note, IndexedEntry>` fast path so sync refreshes release older HTML
   allocations and title-only edits reindex without reparsing HTML.
+- **2026-11-28** — Search shortcut works below 640px (#319). `HeaderShell` rendered its
+  center content in both header rows and hid one with CSS, so two search inputs shared
+  one id and focus-by-id reached the hidden one. It now renders the center in one row,
+  chosen by `matchMedia('(min-width: 40rem)')`. Fixes the library and the Practice
+  Space. Crossing 640px while typing drops focus; the text stays.
