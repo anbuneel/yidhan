@@ -113,6 +113,24 @@ reviews it. The two models work in separate worktrees.
 | 5. Search index | A4, C20 | Gemini | Opus | `useNoteSearch.ts` only. No sync-engine code. |
 | 6. Editor typing | C11, with the #288 cases as regression tests | Opus | Gemini | Save path. Multi-agent review. Last, alone. |
 
+### Status, 2026-11-28
+
+| PR | State | App shell after, KB gzip |
+|---|---|---|
+| 0. Timing harness | Merged, #309 | 329.9 |
+| 1. Bytes | Merged, #311 | 298.6 |
+| 2. Library feel | Merged, #313 | 278.8 |
+| 3. Unlock worker | Merged, #315 | 279.6 |
+| Target 285 and C7 | Merged, #314 | 279.9 |
+| 5. Search index | Merged, #316 | 276.0 |
+| 4. Decrypt cache | Not started. Waits on a large-account measurement | |
+| 6. Editor typing | Not started. Waits on a typing profile | |
+
+The CI limit is 277 KB and the target 285 KB. The unlock freeze is gone. The timing
+gains of PR 2 and PR 5 are not confirmed; a measurement session started 2026-11-28
+reruns the harness across these commits, profiles typing and measures a 300-note
+library. Nothing has been run on a real phone or touchscreen laptop.
+
 **PR 0 landed 2026-11-27 (#309).** Baseline on a Windows dev box, 4x throttle: boot to
 library 1,231 ms, note open 910 ms cold and 573 ms warm, typing p95 83 ms with 45 long
 tasks over 60 keys on a rich 2,500-word note. Two things follow. PR 6 stays: per-keystroke
