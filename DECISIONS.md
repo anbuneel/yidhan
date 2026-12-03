@@ -19,6 +19,26 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-03 — Three bundle limits rise for the security dependency updates
+
+**Status:** Active
+
+**Why:** PR #320 updates dependencies to clear the production findings from `npm audit`.
+The newer packages are larger and CI failed three budgets. App-shell JS rose from 275.9
+to 279.4 KB, which the `dompurify` 3.3.1 to 3.5.1 update accounts for. The largest chunk,
+`vendor-tiptap`, rose from 116.1 to 137.7 KB with Tiptap 3.35.1. Tiptap 3.30.5, which
+also cleared the production audit, still gave 134.2 KB. The precache rose from 980.8 to
+1005.9 KB. All sizes are gzip, built with a Sentry DSN as CI does.
+
+**Decision:** Raise `appShellJs.limitKB` to 281, `largestChunk.limitKB` to 139 and
+`precache.limitKB` to 1007 (measurement plus 1 KB, rounded up). All three targets are
+unchanged and still above the new limits. The owner confirmed this on 2026-12-03.
+
+**Rejected:** Dropping the Tiptap and `dompurify` updates, which leaves known flaws in
+production dependencies. Staying on Tiptap 3.30.5, which still needs the raise.
+
+---
+
 ## 2026-11-28 — Shell-size plan closed; decrypt cache (PR 4) and editor typing (PR 6) dropped
 
 **Status:** Active
