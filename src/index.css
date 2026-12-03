@@ -2396,11 +2396,18 @@ textarea:focus,
   overflow: hidden;
 }
 
+/* ReactRenderer wraps the list in its own div. The popup's height limit has to
+   pass through it, or nothing clips the list and it cannot scroll. */
+.slash-command-popup > .react-renderer,
+.slash-command-menu {
+  max-height: inherit;
+}
+
 .slash-command-menu {
   width: 100%;
-  max-height: inherit;
   overflow-y: auto;
   padding: 4px;
+  scroll-padding-block: 4px;
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-plain);
   color: var(--color-text-primary);

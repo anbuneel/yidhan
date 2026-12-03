@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.27.10', date: '2026-12-04', changes: [
+    { type: 'fix', text: 'The / menu in a note now scrolls when it is taller than the screen allows, by wheel, touch or arrow keys. Before, the commands at the bottom were cut off and could not be seen' },
+  ] },
   { version: '3.27.8', date: '2026-11-28', changes: [
     { type: 'fix', text: 'On a phone or a narrow window, Ctrl+K (Cmd+K on a Mac) now puts the cursor in the search box. Before, it did nothing below 640 pixels wide' },
   ] },

@@ -57,8 +57,12 @@ export const SlashCommand = Extension.create({
           const positionPopup = () => {
             const anchor = latestProps?.clientRect?.();
             if (!popup || !anchor) return;
-            const menu = popup.getBoundingClientRect();
-            const position = getSlashMenuPosition(anchor, menu, {
+            const box = popup.getBoundingClientRect();
+            // Place by the height the whole list wants, not the height it is clipped
+            // to now. Otherwise a menu given more room above the cursor grows over it.
+            const list = popup.querySelector<HTMLElement>('.slash-command-menu');
+            const height = list ? list.scrollHeight + list.offsetHeight - list.clientHeight : box.height;
+            const position = getSlashMenuPosition(anchor, { width: box.width, height }, {
               width: window.innerWidth,
               height: window.innerHeight,
             });
@@ -66,14 +70,6 @@ export const SlashCommand = Extension.create({
             popup.style.top = `${position.top}px`;
             popup.style.maxHeight = `${position.maxHeight}px`;
             popup.dataset.placement = position.placement;
-          };
-
-          // Tiptap renders the list and delivers its items after onStart returns. A
-          // measure taken before that finds an empty menu, places it below and clips
-          // it there. Measure again without the clip whenever the list changes size.
-          const repositionForNewContent = () => {
-            if (popup) popup.style.maxHeight = '';
-            positionPopup();
           };
 
           const destroyPopup = () => {
@@ -118,7 +114,10 @@ export const SlashCommand = Extension.create({
               window.addEventListener('resize', positionPopup);
               positionPopup();
               requestAnimationFrame(positionPopup);
-              contentObserver = new ResizeObserver(repositionForNewContent);
+              // Tiptap renders the list and delivers its items after onStart returns,
+              // so the measures above can find an empty menu. Measure again whenever
+              // the list changes size.
+              contentObserver = new ResizeObserver(positionPopup);
               contentObserver.observe(component.element);
             },
             onUpdate: updateComponent,
