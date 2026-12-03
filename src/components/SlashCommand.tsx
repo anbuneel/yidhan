@@ -52,6 +52,7 @@ export const SlashCommand = Extension.create({
           let component: ReactRenderer<CommandListRef> | null = null;
           let popup: HTMLDivElement | null = null;
           let latestProps: SuggestionProps | null = null;
+          let contentObserver: ResizeObserver | null = null;
 
           const positionPopup = () => {
             const anchor = latestProps?.clientRect?.();
@@ -67,9 +68,19 @@ export const SlashCommand = Extension.create({
             popup.dataset.placement = position.placement;
           };
 
+          // Tiptap renders the list and delivers its items after onStart returns. A
+          // measure taken before that finds an empty menu, places it below and clips
+          // it there. Measure again without the clip whenever the list changes size.
+          const repositionForNewContent = () => {
+            if (popup) popup.style.maxHeight = '';
+            positionPopup();
+          };
+
           const destroyPopup = () => {
             document.removeEventListener('scroll', positionPopup, true);
             window.removeEventListener('resize', positionPopup);
+            contentObserver?.disconnect();
+            contentObserver = null;
             popup?.remove();
             component?.destroy();
             popup = null;
@@ -107,6 +118,8 @@ export const SlashCommand = Extension.create({
               window.addEventListener('resize', positionPopup);
               positionPopup();
               requestAnimationFrame(positionPopup);
+              contentObserver = new ResizeObserver(repositionForNewContent);
+              contentObserver.observe(component.element);
             },
             onUpdate: updateComponent,
             onKeyDown: (props: SuggestionKeyDownProps) => {
