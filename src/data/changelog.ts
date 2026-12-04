@@ -9,6 +9,7 @@ export interface ChangelogEntry {
 export const changelog: ChangelogEntry[] = [
   { version: '3.27.9', date: '2026-12-04', changes: [
     { type: 'improvement', text: 'Long note titles take less room. A title past 60 characters is set a size smaller, and a very long one rests at two lines. Click the title to see and edit all of it' },
+    { type: 'improvement', text: 'A short note now sits on a taller page, about 60% of the screen, so it reads as a page and not a small card. The page still grows as you write' },
   ] },
   { version: '3.27.8', date: '2026-11-28', changes: [
     { type: 'fix', text: 'On a phone or a narrow window, Ctrl+K (Cmd+K on a Mac) now puts the cursor in the search box. Before, it did nothing below 640 pixels wide' },

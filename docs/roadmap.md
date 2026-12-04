@@ -170,7 +170,6 @@ the "done when" below is the summary, that document is the detail.
 
 | # | Item | Effort | Needs | Done when |
 |---|------|--------|-------|-----------|
-| 64 | Manuscript grows with content; minimum height about 60 vh | days |  | Short notes read as a page · visual regression |
 | 66 | Edge states designed: locked note, offline editor, failed sync, expired letter, on-this-device-only | days |  | Each state has a screen and a Storybook-style fixture · visual regression |
 | 67 | Playwright axe pass in CI; reduced motion and contrast checks per theme | days | Needs #37 | CI fails on new violations · CI log |
 | 68 | Screen-reader verification: editor labelling, status announcements, focus order, modal behaviour | days |  | Checklist passed with VoiceOver and NVDA; the save status is announced · checklist in repo |
