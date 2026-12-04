@@ -171,7 +171,6 @@ the "done when" below is the summary, that document is the detail.
 | # | Item | Effort | Needs | Done when |
 |---|------|--------|-------|-----------|
 | 66 | Edge states designed: locked note, offline editor, failed sync, expired letter, on-this-device-only | days |  | Each state has a screen and a Storybook-style fixture · visual regression |
-| 67 | Playwright axe pass in CI; reduced motion and contrast checks per theme | days | Needs #37 | CI fails on new violations · CI log |
 | 68 | Screen-reader verification: editor labelling, status announcements, focus order, modal behaviour | days |  | Checklist passed with VoiceOver and NVDA; the save status is announced · checklist in repo |
 | 108 | Card-to-manuscript view transition and its reverse, progressive enhancement | weeks | Needs #28 | Works in Chrome and Safari; instant elsewhere; respects reduced motion · visual check per browser |
 | 109 | Reading settings: text size (three steps), line length, body typeface. The Washi and Mori themes were deleted in the redesign (2026-11-09) | days |  | Settings persist per device and survive a refresh · E2E |

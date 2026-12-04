@@ -11,6 +11,7 @@ export const changelog: ChangelogEntry[] = [
     { type: 'improvement', text: 'Long note titles take less room. A title past 60 characters is set a size smaller, and a very long one rests at two lines. Click the title to see and edit all of it' },
     { type: 'improvement', text: 'A short note now sits on a taller page, about 60% of the screen, so it reads as a page and not a small card. The page still grows as you write' },
     { type: 'fix', text: 'On a phone, the time bar at the bottom of the library fades back after it appears for a new section. Before, it stayed fully shown until you scrolled up or touched the screen' },
+    { type: 'fix', text: 'On the home page, the three sample note links are now named by the title and preview you see. Voice control can open one by saying its title' },
   ] },
   { version: '3.27.8', date: '2026-11-28', changes: [
     { type: 'fix', text: 'On a phone or a narrow window, Ctrl+K (Cmd+K on a Mac) now puts the cursor in the search box. Before, it did nothing below 640 pixels wide' },
