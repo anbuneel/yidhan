@@ -190,7 +190,7 @@ the "done when" below is the summary, that document is the detail.
 | # | Item | Effort | Needs | Done when |
 |---|------|--------|-------|-----------|
 | 62 | Input-path work: stop lifting `getHTML()` into `Editor` state on every keystroke; stop re-attaching visibility listeners per character; measure KDF and library decryption | weeks |  | Typing p95 under 100 ms on the long-note fixture · #80 |
-| 120 | Fix set-state-during-render (`ChapterSection`, `TimeRibbon`); retire react-doctor suppressions progressively | days |  | Suppressions under 5 with no behaviour change · lint |
+| 120 | Retire react-doctor suppressions progressively. `TimeRibbon` no longer touches a ref while rendering (2026-12-04); `ChapterSection` sets state while rendering in the guarded previous-value form React documents, and removing it would change when a collapsed chapter reopens | days |  | Suppressions under 5 with no behaviour change · lint |
 | 121 | Migration ordering and drift verification automated in CI against a staging database, plus the release-time check against production from #36 | weeks | Needs #36 | CI fails when the app is ahead of the staging schema; the release PR records the production check · CI |
 
 ### Testing
