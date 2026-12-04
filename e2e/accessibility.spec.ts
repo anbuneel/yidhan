@@ -26,12 +26,14 @@ import { join } from 'node:path';
  * runs for real (Argon2id in wasm), which gives the unlock screen and Settings a
  * real vault to open.
  *
- * Not in CI yet: roadmap item 67 is the CI version. It skips unless `A11Y_AUDIT=1`:
- *   A11Y_AUDIT=1 npx playwright test e2e/accessibility.spec.ts --project=chromium
+ * In CI (roadmap item 67): it runs with `npm run e2e`, in the chromium project only,
+ * because it sets its own viewport. A new violation fails the `e2e` job. Alone:
+ *   npx playwright test e2e/accessibility.spec.ts --project=chromium
+ * `A11Y_AUDIT=0` skips it.
  * Set `A11Y_REPORT_DIR` to also write each scan's violations as JSON.
  */
 
-const AUDIT = process.env.A11Y_AUDIT === '1';
+const AUDIT = process.env.A11Y_AUDIT !== '0';
 const REPORT_DIR = process.env.A11Y_REPORT_DIR;
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -212,7 +214,7 @@ for (const theme of THEMES) {
     const label = `${theme.name} ${zoom.name}`;
 
     test.describe(`Accessibility · ${label} @a11y`, () => {
-      test.skip(!AUDIT, 'Set A11Y_AUDIT=1 to run the accessibility pass (item 160).');
+      test.skip(!AUDIT, 'A11Y_AUDIT=0 skips the accessibility pass.');
       test.use({
         viewport: zoom.viewport,
         deviceScaleFactor: zoom.deviceScaleFactor,
@@ -222,7 +224,8 @@ for (const theme of THEMES) {
         storageState: { cookies: [], origins: [] },
       });
 
-      test.beforeEach(async ({ page }) => {
+      test.beforeEach(async ({ page }, testInfo) => {
+        test.skip(testInfo.project.name !== 'chromium', 'The accessibility pass sets its own viewport.');
         await page.addInitScript((value) => window.localStorage.setItem('yidhan-theme', value), theme.value);
       });
 

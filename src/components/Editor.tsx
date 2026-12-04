@@ -6,6 +6,7 @@ import { keepReleasedDraft } from '../utils/keepReleasedDraft';
 import { replaceContentWithFreshHistory } from '../utils/editorHistory';
 import toast from 'react-hot-toast';
 import { MAX_NOTE_TITLE_LENGTH } from '../utils/validation';
+import { fitTitle, isLongTitle } from '../utils/titleFit';
 import { heldSaves } from '../stores/heldSaves';
 import { noteSaveQueue } from '../stores/noteSaveQueue';
 import { Suspense, useState, useEffect, useLayoutEffect, useEffectEvent, useRef, useCallback } from 'react';
@@ -1042,16 +1043,9 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
 
   const handleTitleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setTitle(e.target.value);
-    // Auto-resize
-    if (titleRef.current) {
-      const el = titleRef.current;
-      el.style.height = 'auto';
-      requestAnimationFrame(() => {
-        if (el) {
-          el.style.height = el.scrollHeight + 'px';
-        }
-      });
-    }
+    // Auto-resize, after React has applied the size step for a long title.
+    const el = titleRef.current;
+    if (el) requestAnimationFrame(() => fitTitle(el));
   };
 
   const handleContentChange = (newContent: string) => {
@@ -1126,20 +1120,31 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
 
   // Auto-resize title on mount and handle initial focus
   useEffect(() => {
-    if (titleRef.current) {
-      titleRef.current.style.height = 'auto';
-      const el = titleRef.current;
-      const shouldFocus = !hasContent;
-      requestAnimationFrame(() => {
-        if (el) {
-          el.style.height = el.scrollHeight + 'px';
-          if (shouldFocus) {
-            el.focus();
-          }
-        }
-      });
-    }
+    const el = titleRef.current;
+    if (!el) return;
+    const shouldFocus = !hasContent;
+    requestAnimationFrame(() => {
+      if (shouldFocus) el.focus();
+      fitTitle(el);
+    });
   }, [note.id, hasContent]);
+
+  // The title rests at two lines and opens in full while the writer is in it.
+  // Line breaks move with the window width and when the display font arrives.
+  useEffect(() => {
+    const el = titleRef.current;
+    if (!el) return;
+    const refit = () => fitTitle(el);
+    el.addEventListener('focus', refit);
+    el.addEventListener('blur', refit);
+    window.addEventListener('resize', refit);
+    document.fonts?.ready.then(refit).catch(() => {});
+    return () => {
+      el.removeEventListener('focus', refit);
+      el.removeEventListener('blur', refit);
+      window.removeEventListener('resize', refit);
+    };
+  }, [note.id]);
 
   const handleDelete = () => {
     setShowDeleteConfirm(true);
@@ -1811,13 +1816,13 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
               placeholder="Untitled"
               className="editor-title w-full font-medium bg-transparent outline-none resize-none overflow-hidden leading-tight"
               style={{
-                // The display cut has one weight, 500 (font-medium).
+                // One weight, 500 (font-medium). Size: index.css.
                 fontFamily: 'var(--font-title)',
-                fontSize: '2.25rem',
                 color: 'var(--color-text-primary)',
                 letterSpacing: '-0.02em',
                 caretColor: 'var(--color-accent)',
               }}
+              data-long={isLongTitle(title) ? 'true' : undefined}
               rows={1}
             />
 

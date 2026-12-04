@@ -76,15 +76,23 @@ export function TimeRibbon({
     showRibbon();
   });
 
-  // Track previous chapter for section change detection
-  const prevChapterRef = useRef<ChapterKey | null>(currentChapter);
-
-  // Show on section change (using render-time comparison to avoid lint warning)
-  if (currentChapter !== prevChapterRef.current && currentChapter !== null) {
-    prevChapterRef.current = currentChapter;
+  // Show on section change. The previous chapter is state, not a ref: a ref
+  // must not be read or written while rendering. Leaving every chapter (null)
+  // is not a change, so coming back to the same one does not show the ribbon.
+  const [prevChapter, setPrevChapter] = useState<ChapterKey | null>(currentChapter);
+  if (currentChapter !== null && currentChapter !== prevChapter) {
+    setPrevChapter(currentChapter);
     setIsVisible(true);
-    // Reset timer will be handled by the effect below
   }
+
+  // A ribbon shown by a section change hides again after the usual wait. The
+  // first chapter is skipped: the effect below owns the first, longer wait.
+  const timedChapterRef = useRef<ChapterKey | null>(currentChapter);
+  useEffect(() => {
+    if (currentChapter === null || currentChapter === timedChapterRef.current) return;
+    timedChapterRef.current = currentChapter;
+    resetHideTimer();
+  }, [currentChapter, resetHideTimer]);
 
   // Auto-hide with scroll direction awareness
   useEffect(() => {
