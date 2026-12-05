@@ -202,45 +202,55 @@ test.describe('editor fluency', () => {
     await expect.poll(scrollTop).toBe(0);
   });
 
-  test('slash menu scrolls by touch and keeps its place when the note scrolls', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 600 });
-    await openBlankPracticeNote(page);
-    const editor = page.getByTestId('rich-text-editor').locator('.ProseMirror');
-    await editor.click();
-    for (let line = 0; line < 24; line += 1) {
-      await page.keyboard.type(`Line ${line}`);
-      await page.keyboard.press('Enter');
-    }
-    const scroller = page.getByTestId('note-editor');
-    await scroller.evaluate((element) => { element.scrollTop = element.scrollHeight; });
-    await page.keyboard.type('/');
+  test.describe('slash menu under a finger', () => {
+    test.use({ hasTouch: true });
 
-    const popup = page.locator('[data-editor-popover="slash"]');
-    const list = popup.locator('.slash-command-menu');
-    await expect(popup).toHaveAttribute('data-placement', 'above');
-    await expect.poll(() => list.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+    test('slash menu scrolls by touch and keeps its place when the note scrolls', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 600 });
+      await openBlankPracticeNote(page);
+      const editor = page.getByTestId('rich-text-editor').locator('.ProseMirror');
+      await editor.click();
+      for (let line = 0; line < 24; line += 1) {
+        await page.keyboard.type(`Line ${line}`);
+        await page.keyboard.press('Enter');
+      }
+      const scroller = page.getByTestId('note-editor');
+      await scroller.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+      await page.keyboard.type('/');
 
-    const box = (await popup.boundingBox())!;
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Input.synthesizeScrollGesture', {
-      x: Math.round(box.x + box.width / 2),
-      y: Math.round(box.y + box.height - 30),
-      yDistance: -150,
-      gestureSourceType: 'touch',
+      const popup = page.locator('[data-editor-popover="slash"]');
+      const list = popup.locator('.slash-command-menu');
+      await expect(popup).toHaveAttribute('data-placement', 'above');
+      await expect.poll(() => list.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+
+      const box = (await popup.boundingBox())!;
+      // Playwright has no touch drag, so this sends touch input through the Chrome
+      // DevTools Protocol, one finger moving up the list.
+      const x = Math.round(box.x + box.width / 2);
+      const startY = Math.round(box.y + box.height - 30);
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: startY }] });
+      for (let step = 1; step <= 10; step += 1) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: startY - step * 15 }] });
+      }
+      // Hold still before lifting, so there is no fling to move the list afterwards.
+      await page.waitForTimeout(150);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await cdp.detach();
+      await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+      const held = await list.evaluate((element) => element.scrollTop);
+
+      // Scrolling the note moves the cursor down and gives the menu more room. It
+      // grows upwards, clear of the cursor, without losing its own scroll position.
+      await scroller.evaluate((element) => { element.scrollTop -= 32; });
+      await expect.poll(async () => (await popup.boundingBox())!.height).toBeGreaterThan(box.height);
+      const gap = await popup.evaluate((element) => {
+        const caret = window.getSelection()!.getRangeAt(0).getBoundingClientRect();
+        return caret.top - element.getBoundingClientRect().bottom;
+      });
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(await list.evaluate((element) => element.scrollTop)).toBe(held);
     });
-    await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
-    const held = await list.evaluate((element) => element.scrollTop);
-
-    // Scrolling the note moves the cursor down and gives the menu more room. It
-    // grows upwards, clear of the cursor, without losing its own scroll position.
-    await scroller.evaluate((element) => { element.scrollTop -= 32; });
-    await expect.poll(async () => (await popup.boundingBox())!.height).toBeGreaterThan(box.height);
-    const gap = await popup.evaluate((element) => {
-      const caret = window.getSelection()!.getRangeAt(0).getBoundingClientRect();
-      return caret.top - element.getBoundingClientRect().bottom;
-    });
-    expect(gap).toBeGreaterThanOrEqual(0);
-    expect(await list.evaluate((element) => element.scrollTop)).toBe(held);
   });
 
   test('the tag picker and writing details open in front of the toolbar and the note body', async ({ page, isMobile }) => {
