@@ -38,6 +38,13 @@ describe('RichTextEditor extensions', () => {
     }
   });
 
+  it('names the editing surface as a multiline text box', async () => {
+    const view = render(<RichTextEditor content="<p></p>" onChange={vi.fn()} />);
+    const body = await view.findByRole('textbox', { name: 'Note body' });
+    expect(body).toHaveAttribute('aria-multiline', 'true');
+    expect(body).toHaveClass('ProseMirror');
+  });
+
   it('converts plain-text Markdown paste while leaving HTML clipboard content to the browser', async () => {
     const ready = vi.fn<(editor: Editor) => void>();
     render(<RichTextEditor content="<p></p>" onChange={vi.fn()} onEditorReady={ready} />);

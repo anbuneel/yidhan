@@ -66,9 +66,11 @@ describe('EditorSettings', () => {
 
   it('stops following the setting once the editor is destroyed', () => {
     const editor = new Editor({ extensions: [StarterKit, SmartTypography], content: '<p></p>' });
+    // Tiptap clears editor.storage on destroy, so keep the extension's own object.
+    const storage = editor.storage.smartTypography;
     editor.destroy();
     render(<EditorSettings />);
     fireEvent.click(screen.getByRole('switch', { name: 'Smart typography' }));
-    expect(editor.storage.smartTypography.enabled).toBe(true);
+    expect(storage.enabled).toBe(true);
   });
 });

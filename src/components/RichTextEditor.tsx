@@ -148,6 +148,9 @@ export function RichTextEditor({ content, onChange, onBlur, noteId, autoFocus, o
     editorProps: {
       attributes: {
         class: 'prose-editor',
+        // Tiptap gives the editing surface role="textbox", so it needs a name.
+        'aria-label': 'Note body',
+        'aria-multiline': 'true',
       },
       handlePaste,
     },
