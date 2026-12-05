@@ -355,6 +355,21 @@ describe('Editor', () => {
   });
 
   describe('title editing', () => {
+    it('marks a title past 60 characters as long, and not one at 60', () => {
+      const { rerender } = render(
+        <Editor {...defaultProps} note={createMockNote({ title: 'a'.repeat(60) })} />,
+      );
+      expect(screen.getByLabelText('Note title')).not.toHaveAttribute('data-long');
+      rerender(<Editor {...defaultProps} note={createMockNote({ id: 'note-long', title: 'a'.repeat(61) })} />);
+      expect(screen.getByLabelText('Note title')).toHaveAttribute('data-long', 'true');
+    });
+    it('drops the long mark when the title is shortened', () => {
+      render(<Editor {...defaultProps} note={createMockNote({ title: 'a'.repeat(80) })} />);
+      const title = screen.getByLabelText('Note title');
+      expect(title).toHaveAttribute('data-long', 'true');
+      fireEvent.change(title, { target: { value: 'Short' } });
+      expect(title).not.toHaveAttribute('data-long');
+    });
     it('moves title Enter to the start of the body, except during composition', () => {
       render(<Editor {...defaultProps} />);
       const title = screen.getByLabelText('Note title');

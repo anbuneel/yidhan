@@ -98,7 +98,7 @@ test.describe('Landing shell', () => {
   test('each sample link opens its own note and does not duplicate an edited starter', async ({ page }) => {
     await page.goto('/');
 
-    await page.getByRole('link', { name: /open “why i still buy used books”/i }).click();
+    await page.getByRole('link', { name: /why i still buy used books/i }).click();
     await expect(page.getByTestId('note-editor')).toBeVisible();
     await expect(page.getByLabel('Note title')).toHaveValue('Why I still buy used books');
     await expect(page).toHaveURL(/\/demo$/);
@@ -118,7 +118,7 @@ test.describe('Landing shell', () => {
       .toBe('Edited used books note');
 
     await page.goto('/');
-    await page.getByRole('link', { name: /open “why i still buy used books”/i }).click();
+    await page.getByRole('link', { name: /why i still buy used books/i }).click();
     await expect(page.getByTestId('note-editor')).toBeVisible();
     await expect(page.getByLabel('Note title')).toHaveValue('Edited used books note');
 

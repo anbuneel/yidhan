@@ -184,8 +184,9 @@ export function LandingPage({
                     onDemoNoteClick(note.id);
                   }}
                   className="landing-sample focus-ring"
-                  aria-label={`Open “${note.title}” in the practice space`}
                 >
+                  {/* No aria-label: the name is the title and preview a reader
+                      sees, so a voice command for the visible words finds it. */}
                   <span className="landing-sample-title">{note.title}</span>
                   <span className="landing-sample-preview">{note.preview}</span>
                 </a>

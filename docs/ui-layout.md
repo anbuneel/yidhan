@@ -174,6 +174,15 @@ Row 2: [         Search...          ]
 (logo + breadcrumb integrated)          (save status + delete)
 ```
 
+The title is 2.25rem. Past 60 characters it steps down to 1.75rem, the body H2 size, so
+a 120-character title fits in two lines on a wide screen. While the writer is not in it,
+the title rests at two lines and the end of the second line fades; focusing it shows
+every line. `src/utils/titleFit.ts` owns both rules.
+
+The sheet is at least about 60% of the screen tall and grows with the note. The note
+body carries that minimum height, so a click on the blank part of the sheet lands in
+the note.
+
 The `/ Note Title` half of the breadcrumb appears only once the editable title has
 scrolled under the header — it is a scroll-to-top button, so it says nothing while the
 title it scrolls to is on screen. Below 640px it never appears: the header is already
