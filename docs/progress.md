@@ -1073,3 +1073,9 @@ not reconstructed here; see `docs/archive/` for the plans of that era.
   project; turning it on found one violation, an `aria-label` on the landing sample
   links that left out their visible text. Items 64 and 65 shipped without a
   visual-regression test: the repo has no screenshot suite.
+- **2026-12-05** — Focus trap edge-case tests; #257 and #258 closed (#322). Both issues
+  were already fixed by #282 and were still open on GitHub. They are now closed with a
+  pointer to it. `src/hooks/useModalFocusTrap.test.tsx` adds 21 tests on the hook
+  itself: a dialog with nothing to focus, an opener gone at close, no interception when
+  no modal is open, remounts under StrictMode, stacked modals and Tab wrapping. The
+  hook is unchanged. #258 was checked in code and unit tests, not on a real phone.
