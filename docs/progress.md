@@ -1060,3 +1060,22 @@ not reconstructed here; see `docs/archive/` for the plans of that era.
   one id and focus-by-id reached the hidden one. It now renders the center in one row,
   chosen by `matchMedia('(min-width: 40rem)')`. Fixes the library and the Practice
   Space. Crossing 640px while typing drops focus; the text stays.
+
+## 2026-12
+
+- **2026-12-04** — Polish: long titles, taller sheet, time ribbon, accessibility checks
+  in CI (#321). Roadmap items 64, 65 and 67, and part of 120. A note title past 60
+  characters is set at 1.75rem and rests at two lines when not focused
+  (`src/utils/titleFit.ts`). The editor body has a minimum height, so the sheet is about
+  60% of the screen tall. `TimeRibbon` no longer touches a ref while rendering, and a
+  ribbon shown by a section change now hides again; it had no timer. `ChapterSection`
+  is unchanged. `e2e/accessibility.spec.ts` runs with `npm run e2e` in the chromium
+  project; turning it on found one violation, an `aria-label` on the landing sample
+  links that left out their visible text. Items 64 and 65 shipped without a
+  visual-regression test: the repo has no screenshot suite.
+- **2026-12-05** — Focus trap edge-case tests; #257 and #258 closed (#322). Both issues
+  were already fixed by #282 and were still open on GitHub. They are now closed with a
+  pointer to it. `src/hooks/useModalFocusTrap.test.tsx` adds 21 tests on the hook
+  itself: a dialog with nothing to focus, an opener gone at close, no interception when
+  no modal is open, remounts under StrictMode, stacked modals and Tab wrapping. The
+  hook is unchanged. #258 was checked in code and unit tests, not on a real phone.

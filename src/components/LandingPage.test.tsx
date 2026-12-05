@@ -31,6 +31,9 @@ function renderLanding() {
   return { ...props, container: view.container };
 }
 
+const sampleLinks = () =>
+  screen.getAllByRole('link').filter((link) => link.classList.contains('landing-sample'));
+
 describe('LandingPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -167,9 +170,18 @@ describe('LandingPage', () => {
     expect(section).toHaveTextContent(/lose both/i);
   });
 
+  it('names each sample link by the title and preview it shows', () => {
+    renderLanding();
+    for (const opener of sampleLinks()) {
+      expect(opener).not.toHaveAttribute('aria-label');
+      const title = opener.querySelector('.landing-sample-title')!.textContent!;
+      expect(opener).toHaveAccessibleName(expect.stringContaining(title));
+    }
+  });
+
   it('gives each sample a one-line plain-text preview, not markup', () => {
     renderLanding();
-    const openers = screen.getAllByRole('link', { name: /^open “.+” in the practice space$/i });
+    const openers = sampleLinks();
     for (const opener of openers) {
       const preview = opener.querySelector('.landing-sample-preview')!;
       expect(preview.textContent!.length).toBeGreaterThan(0);
@@ -231,7 +243,7 @@ describe('LandingPage', () => {
   it('each sample note links to its own practice route and opens that note on plain click only', () => {
     const props = renderLanding();
 
-    const openers = screen.getAllByRole('link', { name: /^open “.+” in the practice space$/i });
+    const openers = sampleLinks();
     expect(openers).toHaveLength(3);
     expect(screen.queryByText('Welcome to Yidhan')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Opening draft' })).not.toBeInTheDocument();

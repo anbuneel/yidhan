@@ -170,10 +170,7 @@ the "done when" below is the summary, that document is the detail.
 
 | # | Item | Effort | Needs | Done when |
 |---|------|--------|-------|-----------|
-| 64 | Manuscript grows with content; minimum height about 60 vh | days |  | Short notes read as a page · visual regression |
-| 65 | Title capped at two lines with a smaller size past 60 characters; mirrors body H1 metrics | days |  | A 120-character title fits in two lines at 1440 px · visual regression |
 | 66 | Edge states designed: locked note, offline editor, failed sync, expired letter, on-this-device-only | days |  | Each state has a screen and a Storybook-style fixture · visual regression |
-| 67 | Playwright axe pass in CI; reduced motion and contrast checks per theme | days | Needs #37 | CI fails on new violations · CI log |
 | 68 | Screen-reader verification: editor labelling, status announcements, focus order, modal behaviour | days |  | Checklist passed with VoiceOver and NVDA; the save status is announced · checklist in repo |
 | 108 | Card-to-manuscript view transition and its reverse, progressive enhancement | weeks | Needs #28 | Works in Chrome and Safari; instant elsewhere; respects reduced motion · visual check per browser |
 | 109 | Reading settings: text size (three steps), line length, body typeface. The Washi and Mori themes were deleted in the redesign (2026-11-09) | days |  | Settings persist per device and survive a refresh · E2E |
@@ -192,7 +189,7 @@ the "done when" below is the summary, that document is the detail.
 | # | Item | Effort | Needs | Done when |
 |---|------|--------|-------|-----------|
 | 62 | Input-path work: stop lifting `getHTML()` into `Editor` state on every keystroke; stop re-attaching visibility listeners per character; measure KDF and library decryption | weeks |  | Typing p95 under 100 ms on the long-note fixture · #80 |
-| 120 | Fix set-state-during-render (`ChapterSection`, `TimeRibbon`); retire react-doctor suppressions progressively | days |  | Suppressions under 5 with no behaviour change · lint |
+| 120 | Retire react-doctor suppressions progressively. `TimeRibbon` no longer touches a ref while rendering (2026-12-04); `ChapterSection` sets state while rendering in the guarded previous-value form React documents, and removing it would change when a collapsed chapter reopens | days |  | Suppressions under 5 with no behaviour change · lint |
 | 121 | Migration ordering and drift verification automated in CI against a staging database, plus the release-time check against production from #36 | weeks | Needs #36 | CI fails when the app is ahead of the staging schema; the release PR records the production check · CI |
 
 ### Testing
@@ -242,8 +239,8 @@ A recovery key is planned; account recovery is not an omission.
 ## Open GitHub issues
 
 The issue tracker is authoritative for open work. Tracked here for orientation
-only, as of 2026-11-09: #207 (two-account RLS test, a launch gate), #210 (closes with
-item 153), #211, #215, #27, #257 and #258 (focus traps and reduced motion, from the
-item 160 pass), and #249, which gathers the P3 review debt deferred from the spring
-reviews, #29 included. Issues that duplicated roadmap items were closed with a pointer
+only, as of 2026-12-05: #207 (two-account RLS test, a launch gate), #210 (closes with
+item 153), #211, #215, #27, and #249, which gathers the P3 review debt deferred from
+the spring reviews, #29 included. #257 and #258 (focus traps and reduced motion) were
+fixed by #282 and are closed. Issues that duplicated roadmap items were closed with a pointer
 to the item.
