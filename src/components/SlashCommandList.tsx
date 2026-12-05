@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useRef,
   useState,
   type ReactNode,
   type Ref,
@@ -27,11 +28,28 @@ interface CommandListProps {
 }
 
 export function CommandList({ items, command, ref }: CommandListProps) {
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  // `reveal` is set when the keyboard moved the selection, so the list follows it.
+  // Pointing must not scroll: the next item would slide under the pointer.
+  const [selection, setSelection] = useState({ index: 0, reveal: false });
+  const menuRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => setSelectedIndex(0), [items]);
+  useEffect(() => {
+    setSelection({ index: 0, reveal: false });
+    if (menuRef.current) menuRef.current.scrollTop = 0;
+  }, [items]);
 
-  const safeSelectedIndex = items.length > 0 ? selectedIndex % items.length : 0;
+  const safeSelectedIndex = items.length > 0 ? selection.index % items.length : 0;
+
+  useEffect(() => {
+    if (!selection.reveal) return;
+    menuRef.current
+      ?.querySelectorAll('[role="menuitem"]')[selection.index]
+      ?.scrollIntoView?.({ block: 'nearest' });
+  }, [selection]);
+
+  const moveSelection = (step: number) => {
+    setSelection(({ index }) => ({ index: (index + step + items.length) % items.length, reveal: true }));
+  };
 
   const selectItem = useCallback(
     (index: number) => {
@@ -47,13 +65,13 @@ export function CommandList({ items, command, ref }: CommandListProps) {
     onKeyDown: ({ event }: SuggestionKeyDownProps) => {
       if (event.key === 'ArrowUp') {
         if (items.length === 0) return true;
-        setSelectedIndex((prev) => (prev + items.length - 1) % items.length);
+        moveSelection(-1);
         return true;
       }
 
       if (event.key === 'ArrowDown') {
         if (items.length === 0) return true;
-        setSelectedIndex((prev) => (prev + 1) % items.length);
+        moveSelection(1);
         return true;
       }
 
@@ -85,6 +103,7 @@ export function CommandList({ items, command, ref }: CommandListProps) {
 
   return (
     <div
+      ref={menuRef}
       className="slash-command-menu"
       role="menu"
       aria-label="Editor commands"
@@ -100,7 +119,11 @@ export function CommandList({ items, command, ref }: CommandListProps) {
             background: index === safeSelectedIndex ? 'var(--color-bg-tertiary)' : 'transparent',
             fontFamily: 'var(--font-body)',
           }}
-          onMouseEnter={() => setSelectedIndex(index)}
+          // Move, not enter: a list that opens or scrolls under a still pointer
+          // must not take the selection.
+          onMouseMove={() => {
+            if (index !== safeSelectedIndex) setSelection({ index, reveal: false });
+          }}
         >
           <span
             className="mt-0.5 shrink-0 opacity-60"
