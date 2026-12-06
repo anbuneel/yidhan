@@ -16,6 +16,7 @@
  * single cooldown-guarded reload.
  */
 
+import { heldSaves } from '../stores/heldSaves';
 import { whenPageLoaded } from './whenPageLoaded';
 
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
@@ -31,6 +32,7 @@ export type UpdateApplier = (reloadPage?: boolean) => Promise<void>;
 
 interface RegisterOptions {
   onNeedRefresh?: () => void;
+  onNeedReload?: () => void;
   onRegisteredSW?: (swUrl: string, registration: ServiceWorkerRegistration | undefined) => void;
   immediate?: boolean;
 }
@@ -66,6 +68,53 @@ function scheduleUpdateChecks(registration: ServiceWorkerRegistration | undefine
   }
 }
 
+/** How long a hidden page waits for running saves before it gives up on this reload. */
+const RELOAD_SAVE_DRAIN_MS = 2000;
+
+let reloadPending = false;
+let reloadListening = false;
+let reloadPage: () => void = () => window.location.reload();
+
+/**
+ * True when reloading now loses nothing the reader can see or has written: the page
+ * is hidden, no Editor is open (its save on hide may still be running), and no held
+ * save is waiting for Retry or Copy. Held saves live in memory only.
+ */
+function canReloadQuietly(): boolean {
+  return (
+    document.visibilityState === 'hidden' &&
+    !heldSaves.hasOpenEditors() &&
+    heldSaves.getSnapshot().length === 0
+  );
+}
+
+async function reloadIfQuiet(): Promise<void> {
+  if (!reloadPending || !canReloadQuietly()) return;
+  if (!(await heldSaves.drainSaves(RELOAD_SAVE_DRAIN_MS))) return;
+  if (!reloadPending || !canReloadQuietly()) return;
+  reloadPending = false;
+  reloadPage();
+}
+
+/**
+ * A new worker has taken control. vite-plugin-pwa's default here is an immediate
+ * `window.location.reload()`, which reloaded the page a few seconds into the first
+ * visit after every deploy: the reader watched the app boot twice, and a reload
+ * mid-sentence would drop held saves. The page keeps running instead, and reloads
+ * the next time it is hidden with nothing unsaved. Until then it runs the old code;
+ * a lazy chunk the new worker no longer serves recovers through lazyWithRetry, as
+ * it always has. A reader who closes the tab first gets the new code on the next
+ * visit, from the new worker's precache.
+ */
+function reloadWhenQuiet(): void {
+  reloadPending = true;
+  if (!reloadListening && typeof document !== 'undefined') {
+    reloadListening = true;
+    document.addEventListener('visibilitychange', () => { void reloadIfQuiet(); });
+  }
+  void reloadIfQuiet();
+}
+
 let pendingRegistration: Promise<boolean> | null = null;
 
 /**
@@ -80,8 +129,9 @@ let pendingRegistration: Promise<boolean> | null = null;
  * `virtual:pwa-register` module, which only exists under a Vite build.
  */
 export function registerServiceWorker(
-  options: { onNeedRefresh?: () => void; registrar?: Registrar } = {}
+  options: { onNeedRefresh?: () => void; registrar?: Registrar; reload?: () => void } = {}
 ): Promise<boolean> {
+  if (options.reload) reloadPage = options.reload;
   if (applyUpdate) return Promise.resolve(true);
   // A second call while the first waits for `load` must not register twice.
   if (pendingRegistration) return pendingRegistration;
@@ -110,6 +160,7 @@ export function registerServiceWorker(
       applyUpdate = registrar({
         immediate: true,
         onNeedRefresh: options.onNeedRefresh,
+        onNeedReload: reloadWhenQuiet,
         onRegisteredSW: (_swUrl, registration) => scheduleUpdateChecks(registration),
       });
 
@@ -165,6 +216,8 @@ export async function removeLegacyRuntimeCaches(): Promise<string[]> {
 export function resetServiceWorkerRegistrationForTests(): void {
   applyUpdate = null;
   pendingRegistration = null;
+  reloadPending = false;
+  reloadPage = () => window.location.reload();
   if (updateIntervalId !== null) {
     clearInterval(updateIntervalId);
     updateIntervalId = null;

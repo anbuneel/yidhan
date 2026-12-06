@@ -19,6 +19,44 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-05 — Sessions batch related items by area
+
+**Status:** Active
+
+**Why:** "One lane per session" (added 2026-09-07 with #224) split every item into its
+own session. Small fixes in one area then each paid for reading the same large files
+again, and the owner had more sessions to start and review than the work needed. The
+cost the rule guarded against is holding several large, unrelated files at once, not
+the number of items. Related items in one area now share a session; a new session
+starts when the work moves to an unrelated large area or the context is already long.
+
+**Rejected:** Keeping one item per session (repeats the same reads for each item).
+Dropping the rule (lets one session hold the editor and the sync engine together).
+
+---
+
+## 2026-12-05 — A new service worker reloads the page only when it is hidden and idle
+
+**Status:** Active
+
+**Why:** With `registerType: 'autoUpdate'`, vite-plugin-pwa's register script calls
+`window.location.reload()` as soon as a new worker activates. Navigation is served
+from the precache, so the first visit after any deploy booted the old shell, then the
+new worker installed a few seconds after `load` and reloaded the page. Readers saw the
+app load twice on most visits, because `main` deploys several times a day. The same
+reload could fire in an open tab after the hourly update check, mid-sentence, and
+drop held saves, which live only in memory. The page now passes `onNeedReload` and
+reloads the next time it is hidden, with no Editor open, no held save, and no save
+still running. `registerType` stays `'autoUpdate'`: the worker still activates
+itself, so no client is pinned to an old shell.
+
+**Rejected:** Never reloading (a long-lived installed window would run old code until
+closed). Reloading on return to the tab (the reader sees the double load again).
+Network-first navigation alone (the new worker still activates afterwards and fires
+the same reload).
+
+---
+
 ## 2026-12-03 — Three bundle limits rise for the security dependency updates
 
 **Status:** Active
