@@ -79,8 +79,10 @@ who raised a finding. No `Author:` header is required (`DECISIONS.md`, 2026-11-2
 Context is the scarce resource. Each rule below costs a sentence and saves tens of
 thousands of tokens.
 
-**One lane per session.** A plan may batch six items; a session should not. Finish one
-cohesive change, then start fresh with a short state summary. Holding `Editor.tsx` and
+**Batch by area, not by item.** Related items that touch the same area belong in one
+session, even several of them: four editor fixes share the cost of reading `Editor.tsx`
+once. Start a fresh session, with a short state summary, when the work moves to an
+unrelated large area or the context is already long. Holding `Editor.tsx` and
 `syncEngine.ts` together is roughly 30k tokens of source before any reasoning happens.
 
 **Never read a large file whole.** `changelog.ts`, `Editor.tsx`, `index.css`,
@@ -148,8 +150,10 @@ incident history behind them.
 `'prompt'` a new worker parks in `waiting` until the page posts `SKIP_WAITING`, and a
 client running stale code cannot post it — so browsers stay pinned to an old precached
 shell indefinitely. Registration is explicit in `src/utils/serviceWorkerUpdates.ts`, not
-vite-plugin-pwa's injected script, so the path is testable. Only `npm run e2e:sw` can
-catch a regression here.
+vite-plugin-pwa's injected script, so the path is testable. Keep its `onNeedReload`:
+the plugin's default reloads the page the moment a new worker activates, which made
+every first visit after a deploy load twice. Only `npm run e2e:sw` can catch a
+regression here.
 
 **Migrations are applied by hand.** A client shipped ahead of its migration fails **only
 on writes**, silently, while reads keep working — which presents as a sync bug, not a
