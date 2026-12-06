@@ -19,6 +19,27 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-06 — The precache limit rises 1 KB for the editor batch
+
+**Status:** Active
+
+**Why:** The editor batch (Esc from the note body, a New note button, a Page width
+setting, spellcheck) adds about 1.0 KB gzip to the precache: the Editor chunk 0.38 KB,
+the release notes 0.28 KB, Settings 0.18 KB, CSS 0.12 KB, the entry 0.10 KB. Main
+measured 1006.8 KB against a 1007 KB limit, so 0.2 KB was left, and no single trim
+recovers 0.8 KB. The precache measured 1007.8 KB with this change, built with a Sentry
+DSN as CI does.
+
+**Decision:** Raise `precache.limitKB` from 1007 to 1009 (measurement rounded up, plus
+1 KB). The 1108 KB target is unchanged and still well above. Raised in its own commit so
+the owner can confirm or drop it at review.
+
+**Rejected:** Shortening the release notes or splitting one feature out to fit under
+1007 KB: the next small feature would hit the same wall, since the headroom was 0.2 KB
+before this change.
+
+---
+
 ## 2026-12-06 — New note in the editor sits in two places; spellcheck uses the browser's language
 
 **Status:** Active

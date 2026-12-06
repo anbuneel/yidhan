@@ -10,6 +10,7 @@
     "Shell-size PR 3 (Argon2id in a worker, C1) raised precache 966.1 -> 978.2 KB, limit raised to 980 (DECISIONS.md, 2026-11-28, owner confirmed): the worker file holds its own copy of hash-wasm (11.4 KB gzip) beside the main-thread fallback chunk.",
     "Shell-size PR 5 (search index, A4 and C20) moved MiniSearch into a lazy vendor-minisearch chunk: appShellJs 279.8 -> 276.0 KB, limit lowered to 277 (target stays 285). The split raised precache 978.2 -> 980.7 KB, limit raised to 982 (pre-approved in DECISIONS.md, 2026-11-28).",
     "The security dependency updates (PR #320) raised appShellJs 275.9 -> 279.4 KB (limit 281), largestChunk 116.1 -> 137.7 KB (limit 139) and precache 980.8 -> 1005.9 KB (limit 1007). Targets are unchanged (DECISIONS.md, 2026-12-03, owner confirmed).",
+    "The editor batch (Esc in the note, New note button, page width, spellcheck) raised precache 1006.8 -> 1007.8 KB, limit raised to 1009 (DECISIONS.md, 2026-12-06). The target is unchanged.",
     "landingPageTotal: the browser spec counts every request until network idle; the build check can only count what index.html names, so it measures less.",
     "landingPageTotal and precache were raised on 2026-11-09 for the Newsreader display cut the owner chose for big titles (DECISIONS.md). Both targets moved with the limits, so the rule above still holds.",
     "precache.forbidden also keeps every HTML file but index.html out: the JavaScript-off documents for the public pages (item 60) serve only visitors who cannot run the worker."
@@ -39,7 +40,7 @@
     "reachesTargetWith": "step 5 (reached: 136.4 KB); shell-size PR 1 measured 116.1 KB; PR #320 measured 137.7 KB"
   },
   "precache": {
-    "limitKB": 1007,
+    "limitKB": 1009,
     "targetKB": 1108,
     "measures": "Precache transfer: every URL in dist/sw.js, counted once",
     "maxPngKB": 100,
