@@ -19,6 +19,53 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-06 — The precache limit rises 1 KB for the editor batch
+
+**Status:** Active
+
+**Why:** The editor batch (Esc from the note body, a New note button, a Page width
+setting, spellcheck) adds about 1.0 KB gzip to the precache: the Editor chunk 0.38 KB,
+the release notes 0.28 KB, Settings 0.18 KB, CSS 0.12 KB, the entry 0.10 KB. Main
+measured 1006.8 KB against a 1007 KB limit, so 0.2 KB was left, and no single trim
+recovers 0.8 KB. The precache measured 1007.8 KB with this change, built with a Sentry
+DSN as CI does.
+
+**Decision:** Raise `precache.limitKB` from 1007 to 1009 (measurement rounded up, plus
+1 KB). The 1108 KB target is unchanged and still well above. Raised in its own commit so
+the owner can confirm or drop it at review.
+
+**Rejected:** Shortening the release notes or splitting one feature out to fit under
+1007 KB: the next small feature would hit the same wall, since the headroom was 0.2 KB
+before this change.
+
+---
+
+## 2026-12-06 — New note in the editor sits in two places; spellcheck uses the browser's language
+
+**Status:** Active
+
+**Why:** The editor had only a shortcut for a new note. The header is the natural place
+for a button, but on a 390px phone the header row already holds the wordmark, the save
+status and three buttons, and `e2e/phone-header.spec.ts` guards the gap between the
+wordmark and the status. A 375px phone leaves about 90px for the status, which "Saved
+here" fills. A fourth 36px button overlaps it. Separately, roadmap item 112 asked for
+`spellcheck` and `lang` on the note body. A fixed `lang="en"` tells some browsers to
+check a French note against English.
+
+**Decision:** A + icon in the editor header from 640px, and a "New note" text button
+beside "Return to notes" in the footer at every width. Both run the same save-then-create
+path as Ctrl+Alt+N, so a failed save keeps the note open. The note body's `lang` is the
+browser's language, English if it names none. Spelling suggestions come only from the
+browser's own on-device spellcheck.
+
+**Rejected:** A New note item in the editor's ⋯ menu: that menu lists formatting
+commands, and the same list feeds the slash menu, where "/new" would leave the note
+mid-sentence. A floating button on phones: one more element over the bottom toolbar.
+Shrinking the wordmark to make room. A bundled dictionary, or a spelling or grammar
+service: the first is a large download, the second sends note text off the device.
+
+---
+
 ## 2026-12-05 — Sessions batch related items by area
 
 **Status:** Active

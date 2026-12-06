@@ -80,7 +80,6 @@ the "done when" below is the summary, that document is the detail.
 | 31 | Structured document format: ProseMirror JSON is the canonical stored form with a `docVersion` inside the encrypted payload; a schema validator (node and mark allow-list checked with the editor schema, not DOMPurify) rejects unknown or malformed nodes on read and write; HTML is derived from JSON for cards, exports, and letters and still passes `sanitizeHtml`; older clients that meet a newer `docVersion` open the note read-only with an "update Yidhan to edit" notice | weeks | Needs #36 | A note with a new node type renders in a newer client, opens read-only in an older client, and exports to clean HTML and Markdown; a malformed JSON payload is rejected without crashing · unit tests for validator, degradation, and export |
 | 34 | Images in the editor: paste, drop, slash command; 5 MB cap, 2048 px downscale, WebP; blob URLs at render | a month or more | Needs #32 | A photo pasted offline syncs and renders on another device; a 20 MB photo is downscaled below the cap · E2E |
 | 97 | Heading outline for long notes, hover-revealed on desktop | weeks |  | The outline follows scroll and clicking a heading scrolls to it · E2E |
-| 112 | `spellcheck` and `lang` on the editor; remove the dead `prose-editor` class | days |  | Browser spellcheck underlines a misspelling · E2E |
 | 113 | Code block language and highlighting via lowlight | days | Needs #31 | Language picker in the block; highlighting survives export · unit test |
 | 114 | Undo history isolated per note (`setContent` with history cleared, `emitUpdate: false`) | days |  | Undo after switching notes cannot alter the previous note · unit test |
 | 115 | Untouched new note fades silently on leave | days |  | Leaving a blank new note leaves no card behind · E2E |
@@ -233,6 +232,7 @@ A recovery key is planned; account recovery is not an omission.
 | Push notifications | Contradicts calm technology philosophy |
 | Gamification | Contradicts calm technology philosophy |
 | Floating selection toolbar | Feels out of place with Yidhan's calm, static aesthetic — works for Notion/Medium but not for a quiet journal |
+| Bundled dictionary or network spellcheck and grammar | Note text would leave the device or need a large download. The browser's own on-device spellcheck covers it (item 112) |
 
 ---
 

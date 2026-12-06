@@ -7,6 +7,12 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.28.0', date: '2026-12-06', changes: [
+    { type: 'feature', text: 'A New note button in the editor. On a computer it is the + at the top right; on any screen it sits beside Return to notes at the end of the note. It saves the note you are in first. If that save fails, the note stays open with your words' },
+    { type: 'feature', text: 'A wider page for the editor. In Settings → Editor, choose Page width: Wide to fit more words on each line on a large screen. Phones look the same either way' },
+    { type: 'improvement', text: 'Spelling is checked as you write, in your browser\'s language. Right-click a word with a wavy underline to pick a correction. The check runs in your browser; your words are not sent anywhere' },
+    { type: 'fix', text: 'Esc now works while you write. It leaves focus mode, and a second Esc saves and returns to your notes. Before, Esc did nothing while the cursor was in the note' },
+  ] },
   { version: '3.27.11', date: '2026-12-05', changes: [
     { type: 'fix', text: 'The app no longer loads twice on the first visit after an update. The update now finishes the next time you leave the tab, and never while a note is open or a save is waiting' },
   ] },

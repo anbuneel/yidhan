@@ -12,7 +12,7 @@ import { noteSaveQueue } from '../stores/noteSaveQueue';
 import { Suspense, useState, useEffect, useLayoutEffect, useEffectEvent, useRef, useCallback } from 'react';
 import type { Editor as TiptapEditor } from '@tiptap/react';
 import { getSaveLabel } from '../utils/saveStatus';
-import { isFieldOutsideNote, isModAltN, isModN } from '../utils/newNoteShortcut';
+import { isFieldOutsideNote, isModAltN, isModN, NEW_NOTE_KEYS } from '../utils/newNoteShortcut';
 import { SyncStateIcon, type SyncStateKind } from './SyncStateIcon';
 import type { Note, NoteDeleteHandler, Tag, Theme } from '../types';
 import { LinkPopover } from './LinkPopover';
@@ -880,6 +880,23 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
   }, [cancelPendingAutoSave, title, content, note.title, note.content, performSave]);
 
   const newNotePendingRef = useRef(false);
+  // The shortcut and the header's New note button both come here: save, then start a
+  // new note. A failed save keeps this note open with its words and its Retry banner.
+  const startNewNote = async () => {
+    if (!onNewNote) return;
+    // A second press while this one saves would create a second note.
+    if (newNotePendingRef.current) return;
+    newNotePendingRef.current = true;
+    try {
+      cancelPendingAutoSave();
+      if (inFlightSaveRef.current) {
+        await inFlightSaveRef.current;
+      }
+      if (await performSave()) onNewNote();
+    } finally {
+      newNotePendingRef.current = false;
+    }
+  };
   const handleEditorShortcut = useEffectEvent(async (e: KeyboardEvent) => {
     // Ctrl+Alt+N (Cmd+Option+N), or Cmd/Ctrl+N in the installed app: save, then start a
     // new note. Like Escape, a failed save keeps this note open with its words. Not
@@ -892,18 +909,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
         return;
       }
       e.preventDefault();
-      // A second press while this one saves would create a second note.
-      if (newNotePendingRef.current) return;
-      newNotePendingRef.current = true;
-      try {
-        cancelPendingAutoSave();
-        if (inFlightSaveRef.current) {
-          await inFlightSaveRef.current;
-        }
-        if (await performSave()) onNewNote();
-      } finally {
-        newNotePendingRef.current = false;
-      }
+      await startNewNote();
       return;
     }
     // Cmd/Ctrl+F: find within the current note, including in focus mode.
@@ -922,7 +928,14 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
     }
     // Escape: exit focus mode first, then save and go back
     if (e.key === 'Escape') {
-      if (e.defaultPrevented || showLinkPopover || showFindReplace || showExportMenu || showShareModal || showDeleteConfirm ||
+      // ProseMirror calls preventDefault on every Escape typed in the note (its
+      // captureKeyDown), so from the note body defaultPrevented says nothing. The one
+      // editor handler that really claims Escape, the slash menu, stops propagation
+      // and never reaches this listener. Outside the note, defaultPrevented still
+      // means a toolbar, popover or panel has handled the key.
+      const fromNote = e.target instanceof Node && !!editor && !editor.isDestroyed &&
+        editor.view.dom.contains(e.target);
+      if (e.isComposing || (e.defaultPrevented && !fromNote) || showLinkPopover || showFindReplace || showExportMenu || showShareModal || showDeleteConfirm ||
         document.querySelector(OVERLAY_GUARD_SELECTOR)) {
         return;
       }
@@ -1378,6 +1391,43 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
       )}
       </span>
 
+      {/* New note: the same save-then-create path as Ctrl+Alt+N. The practice space
+          passes no onNewNote, so it has no button. Below 640px the row has no room
+          beside the save status; the footer's New note serves phones. */}
+      {onNewNote && (
+        <button type="button"
+          onClick={() => { void startNewNote(); }}
+          disabled={releasedElsewhere}
+          className="
+            hidden sm:flex
+            size-9
+            rounded-full
+            items-center justify-center
+            transition-all duration-200
+            focus:outline-none
+            focus:ring-2
+            focus:ring-[var(--color-accent)]
+            disabled:opacity-50
+          "
+          style={{ color: 'var(--color-text-tertiary)' }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.color = 'var(--color-accent)';
+            e.currentTarget.style.background = 'var(--color-accent-glow)';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.color = 'var(--color-text-tertiary)';
+            e.currentTarget.style.background = 'transparent';
+          }}
+          aria-label="New note"
+          aria-keyshortcuts={NEW_NOTE_KEYS.aria}
+          title={`New note (${NEW_NOTE_KEYS.label})`}
+        >
+          <svg className="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+      )}
+
       {/* Export button with dropdown */}
       <div className="relative" ref={exportMenuRef}>
         <button type="button"
@@ -1687,7 +1737,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
            while the editor has unsaved local changes */}
       {remoteUpdate && (
         <div
-          className="max-w-[900px] mx-auto px-4 sm:px-10"
+          className="max-w-[var(--editor-measure)] mx-auto px-4 sm:px-10"
           role="alert"
         >
           <div
@@ -1782,7 +1832,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
 
       {/* Editor Content */}
       <main id="main-content" onTouchStart={handleTouchStart} onTouchEnd={handleTapEnd}>
-        <div className="max-w-[900px] mx-auto px-4 sm:px-10 pt-2 pb-12 editor-writing-area">
+        <div className="max-w-[var(--editor-measure)] mx-auto px-4 sm:px-10 pt-2 pb-12 editor-writing-area">
           {/* Viewport-following manuscript glow — position updated via ref, not state */}
           <div
             ref={glowRef}
@@ -1887,10 +1937,11 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
 
         {/* Footer: sits below the page surface */}
         <footer
-          className="max-w-[900px] mx-auto mt-16 mb-8 flex flex-col items-center gap-4 focus-mode-target"
+          className="max-w-[var(--editor-measure)] mx-auto mt-16 mb-8 flex flex-col items-center gap-4 focus-mode-target"
           style={{ color: 'var(--color-text-tertiary)' }}
         >
 
+          <div className="flex flex-wrap items-center justify-center gap-x-2">
           {/* Return link - larger touch target on mobile */}
           <button type="button"
             onClick={handleLogoClick}
@@ -1923,6 +1974,35 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
             </svg>
             Return to notes
           </button>
+
+          {/* New note: the header's button is hidden on phones, so this is theirs. */}
+          {onNewNote && (
+            <button type="button"
+              onClick={() => { void startNewNote(); }}
+              disabled={releasedElsewhere}
+              data-testid="editor-footer-new-note"
+              className="
+                flex items-center gap-2
+                px-4 py-3
+                min-h-[44px]
+                text-sm font-medium
+                transition-colors duration-300
+                hover:text-[var(--color-accent-text)]
+                active:text-[var(--color-accent-text)]
+                disabled:opacity-50
+              "
+              style={{
+                fontFamily: 'var(--font-body)',
+                color: 'var(--color-text-tertiary)',
+              }}
+            >
+              <svg className="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 5v14M5 12h14" />
+              </svg>
+              New note
+            </button>
+          )}
+          </div>
 
           {/* Keyboard hint - desktop only */}
           <span

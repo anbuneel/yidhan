@@ -512,6 +512,34 @@ test.describe('editor fluency', () => {
       await expect(surface).toBeVisible();
     }
   });
+
+  test('Escape typed in the note closes the slash menu, then leaves focus mode, then goes back', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 900 });
+    await openBlankPracticeNote(page);
+    // The title, filled rather than typed, carries the words; every Escape below
+    // comes from the note body.
+    await page.getByPlaceholder(/untitled/i).fill('Kept words');
+    const editor = page.getByTestId('rich-text-editor').locator('.ProseMirror');
+    await editor.click();
+    await page.keyboard.press('Control+Shift+f');
+    await expect(page.getByTestId('note-editor')).toHaveClass(/focus-mode-active/);
+
+    // The slash menu claims the first Escape; focus mode stays on.
+    await page.keyboard.type('/');
+    const popup = page.locator('[data-editor-popover="slash"]');
+    await expect(popup).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(popup).not.toBeAttached();
+    await expect(page.getByTestId('note-editor')).toHaveClass(/focus-mode-active/);
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('note-editor')).not.toHaveClass(/focus-mode-active/);
+    await expect(page.getByTestId('note-editor')).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('library-view')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Kept words', exact: true })).toBeVisible();
+  });
 });
 
 test.describe('editor toolbar, alignment and text size', () => {
@@ -550,6 +578,23 @@ test.describe('editor toolbar, alignment and text size', () => {
     expect(bar.x + bar.width - (more.x + more.width)).toBeLessThan(2);
     // A gap between the row and the pair on the right.
     expect(focus.x - (link.x + link.width)).toBeGreaterThan(100);
+  });
+
+  test('the note body is spellchecked by the browser in the reader\'s language', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 900 });
+    await openBlankPracticeNote(page);
+    const editor = page.getByTestId('rich-text-editor').locator('.ProseMirror');
+    await editor.click();
+    await page.keyboard.type('Teh letter arived.');
+    // The underline itself is drawn outside the DOM; the browser's own property is
+    // what decides it. No class from before item 112 is left behind.
+    const state = await editor.evaluate((el) => ({
+      spellcheck: (el as HTMLElement).spellcheck,
+      lang: el.getAttribute('lang'),
+      language: navigator.language,
+      prose: el.classList.contains('prose-editor'),
+    }));
+    expect(state).toEqual({ spellcheck: true, lang: state.language || 'en', language: state.language, prose: false });
   });
 
   test('Ctrl+K in the note still makes a link', async ({ page }) => {
@@ -665,5 +710,51 @@ test.describe('editor toolbar, alignment and text size', () => {
     await page.goto('/');
     await expect(landingHeading).toBeVisible();
     expect(await landingHeading.evaluate((el) => getComputedStyle(el).fontSize)).toBe(landingSize);
+  });
+
+  test('a wide page survives a refresh, keeps clear of the sidebar, leaves phones and the landing page alone', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'The sidebar and the wide measure are for pointer desktops.');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    const landingSheet = page.locator('.landing-sheet').first();
+    await expect(landingSheet).toBeVisible();
+    const landingWidth = (await landingSheet.boundingBox())!.width;
+
+    await openBlankPracticeNote(page);
+    const sheet = page.locator('.editor-writing-area');
+    expect((await sheet.boundingBox())!.width).toBe(900);
+
+    // Settings → Editor writes this key. The demo has no Settings, so set it directly.
+    await page.evaluate(() => localStorage.setItem('yidhan:editor:width', 'wide'));
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-editor-width', 'wide');
+    await page.getByRole('button', { name: 'New note', exact: true }).click();
+    await expect(sheet).toBeVisible();
+    expect((await sheet.boundingBox())!.width).toBe(1200);
+    const rail = (await page.locator('.editor-sidebar').boundingBox())!;
+    expect((await sheet.boundingBox())!.x - (rail.x + rail.width)).toBeGreaterThanOrEqual(12);
+
+    // Just wide enough for the rail: the sheet narrows so the rail stays in the margin.
+    await page.setViewportSize({ width: 1100, height: 900 });
+    const narrowRail = (await page.locator('.editor-sidebar').boundingBox())!;
+    const narrowSheet = (await sheet.boundingBox())!;
+    expect(narrowSheet.width).toBeGreaterThan(900);
+    expect(narrowSheet.x - (narrowRail.x + narrowRail.width)).toBeGreaterThanOrEqual(12);
+
+    // A phone looks the same either way, with nothing to scroll sideways.
+    await page.setViewportSize({ width: 390, height: 844 });
+    // The editor's scroll container's clientWidth, not 390: a desktop browser's
+    // scrollbar takes its share.
+    const page390 = await page.getByTestId('note-editor').evaluate((el) => ({
+      client: el.clientWidth,
+      scroll: Math.max(el.scrollWidth, document.documentElement.scrollWidth - (window.innerWidth - el.clientWidth)),
+    }));
+    expect((await sheet.boundingBox())!.width).toBe(page390.client);
+    expect(page390.scroll).toBeLessThanOrEqual(page390.client);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await expect(landingSheet).toBeVisible();
+    expect((await landingSheet.boundingBox())!.width).toBe(landingWidth);
   });
 });
