@@ -1,15 +1,68 @@
 import { useState } from 'react';
 import { loadSmartTypographyPreference, setSmartTypographyPreference } from '../editor/smartTypographyPreference';
 import { TEXT_SIZE_LABELS, TEXT_SIZES, loadTextSize, setTextSize, type TextSize } from '../editor/textSize';
+import { EDITOR_WIDTH_LABELS, EDITOR_WIDTHS, loadEditorWidth, setEditorWidth, type EditorWidth } from '../editor/editorWidth';
 
-/** Settings → Editor: text size and smart typography. Both are saved on this device. */
+interface OptionGroupProps<T extends string> {
+  id: string;
+  heading: string;
+  hint: string;
+  options: readonly T[];
+  labels: Record<T, string>;
+  value: T;
+  onChoose: (option: T) => void;
+}
+
+/** A row of radio buttons under a heading, with a rule below. */
+function OptionGroup<T extends string>({ id, heading, hint, options, labels, value, onChoose }: OptionGroupProps<T>) {
+  return (
+    <div className="mb-6 pb-5" style={{ borderBottom: '1px solid var(--glass-border)' }}>
+      <h3 id={id} className="text-sm font-medium mb-1" style={{ color: 'var(--color-text-primary)' }}>
+        {heading}
+      </h3>
+      <p className="text-xs mb-3" style={{ color: 'var(--color-text-tertiary)' }}>
+        {hint}
+      </p>
+      <div role="radiogroup" aria-labelledby={id} className="flex gap-1">
+        {options.map((option) => {
+          const selected = option === value;
+          return (
+            <button
+              key={option}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              onClick={() => onChoose(option)}
+              className="min-h-11 px-4 py-2 text-sm font-medium rounded-[var(--radius-button)] transition-colors duration-200 touch-press-light focus-ring"
+              style={{
+                color: selected ? 'var(--color-accent-text)' : 'var(--color-text-secondary)',
+                background: selected ? 'var(--color-accent-glow)' : 'transparent',
+                border: '1px solid var(--glass-border)',
+              }}
+            >
+              {labels[option]}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Settings → Editor: text size, page width and smart typography. All are saved on this device. */
 export function EditorSettings() {
   const [textSize, setTextSizeState] = useState<TextSize>(loadTextSize);
+  const [editorWidth, setEditorWidthState] = useState<EditorWidth>(loadEditorWidth);
   const [smartTypography, setSmartTypographyState] = useState(loadSmartTypographyPreference);
 
   const chooseTextSize = (size: TextSize) => {
     setTextSize(size);
     setTextSizeState(size);
+  };
+
+  const chooseEditorWidth = (width: EditorWidth) => {
+    setEditorWidth(width);
+    setEditorWidthState(width);
   };
 
   const toggleSmartTypography = () => {
@@ -24,36 +77,25 @@ export function EditorSettings() {
         These settings apply on this device.
       </p>
 
-      <div className="mb-6 pb-5" style={{ borderBottom: '1px solid var(--glass-border)' }}>
-        <h3 id="settings-text-size" className="text-sm font-medium mb-1" style={{ color: 'var(--color-text-primary)' }}>
-          Text size
-        </h3>
-        <p className="text-xs mb-3" style={{ color: 'var(--color-text-tertiary)' }}>
-          For the editor and note cards.
-        </p>
-        <div role="radiogroup" aria-labelledby="settings-text-size" className="flex gap-1">
-          {TEXT_SIZES.map((size) => {
-            const selected = size === textSize;
-            return (
-              <button
-                key={size}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                onClick={() => chooseTextSize(size)}
-                className="min-h-11 px-4 py-2 text-sm font-medium rounded-[var(--radius-button)] transition-colors duration-200 touch-press-light focus-ring"
-                style={{
-                  color: selected ? 'var(--color-accent-text)' : 'var(--color-text-secondary)',
-                  background: selected ? 'var(--color-accent-glow)' : 'transparent',
-                  border: '1px solid var(--glass-border)',
-                }}
-              >
-                {TEXT_SIZE_LABELS[size]}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <OptionGroup
+        id="settings-text-size"
+        heading="Text size"
+        hint="For the editor and note cards."
+        options={TEXT_SIZES}
+        labels={TEXT_SIZE_LABELS}
+        value={textSize}
+        onChoose={chooseTextSize}
+      />
+
+      <OptionGroup
+        id="settings-editor-width"
+        heading="Page width"
+        hint="How wide the editor page can grow on a large screen. Phones are the same either way."
+        options={EDITOR_WIDTHS}
+        labels={EDITOR_WIDTH_LABELS}
+        value={editorWidth}
+        onChoose={chooseEditorWidth}
+      />
 
       <button
         type="button"

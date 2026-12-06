@@ -30,3 +30,10 @@ export function isFieldOutsideNote(target: EventTarget | null): boolean {
     target.tagName === 'SELECT' || target.isContentEditable;
   return isField && target.closest('.ProseMirror, .editor-title') === null;
 }
+
+const isMac = typeof navigator !== 'undefined' && navigator.platform.toUpperCase().includes('MAC');
+
+/** The editor's new-note keys, for a tooltip and `aria-keyshortcuts`. */
+export const NEW_NOTE_KEYS = isMac
+  ? { label: '⌘⌥N', aria: 'Meta+Alt+N' }
+  : { label: 'Ctrl+Alt+N', aria: 'Control+Alt+N' };

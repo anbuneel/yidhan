@@ -81,6 +81,14 @@ function getCursorPosition(noteId: string): CursorPosition | null {
   return null;
 }
 
+/**
+ * The language the browser spellchecks the note in: the reader's own, from the
+ * browser, so a writer in French gets a French dictionary. English if unknown.
+ */
+function writingLanguage(): string {
+  return (typeof navigator !== 'undefined' && navigator.language) || 'en';
+}
+
 interface RichTextEditorProps {
   content: string;
   onChange: (content: string) => void;
@@ -147,10 +155,14 @@ export function RichTextEditor({ content, onChange, onBlur, noteId, autoFocus, o
     },
     editorProps: {
       attributes: {
-        class: 'prose-editor',
         // Tiptap gives the editing surface role="textbox", so it needs a name.
         'aria-label': 'Note body',
         'aria-multiline': 'true',
+        // The browser's own spellcheck, on the device: right-click offers one-click
+        // fixes. Never a dictionary service or network check, since notes are
+        // end-to-end encrypted (roadmap item 112).
+        spellcheck: 'true',
+        lang: writingLanguage(),
       },
       handlePaste,
     },

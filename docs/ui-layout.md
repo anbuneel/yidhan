@@ -205,7 +205,7 @@ Row 1: [Yidhan]                         [Saving...] [🗑] [☀] [JD]
 | Page | Left Content | Center Content | Right Actions | Menu Sections |
 |------|--------------|----------------|---------------|---------------|
 | Library | - (default logo) | Search bar | New note button | Export, Import, Faded notes |
-| Editor | Logo + Breadcrumb | - | Save status + Delete | - |
+| Editor | Logo + Breadcrumb | - | Save status + New note (from 640px) + Share and export + Delete | - |
 | Landing | - (default logo) | - | - | - |
 | Changelog | - (default logo) | - | - | - |
 | Roadmap | - (default logo) | - | - | - |
@@ -249,6 +249,19 @@ Row 1: [Yidhan]                         [Saving...] [🗑] [☀] [JD]
   tap toggles it.
 - **Focus mode** — `focus-mode-active` on the scroll container fades descendant
   `.focus-mode-target` elements.
+- **New note** — a + icon in the header from 640px, and a "New note" text button
+  beside "Return to notes" in the footer at every width (the phone header has no room
+  beside the save status). Both run the `Ctrl + Alt + N` path: save, then start a new
+  note. A failed save keeps the note open with its words, Retry and Copy. The practice
+  space has neither.
+- **Page width** — Settings → Editor → Page width: Default (the 900px sheet) or Wide
+  (1200px). `src/editor/editorWidth.ts` sets `data-editor-width` on `<html>` before
+  the first render, and CSS turns it into `--editor-measure`. From 1100px a wide sheet
+  stops short of the sidebar rail's margin. Below 900px the sheet fills the screen
+  either way. The landing page, public pages and shared notes never read it.
+- **Spellcheck** — the note body has `spellcheck="true"` and `lang` set to the
+  browser's language (English if it names none). Right-click shows the browser's
+  suggestions. No dictionary ships and nothing is checked over the network.
 
 ## Saving
 
@@ -280,7 +293,7 @@ Row 1: [Yidhan]                         [Saving...] [🗑] [☀] [JD]
 | `Cmd/Ctrl + K` | Focus search | Editor, cursor elsewhere |
 | `Cmd/Ctrl + Shift + K` | Search all notes | Editor |
 | `Cmd/Ctrl + F` | Find in this note | Editor |
-| `Escape` | Close find, then exit focus mode, then save and go back | Editor |
+| `Escape` | Close find, then exit focus mode, then save and go back | Editor, from the note body too; not behind a dialog or menu. In the slash menu it closes the menu first |
 | `Cmd/Ctrl + Shift + F` | Toggle focus mode | Editor |
 | `Cmd/Ctrl + Shift + C` | Copy note to clipboard | Editor |
 | `Cmd/Ctrl + B` | Bold | Editor |

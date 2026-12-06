@@ -45,6 +45,32 @@ describe('RichTextEditor extensions', () => {
     expect(body).toHaveClass('ProseMirror');
   });
 
+  it('turns on the browser spellcheck in the reader\'s language, and drops the dead prose-editor class', async () => {
+    const language = vi.spyOn(navigator, 'language', 'get').mockReturnValue('fr-FR');
+    try {
+      const view = render(<RichTextEditor content="<p></p>" onChange={vi.fn()} />);
+      const body = await view.findByRole('textbox', { name: 'Note body' });
+      expect(body).toHaveAttribute('spellcheck', 'true');
+      expect(body).toHaveAttribute('lang', 'fr-FR');
+      expect(body).not.toHaveClass('prose-editor');
+      view.unmount();
+    } finally {
+      language.mockRestore();
+    }
+  });
+
+  it('falls back to English when the browser names no language', async () => {
+    const language = vi.spyOn(navigator, 'language', 'get').mockReturnValue('');
+    try {
+      const view = render(<RichTextEditor content="<p></p>" onChange={vi.fn()} />);
+      const body = await view.findByRole('textbox', { name: 'Note body' });
+      expect(body).toHaveAttribute('lang', 'en');
+      view.unmount();
+    } finally {
+      language.mockRestore();
+    }
+  });
+
   it('converts plain-text Markdown paste while leaving HTML clipboard content to the browser', async () => {
     const ready = vi.fn<(editor: Editor) => void>();
     render(<RichTextEditor content="<p></p>" onChange={vi.fn()} onEditorReady={ready} />);

@@ -19,6 +19,32 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-06 — New note in the editor sits in two places; spellcheck uses the browser's language
+
+**Status:** Active
+
+**Why:** The editor had only a shortcut for a new note. The header is the natural place
+for a button, but on a 390px phone the header row already holds the wordmark, the save
+status and three buttons, and `e2e/phone-header.spec.ts` guards the gap between the
+wordmark and the status. A 375px phone leaves about 90px for the status, which "Saved
+here" fills. A fourth 36px button overlaps it. Separately, roadmap item 112 asked for
+`spellcheck` and `lang` on the note body. A fixed `lang="en"` tells some browsers to
+check a French note against English.
+
+**Decision:** A + icon in the editor header from 640px, and a "New note" text button
+beside "Return to notes" in the footer at every width. Both run the same save-then-create
+path as Ctrl+Alt+N, so a failed save keeps the note open. The note body's `lang` is the
+browser's language, English if it names none. Spelling suggestions come only from the
+browser's own on-device spellcheck.
+
+**Rejected:** A New note item in the editor's ⋯ menu: that menu lists formatting
+commands, and the same list feeds the slash menu, where "/new" would leave the note
+mid-sentence. A floating button on phones: one more element over the bottom toolbar.
+Shrinking the wordmark to make room. A bundled dictionary, or a spelling or grammar
+service: the first is a large download, the second sends note text off the device.
+
+---
+
 ## 2026-12-03 — Three bundle limits rise for the security dependency updates
 
 **Status:** Active

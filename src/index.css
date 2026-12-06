@@ -169,6 +169,14 @@
   --radius-input: 8px;
   --radius-plain: 12px;
 
+  /* The editor sheet's measure (Settings → Editor → Page width,
+     src/editor/editorWidth.ts). Only the editor sheet, its banner and footer, and
+     the sidebar's position read it. */
+  --editor-measure: 900px;
+  --editor-measure-wide: 1200px;
+  /* The sidebar rail and the gap beside it, on each side of a wide sheet. */
+  --editor-rail-room: 90px;
+
   /* Transitions */
   --transition-fast: 150ms ease-out;
   --transition-normal: 300ms ease-out;
@@ -547,6 +555,19 @@ nav,
 
 :root[data-text-size="large"] {
   --reading-scale: 1.15;
+}
+
+/* Page width (Settings → Editor, src/editor/editorWidth.ts). Wide raises the editor
+   sheet's measure. Where the sidebar rail shows (from 1100px), the sheet stops short
+   of the rail's margin so the rail never covers the words. */
+:root[data-editor-width="wide"] {
+  --editor-measure: var(--editor-measure-wide);
+}
+
+@media (min-width: 1100px) {
+  :root[data-editor-width="wide"] {
+    --editor-measure: min(var(--editor-measure-wide), calc(100vw - 2 * var(--editor-rail-room)));
+  }
 }
 
 /* Tiptap Rich Text Editor Styles */
@@ -1753,7 +1774,7 @@ nav,
    EditorSidebar) and comes back on pointer movement, a selection, hover or focus. */
 .editor-sidebar {
   position: fixed;
-  left: max(calc((100vw - 900px) / 2 - 74px), 8px);
+  left: max(calc((100vw - var(--editor-measure)) / 2 - 74px), 8px);
   top: 50%;
   transform: translateY(-50%);
   z-index: 15;

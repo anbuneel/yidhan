@@ -15,6 +15,8 @@ import * as noteClipboard from '../utils/noteClipboard';
 const keyboardEditor = vi.hoisted(() => ({
   commands: { focus: vi.fn(), setContent: vi.fn() },
   isFocused: false,
+  // Tests that need key events from inside the note point this at the fake editor.
+  view: { dom: document.createElement('div') as Element },
   state: { selection: { empty: true, from: 1, to: 1 } },
   chain: vi.fn(() => {
     const chain = {
@@ -291,6 +293,62 @@ describe('Editor', () => {
     fireEvent(document, event);
     await act(async () => {});
     expect(defaultProps.onBack).not.toHaveBeenCalled();
+  });
+
+  describe('Escape from inside the note', () => {
+    // ProseMirror calls preventDefault on every Escape it sees (captureKeyDown), so a
+    // keydown from the note body always arrives here already "handled".
+    const pressEscapeInNote = () => {
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      event.preventDefault();
+      fireEvent(screen.getByTestId('editor-content'), event);
+    };
+
+    beforeEach(() => {
+      keyboardEditor.view = { dom: document.createElement('div') };
+    });
+
+    it('leaves focus mode, then saves and goes back', async () => {
+      render(<Editor {...defaultProps} />);
+      keyboardEditor.view = { dom: screen.getByTestId('rich-text-editor') };
+      fireEvent.keyDown(window, { key: 'f', ctrlKey: true, shiftKey: true });
+      expect(screen.getByText('Focus mode on')).toBeInTheDocument();
+
+      pressEscapeInNote();
+      await act(async () => {});
+      expect(screen.getByText('Focus mode off')).toBeInTheDocument();
+      expect(defaultProps.onBack).not.toHaveBeenCalled();
+
+      pressEscapeInNote();
+      await waitFor(() => expect(defaultProps.onBack).toHaveBeenCalledTimes(1));
+    });
+
+    it('stays in focus mode when the note is behind an open menu', async () => {
+      render(<Editor {...defaultProps} />);
+      keyboardEditor.view = { dom: screen.getByTestId('rich-text-editor') };
+      fireEvent.keyDown(window, { key: 'f', ctrlKey: true, shiftKey: true });
+      const menu = document.createElement('div');
+      menu.setAttribute('role', 'menu');
+      document.body.appendChild(menu);
+      try {
+        pressEscapeInNote();
+        await act(async () => {});
+        expect(screen.getByText('Focus mode on')).toBeInTheDocument();
+      } finally {
+        menu.remove();
+      }
+    });
+
+    it('stays in focus mode when a handled Escape comes from outside the note', async () => {
+      render(<Editor {...defaultProps} />);
+      keyboardEditor.view = { dom: screen.getByTestId('rich-text-editor') };
+      fireEvent.keyDown(window, { key: 'f', ctrlKey: true, shiftKey: true });
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      event.preventDefault();
+      fireEvent(screen.getByTestId('editor-toolbar'), event);
+      await act(async () => {});
+      expect(screen.getByText('Focus mode on')).toBeInTheDocument();
+    });
   });
 
   it.each(['menu', 'dialog'])('does not leave the note behind an open %s', async (role) => {
@@ -1081,6 +1139,89 @@ describe('Editor', () => {
         await waitFor(() => expect(onUpdate).toHaveBeenCalled());
         expect(onNewNote).not.toHaveBeenCalled();
         expect(screen.getByDisplayValue('Changed')).toBeInTheDocument();
+      });
+
+      describe('New note buttons', () => {
+        const headerNewNote = () =>
+          within(screen.getByTestId('editor-header-actions')).getByRole('button', { name: 'New note' });
+        it('saves, then starts a new note', async () => {
+          const onNewNote = vi.fn();
+          const onUpdate = vi.fn().mockResolvedValue(undefined);
+          render(<Editor {...defaultProps} onUpdate={onUpdate} onNewNote={onNewNote} />);
+          fireEvent.change(screen.getByDisplayValue('Test Note'), { target: { value: 'Changed' } });
+
+          fireEvent.click(headerNewNote());
+
+          await waitFor(() => expect(onNewNote).toHaveBeenCalledOnce());
+          expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ title: 'Changed' }));
+          expect(onUpdate.mock.invocationCallOrder[0]).toBeLessThan(onNewNote.mock.invocationCallOrder[0]);
+        });
+
+        it('keeps the note and its words open when the save fails', async () => {
+          const onNewNote = vi.fn();
+          const onUpdate = vi.fn().mockRejectedValue(new Error('Disk unavailable'));
+          render(<Editor {...defaultProps} onUpdate={onUpdate} onNewNote={onNewNote} />);
+          fireEvent.change(screen.getByDisplayValue('Test Note'), { target: { value: 'Unsaved words' } });
+
+          fireEvent.click(headerNewNote());
+
+          await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument());
+          expect(onNewNote).not.toHaveBeenCalled();
+          expect(screen.getByDisplayValue('Unsaved words')).toBeInTheDocument();
+
+          // A second click while the save still fails does not let the note go either.
+          fireEvent.click(headerNewNote());
+          await act(async () => { await Promise.resolve(); });
+          expect(onNewNote).not.toHaveBeenCalled();
+          expect(screen.getByDisplayValue('Unsaved words')).toBeInTheDocument();
+        });
+
+        it('the footer button, for phones, takes the same path and keeps a failed draft', async () => {
+          const onNewNote = vi.fn();
+          const onUpdate = vi.fn().mockRejectedValueOnce(new Error('Disk unavailable')).mockResolvedValue(undefined);
+          render(<Editor {...defaultProps} onUpdate={onUpdate} onNewNote={onNewNote} />);
+          fireEvent.change(screen.getByDisplayValue('Test Note'), { target: { value: 'Footer words' } });
+
+          fireEvent.click(screen.getByTestId('editor-footer-new-note'));
+          await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument());
+          expect(onNewNote).not.toHaveBeenCalled();
+          expect(screen.getByDisplayValue('Footer words')).toBeInTheDocument();
+
+          fireEvent.click(screen.getByTestId('editor-footer-new-note'));
+          await waitFor(() => expect(onNewNote).toHaveBeenCalledOnce());
+        });
+
+        it('starts one note for two quick clicks while the save runs', async () => {
+          const onNewNote = vi.fn();
+          let finishSave: () => void = () => {};
+          const onUpdate = vi.fn(() => new Promise<void>((resolve) => { finishSave = resolve; }));
+          render(<Editor {...defaultProps} onUpdate={onUpdate} onNewNote={onNewNote} />);
+          fireEvent.change(screen.getByDisplayValue('Test Note'), { target: { value: 'Changed' } });
+
+          const button = headerNewNote();
+          fireEvent.click(button);
+          fireEvent.click(button);
+          await waitFor(() => expect(onUpdate).toHaveBeenCalled());
+          await act(async () => { finishSave(); });
+
+          await waitFor(() => expect(onNewNote).toHaveBeenCalledOnce());
+        });
+
+        it('is absent where there is no new-note path, as in the practice space', () => {
+          render(<Editor {...defaultProps} />);
+          expect(screen.queryAllByRole('button', { name: 'New note' })).toHaveLength(0);
+        });
+
+        it('is disabled while the note is released on another device', () => {
+          render(<Editor {...defaultProps} onNewNote={vi.fn()} releasedElsewhere />);
+          expect(headerNewNote()).toBeDisabled();
+          expect(screen.getByTestId('editor-footer-new-note')).toBeDisabled();
+        });
+
+        it('names its shortcut', () => {
+          render(<Editor {...defaultProps} onNewNote={vi.fn()} />);
+          expect(headerNewNote()).toHaveAttribute('aria-keyshortcuts', expect.stringMatching(/\+Alt\+N$/));
+        });
       });
 
       it('does nothing from a field outside the note', async () => {
