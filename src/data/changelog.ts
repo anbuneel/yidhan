@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.27.11', date: '2026-12-05', changes: [
+    { type: 'fix', text: 'The app no longer loads twice on the first visit after an update. The update now finishes the next time you leave the tab, and never while a note is open or a save is waiting' },
+  ] },
   { version: '3.27.10', date: '2026-12-04', changes: [
     { type: 'fix', text: 'The / menu in a note now scrolls when it is taller than the screen allows, by wheel, touch or arrow keys. Before, the commands at the bottom were cut off and could not be seen' },
   ] },

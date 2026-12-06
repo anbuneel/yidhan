@@ -5,6 +5,7 @@ import {
   removeLegacyRuntimeCaches,
   resetServiceWorkerRegistrationForTests,
 } from './serviceWorkerUpdates';
+import { heldSaves, resetHeldSaves } from '../stores/heldSaves';
 
 describe('serviceWorkerUpdates', () => {
   beforeEach(() => {
@@ -133,6 +134,117 @@ describe('serviceWorkerUpdates', () => {
       await registerServiceWorker({ registrar });
 
       expect(registrar).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('a new worker taking control', () => {
+    let visibility: DocumentVisibilityState;
+    let reload: ReturnType<typeof vi.fn>;
+    let needReload: () => void;
+
+    beforeEach(async () => {
+      resetHeldSaves();
+      visibility = 'visible';
+      vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
+      reload = vi.fn();
+      const registrar = vi.fn().mockImplementation((options) => {
+        needReload = options.onNeedReload;
+        return vi.fn();
+      });
+      await registerServiceWorker({ registrar, reload });
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      resetHeldSaves();
+    });
+
+    async function hide() {
+      visibility = 'hidden';
+      document.dispatchEvent(new Event('visibilitychange'));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+
+    it('does not reload a page the reader is looking at', async () => {
+      needReload();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('reloads once, the next time the page is hidden', async () => {
+      needReload();
+      await hide();
+      expect(reload).toHaveBeenCalledTimes(1);
+
+      visibility = 'visible';
+      document.dispatchEvent(new Event('visibilitychange'));
+      await hide();
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('reloads at once when the worker takes control of a hidden page', async () => {
+      visibility = 'hidden';
+      needReload();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not reload on hide when no new worker took control', async () => {
+      await hide();
+
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('does not reload while an Editor is open', async () => {
+      const unregister = heldSaves.registerFlusher(async () => true);
+      needReload();
+      await hide();
+      expect(reload).not.toHaveBeenCalled();
+
+      // The Editor closes; the next hide reloads.
+      unregister();
+      visibility = 'visible';
+      document.dispatchEvent(new Event('visibilitychange'));
+      await hide();
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not reload while a held save is waiting for Retry or Copy', async () => {
+      heldSaves.hold({
+        key: 'editor-1', noteId: 'n1', title: 't', content: 'words',
+        baseTitle: '', baseContent: '', attemptedAt: 0, detail: '',
+      }, heldSaves.session());
+      needReload();
+      await hide();
+
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('waits for a running save before reloading', async () => {
+      let finish!: () => void;
+      heldSaves.trackSave(new Promise<void>((resolve) => { finish = resolve; }));
+      needReload();
+      await hide();
+      expect(reload).not.toHaveBeenCalled();
+
+      finish();
+      await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    });
+
+    it('does not reload if the reader came back while a save was finishing', async () => {
+      let finish!: () => void;
+      heldSaves.trackSave(new Promise<void>((resolve) => { finish = resolve; }));
+      needReload();
+      await hide();
+
+      visibility = 'visible';
+      finish();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(reload).not.toHaveBeenCalled();
     });
   });
 
