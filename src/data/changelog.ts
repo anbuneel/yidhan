@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.28.1', date: '2026-12-11', changes: [
+    { type: 'fix', text: 'Settings now opens when you click it from a note, Faded notes, or any info page while signed in. Before, clicking Settings outside the library did nothing' },
+  ] },
   { version: '3.28.0', date: '2026-12-06', changes: [
     { type: 'feature', text: 'A New note button in the editor. On a computer it is the + at the top right; on any screen it sits beside Return to notes at the end of the note. It saves the note you are in first. If that save fails, the note stays open with your words' },
     { type: 'feature', text: 'A wider page for the editor. In Settings → Editor, choose Page width: Wide to fit more words on each line on a large screen. Phones look the same either way' },

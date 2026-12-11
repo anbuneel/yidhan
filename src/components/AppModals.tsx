@@ -41,31 +41,23 @@ const BackupPassphraseModal = lazyWithRetry(() =>
 /**
  * Everything that floats above a signed-in screen.
  *
- * The tag modal and the conflict modal belong to both the library and the editor —
- * a conflict can arrive while a note is open, and the editor's "add tag" opens the
- * same dialog — so `scope` says which of the rest to include rather than the two
- * screens each keeping their own copy of the list.
+ * `scope` chooses which slice of the stack belongs to the current screen:
+ * - `account`: Settings, Letting Go and session timeout — every signed-in screen
+ *   whose header offers Settings (faded notes and public pages while signed in).
+ * - `editor`: adds the tag and conflict modals, which can open while editing a note.
+ * - `library`: adds the library-only prompts, import/backup modals and shortcuts list.
+ *
+ * Stacking order is preserved across all three scopes (for example, the backup
+ * passphrase modal sits in front of Settings, and session timeout sits in front of
+ * both).
  */
-/** The two modals that can appear over any signed-in screen, library or editor. */
-interface SharedModalProps {
-  tags: Tag[];
-  showTagModal: boolean;
-  editingTag: Tag | null;
-  onCloseTagModal: () => void;
-  onSaveTag: (name: string, color: TagColor) => Promise<void>;
-  onDeleteTag: () => Promise<void>;
 
-  keys: DerivedKeys | null;
-  activeConflict: ReturnType<typeof useSyncEngine>['conflicts'][number] | null;
-  onConflictResolve: (choice: 'local' | 'server' | 'both') => Promise<void>;
-  onConflictDismiss: () => void;
-}
-
-/** Everything else, which only the library screen has room for. */
-interface LibraryModalProps extends SharedModalProps {
+/** Modals available on every signed-in screen that exposes Settings in the header. */
+interface AccountModalProps {
   theme: Theme;
   onThemeToggle: () => void;
   notes: Note[];
+  tags: Tag[];
 
   showSettingsModal: boolean;
   onCloseSettings: () => void;
@@ -79,6 +71,28 @@ interface LibraryModalProps extends SharedModalProps {
   showLettingGoModal: boolean;
   onCloseLettingGo: () => void;
 
+  showSessionTimeoutModal: boolean;
+  onSessionStay: () => void;
+  onSessionSignOut: () => void;
+  sessionMinutesRemaining: number | null;
+}
+
+/** Adds the two modals that belong to both the library and the editor. */
+interface EditorModalProps extends AccountModalProps {
+  showTagModal: boolean;
+  editingTag: Tag | null;
+  onCloseTagModal: () => void;
+  onSaveTag: (name: string, color: TagColor) => Promise<void>;
+  onDeleteTag: () => Promise<void>;
+
+  keys: DerivedKeys | null;
+  activeConflict: ReturnType<typeof useSyncEngine>['conflicts'][number] | null;
+  onConflictResolve: (choice: 'local' | 'server' | 'both') => Promise<void>;
+  onConflictDismiss: () => void;
+}
+
+/** Everything else, which only the library screen has room for. */
+interface LibraryModalProps extends EditorModalProps {
   showWelcomeBack: boolean;
   daysUntilRelease: number | null;
   onDismissWelcomeBack: () => void;
@@ -94,21 +108,17 @@ interface LibraryModalProps extends SharedModalProps {
   shouldShowIOSGuide: boolean;
   onDismissIOSGuide: () => void;
 
-  showSessionTimeoutModal: boolean;
-  onSessionStay: () => void;
-  onSessionSignOut: () => void;
-  sessionMinutesRemaining: number | null;
-
   showShortcutsModal: boolean;
   onCloseShortcuts: () => void;
 }
 
 export type AppModalsProps =
-  | ({ scope: 'editor' } & SharedModalProps)
+  | ({ scope: 'account' } & AccountModalProps)
+  | ({ scope: 'editor' } & EditorModalProps)
   | ({ scope: 'library' } & LibraryModalProps);
 
 export function AppModals(props: AppModalsProps) {
-  const shared = (
+  const editorModals = props.scope !== 'account' && (
     <>
       {props.showTagModal && (
         <ErrorBoundary>
@@ -134,12 +144,8 @@ export function AppModals(props: AppModalsProps) {
     </>
   );
 
-  if (props.scope === 'editor') return shared;
-
-  return (
+  const settingsModals = (
     <>
-      {shared}
-
       {props.showSettingsModal && (
         <ErrorBoundary>
           <Suspense fallback={null}>
@@ -171,6 +177,32 @@ export function AppModals(props: AppModalsProps) {
           </Suspense>
         </ErrorBoundary>
       )}
+    </>
+  );
+
+  const sessionTimeout = (
+    <SessionTimeoutModal
+      isOpen={props.showSessionTimeoutModal}
+      onStay={props.onSessionStay}
+      onSignOut={props.onSessionSignOut}
+      minutesRemaining={props.sessionMinutesRemaining}
+    />
+  );
+
+  if (props.scope !== 'library') {
+    return (
+      <>
+        {editorModals}
+        {settingsModals}
+        {sessionTimeout}
+      </>
+    );
+  }
+
+  return (
+    <>
+      {editorModals}
+      {settingsModals}
 
       {props.showWelcomeBack && props.daysUntilRelease !== null && (
         <ErrorBoundary>
@@ -218,12 +250,7 @@ export function AppModals(props: AppModalsProps) {
         </ErrorBoundary>
       )}
 
-      <SessionTimeoutModal
-        isOpen={props.showSessionTimeoutModal}
-        onStay={props.onSessionStay}
-        onSignOut={props.onSessionSignOut}
-        minutesRemaining={props.sessionMinutesRemaining}
-      />
+      {sessionTimeout}
 
       {props.showShortcutsModal && (
         <ErrorBoundary>

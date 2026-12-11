@@ -10,7 +10,7 @@ import { renderAccountGate } from './components/accountGates';
 import { BootBlankScreen, LoadingFallback } from './components/LoadingFallback';
 import { LIBRARY_SEARCH_INPUT_ID, scheduleSearchFocus } from './utils/searchFocus';
 import { withNotesFirst } from './utils/notesFirst';
-import { clearScrollMemory, routeToDocumentTitle, routeToViewMode, useRouter } from './routing';
+import { clearScrollMemory, isPublicPageRoute, routeToDocumentTitle, routeToViewMode, useRouter } from './routing';
 import { useAuth } from './contexts/AuthContext';
 import { useEncryption } from './contexts/EncryptionContext';
 import { createEncryptedNote } from './services/encryptedNotes';
@@ -187,11 +187,12 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
   const { importProgress, handleExportJSON, handleExportMarkdown, handleImportFile, backupRestore } =
     useImport({ userId: user?.id, keys, notes, tags, setTags, reloadFromStorage });
 
-  // Settings modal state. Any vault lock closes it.
-  const [showSettingsModal, setShowSettingsModal] = useSettingsModalState(isUnlocked);
+  // Settings modal state. Any vault transition or sign-out closes it.
+  const [showSettingsModal, setShowSettingsModal] = useSettingsModalState(isUnlocked, Boolean(user));
 
   // Offboarding ("Letting Go") modal state
   const [showLettingGoModal, setShowLettingGoModal] = useState(false);
+  if (!user && showLettingGoModal) setShowLettingGoModal(false);
   const [showWelcomeBack, setShowWelcomeBack] = useState(false);
 
   // Keyboard shortcuts modal state
@@ -576,6 +577,27 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
   if (bootScreen === 'loader') return <LoadingFallback message={appLoadingMessage} />;
   if (bootScreen === 'blank') return <BootBlankScreen />;
 
+  const accountModalProps = {
+    theme,
+    onThemeToggle: handleThemeToggle,
+    notes,
+    tags,
+    showSettingsModal,
+    onCloseSettings: () => setShowSettingsModal(false),
+    onLetGoClick: () => setShowLettingGoModal(true),
+    sessionSettings,
+    vaultSettings,
+    isVaultUnlocked: isUnlocked,
+    onLockVault: () => { void handleLockNow(); },
+    onPersistToLocal: persistToLocal,
+    showLettingGoModal,
+    onCloseLettingGo: () => setShowLettingGoModal(false),
+    showSessionTimeoutModal,
+    onSessionStay: handleSessionStay,
+    onSessionSignOut: handleSessionSignOut,
+    sessionMinutesRemaining,
+  };
+
   const entryScreen = renderEntryScreen({
     route,
     theme,
@@ -604,7 +626,16 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     onSettingsClick: () => setShowSettingsModal(true),
     authModal: { isOpen: showAuthModal, mode: authModalMode, onClose: () => setShowAuthModal(false) },
   });
-  if (entryScreen) return entryScreen;
+  if (entryScreen) {
+    return user && isPublicPageRoute(route) && !isPasswordRecovery && !shareRoute ? (
+      <>
+        {entryScreen}
+        <AppModals scope="account" {...accountModalProps} />
+      </>
+    ) : (
+      entryScreen
+    );
+  }
 
   // renderEntryScreen returns the landing page whenever there is no user, so this is
   // unreachable. The guard is for the type checker, not for a case that happens.
@@ -642,12 +673,13 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
         onSettingsClick={() => setShowSettingsModal(true)}
       />
       {heldSavesNotice}
+      <AppModals scope="account" {...accountModalProps} />
       </>
     );
   }
 
-  const sharedModalProps = {
-    tags,
+  const editorModalProps = {
+    ...accountModalProps,
     showTagModal,
     editingTag,
     onCloseTagModal: handleCloseTagModal,
@@ -720,20 +752,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
           {heldSavesNotice}
           <AppModals
             scope="library"
-            {...sharedModalProps}
-            theme={theme}
-            onThemeToggle={handleThemeToggle}
-            notes={notes}
-            showSettingsModal={showSettingsModal}
-            onCloseSettings={() => setShowSettingsModal(false)}
-            onLetGoClick={() => setShowLettingGoModal(true)}
-            sessionSettings={sessionSettings}
-            vaultSettings={vaultSettings}
-            isVaultUnlocked={isUnlocked}
-            onLockVault={() => { void handleLockNow(); }}
-            onPersistToLocal={persistToLocal}
-            showLettingGoModal={showLettingGoModal}
-            onCloseLettingGo={() => setShowLettingGoModal(false)}
+            {...editorModalProps}
             showWelcomeBack={showWelcomeBack}
             daysUntilRelease={daysUntilRelease}
             onDismissWelcomeBack={() => setShowWelcomeBack(false)}
@@ -744,10 +763,6 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
             onDismissInstall={dismissPrompt}
             shouldShowIOSGuide={shouldShowIOSGuide}
             onDismissIOSGuide={dismissIOSGuide}
-            showSessionTimeoutModal={showSessionTimeoutModal}
-            onSessionStay={handleSessionStay}
-            onSessionSignOut={handleSessionSignOut}
-            sessionMinutesRemaining={sessionMinutesRemaining}
             showShortcutsModal={showShortcutsModal}
             onCloseShortcuts={() => setShowShortcutsModal(false)}
           />
@@ -797,7 +812,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
         onThemeToggle={handleThemeToggle}
         onSettingsClick={() => setShowSettingsModal(true)}
         loadedEditor={LoadedEditor}
-        modals={<>{heldSavesNotice}<AppModals scope="editor" {...sharedModalProps} /></>}
+        modals={<>{heldSavesNotice}<AppModals scope="editor" {...editorModalProps} /></>}
       />
     );
   }

@@ -48,4 +48,38 @@ describe('useSettingsModalState', () => {
     act(() => result.current[1](false));
     expect(result.current[0]).toBe(false);
   });
+
+  it('stays open while a signed-in reader remains locked on a public page', () => {
+    const { result, rerender } = renderHook(
+      ({ unlocked, signedIn }) => useSettingsModalState(unlocked, signedIn),
+      { initialProps: { unlocked: false, signedIn: true } }
+    );
+    act(() => result.current[1](true));
+    rerender({ unlocked: false, signedIn: true });
+    expect(result.current[0]).toBe(true);
+  });
+
+  it('closes Settings on sign-out even when the vault was already locked', () => {
+    const { result, rerender } = renderHook(
+      ({ unlocked, signedIn }) => useSettingsModalState(unlocked, signedIn),
+      { initialProps: { unlocked: false, signedIn: true } }
+    );
+    act(() => result.current[1](true));
+    expect(result.current[0]).toBe(true);
+
+    rerender({ unlocked: false, signedIn: false });
+    expect(result.current[0]).toBe(false);
+  });
+
+  it('closes Settings if the vault unlocks after it was left open while locked', () => {
+    const { result, rerender } = renderHook(
+      ({ unlocked, signedIn }) => useSettingsModalState(unlocked, signedIn),
+      { initialProps: { unlocked: false, signedIn: true } }
+    );
+    act(() => result.current[1](true));
+    expect(result.current[0]).toBe(true);
+
+    rerender({ unlocked: true, signedIn: true });
+    expect(result.current[0]).toBe(false);
+  });
 });
