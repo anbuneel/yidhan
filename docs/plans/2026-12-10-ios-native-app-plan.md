@@ -1,7 +1,10 @@
-Status: PROPOSAL
-Last verified: 2026-12-10
+Status: SUPERSEDED
+Last verified: 2026-12-11
 
 # iOS native app
+
+Superseded on 2026-12-11 by `2026-12-11-ios-swiftui-app-plan.md`: the iOS app is
+built in SwiftUI, not as a Capacitor wrapper (`DECISIONS.md`, 2026-12-11).
 
 How to ship Yidhan on the App Store as a Capacitor app, built from the same bundle as
 the web app and the Android app. This covers roadmap items 84 and 105. It is a

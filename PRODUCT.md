@@ -19,6 +19,11 @@ web
 The Android app is a Capacitor wrapper around the same web UI. It uses one design
 language on every device and does not follow native Material conventions.
 
+The iPhone app is native SwiftUI, in progress (`DECISIONS.md`, 2026-12-11). It reads
+and writes the same encrypted notes as the web app and keeps the same design language:
+Newsreader, the theme tokens, sentence case. It uses iOS navigation and gestures, not
+iOS default styling.
+
 ## Who it is for
 
 Reflective writers and minimalist professionals, roughly 25–50, who value

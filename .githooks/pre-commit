@@ -16,7 +16,9 @@ fi
 # COMPLETE (DECISIONS.md, 2026-09-08). Raising this needs a DECISIONS.md entry.
 # It was 3 while the two redesign plans ran beside the launch plan; both are COMPLETE,
 # so it is 1 again (DECISIONS.md, 2026-11-10).
-MAX_ACTIVE_PLANS=1
+# It is 2 while the iOS SwiftUI plan runs beside the launch plan (DECISIONS.md, 2026-12-11).
+# Lower it to 1 when either of those two plans closes.
+MAX_ACTIVE_PLANS=2
 
 actives=$(git grep --cached -l -e '^Status: ACTIVE$' -- ':(glob)docs/plans/*.md' 2>/dev/null || true)
 count=0

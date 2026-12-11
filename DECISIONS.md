@@ -19,6 +19,57 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-11 — The iOS app is native SwiftUI, not a Capacitor wrapper
+
+**Status:** Active
+
+**Why:** The maintainer wants a real iOS app and wants to learn native iOS
+development by building it. The Capacitor proposal of 2026-12-10 kept one codebase
+but would have shipped the web UI in a WebView, with the editor's keyboard behaviour
+in WKWebView still unproven.
+
+**Decision:** Build the iPhone app in SwiftUI (iOS 17 and later), in `ios/` in this
+repo, against the same Supabase project, schema, RLS and encryption format. A Swift
+package, `YidhanCore`, reimplements the crypto, the note HTML schema and the sync
+engine. Golden vectors generated from the web code, and from the Swift code, run in CI
+in both directions. The native editor opens a note read-only when its HTML does not
+round-trip exactly, and never saves it. v1 edits a subset of the schema (paragraphs,
+headings, lists, bold, italic); notes using anything else open read-only until item
+171 adds the rest. Face ID unlock (item 106) is in v1. Sign in
+with Apple is in v1 on iOS and on the web. Roadmap item 84 (the Capacitor keyboard
+spike) is dropped; item 105 now means the SwiftUI app on the App Store. The plan is
+`docs/plans/2026-12-11-ios-swiftui-app-plan.md`.
+
+**Cost accepted:** Two clients from now on. Every change to the encryption format,
+vault metadata, note schema or sync rules has to land in both, and the iOS work
+competes with the launch plan for one maintainer's time.
+
+**Rejected:** The Capacitor wrapper (one codebase, about two months, but a web UI in
+a WebView and no native learning). A hybrid of native screens with the web editor in a
+WebView (the maintainer chose fully native; it also keeps two UI stacks inside one
+app). SwiftData for the local store (migrations and queries too opaque for a sync
+queue that must not lose work; GRDB instead)). The full editor schema in v1 (nested task lists
+and code blocks are most of the editor's risk; the subset ships weeks sooner).
+
+---
+
+## 2026-12-11 — Two ACTIVE plans while the iOS app is built
+
+**Status:** Active
+
+**Why:** The iOS app runs for months beside the public launch plan. Folding it into
+the launch plan would bury the launch list; waiting for launch to close would stall
+the iOS work.
+
+**Decision:** Raise `MAX_ACTIVE_PLANS` in `.githooks/pre-commit` from 1 to 2. The
+launch plan keeps priority when the two compete for time.
+
+**Rejected:** Making iOS the only ACTIVE plan and parking the launch plan (launch is
+closer and blocks strangers using the product). Keeping the iOS plan as a proposal
+(it is committed work, not a candidate).
+
+---
+
 ## 2026-12-06 — The precache limit rises 1 KB for the editor batch
 
 **Status:** Active
