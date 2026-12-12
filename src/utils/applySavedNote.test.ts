@@ -18,7 +18,7 @@ describe('applySavedNote', () => {
   });
 
   it('adopts the title the save normalised, not the raw one typed', () => {
-    // validateNoteTitle trims and strips markup before the title is encrypted.
+    // validateNoteTitle trims the title before it is encrypted.
     const typed = { title: '  Groceries  ', content: draft.content };
     const current = createMockNote({ id: '1', ...typed, contentHash: 'stale' });
     const normalised = createMockNote({ ...saved, title: 'Groceries' });

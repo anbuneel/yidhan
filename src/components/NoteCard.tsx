@@ -2,7 +2,7 @@ import { useState, useMemo, useRef, useEffect, useCallback, memo } from 'react';
 import type { Note, NoteDeleteHandler } from '../types';
 import { formatRelativeTime } from '../utils/formatTime';
 import { TagBadgeList } from './TagBadge';
-import { sanitizeHtml, sanitizeText, htmlToPlainText } from '../utils/sanitize';
+import { sanitizeHtml, escapeHtml, htmlToPlainText } from '../utils/sanitize';
 import { parseSearchQuery } from '../utils/searchQuery';
 import { buildSearchSnippet, highlightSearchText } from '../utils/searchText';
 
@@ -418,8 +418,9 @@ export const NoteCard = memo(function NoteCard({
     [needsHtmlPreview, note.content]
   );
   const highlightedTitle = useMemo(() => {
-    if (!hasSearchTerms) return sanitizeText(note.title);
-    return highlightSearchText(htmlToPlainText(note.title), searchTerms);
+    // A title is plain text (validateNoteTitle); escape it once for innerHTML.
+    if (!hasSearchTerms) return escapeHtml(note.title);
+    return highlightSearchText(note.title, searchTerms);
   }, [hasSearchTerms, note.title, searchTerms]);
 
   useEffect(() => {

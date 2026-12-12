@@ -239,7 +239,9 @@ newer; a delete over unsynced work becomes a conflict. The `pendingMutations` se
   so it never reaches the server. Max 30-day TTL, capped in the database.
 - **Sanitization** (`src/utils/sanitize.ts`): `sanitizeHtml` strips arbitrary classes and
   unsafe inline styles and adds `rel="noopener noreferrer"` to external links. Note titles
-  are sanitized with DOMPurify. Imported HTML blocks are sanitized before use.
+  are plain text: stored as typed (trimmed, length-checked), rendered as text or escaped
+  once, never run through DOMPurify, which returns HTML and corrupted them
+  (`DECISIONS.md`, 2026-12-11). Imported HTML blocks are sanitized before use.
 - **Import limits:** 10MB file, 1000 notes, strict schema validation. Tag names 1–20
   chars, enforced client- and server-side.
 - **Passwords:** account minimum 8 characters; E2EE passphrases minimum 12 plus a strength
