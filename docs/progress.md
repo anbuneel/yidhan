@@ -1086,3 +1086,19 @@ not reconstructed here; see `docs/archive/` for the plans of that era.
   FadedNoteCard renders them as text. `htmlToPlainText` now decodes entities, so
   previews and search snippets show `&` and `<`. Titles already saved with entities are
   left as they are. This was the web prerequisite for iOS milestone 165.
+- **2026-12-12** — Design review work; roadmap item 30 closed (#327). Built what the
+  owner agreed from `docs/reviews/2026-12-12-ui-ux-review.md`; each finding and its
+  outcome is in `docs/reviews/2026-12-12-ui-ux-review-outcome.md`. Fixes: the Practice
+  Space search has its own row below 1024px, one sign-up prompt shows at a time, the
+  editor header has "Notes" as the way back with Delete inside "Note actions", and
+  touch icons on cards are at full opacity. Capture: a note opens with the caret in the
+  body, and an untitled card shows its first line (display only). Library: pinned notes
+  are full cards, previews end with an ellipsis, an empty search offers "Clear search"
+  and "Search all notes", focus returns to the card a note was opened from, and a list
+  view is an option in the Arrange row with cards as the default. `NoteCard` and the
+  new `NoteRow` share `src/hooks/useNoteItem.ts`. Wording: "Stop sharing" for "Revoke",
+  and both export menus say exported files are not encrypted. Two bundle limits rose,
+  owner confirmed: app shell 281 to 284 KB, precache 1009 to 1015 KB. Two trials are
+  still open: the bare marigold pin and the landing sample that opens its note. The
+  2,000-note list check is a render-count unit test, not a timed browser run. Not
+  checked on real phones, Safari or Firefox.
