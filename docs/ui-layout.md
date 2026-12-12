@@ -64,10 +64,11 @@ buttons span the width. A sample preview is one line with an ellipsis.
   claim ("nobody", "not even us") and no audit claim until item 104 has a report.
 - The draft at the top of the sheet is a static rendering of the real editor (title,
   tag row, body, saved chip) with the `starter-opening` note in it. No toolbar. An
-  invisible overlay button covers the draft; clicking anywhere on it opens the practice
-  space draft. It is a picture of the editor, not an imitation of one: there is no
-  in-page textarea and nothing is written to `yidhan-demo-content` from here.
-- Every "Try writing" (hero, preview overlay, closing line) routes to `/demo/new` at
+  invisible overlay link covers the draft; clicking anywhere on it opens that same note
+  in the practice space (`/demo/n/starter-opening`), caret at the end. It is a picture
+  of the editor, not an imitation of one: there is no in-page textarea and nothing is
+  written to `yidhan-demo-content` from here.
+- Every "Try writing" (hero, closing line) routes to `/demo/new`, a blank note, at
   every width. The account comes from inside the practice space ("Keep these notes")
   or from the preview's "Create an account to keep and sync", which opens sign-up.
 - "Browse sample notes" is a real link to `/demo`; a plain click is routed in-app,
@@ -166,13 +167,26 @@ Row 2: [         Search...          ]
 - New note button moved to Row 1 for quick access
 - Search bar gets full width on Row 2
 
+**Practice Space Header:** the same shell, with a "Practice space" label beside the
+logo and Sign in on the right. Row 1 is fuller, so search joins it only from 1024px
+(`centerInlineFrom="lg"`); below that it has Row 2 to itself. One account invitation
+shows at a time: the ribbon while it is up; once it is dismissed and there is practice
+work to keep, the header's "Create an account" link from 768px, or the line under the
+tag row below 768px. `e2e/practice-header-layout.spec.ts` checks that no two header
+controls overlap from 639px to 1280px.
+
 **Editor Header (Desktop):**
 ```
-[Yidhan / Note Title]                    [Saving.../Saved ✓] [🗑] | [☀] [JD]
+[Yidhan  ← Notes / Note Title]        [Saving.../Saved ✓] [+] [⇪ ▾] | [☀] [JD]
      ↑                                          ↑
  Left Zone                                Right Actions
-(logo + breadcrumb integrated)          (save status + delete)
+(logo + Notes + breadcrumb)       (save status + New note + Note actions)
 ```
+
+"← Notes" is the named way back. It runs the same save-then-leave path as the logo and
+the footer's "Return to notes": a failed save keeps the note open with its words, Retry
+and Copy. Delete is the last item in the Note actions menu, after a divider, so the
+way out is more visible than the destructive action.
 
 The title is 2.25rem. Past 60 characters it steps down to 1.75rem, the body H2 size, so
 a 120-character title fits in two lines on a wide screen. While the writer is not in it,
@@ -186,14 +200,17 @@ the note.
 The `/ Note Title` half of the breadcrumb appears only once the editable title has
 scrolled under the header — it is a scroll-to-top button, so it says nothing while the
 title it scrolls to is on screen. Below 640px it never appears: the header is already
-logo, save status, delete, theme and avatar, and WhisperBack covers scrolling back.
+Notes, save status, Note actions, theme and avatar, and WhisperBack covers scrolling
+back.
 Both conditions — scrolled past, wide enough — are decided in one expression in
 `Editor.tsx` rather than half of it in a `sm:` class.
 
 **Editor Header (Mobile):**
 ```
-Row 1: [Yidhan]                         [Saving...] [🗑] [☀] [JD]
+Row 1: [← Notes]                        [Saving...] [⇪] [☀] [JD]
 ```
+Below 640px the logo is hidden and "← Notes" takes its place: the row cannot hold both
+beside the save status.
 
 **Landing/Public Pages:**
 ```
@@ -205,7 +222,7 @@ Row 1: [Yidhan]                         [Saving...] [🗑] [☀] [JD]
 | Page | Left Content | Center Content | Right Actions | Menu Sections |
 |------|--------------|----------------|---------------|---------------|
 | Library | - (default logo) | Search bar | New note button | Export, Import, Faded notes |
-| Editor | Logo + Breadcrumb | - | Save status + New note (from 640px) + Share and export + Delete | - |
+| Editor | Logo (from 640px) + Notes + Breadcrumb | - | Save status + New note (from 640px) + Note actions (Delete is its last item) | - |
 | Landing | - (default logo) | - | - | - |
 | Changelog | - (default logo) | - | - | - |
 | Roadmap | - (default logo) | - | - | - |
@@ -331,11 +348,11 @@ Saved per device (localStorage), applied before the first render.
   change.
 - **Smart typography** — curly quotes, dashes and ellipses as you type. On by default.
 
-## Note export menu
+## Note actions menu
 
-The icon next to Delete is "Share and export". In order: Share as letter (signed in,
-sharing on), Copy as text, Copy with formatting, Download (.md). A full-library JSON
-export stays in the header menu.
+The share icon in the editor header is "Note actions". In order: Share as letter
+(signed in, sharing on), Copy as text, Copy with formatting, Download (.md), then a
+divider and Delete note. A full-library JSON export stays in the header menu.
 
 ## Tag Filter Bar (below header)
 
@@ -426,8 +443,10 @@ Card design: Compact "editorial index card" style
 - Grid: Masonry-style (items-start) - cards size to content
 
 Pinned notes:
-- The pin button shows a marigold disc holding a dark green bookmark, always visible
-  (`DESIGN.md`, Logo)
+- The pin button shows a bare marigold bookmark, 13×17px, always visible. This is a
+  trial: `DESIGN.md` (Logo) still specifies the disc holding a dark green bookmark
+- On touch, the unpinned pin and the delete icon show at full opacity in
+  `--color-input-border` (3:1 or better on the card), not faded
 - Sorted to appear first in the library
 ```
 

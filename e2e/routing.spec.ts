@@ -18,6 +18,16 @@ test.describe('Note addresses', () => {
     await expect(page).toHaveURL(/\/n\/[A-Za-z0-9_-]+$/);
   });
 
+  // The landing sample sheet links here. A signed-in reader has no Practice Space, so
+  // the address lands on their own library and touches no practice storage.
+  test('a practice sample address sends a signed-in reader to their library', async ({ authenticatedPage: page }) => {
+    await page.goto('/demo/n/starter-opening');
+
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByTestId('library-view')).toBeVisible();
+    await expect(page.getByTestId('note-editor')).toBeHidden();
+  });
+
   test('refresh reopens the note', async ({ authenticatedPage: page }) => {
     const title = `Refresh ${Date.now()}`;
     await createNote(page, title);

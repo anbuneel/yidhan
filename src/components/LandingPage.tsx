@@ -15,8 +15,8 @@ interface LandingPageProps {
   onDemoClick: () => void;
   /**
    * The Practice Space opened straight into an empty note with the caret in it
-   * (item 45). Every "Try writing" on the page goes here, at every width: the page
-   * shows the editor, it no longer imitates one.
+   * (item 45). Every "Try writing" on the page goes here, at every width. The sample
+   * sheet does not: it opens the note it shows, through `onDemoNoteClick`.
    */
   onDemoDraftClick: () => void;
   /** Opens a specific sample note directly in the Practice Space editor. */
@@ -122,14 +122,20 @@ export function LandingPage({
       {/* ─── One sheet holds the rest, at reading width (DECISIONS.md, 2026-11-11) ─── */}
       <article className="landing-sheet">
         {/* The draft as the practice space renders it. A picture of the editor, not an
-            imitation of one: clicking anywhere on it opens the real thing. */}
+            imitation of one: clicking anywhere on it opens this same note, the hero
+            starter, in the real editor with the caret at the end of its text. The
+            copy below must match that starter (demoStarters.ts). */}
         <div className="landing-draft">
           <div className="landing-manuscript-glow" aria-hidden="true" />
-          <button
-            type="button"
-            onClick={onDemoDraftClick}
+          <a
+            href={`/demo/n/${HERO_STARTER_NOTE_ID}`}
+            onClick={(event) => {
+              if (!isPlainClick(event)) return;
+              event.preventDefault();
+              onDemoNoteClick(HERO_STARTER_NOTE_ID);
+            }}
             className="landing-manuscript-open focus-ring"
-            aria-label="Try writing in the practice space"
+            aria-label="Edit this note in the practice space"
           />
           <div className="landing-manuscript-page">
             <p className="landing-manuscript-title">Opening draft</p>

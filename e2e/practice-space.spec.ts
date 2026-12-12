@@ -114,8 +114,9 @@ test.describe('Try writing on a phone', () => {
 });
 
 test.describe('Keeping practice work', () => {
-  // The header link shows from sm up. Phones get it from the ribbon instead; the
-  // 'Sign-up link at 375 px' tests cover that. Desktop in every project.
+  // The header link shows from 768px up, once the ribbon (which carries the same
+  // invitation) is dismissed. Phones get it from the ribbon or the line under the tag
+  // row; the 'Sign-up link at 375 px' tests cover that. Desktop in every project.
   test.use({ viewport: { width: 1280, height: 800 }, hasTouch: false, isMobile: false });
 
   test('the keep CTA appears only once there is something to keep', async ({ page }) => {
@@ -131,9 +132,14 @@ test.describe('Keeping practice work', () => {
       'Demo · saved in this browser · not encrypted',
     );
     await page.getByPlaceholder(/untitled/i).fill('Something of mine');
-    await page.getByRole('button', { name: /yidhan/i }).click();
+    await page.getByRole('button', { name: 'Notes', exact: true }).click();
 
     await expect(page.getByTestId('library-view')).toBeVisible();
+    // The ribbon carries the invitation while it shows: one invitation, not two.
+    await expect(keep).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Create an account to keep your notes' })).toHaveCount(1);
+
+    await page.getByRole('button', { name: 'Dismiss' }).click();
     await expect(keep).toBeVisible();
   });
 
@@ -141,7 +147,8 @@ test.describe('Keeping practice work', () => {
     await page.goto('/demo');
     await page.getByRole('button', { name: 'New note', exact: true }).click();
     await page.getByPlaceholder(/untitled/i).fill('Something of mine');
-    await page.getByRole('button', { name: /yidhan/i }).click();
+    await page.getByRole('button', { name: 'Notes', exact: true }).click();
+    await page.getByRole('button', { name: 'Dismiss' }).click();
 
     await page.getByTestId('demo-keep-cta').click();
 
@@ -409,8 +416,9 @@ test.describe('Card corner on a touch tablet at 820 px', () => {
 
   test('the unpinned pin and delete icons are visible', async ({ page }) => {
     const card = await firstUnpinnedCard(page);
-    expect(await opacityOf(card.getByRole('button', { name: 'Pin note' }))).toBeCloseTo(0.4);
-    expect(await opacityOf(card.getByRole('button', { name: 'Delete note' }))).toBeCloseTo(0.4);
+    // Full strength on touch: a faded icon fell under 3:1 on the card.
+    expect(await opacityOf(card.getByRole('button', { name: 'Pin note' }))).toBeCloseTo(1);
+    expect(await opacityOf(card.getByRole('button', { name: 'Delete note' }))).toBeCloseTo(1);
   });
 
   test('tapping the card corner outside the pin opens the note, not a pin', async ({ page }) => {
@@ -460,7 +468,7 @@ test.describe('Sign-up link at 375 px', () => {
     await page.goto('/demo');
     await page.getByRole('button', { name: 'New note', exact: true }).click();
     await page.getByPlaceholder(/untitled/i).fill('Something of mine');
-    await page.getByRole('button', { name: /yidhan/i }).click();
+    await page.getByRole('button', { name: 'Notes', exact: true }).click();
     await expect(page.getByTestId('library-view')).toBeVisible();
 
     await expect(page.getByTestId('demo-keep-cta')).toBeHidden();
@@ -474,7 +482,7 @@ test.describe('Sign-up link at 375 px', () => {
     await page.goto('/demo');
     await page.getByRole('button', { name: 'New note', exact: true }).click();
     await page.getByPlaceholder(/untitled/i).fill('Something of mine');
-    await page.getByRole('button', { name: /yidhan/i }).click();
+    await page.getByRole('button', { name: 'Notes', exact: true }).click();
     await expect(page.getByTestId('library-view')).toBeVisible();
     await expect(page.getByTestId('demo-keep-cta-phone')).toBeHidden();
 
@@ -493,6 +501,7 @@ test.describe('Sign-up link at 1280 px', () => {
     await page.getByRole('button', { name: 'New note', exact: true }).click();
     await page.getByPlaceholder(/untitled/i).fill('Something of mine');
     await page.getByRole('button', { name: /yidhan/i }).click();
+    await page.getByRole('button', { name: 'Dismiss' }).click();
     await expect(page.getByTestId('demo-keep-cta')).toHaveText('Create an account');
     await expect(page.getByRole('button', { name: 'Create an account to keep your notes' }).first()).toBeVisible();
   });

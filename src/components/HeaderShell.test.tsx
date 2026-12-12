@@ -147,6 +147,43 @@ describe('HeaderShell', () => {
         expect(document.querySelectorAll('#slot-search')).toHaveLength(1);
       });
 
+      describe('with centerInlineFrom="lg"', () => {
+        const renderLg = () =>
+          render(
+            <HeaderShell
+              {...defaultProps}
+              centerInlineFrom="lg"
+              center={<input id="slot-search" placeholder="Search..." />}
+            />
+          );
+
+        it.each([375, 640, 768, 1023])('keeps the center in row 2 at %ipx', (width) => {
+          viewport = mockViewportWidth(width);
+          renderLg();
+          expect(screen.getByTestId('header-center-narrow')).toContainElement(screen.getByPlaceholderText('Search...'));
+          expect(screen.getByTestId('header-center-narrow')).toHaveClass('lg:hidden');
+          expect(screen.queryByTestId('header-center-wide')).not.toBeInTheDocument();
+        });
+
+        it('moves the center into row 1 from exactly 1024px, matching Tailwind lg', () => {
+          viewport = mockViewportWidth(1024);
+          renderLg();
+          expect(screen.getByTestId('header-center-wide')).toContainElement(screen.getByPlaceholderText('Search...'));
+          expect(screen.getByTestId('header-center-wide')).toHaveClass('hidden', 'lg:flex');
+          expect(document.querySelectorAll('#slot-search')).toHaveLength(1);
+
+          viewport.resize(900);
+          expect(screen.getByTestId('header-center-narrow')).toContainElement(screen.getByPlaceholderText('Search...'));
+          expect(document.querySelectorAll('#slot-search')).toHaveLength(1);
+        });
+
+        it('leaves the default at 640px for headers that do not ask', () => {
+          viewport = mockViewportWidth(768);
+          renderCenter();
+          expect(screen.getByTestId('header-center-wide')).toHaveClass('hidden', 'sm:flex');
+        });
+      });
+
       it('renders neither slot when there is no center', () => {
         viewport = mockViewportWidth(375);
         render(<HeaderShell {...defaultProps} />);

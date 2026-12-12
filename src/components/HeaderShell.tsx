@@ -4,14 +4,22 @@ import { useOptionalAuth } from '../contexts/authState';
 import { Logo } from './Logo';
 
 /**
- * Tailwind v4's `sm` breakpoint. The center content (the search box on the library)
- * sits in row 1 at or above it and in row 2 below it.
+ * Where the center content (the search box) moves up into row 1. Below it, the center
+ * sits in its own row 2. Each entry pairs the media query with the Tailwind classes
+ * for the same width, so the CSS and the JS slot choice never disagree.
  */
-const WIDE_HEADER_QUERY = '(min-width: 40rem)';
+const CENTER_INLINE_FROM = {
+  // Tailwind v4's `sm`. The signed-in library and the public pages use this.
+  sm: { query: '(min-width: 40rem)', wideSlot: 'hidden sm:flex', narrowSlot: 'sm:hidden', rightZone: 'ml-auto sm:ml-0' },
+  // Tailwind v4's `lg`. For a row 1 too full to also hold a search box below 1024px.
+  lg: { query: '(min-width: 64rem)', wideSlot: 'hidden lg:flex', narrowSlot: 'lg:hidden', rightZone: 'ml-auto lg:ml-0' },
+} as const;
 
-function subscribeToHeaderWidth(onChange: () => void): () => void {
+type HeaderCenterInlineFrom =keyof typeof CENTER_INLINE_FROM;
+
+function subscribeToQuery(query: string, onChange: () => void): () => void {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => {};
-  const mql = window.matchMedia(WIDE_HEADER_QUERY);
+  const mql = window.matchMedia(query);
   if (typeof mql.addEventListener === 'function') {
     mql.addEventListener('change', onChange);
     return () => mql.removeEventListener('change', onChange);
@@ -20,9 +28,9 @@ function subscribeToHeaderWidth(onChange: () => void): () => void {
   return () => mql.removeListener?.(onChange);
 }
 
-function readIsWideHeader(): boolean {
+function readQuery(query: string): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true;
-  return window.matchMedia(WIDE_HEADER_QUERY).matches;
+  return window.matchMedia(query).matches;
 }
 
 /**
@@ -74,6 +82,8 @@ interface HeaderShellProps {
   onSignIn?: () => void;
   /** Additional menu sections to show before Sign out (for authenticated users) */
   menuSections?: MenuSectionConfig[];
+  /** The breakpoint at which `center` joins row 1. Defaults to `sm` (640px). */
+  centerInlineFrom?: HeaderCenterInlineFrom;
 }
 
 export function HeaderShell({
@@ -86,6 +96,7 @@ export function HeaderShell({
   onSettingsClick,
   onSignIn,
   menuSections,
+  centerInlineFrom = 'sm',
 }: HeaderShellProps) {
   // Optional: the public pages render without an AuthProvider until sign-in (item 61,
   // step 5). No provider means nobody is signed in, and the profile menu never shows.
@@ -96,7 +107,15 @@ export function HeaderShell({
   // The center renders in one slot only. Rendering it in both, one hidden by CSS, put
   // two search inputs with the same id in the document, and focusing by id reached the
   // hidden one below 640px. The CSS classes on each slot stay, so layout is unchanged.
-  const isWideHeader = useSyncExternalStore(subscribeToHeaderWidth, readIsWideHeader, () => true);
+  const centerSlots = CENTER_INLINE_FROM[centerInlineFrom];
+  const { subscribe, getSnapshot } = useMemo(
+    () => ({
+      subscribe: (onChange: () => void) => subscribeToQuery(centerSlots.query, onChange),
+      getSnapshot: () => readQuery(centerSlots.query),
+    }),
+    [centerSlots.query]
+  );
+  const isWideHeader = useSyncExternalStore(subscribe, getSnapshot, () => true);
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
   // Get user display info
@@ -148,13 +167,13 @@ export function HeaderShell({
         {/* Center Zone - Hidden on mobile, visible on desktop */}
         <div
           data-testid={center && isWideHeader ? 'header-center-wide' : undefined}
-          className="hidden sm:flex flex-1 justify-center items-center min-w-0 mx-4"
+          className={`${centerSlots.wideSlot} flex-1 justify-center items-center min-w-0 mx-4`}
         >
           {isWideHeader ? center : null}
         </div>
 
         {/* Right Zone - Theme Toggle + Avatar/Sign in (fixed position) */}
-        <div className="ml-auto sm:ml-0 flex items-center gap-1 shrink-0">
+        <div className={`${centerSlots.rightZone} flex items-center gap-1 shrink-0`}>
         {/* Page-specific right actions (e.g., delete button) */}
         {rightActions}
 
@@ -397,9 +416,9 @@ export function HeaderShell({
         </div>
       </div>
 
-      {/* Row 2: Center content on mobile only */}
+      {/* Row 2: the center content below the `centerInlineFrom` breakpoint */}
       {center && !isWideHeader && (
-        <div data-testid="header-center-narrow" className="sm:hidden pb-3">
+        <div data-testid="header-center-narrow" className={`${centerSlots.narrowSlot} pb-3`}>
           {center}
         </div>
       )}

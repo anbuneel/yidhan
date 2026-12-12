@@ -592,3 +592,123 @@ describe('NoteCard title is plain text (roadmap 174)', () => {
     expect(container.querySelector('.search-snippet')).toHaveTextContent(/harvest <img src=x/);
   });
 });
+
+describe('NoteCard touch icon contrast', () => {
+  // On touch the unpinned pin and delete were the tertiary text at 40%: about 1.8:1
+  // on the white card. They now show at full strength in the input border colour.
+  const TOUCH = [
+    '[@media(hover:none)]:!opacity-100',
+    '[@media(any-pointer:coarse)]:!opacity-100',
+    '[@media(any-pointer:coarse)]:hover:!opacity-100',
+    '[@media(hover:none)]:text-[var(--color-input-border)]',
+    '[@media(any-pointer:coarse)]:text-[var(--color-input-border)]',
+  ];
+
+  function renderNote(overrides: Parameters<typeof createMockNote>[0] = {}, props: { isCompact?: boolean; keepPin?: boolean } = {}) {
+    return render(
+      <NoteCard note={createMockNote(overrides)} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} {...props} />
+    );
+  }
+
+  function classes(el: HTMLElement) {
+    return el.className.split(/\s+/).filter(Boolean);
+  }
+
+  it('shows the unpinned pin and delete at full strength in the input border colour on touch', () => {
+    renderNote({ pinned: false });
+    for (const name of ['Pin note', 'Delete note']) {
+      const button = screen.getByRole('button', { name });
+      expect(classes(button)).toEqual(expect.arrayContaining(TOUCH));
+      expect(button.className).not.toMatch(/\[@media\([^)]*\)\]:opacity-40/);
+      expect(button.getAttribute('style') ?? '').not.toContain('color');
+    }
+  });
+
+  it('keeps desktop hidden until card hover, in the tertiary colour', () => {
+    renderNote({ pinned: false });
+    for (const name of ['Pin note', 'Delete note']) {
+      const c = classes(screen.getByRole('button', { name }));
+      expect(c).toEqual(expect.arrayContaining(['opacity-0', 'group-hover:opacity-40', 'hover:!opacity-85', 'text-[var(--color-text-tertiary)]']));
+    }
+  });
+
+  it('applies the touch rule to delete on compact cards too', () => {
+    renderNote({ pinned: false }, { isCompact: true });
+    const del = screen.getByRole('button', { name: 'Delete note' });
+    expect(classes(del)).toEqual(expect.arrayContaining(['hidden', ...TOUCH]));
+    expect(screen.queryByRole('button', { name: 'Pin note' })).not.toBeInTheDocument();
+  });
+
+  it('leaves the pinned mark at full strength and out of the touch rule', () => {
+    renderNote({ pinned: true });
+    const unpin = screen.getByRole('button', { name: 'Unpin note' });
+    expect(classes(unpin)).toContain('opacity-100');
+    expect(classes(unpin)).not.toContain('opacity-0');
+    for (const cls of TOUCH) expect(classes(unpin)).not.toContain(cls);
+  });
+
+  it('keeps the compact pinned row pin at full strength', () => {
+    renderNote({ pinned: true }, { isCompact: true, keepPin: true });
+    const unpin = screen.getByRole('button', { name: 'Unpin note' });
+    expect(classes(unpin)).toContain('opacity-100');
+    for (const cls of TOUCH) expect(classes(unpin)).not.toContain(cls);
+  });
+});
+
+describe('NoteCard pinned mark', () => {
+  function pinnedMarks(container: HTMLElement) {
+    return Array.from(container.querySelectorAll('svg.pinned-mark'));
+  }
+
+  it('is a bare marigold bookmark, 13 by 17, with no disc', () => {
+    const { container } = render(
+      <NoteCard note={createMockNote({ pinned: true })} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} />
+    );
+    const [mark] = pinnedMarks(container);
+    expect(mark).toBeDefined();
+    expect(mark.getAttribute('width')).toBe('13');
+    expect(mark.getAttribute('height')).toBe('17');
+    expect(mark.getAttribute('aria-hidden')).toBe('true');
+    expect(mark.querySelector('circle')).toBeNull();
+    const paths = mark.querySelectorAll('path');
+    expect(paths).toHaveLength(1);
+    expect(paths[0].getAttribute('fill')).toBe('var(--color-brand-marigold)');
+    expect(paths[0].getAttribute('d')).toBe('M0 0H13V17L6.5 12.58L0 17Z');
+  });
+
+  it('keeps the pin control name, size and focus ring, and still toggles', async () => {
+    const onTogglePin = vi.fn();
+    const user = userEvent.setup({ delay: null });
+    render(
+      <NoteCard note={createMockNote({ id: 'p1', pinned: true })} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={onTogglePin} />
+    );
+    const unpin = screen.getByRole('button', { name: 'Unpin note' });
+    expect(unpin).toHaveAttribute('title', 'Unpin note');
+    expect(unpin.className).toMatch(/(^|\s)size-10(\s|$)/);
+    expect(unpin.className).toContain('focus:ring-[var(--color-accent)]');
+    await user.click(unpin);
+    expect(onTogglePin).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws the same mark inline on compact cards and on decorative cards', () => {
+    const compact = render(
+      <NoteCard note={createMockNote({ pinned: true })} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} isCompact />
+    );
+    expect(pinnedMarks(compact.container)).toHaveLength(1);
+    expect(pinnedMarks(compact.container)[0].querySelector('circle')).toBeNull();
+    compact.unmount();
+
+    const decorative = render(
+      <NoteCard note={createMockNote({ pinned: true })} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} isDecorative />
+    );
+    expect(pinnedMarks(decorative.container)).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Unpin note' })).not.toBeInTheDocument();
+  });
+
+  it('is not drawn on an unpinned note', () => {
+    const { container } = render(
+      <NoteCard note={createMockNote({ pinned: false })} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} />
+    );
+    expect(pinnedMarks(container)).toHaveLength(0);
+  });
+});

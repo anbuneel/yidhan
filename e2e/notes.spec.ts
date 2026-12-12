@@ -199,8 +199,9 @@ test.describe('Notes', () => {
 
       await createNote(page, noteTitle);
 
-      // Click delete button in editor header
-      await page.getByRole('button', { name: 'Delete note', exact: true }).click();
+      // Delete is the last item in the editor's Note actions menu
+      await page.getByRole('button', { name: 'Note actions', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Delete note', exact: true }).click();
 
       // Confirm deletion in dialog
       const dialog = page.getByRole('alertdialog', { name: 'Let this note fade?' });

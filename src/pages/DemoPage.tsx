@@ -588,7 +588,7 @@ export function DemoPage({
           theme={theme}
           onThemeToggle={onThemeToggle}
           onNewNote={handleNewNote}
-          showKeepCta={hasPracticeWorkToKeep}
+          showKeepCta={hasPracticeWorkToKeep && !shouldShowRibbon}
           onKeep={onSignUp}
           searchFocusToken={searchFocusToken}
           searchQuery={searchQuery}
@@ -611,10 +611,11 @@ export function DemoPage({
           onEditTag={handleEditTag}
         />
 
-        {/* Phones: the header has no room for the sign-up link, and the ribbon that
-            carries it can be dismissed. Then the link sits here instead. */}
+        {/* One account invitation at a time. While the ribbon shows, it carries the
+            invitation. Once dismissed, the header carries it from 768px up; below that
+            row 1 has no room beside New note and Sign in, so it sits here. */}
         {hasPracticeWorkToKeep && !shouldShowRibbon && (
-          <div className="sm:hidden px-4 pt-2 text-center">
+          <div className="md:hidden px-4 pt-2 text-center">
             <button
               type="button"
               onClick={onSignUp}
@@ -705,8 +706,8 @@ interface DemoHeaderProps {
    * Carrying the practice work into an account is the Practice Space's primary
    * action (item 46), so it lives in the header rather than only in a dismissible
    * ribbon and a modal that waits for three notes and five minutes. It appears once
-   * there is something to keep, and New Note steps back to a secondary treatment
-   * while it is there, so there is one primary and not two.
+   * there is something to keep and the ribbon (which carries the same invitation)
+   * is dismissed. It is accent text, so New note stays the one filled button.
    */
   showKeepCta: boolean;
   onKeep: () => void;
@@ -752,6 +753,11 @@ function DemoHeader({
       theme={theme}
       onThemeToggle={onThemeToggle}
       onSignIn={onSignIn}
+      // Measured at 768px and up: logo, label, New note, theme, Sign in and the
+      // invitation (once the ribbon is dismissed) take about 740px with padding. The
+      // search box needs about 280px more with its margins, so it joins row 1 only
+      // from 1024px (Tailwind lg). Below that it has its own row, as on a phone.
+      centerInlineFrom="lg"
       leftContent={
         <div
           className="flex items-center gap-2 sm:gap-3"
@@ -771,8 +777,10 @@ function DemoHeader({
         </div>
       }
       center={
-        <div className="flex items-center w-full sm:justify-center">
-          <div className="flex-1 sm:max-w-[420px] relative">
+        <div className="flex items-center w-full lg:justify-center">
+          {/* min-w-0 here and w-0 on the input let the box shrink with its zone
+              instead of spilling over its neighbours. */}
+          <div className="flex-1 min-w-0 lg:max-w-[420px] relative">
             <div
               className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-2 rounded-full transition-all duration-300"
               style={{
@@ -811,7 +819,7 @@ function DemoHeader({
                 onBlur={() => setIsSearchFocused(false)}
                 placeholder="Search notes..."
                 aria-label="Search notes"
-                className="flex-1 bg-transparent border-none outline-none text-sm min-w-0"
+                className="flex-1 w-0 bg-transparent border-none outline-none text-sm min-w-0"
                 style={{
                   fontFamily: 'var(--font-body)',
                   color: 'var(--color-text-primary)',
@@ -852,16 +860,16 @@ function DemoHeader({
         <div className="flex items-center gap-2">
         {showKeepCta && (
           // Accent as text, not a CTA: "New note" stays the one filled button
-          // (DESIGN.md, Button and accent taxonomy). Hidden on phones: "Create an
-          // account" does not fit beside Sign in there. The ribbon carries it, or the
-          // line under the tag row once the ribbon is dismissed.
+          // (DESIGN.md, Button and accent taxonomy). Shown only once the ribbon is
+          // dismissed, so one invitation shows at a time. Hidden below 768px: it does
+          // not fit beside Sign in there, so the line under the tag row carries it.
           <button
             type="button"
             onClick={onKeep}
             aria-label="Create an account to keep your notes"
             data-testid="demo-keep-cta"
             className="
-              hidden sm:inline-block
+              hidden md:inline-block
               px-2 py-2
               shrink-0
               text-sm font-medium whitespace-nowrap

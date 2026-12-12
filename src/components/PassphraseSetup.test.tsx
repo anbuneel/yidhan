@@ -208,9 +208,11 @@ describe('PassphraseSetup — step 1, passphrase', () => {
     expect(screen.getByText(/recovery key\s+in case you ever forget it/)).toBeInTheDocument();
   });
 
-  it('tells the account password and the passphrase apart', () => {
+  it('tells the account and the passphrase apart, without assuming a password', () => {
     render(<PassphraseSetup />);
-    expect(screen.getByText(/Your password signs you in\. Your passphrase is a separate secret/)).toBeInTheDocument();
+    // Google and GitHub users have no password, so the copy says "account".
+    expect(screen.getByText(/Your account signs you in\. Your passphrase unlocks your notes/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Your password signs you in/);
   });
 
   it('shows the context’s refusal and stays on step 1', async () => {

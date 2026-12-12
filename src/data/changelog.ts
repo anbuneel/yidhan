@@ -7,6 +7,16 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.29.0', date: '2026-12-12', changes: [
+    { type: 'improvement', text: 'A Notes button in the note header takes you back to your notes. On a phone it sits where the logo was. It saves first; if the save fails, the note stays open with your words' },
+    { type: 'improvement', text: 'Delete moved out of the note header. It is now the last item in the Note actions menu (the icon beside the theme switch, named Share and export until now)' },
+    { type: 'improvement', text: 'Tapping the sample note on the home page opens that note in the Practice Space, ready to edit. Before, it opened a blank note. Try writing still opens a blank note' },
+    { type: 'improvement', text: 'Pinned notes show a plain marigold bookmark' },
+    { type: 'fix', text: 'In the Practice Space, the search box no longer covers the header on a tablet or a narrow window. Below 1024 pixels wide it has its own row' },
+    { type: 'fix', text: 'The Practice Space shows one "Create an account" prompt at a time, not two' },
+    { type: 'fix', text: 'On phones and tablets, the pin and delete buttons on note cards are easier to see' },
+    { type: 'fix', text: 'Passphrase setup now says your account signs you in. Before, it said your password does, which is not true if you sign in with Google or GitHub' },
+  ] },
   { version: '3.28.2', date: '2026-12-11', changes: [
     { type: 'fix', text: 'A note title with < or & now saves and shows exactly as you typed it. Before, a title like "a < b & c" showed as "a &lt; b &amp; c", and anything after a < followed by a letter was lost. A title already saved that way shows as before; edit it once to fix it' },
     { type: 'fix', text: 'Note previews and search results show & and < as written, not as &amp; and &lt;' },

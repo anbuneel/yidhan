@@ -343,18 +343,34 @@ function observePreviewOverflow(element: HTMLElement, listener: OverflowListener
 }
 
 /**
- * The mark of a pinned note: a marigold disc holding a bookmark in the logo's deep
- * green. The disc is the logo's sun. Marigold's one job in the product
- * (DESIGN.md). The bookmark carries the meaning; marigold alone is 1.94:1 on white.
+ * The mark of a pinned note: a bare marigold bookmark, 13x17, notched at 74%.
+ * Experiment: marigold alone is about 2.1:1 on the white card (DESIGN.md).
  */
-function PinnedMark({ className }: { className: string }) {
+function PinnedMark({ className = '' }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <circle cx="12" cy="12" r="12" fill="var(--color-brand-marigold)" />
-      <path fill="var(--color-brand-leaf-deep)" d="M8 7.5a1.5 1.5 0 011.5-1.5h5A1.5 1.5 0 0116 7.5V18l-4-2.25L8 18V7.5z" />
+    <svg
+      className={`pinned-mark ${className}`}
+      width="13"
+      height="17"
+      viewBox="0 0 13 17"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path fill="var(--color-brand-marigold)" d="M0 0H13V17L6.5 12.58L0 17Z" />
     </svg>
   );
 }
+
+// On touch there is no hover, so the unpinned pin and delete show at full strength
+// in the input border colour (3:1 on the card). Fading the tertiary text to 40% gave
+// about 1.8:1. The hover rule is matched so a touch laptop does not fade it again.
+const TOUCH_ICON_CLASSES = [
+  '[@media(hover:none)]:!opacity-100',
+  '[@media(any-pointer:coarse)]:!opacity-100',
+  '[@media(any-pointer:coarse)]:hover:!opacity-100',
+  '[@media(hover:none)]:text-[var(--color-input-border)]',
+  '[@media(any-pointer:coarse)]:text-[var(--color-input-border)]',
+].join(' ');
 
 export const NoteCard = memo(function NoteCard({
   note,
@@ -555,9 +571,9 @@ export const NoteCard = memo(function NoteCard({
       )}
 
       {/* Pin button - top-right corner (full mode, or the compact pinned row).
-          Touch screens have no hover, so an unpinned pin shows at its hover opacity
-          there, and on any device with a touch pointer (a touch laptop reports hover);
-          otherwise the corner is an invisible pin target. */}
+          Touch screens have no hover, so an unpinned pin always shows there, and on
+          any device with a touch pointer (a touch laptop reports hover); otherwise
+          the corner is an invisible pin target. */}
       {(!isCompact || keepPin) && !isDecorative && (
         <button type="button"
           onClick={handlePinClick}
@@ -572,14 +588,14 @@ export const NoteCard = memo(function NoteCard({
             focus:ring-2
             focus:ring-[var(--color-accent)]
             focus-visible:opacity-100
-            ${note.pinned ? 'opacity-100' : 'opacity-0 group-hover:opacity-40 hover:!opacity-85 [@media(hover:none)]:opacity-40 [@media(any-pointer:coarse)]:opacity-40'}
+            text-[var(--color-text-tertiary)]
+            ${note.pinned ? 'opacity-100' : `opacity-0 group-hover:opacity-40 hover:!opacity-85 ${TOUCH_ICON_CLASSES}`}
           `}
-          style={{ color: 'var(--color-text-tertiary)' }}
           aria-label={note.pinned ? 'Unpin note' : 'Pin note'}
           title={note.pinned ? 'Unpin note' : 'Pin note'}
         >
           {note.pinned ? (
-            <PinnedMark className="size-6" />
+            <PinnedMark />
           ) : (
             <svg className="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
@@ -588,8 +604,8 @@ export const NoteCard = memo(function NoteCard({
         </button>
       )}
       {!isCompact && isDecorative && note.pinned && (
-        <span className="absolute top-4 right-4 z-20" aria-hidden="true">
-          <PinnedMark className="size-6" />
+        <span className="absolute top-4 right-4 z-20 size-6 flex items-center justify-center" aria-hidden="true">
+          <PinnedMark />
         </span>
       )}
 
@@ -597,7 +613,7 @@ export const NoteCard = memo(function NoteCard({
       <div className={`flex items-center gap-2 ${isCompact ? 'mb-1' : 'mb-3'} ${keepPin ? 'pr-9' : ''} shrink-0`}>
         {/* Inline pin icon (compact mode only, unless the pin button is kept) */}
         {isCompact && !keepPin && note.pinned && (
-          <PinnedMark className="size-4 shrink-0" />
+          <PinnedMark className="shrink-0" />
         )}
         {/* Title - sanitized to prevent XSS */}
         <h3
@@ -695,7 +711,8 @@ export const NoteCard = memo(function NoteCard({
               opacity-0
               group-hover:opacity-40
               hover:!opacity-85
-              [@media(hover:none)]:opacity-40 [@media(any-pointer:coarse)]:opacity-40
+              text-[var(--color-text-tertiary)]
+              ${TOUCH_ICON_CLASSES}
               transition-opacity duration-200
               focus:outline-none
               focus:ring-2
@@ -707,7 +724,6 @@ export const NoteCard = memo(function NoteCard({
             `}
             style={{
               background: 'transparent',
-              color: 'var(--color-text-tertiary)',
             }}
             aria-label="Delete note"
             title="Delete note"

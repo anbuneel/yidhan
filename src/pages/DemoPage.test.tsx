@@ -199,15 +199,91 @@ describe('DemoPage search focus by viewport width', () => {
     await waitFor(() => expectSearchFocusedIn('narrow'));
   });
 
-  it('keeps one search box, in the right slot, when a phone rotates past 640px', async () => {
+  it('keeps one search box, in the right slot, when the window widens past 1024px', async () => {
     viewport = mockViewportWidth(375);
     const user = userEvent.setup();
     renderDemo();
     await screen.findByTestId('library-view');
 
-    viewport.resize(900);
+    viewport.resize(1100);
     await user.keyboard('{Meta>}k{/Meta}');
     await waitFor(() => expectSearchFocusedIn('wide'));
+  });
+
+  // Row 1 has no room for the search box below 1024px; it used to cover the label and
+  // New note at 768px. The search box keeps its own row there, as on a phone.
+  it.each([640, 768, 1023])('at %ipx Cmd+K focuses the row-2 search box', async (width) => {
+    viewport = mockViewportWidth(width);
+    const user = userEvent.setup();
+    renderDemo();
+    await screen.findByTestId('library-view');
+
+    await user.keyboard('{Meta>}k{/Meta}');
+    await waitFor(() => expectSearchFocusedIn('narrow'));
+  });
+});
+
+describe('DemoPage account invitation', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  /** A space holding one note of the reader's own. */
+  function seedWork(ribbonDismissed: boolean) {
+    const now = Date.now();
+    localStorage.setItem(
+      DEMO_STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        notes: [
+          { localId: 'demo-mine', title: 'Mine', content: '<p>A line.</p>', pinned: false, tagIds: [], createdAt: now, updatedAt: now },
+        ],
+        tags: [],
+        metadata: {
+          createdAt: now,
+          lastVisit: now,
+          totalNotesCreated: 1,
+          promptDismissedAt: null,
+          ribbonDismissedAt: ribbonDismissed ? now : null,
+        },
+      })
+    );
+  }
+
+  it('while the ribbon shows, the ribbon carries the invitation and the header and tag-row links do not render', async () => {
+    seedWork(false);
+    renderDemo();
+    await screen.findByTestId('library-view');
+
+    expect(screen.getByRole('button', { name: 'Dismiss' })).toBeInTheDocument();
+    expect(screen.queryByTestId('demo-keep-cta')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('demo-keep-cta-phone')).not.toBeInTheDocument();
+  });
+
+  it('once the ribbon is dismissed, the header link and the tag-row line render, one per width', async () => {
+    seedWork(true);
+    renderDemo();
+    await screen.findByTestId('library-view');
+
+    expect(screen.queryByRole('button', { name: 'Dismiss' })).not.toBeInTheDocument();
+    // jsdom applies no CSS: the classes split them at 768px, and the e2e spec checks it.
+    expect(screen.getByTestId('demo-keep-cta')).toHaveClass('hidden', 'md:inline-block');
+    expect(screen.getByTestId('demo-keep-cta-phone').parentElement).toHaveClass('md:hidden');
+  });
+
+  it('with nothing to keep and the ribbon dismissed, no invitation renders', async () => {
+    const now = Date.now();
+    localStorage.setItem(
+      DEMO_STORAGE_KEY,
+      JSON.stringify({
+        ...getDemoState(),
+        metadata: { ...getDemoState().metadata, ribbonDismissedAt: now },
+      })
+    );
+    renderDemo();
+    await screen.findByTestId('library-view');
+
+    expect(screen.queryByRole('button', { name: /create an account/i })).not.toBeInTheDocument();
   });
 });
 

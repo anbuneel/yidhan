@@ -228,8 +228,10 @@ export function noteCard(page: Page, title: string): Locator {
  * Navigate back to library from editor
  */
 export async function goToLibrary(page: Page): Promise<void> {
-  // Logo is a button, not a link
-  await press(page, page.getByRole('button', { name: /yidhan/i }));
+  // In the editor, the header's Notes action shows at every width; below 640px it
+  // replaces the logo. Elsewhere the logo is the way back (a button, not a link).
+  const back = page.getByTestId('editor-header-back');
+  await press(page, (await back.isVisible()) ? back : page.getByRole('button', { name: /yidhan/i }));
   await expect(page.getByTestId('library-view')).toBeVisible();
 }
 

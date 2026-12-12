@@ -244,7 +244,8 @@ describe('leaving a note (issue #288)', () => {
     const save = vi.fn<Save>().mockRejectedValue(new Error('offline'));
     render(<Harness save={save} api={api} />);
     type('Delete these');
-    fireEvent.click(screen.getByLabelText('Delete note'));
+    fireEvent.click(screen.getByRole('button', { name: 'Note actions' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete note' }));
     fireEvent.click(screen.getByRole('button', { name: 'Let it fade' }));
     await flush();
     const callsBeforeLeave = save.mock.calls.length;

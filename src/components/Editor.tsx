@@ -471,7 +471,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
       // Before layout every offset reads 0. Treat that as "title still on screen"
       // so the header copy stays hidden rather than flashing in on first paint.
       const scrolledPast = titleBottom > 0 && scrollEl.scrollTop + headerHeight >= titleBottom;
-      // A phone header is already logo, save status, delete, theme and avatar. A
+      // A phone header is already Notes, save status, export, theme and avatar. A
       // breadcrumb there would overflow it, and WhisperBack covers scrolling back.
       const hasRoom = window.innerWidth >= HEADER_TITLE_MIN_WIDTH_PX;
       // Focus mode strips the chrome; it must not bring the header title back.
@@ -1303,11 +1303,45 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
     }, TRIPLE_TAP_WINDOW_MS);
   }, []);
 
-  // Left content: Logo + Breadcrumb (integrated for visual continuity)
+  // Left content: Logo + Notes + Breadcrumb (integrated for visual continuity)
   const leftContent = (
     <div className="flex items-center min-w-0">
-      {/* Clickable Logo */}
-      <Logo onClick={handleLogoClick} className="shrink-0" />
+      {/* Clickable Logo. Below 640px the row cannot hold the wordmark and the Notes
+          action beside the save status, so Notes takes its place; both go back the
+          same way. */}
+      <span className="hidden sm:inline-flex shrink-0">
+        <Logo onClick={handleLogoClick} className="shrink-0" />
+      </span>
+
+      {/* The named way back: the same save-then-leave path as the footer's
+          "Return to notes" and the logo. A failed save keeps the editor open. On
+          phones it is first in the row, so -ml-2 lines the arrow up with the gutter. */}
+      <button type="button"
+        onClick={handleLogoClick}
+        data-testid="editor-header-back"
+        className="
+          shrink-0
+          -ml-2 sm:ml-3 md:ml-4
+          h-9 px-2
+          inline-flex items-center gap-1
+          rounded-[var(--radius-button)]
+          text-[13px] font-medium
+          transition-colors duration-200
+          hover:text-[var(--color-accent-text)]
+          focus:outline-none
+          focus-visible:ring-2
+          focus-visible:ring-[var(--color-accent)]
+        "
+        style={{
+          fontFamily: 'var(--font-body)',
+          color: 'var(--color-text-secondary)',
+        }}
+      >
+        <svg className="size-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+        </svg>
+        Notes
+      </button>
 
       {/* Separator + note title. The effect above owns `display` — no breakpoint
           class here, or the two would have to agree about when this shows. */}
@@ -1346,9 +1380,10 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
     </div>
   );
 
-  // Right actions: Save status + Export button + Delete button. Under 400px the gap
-  // and the pill's own padding tighten so the save pill clears the wordmark (a 30px
-  // logo leaves no room) while the separator before the theme toggle stays.
+  // Right actions: Save status + New note + Note actions (Delete is its last
+  // item). Under 400px the gap
+  // and the pill's own padding tighten so the save pill clears the Notes action
+  // while the separator before the theme toggle stays.
   const rightActions = (
     <div className="flex items-center gap-2 max-[399px]:gap-1" data-testid="editor-header-actions">
       {/* Save/Copy Status Indicator. The status region is always mounted, so a screen
@@ -1464,8 +1499,8 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
               e.currentTarget.style.background = 'transparent';
             }
           }}
-          aria-label="Share and export"
-          title="Share and export"
+          aria-label="Note actions"
+          title="Note actions"
         >
           <svg className="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
@@ -1476,7 +1511,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
         {showExportMenu && (
           <div
             {...exportMenuProps}
-            aria-label="Share and export"
+            aria-label="Note actions"
             className="absolute right-0 mt-2 py-1 rounded-lg shadow-[var(--shadow-lg)] z-50 min-w-[180px]"
             style={{
               background: 'var(--color-bg-primary)',
@@ -1586,39 +1621,43 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
               </svg>
               Download (.md)
             </button>
+
+            {/* Delete sits last, behind a divider, so the way out stays more visible
+                than the destructive action. */}
+            <div
+              role="separator"
+              className="my-1 mx-3"
+              style={{ borderTop: '1px solid var(--glass-border)' }}
+            />
+            <button type="button" role="menuitem" tabIndex={-1}
+              onClick={() => {
+                // Park focus on the trigger first, so the dialog returns it there
+                // rather than to an item that has gone.
+                exportTriggerProps.ref.current?.focus();
+                setShowExportMenu(false);
+                handleDelete();
+              }}
+              disabled={releasedElsewhere}
+              className="w-full px-4 py-2 text-left text-sm flex items-center gap-3 transition-colors duration-150 focus-ring focus-visible:bg-[var(--color-bg-secondary)] disabled:opacity-50 disabled:cursor-not-allowed"
+              style={{
+                fontFamily: 'var(--font-body)',
+                color: 'var(--color-destructive)',
+              }}
+              onMouseEnter={(e) => {
+                if (!e.currentTarget.disabled) e.currentTarget.style.background = 'var(--color-bg-secondary)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = 'transparent';
+              }}
+            >
+              <svg className="size-4 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+              Delete note
+            </button>
           </div>
         )}
       </div>
-
-      {/* Delete button */}
-      <button type="button"
-        onClick={handleDelete}
-        disabled={releasedElsewhere}
-        className="
-          size-9
-          rounded-full
-          flex items-center justify-center
-          transition-all duration-200
-          focus:outline-none
-          focus:ring-2
-          focus:ring-[var(--color-accent)]
-        "
-        style={{ color: 'var(--color-text-tertiary)' }}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.color = 'var(--color-destructive)';
-          e.currentTarget.style.background = 'var(--color-error-light)';
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.color = 'var(--color-text-tertiary)';
-          e.currentTarget.style.background = 'transparent';
-        }}
-        aria-label="Delete note"
-        title="Delete note"
-      >
-        <svg className="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-        </svg>
-      </button>
     </div>
   );
 

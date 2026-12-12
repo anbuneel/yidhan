@@ -111,6 +111,12 @@ describe.each(themes)('%s theme contrast', (_name, c) => {
     // input border, and this split would be pointless.
     expect(contrast(c.glassBorder, c.bgPrimary)).toBeLessThan(3);
   });
+
+  it('gives the touch pin and delete icons 3:1 on the card, which 40% tertiary did not', () => {
+    // NoteCard shows these at full opacity in the input border colour on touch.
+    expect(contrast(c.inputBorder, c.cardBg), 'touch icon on card').toBeGreaterThanOrEqual(3);
+    expect(contrast(blend(`rgba(${parseColor(c.textTertiary).slice(0, 3).join(', ')}, 0.4)`, c.cardBg), c.cardBg)).toBeLessThan(3);
+  });
 });
 
 describe.each(themes)('%s theme: the two /demo welcome lines', (_name, c) => {
