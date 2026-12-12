@@ -38,6 +38,9 @@ only. The backup envelope goes into the encryption contract and its vectors now;
 creating and restoring backups, Markdown and account export on iOS are item 173, after
 the App Store release. The estimate moves from 8 to 12 weeks to 11 to 16.
 
+**Erratum (2026-12-11):** "iOS v1 reads without writing" in the title means milestone
+166. Later v1 milestones write.
+
 **Rejected:** Backup creation and restore in v1 (a second passphrase flow and a 50 MiB
 file path for a phone whose notes already live on the server). Dropping backups from
 the contract (the format would drift before #173 starts). Keeping recovery-key unlock

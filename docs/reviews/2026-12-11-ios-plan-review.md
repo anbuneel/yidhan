@@ -114,7 +114,7 @@ Folded into the plan:
 |---|---|---|
 | Backups | Codex: add creation and restoration to 172. Fable: specify the format, or drop backups from v1 | **Partly agree.** The envelope and vectors go into 165, so the format is fixed and tested. Creating and restoring backups on iOS moves to new item #173, after the App Store release. Notes live on the server, and v1 exports Library JSON, so a phone without backups loses nothing the web cannot recover |
 | Export formats | Codex: specify all four formats with web-import fixtures | **Partly agree.** v1 exports only Library JSON v1, the one format the web imports whole, within the importer's limits. Markdown, account JSON and single-note JSON move to #173 |
-| Estimate | Fable: 11 to 16 weeks (167 to 3 to 4, plus a week each on 166 and 169). Codex: 10 to 15 (169 and 172 to 2 to 3 each) | **Agree on 11 to 16.** 166 1.5 to 2, 167 2.5 to 3.5, 169 2 to 3, 172 1.5 to 2 (lower than Codex's because backups and extra export formats moved out), 165 4 to 7 days for the added vectors |
+| Estimate | Fable: 11 to 16 weeks (167 to 3 to 4, plus a week each on 166 and 169). Codex: 10 to 15 (169 and 172 to 2 to 3 each) | **Agree on the 11 to 16 total, not on 167.** 166 1.5 to 2, 167 2.5 to 3.5 (Fable gave 3 to 4; the TrailingNode and whitespace work is named now, so less is unknown), 169 2 to 3, 172 1.5 to 2 (lower than Codex's because backups and extra export formats moved out), 165 4 to 7 days for the added vectors |
 | Minimum iOS | Fable: drop the 17.4 fallback. Codex: keep 17 provisional and test early 17 and 17.4 | **Codex's version.** Neither source shows a fix in 17.4, so the plan no longer says raising the minimum helps. The spike tests both before the minimum is fixed |
 
 ### Round one's unverified items
@@ -129,3 +129,24 @@ Folded into the plan:
 
 Neither reviewer checked Supabase dashboard settings, applied migrations, live email
 templates or device behaviour.
+
+## Round three
+
+Fable re-read the plan at `3850dd4`, 2026-12-11. It found every round-two finding
+folded in correctly and no new high-severity problem. All its findings were checked
+and held; all were folded in:
+
+- **The title rule copied a web bug.** `validateNoteTitle` runs DOMPurify, which
+  returns HTML. A probe confirmed `a < b & c` is stored as `a &lt; b &amp; c` and
+  `if a<b then` as `if a`; NoteCard escapes again, so the entities show. The
+  `sanitize.ts` comment says entities are decoded; they are not. The contract now says
+  plain text, trim and length only, and the web fix is #174, before 165.
+- 167 saved to a store 168 built: 167 now builds the notes and queue tables, and edits
+  only on a test account until 168.
+- Trash scope in 172, with the client-side purge and the disabled cron job.
+- The passphrase policy in the contract, with vectors.
+- Low: Apple token client id; auth email links open the web; the 172 letter test
+  contradicted the letter rules; a rule for the `23505` tag case; Face ID with no
+  stored `keyCheckVersion`; the 10 MiB backup limit is a web bug, #175.
+- Doc nits: the estimate row above, the `DECISIONS.md` title (erratum added), the
+  CLAUDE.md realtime rule's third case, the visual's search description.

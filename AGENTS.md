@@ -205,8 +205,8 @@ public shell, without Supabase; keep Supabase, Dexie and the sync engine out of
 **Realtime never queues a write, and never overwrites unsynced work.**
 `upsertNoteFromServer` and `deleteNoteFromServer` (`src/services/offlineNotes.ts`) apply
 server rows to IndexedDB without queueing a sync, so an echo of the client's own change
-cannot loop. An upsert applies only when the local note is synced or the server copy is
-newer; a delete over unsynced work becomes a conflict. The `pendingMutations` set in
+cannot loop. An upsert applies only when the local note is synced, has no local edit
+time, or the server copy is newer; a delete over unsynced work becomes a conflict. The `pendingMutations` set in
 `syncEngine.ts` is filled but read by no production code — it is not the echo guard.
 
 ## Security invariants
