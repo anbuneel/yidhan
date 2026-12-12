@@ -19,6 +19,30 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-11 — iOS v1 reads without writing, and leaves backups for later
+
+**Status:** Active
+
+**Why:** The second review of the iOS plan (Fable and Codex,
+`docs/reviews/2026-12-11-ios-plan-review.md`) found that the web writes account
+metadata and notes during plain unlock and load: a legacy key-check upgrade, expired
+trash cleanup, and the re-wrap a recovery-key unlock needs. A "read-only" first build
+that copied those paths would write before the write rules were ported. It also found
+that the `.yidhan` backup format and the four export formats were promised but not
+specified.
+
+**Decision:** Milestone 166 unlocks by passphrase only and makes no writes, proved by a
+test over a recording client. Recovery-key unlock, migration and the key-check upgrade
+move to 169, behind the ported metadata write rules. iOS v1 exports Library JSON v1
+only. The backup envelope goes into the encryption contract and its vectors now;
+creating and restoring backups, Markdown and account export on iOS are item 173, after
+the App Store release. The estimate moves from 8 to 12 weeks to 11 to 16.
+
+**Rejected:** Backup creation and restore in v1 (a second passphrase flow and a 50 MiB
+file path for a phone whose notes already live on the server). Dropping backups from
+the contract (the format would drift before #173 starts). Keeping recovery-key unlock
+in 166 with a single allowed write (one exception makes "no writes" untestable).
+
 ## 2026-12-11 — The iOS app is native SwiftUI, not a Capacitor wrapper
 
 **Status:** Active

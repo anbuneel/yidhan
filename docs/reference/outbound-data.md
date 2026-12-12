@@ -73,7 +73,7 @@ so in as many words.
 
 | Request | Fields | Plaintext? |
 |---|---|---|
-| `note_shares` INSERT / UPDATE | `note_id`, `encrypted_payload`, `encryption_iv`, `encryption_version`, `expires_at` | No |
+| `note_shares` INSERT / UPDATE | `note_id` (insert only), `share_token`, `encrypted_payload`, `iv`, `encryption_version`, `expires_at`, `revoked_at` (update only, set to null) | No |
 | `note_shares` SELECT `id` | — | — |
 | `fetch_shared_note` RPC | `share_token_param` | The token is a capability credential |
 

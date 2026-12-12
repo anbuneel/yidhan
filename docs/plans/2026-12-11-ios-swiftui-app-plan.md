@@ -10,8 +10,9 @@ SUPERSEDED in the same commit. It runs beside the public launch plan; the cap on
 plans is two while both are open (`DECISIONS.md`, 2026-12-11).
 
 A visual summary of this plan is published as a page in the app's design system. The
-lists below are the same lists. Gemini reviewed this plan against the code on
-2026-12-11; its verified findings are folded in, and the one disputed finding is in
+lists below are the same lists. Three reviews checked this plan against the code on
+2026-12-11: Gemini, then Fable and Codex in a second round. Their verified findings are
+folded in. The findings that were disputed or only partly taken are in
 `docs/reviews/2026-12-11-ios-plan-review.md`.
 
 ## The ask
@@ -26,21 +27,22 @@ lists below are the same lists. Gemini reviewed this plan against the code on
 
 Effort is **days** (under a week), **weeks** (one to three), or **a month or more**,
 as in `docs/roadmap.md`; each milestone also carries a range. The whole plan is about
-**eight to twelve weeks** to a build ready for review, then Apple's review time. That
-assumes the pace this repo ships at with Claude writing most of the code (74 commits in
-the month to 2026-12-10), with the launch plan taking priority when the two compete.
-Swift and UIKit work will run slower than React work did; the ranges allow for that.
-The editor and the sync port are most of the uncertainty.
+**11 to 16 weeks** to a build ready for review, then Apple's review time. That assumes
+the pace this repo ships at with Claude writing most of the code (74 commits in the
+month to 2026-12-10), with the launch plan taking priority when the two compete. That
+commit count does not measure native work; Swift and UIKit will run slower than React
+did, and the ranges allow for it. Treat 167 and 168 as provisional until the editor
+spike and the first two-device sync test.
 
 | Item | Range |
 |---|---|
 | 164 First TestFlight | 1 to 2 days, after Apple approves the membership |
-| 165 Crypto core | 3 to 5 days |
-| 166 Read-only app | about 1 week |
-| 167 Native editor, v1 subset | 1.5 to 2.5 weeks |
+| 165 Crypto core | 4 to 7 days |
+| 166 Read-only app | 1.5 to 2 weeks |
+| 167 Native editor, v1 subset | 2.5 to 3.5 weeks |
 | 168 Offline store and sync | 2 to 3 weeks |
-| 169 Accounts and sign-in | about 1 week |
-| 172 v1 features | 1 to 1.5 weeks |
+| 169 Accounts and sign-in | 2 to 3 weeks |
+| 172 v1 features | 1.5 to 2 weeks |
 | 106 Face ID | 1 to 2 days |
 | 105 App Store | 2 to 4 days of work, then Apple's review |
 
@@ -48,8 +50,10 @@ The editor and the sync port are most of the uncertainty.
 
 - **SwiftUI for every screen**, UIKit only where SwiftUI cannot do the job (the rich
   text view). No web view anywhere in the app.
-- **The same data.** Notes, tags, vaults, letters and backups written by iOS open on the
-  web, and the reverse. One account, one database, one encryption format.
+- **The same data.** Notes, tags, vaults and letters written by iOS open on the web,
+  and the reverse. One account, one database, one encryption format. An iOS export
+  imports on the web. Creating and restoring encrypted backups on iOS is #173, after
+  the App Store release; the backup format is in the contract now so nothing blocks it.
 - **The same design language.** Newsreader, the theme tokens, the leaf corner, sentence
   case (`DESIGN.md`). iOS navigation and gestures, but not iOS default styling.
 - **Plaintext stays off disk.** The local database holds ciphertext for notes, the
@@ -57,21 +61,21 @@ The editor and the sync port are most of the uncertainty.
   the web; the database is excluded from iCloud backup and uses file protection. The
   App Switcher snapshot is covered by a privacy screen.
 - **Two clients from now on.** Every change to the encryption format, vault metadata,
-  note HTML schema or sync rules has to land in both. This is the main cost of the
-  choice; see `DECISIONS.md`.
+  note HTML schema, database schema or sync rules has to land in both. This is the
+  main cost of the choice; see `DECISIONS.md`.
 
 ## Architecture
 
 | Part | Choice | Why |
 |---|---|---|
-| Minimum iOS | 17 | Observation framework and TextKit 2. Raise to 17.4 or 18 if the editor spike hits TextKit 2 bugs in early iOS 17 |
+| Minimum iOS | 17, provisional | Observation framework and TextKit 2. Known TextKit 2 caret bugs reproduce on 17 and 18, and no release note says 17.4 fixed them. The editor spike tests selection, multi-line lists, hard breaks and scrolling on early 17 and on 17.4 before the minimum is fixed |
 | Repo layout | `ios/` in this repo: `YidhanCore` (Swift package) and the `Yidhan` app | Golden vectors, docs and CI stay next to the web code they must match |
 | `YidhanCore` | Crypto, models, note HTML schema, sync engine | Runs under `swift test` on macOS, no simulator needed |
 | Backend | `supabase-swift` (auth, PostgREST, Realtime) | Official client; same RLS and RPCs |
 | Argon2id | libsodium `crypto_pwhash`, `ALG_ARGON2ID13` | Matches the web parameters: 16-byte salt, t = 3, m = 64 MiB, p = 1. libsodium takes memory in bytes (`67_108_864`); the web's `memorySize: 65536` is KiB |
 | AES-GCM, HMAC | CryptoKit | Platform code, no dependency |
 | Local store | SQLite through GRDB | Explicit schema and migrations for the sync queue. SwiftData rejected: migrations and queries are too opaque for a queue that must not lose work |
-| HTML parsing | SwiftSoup | Parses Tiptap HTML into the schema model |
+| HTML parsing | SwiftSoup | Parses stored HTML into the schema model |
 | Errors | `sentry-cocoa` with a scrubber that drops encrypted fields | Same rule as the web |
 | Colours | `Theme.generated.swift` written from `src/themes/` by `npm run theme:generate` | "Never hardcode colours" holds on iOS too |
 | Fonts | Newsreader and Courier Prime bundled as OTF, licences in the bundle | Self-hosted, as on the web |
@@ -79,8 +83,11 @@ The editor and the sync port are most of the uncertainty.
 ## The encryption contract
 
 The Swift code must reproduce `src/lib/encryption.ts`, `vaultKey.ts`,
-`vaultMetadata.ts`, `recoveryKey.ts` and `recoveryKeyFormat.ts` exactly. Each line
-below is a place where a plausible Swift default produces data the web cannot read.
+`vaultMetadata.ts`, `recoveryKey.ts`, `recoveryKeyFormat.ts` and
+`src/utils/encryptedBackup.ts` exactly, and the service procedures in
+`src/services/vaultUnlock.ts`, `accountSetup.ts` and `recoveryKit.ts` that call them.
+Each line below is a place where a plausible Swift default produces data the web
+cannot read, or loses access to data it could read.
 
 **Wire format**
 
@@ -92,6 +99,9 @@ below is a place where a plausible Swift default produces data the web cannot re
   uppercase, so lowercase it before use. Tests include mixed-case input.
 - Binary values are standard base64, except share tokens and the share key, which are
   unpadded base64url.
+- A passphrase is its UTF-8 bytes as typed: no trim, no Unicode normalisation
+  (hash-wasm does none). Vectors include a non-ASCII passphrase in composed and
+  decomposed forms, which must derive different keys.
 
 **Keys**
 
@@ -103,7 +113,11 @@ below is a place where a plausible Swift default produces data the web cannot re
 - Recovery wrap: the 32-byte recovery key is the AES-256-GCM key itself, **with no
   Argon2id**. It wraps the same `K` with AAD `vault-recovery:<userId>:<recoveryVersion>`.
 - A vault or recovery wrap that reads as `unsupported` or `malformed`
-  (`vaultMetadata.ts`) is never overwritten. The app fails closed and says so.
+  (`vaultMetadata.ts`) is never overwritten.
+- **Legacy fallback** (`vaultUnlock.ts`, `DECISIONS.md` 2026-11-08): when the vault is
+  `malformed` or `unsupported`, or does not open with the passphrase, try the legacy
+  derivation. Unlock only if the legacy key check verifies, and never replace the
+  vault. Permission to unlock and permission to migrate are separate decisions.
 
 **Key checks**
 
@@ -114,20 +128,35 @@ below is a place where a plausible Swift default produces data the web cannot re
   counter that starts at 1 and rises with every key change; it is not the format.
   Reading 1 as format v1 fails every vault unlock.
 - `encryption_key_check` on an unmigrated account carries its own format version,
-  stored as a string, a number or not at all (`parseKeyCheckVersion`).
+  stored as a string, a number or not at all (`parseKeyCheckVersion`). An unknown
+  version refuses to unlock.
 - Every restore path verifies the key check before unlocking, Face ID included.
+- A re-wrap keeps `K`, so a key check made before a passphrase change still verifies
+  after it. Only `keyCheckVersion` shows that the passphrase changed (see 106).
 
-**Account flows**
+**Metadata writes**
 
-- New account (`buildNewVault`): a random 64-byte `K`, a fresh `encryption_salt` (this
-  is what marks the account as set up on the web), a recovery wrap, and a throwaway
-  `retiredLegacyKeyCheck` so the legacy path fails closed.
-- Unmigrated account: unlock with the legacy derivation, then migrate exactly as the
-  web does (`buildMigratedVault`). The read-only app (166) unlocks without migrating;
-  migration ships with 169, the first milestone that writes account metadata.
-- Recovery-key unlock holds the keys back until a new passphrase is saved through
-  `rewrapVault`: new `kekSalt`, `wrapVersion` and `keyCheckVersion` each up by one,
-  recovery wrap kept.
+Account metadata is written by the service procedures, not by the `vaultKey.ts`
+functions alone. Port those procedures and their checks.
+
+- Read fresh metadata with `getUser()` immediately before every write. Merge the
+  change into the raw object (`{ ...fresh.raw, ...next }`) so fields this build does
+  not know survive. Never decode `vault` into a Codable struct and encode it back, and
+  never write cached metadata.
+- Before writing a re-wrap, compare `vault.wrappedKey` with fresh metadata. If another
+  device changed it, stop and say so (`recoveryKit.ts`).
+- A re-wrap is one write: the new wrap, `wrapVersion` and `keyCheckVersion` each up by
+  one, **the recovery wrap carried over** (`rewrapVault` returns a vault without it),
+  and `retiredLegacyKeyCheck`. Without the retired check, the old passphrase still
+  unlocks a migrated account through the legacy fallback. Read back afterwards and
+  confirm the new wrap is stored.
+- New account setup (`accountSetup.ts`): refuse if `encryption_salt` already exists,
+  because another device finished first. Confirm the recovery wrap reopens to `K`.
+  Write `encryption_salt`, `retiredLegacyKeyCheck`, `encryption_version: 1` and the
+  vault with its recovery wrap in one write, then read back.
+- Roadmap #136 moves the vault out of `user_metadata` into a table. iOS reads and
+  writes the vault through one adapter, so the move changes one file. The order of
+  #136 against the first App Store build is open question 4, decided before 169.
 
 **Notes**
 
@@ -139,14 +168,39 @@ below is a place where a plausible Swift default produces data the web cannot re
   ECMAScript's string escaping: `\"`, `\\`, `\b`, `\f`, `\n`, `\r`, `\t`, other
   characters below U+0020 as lowercase `\u00xx`, and nothing else escaped. Vectors
   cover slashes, quotes, control characters, emoji and non-Latin text.
+- A decrypted blob containing a lone surrogate (`\udxxx`) fails Swift's JSON decoder.
+  Treat that note as locked: show the locked card, never save over it.
+- Title rule (`validateNoteTitle`): trim, refuse more than 200 UTF-16 code units, then
+  strip HTML with DOMPurify. `R&D` is unchanged, `a < b & c` is stored as
+  `a &lt; b &amp; c`, and `if a<b then` becomes `if a`. Content is capped at 500,000
+  UTF-16 code units. Count with `utf16.count`, not `count`. A title iOS stores outside
+  these rules makes every web save of that note fail. Vectors come from the web code.
 
 **Letters**
 
 - A fresh 32-byte key per share, AAD `share:<token>:v1`. The token is 16 random
-  bytes as unpadded base64url. The link carries the key as `#k=<base64url>`.
+  bytes as unpadded base64url. The link is `/s/<token>[/<slug>]#k=<43 characters>`.
 - The payload is `{ version: 1, title, content, tags: [{ name, color }], sharedAt }`
-  with `sharedAt` in ISO 8601; the stored record has `version: 1`. Expiry is 1, 7 or
-  30 days, capped at 30 by the database.
+  with `sharedAt` in ISO 8601; the stored record has `version: 1`.
+- `note_shares` holds one row per note, revoked and expired rows included
+  (`unique(note_id)`). Sharing a note that has a row updates it with a new token, new
+  ciphertext and `revoked_at: null`, so the old link stops working (`createNoteShare`
+  in `notes.ts`). Revoking sets `revoked_at`. The IV column is `iv`, not
+  `encryption_iv`. The public reads a letter only through `fetch_shared_note`.
+- Expiry is 1, 7 or 30 days, capped at 30 by the database. A device clock running
+  ahead makes a 30-day letter fail the cap with `23514`; allow for that and test it.
+
+**Encrypted backups**
+
+- `.yidhan` files (`encryptedBackup.ts`): envelope format `yidhan-backup`, version 1,
+  its own backup passphrase, a fresh salt, a 32-byte Argon2id output used directly as
+  the AES-256-GCM key, and AAD `yidhan-backup:<formatVersion>:<salt string as written
+  in the file>`.
+- KDF parameters are read from the file, memory in KiB, and refused outside the web's
+  bounds. The decrypted payload is the version 2 account export.
+- The backup reader accepts up to 50 MiB, but the web's import screen refuses any file
+  over 10 MiB before it checks for a backup (`useImport.ts`). A backup larger than
+  10 MiB does not import on the web today.
 
 **Recovery key text**
 
@@ -157,13 +211,19 @@ below is a place where a plausible Swift default produces data the web cannot re
 **Golden vectors, both ways.** `scripts/crypto-vectors.mjs` runs the web code with
 fixed salts and IVs and writes `ios/YidhanCore/Tests/Fixtures/web-vectors.json`.
 Swift tests decrypt and re-derive every vector. Swift writes `swift-vectors.json`;
-a Vitest test decrypts those with the web code. CI runs both. The vectors cover every
-item above, including new-account, migration and re-wrap outputs.
+a Vitest test decrypts those with the web code. The vectors cover every item above,
+including new-account, migration, re-wrap, backup envelope and title outputs.
+
+**CI scope.** Both vector suites and the HTML corpus run on every PR that touches
+`ios/`, `src/lib/`, `src/utils/` (sanitize, validation, export, backup),
+`src/services/` (sync, notes, vault), `supabase/migrations/` or
+`scripts/crypto-vectors.mjs`. A change on either side can break the other.
 
 ## Milestones
 
 Numbers 164 to 169 and 172 are new ledger items. 105 and 106 move here from
-`docs/roadmap.md`; 105 now means the SwiftUI app on the App Store.
+`docs/roadmap.md`; 105 now means the SwiftUI app on the App Store. 173 (iOS backups
+and other export formats) is in `docs/roadmap.md`, after 105.
 
 ### 164 · Toolchain and first TestFlight · days (1 to 2)
 
@@ -171,16 +231,19 @@ Numbers 164 to 169 and 172 are new ledger items. 105 and 106 move here from
 - `ios/` with an Xcode project and an empty `YidhanCore` package.
 - An app that shows the Yidhan logo on the theme background, uploaded to TestFlight
   and installed on your iPhone.
-- CI: a macOS job that runs `swift test` and builds the app for the simulator, on PRs
-  that touch `ios/`.
+- CI: a macOS job that runs `swift test` and builds the app for the simulator, on the
+  paths in **CI scope**.
 - `docs/setup/ios-build.md`: Xcode version, signing, TestFlight upload steps.
+- Export compliance and the French declaration settled (open question 1).
 
 **Done when** the empty app installs from TestFlight on a real iPhone, and a PR that
 breaks `ios/` fails CI.
 
-### 165 · Crypto core · days (3 to 5)
+### 165 · Crypto core · days (4 to 7)
 
-- Everything in **The encryption contract**, in `YidhanCore`, with no UI.
+- Everything in **The encryption contract**, in `YidhanCore`, with no UI. The service
+  procedures for unlock, setup and re-wrap are ported here as functions over a
+  metadata store, tested against a fake; 166 and 169 wire them to Supabase.
 - Keys held in a reference type over raw memory, zeroed on lock, sign-out and
   `deinit`. Swift `String` and `Data` copies cannot be zeroed reliably, so the
   passphrase is converted to bytes once and the string dropped.
@@ -200,11 +263,24 @@ decrypts on the web, and both run in CI.
 - A vault with `keyCheckVersion` 1 still verifies with format v2.
 - An uppercase UUID in an AAD fails the vectors.
 - An `unsupported` or `malformed` vault is never written over.
+- A recovery wrap does not open as a passphrase wrap, and the reverse.
+- An unknown `encryption_key_check_version` refuses to unlock.
+- A broken vault with a valid legacy key check unlocks and is not replaced; with a
+  retired legacy key check it unlocks nothing.
+- A re-wrap that leaves out the recovery wrap or the retired key check fails a test.
+- A metadata write that round-trips through a struct loses an unknown `vault` field
+  and fails a test.
 
-### 166 · Read-only app · about 1 week
+### 166 · Read-only app · weeks (1.5 to 2)
 
 - Email and password sign-in.
-- Unlock with passphrase or recovery key, against the real vault.
+- **Passphrase unlock only**, against the real vault, including the legacy fallback.
+  Recovery-key unlock needs a re-wrap write and moves to 169.
+- **No writes of any kind.** An unmigrated account unlocks with the legacy derivation
+  and is not migrated. A legacy key check is not upgraded (the web does this in
+  `vaultUnlock.ts`). Expired notes in the trash are not cleaned up (the web does this
+  in `useNotesSync.ts`). An account with no `encryption_salt` sees "Finish setup on the
+  web" and nothing is written.
 - Pull notes and tags, decrypt in memory, show the library and a read view.
 - **A native renderer for the whole web schema**, not only the v1 editing subset: every
   node and mark in `RichTextEditor.tsx`, read-only. No web view, so this is native
@@ -215,30 +291,49 @@ decrypts on the web, and both run in CI.
 - TestFlight to yourself. You can read your real notes on your phone.
 
 **Done when** a note written on the web appears, readable, on the phone, with every
-node and mark rendered; and the app cannot write anything: no code path calls an
-insert, update or delete.
+node and mark rendered; and a test with a recording Supabase client shows no insert,
+update, delete, RPC that writes, or `updateUser` call across sign-in, unlock, pull and
+lock.
 
 **Test where it should not fire:** a manual lock and a sign-out clear keys from memory;
 a backgrounded app past the auto-lock time shows the unlock screen; the App Switcher
-shows the privacy screen, not a note; a `javascript:` link does nothing.
+shows the privacy screen, not a note; a `javascript:` link does nothing; an unmigrated
+account and an account with an old key-check format unlock with zero writes; signing
+out during unlock, then in as another user, shows none of the first user's notes.
 
-### 167 · Native editor, v1 subset · weeks (1.5 to 2.5)
+### 167 · Native editor, v1 subset · weeks (2.5 to 3.5)
 
-The riskiest item. Notes are stored as Tiptap HTML. The editor must load that HTML,
-edit it, and save HTML the web editor reads back unchanged.
+The riskiest item. Notes are stored as sanitized Tiptap HTML. The editor must load that
+HTML, edit it, and save HTML the web editor loads without changing it.
 
+- **First, the survey.** Build the serializer and run the fidelity gate over your own
+  notes on the phone. Count how many fall outside the subset. Nothing is sent
+  anywhere. That count sets when #171 starts.
 - **v1 edits a subset of the web schema:** paragraphs, empty paragraphs, hard breaks
   (`<br>`), headings 1 to 3, bullet and ordered lists with one paragraph per item,
   bold and italic. Tiptap wraps every list item's text in `<p>`; the model does too.
 - **Read-only in v1, editable in #171:** nested lists, list items with more than one
-  paragraph, ordered lists with a `start` attribute, and everything else the web
-  editor writes (`RichTextEditor.tsx`: underline, strike, inline code, code blocks,
-  blockquotes, links, horizontal rules, text alignment, highlight, task lists).
-- A schema model in `YidhanCore`: HTML → model → HTML. The serializer reproduces
-  Tiptap's `getHTML()` exactly: its entity escaping, its tag forms (`<br>`, not
-  `<br />`), and ProseMirror's fixed order for nested marks. SwiftSoup normalises
-  entities and whitespace when it parses, so the gate compares serializer output to
-  the stored string, never a SwiftSoup re-print.
+  paragraph, and everything else the web editor writes (`RichTextEditor.tsx`:
+  underline, strike, inline code, code blocks, blockquotes, links, horizontal rules,
+  text alignment, highlight, task lists).
+- **The corpus is decrypted stored HTML**, not `getHTML()` output. The web runs
+  `getHTML()` through `validateNoteContentLength` and `sanitizeHtml` before it
+  encrypts (`encryptedNotes.ts`), and the sanitizer drops attributes such as an
+  ordered list's `start`.
+- A schema model in `YidhanCore`: HTML → model → HTML. The serializer reproduces the
+  stored form exactly: its entity escaping, its tag forms (`<br>`, not `<br />`), and
+  ProseMirror's fixed order for nested marks. SwiftSoup normalises entities and
+  whitespace when it parses, so the gate compares serializer output to the stored
+  string, never a SwiftSoup re-print.
+- **Compare UTF-8 bytes, never `String` equality.** Swift treats canonically
+  equivalent strings as equal even when their bytes differ.
+- **What the web editor changes on load**, which the serializer must already match:
+  - StarterKit's TrailingNode is on. A document that ends in a list or heading gets an
+    empty paragraph on the first transaction, and the web autosaves a note nobody
+    edited. Every document iOS saves ends in a paragraph.
+  - ProseMirror collapses runs of spaces, and leading and trailing spaces, tabs and
+    newlines. iOS writes spaces the way the web editor stores them (non-breaking
+    spaces where a browser would put them).
 - A `UITextView` on TextKit 2, wrapped for SwiftUI, rendering the model with the
   design tokens. List editing (Return, Tab, Backspace, renumbering) is written by
   hand; TextKit has none built in.
@@ -246,37 +341,48 @@ edit it, and save HTML the web editor reads back unchanged.
   images and tables from other apps never reach the model.
 - iOS smart quotes and dashes are configured to match the web's `SmartTypography`
   setting, or turned off.
-- The title is a separate plain-text field, sanitized as on the web.
-- **Fidelity gate.** On open, parse and re-serialize. If the result differs from the
+- The title is a separate plain-text field under the title rule in the contract.
+- **Fidelity gate.** On open, parse and re-serialize. If the bytes differ from the
   stored HTML, or the note uses anything outside the v1 subset, it opens read-only with
   "Edit this note on the web". It is never saved from iOS. This is the same rule as a
   locked note: never save over content you could not read whole.
-- First days are a spike: lists, headings and hard breaks in TextKit 2, with the round
-  trip against a real `getHTML()` corpus. Record the result in the PR. If it fails,
-  stop and record a decision before going further.
+- The early days are a spike: lists, headings and hard breaks in TextKit 2, on early
+  iOS 17 and on 17.4, with the round trip against the stored corpus. Record the result
+  in the PR. If it fails, stop and record a decision before going further.
+- Edits save to the local store only. The server write path arrives in 168.
 
-**Done when** a corpus of notes exported from the web round-trips with no diff (notes
-inside the subset open editable, the rest open read-only), including nested marks,
-entities, empty paragraphs and empty notes; and an edit made on the phone opens
-unchanged in the web editor.
+**Done when** the stored corpus round-trips with no byte diff (notes inside the subset
+open editable, the rest open read-only), including nested marks, entities, empty
+paragraphs, empty notes, and composed and decomposed Unicode; and a Vitest gate loads
+every Swift-written fixture in headless Tiptap with the app's extensions and sees no
+change and no update event.
 
 **Test where it should not fire:** a note with a task list, code block, link, highlight
 or nested list opens read-only and is never written back; unknown tags, attributes or
 `javascript:` links do the same; pasted rich text never adds a mark outside the subset;
 a failed save keeps the text on screen with Retry and Copy; an empty editor never
-overwrites a note that had content (a new, empty note may save as empty).
+overwrites a note that had content (a new, empty note may save as empty); switching
+notes during an autosave saves the text to the note it was typed in; Undo after a
+remote replacement does not bring back the replaced text.
 
 ### 168 · Offline store and sync engine · weeks (2 to 3)
 
 A port of `src/services/syncEngine.ts` to GRDB. Each rule below gets a test named
 after its web counterpart.
 
+**Before any write**
+
+- Port the schema guard (`schemaVersion.ts`) with iOS's own required version. A
+  database known to be behind blocks writes; an unreachable one allows offline work.
+  A migration iOS depends on bumps both versions, and `verify_migration_state.sql`
+  reads `applied` before that build ships.
+
 **Queue and batches**
 
 - Writes go to the local store and a queue first; the queue survives app kill.
 - A batch ends when an entry crosses between entities and noteTag links, **and** when
-  the same `entityType:entityId` appears again. Up to 6 batches run at once
-  (`SYNC_BATCH_CONCURRENCY_LIMIT`).
+  the same `entityType:entityId` appears again. **Batches run one after another**;
+  within one batch, up to 6 entries run at once (`SYNC_BATCH_CONCURRENCY_LIMIT`).
 - Retries stop at 5 (`MAX_SYNC_RETRIES`). Retryable errors are classified by
   structured code (HTTP, Postgres, PostgREST, `URLError`), never by message text:
   `23503` (a noteTag racing its parent) retries; `23505` on a `note_tags` insert is
@@ -289,6 +395,10 @@ after its web counterpart.
 
 - Note inserts and updates send `title: ''` and `content: ''`, and leave out
   `user_id`; the database fills it from `auth.uid()`.
+- **Insert mapping:** send `created_at` and `display_updated_at` from the client;
+  never send `updated_at`. The database sets it to now, which puts an imported note
+  ahead of every other device's pull cursor. An old `updated_at` would put it behind,
+  and that device would never pull it; the membership scan only reconciles deletions.
 - Updates filter on `updated_at` equal to the server's **raw** timestamp string.
   Parsing it to a `Date` drops Postgres microseconds and breaks the comparison.
 - A zero-row update re-reads the server row and handles four cases: RLS hid the
@@ -298,6 +408,9 @@ after its web counterpart.
 - A rebuild re-queues the note's tag links, which the server's cascade deleted, and
   clears queued creates for that note (`settleRebuiltNote`).
 - No conflict is raised when the content hashes match.
+- Tags are `UNIQUE(user_id, name)`. The same name created offline on two devices
+  fails with `23505`; handle it as the web does and test it. A tag colour must be a
+  `TAG_COLORS` key.
 
 **Pulls**
 
@@ -309,35 +422,57 @@ after its web counterpart.
   rows the server no longer has. **If any page fails, nothing is deleted.**
 - `reconcileNoteTags` runs a full paginated scan on every pull.
 - Plaintext server or local rows fail the read closed.
-- `display_updated_at` is tracked apart from the server's `updated_at`. Server
-  timestamps win on UPDATE; INSERT keeps the client's.
+- `display_updated_at` is tracked apart from the server's `updated_at`. A trigger sets
+  it to now on any update that leaves it unchanged, so pin and trash move it.
 - "Synced" only after a server-confirmed content hash.
 
-**Echoes, conflicts and lifecycle**
+**Realtime, conflicts and lifecycle**
 
-- `pendingMutations` suppresses realtime echoes of the app's own writes for 2 seconds
-  after each write.
+- Realtime events are applied to the local store without queueing a write, so an echo
+  of the app's own write cannot loop. The web has no echo filter in use:
+  `pendingMutations` in `syncEngine.ts` is filled but never read.
+- A realtime upsert applies when the local note is synced, has no local edit time, or
+  the server's `updated_at` is newer than the local edit; a pending note stays pending
+  (`upsertNoteFromServer`).
+- A realtime delete of a note with unsynced local work becomes a conflict, not a
+  delete (`deleteNoteFromServer`).
 - Conflict previews decrypt both versions; the unchosen one is saved as a copy before
   resolving.
 - Startup hydration merges and never clears queued work.
-- Sign-out clears sync state (`clearSyncState`).
+- Sign-out clears the local database and sync state, as two separate steps on the web
+  (`AuthContext.tsx`); both run.
 - iOS suspends a backgrounded app within seconds. A flush in progress runs inside
   `beginBackgroundTask`. On return to the foreground, Realtime resubscribes and a
   `fullSync` runs.
 - The database directory is excluded from iCloud backup and uses
   `completeUntilFirstUserAuthentication` file protection.
 
-**Done when** a note edited offline on the phone syncs on reconnect and appears on the
-web; the same note edited on both sides offline produces a conflict with both versions
-kept; the four web sync test files have Swift counterparts that pass.
+**Done when** a note edited offline on the phone syncs on reconnect and opens unchanged
+in the web editor; the same note edited on both sides offline produces a conflict with
+both versions kept; the four web sync test files have Swift counterparts that pass.
 
-**Test where it should not fire:** a realtime event for the app's own write does not
-re-apply; a pull while the queue holds a write does not overwrite it; a locked note is
-never queued for upload; a failed membership page deletes nothing; two writes to the
-same note in one queue never run in the same batch.
+**Test where it should not fire:** a realtime event for the app's own write changes
+nothing; another device's edit that arrives within two seconds of a local write is
+still applied; a pull while the queue holds a write does not overwrite it; a realtime
+delete over unsynced work keeps the work as a conflict; a locked note is never queued
+for upload; a failed membership page deletes nothing; two writes to the same note
+never run in the same batch; batch N+1 does not start until batch N finishes, and a
+delayed parent insert finishes before its tag link starts; an old imported note still
+reaches a device whose cursor is recent; sign-out during a flush leaves nothing of the
+first account on disk; a background task that expires mid-batch leaves the queue
+retryable; a database behind the required schema version gets no writes.
 
-### 169 · Accounts and sign-in · about 1 week
+### 169 · Accounts and sign-in · weeks (2 to 3)
 
+**Depends on** production email (launch item 86: custom SMTP on the custom domain).
+Supabase's built-in sender only reaches the project's team members, at a few emails an
+hour. Account confirmation, password reset, resend and the deletion re-auth code all
+need it.
+
+- **Recovery-key unlock**, moved from 166: keys held back until a new passphrase is
+  saved, through the re-wrap procedure in **Metadata writes**.
+- Migration of unmigrated accounts (`buildMigratedVault`) and the legacy key-check
+  upgrade, through the same write rules.
 - Google and GitHub through `ASWebAuthenticationSession` with PKCE. Register
   `com.yidhan.app` in `CFBundleURLTypes`, and add `com.yidhan.app://auth-callback` to
   Supabase's Redirect URLs by hand before the build that needs it.
@@ -345,43 +480,81 @@ same note in one queue never run in the same batch.
   Services ID and `.p8` key, the client secret JWT in Supabase (it expires every six
   months; put the renewal in the release checklist), and Apple's private email relay
   configured for the auth sender, so codes reach `@privaterelay.appleid.com` addresses.
+  Register both client IDs in Supabase, the Services ID first, for web OAuth.
 - The web gets a Sign in with Apple button too, or Apple-only accounts cannot use the
   web.
-- New account setup on the phone: passphrase, recovery kit, vault (`buildNewVault`).
-- Account deletion with the same re-auth rules. Apple accounts re-auth by email code
-  through the relay. The server revokes the Apple token on deletion, as Apple
-  requires. Revocation needs Apple's refresh token. If Supabase does not keep it (check
-  this first; the review said it does not), the app sends it to an Edge Function at
-  sign-in, which stores it server-side.
+- **Apple token revocation.** Supabase keeps no Apple refresh token. At sign-in the app
+  sends Apple's authorization code (valid five minutes) to a new Edge Function. The
+  function exchanges it for tokens using the bundle id and a `.p8`-signed client
+  secret, and stores the refresh token in a new table: a migration, RLS with no client
+  access, service role only. Web sign-in needs the same capture; check what Supabase's
+  OAuth callback exposes before building it. All of this deploys before Apple sign-in
+  is enabled.
+- New account setup on the phone: passphrase, recovery kit, vault, through the setup
+  procedure in **Metadata writes**.
+- **Account deletion** uses the existing server flow. Re-auth (password, or an email
+  code for OAuth and Apple accounts) goes to `confirm-sensitive-action`, which returns
+  a ten-minute, single-use token. `request_account_deletion` consumes it and schedules
+  deletion 14 days out; `cancel_account_deletion` cancels. The `process-account-deletions`
+  worker does the final deletion. iOS shows the status and offers request and cancel.
+  Apple revocation is a new step in that worker, before it deletes the auth user.
 
-**Done when** each sign-in method works on a device against production, an account
-created on the phone unlocks on the web, and deleting an Apple account revokes its
+**Done when** each sign-in method works on a device against production; an account
+created on the phone unlocks on the web; a recovery-key unlock on the phone sets a new
+passphrase that works on the web; and running the deletion worker against a test Apple
+account (with its wait shortened, or the row's date moved) deletes it and revokes its
 token.
 
 **Test where it should not fire:** a callback URL that is not the auth callback, or
 carries an error, changes nothing; a callback while the vault is locked unlocks
-nothing.
+nothing; recovery unlock decrypts nothing before the new passphrase is saved; setup
+stops when another device finished setup first; a re-wrap stops when another device
+changed the passphrase; a lost response followed by a retry does not wrap twice;
+switching accounts mid-unlock or mid-sync carries nothing across; a reused or expired
+confirmation token is refused; a cancelled deletion leaves the account working; a
+worker retry after a failed revocation does not delete the user twice; Hide My Email
+for someone who already has an account under their real address does not merge or
+expose the accounts; confirmation, reset and resend work, including a delayed email
+and the resend limit, and an email reaches a relay address.
 
-### 172 · v1 features · weeks (1 to 1.5)
+### 172 · v1 features · weeks (1.5 to 2)
 
 - Tags, pin, delete, search. The search index is in memory only, never persisted.
-- Letters: create, copy the link, revoke. The base URL is a build setting, so the
-  custom domain (#157) needs no code change. Letters open on the web.
-- Export through the share sheet, in the formats in `docs/reference/`. The web must
-  import an iOS export.
+  Locking during indexing leaves no index behind.
+- Letters: create, copy the link, revoke, re-share, under the table rules in the
+  contract. The base URL is a build setting, so the custom domain (#157) needs no code
+  change. Letters open on the web.
+- **Export through the share sheet, Library JSON v1 only** (`exportNotesToJSON`),
+  bodies as raw stored HTML. That is the format the web imports whole. Within the web
+  importer's limits: 1,000 notes and 10 MiB per file, titles and content within the
+  title rule. A larger library splits into several files. Locked notes are left out
+  and the count is shown. Single-note JSON is not offered: the web importer cannot
+  read it. Markdown, the account export and backups are #173.
 - Settings: theme, text size, auto-lock.
 
-**Done when** each bullet works on a device against production, and the web imports an
-export made on the phone.
+**Done when** each bullet works on a device against production, and the web imports
+every file of an export made on the phone.
+
+**Test where it should not fire:** sharing a note that already has a letter replaces
+the row and the old link stops opening; revoked, expired, deleted, unsynced and another
+user's notes cannot be shared; an export omits locked notes and says how many; an
+export at 1,000 notes and at 10 MiB imports, and one past either limit is split;
+locking during an export stops it and writes nothing.
 
 ### 106 · Face ID unlock · days (1 to 2)
 
 Moved from `docs/roadmap.md`.
 
 - `K` stored in the Keychain behind `.biometryCurrentSet`, with
-  `kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly`, keyed by user id.
+  `kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly`, keyed by user id, together with
+  the `vault.keyCheckVersion` it was stored under.
 - `NSFaceIDUsageDescription` in `Info.plist`.
-- After Face ID returns `K`, the key check runs before anything unlocks.
+- After Face ID returns `K`, the key check runs before anything unlocks. When the app
+  is online it also compares the stored `keyCheckVersion` with fresh metadata. A
+  higher server value means the passphrase changed elsewhere: delete the item and ask
+  for the passphrase. This follows the design doc
+  (`2026-09-07-key-migration-and-rotation-design.md` §2.2); the web does not do this
+  yet.
 - Keychain items survive an uninstall. On the first launch after an install (a flag in
   `UserDefaults`, which an uninstall clears), delete them.
 - A failed or changed biometric falls back to the passphrase. Manual lock and sign-out
@@ -390,18 +563,17 @@ Moved from `docs/roadmap.md`.
 **Done when** a cold start unlocks with Face ID; adding a new face forces the
 passphrase; a reinstall asks for the passphrase.
 
-**Test where it should not fire:** a stale key after a passphrase change on the web
-fails the key check and unlocks nothing.
+**Test where it should not fire:** after a passphrase change on the web (same `K`, a
+higher `keyCheckVersion`), Face ID unlocks nothing and asks for the passphrase; a key
+that fails the key check unlocks nothing; Face ID stored for user A unlocks nothing
+after signing in as user B.
 
 ### 105 · App Store · days of work (2 to 4), then Apple's review
 
 - `PrivacyInfo.xcprivacy` with the required-reason APIs declared (`UserDefaults`, file
   timestamps), and third-party SDKs pinned to versions that ship their own manifests.
 - App Store privacy labels, checked against `docs/reference/outbound-data.md`.
-- Export compliance: the app uses its own encryption, so
-  `ITSAppUsesNonExemptEncryption` is `YES` unless an exemption applies. Settle the
-  classification during 164, so the first external TestFlight is not blocked
-  (open question 1).
+- Export compliance as settled in 164.
 - A review account with a passphrase in the review notes.
 - A device checklist for iOS, like #81's: two iPhone sizes, light and dark, offline,
   Face ID, backgrounding mid-sync, every failure scenario above.
@@ -411,6 +583,7 @@ fails the key check and unlocks nothing.
 ## Out of scope for v1
 
 - The full editor schema: task lists, code, quotes, links, alignment, highlight (#171).
+- Encrypted backups, Markdown and account export on iOS (#173).
 - iPad and landscape layouts (#138). v1 runs on iPad as an iPhone app.
 - Widget, share extension, Siri Shortcuts (#137).
 - Passkey unlock.
@@ -422,31 +595,39 @@ fails the key check and unlocks nothing.
 | Risk | What we'd see | Mitigation |
 |---|---|---|
 | Crypto mismatch | Notes from one client will not open on the other, or content hashes never match and every edit looks like a conflict | Golden vectors both ways in CI before any write path exists |
-| Editor loses formatting | A note edited on iOS changes on the web | Fidelity gate: anything outside the v1 subset, or that does not round-trip, opens read-only |
-| Too many notes open read-only | The phone feels like a viewer for heavy formatters | During 166, run the fidelity gate over your own notes on the phone and count how many fall outside the subset. Nothing is sent anywhere. That count sets when #171 starts |
-| Sync divergence | Lost or duplicated writes | Port each web sync test; read-only TestFlight until 168 passes |
-| Two clients drift | A web change breaks iOS silently | Vectors and the HTML corpus run in CI on every PR that touches `src/lib` or the editor |
+| Metadata write loses access | A recovery key or passphrase stops working after a write from iOS | Port the service procedures, merge into raw metadata, read back; tests in 165 |
+| Editor loses formatting | A note edited on iOS changes on the web, or the web autosaves it on open | Byte-level fidelity gate, and Swift output loaded in headless Tiptap in CI |
+| Too many notes open read-only | The phone feels like a viewer for heavy formatters | The survey at the start of 167 counts them and sets when #171 starts |
+| Sync divergence | Lost or duplicated writes | Port each web sync test; no server writes until 168 passes |
+| Two clients drift | A web change breaks iOS silently | Vectors and the HTML corpus run on the paths in **CI scope** |
+| Server not ready | Writes fail silently, or Apple accounts cannot be deleted properly | Schema guard in 168; revocation and email are dependencies of 169 |
 | Launch slips | Public launch waits on iOS work | The launch plan keeps priority; iOS takes the time around it |
 | Learning curve | Slow early milestones | 164 and 166 are small and end on your phone |
 | App Review | Rejection | Sign in with Apple, token revocation and the Face ID usage text are in the plan; account deletion already exists |
 | Plaintext on disk | Note text in the App Switcher snapshot or an iCloud backup | Privacy screen (166); database excluded from backup with file protection (168) |
-| Estimate slips | Swift and UIKit run slower than the React work did | The ranges assume that; 169 and 172 are split so either can move |
+| Estimate slips | Swift and UIKit run slower than the React work did | 167 and 168 stay provisional until the spike and the first two-device test; 169 and 172 are split so either can move |
 
 ## Open questions
 
-1. **Export compliance.** Which classification applies, and what does Apple ask for?
-   The review also raised a separate French encryption declaration; that claim is
-   unverified. Answer both during 164.
+1. **Export compliance.** The app ships libsodium's Argon2id, which is crypto from
+   outside the OS. Apple asks for the French declaration when an app uses standard
+   algorithms from outside the OS and ships in France; it does not say whether a KDF
+   counts. Decide during 164: file the declaration, or leave France out of the first
+   release.
 2. **Sentry on iOS.** Include it in v1, or ship without crash reporting at first? If
    included, its privacy manifest and the scrubber land with it.
 3. **Android.** The Capacitor app stays. Its origin issue (share links and OAuth
    redirects built from `https://localhost`) is roadmap item 170.
+4. **Roadmap #136 order.** #136 moves the vault into a table. A shipped iOS build that
+   reads `user_metadata.vault` breaks the day it lands. Decide before 169: land #136
+   before the first App Store build, or have #136 keep `user_metadata` readable until
+   every shipped iOS build reads the table.
 
 ## When this ships
 
 - `PRODUCT.md` Platform: done in the commit that made this plan ACTIVE.
-- `CLAUDE.md`: when 165 lands, add the rule that crypto, vault, note schema and sync
-  changes land in both clients, with the vectors.
+- `CLAUDE.md`: when 165 lands, add the rule that crypto, vault, note schema, database
+  schema and sync changes land in both clients, with the vectors.
 - `docs/progress.md` and `src/data/changelog.ts`: one entry per milestone that ships.
 - `README.md`: the iOS (Native) row gets the App Store link.
 - This plan flips to COMPLETE and moves to `docs/archive/`.

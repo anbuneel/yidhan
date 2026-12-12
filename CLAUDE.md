@@ -202,8 +202,12 @@ public shell, without Supabase; keep Supabase, Dexie and the sync engine out of
 `src/shells/PublicShell.tsx`'s imports (the budget check fails the build otherwise). Copy and CSS values there mirror
 `LandingPage.tsx`; change both together (`DECISIONS.md`, 2026-09-10).
 
-**Self-echo suppression.** A `pendingMutations` set stops realtime from re-applying the
-client's own changes. Removing it causes write loops.
+**Realtime never queues a write, and never overwrites unsynced work.**
+`upsertNoteFromServer` and `deleteNoteFromServer` (`src/services/offlineNotes.ts`) apply
+server rows to IndexedDB without queueing a sync, so an echo of the client's own change
+cannot loop. An upsert applies only when the local note is synced or the server copy is
+newer; a delete over unsynced work becomes a conflict. The `pendingMutations` set in
+`syncEngine.ts` is filled but read by no production code — it is not the echo guard.
 
 ## Security invariants
 
