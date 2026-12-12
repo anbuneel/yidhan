@@ -1,5 +1,5 @@
 Status: ACTIVE
-Last verified: 2026-12-11
+Last verified: 2026-12-12
 
 # iOS app in SwiftUI
 
@@ -18,7 +18,7 @@ folded in. The findings that were disputed or only partly taken are in
 
 ## The ask
 
-Before 165, fix the web's title handling (#174). The encryption contract assumes it.
+The web's title fix (#174), which the encryption contract assumes, merged on 2026-12-12 (#326).
 
 1. Ship an empty app to your own phone through TestFlight first (164). It teaches
    signing and the release pipeline before any real code depends on them.
@@ -181,11 +181,11 @@ functions alone. Port those procedures and their checks.
   text, stored as typed and shown as text. Content is capped at 500,000 UTF-16 code
   units. Count with `utf16.count`, not `count`. A title iOS stores over the limit makes
   every web save of that note fail. Vectors come from the web code.
-- **This rule needs #174 first.** Today `validateNoteTitle` runs the title through
-  DOMPurify, which returns HTML: `a < b & c` is stored as `a &lt; b &amp; c` and shown
-  that way, and `if a<b then` is stored as `if a`. Matching that in Swift would need a
-  browser-grade HTML tokenizer and would keep the bug in both clients. Titles already
-  stored with entities are read as the web reads them after #174.
+- **#174 made this rule true on the web (merged 2026-12-12, #326).** Before it,
+  `validateNoteTitle` ran the title through DOMPurify, which returns HTML: `a < b & c`
+  was stored as `a &lt; b &amp; c` and shown that way, and `if a<b then` was stored as
+  `if a`. Matching that in Swift would have needed a browser-grade HTML tokenizer. Titles
+  already stored with entities are shown as stored, as the web shows them now.
 
 **Letters**
 
@@ -235,7 +235,7 @@ including new-account, migration, re-wrap, backup envelope and title outputs.
 Numbers 164 to 169 and 172 are new ledger items. 105 and 106 move here from
 `docs/roadmap.md`; 105 now means the SwiftUI app on the App Store. 173 (iOS backups
 and other export formats) is in `docs/roadmap.md`, after 105. 174 (the web title fix)
-comes before 165. 175 (the web backup size limit) is a web bug with no iOS dependency.
+shipped on 2026-12-12. 175 (the web backup size limit) is a web bug with no iOS dependency.
 
 ### 164 · Toolchain and first TestFlight · days (1 to 2)
 

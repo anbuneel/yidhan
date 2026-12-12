@@ -1079,3 +1079,10 @@ not reconstructed here; see `docs/archive/` for the plans of that era.
   itself: a dialog with nothing to focus, an opener gone at close, no interception when
   no modal is open, remounts under StrictMode, stacked modals and Tab wrapping. The
   hook is unchanged. #258 was checked in code and unit tests, not on a real phone.
+- **2026-12-12** — Note titles stored as plain text; roadmap item 174 closed (#326).
+  `validateNoteTitle` ran titles through DOMPurify, which returns HTML, so `a < b & c`
+  was saved as `a &lt; b &amp; c` and `if a<b then` as `if a`. Titles are now trimmed,
+  checked at 200 UTF-16 units and stored as typed. NoteCard escapes them once and
+  FadedNoteCard renders them as text. `htmlToPlainText` now decodes entities, so
+  previews and search snippets show `&` and `<`. Titles already saved with entities are
+  left as they are. This was the web prerequisite for iOS milestone 165.
