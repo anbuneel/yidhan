@@ -176,6 +176,7 @@ the "done when" below is the summary, that document is the detail.
 | 110 | In-product hints: one per first three notes; empty search suggests an operator; no tour | days |  | Hints dismiss forever and never reappear after sign-in elsewhere · E2E |
 | 124 | Task tests for long titles, dense tags, RTL, Tamil and CJK input, zoom, real virtual keyboards | days |  | Each fixture renders without clipping or overlap · visual regression |
 | — | App icon and OG image as shippable branding assets | days |  |
+| 176 | Decide the two trials from the design review (#327): the bare marigold bookmark for pinned notes, and the landing sample that opens its note. Both are `Active (trial)` in `DECISIONS.md`, 2026-12-12 | days | Owner decision | Each entry is flipped to kept or reverted. If the bare pin is kept, its 2.11:1 contrast on the light card is accepted in writing or fixed · `DECISIONS.md` |
 
 ### Onboarding
 
@@ -199,6 +200,7 @@ the "done when" below is the summary, that document is the detail.
 | 80 | Acceptance targets measured nightly on a defined device and dataset: warm launch to editable p95 under 1 s; typing p95 under 100 ms; search p95 under 200 ms at 10k notes; cross-device visibility p95 under 5 s; zero lost acknowledged edits in fault injection; backup restores in a fresh profile | weeks | Needs #37 | The nightly job fails when any target regresses and publishes the numbers in its summary · CI |
 | 82 | Editor fixture tests: selection preserved, native undo, IME composition, paste fidelity, mobile keyboard | days |  | Each fixture asserts the document after the interaction · unit tests |
 | 125 | Journeys, second half: PWA upgrade with dirty work and lazy chunks; import, export, restore with nested formatting, Unicode, attachments, links; lock, sign out, rotate, recover, older offline device; account deletion gates | weeks | Needs #79, #24, #103 | Each scenario asserts the acknowledged revision survives and the resulting state is the documented one; none is skipped · CI |
+| 177 | Check the design review work (#327) where it was not checked: a real iPhone and Android phone, Safari and Firefox. Cover the five-line preview clamp, the list view, the caret in the body with the keyboard open, the editor header at 320 px signed in, and focus return to a card | days |  | Each one is seen working or has an issue filed · a dated note in `docs/progress.md` |
 
 ### Process
 
