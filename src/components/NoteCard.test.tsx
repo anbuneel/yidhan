@@ -523,3 +523,72 @@ describe('NoteCard hover shadow via CSS (C13)', () => {
     expect(card.style.boxShadow).toBe('');
   });
 });
+
+describe('NoteCard title is plain text (roadmap 174)', () => {
+  const renderCard = (title: string, search?: { query: string; terms: string[] }) =>
+    render(
+      <NoteCard
+        note={createMockNote({ id: 'title-text', title })}
+        onClick={vi.fn()}
+        onDelete={vi.fn()}
+        onTogglePin={vi.fn()}
+        {...(search ? { searchQuery: search.query, searchMatchTerms: search.terms } : {})}
+      />
+    );
+
+  it('shows < and & exactly as typed, outside search', () => {
+    renderCard('a < b & c');
+    expect(screen.getByRole('heading', { name: 'a < b & c' })).toBeInTheDocument();
+  });
+
+  it('shows < and & exactly as typed, with a search highlight', () => {
+    const { container } = renderCard('a < b & c', { query: 'b', terms: ['b'] });
+    expect(screen.getByRole('heading', { name: 'a < b & c' })).toBeInTheDocument();
+    expect(container.querySelector('h3 mark')).toHaveTextContent('b');
+  });
+
+  it('shows markup in a title as text, never as elements, outside search', () => {
+    const { container } = renderCard('<img src=x onerror=alert(1)>Note');
+    expect(screen.getByRole('heading', { name: '<img src=x onerror=alert(1)>Note' })).toBeInTheDocument();
+    expect(container.querySelector('img')).toBeNull();
+  });
+
+  it('shows markup in a title as text, never as elements, with a search highlight', () => {
+    const { container } = renderCard('<img src=x onerror=alert(1)>Note', { query: 'note', terms: ['note'] });
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('h3')).toHaveTextContent('<img src=x onerror=alert(1)>Note');
+  });
+
+  it('shows a title stored with entities before this fix as it was shown before', () => {
+    renderCard('a &lt; b &amp; c');
+    expect(screen.getByRole('heading', { name: 'a &lt; b &amp; c' })).toBeInTheDocument();
+  });
+
+  it('shows & in a compact preview once, not as &amp;', () => {
+    const { container } = render(
+      <NoteCard
+        note={createMockNote({ id: 'amp-preview', content: '<p>R&amp;D &lt;draft&gt;</p>' })}
+        onClick={vi.fn()}
+        onDelete={vi.fn()}
+        onTogglePin={vi.fn()}
+        isCompact
+      />
+    );
+    expect(container.querySelector('p.truncate')).toHaveTextContent('R&D <draft>');
+  });
+
+  it('keeps encoded markup in content inert in a search snippet', () => {
+    const { container } = render(
+      <NoteCard
+        note={createMockNote({ id: 'snippet-xss', content: '<p>harvest &lt;img src=x onerror=alert(1)&gt;</p>' })}
+        onClick={vi.fn()}
+        onDelete={vi.fn()}
+        onTogglePin={vi.fn()}
+        searchQuery="harvest"
+        searchMatchTerms={['harvest']}
+      />
+    );
+    expect(container.querySelector('.search-snippet img')).toBeNull();
+    expect(container.querySelector('.search-snippet')).toHaveTextContent(/harvest <img src=x/);
+  });
+});

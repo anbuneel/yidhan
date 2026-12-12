@@ -19,6 +19,30 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-11 — Note titles are plain text, not sanitized HTML
+
+**Status:** Active
+
+**Why:** `validateNoteTitle` ran every title through DOMPurify with no allowed tags.
+DOMPurify returns serialized HTML, not text. A title with a `<` was stored with
+entities (`a < b & c` became `a &lt; b &amp; c`, shown that way on the card) or lost
+its end (`if a<b then` became `if a`). The comment on `htmlToPlainText` said it
+decoded entities; it did not. The iOS app would have had to copy this with a
+browser-grade HTML tokenizer (roadmap 174, gating iOS 165).
+
+**Decision:** A title is plain text. It is trimmed and checked against 200 UTF-16 code
+units, then stored as typed. Every surface renders it as a React text node or escapes
+it once (`escapeHtml`, `highlightSearchText`). `htmlToPlainText` now really decodes, by
+reading the text out of DOMPurify's sanitized fragment; its output is text and must be
+escaped before any innerHTML. Titles already stored with entities are left as they
+are: titles are encrypted, so the server cannot rewrite them, and decoding on read
+would also change a title where someone typed `&amp;` on purpose. Those titles show as
+they did before; editing the title once fixes it.
+
+**Rejected:** Keeping DOMPurify and decoding after it (two transforms where none is
+needed, and the stripping still deletes text after a `<`). Decoding stored titles on
+read (cannot tell entities DOMPurify added from entities a user typed).
+
 ## 2026-12-11 — iOS v1 reads without writing, and leaves backups for later
 
 **Status:** Active

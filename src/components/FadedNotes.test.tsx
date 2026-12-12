@@ -129,3 +129,16 @@ describe('Faded notes wording (design critique G1, G2, G4)', () => {
     expect(onEmptyAll).toHaveBeenCalledOnce();
   });
 });
+
+describe('Faded note title is plain text (roadmap 174)', () => {
+  it('shows < and & as typed, and markup as text, on the card and in the delete confirmation', () => {
+    const title = '<img src=x onerror=alert(1)> a < b & c';
+    const { container } = render(
+      <FadedNoteCard note={createMockNote({ title, deletedAt: new Date() })} onRestore={vi.fn()} onPermanentDelete={vi.fn()} />
+    );
+    expect(screen.getByRole('heading', { name: title })).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: /delete permanently/i })[0]);
+    expect(screen.getAllByText(title).length).toBeGreaterThanOrEqual(2);
+    expect(container.querySelector('img')).toBeNull();
+  });
+});
