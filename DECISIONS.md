@@ -37,6 +37,8 @@ shell is now 2.1 KB under its 285 KB target, which is the promise: the next libr
 feature will need a trim or a decision on the target. Raised in its own commit, by the
 agent that fixed the CI failure, so the owner can confirm or drop it at review.
 
+**Erratum, 2026-12-12:** The owner confirmed the raise the same day.
+
 **Rejected:** Loading the list row lazily (it would cut about 1 KB from the shell and
 nothing from the precache, and a reader who chose the list would see the library paint
 twice). Dropping a feature the owner agreed the same day. Raising the 285 KB target.
