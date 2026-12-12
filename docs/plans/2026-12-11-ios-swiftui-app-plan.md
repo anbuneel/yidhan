@@ -10,12 +10,15 @@ SUPERSEDED in the same commit. It runs beside the public launch plan; the cap on
 plans is two while both are open (`DECISIONS.md`, 2026-12-11).
 
 A visual summary of this plan is published as a page in the app's design system. The
-lists below are the same lists. Three reviews checked this plan against the code on
-2026-12-11: Gemini, then Fable and Codex in a second round. Their verified findings are
+lists below are the same lists. Reviews checked this plan against the code on
+2026-12-11: Gemini, then Fable and Codex in a second round, then Fable again on the
+updated plan. Their verified findings are
 folded in. The findings that were disputed or only partly taken are in
 `docs/reviews/2026-12-11-ios-plan-review.md`.
 
 ## The ask
+
+Before 165, fix the web's title handling (#174). The encryption contract assumes it.
 
 1. Ship an empty app to your own phone through TestFlight first (164). It teaches
    signing and the release pipeline before any real code depends on them.
@@ -102,6 +105,10 @@ cannot read, or loses access to data it could read.
 - A passphrase is its UTF-8 bytes as typed: no trim, no Unicode normalisation
   (hash-wasm does none). Vectors include a non-ASCII passphrase in composed and
   decomposed forms, which must derive different keys.
+- A new passphrase (setup, recovery reset, change) must pass the web's policy
+  (`validatePassphrasePolicy`): at least 12 UTF-16 code units, at least two character
+  classes, and a strength score of at least 2 from `evaluatePassphraseStrength`. Port
+  both functions, with vectors from the web for passing and failing passphrases.
 
 **Keys**
 
@@ -170,11 +177,15 @@ functions alone. Port those procedures and their checks.
   cover slashes, quotes, control characters, emoji and non-Latin text.
 - A decrypted blob containing a lone surrogate (`\udxxx`) fails Swift's JSON decoder.
   Treat that note as locked: show the locked card, never save over it.
-- Title rule (`validateNoteTitle`): trim, refuse more than 200 UTF-16 code units, then
-  strip HTML with DOMPurify. `R&D` is unchanged, `a < b & c` is stored as
-  `a &lt; b &amp; c`, and `if a<b then` becomes `if a`. Content is capped at 500,000
-  UTF-16 code units. Count with `utf16.count`, not `count`. A title iOS stores outside
-  these rules makes every web save of that note fail. Vectors come from the web code.
+- Title rule: trim, then refuse more than 200 UTF-16 code units. The title is plain
+  text, stored as typed and shown as text. Content is capped at 500,000 UTF-16 code
+  units. Count with `utf16.count`, not `count`. A title iOS stores over the limit makes
+  every web save of that note fail. Vectors come from the web code.
+- **This rule needs #174 first.** Today `validateNoteTitle` runs the title through
+  DOMPurify, which returns HTML: `a < b & c` is stored as `a &lt; b &amp; c` and shown
+  that way, and `if a<b then` is stored as `if a`. Matching that in Swift would need a
+  browser-grade HTML tokenizer and would keep the bug in both clients. Titles already
+  stored with entities are read as the web reads them after #174.
 
 **Letters**
 
@@ -200,7 +211,7 @@ functions alone. Port those procedures and their checks.
   bounds. The decrypted payload is the version 2 account export.
 - The backup reader accepts up to 50 MiB, but the web's import screen refuses any file
   over 10 MiB before it checks for a backup (`useImport.ts`). A backup larger than
-  10 MiB does not import on the web today.
+  10 MiB does not import on the web today. That is a web bug, #175.
 
 **Recovery key text**
 
@@ -223,7 +234,8 @@ including new-account, migration, re-wrap, backup envelope and title outputs.
 
 Numbers 164 to 169 and 172 are new ledger items. 105 and 106 move here from
 `docs/roadmap.md`; 105 now means the SwiftUI app on the App Store. 173 (iOS backups
-and other export formats) is in `docs/roadmap.md`, after 105.
+and other export formats) is in `docs/roadmap.md`, after 105. 174 (the web title fix)
+comes before 165. 175 (the web backup size limit) is a web bug with no iOS dependency.
 
 ### 164 · Toolchain and first TestFlight · days (1 to 2)
 
@@ -349,7 +361,13 @@ HTML, edit it, and save HTML the web editor loads without changing it.
 - The early days are a spike: lists, headings and hard breaks in TextKit 2, on early
   iOS 17 and on 17.4, with the round trip against the stored corpus. Record the result
   in the PR. If it fails, stop and record a decision before going further.
-- Edits save to the local store only. The server write path arrives in 168.
+- **The local store starts here.** 167 builds the GRDB notes table (ciphertext, as on
+  the web) and the queue table. An edit is encrypted, stored and queued. Nothing drains
+  the queue until 168 adds the uploader. 168 adds the rest of the store, pulls and
+  realtime.
+- **Editing is on only for a test account** until 168 passes. On a real account the
+  editor stays read-only, so no early build leaves queued edits on real notes for a
+  later uploader to send.
 
 **Done when** the stored corpus round-trips with no byte diff (notes inside the subset
 open editable, the rest open read-only), including nested marks, entities, empty
@@ -408,8 +426,10 @@ after its web counterpart.
 - A rebuild re-queues the note's tag links, which the server's cascade deleted, and
   clears queued creates for that note (`settleRebuiltNote`).
 - No conflict is raised when the content hashes match.
-- Tags are `UNIQUE(user_id, name)`. The same name created offline on two devices
-  fails with `23505`; handle it as the web does and test it. A tag colour must be a
+- Tags are `UNIQUE(user_id, name)`. The web checks for an existing tag by id only, so
+  the same name created offline on two devices fails with `23505` and blocks. iOS does
+  better: on `23505` for a tag create, fetch the server tag with that name, re-point
+  local note links to its id, and drop the local duplicate. A tag colour must be a
   `TAG_COLORS` key.
 
 **Pulls**
@@ -469,6 +489,10 @@ Supabase's built-in sender only reaches the project's team members, at a few ema
 hour. Account confirmation, password reset, resend and the deletion re-auth code all
 need it.
 
+- **Auth email links open the web.** The web builds confirmation and reset links from
+  its own origin (`AuthContext.tsx`). In v1 they stay that way: a user who resets a
+  password from iOS finishes on the web, then signs in on the phone. A universal link
+  into the app is later work.
 - **Recovery-key unlock**, moved from 166: keys held back until a new passphrase is
   saved, through the re-wrap procedure in **Metadata writes**.
 - Migration of unmigrated accounts (`buildMigratedVault`) and the legacy key-check
@@ -486,8 +510,10 @@ need it.
 - **Apple token revocation.** Supabase keeps no Apple refresh token. At sign-in the app
   sends Apple's authorization code (valid five minutes) to a new Edge Function. The
   function exchanges it for tokens using the bundle id and a `.p8`-signed client
-  secret, and stores the refresh token in a new table: a migration, RLS with no client
-  access, service role only. Web sign-in needs the same capture; check what Supabase's
+  secret, and stores the refresh token in a new table, with the client id it was issued
+  to: the bundle id for native sign-in, the Services ID for web. Revocation must use
+  that same client id. The table is a migration, RLS with no client access, service
+  role only. Web sign-in needs the same capture; check what Supabase's
   OAuth callback exposes before building it. All of this deploys before Apple sign-in
   is enabled.
 - New account setup on the phone: passphrase, recovery kit, vault, through the setup
@@ -521,6 +547,11 @@ and the resend limit, and an email reaches a relay address.
 
 - Tags, pin, delete, search. The search index is in memory only, never persisted.
   Locking during indexing leaves no index behind.
+- **Trash:** restore and permanent delete are in v1. Notes deleted more than 30 days
+  ago are hidden. iOS does not run the purge: the web deletes expired trash from the
+  client on load (`cleanupExpiredFadedNotes`), and the server cron job in
+  `add_faded_notes_cleanup_cron.sql` is not enabled. An iOS-only user's expired trash
+  stays on the server, hidden, until the web runs or the cron job is enabled.
 - Letters: create, copy the link, revoke, re-share, under the table rules in the
   contract. The base URL is a build setting, so the custom domain (#157) needs no code
   change. Letters open on the web.
@@ -535,9 +566,9 @@ and the resend limit, and an email reaches a relay address.
 **Done when** each bullet works on a device against production, and the web imports
 every file of an export made on the phone.
 
-**Test where it should not fire:** sharing a note that already has a letter replaces
-the row and the old link stops opening; revoked, expired, deleted, unsynced and another
-user's notes cannot be shared; an export omits locked notes and says how many; an
+**Test where it should not fire:** sharing a note whose row is live, revoked or expired
+replaces the row, and the old link stops opening; deleted, unsynced and another user's
+notes cannot be shared; a note in the trash past 30 days does not show; an export omits locked notes and says how many; an
 export at 1,000 notes and at 10 MiB imports, and one past either limit is split;
 locking during an export stops it and writes nothing.
 
@@ -552,7 +583,9 @@ Moved from `docs/roadmap.md`.
 - After Face ID returns `K`, the key check runs before anything unlocks. When the app
   is online it also compares the stored `keyCheckVersion` with fresh metadata. A
   higher server value means the passphrase changed elsewhere: delete the item and ask
-  for the passphrase. This follows the design doc
+  for the passphrase. An item with no stored `keyCheckVersion` (for example, enrolled
+  before the account was migrated) counts as stale the same way. This follows the
+  design doc
   (`2026-09-07-key-migration-and-rotation-design.md` §2.2); the web does not do this
   yet.
 - Keychain items survive an uninstall. On the first launch after an install (a flag in
