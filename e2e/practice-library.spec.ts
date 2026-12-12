@@ -332,3 +332,304 @@ test.describe('An untitled note shows its first line', () => {
     expect(stored).toBe('');
   });
 });
+
+/**
+ * The optional list view (roadmap item 30): one line per note, chosen in the Arrange
+ * row, remembered per device. Cards stay the default.
+ */
+const listButton = (page: Page) => page.getByRole('button', { name: 'Show notes as list' });
+const cardsButton = (page: Page) => page.getByRole('button', { name: 'Show notes as cards' });
+const rows = (page: Page) => page.locator('.note-row');
+
+async function showList(page: Page) {
+  await listButton(page).click();
+  await expect(listButton(page)).toHaveAttribute('aria-pressed', 'true');
+  await expect(rows(page).first()).toBeVisible();
+}
+
+test.describe('List view', () => {
+  test('cards are the default; the list is remembered across a reload', async ({ page }) => {
+    await page.goto('/demo');
+    await page.evaluate(() => window.localStorage.clear());
+    await openLibrary(page);
+
+    await expect(cardsButton(page)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.note-card').first()).toBeVisible();
+    await expect(rows(page)).toHaveCount(0);
+
+    await showList(page);
+    await expect(page.locator('.note-card')).toHaveCount(0);
+    // Switching is not a first load: nothing replays the entrance animation.
+    await expect(page.locator('.note-card-entrance')).toHaveCount(0);
+    expect(await page.evaluate(() => window.localStorage.getItem('yidhan-demo-library-view'))).toBe('list');
+
+    await page.reload();
+    await expect(page.getByTestId('library-view')).toBeVisible();
+    await expect(listButton(page)).toHaveAttribute('aria-pressed', 'true');
+    await expect(rows(page).first()).toBeVisible();
+    await expect(page.locator('.note-card')).toHaveCount(0);
+
+    await cardsButton(page).click();
+    await expect(page.locator('.note-card').first()).toBeVisible();
+    await expect(rows(page)).toHaveCount(0);
+  });
+
+  test('an unknown stored value, or an account’s choice, does not switch the Practice Space', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.clear();
+      window.localStorage.setItem('yidhan-demo-library-view', 'grid');
+      window.localStorage.setItem('yidhan-6f1c2a9e-0000-4000-8000-000000000001-library-view', 'list');
+    });
+    await openLibrary(page);
+
+    await expect(cardsButton(page)).toHaveAttribute('aria-pressed', 'true');
+    await expect(rows(page)).toHaveCount(0);
+  });
+
+  test('the View choice is absent on an empty search, and only View is offered here', async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.clear());
+    await openLibrary(page);
+    await expect(page.getByRole('group', { name: 'Show notes as' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Group chapters by' })).toHaveCount(0);
+
+    await page.getByRole('textbox', { name: 'Search notes' }).fill('zzzqqq');
+    await expect(page.getByTestId('search-empty')).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Show notes as' })).toHaveCount(0);
+  });
+
+  test('an untitled row is named by its first line', async ({ page }) => {
+    await seedSpace(page, [
+      note('untitled', '', { content: '<p>Buy stamps</p><p>And envelopes.</p>' }),
+      note('titled', 'Titled'),
+    ]);
+    await openLibrary(page);
+    await showList(page);
+
+    const row = page.getByRole('group', { name: 'Note: Buy stamps' });
+    await expect(row.locator('h3')).toHaveText('Buy stamps');
+    await expect(row.locator('.note-row-preview')).toHaveText('And envelopes.');
+  });
+
+  test('search keeps its query and results when the view changes', async ({ page }) => {
+    await seedSpace(page, [
+      note('deep', 'Sundial notes', { content: '<p>Intro.</p><p>The sundial is here.</p>' }),
+      note('other', 'Other'),
+    ]);
+    await openLibrary(page);
+    await showList(page);
+    const search = page.getByRole('textbox', { name: 'Search notes' });
+
+    await search.fill('sundial');
+    const row = page.getByRole('group', { name: 'Note: Sundial notes' });
+    await expect(row.locator('h3 mark')).toHaveText(/sundial/i);
+    await expect(row.locator('.note-row-preview mark')).toHaveText(/sundial/i);
+    await expect(page.getByRole('button', { name: 'Open note: Other' })).toHaveCount(0);
+
+    await cardsButton(page).click();
+    await expect(search).toHaveValue('sundial');
+    await expect(page.getByRole('group', { name: 'Note: Sundial notes' })).toHaveClass(/note-card/);
+    await listButton(page).click();
+    await expect(search).toHaveValue('sundial');
+    await expect(rows(page)).toHaveCount(1);
+  });
+
+  test('J and K walk the rows top to bottom and Enter opens one', async ({ page }) => {
+    await seedSpace(page, [note('a', 'First row'), note('b', 'Second row'), note('c', 'Third row')]);
+    await openLibrary(page);
+    await showList(page);
+    // Leave the toggle, so the keys go to the library.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+    await page.keyboard.press('j');
+    await expect(page.getByRole('group', { name: 'Note: First row' })).toBeFocused();
+    await page.keyboard.press('j');
+    await expect(page.getByRole('group', { name: 'Note: Second row' })).toBeFocused();
+    await page.keyboard.press('k');
+    await page.keyboard.press('j');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('note-editor')).toBeVisible();
+    await expect(page.getByPlaceholder(/untitled/i)).toHaveValue('Second row');
+  });
+
+  test('leaving a note focuses its row', async ({ page }) => {
+    await seedSpace(page, [note('a', 'First row'), note('b', 'Second row')]);
+    await openLibrary(page);
+    await showList(page);
+
+    await page.getByRole('button', { name: 'Open note: Second row', exact: true }).click();
+    await expect(page.getByTestId('note-editor')).toBeVisible();
+    await page.getByRole('button', { name: 'Notes', exact: true }).click();
+
+    const open = page.getByRole('button', { name: 'Open note: Second row', exact: true });
+    await expect(open).toBeFocused();
+    await expect(open.locator('xpath=..')).toHaveClass(/note-row/);
+  });
+
+  test('with a dialog open, no key switches the view', async ({ page }) => {
+    await seedSpace(page, [note('a', 'First row')]);
+    await openLibrary(page);
+    await page.keyboard.press('?');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    for (const key of ['l', 'v', 'L', 'V', 'c']) await page.keyboard.press(key);
+    await page.keyboard.press('Escape');
+    await expect(cardsButton(page)).toHaveAttribute('aria-pressed', 'true');
+    await expect(rows(page)).toHaveCount(0);
+  });
+});
+
+test.describe('List view on a desktop', () => {
+  // A mouse, not touch, in every project.
+  test.use({ viewport: { width: 1440, height: 900 }, hasTouch: false, isMobile: false });
+
+  test('one line per note: title, preview, tags, date, left to right', async ({ page }) => {
+    await seedSpace(page, [
+      note('a', 'Garden plan', {
+        content: `<p>${'Tomatoes along the fence and beans by the shed. '.repeat(8)}</p>`,
+        tagIds: ['tag-journal'],
+      }),
+      note('b', 'Second'),
+    ]);
+    await openLibrary(page);
+    await showList(page);
+
+    const row = page.getByRole('group', { name: 'Note: Garden plan' });
+    const box = async (selector: string) => (await row.locator(selector).boundingBox())!;
+    const [title, preview, tags, date] = await Promise.all(
+      ['.note-row-title', '.note-row-preview', '.note-row-tags', '.note-row-date'].map(box)
+    );
+    expect(title.x).toBeLessThan(preview.x);
+    expect(preview.x).toBeLessThan(tags.x);
+    expect(tags.x).toBeLessThan(date.x);
+    const rowBox = (await row.boundingBox())!;
+    expect(rowBox.height).toBeGreaterThanOrEqual(44);
+    expect(rowBox.height).toBeLessThan(64);
+    await expect(row.locator('.note-row-tags')).toHaveText('Journal');
+
+    const styles = await row.evaluate((el) => {
+      const preview = el.querySelector('.note-row-preview')!;
+      const ps = getComputedStyle(preview);
+      const rs = getComputedStyle(el);
+      return {
+        overflow: ps.textOverflow,
+        clipped: preview.scrollWidth > preview.clientWidth,
+        mask: ps.getPropertyValue('mask-image') || ps.getPropertyValue('-webkit-mask-image'),
+        radius: rs.borderTopRightRadius,
+        shadow: rs.boxShadow,
+        dateStyle: getComputedStyle(el.querySelector('time')!).fontStyle,
+      };
+    });
+    expect(styles.overflow).toBe('ellipsis');
+    expect(styles.clipped).toBe(true);
+    expect(styles.mask).toMatch(/^(none|)$/);
+    expect(styles.radius).toBe('0px');
+    expect(styles.shadow).toBe('none');
+    expect(styles.dateStyle).toBe('italic');
+  });
+
+  test('pin and delete stay hidden until hover, then pin, delete and open work', async ({ page }) => {
+    await seedSpace(page, [note('a', 'Keep me'), note('b', 'Fade me'), note('c', 'Open me')]);
+    await openLibrary(page);
+    await showList(page);
+
+    const row = page.getByRole('group', { name: 'Note: Keep me' });
+    await page.mouse.move(0, 0);
+    const pin = row.getByRole('button', { name: 'Pin note' });
+    expect(await pin.evaluate((el) => Number(getComputedStyle(el).opacity))).toBe(0);
+    await row.hover();
+    await expect.poll(() => pin.evaluate((el) => Number(getComputedStyle(el).opacity))).toBeCloseTo(0.4);
+    await pin.click();
+    const pinned = page.locator('#chapter-pinned .note-row');
+    await expect(pinned).toHaveCount(1);
+    await expect(pinned.locator('svg.pinned-mark')).toBeVisible();
+    await expect(pinned.getByRole('button', { name: 'Unpin note' })).toBeVisible();
+
+    const fade = page.getByRole('group', { name: 'Note: Fade me' });
+    await fade.hover();
+    await fade.getByRole('button', { name: 'Delete note' }).click();
+    await expect(page.getByRole('group', { name: 'Note: Fade me' })).toHaveCount(0);
+    await expect(page.getByTestId('note-editor')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Open note: Open me', exact: true }).click();
+    await expect(page.getByTestId('note-editor')).toBeVisible();
+  });
+});
+
+test.describe('List view on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('stacks title and date over the preview, with visible icons and no horizontal scroll', async ({ page }) => {
+    await seedSpace(page, [
+      note('a', 'A title long enough to need cutting short on a narrow phone screen', {
+        content: `<p>${'A long preview line. '.repeat(20)}</p>`,
+        tagIds: ['tag-journal'],
+      }),
+      note('b', 'Second'),
+    ]);
+    await openLibrary(page);
+    await showList(page);
+
+    const row = rows(page).first();
+    const box = async (selector: string) => (await row.locator(selector).boundingBox())!;
+    const [title, preview, date] = await Promise.all(
+      ['.note-row-title', '.note-row-preview', '.note-row-date'].map(box)
+    );
+    expect(Math.abs(title.y - date.y)).toBeLessThan(12);
+    expect(preview.y).toBeGreaterThan(title.y + title.height - 2);
+    expect(date.x).toBeGreaterThan(title.x);
+    await expect(row.locator('.note-row-tags')).toBeHidden();
+
+    const rowBox = (await row.boundingBox())!;
+    expect(rowBox.height).toBeGreaterThanOrEqual(44);
+    expect(rowBox.x + rowBox.width).toBeLessThanOrEqual(390);
+    for (const name of ['Pin note', 'Delete note']) {
+      const button = row.getByRole('button', { name });
+      expect(await button.evaluate((el) => Number(getComputedStyle(el).opacity))).toBeCloseTo(1);
+    }
+    const scrolls = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+    );
+    expect(scrolls).toBe(false);
+
+    // Tapping the visible delete takes the note out.
+    await row.getByRole('button', { name: 'Delete note' }).tap();
+    await expect(rows(page)).toHaveCount(1, { timeout: 5000 });
+  });
+});
+
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(`List view in ${theme}`, () => {
+    test('rows use the hairline and the theme text colours', async ({ page }) => {
+      await page.addInitScript((value) => window.localStorage.setItem('yidhan-theme', value), theme);
+      await seedSpace(page, [note('a', 'Themed row', { tagIds: ['tag-journal'] }), note('b', 'Second')]);
+      await openLibrary(page);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await showList(page);
+
+      const row = page.getByRole('group', { name: 'Note: Themed row' });
+      const colours = await row.evaluate((el) => {
+        const probe = (value: string) => {
+          const span = document.createElement('span');
+          span.style.color = value;
+          document.body.appendChild(span);
+          const colour = getComputedStyle(span).color;
+          span.remove();
+          return colour;
+        };
+        return {
+          border: getComputedStyle(el).borderBottomColor,
+          hairline: probe('var(--glass-border)'),
+          title: getComputedStyle(el.querySelector('h3')!).color,
+          primary: probe('var(--color-text-primary)'),
+          preview: getComputedStyle(el.querySelector('.note-row-preview')!).color,
+          secondary: probe('var(--color-text-secondary)'),
+          previewOpacity: getComputedStyle(el.querySelector('.note-row-preview')!).opacity,
+        };
+      });
+      expect(colours.border).toBe(colours.hairline);
+      expect(colours.title).toBe(colours.primary);
+      expect(colours.preview).toBe(colours.secondary);
+      expect(colours.previewOpacity).toBe('1');
+      await page.screenshot({ path: test.info().outputPath(`list-${theme}.png`) });
+    });
+  });
+}

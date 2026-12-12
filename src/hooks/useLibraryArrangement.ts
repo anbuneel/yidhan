@@ -7,12 +7,21 @@ import {
   type ChapterBasis,
   type NoteSortKey,
 } from '../utils/temporalGrouping';
+import { DEFAULT_LIBRARY_VIEW, isLibraryView, type LibraryView } from '../utils/libraryView';
 
 /** Storage key suffixes (prefixed with userId, as in `useSessionSettings`) */
 const STORAGE_KEYS = {
   basis: 'chapter-basis',
   sort: 'note-sort',
+  view: 'library-view',
 };
+
+/**
+ * The Practice Space's storage scope. A signed-out visitor has no user id, so its
+ * choices live under `yidhan-demo-…`, beside the Practice Space's notes. Account ids
+ * are UUIDs, so this cannot collide with one.
+ */
+export const PRACTICE_SPACE_SCOPE = 'demo';
 
 const getStorageKey = (userId: string, key: string) => `yidhan-${userId}-${key}`;
 
@@ -50,6 +59,11 @@ function loadArrangement(userId: string | null): ChapterArrangement {
   };
 }
 
+function loadView(userId: string | null): LibraryView {
+  const view = readStored(userId, STORAGE_KEYS.view);
+  return isLibraryView(view) ? view : DEFAULT_LIBRARY_VIEW;
+}
+
 export interface UseLibraryArrangementResult {
   /** How the library is currently grouped and ordered */
   arrangement: ChapterArrangement;
@@ -57,6 +71,9 @@ export interface UseLibraryArrangementResult {
   setBasis: (basis: ChapterBasis) => void;
   /** Choose the order of notes within a chapter */
   setSort: (sort: NoteSortKey) => void;
+  /** Cards or one line per note. Display only: chapters and order do not change. */
+  view: LibraryView;
+  setView: (view: LibraryView) => void;
 }
 
 /**
@@ -66,11 +83,21 @@ export interface UseLibraryArrangementResult {
  * Stored per-user in localStorage, following `useSessionSettings`, so one account's
  * choice does not follow another into the same browser.
  *
- * @param userId - Current user's ID (null if not logged in)
+ * The view (cards or list) is stored the same way, beside the arrangement.
+ *
+ * @param userId - Current user's ID, `PRACTICE_SPACE_SCOPE` in the Practice Space, or
+ *   null (nothing is remembered)
  */
 export function useLibraryArrangement(userId: string | null): UseLibraryArrangementResult {
   const initialArrangement = useMemo(() => loadArrangement(userId), [userId]);
   const [arrangement, setArrangement] = useState<ChapterArrangement>(initialArrangement);
+  // Keyed by account and re-read during render, so another account's view never
+  // shows for even one frame after a switch.
+  const [viewState, setViewState] = useState(() => ({ userId, view: loadView(userId) }));
+  if (viewState.userId !== userId) {
+    setViewState({ userId, view: loadView(userId) });
+  }
+  const view = viewState.userId === userId ? viewState.view : loadView(userId);
 
   // Track previous userId to detect changes
   const prevUserIdRef = useRef(userId);
@@ -93,5 +120,10 @@ export function useLibraryArrangement(userId: string | null): UseLibraryArrangem
     setArrangement((prev) => ({ ...prev, sort }));
   }, [userId]);
 
-  return { arrangement, setBasis, setSort };
+  const setView = useCallback((next: LibraryView) => {
+    writeStored(userId, STORAGE_KEYS.view, next);
+    setViewState({ userId, view: next });
+  }, [userId]);
+
+  return { arrangement, setBasis, setSort, view, setView };
 }

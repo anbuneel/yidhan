@@ -21,6 +21,7 @@ import {
   type NoteSortKey,
 } from '../utils/temporalGrouping';
 import { scrollRegionProps } from '../routing';
+import { DEFAULT_LIBRARY_VIEW, type LibraryView } from '../utils/libraryView';
 
 /** A locked card without a retry wired up simply does nothing on click. */
 const noop = () => undefined;
@@ -55,6 +56,10 @@ interface ChapteredLibraryProps {
   /** Supply both handlers to offer the reader the arrangement controls. */
   onBasisChange?: (basis: ChapterBasis) => void;
   onSortChange?: (sort: NoteSortKey) => void;
+  /** Cards (the default) or one line per note. */
+  view?: LibraryView;
+  /** Supply to offer the reader the View choice. */
+  onViewChange?: (view: LibraryView) => void;
 }
 
 // Accent as text, not a filled button: the empty search offers ways back, not a
@@ -196,6 +201,8 @@ function ChapteredLibraryView({
   arrangement = DEFAULT_ARRANGEMENT,
   onBasisChange,
   onSortChange,
+  view = DEFAULT_LIBRARY_VIEW,
+  onViewChange,
 }: ChapteredLibraryProps) {
   // Auto-detect compact mode via matchMedia (avoids resize churn when mobile browser chrome hides)
   const [isCompact, setIsCompact] = useState(() => {
@@ -245,6 +252,14 @@ function ChapteredLibraryView({
       setAllowEntranceStagger(false);
     }
   }, [isSearching, allowEntranceStagger]);
+
+  // Switching between cards and list is not a first load: the new rows or cards
+  // appear in place, without the entrance stagger.
+  const [prevView, setPrevView] = useState(view);
+  if (view !== prevView) {
+    setPrevView(view);
+    if (allowEntranceStagger) setAllowEntranceStagger(false);
+  }
 
   const animateEntrance = allowEntranceStagger && !isSearching;
 
@@ -484,11 +499,13 @@ function ChapteredLibraryView({
       data-testid="library-view"
       {...scrollRegionProps}
     >
-      {onBasisChange && onSortChange && (
+      {((onBasisChange && onSortChange) || onViewChange) && (
         <LibraryArrangeBar
           arrangement={arrangement}
           onBasisChange={onBasisChange}
           onSortChange={onSortChange}
+          view={view}
+          onViewChange={onViewChange}
         />
       )}
 
@@ -512,6 +529,7 @@ function ChapteredLibraryView({
           isSearching={isSearching}
           animateEntrance={animateEntrance}
           focusedNoteId={focusedNoteId}
+          view={view}
         />
       ))}
     </main>

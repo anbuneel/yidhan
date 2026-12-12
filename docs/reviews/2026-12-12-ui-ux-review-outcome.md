@@ -23,7 +23,7 @@ The review is `2026-12-12-ui-ux-review.md`, by GPT-Astra. The owner went through
 | Label readable exports | "Exported files are not encrypted." in both export menus |
 | Announce the result count | Read once to a screen reader after typing stops |
 | Shorten the Practice Space intro | The pinned welcome starter is gone for new visitors |
-| Folio (rows like a table of contents) | To be built as an optional list view; cards stay the default |
+| Folio (rows like a table of contents) | An optional list view, `View [Cards] [List]` in the Arrange row; cards stay the default |
 | Carry the decisions to iOS | A section in the iOS plan |
 
 The bare marigold pin came from the Folio prototype, not from a finding. It is a trial.

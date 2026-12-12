@@ -283,7 +283,8 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     isRankedSearch,
   } = useVisibleNoteSearch(notes, selectedTagIds, debouncedSearchQuery);
 
-  const { arrangement, setBasis, setSort } = useLibraryArrangement(user?.id ?? null);
+  const { arrangement, setBasis, setSort, view: libraryView, setView: setLibraryView } =
+    useLibraryArrangement(user?.id ?? null);
 
   const selectedNoteRecord = notes.find((n) => n.id === selectedNoteId);
   // A note released on another device while the editor holds unsaved words resolves to
@@ -766,6 +767,8 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
           arrangement,
           onBasisChange: setBasis,
           onSortChange: setSort,
+          view: libraryView,
+          onViewChange: setLibraryView,
         }}
         footer={{
           ref: libraryFooterRef,

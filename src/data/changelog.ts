@@ -8,6 +8,7 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   { version: '3.29.0', date: '2026-12-12', changes: [
+    { type: 'feature', text: 'List view: show your library one line per note. Choose View, then List, above your notes. Cards stay the default, and the choice is remembered on this device' },
     { type: 'improvement', text: 'A Notes button in the note header takes you back to your notes. On a phone it sits where the logo was. It saves first; if the save fails, the note stays open with your words' },
     { type: 'improvement', text: 'Delete moved out of the note header. It is now the last item in the Note actions menu (the icon beside the theme switch, named Share and export until now)' },
     { type: 'improvement', text: 'Tapping the sample note on the home page opens that note in the Practice Space, ready to edit. Before, it opened a blank note. Try writing still opens a blank note' },

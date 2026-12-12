@@ -19,6 +19,36 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-12 — The list view is an option in the Arrange row, and rows are not small cards
+
+**Status:** Active
+
+**Why:** The owner chose to build the design review's Folio idea as an option, with
+cards as the default. That is roadmap item 30, pulled forward ahead of its gate ("start
+when the cohort asks for one") on the owner's call.
+
+**Decision:** The switch is `View [Cards] [List]` in the Arrange row, beside "Chapters
+by" and "Notes by", in the same plain-text style. The roadmap said "toggle in header";
+the Arrange row is where the library's other display choices already are, and the
+header has no room on a phone. The choice is remembered per user, per device, and an
+unknown stored value falls back to cards. The Practice Space has the switch too, with
+its own key.
+
+A row is one line: title, plain preview, one tag, date. It has no card fill, shadow or
+leaf corner. It shares the card's preview, title-escaping, delete and focus code, so
+the two cannot drift. Rows have no swipe to pin: on touch the pin button is always
+visible instead. Rows show one tag name and `+N`, where cards show two. There is no
+keyboard shortcut for the switch.
+
+**The 2,000-note check is weaker than the roadmap asked for.** Item 30 said "2,000
+notes render without jank", proved by the item 80 fixture. That fixture does not exist
+yet. What ships is a unit test that 2,000 notes in list view mount 20 rows at first.
+Nobody has timed a real browser. Item 99 (virtualize the list) still stands.
+
+**Rejected:** Rows as the only layout. A toggle in the header. Swipe to pin on rows
+(a second gesture surface to keep correct, for an action one tap away). Multi-select,
+which stays roadmap item 98.
+
 ## 2026-12-12 — A new note starts in the body, and an untitled note shows its first line
 
 **Status:** Active

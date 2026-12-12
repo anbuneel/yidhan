@@ -243,6 +243,13 @@ for (const theme of THEMES) {
         all.library = await scan(page, testInfo, 'library', label);
         motion.library = await runningAnimations(page);
 
+        // The optional list view (roadmap item 30): the same checks on rows.
+        await page.getByRole('button', { name: 'Show notes as list' }).click();
+        await expect(page.locator('.note-row').first()).toBeVisible();
+        all.libraryList = await scan(page, testInfo, 'library-list', label);
+        motion.libraryList = await runningAnimations(page);
+        await page.getByRole('button', { name: 'Show notes as cards' }).click();
+
         await page.goto('/demo/new');
         await expect(page.getByTestId('note-editor')).toBeVisible();
         await page.getByPlaceholder(/untitled/i).fill('A title');
@@ -250,8 +257,8 @@ for (const theme of THEMES) {
         motion.editor = await runningAnimations(page);
 
         writeMotion(label, 'public', motion);
-        expect.soft(motion, 'animations left running under reduced motion').toEqual({ landing: [], library: [], editor: [] });
-        expect(all).toEqual({ landing: [], library: [], editor: [] });
+        expect.soft(motion, 'animations left running under reduced motion').toEqual({ landing: [], library: [], libraryList: [], editor: [] });
+        expect(all).toEqual({ landing: [], library: [], libraryList: [], editor: [] });
       });
 
       test('setup, unlock and settings', async ({ page }, testInfo) => {
@@ -317,3 +324,52 @@ for (const theme of THEMES) {
     });
   }
 }
+
+/**
+ * Roadmap item 30 in the signed-in library, which the Practice Space specs cannot
+ * reach: the View choice is offered there too, and remembered under the account.
+ */
+test.describe('Signed-in list view', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, storageState: { cookies: [], origins: [] } });
+
+  test('offers the View choice and stores it under the account', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium', 'One project is enough for the wiring.');
+    test.setTimeout(120_000);
+    await playSupabase(page);
+
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Choose a passphrase', exact: true })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    const shown = page.getByTestId('recovery-key');
+    await expect(shown).toBeVisible({ timeout: 30_000 });
+    const recoveryKey = (await shown.textContent())?.trim() ?? '';
+    await page.getByRole('button', { name: 'I’ve saved it' }).click();
+    await page.getByLabel('Recovery key', { exact: true }).fill(recoveryKey);
+    await page.getByRole('button', { name: 'Save recovery key' }).click();
+    await page.getByRole('button', { name: 'Open my notes', exact: true }).click();
+    await expect(page.getByTestId('library-view')).toBeVisible({ timeout: 20_000 });
+
+    // A new account starts with its starter notes, one of them pinned.
+    await expect(page.getByRole('button', { name: /^Open note:/ }).first()).toBeVisible();
+
+    await expect(page.getByRole('group', { name: 'Group chapters by' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Show notes as cards' })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Show notes as list' }).click();
+    await expect(page.locator('#chapter-pinned .note-row svg.pinned-mark')).toBeVisible();
+    await expect(page.locator('.note-card')).toHaveCount(0);
+    const rowCount = await page.locator('.note-row').count();
+    expect(rowCount).toBeGreaterThanOrEqual(2);
+    await page.screenshot({ path: testInfo.outputPath('signed-in-list.png') });
+
+    // Leaving a note and coming back keeps the list.
+    await page.locator('.note-row').first().getByRole('button', { name: /^Open note:/ }).click();
+    await expect(page.getByTestId('note-editor')).toBeVisible();
+    await page.getByRole('button', { name: 'Notes', exact: true }).click();
+    await expect(page.locator('.note-row')).toHaveCount(rowCount);
+
+    const stored = await page.evaluate(() =>
+      Object.entries(window.localStorage).filter(([key]) => key.endsWith('-library-view'))
+    );
+    expect(stored).toEqual([['yidhan-00000000-0000-4000-8000-000000000160-library-view', 'list']]);
+  });
+});

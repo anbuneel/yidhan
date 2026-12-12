@@ -9,7 +9,7 @@
 
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useLibraryArrangement } from './useLibraryArrangement';
+import { useLibraryArrangement, PRACTICE_SPACE_SCOPE } from './useLibraryArrangement';
 import { DEFAULT_ARRANGEMENT } from '../utils/temporalGrouping';
 
 const USER_ID = 'user-arrangement-1';
@@ -115,5 +115,86 @@ describe('useLibraryArrangement', () => {
     });
 
     expect(result.current.arrangement.sort).toBe('title');
+  });
+});
+
+describe('useLibraryArrangement view (cards or list)', () => {
+  it('starts on cards for a new user', () => {
+    const { result } = renderHook(() => useLibraryArrangement(USER_ID));
+    expect(result.current.view).toBe('cards');
+  });
+
+  it.each(['grid', 'LIST', '', '{}'])('falls back to cards for a stored %j', (stored) => {
+    localStorage.setItem(`yidhan-${USER_ID}-library-view`, stored);
+    const { result } = renderHook(() => useLibraryArrangement(USER_ID));
+    expect(result.current.view).toBe('cards');
+  });
+
+  it('remembers the list for the same user on this device', () => {
+    const { result, unmount } = renderHook(() => useLibraryArrangement(USER_ID));
+    act(() => {
+      result.current.setView('list');
+    });
+    expect(result.current.view).toBe('list');
+    expect(localStorage.getItem(`yidhan-${USER_ID}-library-view`)).toBe('list');
+
+    unmount();
+    expect(renderHook(() => useLibraryArrangement(USER_ID)).result.current.view).toBe('list');
+  });
+
+  it('does not change the arrangement', () => {
+    const { result } = renderHook(() => useLibraryArrangement(USER_ID));
+    act(() => {
+      result.current.setView('list');
+    });
+    expect(result.current.arrangement).toEqual(DEFAULT_ARRANGEMENT);
+  });
+
+  it('does not carry one account’s view into another, not even for one render', () => {
+    const seen: string[] = [];
+    const { result, rerender } = renderHook(
+      ({ userId }: { userId: string }) => {
+        const value = useLibraryArrangement(userId);
+        seen.push(`${userId}:${value.view}`);
+        return value;
+      },
+      { initialProps: { userId: USER_ID } }
+    );
+    act(() => {
+      result.current.setView('list');
+    });
+
+    seen.length = 0;
+    rerender({ userId: OTHER_USER_ID });
+    expect(result.current.view).toBe('cards');
+    expect(seen).not.toContain(`${OTHER_USER_ID}:list`);
+
+    rerender({ userId: USER_ID });
+    expect(result.current.view).toBe('list');
+  });
+
+  it('keeps the Practice Space and an account apart', () => {
+    const account = renderHook(() => useLibraryArrangement(USER_ID));
+    act(() => {
+      account.result.current.setView('list');
+    });
+
+    const practice = renderHook(() => useLibraryArrangement(PRACTICE_SPACE_SCOPE));
+    expect(practice.result.current.view).toBe('cards');
+
+    act(() => {
+      practice.result.current.setView('list');
+      account.result.current.setView('cards');
+    });
+    expect(localStorage.getItem('yidhan-demo-library-view')).toBe('list');
+    expect(localStorage.getItem(`yidhan-${USER_ID}-library-view`)).toBe('cards');
+  });
+
+  it('shows cards when storage cannot be read', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('storage blocked');
+    });
+    const { result } = renderHook(() => useLibraryArrangement(USER_ID));
+    expect(result.current.view).toBe('cards');
   });
 });

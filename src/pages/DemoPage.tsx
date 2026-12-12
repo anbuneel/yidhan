@@ -14,6 +14,7 @@ import toast from 'react-hot-toast';
 import { UNDO_TOAST_MS } from '../utils/undoToast';
 import { useAppShortcuts } from '../hooks/useAppShortcuts';
 import { useLibraryCardNavigation } from '../hooks/useLibraryCardNavigation';
+import { useLibraryArrangement, PRACTICE_SPACE_SCOPE } from '../hooks/useLibraryArrangement';
 import { useCardFocusReturn } from '../hooks/useCardFocusReturn';
 import { useState, useCallback, useEffect, useMemo, Suspense, useRef } from 'react';
 import type { Note, Tag, Theme, TagColor } from '../types';
@@ -403,6 +404,9 @@ export function DemoPage({
     [updateNote]
   );
 
+  // Only the View choice here: the Practice Space keeps the default arrangement.
+  const { view: libraryView, setView: setLibraryView } = useLibraryArrangement(PRACTICE_SPACE_SCOPE);
+
   const { focusedNoteId, handleLibraryCardKeyDown } = useLibraryCardNavigation({
     notes: displayNotes,
     isRankedSearch,
@@ -700,6 +704,8 @@ export function DemoPage({
           filterTagNames={selectedTagNames}
           onSearchAllNotes={handleSearchAllNotes}
           focusedNoteId={focusedNoteId}
+          view={libraryView}
+          onViewChange={setLibraryView}
         />
         </div>
 

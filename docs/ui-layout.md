@@ -401,7 +401,7 @@ Right-aligned inside the scrolling library, above the first chapter. It scrolls 
 with the notes rather than following the reader down the page.
 
 ```
-                          Chapters by [Edited] [Written]   Notes by [Edited] [Written] [Title]
+     Chapters by [Edited] [Written]   Notes by [Edited] [Written] [Title]   View [Cards] [List]
 ```
 
 - **Chapters by** — which timestamp decides a note's chapter. `Edited` is the default;
@@ -409,9 +409,36 @@ with the notes rather than following the reader down the page.
   earned.
 - **Notes by** — the order within a chapter.
 - Pinned notes are unaffected by the basis; they stay in Pinned under either choice.
-- Both choices are remembered per user, per device.
+- **View** — cards (the default) or a list, one line per note. Display only: chapters,
+  order and the Pinned chapter do not change. There is no keyboard shortcut for it.
+- All three choices are remembered per user, per device. A stored value that is not
+  recognised falls back to the default.
+- The Practice Space shows only View, remembered for the browser.
 - Hidden on the empty library, on a search that found nothing, and while the library is
   still loading — there is nothing to arrange.
+
+## List Row (View: List)
+
+```
+│ Note title            One line of preview, ending in an…     tag +2     2 hours ago  [📌][🗑] │
+├──────────────────────────────────────────────────────────────────────────────────────────────┤
+```
+
+- One note per row, inside the same chapters as the cards. Rows are split by a hairline.
+  No card fill, shadow or leaf corner.
+- Wide: title (26%, serif, 16px), one line of plain preview, one tag name then `+N`,
+  the date in italic, then pin and delete.
+- Under 700px: title and date on line one, the preview on line two, pin and delete on
+  the right. Tags are hidden.
+- An untitled note shows its first line, as a card does. A pinned row shows the marigold
+  bookmark.
+- Pin and delete are hidden until the row is hovered or focused. On touch they are
+  always shown, at full opacity. Rows have no swipe to pin.
+- Opening, pinning, deleting, search highlighting, J/K and arrow keys, and focus return
+  all work as they do on cards, under the same accessible names.
+- A locked note is a row with a lock icon and "Try again". It has no open button.
+- Rows render 20 at a time (cards render 6). Switching view does not replay the entrance
+  animation.
 
 ## Search Operators (library search box)
 

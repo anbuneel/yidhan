@@ -82,9 +82,9 @@ date). The iPhone screens should behave the same way, so a note looks the same o
 - **An empty search says "No matching notes"** and offers a way to clear it.
 - **Sharing says "Stop sharing", not "Revoke".**
 - **Exports say they are not encrypted.**
-- **A list view is coming on the web as an option**, one line per note, with cards as
-  the default. A native list is the natural default on iPhone; decide the row content
-  once for both.
+- **The web has a list view as an option**, with cards as the default. A row is the
+  title, one line of preview, one tag and the date (`docs/ui-layout.md`, List Row). A
+  native list is the natural default on iPhone; use the same row content.
 
 ## Architecture
 

@@ -56,7 +56,7 @@ Rules the contrast numbers force (`src/themes/contrast.test.ts` checks them):
   on `::placeholder` at full opacity. Never fade a placeholder or a line of text with
   `opacity`; pick the text token that passes.
 - **An icon that is always on screen is never faded below 3:1.** Touch has no hover, so
-  the unpinned pin and the delete icon on a note card show there at full opacity in
+  the unpinned pin and the delete icon on a note card or a list row show there at full opacity in
   `--color-input-border`. Tertiary text at 40% was 1.8:1. On a pointer device they stay
   hidden until the card is hovered.
 
@@ -67,7 +67,7 @@ The logo greens are `--color-brand-leaf` (the theme accent) and
 
 | Token | Value | Use |
 |---|---|---|
-| `--radius-card` | `2px 24px 4px 24px` | The leaf corner. Note cards, the editor sheet and the landing sheet only |
+| `--radius-card` | `2px 24px 4px 24px` | The leaf corner. Note cards, the editor sheet and the landing sheet only. A list row is not a card and has no corner |
 | `--radius-button` | `8px` | Every text button: Sign in, New note, Try writing, dialog and Settings actions |
 | `--radius-input` | `8px` | Inputs |
 | `--radius-plain` | `12px` | Modals, menus, toolbars, popovers, panels |
@@ -144,7 +144,8 @@ the filter row, note cards, the editor's tag control and shared letters.
   only coloured item: `--color-accent-text` with an underline. "All notes" and
   "+ Tag" share the same style.
 - **Cards, editor and letters:** small upright names joined with ` · `, in
-  `--color-text-tertiary` (secondary in the editor). Overflow shows as `+N`.
+  `--color-text-tertiary` (secondary in the editor). Overflow shows as `+N`. A list row
+  shows one name, then `+N`.
 - **No tag colours in the UI.** Each tag still stores a `color` key for data and
   backup compatibility; nothing renders it, and there is no colour picker
   (`DECISIONS.md`, 2026-11-14).

@@ -27,10 +27,12 @@ vi.mock('./ChapterSection', () => ({
     onNoteClick,
     onNoteDelete,
     onTogglePin,
+    view,
   }: {
     chapterKey: string;
     label: string;
     notes: { id: string }[];
+    view?: string;
     isCompact?: boolean;
     animateEntrance?: boolean;
     onNoteClick: (id: string) => void;
@@ -42,6 +44,7 @@ vi.mock('./ChapterSection', () => ({
       id={`chapter-${chapterKey}`}
       data-compact={String(Boolean(isCompact))}
       data-animate-entrance={String(Boolean(animateEntrance))}
+      data-view={view}
     >
       <h2>{label}</h2>
       <span data-testid={`${chapterKey}-count`}>{notes.length} notes</span>
@@ -664,6 +667,108 @@ describe('ChapteredLibrary', () => {
       );
 
       expect(screen.getByRole('group', { name: 'Group chapters by' })).toBeInTheDocument();
+    });
+  });
+
+  describe('view choice (cards or list)', () => {
+    const notes = [createMockNote({ id: '1' }), createMockNote({ id: '2' })];
+    const chapters = [{ key: 'thisWeek' as const, label: 'This week', notes }];
+
+    beforeEach(() => {
+      vi.mocked(temporalGrouping.groupNotesByChapter).mockReturnValue(chapters);
+    });
+
+    const viewOf = () => screen.getByTestId('chapter-thisWeek').getAttribute('data-view');
+
+    it('shows cards when no view is given', () => {
+      render(<ChapteredLibrary {...defaultProps} notes={notes} />);
+      expect(viewOf()).toBe('cards');
+    });
+
+    it('offers only the View group when the arrangement handlers are absent', () => {
+      render(<ChapteredLibrary {...defaultProps} notes={notes} view="cards" onViewChange={vi.fn()} />);
+
+      expect(screen.getByRole('group', { name: 'Show notes as' })).toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'Group chapters by' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'Order notes by' })).not.toBeInTheDocument();
+    });
+
+    it('does not offer the View group without a handler', () => {
+      render(
+        <ChapteredLibrary
+          {...defaultProps}
+          notes={notes}
+          arrangement={{ basis: 'updated', sort: 'updated' }}
+          onBasisChange={vi.fn()}
+          onSortChange={vi.fn()}
+        />
+      );
+      expect(screen.queryByRole('group', { name: 'Show notes as' })).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['an empty library', { notes: [] }],
+      ['a search that found nothing', { notes: [], isSearching: true, searchQuery: 'zzz' }],
+      ['a library still loading', { notes: [], isLoading: true }],
+    ])('is absent on %s', (_name, props) => {
+      vi.mocked(temporalGrouping.groupNotesByChapter).mockReturnValue([]);
+      render(<ChapteredLibrary {...defaultProps} {...props} view="list" onViewChange={vi.fn()} />);
+      expect(screen.queryByRole('group', { name: 'Show notes as' })).not.toBeInTheDocument();
+    });
+
+    it('reports the choice and passes the view to every chapter', async () => {
+      const onViewChange = vi.fn();
+      const user = userEvent.setup();
+      const { rerender } = render(
+        <ChapteredLibrary {...defaultProps} notes={notes} view="cards" onViewChange={onViewChange} />
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Show notes as list' }));
+      expect(onViewChange).toHaveBeenCalledWith('list');
+
+      rerender(<ChapteredLibrary {...defaultProps} notes={notes} view="list" onViewChange={onViewChange} />);
+      expect(viewOf()).toBe('list');
+      expect(screen.getByRole('button', { name: 'Show notes as list', pressed: true })).toBeInTheDocument();
+    });
+
+    it('does not change chapter grouping when the view changes', () => {
+      const { rerender } = render(
+        <ChapteredLibrary {...defaultProps} notes={notes} view="cards" onViewChange={vi.fn()} />
+      );
+      const callsBefore = vi.mocked(temporalGrouping.groupNotesByChapter).mock.calls.length;
+
+      rerender(<ChapteredLibrary {...defaultProps} notes={notes} view="list" onViewChange={vi.fn()} />);
+
+      // Same notes, same arrangement: the chapters are not even recomputed.
+      expect(vi.mocked(temporalGrouping.groupNotesByChapter).mock.calls.length).toBe(callsBefore);
+      expect(screen.getByTestId('thisWeek-count')).toHaveTextContent('2 notes');
+    });
+
+    it('does not replay the entrance animation when the view changes on first load', () => {
+      const { rerender } = render(
+        <ChapteredLibrary {...defaultProps} notes={notes} view="cards" onViewChange={vi.fn()} />
+      );
+      expect(screen.getByTestId('chapter-thisWeek')).toHaveAttribute('data-animate-entrance', 'true');
+
+      rerender(<ChapteredLibrary {...defaultProps} notes={notes} view="list" onViewChange={vi.fn()} />);
+      expect(screen.getByTestId('chapter-thisWeek')).toHaveAttribute('data-animate-entrance', 'false');
+    });
+
+    it('keeps search results in one section when the view changes', () => {
+      const props = {
+        ...defaultProps,
+        notes,
+        isSearching: true,
+        isRankedSearch: true,
+        searchQuery: 'test',
+        onViewChange: vi.fn(),
+      };
+      const { rerender } = render(<ChapteredLibrary {...props} view="cards" />);
+      rerender(<ChapteredLibrary {...props} view="list" />);
+
+      const section = screen.getByTestId('chapter-search');
+      expect(section).toHaveAttribute('data-view', 'list');
+      expect(screen.getByTestId('search-count')).toHaveTextContent('2 notes');
     });
   });
 

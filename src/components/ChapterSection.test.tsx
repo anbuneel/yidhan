@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { Note } from '../types';
 import { createMockNote } from '../test/factories';
@@ -152,5 +153,97 @@ describe('ChapterSection entrance stagger (C9)', () => {
     expect(delayOf('n-1')).toBe('0.03s');
     expect(delayOf('n-10')).toBe('0.3s');
     expect(delayOf('n-13')).toBe('0.3s');
+  });
+});
+
+describe('ChapterSection list view', () => {
+  const rows = () => Array.from(document.querySelectorAll<HTMLElement>('.note-row'));
+  const ids = (elements: HTMLElement[]) => elements.map((el) => el.dataset.libraryCardId);
+
+  it('renders 2,000 notes as at most one first step of rows', () => {
+    // No perf harness exists for cards either; the guard is progressive rendering.
+    const notes = Array.from({ length: 2000 }, (_, i) =>
+      createMockNote({ id: `r-${i}`, title: `Row ${i}`, content: `<p>${'text '.repeat(200)}</p>` })
+    );
+    render(<ChapterSection {...chapterProps('thisWeek', notes)} view="list" />);
+
+    expect(rows()).toHaveLength(20);
+    expect(document.querySelectorAll('.note-card')).toHaveLength(0);
+    expect(document.querySelector('.masonry-grid')).toBeNull();
+    // The waterline says how many are still below.
+    expect(screen.getByText(/1980/)).toBeInTheDocument();
+  });
+
+  it('keeps the same notes in the same order as the cards', () => {
+    const notes = Array.from({ length: 5 }, (_, i) => createMockNote({ id: `o-${i}`, title: `Order ${i}` }));
+    const { rerender } = render(<ChapterSection {...chapterProps('thisWeek', notes)} />);
+    const cardOrder = ids(Array.from(document.querySelectorAll<HTMLElement>('[data-library-card-id]')))
+      .sort((a, b) => notes.findIndex((n) => n.id === a) - notes.findIndex((n) => n.id === b));
+
+    rerender(<ChapterSection {...chapterProps('thisWeek', notes)} view="list" />);
+    expect(ids(rows())).toEqual(cardOrder);
+    expect(ids(rows())).toEqual(notes.map((n) => n.id));
+    expect(screen.getByText('5 notes')).toBeInTheDocument();
+  });
+
+  it('shows a locked note as a row with nothing to open', async () => {
+    const user = userEvent.setup({ delay: null });
+    const locked = createMockNote({ id: 'locked', title: '', content: '', decryptionFailed: true });
+    const props = chapterProps('thisWeek', [locked, createMockNote({ id: 'ok', title: 'Fine' })]);
+    render(<ChapterSection {...props} view="list" />);
+
+    const lockedRow = screen.getByTestId('locked-note-card');
+    expect(lockedRow).toHaveTextContent('This note could not be opened');
+    expect(lockedRow.closest('[data-library-card-id]')).toBeNull();
+    expect(lockedRow.querySelector('button[aria-label^="Open note:"]')).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Open note:/ })).toHaveLength(1);
+
+    await user.click(lockedRow);
+    expect(props.onNoteClick).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(props.onRetryLockedNote).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no swipe hint, since a row has no swipe', () => {
+    render(<ChapterSection {...chapterProps('thisWeek', [createMockNote()])} view="list" showGestureHint />);
+    expect(screen.queryByText('Swipe right to pin a note.')).not.toBeInTheDocument();
+  });
+
+  it('skips entrance stagger on search results and when not a first load', () => {
+    const notes = Array.from({ length: 4 }, (_, i) => createMockNote({ id: `e-${i}` }));
+    const { rerender } = render(
+      <ChapterSection {...chapterProps('thisWeek', notes)} view="list" isSearching searchQuery="note" />
+    );
+    expect(document.querySelectorAll('.note-card-entrance')).toHaveLength(0);
+
+    rerender(<ChapterSection {...chapterProps('thisWeek', notes)} view="list" animateEntrance={false} />);
+    expect(document.querySelectorAll('.note-card-entrance')).toHaveLength(0);
+  });
+
+  it('keeps the Pinned chapter’s Unpin on every row', () => {
+    render(<ChapterSection {...chapterProps('pinned', pinnedNotes(3))} view="list" />);
+    expect(screen.getAllByRole('button', { name: 'Unpin note' })).toHaveLength(3);
+    expect(rows().every((row) => row.querySelector('svg.pinned-mark'))).toBe(true);
+  });
+
+  it('keeps the collapsible header and its preview', () => {
+    const notes = Array.from({ length: 25 }, (_, i) => createMockNote({ id: `c-${i}`, title: `C ${i}` }));
+    render(
+      <ChapterSection {...chapterProps('earlier', notes)} defaultExpanded={false} view="list" />
+    );
+    expect(screen.getByRole('button', { name: /25 notes/ })).toHaveAttribute('aria-expanded', 'false');
+    expect(rows()).toHaveLength(0);
+    expect(screen.getByText(/C 0 · C 1 · C 2/)).toBeInTheDocument();
+  });
+
+  it('never shows fewer notes after switching to the list', () => {
+    const notes = Array.from({ length: 40 }, (_, i) => createMockNote({ id: `s-${i}` }));
+    const props = chapterProps('thisWeek', notes);
+    const { rerender } = render(<ChapterSection {...props} focusedNoteId="s-29" />);
+    const cardsShown = document.querySelectorAll('[data-library-card-id]').length;
+    expect(cardsShown).toBeGreaterThanOrEqual(30);
+
+    rerender(<ChapterSection {...props} view="list" />);
+    expect(rows().length).toBeGreaterThanOrEqual(cardsShown);
   });
 });
