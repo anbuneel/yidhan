@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { Note } from '../types';
 import { createMockNote } from '../test/factories';
@@ -46,78 +47,82 @@ describe('ChapterSection age fade', () => {
   });
 });
 
-describe('ChapterSection pinned row (item 111)', () => {
-  // Where the row must not fire.
-  it('keeps masonry and full cards for search results, even with one pinned note', () => {
-    render(<ChapterSection {...chapterProps('pinned', pinnedNotes(1))} isSearching searchQuery="is:pinned" />);
+describe('ChapterSection pinned notes are ordinary cards', () => {
+  const layoutOf = (chapterKey: ChapterKey, notes: Note[]) => {
+    const { unmount } = render(<ChapterSection {...chapterProps(chapterKey, notes)} />);
+    const band = grid()?.parentElement as HTMLElement;
+    const layout = {
+      gridClass: grid()?.className,
+      maxWidth: band.style.maxWidth,
+      columns: document.querySelectorAll('.masonry-grid-column').length,
+      compact: cards().some((card) => card.classList.contains('note-card-compact')),
+    };
+    unmount();
+    return layout;
+  };
 
-    expect(grid()).not.toHaveClass('pinned-row');
-    expect(cards()[0]).not.toHaveClass('note-card-compact');
+  it.each([1, 2, 3, 8])('lays out %i pinned notes exactly as This week lays out as many', (count) => {
+    const thisWeek = Array.from({ length: count }, (_, i) => createMockNote({ id: `n-${i}` }));
+    expect(layoutOf('pinned', pinnedNotes(count))).toEqual(layoutOf('thisWeek', thisWeek));
+    expect(layoutOf('pinned', pinnedNotes(count)).compact).toBe(false);
   });
 
-  it('keeps masonry and full cards for three pinned notes', () => {
-    render(<ChapterSection {...chapterProps('pinned', pinnedNotes(3))} />);
-
-    expect(grid()).not.toHaveClass('pinned-row');
-    expect(cards()).toHaveLength(3);
-    cards().forEach((card) => expect(card).not.toHaveClass('note-card-compact'));
-  });
-
-  it.each(['thisWeek', 'lastWeek', 'thisMonth', 'earlier', 'archive'] satisfies ChapterKey[])(
-    'never uses the row for the %s chapter',
-    (chapterKey) => {
-      render(<ChapterSection {...chapterProps(chapterKey, [createMockNote()])} />);
-
-      expect(grid()).not.toHaveClass('pinned-row');
-      expect(cards()[0]).not.toHaveClass('note-card-compact');
-    }
-  );
-
-  it('keeps keyboard selection on a compact pinned card', () => {
-    render(<ChapterSection {...chapterProps('pinned', pinnedNotes(1))} focusedNoteId="pin-0" />);
-
-    const card = cards()[0];
-    expect(card).toHaveClass('note-card-compact');
-    expect(card).toHaveAttribute('tabindex', '0');
-    expect(card).toHaveAttribute('data-library-card-id', 'pin-0');
-  });
-
-  // Where it should.
-  it.each([1, 2])('renders %i pinned notes as a compact, left-aligned row', (count) => {
-    render(<ChapterSection {...chapterProps('pinned', pinnedNotes(count))} />);
-
-    expect(grid()).toHaveClass('pinned-row');
-    // Not centred in a capped band, the old low-count treatment.
-    expect((grid()?.parentElement as HTMLElement).style.marginInline).toBe('');
-    expect(cards()).toHaveLength(count);
-    cards().forEach((card) => expect(card).toHaveClass('note-card-compact'));
-  });
-
-  it('keeps the pin button on a compact pinned card, so a mouse can unpin', () => {
+  it('shows the pinned mark and an Unpin button on a full card', () => {
     const props = chapterProps('pinned', pinnedNotes(1));
     render(<ChapterSection {...props} />);
 
+    expect(cards()[0]).not.toHaveClass('note-card-compact');
+    expect(cards()[0].querySelector('.pinned-mark')).not.toBeNull();
     // fireEvent: the swipe wrapper's pointer capture is not in jsdom.
     fireEvent.click(screen.getByRole('button', { name: 'Unpin note' }));
     expect(props.onTogglePin).toHaveBeenCalledWith('pin-0', false);
   });
 
-  it('switches to masonry at a third pin and back at an unpin, without remounting cards', () => {
-    const props = chapterProps('pinned', pinnedNotes(2));
-    const { rerender } = render(<ChapterSection {...props} />);
-    const first = cards()[0];
-    const header = screen.getByText('pinned');
+  it('keeps a long pinned title clear of the pinned mark', () => {
+    const long = createMockNote({ id: 'long', pinned: true, title: 'A very long pinned title '.repeat(6).trim() });
+    render(<ChapterSection {...chapterProps('pinned', [long])} />);
 
-    rerender(<ChapterSection {...props} notes={pinnedNotes(3)} />);
-    expect(grid()).not.toHaveClass('pinned-row');
-    expect(cards()[0]).not.toHaveClass('note-card-compact');
-    expect(screen.getByText('pinned')).toBe(header);
+    const title = cards()[0].querySelector('h3')!;
+    expect(title.parentElement).toHaveClass('pr-6');
+    expect(title).toHaveClass('line-clamp-2');
+  });
 
-    rerender(<ChapterSection {...props} notes={pinnedNotes(2)} />);
-    expect(grid()).toHaveClass('pinned-row');
-    expect(cards()[0]).toHaveClass('note-card-compact');
-    // The first card stays in column one throughout, so it is the same element.
-    expect(cards()[0]).toBe(first);
+  it('keeps Unpin on every phone card in the Pinned chapter, at any count', () => {
+    render(<ChapterSection {...chapterProps('pinned', pinnedNotes(8))} isCompact />);
+
+    expect(cards()).toHaveLength(6); // progressive rendering: the first batch
+    expect(screen.getAllByRole('button', { name: 'Unpin note' })).toHaveLength(6);
+  });
+
+  it('gives phone cards outside the Pinned chapter no pin button', () => {
+    render(<ChapterSection {...chapterProps('thisWeek', [createMockNote({ pinned: true })])} isCompact />);
+
+    expect(screen.queryByRole('button', { name: /pin note/i })).toBeNull();
+  });
+
+  it('keeps keyboard selection on a pinned card', () => {
+    render(<ChapterSection {...chapterProps('pinned', pinnedNotes(1))} focusedNoteId="pin-0" />);
+
+    const card = cards()[0];
+    expect(card).toHaveAttribute('tabindex', '0');
+    expect(card).toHaveAttribute('data-library-card-id', 'pin-0');
+  });
+
+  it('puts one or two pinned cards in reading order', () => {
+    render(<ChapterSection {...chapterProps('pinned', pinnedNotes(2))} />);
+
+    expect(cards().map((card) => card.getAttribute('data-library-card-id'))).toEqual(['pin-0', 'pin-1']);
+  });
+});
+
+describe('ChapterSection collapsed preview', () => {
+  it('names an untitled note by its first line, as its card does', () => {
+    const notes = Array.from({ length: 20 }, (_, i) =>
+      createMockNote({ id: `c-${i}`, title: i === 0 ? '' : `Note ${i}`, content: '<p>First words</p><p>More</p>' })
+    );
+    render(<ChapterSection {...chapterProps('earlier', notes)} defaultExpanded={false} />);
+
+    expect(screen.getByText(/First words · Note 1 · Note 2/)).toBeInTheDocument();
   });
 });
 
@@ -148,5 +153,97 @@ describe('ChapterSection entrance stagger (C9)', () => {
     expect(delayOf('n-1')).toBe('0.03s');
     expect(delayOf('n-10')).toBe('0.3s');
     expect(delayOf('n-13')).toBe('0.3s');
+  });
+});
+
+describe('ChapterSection list view', () => {
+  const rows = () => Array.from(document.querySelectorAll<HTMLElement>('.note-row'));
+  const ids = (elements: HTMLElement[]) => elements.map((el) => el.dataset.libraryCardId);
+
+  it('renders 2,000 notes as at most one first step of rows', () => {
+    // No perf harness exists for cards either; the guard is progressive rendering.
+    const notes = Array.from({ length: 2000 }, (_, i) =>
+      createMockNote({ id: `r-${i}`, title: `Row ${i}`, content: `<p>${'text '.repeat(200)}</p>` })
+    );
+    render(<ChapterSection {...chapterProps('thisWeek', notes)} view="list" />);
+
+    expect(rows()).toHaveLength(20);
+    expect(document.querySelectorAll('.note-card')).toHaveLength(0);
+    expect(document.querySelector('.masonry-grid')).toBeNull();
+    // The waterline says how many are still below.
+    expect(screen.getByText(/1980/)).toBeInTheDocument();
+  });
+
+  it('keeps the same notes in the same order as the cards', () => {
+    const notes = Array.from({ length: 5 }, (_, i) => createMockNote({ id: `o-${i}`, title: `Order ${i}` }));
+    const { rerender } = render(<ChapterSection {...chapterProps('thisWeek', notes)} />);
+    const cardOrder = ids(Array.from(document.querySelectorAll<HTMLElement>('[data-library-card-id]')))
+      .sort((a, b) => notes.findIndex((n) => n.id === a) - notes.findIndex((n) => n.id === b));
+
+    rerender(<ChapterSection {...chapterProps('thisWeek', notes)} view="list" />);
+    expect(ids(rows())).toEqual(cardOrder);
+    expect(ids(rows())).toEqual(notes.map((n) => n.id));
+    expect(screen.getByText('5 notes')).toBeInTheDocument();
+  });
+
+  it('shows a locked note as a row with nothing to open', async () => {
+    const user = userEvent.setup({ delay: null });
+    const locked = createMockNote({ id: 'locked', title: '', content: '', decryptionFailed: true });
+    const props = chapterProps('thisWeek', [locked, createMockNote({ id: 'ok', title: 'Fine' })]);
+    render(<ChapterSection {...props} view="list" />);
+
+    const lockedRow = screen.getByTestId('locked-note-card');
+    expect(lockedRow).toHaveTextContent('This note could not be opened');
+    expect(lockedRow.closest('[data-library-card-id]')).toBeNull();
+    expect(lockedRow.querySelector('button[aria-label^="Open note:"]')).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Open note:/ })).toHaveLength(1);
+
+    await user.click(lockedRow);
+    expect(props.onNoteClick).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(props.onRetryLockedNote).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no swipe hint, since a row has no swipe', () => {
+    render(<ChapterSection {...chapterProps('thisWeek', [createMockNote()])} view="list" showGestureHint />);
+    expect(screen.queryByText('Swipe right to pin a note.')).not.toBeInTheDocument();
+  });
+
+  it('skips entrance stagger on search results and when not a first load', () => {
+    const notes = Array.from({ length: 4 }, (_, i) => createMockNote({ id: `e-${i}` }));
+    const { rerender } = render(
+      <ChapterSection {...chapterProps('thisWeek', notes)} view="list" isSearching searchQuery="note" />
+    );
+    expect(document.querySelectorAll('.note-card-entrance')).toHaveLength(0);
+
+    rerender(<ChapterSection {...chapterProps('thisWeek', notes)} view="list" animateEntrance={false} />);
+    expect(document.querySelectorAll('.note-card-entrance')).toHaveLength(0);
+  });
+
+  it('keeps the Pinned chapter’s Unpin on every row', () => {
+    render(<ChapterSection {...chapterProps('pinned', pinnedNotes(3))} view="list" />);
+    expect(screen.getAllByRole('button', { name: 'Unpin note' })).toHaveLength(3);
+    expect(rows().every((row) => row.querySelector('svg.pinned-mark'))).toBe(true);
+  });
+
+  it('keeps the collapsible header and its preview', () => {
+    const notes = Array.from({ length: 25 }, (_, i) => createMockNote({ id: `c-${i}`, title: `C ${i}` }));
+    render(
+      <ChapterSection {...chapterProps('earlier', notes)} defaultExpanded={false} view="list" />
+    );
+    expect(screen.getByRole('button', { name: /25 notes/ })).toHaveAttribute('aria-expanded', 'false');
+    expect(rows()).toHaveLength(0);
+    expect(screen.getByText(/C 0 · C 1 · C 2/)).toBeInTheDocument();
+  });
+
+  it('never shows fewer notes after switching to the list', () => {
+    const notes = Array.from({ length: 40 }, (_, i) => createMockNote({ id: `s-${i}` }));
+    const props = chapterProps('thisWeek', notes);
+    const { rerender } = render(<ChapterSection {...props} focusedNoteId="s-29" />);
+    const cardsShown = document.querySelectorAll('[data-library-card-id]').length;
+    expect(cardsShown).toBeGreaterThanOrEqual(30);
+
+    rerender(<ChapterSection {...props} view="list" />);
+    expect(rows().length).toBeGreaterThanOrEqual(cardsShown);
   });
 });

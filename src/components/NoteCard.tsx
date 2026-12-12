@@ -1,18 +1,26 @@
-import { useState, useMemo, useRef, useEffect, useCallback, memo } from 'react';
+import { memo } from 'react';
 import type { Note, NoteDeleteHandler } from '../types';
 import { formatRelativeTime } from '../utils/formatTime';
 import { TagBadgeList } from './TagBadge';
-import { sanitizeHtml, escapeHtml, htmlToPlainText } from '../utils/sanitize';
-import { parseSearchQuery } from '../utils/searchQuery';
-import { buildSearchSnippet, highlightSearchText } from '../utils/searchText';
+import { useNotePreview, useNoteItemActions } from '../hooks/useNoteItem';
+import {
+  DELETE_ICON_PATH,
+  HOVER_ICON_CLASSES,
+  PIN_ICON_PATH,
+  TOUCH_ICON_CLASSES,
+} from './noteItemClasses';
+
+/** Compact cards show the first 80 characters of plain text, however many lines that is. */
+const COMPACT_PREVIEW_CHARS = 80;
 
 interface NoteCardProps {
   note: Note;
   onClick: (id: string) => void;
   onDelete: NoteDeleteHandler;
   onTogglePin: (id: string, pinned: boolean) => void;
+  /** The phone library's one-line card. */
   isCompact?: boolean;
-  /** Keep the pin button on a compact card: the pinned row's only mouse unpin. */
+  /** Keep the pin button on a compact card: the Pinned chapter's mouse unpin. */
   keepPin?: boolean;
   isDecorative?: boolean;
   searchQuery?: string;
@@ -20,338 +28,21 @@ interface NoteCardProps {
   isFocused?: boolean;
 }
 
-interface PreviewLimits {
-  /** Stop at a block boundary after this many blocks with text. */
-  maxBlocks: number;
-  /** Stop at a block boundary after this many blocks, empty ones included. */
-  maxTotalBlocks: number;
-  /** Stop at a block boundary once this much text has been read. */
-  maxTextChars: number;
-  /** Cut inside a block (at a word end) once this much text has been read. */
-  hardTextChars: number;
-}
-
-/** Full cards clip at 8em, so a few blocks are always enough. */
-const FULL_PREVIEW_LIMITS: PreviewLimits = {
-  maxBlocks: 8,
-  maxTotalBlocks: 20,
-  maxTextChars: 800,
-  hardTextChars: 1200,
-};
-
-/** Compact cards show the first 80 characters of plain text, however many lines that is. */
-const COMPACT_PREVIEW_CHARS = 80;
-const COMPACT_PREVIEW_LIMITS: PreviewLimits = {
-  maxBlocks: Infinity,
-  maxTotalBlocks: Infinity,
-  maxTextChars: COMPACT_PREVIEW_CHARS + 1,
-  hardTextChars: COMPACT_PREVIEW_CHARS + 200,
-};
-
-const VOID_HTML_TAGS = new Set([
-  'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input',
-  'link', 'meta', 'param', 'source', 'track', 'wbr',
-]);
-
-const LEAF_BLOCK_TAGS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre']);
-const CONTAINER_BLOCK_TAGS = new Set(['li', 'blockquote', 'div']);
-
-function findTagEnd(html: string, start: number): number {
-  let quote: '"' | "'" | null = null;
-  for (let i = start; i < html.length; i++) {
-    const ch = html[i];
-    if (quote) {
-      if (ch === quote) quote = null;
-    } else if (ch === '"' || ch === "'") {
-      quote = ch;
-    } else if (ch === '>') {
-      return i;
-    }
-  }
-  return -1;
-}
-
-function closeOpenTags(openStack: string[]): string {
-  let suffix = '';
-  for (let i = openStack.length - 1; i >= 0; i--) {
-    suffix += `</${openStack[i]}>`;
-  }
-  return suffix;
-}
-
 /**
- * Slice long note HTML to its first few blocks before DOMPurify runs so card
- * previews do not parse and mount an entire multi-thousand-word document only
- * to clip it at 8em. The returned fragment must still pass through sanitizeHtml.
+ * The mark of a pinned note: a bare marigold bookmark, 13x17, notched at 74%.
+ * Experiment: marigold alone is about 2.1:1 on the white card (DESIGN.md).
  */
-function truncateHtmlForPreview(
-  html: string,
-  limits: PreviewLimits = FULL_PREVIEW_LIMITS
-): { html: string; truncated: boolean } {
-  if (!html) return { html, truncated: false };
-  const cut = (fragment: string) => ({ html: fragment, truncated: true });
-
-  const openStack: string[] = [];
-  const countedInsideContainer: boolean[] = [];
-  let nonEmptyBlocks = 0;
-  let totalBlocks = 0;
-  let textChars = 0;
-  let blockHasText = false;
-  let rawTextTag: 'script' | 'style' | null = null;
-  let i = 0;
-
-  while (i < html.length) {
-    if (html[i] === '<') {
-      if (html.startsWith('<!--', i)) {
-        const endComment = html.indexOf('-->', i + 4);
-        i = endComment === -1 ? html.length : endComment + 3;
-        continue;
-      }
-
-      const end = findTagEnd(html, i + 1);
-      if (end === -1) break;
-
-      const rawTag = html.slice(i + 1, end).trim();
-      const nextPos = end + 1;
-
-      if (!rawTag || rawTag[0] === '!' || rawTag[0] === '?') {
-        i = nextPos;
-        continue;
-      }
-
-      const isClosing = rawTag[0] === '/';
-      const nameMatch = (isClosing ? rawTag.slice(1) : rawTag).match(/^([a-zA-Z][a-zA-Z0-9-]*)/);
-      if (!nameMatch) {
-        i = nextPos;
-        continue;
-      }
-
-      const tagName = nameMatch[1].toLowerCase();
-
-      if (rawTextTag) {
-        if (isClosing && tagName === rawTextTag) {
-          rawTextTag = null;
-        }
-        i = nextPos;
-        continue;
-      }
-
-      if (!isClosing) {
-        const isSelfClosing = rawTag.endsWith('/') || VOID_HTML_TAGS.has(tagName);
-        if (tagName === 'script' || tagName === 'style') {
-          if (!isSelfClosing) rawTextTag = tagName;
-          i = nextPos;
-          continue;
-        }
-        if (tagName === 'hr') {
-          totalBlocks += 1;
-          nonEmptyBlocks += 1;
-          blockHasText = false;
-          if (countedInsideContainer.length > 0) {
-            countedInsideContainer[countedInsideContainer.length - 1] = true;
-          }
-          if (
-            openStack.length === 0 &&
-            nextPos < html.length &&
-            (nonEmptyBlocks >= limits.maxBlocks ||
-              totalBlocks >= limits.maxTotalBlocks ||
-              textChars >= limits.maxTextChars)
-          ) {
-            return cut(html.slice(0, nextPos));
-          }
-        } else if (!isSelfClosing) {
-          openStack.push(tagName);
-          if (CONTAINER_BLOCK_TAGS.has(tagName)) {
-            countedInsideContainer.push(false);
-          }
-        }
-        i = nextPos;
-        continue;
-      }
-
-      // Closing tag: unwind stack to matching open tag if present.
-      const matchIndex = openStack.lastIndexOf(tagName);
-      let hadChildBlock = false;
-      if (matchIndex !== -1) {
-        for (let k = openStack.length - 1; k >= matchIndex; k--) {
-          if (CONTAINER_BLOCK_TAGS.has(openStack[k])) {
-            const popped = countedInsideContainer.pop() ?? false;
-            if (k === matchIndex) hadChildBlock = popped;
-          }
-        }
-        openStack.length = matchIndex;
-      }
-
-      let countedThisTag = false;
-      if (LEAF_BLOCK_TAGS.has(tagName)) {
-        totalBlocks += 1;
-        if (blockHasText) nonEmptyBlocks += 1;
-        blockHasText = false;
-        countedThisTag = true;
-      } else if (CONTAINER_BLOCK_TAGS.has(tagName) && !hadChildBlock) {
-        if (tagName === 'li' || openStack.length === 0) {
-          totalBlocks += 1;
-          if (blockHasText) nonEmptyBlocks += 1;
-          blockHasText = false;
-          countedThisTag = true;
-        }
-      }
-
-      if (countedThisTag && countedInsideContainer.length > 0) {
-        countedInsideContainer[countedInsideContainer.length - 1] = true;
-      }
-
-      const insideListItem = openStack.includes('li');
-      const isSafeBoundary =
-        openStack.length === 0 ||
-        tagName === 'li' ||
-        (LEAF_BLOCK_TAGS.has(tagName) && !insideListItem);
-
-      if (
-        isSafeBoundary &&
-        nextPos < html.length &&
-        (nonEmptyBlocks >= limits.maxBlocks ||
-          totalBlocks >= limits.maxTotalBlocks ||
-          textChars >= limits.maxTextChars)
-      ) {
-        return cut(html.slice(0, nextPos) + closeOpenTags(openStack));
-      }
-
-      i = nextPos;
-      continue;
-    }
-
-    // Text run up to the next tag.
-    const nextTag = html.indexOf('<', i);
-    const textEnd = nextTag === -1 ? html.length : nextTag;
-
-    if (rawTextTag) {
-      i = textEnd;
-      continue;
-    }
-
-    let pos = i;
-    while (pos < textEnd) {
-      const ch = html[pos];
-      if (ch === '&') {
-        const semi = html.indexOf(';', pos + 1);
-        if (semi !== -1 && semi < textEnd && semi - pos <= 10) {
-          pos = semi + 1;
-          textChars += 1;
-          blockHasText = true;
-        } else {
-          pos += 1;
-          textChars += 1;
-          blockHasText = true;
-        }
-      } else {
-        if (ch > ' ') blockHasText = true;
-        textChars += 1;
-        pos += 1;
-      }
-
-      if (textChars >= limits.hardTextChars && pos < html.length) {
-        // Advance slightly to finish the current word without crossing a tag or entity.
-        let wordEnd = pos;
-        const limit = Math.min(textEnd, pos + 40);
-        while (wordEnd < limit && html[wordEnd] > ' ' && html[wordEnd] !== '&') {
-          wordEnd += 1;
-        }
-        return cut(html.slice(0, wordEnd) + closeOpenTags(openStack));
-      }
-    }
-
-    i = textEnd;
-  }
-
-  return { html, truncated: false };
-}
-
-type OverflowListener = (isOverflowing: boolean) => void;
-
-const overflowListeners = new Map<HTMLElement, OverflowListener>();
-const pendingOverflowChecks = new Set<HTMLElement>();
-let sharedOverflowObserver: ResizeObserver | null = null;
-let overflowFrameId: number | null = null;
-
-function flushOverflowChecks(): void {
-  overflowFrameId = null;
-  if (pendingOverflowChecks.size === 0) return;
-
-  // Read every queued preview before issuing any state updates so layout is
-  // measured once per animation frame instead of interleaved per card.
-  const measurements: Array<[OverflowListener, boolean]> = [];
-  pendingOverflowChecks.forEach((element) => {
-    const listener = overflowListeners.get(element);
-    if (!listener || !element.isConnected) return;
-    measurements.push([listener, element.scrollHeight > element.clientHeight]);
-  });
-  pendingOverflowChecks.clear();
-
-  for (const [listener, isOverflowing] of measurements) {
-    listener(isOverflowing);
-  }
-}
-
-function scheduleOverflowCheck(element: HTMLElement): void {
-  pendingOverflowChecks.add(element);
-  if (overflowFrameId !== null) return;
-  if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-    overflowFrameId = window.requestAnimationFrame(flushOverflowChecks);
-  } else {
-    flushOverflowChecks();
-  }
-}
-
-function ensureSharedOverflowObserver(): ResizeObserver | null {
-  if (sharedOverflowObserver) return sharedOverflowObserver;
-  if (typeof ResizeObserver === 'undefined') return null;
-
-  sharedOverflowObserver = new ResizeObserver((entries) => {
-    for (const entry of entries) {
-      if (entry.target instanceof HTMLElement && overflowListeners.has(entry.target)) {
-        scheduleOverflowCheck(entry.target);
-      }
-    }
-  });
-  return sharedOverflowObserver;
-}
-
-function observePreviewOverflow(element: HTMLElement, listener: OverflowListener): () => void {
-  overflowListeners.set(element, listener);
-  const observer = ensureSharedOverflowObserver();
-  observer?.observe(element);
-  scheduleOverflowCheck(element);
-
-  return () => {
-    overflowListeners.delete(element);
-    pendingOverflowChecks.delete(element);
-    sharedOverflowObserver?.unobserve(element);
-    if (overflowListeners.size === 0) {
-      sharedOverflowObserver?.disconnect();
-      sharedOverflowObserver = null;
-      if (
-        overflowFrameId !== null &&
-        typeof window !== 'undefined' &&
-        typeof window.cancelAnimationFrame === 'function'
-      ) {
-        window.cancelAnimationFrame(overflowFrameId);
-        overflowFrameId = null;
-      }
-    }
-  };
-}
-
-/**
- * The mark of a pinned note: a marigold disc holding a bookmark in the logo's deep
- * green. The disc is the logo's sun. Marigold's one job in the product
- * (DESIGN.md). The bookmark carries the meaning; marigold alone is 1.94:1 on white.
- */
-function PinnedMark({ className }: { className: string }) {
+export function PinnedMark({ className = '' }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <circle cx="12" cy="12" r="12" fill="var(--color-brand-marigold)" />
-      <path fill="var(--color-brand-leaf-deep)" d="M8 7.5a1.5 1.5 0 011.5-1.5h5A1.5 1.5 0 0116 7.5V18l-4-2.25L8 18V7.5z" />
+    <svg
+      className={`pinned-mark ${className}`}
+      width="13"
+      height="17"
+      viewBox="0 0 13 17"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path fill="var(--color-brand-marigold)" d="M0 0H13V17L6.5 12.58L0 17Z" />
     </svg>
   );
 }
@@ -368,141 +59,24 @@ export const NoteCard = memo(function NoteCard({
   searchMatchTerms,
   isFocused = false,
 }: NoteCardProps) {
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [isPreviewOverflowing, setIsPreviewOverflowing] = useState(false);
-  const cardRef = useRef<HTMLDivElement>(null);
-  const previewRef = useRef<HTMLDivElement>(null);
-  const deleteRequestedRef = useRef(false);
-  const mountedRef = useRef(true);
-  const noteIdRef = useRef(note.id);
-  const onDeleteRef = useRef(onDelete);
-  noteIdRef.current = note.id;
-  onDeleteRef.current = onDelete;
-
-  const parsedSearchTerms = useMemo(
-    () => searchQuery
-      ? parseSearchQuery(searchQuery).textTerms.map(({ normalized }) => normalized)
-      : [],
-    [searchQuery]
-  );
-  const searchTerms = searchMatchTerms ?? parsedSearchTerms;
-  const hasSearchTerms = searchTerms.length > 0;
-
-  // Run DOMPurify only for what this render mode needs: compact cards and
-  // search results need plain text; full cards without a search snippet need HTML.
-  // Outside search, slice long notes on block boundaries before sanitising.
-  // Compact cards cut by text length only, never by block count, so a note of
-  // many short lines shows the same 80 characters it always did.
-  const needsPlainText = isCompact || hasSearchTerms;
-  const { plainText, plainTextTruncated } = useMemo(() => {
-    if (!needsPlainText) return { plainText: '', plainTextTruncated: false };
-    if (hasSearchTerms) return { plainText: htmlToPlainText(note.content), plainTextTruncated: false };
-    const preview = truncateHtmlForPreview(note.content, COMPACT_PREVIEW_LIMITS);
-    return { plainText: htmlToPlainText(preview.html), plainTextTruncated: preview.truncated };
-  }, [needsPlainText, hasSearchTerms, note.content]);
-  const compactPreview = isCompact
-    ? plainText.slice(0, COMPACT_PREVIEW_CHARS) +
-      (plainText.length > COMPACT_PREVIEW_CHARS || plainTextTruncated ? '...' : '')
-    : '';
-  // Search snippets cover every content match. Operators are metadata filters,
-  // so only the parsed free-text remainder is highlighted.
-  const searchSnippet = useMemo(() => {
-    if (!hasSearchTerms) return null;
-    return buildSearchSnippet(plainText, searchTerms);
-  }, [hasSearchTerms, plainText, searchTerms]);
-  const needsHtmlPreview = !isCompact && !searchSnippet;
-  // Sanitized HTML preview preserves task list checkboxes, formatting structure
-  const htmlPreview = useMemo(
-    () => (needsHtmlPreview ? sanitizeHtml(truncateHtmlForPreview(note.content).html) : ''),
-    [needsHtmlPreview, note.content]
-  );
-  const highlightedTitle = useMemo(() => {
-    // A title is plain text (validateNoteTitle); escape it once for innerHTML.
-    if (!hasSearchTerms) return escapeHtml(note.title);
-    return highlightSearchText(note.title, searchTerms);
-  }, [hasSearchTerms, note.title, searchTerms]);
-
-  useEffect(() => {
-    if (!needsHtmlPreview) {
-      setIsPreviewOverflowing(false);
-      return;
-    }
-
-    const preview = previewRef.current;
-    if (!preview) return;
-
-    return observePreviewOverflow(preview, (isOverflowing) => {
-      setIsPreviewOverflowing((current) =>
-        current === isOverflowing ? current : isOverflowing
-      );
-    });
-  }, [needsHtmlPreview]);
-
-  useEffect(() => {
-    if (!needsHtmlPreview) return;
-    const preview = previewRef.current;
-    if (!preview) return;
-    scheduleOverflowCheck(preview);
-  }, [htmlPreview, needsHtmlPreview]);
-
-  const handleDeleteClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    deleteRequestedRef.current = false;
-    setDeleteError(null);
-    setIsDeleting(true);
-  };
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (isFocused) {
-      cardRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-      cardRef.current?.focus({ preventScroll: true });
-    }
-  }, [isFocused]);
-
-  const requestDelete = useCallback(() => {
-    if (deleteRequestedRef.current) return;
-    deleteRequestedRef.current = true;
-
-    void Promise.resolve()
-      .then(() => onDeleteRef.current(noteIdRef.current))
-      .then((deleted) => {
-        if (deleted === false && mountedRef.current) {
-          setIsDeleting(false);
-          setDeleteError('This note could not be faded. Try again.');
-        }
-      })
-      .catch(() => {
-        if (mountedRef.current) {
-          setIsDeleting(false);
-          setDeleteError('This note could not be faded. Try again.');
-        }
-      });
-  }, []);
-
-  useEffect(() => {
-    if (!isDeleting) return;
-    const el = cardRef.current;
-    if (!el) {
-      requestDelete();
-      return;
-    }
-    const handleAnimationEnd = () => requestDelete();
-    el.addEventListener('animationend', handleAnimationEnd, { once: true });
-    return () => {
-      el.removeEventListener('animationend', handleAnimationEnd);
-      // Search/filter changes can unmount the card before animationend. The
-      // ref guard makes cleanup and animation completion one logical action.
-      requestDelete();
-    };
-  }, [isDeleting, requestDelete]);
+  const {
+    displayTitle,
+    highlightedTitle,
+    searchSnippet,
+    plainPreview: compactPreview,
+    htmlPreview,
+    emptyPreviewText,
+  } = useNotePreview(note, {
+    plainChars: isCompact ? COMPACT_PREVIEW_CHARS : undefined,
+    searchQuery,
+    searchMatchTerms,
+  });
+  const {
+    itemRef: cardRef,
+    isDeleting,
+    deleteError,
+    handleDeleteClick,
+  } = useNoteItemActions<HTMLDivElement>(note.id, onDelete, isFocused);
 
   const handlePinClick = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -515,7 +89,7 @@ export const NoteCard = memo(function NoteCard({
       role={isDecorative ? undefined : 'group'}
       data-library-card-id={isDecorative ? undefined : note.id}
       tabIndex={isDecorative ? undefined : isFocused ? 0 : -1}
-      aria-label={isDecorative ? undefined : `Note: ${note.title || 'Untitled'}`}
+      aria-label={isDecorative ? undefined : `Note: ${displayTitle || 'Untitled'}`}
       className={`
         group
         note-card
@@ -546,7 +120,7 @@ export const NoteCard = memo(function NoteCard({
         <button
           type="button"
           className="absolute inset-0 z-10 h-full w-full rounded-[inherit] border-0 bg-transparent p-0 focus-ring"
-          aria-label={`Open note: ${note.title || 'Untitled'}`}
+          aria-label={`Open note: ${displayTitle || 'Untitled'}`}
           // One tab stop per card: while the card holds the J/K roving focus, the
           // card is the stop (Enter opens it) and this button leaves the tab order.
           tabIndex={isFocused ? -1 : undefined}
@@ -554,10 +128,10 @@ export const NoteCard = memo(function NoteCard({
         />
       )}
 
-      {/* Pin button - top-right corner (full mode, or the compact pinned row).
-          Touch screens have no hover, so an unpinned pin shows at its hover opacity
-          there, and on any device with a touch pointer (a touch laptop reports hover);
-          otherwise the corner is an invisible pin target. */}
+      {/* Pin button - top-right corner (full cards, and compact cards in the Pinned chapter).
+          Touch screens have no hover, so an unpinned pin always shows there, and on
+          any device with a touch pointer (a touch laptop reports hover); otherwise
+          the corner is an invisible pin target. */}
       {(!isCompact || keepPin) && !isDecorative && (
         <button type="button"
           onClick={handlePinClick}
@@ -572,34 +146,39 @@ export const NoteCard = memo(function NoteCard({
             focus:ring-2
             focus:ring-[var(--color-accent)]
             focus-visible:opacity-100
-            ${note.pinned ? 'opacity-100' : 'opacity-0 group-hover:opacity-40 hover:!opacity-85 [@media(hover:none)]:opacity-40 [@media(any-pointer:coarse)]:opacity-40'}
+            text-[var(--color-text-tertiary)]
+            ${note.pinned ? 'opacity-100' : `${HOVER_ICON_CLASSES} ${TOUCH_ICON_CLASSES}`}
           `}
-          style={{ color: 'var(--color-text-tertiary)' }}
           aria-label={note.pinned ? 'Unpin note' : 'Pin note'}
           title={note.pinned ? 'Unpin note' : 'Pin note'}
         >
           {note.pinned ? (
-            <PinnedMark className="size-6" />
+            <PinnedMark />
           ) : (
             <svg className="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={PIN_ICON_PATH} />
             </svg>
           )}
         </button>
       )}
       {!isCompact && isDecorative && note.pinned && (
-        <span className="absolute top-4 right-4 z-20" aria-hidden="true">
-          <PinnedMark className="size-6" />
+        <span className="absolute top-4 right-4 z-20 size-6 flex items-center justify-center" aria-hidden="true">
+          <PinnedMark />
         </span>
       )}
 
-      {/* Title row - with inline pin in compact mode */}
-      <div className={`flex items-center gap-2 ${isCompact ? 'mb-1' : 'mb-3'} ${keepPin ? 'pr-9' : ''} shrink-0`}>
+      {/* Title row - with inline pin in compact mode. A standing pinned mark takes
+          the top-right corner, so a long title wraps short of it. */}
+      <div
+        className={`flex items-center gap-2 ${isCompact ? 'mb-1' : 'mb-3'} ${
+          isCompact ? (keepPin ? 'pr-9' : '') : note.pinned ? 'pr-6' : ''
+        } shrink-0`}
+      >
         {/* Inline pin icon (compact mode only, unless the pin button is kept) */}
         {isCompact && !keepPin && note.pinned && (
-          <PinnedMark className="size-4 shrink-0" />
+          <PinnedMark className="shrink-0" />
         )}
-        {/* Title - sanitized to prevent XSS */}
+        {/* Title: plain text, escaped once (or highlighted) for innerHTML */}
         <h3
           className={`
             font-semibold
@@ -617,12 +196,11 @@ export const NoteCard = memo(function NoteCard({
       {/* Search results use the match snippets; ordinary cards keep their rich preview. */}
       {searchSnippet ? (
         <p
-          className="search-snippet text-sm overflow-hidden"
+          className="search-snippet text-sm overflow-hidden line-clamp-5"
           style={{
             fontFamily: 'var(--font-body)',
             color: 'var(--color-text-secondary)',
             lineHeight: 1.6,
-            maxHeight: '8em',
           }}
           dangerouslySetInnerHTML={{ __html: searchSnippet }}
         />
@@ -634,19 +212,18 @@ export const NoteCard = memo(function NoteCard({
             color: 'var(--color-text-secondary)',
           }}
         >
-          {compactPreview || 'No content'}
+          {compactPreview || emptyPreviewText}
         </p>
       ) : (
         <div
-          ref={previewRef}
-          className={`overflow-hidden note-card-preview ${isPreviewOverflowing ? 'note-card-preview-overflowing' : ''}`}
+          className="note-card-preview"
           style={{
             fontFamily: 'var(--font-body)',
             color: 'var(--color-text-secondary)',
-            // Content-driven height up to ~5 lines; overflowing text fades at the cut.
-            maxHeight: '8em',
           }}
-          dangerouslySetInnerHTML={{ __html: htmlPreview || 'No content' }}
+          // Up to five lines; a longer note ends on a full-contrast line with an
+          // ellipsis (line clamp in index.css), never a fade.
+          dangerouslySetInnerHTML={{ __html: htmlPreview || emptyPreviewText }}
         />
       )}
 
@@ -679,8 +256,8 @@ export const NoteCard = memo(function NoteCard({
         </time>
 
         {/* Delete button. Shown at hover opacity on touch screens, for the same reason
-            as the pin button. Compact cards are the phone library and desktop pinned
-            rows: they show it on touch screens only, because there is no swipe to delete
+            as the pin button. Compact cards are the phone library: they show it on
+            touch screens only, because there is no swipe to delete
             (removed in #162 as too easy to trigger). */}
         {!isDecorative && (
           <button type="button"
@@ -692,10 +269,9 @@ export const NoteCard = memo(function NoteCard({
               rounded-full
               ${isCompact ? 'hidden [@media(hover:none)]:flex [@media(any-pointer:coarse)]:flex' : 'flex'}
               items-center justify-center
-              opacity-0
-              group-hover:opacity-40
-              hover:!opacity-85
-              [@media(hover:none)]:opacity-40 [@media(any-pointer:coarse)]:opacity-40
+              ${HOVER_ICON_CLASSES}
+              text-[var(--color-text-tertiary)]
+              ${TOUCH_ICON_CLASSES}
               transition-opacity duration-200
               focus:outline-none
               focus:ring-2
@@ -707,13 +283,12 @@ export const NoteCard = memo(function NoteCard({
             `}
             style={{
               background: 'transparent',
-              color: 'var(--color-text-tertiary)',
             }}
             aria-label="Delete note"
             title="Delete note"
           >
             <svg className="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={DELETE_ICON_PATH} />
             </svg>
           </button>
         )}

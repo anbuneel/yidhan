@@ -29,6 +29,7 @@ function KeyboardLibrary({
   onTogglePin = vi.fn(),
   onDelete = vi.fn(),
   isRankedSearch = false,
+  view,
 }: {
   notes: Note[];
   arrangement?: ChapterArrangement;
@@ -38,6 +39,7 @@ function KeyboardLibrary({
   onTogglePin?: (id: string, pinned: boolean) => void;
   onDelete?: (id: string) => void;
   isRankedSearch?: boolean;
+  view?: 'cards' | 'list';
 }) {
   const { focusedNoteId, handleLibraryCardKeyDown } = useLibraryCardNavigation({
     notes,
@@ -73,6 +75,7 @@ function KeyboardLibrary({
         isRankedSearch={isRankedSearch}
         onBasisChange={onBasisChange}
         onSortChange={onSortChange}
+        view={view}
       />
     </>
   );
@@ -95,9 +98,8 @@ describe('library keyboard navigation', () => {
     const user = userEvent.setup();
     render(<KeyboardLibrary notes={notes} />);
 
-    // A lone pinned note is a compact card in the pinned row (item 111); selection
-    // must reach it the same way it reaches a full card.
-    expect(card('Pinned thought')).toHaveClass('note-card-compact');
+    // A lone pinned note is a full card like the rest; selection starts on it.
+    expect(card('Pinned thought')).not.toHaveClass('note-card-compact');
     expect(card('Recent thought')).not.toHaveClass('note-card-compact');
 
     await user.keyboard('{ArrowDown}');
@@ -235,6 +237,28 @@ describe('library keyboard navigation', () => {
     expect(onDelete).toHaveBeenCalledWith('pinned');
   });
 
+  it('moves on from a card whose open button has focus, as after leaving a note', async () => {
+    const user = userEvent.setup();
+    const onTogglePin = vi.fn();
+    const onDelete = vi.fn();
+    render(<KeyboardLibrary notes={notes} onTogglePin={onTogglePin} onDelete={onDelete} />);
+
+    const openPinned = screen.getByRole('button', { name: 'Open note: Pinned thought' });
+    openPinned.focus();
+    // Card actions stay with the selected card, not the open button.
+    await user.keyboard('p{Delete}');
+    expect(onTogglePin).not.toHaveBeenCalled();
+    expect(onDelete).not.toHaveBeenCalled();
+
+    openPinned.focus();
+    await user.keyboard('j');
+    await waitFor(() => expect(card('Recent thought')).toHaveFocus());
+
+    screen.getByRole('button', { name: 'Open note: Recent thought' }).focus();
+    await user.keyboard('k');
+    await waitFor(() => expect(card('Pinned thought')).toHaveFocus());
+  });
+
   it('leaves a tabbed control and modal action to its native keyboard behavior', async () => {
     const user = userEvent.setup();
     const onOpen = vi.fn();
@@ -262,5 +286,52 @@ describe('library keyboard navigation', () => {
     expect(onTogglePin).not.toHaveBeenCalled();
     expect(onDelete).not.toHaveBeenCalled();
     expect(card('Pinned thought')).toHaveAttribute('tabindex', '0');
+  });
+
+  describe('in the list view', () => {
+    function row(title: string): HTMLElement {
+      const openControl = screen.getByRole('button', { name: `Open note: ${title}` });
+      const noteRow = openControl.closest<HTMLElement>('.note-row');
+      if (!noteRow) throw new Error(`Could not find row for ${title}`);
+      return noteRow;
+    }
+
+    it('walks rows top to bottom and opens, pins and fades the selected row', async () => {
+      const user = userEvent.setup();
+      const onOpen = vi.fn();
+      const onTogglePin = vi.fn();
+      const onDelete = vi.fn();
+      render(
+        <KeyboardLibrary
+          notes={notes}
+          view="list"
+          onOpen={onOpen}
+          onTogglePin={onTogglePin}
+          onDelete={onDelete}
+        />
+      );
+      expect(document.querySelector('.note-card')).toBeNull();
+
+      await user.keyboard('j');
+      await waitFor(() => expect(row('Pinned thought')).toHaveFocus());
+      await user.keyboard('j');
+      await waitFor(() => expect(row('Recent thought')).toHaveFocus());
+      await user.keyboard('k');
+      await waitFor(() => expect(row('Pinned thought')).toHaveFocus());
+
+      await user.keyboard('{Enter}p{Delete}');
+      expect(onOpen).toHaveBeenCalledWith('pinned');
+      expect(onTogglePin).toHaveBeenCalledWith('pinned', false);
+      expect(onDelete).toHaveBeenCalledWith('pinned');
+    });
+
+    it('moves on from a row whose open button has focus, as after leaving a note', async () => {
+      const user = userEvent.setup();
+      render(<KeyboardLibrary notes={notes} view="list" />);
+
+      screen.getByRole('button', { name: 'Open note: Pinned thought' }).focus();
+      await user.keyboard('j');
+      await waitFor(() => expect(row('Recent thought')).toHaveFocus());
+    });
   });
 });

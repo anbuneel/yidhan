@@ -55,17 +55,12 @@ const DEMO_STORAGE_VERSION = 1;
  */
 export const HERO_STARTER_NOTE_ID = 'starter-opening';
 
+/**
+ * A new visitor's starters. The pinned "Welcome to Yidhan" note left this list on
+ * 2026-12-12; a browser that already holds it keeps it (`RETIRED_STARTER_NOTES` in
+ * demoStorage.ts).
+ */
 export const STARTER_NOTES: DemoNote[] = [
-  {
-    localId: 'starter-welcome',
-    title: 'Welcome to Yidhan',
-    content: `<p>This is the Practice Space. Write, edit and tag notes to see how it works.</p>
-<p>Notes here are saved in this browser and are not encrypted. Create an account to encrypt and sync them.</p>`,
-    pinned: true,
-    tagIds: [],
-    createdAt: Date.now(),
-    updatedAt: Date.now(),
-  },
   {
     localId: HERO_STARTER_NOTE_ID,
     title: 'Opening draft',

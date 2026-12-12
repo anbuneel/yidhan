@@ -1,17 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { createMockNote } from '../test/factories';
 import type { NoteDeleteHandler } from '../types';
 import * as sanitize from '../utils/sanitize';
 import { NoteCard } from './NoteCard';
-
-function setPreviewHeight(preview: HTMLElement, clientHeight: number, scrollHeight: number) {
-  Object.defineProperties(preview, {
-    clientHeight: { configurable: true, value: clientHeight },
-    scrollHeight: { configurable: true, value: scrollHeight },
-  });
-}
 
 function renderPreviewCard(content: string, isCompact = false) {
   const note = createMockNote({ id: 'preview-note', content });
@@ -143,78 +138,144 @@ describe('NoteCard delete button on compact cards', () => {
   });
 });
 
-describe('NoteCard preview mask', () => {
-  it('does not mask a one-line preview', async () => {
-    const { container, rerenderCard } = renderPreviewCard('<p>One clear line.</p>');
-    const preview = container.querySelector<HTMLElement>('.note-card-preview');
-    if (!preview) throw new Error('Full card preview was not rendered');
+describe('NoteCard preview ends on an ellipsis, not a fade', () => {
+  const css = readFileSync(resolve(__dirname, '../index.css'), 'utf8')
+    .replace(/\r\n/g, '\n')
+    .replace(/\/\*[\s\S]*?\*\//g, '');
+  const previewRules = Array.from(css.matchAll(/([^{}]*\.note-card-preview[^{}]*)\{([^}]*)\}/g));
 
-    setPreviewHeight(preview, 24, 24);
-    rerenderCard('<p>One clear line, updated.</p>');
-
-    await waitFor(() => expect(preview).not.toHaveClass('note-card-preview-overflowing'));
+  it('clamps the preview to five lines in CSS, so the browser draws the ellipsis', () => {
+    const base = previewRules.find(([, selector]) => selector.trim() === '.note-card-preview');
+    expect(base?.[2]).toContain('-webkit-line-clamp: 5');
+    expect(base?.[2]).toContain('display: -webkit-box');
+    expect(base?.[2]).toContain('overflow: hidden');
   });
 
-  it('does not mask a preview exactly at the overflow boundary', async () => {
-    const { container, rerenderCard } = renderPreviewCard('<p>Boundary preview.</p>');
-    const preview = container.querySelector<HTMLElement>('.note-card-preview');
-    if (!preview) throw new Error('Full card preview was not rendered');
-
-    setPreviewHeight(preview, 128, 128);
-    rerenderCard('<p>Boundary preview, updated.</p>');
-
-    await waitFor(() => expect(preview).not.toHaveClass('note-card-preview-overflowing'));
+  it('never masks or fades note text', () => {
+    for (const [, , body] of previewRules) expect(body).not.toMatch(/mask-image/);
+    expect(css).not.toContain('note-card-preview-overflowing');
   });
 
-  it('masks overflowing full previews but keeps compact cards on their truncation path', async () => {
-    const { container, rerenderCard } = renderPreviewCard('<p>Long preview.</p>');
-    const preview = container.querySelector<HTMLElement>('.note-card-preview');
-    if (!preview) throw new Error('Full card preview was not rendered');
-
-    setPreviewHeight(preview, 128, 129);
-    rerenderCard('<p>Long preview with another clipped line.</p>');
-    await waitFor(() => expect(preview).toHaveClass('note-card-preview-overflowing'));
-
-    rerenderCard('<p>Long preview with another clipped line.</p>', true);
-    expect(container.querySelector('.note-card-preview')).toBeNull();
-    expect(container.querySelector('.note-card-preview-overflowing')).toBeNull();
+  it('keeps blocks inside the preview in one formatting context, or the clamp cannot count them', () => {
+    // A flex item or an overflow box is its own context: its lines escape the clamp.
+    for (const [selector, body] of previewRules) {
+      if (selector.trim() === '.note-card-preview') continue;
+      expect(body, selector).not.toMatch(/display:\s*(flex|grid|inline-block)/);
+      expect(body, selector).not.toMatch(/overflow:\s*(hidden|auto|scroll)/);
+    }
   });
 
-  it('shares one ResizeObserver across many full cards and skips observing compact cards (C4)', async () => {
+  it('renders the preview without an inline height cap or a measuring observer', () => {
     const observerSpy = vi.spyOn(window, 'ResizeObserver');
+    const { container } = renderPreviewCard('<p>One.</p><p>Two.</p><ul><li><p>Three</p></li></ul>');
+    const preview = container.querySelector<HTMLElement>('.note-card-preview')!;
 
-    const compactRender = render(
-      <NoteCard note={createMockNote({ id: 'compact-1' })} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} isCompact />
-    );
+    expect(preview.style.maxHeight).toBe('');
+    expect(preview).not.toHaveClass('note-card-preview-overflowing');
     expect(observerSpy).not.toHaveBeenCalled();
-    compactRender.unmount();
+    observerSpy.mockRestore();
+  });
 
-    const fullRender = render(
-      <>
-        <NoteCard note={createMockNote({ id: 'full-1' })} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} />
-        <NoteCard note={createMockNote({ id: 'full-2' })} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} />
-        <NoteCard note={createMockNote({ id: 'full-3' })} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} />
-      </>
+  it('clamps a search snippet to five lines too', () => {
+    const note = createMockNote({ title: 'T', content: `<p>${'alpha beta '.repeat(80)}</p>` });
+    const { container } = render(
+      <NoteCard note={note} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} searchQuery="alpha" />
+    );
+    const snippet = container.querySelector<HTMLElement>('.search-snippet')!;
+    expect(snippet).toHaveClass('line-clamp-5');
+    expect(snippet.style.maxHeight).toBe('');
+    expect(snippet.querySelector('mark')).not.toBeNull();
+  });
+});
+
+describe('NoteCard untitled note shows its first line', () => {
+  function renderUntitled(content: string, props: { isCompact?: boolean; searchQuery?: string } = {}) {
+    const note = createMockNote({ id: 'untitled', title: '', content });
+    return render(
+      <NoteCard note={note} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} {...props} />
+    );
+  }
+
+  it('uses the first line as the title and in both accessible names', () => {
+    const { container } = renderUntitled('<p>Call the plumber</p><p>Ask about Friday.</p>');
+
+    expect(container.querySelector('h3')).toHaveTextContent('Call the plumber');
+    expect(screen.getByRole('button', { name: 'Open note: Call the plumber' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Note: Call the plumber' })).toBeInTheDocument();
+  });
+
+  it('starts the preview from the second line, so the first is not shown twice', () => {
+    const { container } = renderUntitled('<p>Call the plumber</p><p>Ask about Friday.</p>');
+    const preview = container.querySelector('.note-card-preview')!;
+
+    expect(preview).toHaveTextContent('Ask about Friday.');
+    expect(preview).not.toHaveTextContent('Call the plumber');
+  });
+
+  it('shows no "No content" under a note that is only its first line', () => {
+    const { container } = renderUntitled('<p>Just this</p>');
+
+    expect(container.querySelector('h3')).toHaveTextContent('Just this');
+    expect(container.querySelector('.note-card-preview')).toHaveTextContent('');
+  });
+
+  it('still shows "Untitled" and "No content" for a note with no title and no body', () => {
+    const { container } = renderUntitled('');
+
+    expect(container.querySelector('h3')).toHaveTextContent('Untitled');
+    expect(container.querySelector('.note-card-preview')).toHaveTextContent('No content');
+    expect(screen.getByRole('button', { name: 'Open note: Untitled' })).toBeInTheDocument();
+  });
+
+  it('shows a search match that sits past the cut in a long first line', () => {
+    const longLine = `${'Notes from the long meeting about the kitchen '.repeat(3)}and the sundial in the yard`;
+    const { container } = renderUntitled(`<p>${longLine}</p><p>Second line.</p>`, { searchQuery: 'sundial' });
+
+    // The title is cut before the match, so the snippet has to carry it.
+    expect(container.querySelector('h3')).not.toHaveTextContent('sundial');
+    expect(container.querySelector('.search-snippet mark')).toHaveTextContent('sundial');
+  });
+
+  it('does not repeat a short first line in the search snippet', () => {
+    const { container } = renderUntitled('<p>Call the plumber</p><p>Ask the plumber about Friday.</p>', {
+      searchQuery: 'plumber',
+    });
+
+    expect(container.querySelector('h3 mark')).toHaveTextContent('plumber');
+    expect(container.querySelector('.search-snippet')).toHaveTextContent('Ask the plumber about Friday.');
+    expect(container.querySelector('.search-snippet')).not.toHaveTextContent('Call the plumber');
+  });
+
+  it('starts a compact preview from the second line too', () => {
+    const { container } = renderUntitled('<p>Groceries</p><ul><li><p>Milk</p></li></ul>', { isCompact: true });
+
+    expect(container.querySelector('h3')).toHaveTextContent('Groceries');
+    expect(container.querySelector('p.truncate')).toHaveTextContent('Milk');
+    expect(container.querySelector('p.truncate')).not.toHaveTextContent('Groceries');
+  });
+
+  it('shows markup in the first line as text, never as elements', () => {
+    const { container } = renderUntitled('<p>&lt;img src=x onerror=alert(1)&gt; &amp; more</p>');
+    const title = container.querySelector('h3')!;
+
+    expect(title).toHaveTextContent('<img src=x onerror=alert(1)> & more');
+    expect(title.querySelector('img')).toBeNull();
+  });
+
+  it('highlights a search match in the first-line title', () => {
+    const { container } = renderUntitled('<p>Sundial repair</p><p>Bring the brass gnomon.</p>', { searchQuery: 'sundial' });
+
+    expect(container.querySelector('h3 mark')).toHaveTextContent('Sundial');
+  });
+
+  it('leaves a titled note alone', () => {
+    const note = createMockNote({ title: 'Kept title', content: '<p>Body line</p>' });
+    const { container } = render(
+      <NoteCard note={note} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} />
     );
 
-    expect(observerSpy).toHaveBeenCalledTimes(1);
-    const sharedInstance = observerSpy.mock.results[0].value as { observe: ReturnType<typeof vi.fn>; disconnect: ReturnType<typeof vi.fn> };
-    expect(sharedInstance.observe).toHaveBeenCalledTimes(3);
-
-    fullRender.unmount();
-    expect(sharedInstance.disconnect).toHaveBeenCalledTimes(1);
-
-    // Remount after all cards unmounted must create a clean observer and detect overflow.
-    const remount = render(
-      <NoteCard note={createMockNote({ id: 'full-4' })} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} />
-    );
-    expect(observerSpy).toHaveBeenCalledTimes(2);
-    const preview = remount.container.querySelector<HTMLElement>('.note-card-preview')!;
-    setPreviewHeight(preview, 128, 200);
-    remount.rerender(
-      <NoteCard note={createMockNote({ id: 'full-4', content: '<p>Updated overflow</p>' })} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} />
-    );
-    await waitFor(() => expect(preview).toHaveClass('note-card-preview-overflowing'));
+    expect(container.querySelector('h3')).toHaveTextContent('Kept title');
+    expect(container.querySelector('.note-card-preview')).toHaveTextContent('Body line');
   });
 });
 
@@ -590,5 +651,125 @@ describe('NoteCard title is plain text (roadmap 174)', () => {
     );
     expect(container.querySelector('.search-snippet img')).toBeNull();
     expect(container.querySelector('.search-snippet')).toHaveTextContent(/harvest <img src=x/);
+  });
+});
+
+describe('NoteCard touch icon contrast', () => {
+  // On touch the unpinned pin and delete were the tertiary text at 40%: about 1.8:1
+  // on the white card. They now show at full strength in the input border colour.
+  const TOUCH = [
+    '[@media(hover:none)]:!opacity-100',
+    '[@media(any-pointer:coarse)]:!opacity-100',
+    '[@media(any-pointer:coarse)]:hover:!opacity-100',
+    '[@media(hover:none)]:text-[var(--color-input-border)]',
+    '[@media(any-pointer:coarse)]:text-[var(--color-input-border)]',
+  ];
+
+  function renderNote(overrides: Parameters<typeof createMockNote>[0] = {}, props: { isCompact?: boolean; keepPin?: boolean } = {}) {
+    return render(
+      <NoteCard note={createMockNote(overrides)} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} {...props} />
+    );
+  }
+
+  function classes(el: HTMLElement) {
+    return el.className.split(/\s+/).filter(Boolean);
+  }
+
+  it('shows the unpinned pin and delete at full strength in the input border colour on touch', () => {
+    renderNote({ pinned: false });
+    for (const name of ['Pin note', 'Delete note']) {
+      const button = screen.getByRole('button', { name });
+      expect(classes(button)).toEqual(expect.arrayContaining(TOUCH));
+      expect(button.className).not.toMatch(/\[@media\([^)]*\)\]:opacity-40/);
+      expect(button.getAttribute('style') ?? '').not.toContain('color');
+    }
+  });
+
+  it('keeps desktop hidden until card hover, in the tertiary colour', () => {
+    renderNote({ pinned: false });
+    for (const name of ['Pin note', 'Delete note']) {
+      const c = classes(screen.getByRole('button', { name }));
+      expect(c).toEqual(expect.arrayContaining(['opacity-0', 'group-hover:opacity-40', 'hover:!opacity-85', 'text-[var(--color-text-tertiary)]']));
+    }
+  });
+
+  it('applies the touch rule to delete on compact cards too', () => {
+    renderNote({ pinned: false }, { isCompact: true });
+    const del = screen.getByRole('button', { name: 'Delete note' });
+    expect(classes(del)).toEqual(expect.arrayContaining(['hidden', ...TOUCH]));
+    expect(screen.queryByRole('button', { name: 'Pin note' })).not.toBeInTheDocument();
+  });
+
+  it('leaves the pinned mark at full strength and out of the touch rule', () => {
+    renderNote({ pinned: true });
+    const unpin = screen.getByRole('button', { name: 'Unpin note' });
+    expect(classes(unpin)).toContain('opacity-100');
+    expect(classes(unpin)).not.toContain('opacity-0');
+    for (const cls of TOUCH) expect(classes(unpin)).not.toContain(cls);
+  });
+
+  it('keeps the pin on a compact card in the Pinned chapter at full strength', () => {
+    renderNote({ pinned: true }, { isCompact: true, keepPin: true });
+    const unpin = screen.getByRole('button', { name: 'Unpin note' });
+    expect(classes(unpin)).toContain('opacity-100');
+    for (const cls of TOUCH) expect(classes(unpin)).not.toContain(cls);
+  });
+});
+
+describe('NoteCard pinned mark', () => {
+  function pinnedMarks(container: HTMLElement) {
+    return Array.from(container.querySelectorAll('svg.pinned-mark'));
+  }
+
+  it('is a bare marigold bookmark, 13 by 17, with no disc', () => {
+    const { container } = render(
+      <NoteCard note={createMockNote({ pinned: true })} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} />
+    );
+    const [mark] = pinnedMarks(container);
+    expect(mark).toBeDefined();
+    expect(mark.getAttribute('width')).toBe('13');
+    expect(mark.getAttribute('height')).toBe('17');
+    expect(mark.getAttribute('aria-hidden')).toBe('true');
+    expect(mark.querySelector('circle')).toBeNull();
+    const paths = mark.querySelectorAll('path');
+    expect(paths).toHaveLength(1);
+    expect(paths[0].getAttribute('fill')).toBe('var(--color-brand-marigold)');
+    expect(paths[0].getAttribute('d')).toBe('M0 0H13V17L6.5 12.58L0 17Z');
+  });
+
+  it('keeps the pin control name, size and focus ring, and still toggles', async () => {
+    const onTogglePin = vi.fn();
+    const user = userEvent.setup({ delay: null });
+    render(
+      <NoteCard note={createMockNote({ id: 'p1', pinned: true })} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={onTogglePin} />
+    );
+    const unpin = screen.getByRole('button', { name: 'Unpin note' });
+    expect(unpin).toHaveAttribute('title', 'Unpin note');
+    expect(unpin.className).toMatch(/(^|\s)size-10(\s|$)/);
+    expect(unpin.className).toContain('focus:ring-[var(--color-accent)]');
+    await user.click(unpin);
+    expect(onTogglePin).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws the same mark inline on compact cards and on decorative cards', () => {
+    const compact = render(
+      <NoteCard note={createMockNote({ pinned: true })} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} isCompact />
+    );
+    expect(pinnedMarks(compact.container)).toHaveLength(1);
+    expect(pinnedMarks(compact.container)[0].querySelector('circle')).toBeNull();
+    compact.unmount();
+
+    const decorative = render(
+      <NoteCard note={createMockNote({ pinned: true })} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} isDecorative />
+    );
+    expect(pinnedMarks(decorative.container)).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Unpin note' })).not.toBeInTheDocument();
+  });
+
+  it('is not drawn on an unpinned note', () => {
+    const { container } = render(
+      <NoteCard note={createMockNote({ pinned: false })} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} />
+    );
+    expect(pinnedMarks(container)).toHaveLength(0);
   });
 });

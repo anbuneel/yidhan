@@ -287,7 +287,7 @@ edit, delete and lock — an index that lags the library returns notes it no lon
 **The plaintext index is in memory only and is never persisted or exported** — a
 persisted encrypted index is roadmap item 142, not an optimisation to add in passing.
 Progressive rendering suspends during search so all matches render at once; chapters
-force-expand. Search-empty ("No thoughts found") is deliberately distinct from
+force-expand. Search-empty ("No matching notes") is deliberately distinct from
 library-empty ("Your notes await").
 
 **Lazy chunks** — mid-session service worker activation can invalidate lazy chunk URLs.

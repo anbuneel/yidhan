@@ -7,6 +7,28 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.29.0', date: '2026-12-12', changes: [
+    { type: 'feature', text: 'List view: show your library one line per note. Choose View, then List, above your notes. Cards stay the default, and the choice is remembered on this device' },
+    { type: 'improvement', text: 'A Notes button in the note header takes you back to your notes. On a phone it sits where the logo was. It saves first; if the save fails, the note stays open with your words' },
+    { type: 'improvement', text: 'Delete moved out of the note header. It is now the last item in the Note actions menu (the icon beside the theme switch, named Share and export until now)' },
+    { type: 'improvement', text: 'Tapping the sample note on the home page opens that note in the Practice Space, ready to edit. Before, it opened a blank note. Try writing still opens a blank note' },
+    { type: 'improvement', text: 'Pinned notes show a plain marigold bookmark' },
+    { type: 'improvement', text: 'A new note opens with the cursor in the note, so you can start writing at once. The title is optional. Press ↑ on the first line to reach it' },
+    { type: 'improvement', text: 'A note with no title shows its first line on its card' },
+    { type: 'improvement', text: 'Pinned notes show as full cards, like the rest of your library' },
+    { type: 'improvement', text: 'Long note previews end with an ellipsis. Before, the last lines faded out' },
+    { type: 'improvement', text: 'A search that finds nothing offers Clear search, and Search all notes when a tag filter is on' },
+    { type: 'improvement', text: 'Going back from a note puts keyboard focus on its card' },
+    { type: 'improvement', text: 'Share as letter says in plain words who can read the link and when it stops working. "Revoke" is now "Stop sharing"' },
+    { type: 'improvement', text: 'The export menus say that exported files are not encrypted' },
+    { type: 'improvement', text: 'Screen readers hear how many notes match a search once you stop typing' },
+    { type: 'improvement', text: 'The keyboard shortcuts list includes Enter and ↑ for moving between the title and the note' },
+    { type: 'improvement', text: 'The Practice Space no longer starts with a pinned welcome note' },
+    { type: 'fix', text: 'In the Practice Space, the search box no longer covers the header on a tablet or a narrow window. Below 1024 pixels wide it has its own row' },
+    { type: 'fix', text: 'The Practice Space shows one "Create an account" prompt at a time, not two' },
+    { type: 'fix', text: 'On phones and tablets, the pin and delete buttons on note cards are easier to see' },
+    { type: 'fix', text: 'Passphrase setup now says your account signs you in. Before, it said your password does, which is not true if you sign in with Google or GitHub' },
+  ] },
   { version: '3.28.2', date: '2026-12-11', changes: [
     { type: 'fix', text: 'A note title with < or & now saves and shows exactly as you typed it. Before, a title like "a < b & c" showed as "a &lt; b &amp; c", and anything after a < followed by a letter was lost. A title already saved that way shows as before; edit it once to fix it' },
     { type: 'fix', text: 'Note previews and search results show & and < as written, not as &amp; and &lt;' },

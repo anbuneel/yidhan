@@ -7,6 +7,7 @@ import {
   type ChapterBasis,
   type NoteSortKey,
 } from '../utils/temporalGrouping';
+import { LIBRARY_VIEW_LABELS, LIBRARY_VIEW_VALUES, type LibraryView } from '../utils/libraryView';
 
 interface ArrangeGroupProps<T extends string> {
   /** Visible label, kept to two words so the row stays quiet */
@@ -76,13 +77,18 @@ function ArrangeGroup<T extends string>({
 
 export interface LibraryArrangeBarProps {
   arrangement: ChapterArrangement;
-  onBasisChange: (basis: ChapterBasis) => void;
-  onSortChange: (sort: NoteSortKey) => void;
+  /** Supply both to offer "Chapters by" and "Notes by". */
+  onBasisChange?: (basis: ChapterBasis) => void;
+  onSortChange?: (sort: NoteSortKey) => void;
+  view?: LibraryView;
+  /** Supply to offer "View": cards or list. */
+  onViewChange?: (view: LibraryView) => void;
 }
 
 /**
  * The reader's choice of how the library is arranged: which timestamp decides a
- * chapter, and how notes are ordered inside one.
+ * chapter, how notes are ordered inside one, and whether they show as cards or as a
+ * list. Each group shows only when its handlers are supplied.
  *
  * It scrolls away with the notes rather than following the reader down the page — a
  * setting consulted rarely does not need to be permanently in view.
@@ -91,25 +97,41 @@ export function LibraryArrangeBar({
   arrangement,
   onBasisChange,
   onSortChange,
+  view = 'cards',
+  onViewChange,
 }: LibraryArrangeBarProps) {
   return (
     <div className="px-4 md:px-12 pb-3 flex flex-wrap items-center justify-end gap-x-5 gap-y-2">
-      <ArrangeGroup
-        label="Chapters by"
-        description="Group chapters by"
-        values={CHAPTER_BASIS_VALUES}
-        labels={CHAPTER_BASIS_LABELS}
-        active={arrangement.basis}
-        onChange={onBasisChange}
-      />
-      <ArrangeGroup
-        label="Notes by"
-        description="Order notes by"
-        values={NOTE_SORT_VALUES}
-        labels={NOTE_SORT_LABELS}
-        active={arrangement.sort}
-        onChange={onSortChange}
-      />
+      {onBasisChange && onSortChange && (
+        <>
+          <ArrangeGroup
+            label="Chapters by"
+            description="Group chapters by"
+            values={CHAPTER_BASIS_VALUES}
+            labels={CHAPTER_BASIS_LABELS}
+            active={arrangement.basis}
+            onChange={onBasisChange}
+          />
+          <ArrangeGroup
+            label="Notes by"
+            description="Order notes by"
+            values={NOTE_SORT_VALUES}
+            labels={NOTE_SORT_LABELS}
+            active={arrangement.sort}
+            onChange={onSortChange}
+          />
+        </>
+      )}
+      {onViewChange && (
+        <ArrangeGroup
+          label="View"
+          description="Show notes as"
+          values={LIBRARY_VIEW_VALUES}
+          labels={LIBRARY_VIEW_LABELS}
+          active={view}
+          onChange={onViewChange}
+        />
+      )}
     </div>
   );
 }

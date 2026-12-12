@@ -55,4 +55,10 @@ describe('LockedNoteCard', () => {
     expect(container.textContent).not.toContain('Leaked title');
     expect(container.textContent).not.toContain('Leaked body');
   });
+
+  it('has no pin or delete control, so the touch icon rule does not reach it', () => {
+    render(<LockedNoteCard note={{ ...lockedNote, pinned: true }} onRetry={() => undefined} />);
+    expect(screen.queryByRole('button', { name: /pin note|delete note/i })).not.toBeInTheDocument();
+    expect(document.querySelector('svg.pinned-mark')).toBeNull();
+  });
 });

@@ -147,6 +147,43 @@ describe('HeaderShell', () => {
         expect(document.querySelectorAll('#slot-search')).toHaveLength(1);
       });
 
+      describe('with centerInlineFrom="lg"', () => {
+        const renderLg = () =>
+          render(
+            <HeaderShell
+              {...defaultProps}
+              centerInlineFrom="lg"
+              center={<input id="slot-search" placeholder="Search..." />}
+            />
+          );
+
+        it.each([375, 640, 768, 1023])('keeps the center in row 2 at %ipx', (width) => {
+          viewport = mockViewportWidth(width);
+          renderLg();
+          expect(screen.getByTestId('header-center-narrow')).toContainElement(screen.getByPlaceholderText('Search...'));
+          expect(screen.getByTestId('header-center-narrow')).toHaveClass('lg:hidden');
+          expect(screen.queryByTestId('header-center-wide')).not.toBeInTheDocument();
+        });
+
+        it('moves the center into row 1 from exactly 1024px, matching Tailwind lg', () => {
+          viewport = mockViewportWidth(1024);
+          renderLg();
+          expect(screen.getByTestId('header-center-wide')).toContainElement(screen.getByPlaceholderText('Search...'));
+          expect(screen.getByTestId('header-center-wide')).toHaveClass('hidden', 'lg:flex');
+          expect(document.querySelectorAll('#slot-search')).toHaveLength(1);
+
+          viewport.resize(900);
+          expect(screen.getByTestId('header-center-narrow')).toContainElement(screen.getByPlaceholderText('Search...'));
+          expect(document.querySelectorAll('#slot-search')).toHaveLength(1);
+        });
+
+        it('leaves the default at 640px for headers that do not ask', () => {
+          viewport = mockViewportWidth(768);
+          renderCenter();
+          expect(screen.getByTestId('header-center-wide')).toHaveClass('hidden', 'sm:flex');
+        });
+      });
+
       it('renders neither slot when there is no center', () => {
         viewport = mockViewportWidth(375);
         render(<HeaderShell {...defaultProps} />);
@@ -376,6 +413,50 @@ describe('HeaderShell', () => {
 
       await user.click(screen.getByText('Export Notes'));
       expect(menuItem.onClick).toHaveBeenCalled();
+    });
+
+    it('shows a section hint as plain text that describes only that section\'s items', async () => {
+      const user = userEvent.setup({ delay: null });
+      const onExport = vi.fn();
+      render(
+        <HeaderShell
+          {...defaultProps}
+          menuSections={[
+            { items: [{ label: 'Export (JSON)', icon: null, onClick: onExport }], hint: 'Exported files are not encrypted.' },
+            { items: [{ label: 'Import notes', icon: null, onClick: vi.fn() }] },
+          ]}
+        />
+      );
+
+      await user.click(screen.getByLabelText('Profile menu'));
+      const hint = screen.getByText('Exported files are not encrypted.');
+      const exportItem = screen.getByRole('menuitem', { name: 'Export (JSON)' });
+      expect(exportItem).toHaveAccessibleDescription('Exported files are not encrypted.');
+      expect(screen.getByRole('menuitem', { name: 'Import notes' })).not.toHaveAttribute('aria-describedby');
+      expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).not.toContain('Exported files are not encrypted.');
+      expect(hint).not.toHaveAttribute('role');
+      expect(hint).not.toHaveAttribute('tabindex');
+      expect(hint.tagName).toBe('DIV');
+      expect(hint.className).toContain('text-xs');
+      expect(hint.getAttribute('style')).not.toMatch(/opacity/);
+
+      await user.click(hint);
+      expect(onExport).not.toHaveBeenCalled();
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+    });
+
+    it('shows no hint for a section without one', async () => {
+      const user = userEvent.setup({ delay: null });
+      render(
+        <HeaderShell
+          {...defaultProps}
+          menuSections={[{ items: [{ label: 'Faded notes', icon: null, onClick: vi.fn() }] }]}
+        />
+      );
+
+      await user.click(screen.getByLabelText('Profile menu'));
+      expect(screen.queryByText(/not encrypted/)).not.toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: 'Faded notes' })).not.toHaveAttribute('aria-describedby');
     });
 
     it('renders menu item badges', async () => {

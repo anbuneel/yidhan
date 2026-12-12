@@ -93,15 +93,14 @@ the "done when" below is the summary, that document is the detail.
 
 | # | Item | Effort | Needs | Done when |
 |---|------|--------|-------|-----------|
-| 30 | List view: one line per note, toggle in header, remembered per device | weeks | Start when the cohort (#87) asks for one | Toggle works; cards remain the default; 2,000 notes render without jank · E2E and the #80 fixture |
 | 92 | Note links: `[[` opens the switcher and inserts `/n/<id>`; titles resolve client-side; "Mentioned in" list at the bottom | weeks | Needs #28, #42, #31 | Renaming a note updates every link's text; the linked note lists the mention · E2E |
 | 93 | Tag quality of life: search in selector, rename preserves assignments, Tags page with counts, `#tag` autocomplete in the editor | days |  | Typing `#jour` and Enter assigns "journal" without leaving the editor · E2E |
 | — | Keyboard tag assignment from a selected library card | days | Needs item 93's note tag picker | `t` opens the existing per-note picker without adding a second card control · E2E |
 | 94 | Templates (notes tagged `template`) and a "Today" daily page in the palette | days | Needs #42 | "Today" opens today's note or creates it once · E2E |
 | 95 | Saved searches in the palette | days | Needs #42, #50 | A saved search reopens with its operators and result set · E2E |
-| 98 | Multi-select and bulk actions in list view only: tag, pin, fade, export | weeks | Needs #30 | Shift-click ranges; bulk fade is undoable in one step · E2E |
-| 99 | Virtualize the list view once measured at 2,000 notes | weeks | Needs #30 | 10k-note fixture scrolls at 60 fps with search open · #80 fixture |
-| 139 | "Set aside" true archive action | days | Start when #30 shipped and the cohort asks for an archive | Set-aside notes leave the chapters and return on request · E2E |
+| 98 | Multi-select and bulk actions in list view only: tag, pin, fade, export | weeks | List view (#30) was built 2026-12-12 | Shift-click ranges; bulk fade is undoable in one step · E2E |
+| 99 | Virtualize the list view once measured at 2,000 notes | weeks | List view (#30) was built 2026-12-12 without a timed 2,000-note run | 10k-note fixture scrolls at 60 fps with search open · #80 fixture |
+| 139 | "Set aside" true archive action | days | Start when the cohort asks for an archive (#30 was built 2026-12-12) | Set-aside notes leave the chapters and return on request · E2E |
 | 140 | Lightweight named collections | weeks | Start when #95 shipped and the cohort still asks for collections | A collection is a saved query with a name, not a container; deleting it deletes no notes · E2E |
 | 161 | Return to a thought: from an older note, "Add a reflection" creates a dated companion note linked to the original and leaves the original untouched; "Related" lists similar notes on request from the in-memory search index. No server, no notification, no streak | weeks | Needs #28 for the link; start when the cohort (#87) is observed revisiting old notes | A reflection sits under its source note and in its own chapter; the source is byte-identical after; related notes come from the device only · E2E and a unit test that nothing leaves the client |
 

@@ -67,6 +67,25 @@ spike and the first two-device sync test.
   note HTML schema, database schema or sync rules has to land in both. This is the
   main cost of the choice; see `DECISIONS.md`.
 
+## Web behaviours to match (settled 2026-12-12)
+
+The web app settled these after the design review of 2026-12-12 (`DECISIONS.md`, same
+date). The iPhone screens should behave the same way, so a note looks the same on both.
+
+- **A note opens with the caret in the body.** A blank note too. The title is optional.
+- **An untitled note shows its first line as its title** in the list, cut near 80
+  characters at a word end. Display only: the stored title stays empty, so do not write
+  the first line into the payload.
+- **Delete is not a standing button in the editor.** On the web it is the last item in
+  the "Note actions" menu. Use the iOS equivalent, not a toolbar trash icon.
+- **A long preview ends with an ellipsis.** Note text is never faded.
+- **An empty search says "No matching notes"** and offers a way to clear it.
+- **Sharing says "Stop sharing", not "Revoke".**
+- **Exports say they are not encrypted.**
+- **The web has a list view as an option**, with cards as the default. A row is the
+  title, one line of preview, one tag and the date (`docs/ui-layout.md`, List Row). A
+  native list is the natural default on iPhone; use the same row content.
+
 ## Architecture
 
 | Part | Choice | Why |

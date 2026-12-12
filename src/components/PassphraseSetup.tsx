@@ -288,9 +288,9 @@ export function PassphraseSetup() {
       <StepLabel step={1} />
       <h1 className="text-2xl mb-2" style={titleStyle}>Choose a passphrase</h1>
       <p className="mb-6 text-sm" style={bodyStyle}>
-        Your password signs you in. Your passphrase is a separate secret: it encrypts your
-        notes on this device, and Yidhan never sees it. Next, you&rsquo;ll get a recovery key
-        in case you ever forget it.
+        Your account signs you in. Your passphrase unlocks your notes: it encrypts them on
+        this device, and Yidhan never sees it. Next, you&rsquo;ll get a recovery key in case
+        you ever forget it.
       </p>
 
       <form onSubmit={(e) => { void handleContinue(e); }} className="space-y-4">

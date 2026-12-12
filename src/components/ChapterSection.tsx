@@ -7,10 +7,17 @@ import { WATERLINE_TEXT } from '../utils/temporalGrouping';
 import { NoteCard } from './NoteCard';
 import { SwipeableNoteCard } from './SwipeableNoteCard';
 import { LockedNoteCard } from './LockedNoteCard';
+import { NoteRow } from './NoteRow';
 import { useTouchCapable } from '../hooks/useMobileDetect';
+import { noteFirstLine } from '../utils/noteFirstLine';
+import type { LibraryView } from '../utils/libraryView';
 
 const INITIAL_CARD_COUNT = 6;
 const BATCH_SIZE = 6;
+// A row is about a fifth of a card's height, so a list starts and grows in larger
+// steps to fill the same screen.
+const INITIAL_ROW_COUNT = 20;
+const ROW_BATCH_SIZE = 20;
 const CARD_STAGGER_STEP_SECONDS = 0.03;
 const CARD_STAGGER_CAP_SECONDS = 0.3;
 
@@ -32,6 +39,8 @@ interface ChapterSectionProps {
   animateEntrance?: boolean;
   showGestureHint?: boolean;
   focusedNoteId?: string | null;
+  /** Cards (the default) or one line per note. Display only. */
+  view?: LibraryView;
 }
 
 // Visual treatment based on chapter age (subtle opacity reduction for older notes)
@@ -62,7 +71,11 @@ export const ChapterSection = memo(function ChapterSection({
   animateEntrance = true,
   showGestureHint = false,
   focusedNoteId,
+  view = 'cards',
 }: ChapterSectionProps) {
+  const isList = view === 'list';
+  const initialCount = isList ? INITIAL_ROW_COUNT : INITIAL_CARD_COUNT;
+  const batchSize = isList ? ROW_BATCH_SIZE : BATCH_SIZE;
   // Detect touch capability for swipe gestures
   const isTouchDevice = useTouchCapable();
 
@@ -79,7 +92,7 @@ export const ChapterSection = memo(function ChapterSection({
   }
 
   // --- Progressive rendering ---
-  const [visibleCount, setVisibleCount] = useState(INITIAL_CARD_COUNT);
+  const [visibleCount, setVisibleCount] = useState(initialCount);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const readyRef = useRef(false);
 
@@ -90,9 +103,15 @@ export const ChapterSection = memo(function ChapterSection({
   const [prevFingerprint, setPrevFingerprint] = useState(fingerprint);
   if (fingerprint !== prevFingerprint) {
     setPrevFingerprint(fingerprint);
-    if (visibleCount !== INITIAL_CARD_COUNT) {
-      setVisibleCount(INITIAL_CARD_COUNT);
+    if (visibleCount !== initialCount) {
+      setVisibleCount(initialCount);
     }
+  }
+
+  // Switching to the list never shows fewer notes than the cards did, so the reader
+  // keeps their place; it only fills up to the list's first step.
+  if (isList && visibleCount < INITIAL_ROW_COUNT) {
+    setVisibleCount(INITIAL_ROW_COUNT);
   }
 
   // Determine if this section should be collapsible
@@ -121,23 +140,18 @@ export const ChapterSection = memo(function ChapterSection({
       setIsExpanded(true);
     }
     if (!isSearching && focusedNoteIndex >= visibleCount) {
-      setVisibleCount((count) => Math.min(notes.length, Math.max(count, focusedNoteIndex + BATCH_SIZE)));
+      setVisibleCount((count) => Math.min(notes.length, Math.max(count, focusedNoteIndex + batchSize)));
     }
-  }, [focusedNoteIndex, isCollapsible, isPinned, isSearching, notes.length, visibleCount]);
+  }, [focusedNoteIndex, isCollapsible, isPinned, isSearching, notes.length, visibleCount, batchSize]);
 
   // Count-aware masonry: when a chapter holds fewer cards than the viewport's
   // column count, cap the columns to the card count and centre the group so a
   // lone card isn't stranded at column 1 of a wide, empty band. At 3+ cards the
   // full-width 3/2/1 grid is preserved. Widths track the app-true card width
   // (~440px) plus the 20px masonry gutter.
+  // Pinned notes are ordinary cards in the same grid as every other chapter.
   const cardCount = displayNotes.length;
-  // Item 111: one or two pinned notes sit as a left-aligned row of compact cards
-  // sized to content (`.pinned-row` in index.css). Search keeps the grid. The row
-  // is the same Masonry tree with a class, so a third pin does not remount it.
-  const isPinnedRow = isPinned && !isSearching && cardCount < 3;
-  const lowCountMaxWidth = isPinnedRow
-    ? undefined
-    : cardCount === 1 ? '480px' : cardCount === 2 ? '960px' : undefined;
+  const lowCountMaxWidth = cardCount === 1 ? '480px' : cardCount === 2 ? '960px' : undefined;
   const masonryBreakpoints = {
     default: Math.min(3, cardCount) || 1,
     1100: Math.min(2, cardCount) || 1,
@@ -161,7 +175,7 @@ export const ChapterSection = memo(function ChapterSection({
       const inViewport = rect.top < window.innerHeight + 200;
       if (inViewport) {
         setVisibleCount(prev => {
-          const next = Math.min(prev + BATCH_SIZE, totalNotes);
+          const next = Math.min(prev + batchSize, totalNotes);
           if (next > prev) {
             rafId = requestAnimationFrame(drainCheck);
           }
@@ -175,7 +189,7 @@ export const ChapterSection = memo(function ChapterSection({
         if (!readyRef.current) return;
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
-            setVisibleCount(prev => Math.min(prev + BATCH_SIZE, totalNotes));
+            setVisibleCount(prev => Math.min(prev + batchSize, totalNotes));
             rafId = requestAnimationFrame(drainCheck);
           }
         });
@@ -195,16 +209,23 @@ export const ChapterSection = memo(function ChapterSection({
       clearTimeout(timer);
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [isSearching, notes.length, fingerprint, effectiveExpanded]);
+  }, [isSearching, notes.length, fingerprint, effectiveExpanded, batchSize]);
 
   const opacity = CHAPTER_OPACITY[chapterKey];
   const shouldAnimateEntrance = animateEntrance && !isSearching;
 
-  // Get first 3 note titles for collapsed preview
-  const previewTitles = notes
-    .slice(0, 3)
-    .map((n) => n.title || 'Untitled')
-    .join(' · ');
+  // First 3 note titles for the collapsed preview. An untitled note shows its
+  // first line, as its card does.
+  const showsCollapsedPreview = isCollapsible && !effectiveExpanded;
+  const previewTitles = useMemo(
+    () => showsCollapsedPreview
+      ? notes
+        .slice(0, 3)
+        .map((n) => n.title || noteFirstLine(n.content) || 'Untitled')
+        .join(' · ')
+      : '',
+    [notes, showsCollapsedPreview]
+  );
 
   const isHeaderInteractive = isCollapsible && !isSearching;
   const toggleExpanded = () => setIsExpanded((expanded) => !expanded);
@@ -306,7 +327,7 @@ export const ChapterSection = memo(function ChapterSection({
       )}
 
       {/* Collapsed Preview (only for collapsible sections when not searching) */}
-      {isCollapsible && !effectiveExpanded && previewTitles && (
+      {showsCollapsedPreview && previewTitles && (
         <div
           className="px-6 md:px-12 pb-2"
           style={{
@@ -327,71 +348,107 @@ export const ChapterSection = memo(function ChapterSection({
           id={`chapter-content-${chapterKey}`}
           style={{ opacity }}
         >
-          <div className="px-6 md:px-12">
-            <div
-              style={
-                lowCountMaxWidth
-                  ? { maxWidth: lowCountMaxWidth, marginInline: 'auto' }
-                  : undefined
-              }
-            >
-              <Masonry
-                breakpointCols={masonryBreakpoints}
-                className={isPinnedRow ? 'masonry-grid pinned-row' : 'masonry-grid'}
-                columnClassName="masonry-grid-column"
+          {isList ? (
+            <div className="px-6 md:px-12 pt-1" data-testid="note-list">
+              {displayNotes.map((note, index) => (
+                <div
+                  key={note.id}
+                  className={shouldAnimateEntrance ? 'note-card-entrance' : undefined}
+                  style={
+                    shouldAnimateEntrance
+                      ? {
+                          animationDelay: `${Math.min(index * CARD_STAGGER_STEP_SECONDS, CARD_STAGGER_CAP_SECONDS)}s`,
+                        }
+                      : undefined
+                  }
+                >
+                  {note.decryptionFailed ? (
+                    // Locked: nothing to open, as in the card view.
+                    <LockedNoteCard note={note} onRetry={onRetryLockedNote} isRow />
+                  ) : (
+                    // No swipe on a row: on touch its pin button is always shown.
+                    <NoteRow
+                      note={note}
+                      onClick={onNoteClick}
+                      onDelete={onNoteDelete}
+                      onTogglePin={onTogglePin}
+                      searchQuery={isSearching ? searchQuery : undefined}
+                      searchMatchTerms={searchMatchTerms?.get(note.id)}
+                      isFocused={note.id === focusedNoteId}
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="px-6 md:px-12">
+              <div
+                style={
+                  lowCountMaxWidth
+                    ? { maxWidth: lowCountMaxWidth, marginInline: 'auto' }
+                    : undefined
+                }
               >
-                {displayNotes.map((note, index) => (
-                  <div
-                    key={note.id}
-                    className={shouldAnimateEntrance ? 'note-card-entrance' : undefined}
-                    style={
-                      shouldAnimateEntrance
-                        ? {
-                            animationDelay: `${Math.min(index * CARD_STAGGER_STEP_SECONDS, CARD_STAGGER_CAP_SECONDS)}s`,
-                          }
-                        : undefined
-                    }
-                  >
-                    {note.decryptionFailed ? (
-                      // A note whose ciphertext would not open. It has no title, no
-                      // preview and nothing to open, so it does not get a note card —
-                      // opening it would show a blank editor over an empty draft.
-                      <LockedNoteCard
-                        note={note}
-                        onRetry={onRetryLockedNote}
-                        isCompact={isCompact || isPinnedRow}
-                      />
-                    ) : isTouchDevice ? (
-                      <SwipeableNoteCard
-                        note={note}
-                        onClick={onNoteClick}
-                        onDelete={onNoteDelete}
-                        onTogglePin={onTogglePin}
-                        isCompact={isCompact || isPinnedRow}
-                        keepPin={isPinnedRow}
-                        searchQuery={isSearching ? searchQuery : undefined}
-                        searchMatchTerms={searchMatchTerms?.get(note.id)}
-                        isFocused={note.id === focusedNoteId}
-                      />
-                    ) : (
-                      <NoteCard
-                        note={note}
-                        onClick={onNoteClick}
-                        onDelete={onNoteDelete}
-                        onTogglePin={onTogglePin}
-                        isCompact={isCompact || isPinnedRow}
-                        keepPin={isPinnedRow}
-                        searchQuery={isSearching ? searchQuery : undefined}
-                        searchMatchTerms={searchMatchTerms?.get(note.id)}
-                        isFocused={note.id === focusedNoteId}
-                      />
-                    )}
+                <Masonry
+                  breakpointCols={masonryBreakpoints}
+                  className="masonry-grid"
+                  columnClassName="masonry-grid-column"
+                >
+                  {displayNotes.map((note, index) => (
+                    <div
+                      key={note.id}
+                      className={shouldAnimateEntrance ? 'note-card-entrance' : undefined}
+                      style={
+                        shouldAnimateEntrance
+                          ? {
+                              animationDelay: `${Math.min(index * CARD_STAGGER_STEP_SECONDS, CARD_STAGGER_CAP_SECONDS)}s`,
+                            }
+                          : undefined
+                      }
+                    >
+                      {note.decryptionFailed ? (
+                        // A note whose ciphertext would not open. It has no title, no
+                        // preview and nothing to open, so it does not get a note card —
+                        // opening it would show a blank editor over an empty draft.
+                        <LockedNoteCard
+                          note={note}
+                          onRetry={onRetryLockedNote}
+                          isCompact={isCompact}
+                        />
+                      ) : isTouchDevice ? (
+                        <SwipeableNoteCard
+                          note={note}
+                          onClick={onNoteClick}
+                          onDelete={onNoteDelete}
+                          onTogglePin={onTogglePin}
+                          isCompact={isCompact}
+                          // Phone cards drop the pin button; the Pinned chapter keeps it to unpin.
+                          keepPin={isPinned}
+                          searchQuery={isSearching ? searchQuery : undefined}
+                          searchMatchTerms={searchMatchTerms?.get(note.id)}
+                          isFocused={note.id === focusedNoteId}
+                        />
+                      ) : (
+                        <NoteCard
+                          note={note}
+                          onClick={onNoteClick}
+                          onDelete={onNoteDelete}
+                          onTogglePin={onTogglePin}
+                          isCompact={isCompact}
+                          // Phone cards drop the pin button; the Pinned chapter keeps it to unpin.
+                          keepPin={isPinned}
+                          searchQuery={isSearching ? searchQuery : undefined}
+                          searchMatchTerms={searchMatchTerms?.get(note.id)}
+                          isFocused={note.id === focusedNoteId}
+                        />
+          )}
                     {showGestureHint && index === 0 && <GestureHint />}
                   </div>
                 ))}
               </Masonry>
             </div>
           </div>
+          )}
 
           {/* Sentinel for IntersectionObserver */}
           {hasMore && <div ref={sentinelRef} style={{ height: 1 }} />}
@@ -425,6 +482,7 @@ export const ChapterSection = memo(function ChapterSection({
   prev.isSearching === next.isSearching &&
   prev.animateEntrance === next.animateEntrance &&
   prev.showGestureHint === next.showGestureHint &&
+  prev.view === next.view &&
   prev.onNoteClick === next.onNoteClick &&
   prev.onRetryLockedNote === next.onRetryLockedNote &&
   prev.onNoteDelete === next.onNoteDelete &&

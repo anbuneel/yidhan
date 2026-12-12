@@ -201,7 +201,7 @@ describe('lazy loading, lock lifecycle, and chunk failure recovery (A4)', () => 
     ];
 
     // First query is a typo while MiniSearch is still loading: must not return []
-    // (which would show "No thoughts found" before MiniSearch can answer).
+    // (which would show "No matching notes" before MiniSearch can answer).
     const { result, rerender } = renderHook(
       ({ query }) => useNoteSearchResults(notes, query, { preloadOnIdle: false }),
       { initialProps: { query: 'harvst' } }

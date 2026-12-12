@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { LandingPage } from './LandingPage';
 import { SecurityPage } from './SecurityPage';
+import { HERO_STARTER_NOTE_ID, STARTER_NOTES } from '../services/demoStarters';
 
 // No AuthContext mock: the public shell renders this page with no AuthProvider.
 
@@ -136,6 +137,9 @@ describe('LandingPage', () => {
     expect(within(section).getByText('Phone and offline')).toBeInTheDocument();
     expect(section).toHaveTextContent(/expires within 30 days/i);
     expect(section).toHaveTextContent(/link fragment/i);
+    // The share dialog says "Stop sharing"; the landing copy uses the same words.
+    expect(section).toHaveTextContent(/you can stop sharing at any time/i);
+    expect(section).not.toHaveTextContent(/revoke/i);
   });
 
   it('answers the four FAQ questions: browsers/installing, free/funding, importing, and recovery', () => {
@@ -222,13 +226,42 @@ describe('LandingPage', () => {
     const props = renderLanding();
 
     const buttons = screen.getAllByRole('button', { name: /try writing/i });
-    // The two labelled buttons plus the preview overlay.
-    expect(buttons).toHaveLength(3);
+    // The two labelled buttons. The sample sheet opens its own note instead.
+    expect(buttons).toHaveLength(2);
     buttons.forEach((button) => fireEvent.click(button));
 
-    expect(props.onDemoDraftClick).toHaveBeenCalledTimes(3);
+    expect(props.onDemoDraftClick).toHaveBeenCalledTimes(2);
+    expect(props.onDemoNoteClick).not.toHaveBeenCalled();
     expect(props.onStartWriting).not.toHaveBeenCalled();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('the sample sheet opens the note it shows, not a blank draft, on plain click only', () => {
+    const props = renderLanding();
+
+    const sheet = screen.getByRole('link', { name: 'Edit this note in the practice space' });
+    expect(sheet).toHaveAttribute('href', `/demo/n/${HERO_STARTER_NOTE_ID}`);
+
+    fireEvent.click(sheet, { metaKey: true });
+    expect(props.onDemoNoteClick).not.toHaveBeenCalled();
+
+    fireEvent.click(sheet);
+    expect(props.onDemoNoteClick).toHaveBeenCalledTimes(1);
+    expect(props.onDemoNoteClick).toHaveBeenCalledWith(HERO_STARTER_NOTE_ID);
+    expect(props.onDemoDraftClick).not.toHaveBeenCalled();
+    expect(props.onStartWriting).not.toHaveBeenCalled();
+  });
+
+  it('the sample sheet shows exactly the title and text of the note it opens', () => {
+    const { container } = renderLanding();
+    const starter = STARTER_NOTES.find((note) => note.localId === HERO_STARTER_NOTE_ID)!;
+    const paragraphs = new DOMParser()
+      .parseFromString(starter.content, 'text/html')
+      .querySelectorAll('p');
+
+    expect(container.querySelector('.landing-manuscript-title')).toHaveTextContent(starter.title);
+    const shown = [...container.querySelectorAll('.landing-manuscript-text p')].map((p) => p.textContent?.trim());
+    expect(shown).toEqual([...paragraphs].map((p) => p.textContent?.trim()));
   });
 
   it('the keep-and-sync link opens sign-up without also opening the draft', () => {

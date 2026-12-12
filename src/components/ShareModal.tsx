@@ -66,7 +66,7 @@ function ShareActionBar({ revokeLabel, isRevoking, onRevoke, onClose }: ShareAct
             style={{ borderColor: 'var(--color-destructive)', borderTopColor: 'transparent' }}
           />
         )}
-        {isRevoking ? 'Revoking...' : revokeLabel}
+        {isRevoking ? 'Stopping...' : revokeLabel}
       </button>
       <button type="button"
         onClick={onClose}
@@ -227,11 +227,11 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
       await revokeNoteShare(note.id);
       setShare(null);
       setShareUrl(null);
-      toast.success('Share link revoked');
+      toast.success('Sharing stopped. The link no longer works.');
       onClose();
     } catch (error) {
       console.error('Failed to revoke share:', error);
-      toast.error('Failed to revoke share link');
+      toast.error('Could not stop sharing. Try again.');
     } finally {
       setIsRevoking(false);
     }
@@ -245,7 +245,7 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
       await revokeNoteShare(note.id);
     } catch (error) {
       console.error('Failed to revoke share:', error);
-      toast.error('Failed to revoke share link');
+      toast.error('Could not stop sharing. Try again.');
       setIsRevoking(false);
       return;
     }
@@ -262,11 +262,11 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
       );
       setShare(newShare);
       setShareUrl(buildShareUrl(newShare.shareToken, shareKey));
-      toast.success('Old link revoked. Here is the new one.');
+      toast.success('The old link no longer works. Here is the new one.');
     } catch (error) {
       // The old link is revoked either way. The create view is now showing.
       console.error('Failed to create share:', error);
-      toast.error('Old link revoked, but a new one could not be made');
+      toast.error('The old link no longer works, but a new one could not be made.');
     } finally {
       setIsCreating(false);
       setIsRevoking(false);
@@ -355,7 +355,7 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
             lineHeight: 1.6,
           }}
         >
-          Create an end-to-end encrypted, read-only view. The decryption key is embedded in the link; only someone with the full link can read it.
+          Anyone with the full link can read this copy. They cannot edit it. The link holds the key, so Yidhan cannot read it. The link stops working when it expires or when you stop sharing.
         </p>
 
         {/* Loading state */}
@@ -437,7 +437,7 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
                 lineHeight: 1.6,
               }}
             >
-              Copy the full link somewhere safe after creation. If the `#k=` part is lost, this shared note cannot be reopened.
+              Copy the whole link after you create it. The part after #k= is the key, and Yidhan does not keep it. Without that part, no one can open the shared note, and Yidhan cannot show the link again.
             </p>
 
             {/* Create button */}
@@ -473,7 +473,7 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
                   style={{ borderColor: 'var(--color-cta-text)', borderTopColor: 'transparent' }}
                 />
               )}
-              {isCreating ? 'Encrypting...' : 'Create share link'}
+              {isCreating ? 'Creating link...' : 'Create share link'}
             </button>
           </div>
         )}
@@ -492,7 +492,7 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
                     color: 'var(--color-text-secondary)',
                   }}
                 >
-                  Encrypted share link
+                  Share link
                 </label>
                 {/* Privacy info icon */}
                 <div className="relative" ref={privacyTipRef}>
@@ -532,7 +532,7 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
                         fontFamily: 'var(--font-body)',
                       }}
                     >
-                      This note is encrypted end-to-end. The decryption key is in the link itself; our server never sees your content. Anyone with the complete link can read it.
+                      The link shows the note as it was when you made it. Later edits do not appear. The key is the part after #k=. It never reaches Yidhan's server.
                     </div>
                   )}
                 </div>
@@ -617,7 +617,7 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
             </div>
 
             <ShareActionBar
-              revokeLabel="Revoke link"
+              revokeLabel="Stop sharing"
               isRevoking={isRevoking}
               onRevoke={handleRevoke}
               onClose={onClose}
@@ -638,9 +638,9 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
                 lineHeight: 1.6,
               }}
             >
-              A share link was created previously. The complete link was shown when created; it cannot be recovered because the decryption key is never stored on the server.
+              This note is already shared. The full link was shown once, when you made it. Yidhan does not keep the key, so it cannot show the link again.
               <br /><br />
-              To create a new link, revoke the existing one first.
+              To get a link you can copy, stop sharing and make a new one. The old link will stop working.
             </div>
 
             {/* Expiration info */}
@@ -657,7 +657,7 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
             )}
 
             <ShareActionBar
-              revokeLabel="Revoke & Re-create"
+              revokeLabel="Stop sharing and make a new link"
               isRevoking={isRevoking}
               onRevoke={handleRevokeAndRecreate}
               onClose={onClose}

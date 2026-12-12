@@ -228,8 +228,10 @@ export function noteCard(page: Page, title: string): Locator {
  * Navigate back to library from editor
  */
 export async function goToLibrary(page: Page): Promise<void> {
-  // Logo is a button, not a link
-  await press(page, page.getByRole('button', { name: /yidhan/i }));
+  // In the editor, the header's Notes action shows at every width; below 640px it
+  // replaces the logo. Elsewhere the logo is the way back (a button, not a link).
+  const back = page.getByTestId('editor-header-back');
+  await press(page, (await back.isVisible()) ? back : page.getByRole('button', { name: /yidhan/i }));
   await expect(page.getByTestId('library-view')).toBeVisible();
 }
 
@@ -275,11 +277,9 @@ export async function pinNoteFromLibrary(page: Page, title: string): Promise<voi
 /**
  * Unpin a note from the library view.
  *
- * A pinned card shows an Unpin button unless it is a compact card outside the
- * pinned row. One or two pins sit in a row of compact cards that keep the button;
- * from three pins on, the chapter is a grid and compact (phone) cards drop it
- * (`ChapterSection`'s `isPinnedRow`, `NoteCard`'s `keepPin`). With no button, a
- * phone user swipes the card right, which unpins it.
+ * Every card in the Pinned chapter shows an Unpin button, phone cards included
+ * (`ChapterSection` passes `keepPin`). A pinned card found in search results is
+ * outside that chapter; on a phone it has no button, so the swipe unpins it.
  */
 export async function unpinNoteFromLibrary(page: Page, title: string): Promise<void> {
   const card = noteCard(page, title);

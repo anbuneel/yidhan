@@ -41,8 +41,12 @@ vi.mock('../contexts/AuthContext', () => ({
   useAuth: vi.fn(),
 }));
 
+// The last props the body received, for focus-on-open checks.
+const richTextProps = vi.hoisted(() => ({ current: null as null | { autoFocus?: boolean; onArrowUpAtTop?: () => boolean } }));
 vi.mock('./RichTextEditor', () => ({
-  RichTextEditor: ({ content, onChange, onBlur, onEditorReady }: { content: string; onChange: (c: string) => void; onBlur: () => void; onEditorReady: (editor: unknown) => void }) => (
+  RichTextEditor: ({ content, onChange, onBlur, onEditorReady, autoFocus, onArrowUpAtTop }: { content: string; onChange: (c: string) => void; onBlur: () => void; onEditorReady: (editor: unknown) => void; autoFocus?: boolean; onArrowUpAtTop?: () => boolean }) => {
+    richTextProps.current = { autoFocus, onArrowUpAtTop };
+    return (
     <div data-testid="rich-text-editor" onBlur={onBlur} ref={() => {
       if (editorReadyControl.current) onEditorReady(keyboardEditor);
     }}>
@@ -52,7 +56,8 @@ vi.mock('./RichTextEditor', () => ({
         onChange={(e) => onChange(e.target.value)}
       />
     </div>
-  ),
+    );
+  },
 }));
 
 vi.mock('./EditorSidebar', () => ({ EditorSidebar: () => null }));
@@ -126,6 +131,12 @@ vi.mock('../utils/noteClipboard', () => ({
 // As NoteEditorView renders it: one Editor per note (issue #288), so a switch remounts.
 function KeyedEditor(props: React.ComponentProps<typeof Editor>) {
   return <Editor key={props.note.id} {...props} />;
+}
+
+// Delete lives in the Note actions menu, as its last item.
+async function chooseDelete(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Note actions' }));
+  await user.click(screen.getByRole('menuitem', { name: 'Delete note' }));
 }
 
 describe('Editor', () => {
@@ -428,6 +439,60 @@ describe('Editor', () => {
       fireEvent.change(title, { target: { value: 'Short' } });
       expect(title).not.toHaveAttribute('data-long');
     });
+    it('opens a blank note with the caret in the body, not the title', async () => {
+      const blank = createMockNote({ id: 'note-blank', title: '', content: '' });
+      render(<Editor {...defaultProps} note={blank} />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+      expect(richTextProps.current?.autoFocus).toBe(true);
+      expect(screen.getByLabelText('Note title')).not.toHaveFocus();
+      expect(screen.getByLabelText('Note title')).toHaveAttribute('placeholder', 'Untitled');
+      expect(screen.getByLabelText('Note title')).toHaveValue('');
+    });
+    it('opens a titled note with an empty body in the body too', async () => {
+      render(<Editor {...defaultProps} note={createMockNote({ id: 'note-titled', title: 'Plan', content: '' })} />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+      expect(richTextProps.current?.autoFocus).toBe(true);
+      expect(screen.getByLabelText('Note title')).not.toHaveFocus();
+    });
+    it('opens a note with words in the body, as before', () => {
+      render(<Editor {...defaultProps} />);
+      expect(richTextProps.current?.autoFocus).toBe(true);
+    });
+    it('queues no save for a blank note that only took focus', async () => {
+      const onUpdate = vi.fn().mockResolvedValue(undefined);
+      render(<Editor {...defaultProps} onUpdate={onUpdate} note={createMockNote({ id: 'note-idle', title: '', content: '' })} />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(onUpdate).not.toHaveBeenCalled();
+    });
+    it('does not focus the body of a note released elsewhere', () => {
+      render(<Editor {...defaultProps} releasedElsewhere note={createMockNote({ id: 'note-released', title: '', content: '' })} />);
+      expect(richTextProps.current?.autoFocus).toBe(false);
+    });
+    it('keeps the open-time focus decision when the note is released later', () => {
+      const note = createMockNote({ id: 'note-later', title: '', content: '' });
+      const view = render(<Editor {...defaultProps} note={note} />);
+      view.rerender(<Editor {...defaultProps} note={note} releasedElsewhere />);
+      expect(richTextProps.current?.autoFocus).toBe(true);
+    });
+    it('does not move focus to the title when the body is emptied', async () => {
+      render(<Editor {...defaultProps} />);
+      const body = screen.getByTestId('editor-content');
+      body.focus();
+      fireEvent.change(body, { target: { value: '' } });
+      await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+      expect(screen.getByLabelText('Note title')).not.toHaveFocus();
+      expect(body).toHaveFocus();
+    });
+    it('moves ArrowUp from the top of the body to the end of the title', () => {
+      render(<Editor {...defaultProps} />);
+      const title = screen.getByLabelText<HTMLTextAreaElement>('Note title');
+      let handled = false;
+      act(() => { handled = richTextProps.current?.onArrowUpAtTop?.() ?? false; });
+      expect(handled).toBe(true);
+      expect(title).toHaveFocus();
+      expect(title.selectionStart).toBe('Test Note'.length);
+      expect(title.selectionEnd).toBe('Test Note'.length);
+    });
     it('moves title Enter to the start of the body, except during composition', () => {
       render(<Editor {...defaultProps} />);
       const title = screen.getByLabelText('Note title');
@@ -459,13 +524,14 @@ describe('Editor', () => {
       expect(defaultProps.onUpdate).toHaveBeenCalledWith(expect.objectContaining({ title: 'Draft 19' }));
     });
 
-    it.each(['Escape', 'logo', 'footer'])('keeps failed drafts open on %s and exposes Retry and Copy in focus mode', async (exit) => {
+    it.each(['Escape', 'logo', 'footer', 'header Notes'])('keeps failed drafts open on %s and exposes Retry and Copy in focus mode', async (exit) => {
       const update = vi.fn().mockRejectedValue(new VaultLockedSaveError());
       render(<Editor {...defaultProps} onUpdate={update} />);
       fireEvent.change(screen.getByDisplayValue('Test Note'), { target: { value: 'Keep these words' } });
       if (exit === 'Escape') fireEvent.keyDown(window, { key: 'Escape' });
       if (exit === 'logo') fireEvent.click(screen.getByRole('button', { name: 'Yidhan' }));
       if (exit === 'footer') fireEvent.click(screen.getByText('Return to notes'));
+      if (exit === 'header Notes') fireEvent.click(screen.getByRole('button', { name: 'Notes' }));
       await act(async () => { await Promise.resolve(); });
       expect(defaultProps.onBack).not.toHaveBeenCalled();
       fireEvent.keyDown(window, { key: 'F', ctrlKey: true, shiftKey: true });
@@ -560,22 +626,66 @@ describe('Editor', () => {
   });
 
   describe('delete confirmation', () => {
-    it('shows delete confirmation when delete button clicked', async () => {
+    it('shows delete confirmation when Delete is chosen from the menu', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<Editor {...defaultProps} />);
 
-      await user.click(screen.getByLabelText('Delete note'));
+      await chooseDelete(user);
 
       expect(screen.getByText('Let this note fade?')).toBeInTheDocument();
       expect(screen.getByText('Keep writing')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Let it fade' })).toBeInTheDocument();
     });
 
+    it('has no standalone Delete button in the header', () => {
+      render(<Editor {...defaultProps} />);
+      expect(screen.queryByRole('button', { name: 'Delete note' })).not.toBeInTheDocument();
+      expect(within(screen.getByTestId('editor-header-actions')).queryByLabelText('Delete note')).not.toBeInTheDocument();
+    });
+
+    it('opens from the keyboard: ArrowUp on the trigger, Enter, then Escape returns focus to the trigger', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const onBack = vi.fn();
+      const onDelete = vi.fn();
+      render(<Editor {...defaultProps} onBack={onBack} onDelete={onDelete} />);
+      const trigger = screen.getByRole('button', { name: 'Note actions' });
+      trigger.focus();
+      await user.keyboard('{ArrowUp}');
+      expect(screen.getByRole('menuitem', { name: 'Delete note' })).toHaveFocus();
+      await user.keyboard('{Enter}');
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Keep writing' })).toHaveFocus();
+
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByText('Let this note fade?')).not.toBeInTheDocument();
+      expect(trigger).toHaveFocus();
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+      expect(onBack).not.toHaveBeenCalled();
+      expect(onDelete).not.toHaveBeenCalled();
+    });
+
+    it('in the practice space, says the note is removed and still deletes it', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const onDelete = vi.fn();
+      render(<Editor {...defaultProps} isDemo onDelete={onDelete} />);
+      await chooseDelete(user);
+      expect(screen.getByText('This note will be permanently removed from your practice space.')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Let it fade' }));
+      expect(onDelete).toHaveBeenCalledWith('note-123');
+    });
+
+    it('outside the practice space, says the note goes to Faded notes', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(<Editor {...defaultProps} />);
+      await chooseDelete(user);
+      expect(screen.getByText('It stays in Faded notes for 30 days, then is deleted permanently.')).toBeInTheDocument();
+    });
+
     it('hides confirmation when Keep writing clicked', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<Editor {...defaultProps} />);
 
-      await user.click(screen.getByLabelText('Delete note'));
+      await chooseDelete(user);
       await user.click(screen.getByText('Keep writing'));
 
       expect(screen.queryByText('Let this note fade?')).not.toBeInTheDocument();
@@ -586,7 +696,7 @@ describe('Editor', () => {
       const onDelete = vi.fn();
       render(<Editor {...defaultProps} onDelete={onDelete} />);
 
-      await user.click(screen.getByLabelText('Delete note'));
+      await chooseDelete(user);
       await user.click(screen.getByRole('button', { name: 'Let it fade' }));
 
       expect(onDelete).toHaveBeenCalledWith('note-123');
@@ -599,7 +709,7 @@ describe('Editor', () => {
         onUpdate={vi.fn().mockRejectedValue(new Error('Disk unavailable'))} />);
 
       fireEvent.change(screen.getByDisplayValue('Test Note'), { target: { value: 'Doomed' } });
-      await user.click(screen.getByLabelText('Delete note'));
+      await chooseDelete(user);
       await user.click(screen.getByRole('button', { name: 'Let it fade' }));
 
       expect(onDelete).toHaveBeenCalledWith('note-123');
@@ -609,7 +719,7 @@ describe('Editor', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<Editor {...defaultProps} />);
 
-      await user.click(screen.getByLabelText('Delete note'));
+      await chooseDelete(user);
 
       fireEvent.click(screen.getByLabelText('Cancel deleting note'));
 
@@ -622,9 +732,8 @@ describe('Editor', () => {
       const onDelete = vi.fn();
       render(<Editor {...defaultProps} onBack={onBack} onDelete={onDelete} />);
 
-      const deleteButton = screen.getByLabelText('Delete note');
-      deleteButton.focus();
-      await user.click(deleteButton);
+      const trigger = screen.getByRole('button', { name: 'Note actions' });
+      await chooseDelete(user);
 
       const keepWriting = screen.getByRole('button', { name: 'Keep writing' });
       const letItFade = screen.getByRole('button', { name: 'Let it fade' });
@@ -632,7 +741,7 @@ describe('Editor', () => {
       // Safe non-destructive control receives initial focus, never the destructive button.
       expect(keepWriting).toHaveFocus();
       expect(letItFade).not.toHaveFocus();
-      expect(deleteButton.closest('[inert]')).not.toBeNull();
+      expect(trigger.closest('[inert]')).not.toBeNull();
 
       // Tab wraps between Keep writing and Let it fade without escaping to the editor behind.
       await user.tab();
@@ -642,13 +751,13 @@ describe('Editor', () => {
       await user.tab({ shift: true });
       expect(letItFade).toHaveFocus();
 
-      // Escape closes the confirmation without exiting the editor and returns focus to the trigger.
+      // Escape closes the confirmation without exiting the editor and returns focus to the menu trigger.
       fireEvent.keyDown(document, { key: 'Escape' });
       expect(screen.queryByText('Let this note fade?')).not.toBeInTheDocument();
       expect(onBack).not.toHaveBeenCalled();
       expect(onDelete).not.toHaveBeenCalled();
-      expect(deleteButton.closest('[inert]')).toBeNull();
-      expect(deleteButton).toHaveFocus();
+      expect(trigger.closest('[inert]')).toBeNull();
+      expect(trigger).toHaveFocus();
     });
   });
 
@@ -657,7 +766,7 @@ describe('Editor', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<Editor {...defaultProps} />);
 
-      await user.click(screen.getByLabelText('Share and export'));
+      await user.click(screen.getByLabelText('Note actions'));
 
       expect(screen.getByText('Copy as text')).toBeInTheDocument();
       expect(screen.getByText('Copy with formatting')).toBeInTheDocument();
@@ -675,7 +784,7 @@ describe('Editor', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<Editor {...defaultProps} />);
 
-      await user.click(screen.getByLabelText('Share and export'));
+      await user.click(screen.getByLabelText('Note actions'));
       await user.click(screen.getByText('Copy as text'));
 
       expect(noteClipboard.copyNoteToClipboard).toHaveBeenCalled();
@@ -685,7 +794,7 @@ describe('Editor', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<Editor {...defaultProps} />);
 
-      await user.click(screen.getByLabelText('Share and export'));
+      await user.click(screen.getByLabelText('Note actions'));
       await user.click(screen.getByText('Copy with formatting'));
 
       expect(noteClipboard.copyNoteWithFormatting).toHaveBeenCalled();
@@ -695,7 +804,7 @@ describe('Editor', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<Editor {...defaultProps} />);
 
-      await user.click(screen.getByLabelText('Share and export'));
+      await user.click(screen.getByLabelText('Note actions'));
       await user.click(screen.getByText('Download (.md)'));
 
       // The export code is a lazy chunk (shell-size plan A5), so the download follows
@@ -708,7 +817,7 @@ describe('Editor', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<Editor {...defaultProps} />);
 
-      await user.click(screen.getByLabelText('Share and export'));
+      await user.click(screen.getByLabelText('Note actions'));
 
       // E2EE sharing re-enabled — share option should be visible
       expect(screen.getByText('Share as letter')).toBeInTheDocument();
@@ -719,7 +828,7 @@ describe('Editor', () => {
     it('opens the lazy share modal, again after closing, and after a remount', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       const openShare = async () => {
-        await user.click(screen.getByLabelText('Share and export'));
+        await user.click(screen.getByLabelText('Note actions'));
         await user.click(screen.getByText('Share as letter'));
         expect(await screen.findByTestId('share-modal')).toBeInTheDocument();
       };
@@ -741,7 +850,7 @@ describe('Editor', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<Editor {...defaultProps} isDemo />);
 
-      await user.click(screen.getByLabelText('Share and export'));
+      await user.click(screen.getByLabelText('Note actions'));
       expect(screen.queryByText('Share as letter')).not.toBeInTheDocument();
       expect(screen.queryByTestId('share-modal')).not.toBeInTheDocument();
     });
@@ -750,7 +859,7 @@ describe('Editor', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<Editor {...defaultProps} />);
 
-      await user.click(screen.getByLabelText('Share and export'));
+      await user.click(screen.getByLabelText('Note actions'));
       expect(screen.getByText('Copy as text')).toBeInTheDocument();
 
       // Click outside
@@ -764,37 +873,56 @@ describe('Editor', () => {
     it('is a menu button: haspopup, expanded state and menuitems, first item focused on open', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<Editor {...defaultProps} />);
-      const trigger = screen.getByRole('button', { name: 'Share and export' });
+      const trigger = screen.getByRole('button', { name: 'Note actions' });
       expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
       expect(trigger).not.toHaveAttribute('aria-controls');
 
       await user.click(trigger);
-      const menu = screen.getByRole('menu', { name: 'Share and export' });
+      const menu = screen.getByRole('menu', { name: 'Note actions' });
       expect(trigger).toHaveAttribute('aria-expanded', 'true');
       expect(trigger).toHaveAttribute('aria-controls', menu.id);
       const items = within(menu).getAllByRole('menuitem');
       expect(items.map((item) => item.textContent?.trim())).toEqual([
-        'Share as letter', 'Copy as text', 'Copy with formatting', 'Download (.md)',
+        'Share as letter', 'Copy as text', 'Copy with formatting', 'Download (.md)', 'Delete note',
       ]);
       for (const item of items) expect(item).toHaveAttribute('tabindex', '-1');
       expect(items[0]).toHaveFocus();
     });
 
+    it('says under Download (.md) that exported files are not encrypted, as text, not an item', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(<Editor {...defaultProps} />);
+      await user.click(screen.getByRole('button', { name: 'Note actions' }));
+      const hint = screen.getByText('Exported files are not encrypted.');
+      expect(screen.getByRole('menuitem', { name: 'Download (.md)' })).toHaveAccessibleDescription('Exported files are not encrypted.');
+      expect(screen.getByRole('menuitem', { name: 'Copy as text' })).not.toHaveAttribute('aria-describedby');
+      expect(hint).not.toHaveAttribute('role');
+      expect(hint).not.toHaveAttribute('tabindex');
+      expect(hint.getAttribute('style')).not.toMatch(/opacity/);
+
+      // Roving focus steps from Download straight to Delete.
+      screen.getByRole('menuitem', { name: 'Download (.md)' }).focus();
+      await user.keyboard('{ArrowDown}');
+      expect(screen.getByRole('menuitem', { name: 'Delete note' })).toHaveFocus();
+    });
+
     it('moves through items with the arrow keys, wrapping, and with Home and End', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<Editor {...defaultProps} />);
-      await user.click(screen.getByRole('button', { name: 'Share and export' }));
+      await user.click(screen.getByRole('button', { name: 'Note actions' }));
       const item = (name: string) => screen.getByRole('menuitem', { name });
 
       await user.keyboard('{ArrowDown}');
       expect(item('Copy as text')).toHaveFocus();
       await user.keyboard('{End}');
-      expect(item('Download (.md)')).toHaveFocus();
-      await user.keyboard('{ArrowDown}');
-      expect(item('Share as letter')).toHaveFocus();
+      expect(item('Delete note')).toHaveFocus();
       await user.keyboard('{ArrowUp}');
       expect(item('Download (.md)')).toHaveFocus();
+      await user.keyboard('{ArrowDown}{ArrowDown}');
+      expect(item('Share as letter')).toHaveFocus();
+      await user.keyboard('{ArrowUp}');
+      expect(item('Delete note')).toHaveFocus();
       await user.keyboard('{Home}');
       expect(item('Share as letter')).toHaveFocus();
     });
@@ -802,9 +930,9 @@ describe('Editor', () => {
     it('opens from the trigger with ArrowUp on the last item', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<Editor {...defaultProps} />);
-      screen.getByRole('button', { name: 'Share and export' }).focus();
+      screen.getByRole('button', { name: 'Note actions' }).focus();
       await user.keyboard('{ArrowUp}');
-      expect(screen.getByRole('menuitem', { name: 'Download (.md)' })).toHaveFocus();
+      expect(screen.getByRole('menuitem', { name: 'Delete note' })).toHaveFocus();
     });
 
     it('closes on Escape and returns focus to the trigger without leaving the editor or reaching a handler behind', async () => {
@@ -814,7 +942,7 @@ describe('Editor', () => {
       document.addEventListener('keydown', behind);
       try {
         render(<Editor {...defaultProps} onBack={onBack} />);
-        const trigger = screen.getByRole('button', { name: 'Share and export' });
+        const trigger = screen.getByRole('button', { name: 'Note actions' });
         await user.click(trigger);
         await user.keyboard('{ArrowDown}');
 
@@ -835,9 +963,9 @@ describe('Editor', () => {
     it('returns focus to the trigger after choosing an item', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<Editor {...defaultProps} />);
-      const trigger = screen.getByRole('button', { name: 'Share and export' });
+      const trigger = screen.getByRole('button', { name: 'Note actions' });
       await user.click(trigger);
-      await user.keyboard('{End}{Enter}');
+      await user.keyboard('{End}{ArrowUp}{Enter}');
       expect(exportImport.downloadFile).toHaveBeenCalled();
       expect(screen.queryByRole('menu')).not.toBeInTheDocument();
       expect(trigger).toHaveFocus();
@@ -846,7 +974,7 @@ describe('Editor', () => {
     it('does not take focus back when closed by a click elsewhere', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<Editor {...defaultProps} />);
-      const trigger = screen.getByRole('button', { name: 'Share and export' });
+      const trigger = screen.getByRole('button', { name: 'Note actions' });
       await user.click(trigger);
       const title = screen.getByRole('textbox', { name: 'Note title' });
       await user.click(title);
@@ -864,6 +992,53 @@ describe('Editor', () => {
       await user.click(screen.getByRole('button', { name: 'Yidhan' }));
 
       expect(onBack).toHaveBeenCalled();
+    });
+
+    it('header Notes action saves the draft, then goes back', async () => {
+      const onBack = vi.fn();
+      const onUpdate = vi.fn().mockResolvedValue(undefined);
+      render(<Editor {...defaultProps} onBack={onBack} onUpdate={onUpdate} />);
+      fireEvent.change(screen.getByDisplayValue('Test Note'), { target: { value: 'Last words' } });
+
+      const back = within(screen.getByTestId('header-left')).getByRole('button', { name: 'Notes' });
+      fireEvent.click(back);
+
+      await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
+      expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ title: 'Last words' }));
+      expect(onUpdate.mock.invocationCallOrder[0]).toBeLessThan(onBack.mock.invocationCallOrder[0]);
+    });
+
+    it('header Notes action fades with the rest of the header in focus mode', () => {
+      render(<Editor {...defaultProps} />);
+      const back = screen.getByRole('button', { name: 'Notes' });
+      expect(back.closest('.focus-mode-target')).not.toBeNull();
+      fireEvent.keyDown(window, { key: 'f', ctrlKey: true, shiftKey: true });
+      expect(screen.getByText('Focus mode on')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Notes' })).toBe(back);
+    });
+
+    it('header Notes action is inert behind the delete dialog', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const onBack = vi.fn();
+      render(<Editor {...defaultProps} onBack={onBack} />);
+      await chooseDelete(user);
+      // Inert takes it out of the accessibility tree, so find it by test id.
+      expect(screen.queryByRole('button', { name: 'Notes' })).not.toBeInTheDocument();
+      expect(screen.getByTestId('editor-header-back').closest('[inert]')).not.toBeNull();
+      expect(onBack).not.toHaveBeenCalled();
+    });
+
+    it('Escape closes nothing past an open find bar: it stays in the editor until find is closed', async () => {
+      const onBack = vi.fn();
+      render(<Editor {...defaultProps} onBack={onBack} />);
+      fireEvent.keyDown(window, { key: 'f', ctrlKey: true });
+      expect(screen.getByRole('region', { name: 'Find and replace' })).toBeInTheDocument();
+      fireEvent.keyDown(window, { key: 'Escape' });
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+      expect(onBack).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Close find' }));
+      fireEvent.keyDown(window, { key: 'Escape' });
+      await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
     });
 
     it('calls onBack when Return to notes clicked', async () => {
@@ -2160,16 +2335,24 @@ describe('Editor', () => {
       expect(defaultProps.onBack).not.toHaveBeenCalled();
     });
 
-    it('offers no delete or tagging on a released note', () => {
+    it('offers no delete or tagging on a released note', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<Editor {...defaultProps} releasedElsewhere />);
-      expect(screen.getByLabelText('Delete note')).toBeDisabled();
+      await user.click(screen.getByRole('button', { name: 'Note actions' }));
+      const del = screen.getByRole('menuitem', { name: 'Delete note' });
+      expect(del).toBeDisabled();
       expect(screen.queryByTestId('tag-selector')).not.toBeInTheDocument();
+      // Roving focus skips it: End lands on the last enabled item.
+      await user.keyboard('{End}');
+      expect(screen.getByRole('menuitem', { name: 'Download (.md)' })).toHaveFocus();
+      await user.click(del);
+      expect(screen.queryByText('Let this note fade?')).not.toBeInTheDocument();
     });
 
     it('closes an open delete dialog when the note is released', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       const { rerender } = render(<Editor {...defaultProps} />);
-      await user.click(screen.getByLabelText('Delete note'));
+      await chooseDelete(user);
       expect(screen.getByText('Let this note fade?')).toBeInTheDocument();
       rerender(<Editor {...defaultProps} releasedElsewhere />);
       expect(screen.queryByText('Let this note fade?')).not.toBeInTheDocument();
@@ -2227,7 +2410,7 @@ describe('Editor', () => {
       await act(async () => { vi.advanceTimersByTime(800); });
       expect(report).toHaveBeenLastCalledWith({ noteId: 'note-123', unsaved: true });
 
-      await user.click(screen.getByLabelText('Delete note'));
+      await chooseDelete(user);
       await user.click(screen.getByRole('button', { name: 'Let it fade' }));
       // Reported clean before the delete runs, so App closes the note as asked.
       const cleanCall = report.mock.calls.findIndex(([state]) => state?.unsaved === false);
@@ -2244,7 +2427,7 @@ describe('Editor', () => {
       render(<KeyedEditor {...defaultProps} onUpdate={update} onDelete={onDelete} onDraftStateChange={report} />);
       fireEvent.change(screen.getByDisplayValue('Test Note'), { target: { value: 'Unsaved' } });
       await act(async () => { vi.advanceTimersByTime(800); });
-      await user.click(screen.getByLabelText('Delete note'));
+      await chooseDelete(user);
       await user.click(screen.getByRole('button', { name: 'Let it fade' }));
       await act(async () => { await Promise.resolve(); });
       expect(report).toHaveBeenLastCalledWith({ noteId: 'note-123', unsaved: true });

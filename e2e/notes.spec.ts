@@ -49,8 +49,8 @@ test.describe('Notes', () => {
       await expect(page.getByTestId('demo-editor-notice')).toHaveCount(0);
       await expect(page.getByText(/not encrypted/i)).toHaveCount(0);
 
-      // Title should be focused
-      await expect(page.getByPlaceholder(/untitled/i)).toBeFocused();
+      // The body should be focused; the title is optional
+      await expect(page.getByRole('textbox', { name: 'Note body' })).toBeFocused();
     });
 
     test('auto-saves note content', async ({ authenticatedPage: page }) => {
@@ -199,8 +199,9 @@ test.describe('Notes', () => {
 
       await createNote(page, noteTitle);
 
-      // Click delete button in editor header
-      await page.getByRole('button', { name: 'Delete note', exact: true }).click();
+      // Delete is the last item in the editor's Note actions menu
+      await page.getByRole('button', { name: 'Note actions', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Delete note', exact: true }).click();
 
       // Confirm deletion in dialog
       const dialog = page.getByRole('alertdialog', { name: 'Let this note fade?' });
@@ -244,7 +245,7 @@ test.describe('Notes', () => {
       await searchNotes(page, 'xyznonexistent12345');
 
       // Search-empty copy, distinct from the library-empty state
-      await expect(page.getByText('No thoughts found', { exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'No matching notes', exact: true })).toBeVisible();
     });
 
     test('clears search', async ({ authenticatedPage: page }) => {

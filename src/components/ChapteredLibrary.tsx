@@ -21,6 +21,7 @@ import {
   type NoteSortKey,
 } from '../utils/temporalGrouping';
 import { scrollRegionProps } from '../routing';
+import { DEFAULT_LIBRARY_VIEW, type LibraryView } from '../utils/libraryView';
 
 /** A locked card without a retry wired up simply does nothing on click. */
 const noop = () => undefined;
@@ -40,6 +41,12 @@ interface ChapteredLibraryProps {
   onRefresh?: () => Promise<void>;
   searchQuery?: string;
   isSearching?: boolean;
+  /** Empties the search box and returns focus to it. Offered when a search finds nothing. */
+  onClearSearch?: () => void;
+  /** Names of the tags the library is filtered to, if any. */
+  filterTagNames?: readonly string[];
+  /** Removes the tag filter and keeps the query. Offered when a filtered search finds nothing. */
+  onSearchAllNotes?: () => void;
   isRankedSearch?: boolean;
   searchMatchTerms?: ReadonlyMap<string, readonly string[]>;
   isLoading?: boolean;
@@ -49,6 +56,37 @@ interface ChapteredLibraryProps {
   /** Supply both handlers to offer the reader the arrangement controls. */
   onBasisChange?: (basis: ChapterBasis) => void;
   onSortChange?: (sort: NoteSortKey) => void;
+  /** Cards (the default) or one line per note. */
+  view?: LibraryView;
+  /** Supply to offer the reader the View choice. */
+  onViewChange?: (view: LibraryView) => void;
+}
+
+// Accent as text, not a filled button: the empty search offers ways back, not a
+// primary action (DESIGN.md, Button and accent taxonomy).
+const EMPTY_SEARCH_ACTION_CLASSES = `
+  px-2 py-2
+  text-sm font-medium
+  underline decoration-1 underline-offset-4
+  decoration-[var(--color-accent-muted)]
+  hover:decoration-[var(--color-accent)]
+  transition-colors duration-200
+  focus:outline-none
+  focus-visible:ring-2
+  focus-visible:ring-[var(--color-accent)]
+  rounded-[var(--radius-button)]
+`;
+const EMPTY_SEARCH_ACTION_STYLE = {
+  background: 'none',
+  border: 'none',
+  color: 'var(--color-accent-text)',
+  fontFamily: 'var(--font-body)',
+} as const;
+
+/** "Journal", "Journal and Ideas", "Journal, Ideas and Reading". */
+function formatTagList(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
 type EmptyState = 'loading' | 'search-empty' | 'library-empty' | null;
@@ -60,23 +98,37 @@ function emptyStateOf(noteCount: number, isSearching: boolean, isLoading: boolea
 }
 
 const EMPTY_STATE_ANNOUNCEMENTS: Record<'search-empty' | 'library-empty', string> = {
-  'search-empty': 'No thoughts found. Try a different search.',
+  'search-empty': 'No matching notes.',
   'library-empty': 'Your notes await.',
 };
+
+/** How long the result count must hold still before it is announced. */
+const COUNT_SETTLE_MS = 500;
+
+function countAnnouncement(count: number): string {
+  return count === 1 ? '1 note matches' : `${count} notes match`;
+}
 
 /**
  * A polite live region that stays mounted across every library state, so a
  * search that empties the list is announced. The state reached on first load
  * is the baseline and is never announced: the reader did not cause it.
+ *
+ * A search with results announces its count once the query and count have held
+ * still for COUNT_SETTLE_MS, so typing does not announce every keystroke.
  */
-function LibraryEmptyAnnouncer({ noteCount, isSearching, isLoading }: {
+function LibraryEmptyAnnouncer({ noteCount, isSearching, isLoading, searchQuery }: {
   noteCount: number;
   isSearching: boolean;
   isLoading: boolean;
+  searchQuery: string;
 }) {
   const state = emptyStateOf(noteCount, isSearching, isLoading);
   const baselineSeen = useRef(false);
-  const [message, setMessage] = useState('');
+  const [announcement, setAnnouncement] = useState({ text: '', id: 0 });
+  const announce = useCallback((text: string) => {
+    setAnnouncement((prev) => ({ text, id: prev.id + 1 }));
+  }, []);
 
   useEffect(() => {
     if (state === 'loading') return;
@@ -84,12 +136,32 @@ function LibraryEmptyAnnouncer({ noteCount, isSearching, isLoading }: {
       baselineSeen.current = true;
       return;
     }
-    setMessage(state ? EMPTY_STATE_ANNOUNCEMENTS[state] : '');
-  }, [state]);
+    announce(state ? EMPTY_STATE_ANNOUNCEMENTS[state] : '');
+  }, [state, announce]);
+
+  // Query plus count. The first render's key is the baseline, so a remount on
+  // returning from a note does not repeat what was already said.
+  const countKey = isSearching && noteCount > 0 ? `${searchQuery.trim()}\u0000${noteCount}` : null;
+  const lastCountKey = useRef(countKey);
+
+  useEffect(() => {
+    if (countKey === null) {
+      // Cleared or empty. A later search with results is new again.
+      lastCountKey.current = null;
+      return;
+    }
+    if (countKey === lastCountKey.current) return;
+    const timer = window.setTimeout(() => {
+      lastCountKey.current = countKey;
+      announce(countAnnouncement(noteCount));
+    }, COUNT_SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [countKey, noteCount, announce]);
 
   return (
     <output aria-live="polite" className="sr-only" data-testid="library-announcer">
-      {message}
+      {/* A fresh node per announcement, so the same words for a new query are heard. */}
+      {announcement.text && <span key={announcement.id}>{announcement.text}</span>}
     </output>
   );
 }
@@ -101,6 +173,7 @@ export function ChapteredLibrary(props: ChapteredLibraryProps) {
         noteCount={props.notes.length}
         isSearching={props.isSearching ?? false}
         isLoading={props.isLoading ?? false}
+        searchQuery={props.searchQuery ?? ''}
       />
       <ChapteredLibraryView {...props} />
     </>
@@ -118,6 +191,9 @@ function ChapteredLibraryView({
   onRefresh,
   searchQuery,
   isSearching = false,
+  onClearSearch,
+  filterTagNames,
+  onSearchAllNotes,
   isRankedSearch = false,
   searchMatchTerms,
   isLoading = false,
@@ -125,6 +201,8 @@ function ChapteredLibraryView({
   arrangement = DEFAULT_ARRANGEMENT,
   onBasisChange,
   onSortChange,
+  view = DEFAULT_LIBRARY_VIEW,
+  onViewChange,
 }: ChapteredLibraryProps) {
   // Auto-detect compact mode via matchMedia (avoids resize churn when mobile browser chrome hides)
   const [isCompact, setIsCompact] = useState(() => {
@@ -174,6 +252,14 @@ function ChapteredLibraryView({
       setAllowEntranceStagger(false);
     }
   }, [isSearching, allowEntranceStagger]);
+
+  // Switching between cards and list is not a first load: the new rows or cards
+  // appear in place, without the entrance stagger.
+  const [prevView, setPrevView] = useState(view);
+  if (view !== prevView) {
+    setPrevView(view);
+    if (allowEntranceStagger) setAllowEntranceStagger(false);
+  }
 
   const animateEntrance = allowEntranceStagger && !isSearching;
 
@@ -270,12 +356,16 @@ function ChapteredLibraryView({
     );
   }
 
-  // Search-active empty state — show distinct "No thoughts found" message
+  // Search-active empty state. Distinct from the empty library below: the notes are
+  // there, the search is what hides them, so it offers the way back.
   if (notes.length === 0 && isSearching) {
+    const scope = filterTagNames && filterTagNames.length > 0 && onSearchAllNotes
+      ? formatTagList(filterTagNames)
+      : null;
     return (
-      <div className="flex-1 flex items-center justify-center p-8">
+      <div className="flex-1 flex items-center justify-center p-8" data-testid="search-empty">
         <div className="text-center">
-          <p
+          <h2
             className="text-2xl mb-3"
             style={{
               fontFamily: 'var(--font-display)',
@@ -284,18 +374,32 @@ function ChapteredLibraryView({
               letterSpacing: '-0.01em',
             }}
           >
-            No thoughts found
-          </p>
-          <p
-            className="text-base"
-            style={{
-              fontFamily: 'var(--font-body)',
-              color: 'var(--color-text-tertiary)',
-              lineHeight: 1.6,
-            }}
-          >
-            Try a different search
-          </p>
+            No matching notes
+          </h2>
+          {scope && (
+            <p
+              className="text-base mb-4"
+              style={{
+                fontFamily: 'var(--font-body)',
+                color: 'var(--color-text-secondary)',
+                lineHeight: 1.6,
+              }}
+            >
+              Nothing in {scope} matches “{searchQuery?.trim()}”.
+            </p>
+          )}
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
+            {onClearSearch && (
+              <button type="button" onClick={onClearSearch} className={EMPTY_SEARCH_ACTION_CLASSES} style={EMPTY_SEARCH_ACTION_STYLE}>
+                Clear search
+              </button>
+            )}
+            {scope && (
+              <button type="button" onClick={onSearchAllNotes} className={EMPTY_SEARCH_ACTION_CLASSES} style={EMPTY_SEARCH_ACTION_STYLE}>
+                Search all notes
+              </button>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -395,11 +499,13 @@ function ChapteredLibraryView({
       data-testid="library-view"
       {...scrollRegionProps}
     >
-      {onBasisChange && onSortChange && (
+      {((onBasisChange && onSortChange) || onViewChange) && (
         <LibraryArrangeBar
           arrangement={arrangement}
           onBasisChange={onBasisChange}
           onSortChange={onSortChange}
+          view={view}
+          onViewChange={onViewChange}
         />
       )}
 
@@ -423,6 +529,7 @@ function ChapteredLibraryView({
           isSearching={isSearching}
           animateEntrance={animateEntrance}
           focusedNoteId={focusedNoteId}
+          view={view}
         />
       ))}
     </main>

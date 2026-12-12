@@ -32,8 +32,8 @@ it('hides the ribbon for small libraries and when the footer approaches', () => 
   act(() => notify([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
   expect(screen.queryByRole('navigation', { name: 'Time navigation' })).toBeNull();
 });
-it('plainly labels fresh Practice Space drafts as unencrypted', () => {
-  const welcome = createDemoStarterPreviewState().notes.find(n => n.localId === 'starter-welcome')!;
-  expect(welcome.content).toContain('not encrypted');
-  expect(welcome.content).toContain('Create an account');
+it('gives a new Practice Space no pinned welcome note', () => {
+  const notes = createDemoStarterPreviewState().notes;
+  expect(notes.map(n => n.localId)).not.toContain('starter-welcome');
+  expect(notes.some(n => n.pinned)).toBe(false);
 });

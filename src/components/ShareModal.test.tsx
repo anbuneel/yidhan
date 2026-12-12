@@ -81,6 +81,20 @@ describe('ShareModal', () => {
       expect(screen.getByText('Link expires in')).toBeInTheDocument();
     });
 
+    it('says in plain words who can read the copy, and what happens to the key', async () => {
+      render(<ShareModal {...defaultProps} />);
+      await waitFor(() => expect(screen.getByText('Create share link')).toBeInTheDocument());
+
+      expect(screen.getByText(/^Anyone with the full link can read this copy\. They cannot edit it\./)).toBeInTheDocument();
+      expect(screen.getByText(/The link stops working when it expires or when you stop sharing\./)).toBeInTheDocument();
+      expect(screen.getByText(/The part after #k= is the key, and Yidhan does not keep it\./)).toBeInTheDocument();
+      // No jargon left over from the old copy.
+      expect(screen.queryByText(/end-to-end encrypted, read-only view/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/`#k=`/)).not.toBeInTheDocument();
+      // Wording only: the title still stays out of the link by default.
+      expect(screen.getByRole('checkbox', { name: 'Include note title in link' })).not.toBeChecked();
+    });
+
     it('shows key-not-recoverable message when existing share found', async () => {
       const existingShare = createMockNoteShare({
         noteId: mockNote.id,
@@ -91,9 +105,9 @@ describe('ShareModal', () => {
       render(<ShareModal {...defaultProps} />);
 
       await waitFor(() => {
-        expect(screen.getByText(/complete link was shown when created/)).toBeInTheDocument();
+        expect(screen.getByText(/The full link was shown once, when you made it/)).toBeInTheDocument();
       });
-      expect(screen.getByText('Revoke & Re-create')).toBeInTheDocument();
+      expect(screen.getByText('Stop sharing and make a new link')).toBeInTheDocument();
     });
   });
 
@@ -158,7 +172,7 @@ describe('ShareModal', () => {
 
       await waitFor(() => {
         // Should show the share link with /s/ path format and #k= fragment
-        expect(screen.getByText('Encrypted share link')).toBeInTheDocument();
+        expect(screen.getByText('Share link')).toBeInTheDocument();
         const input = screen.getByDisplayValue(/\/s\/new-token/);
         expect(input).toBeInTheDocument();
       });
@@ -180,13 +194,13 @@ describe('ShareModal', () => {
 
       await user.click(screen.getByText('Create share link'));
 
-      expect(screen.getByText('Encrypting...')).toBeInTheDocument();
+      expect(screen.getByText('Creating link...')).toBeInTheDocument();
 
       // Resolve the promise
       resolveCreate!({ share: createMockNoteShare({ shareToken: 'test' }), shareKey: new Uint8Array(32) });
 
       await waitFor(() => {
-        expect(screen.queryByText('Encrypting...')).not.toBeInTheDocument();
+        expect(screen.queryByText('Creating link...')).not.toBeInTheDocument();
       });
     });
 
@@ -231,10 +245,10 @@ describe('ShareModal', () => {
       render(<ShareModal {...defaultProps} onClose={onClose} />);
 
       await waitFor(() => {
-        expect(screen.getByText('Revoke & Re-create')).toBeInTheDocument();
+        expect(screen.getByText('Stop sharing and make a new link')).toBeInTheDocument();
       });
 
-      await user.click(screen.getByText('Revoke & Re-create'));
+      await user.click(screen.getByText('Stop sharing and make a new link'));
 
       await waitFor(() => {
         expect(screen.getByDisplayValue(/\/s\/fresh-token.*#k=/)).toBeInTheDocument();
@@ -246,8 +260,8 @@ describe('ShareModal', () => {
         vi.mocked(notesService.createNoteShare).mock.invocationCallOrder[0]
       );
       expect(onClose).not.toHaveBeenCalled();
-      expect(screen.queryByText('Revoke & Re-create')).toBeNull();
-      expect(screen.getByText('Revoke link')).toBeInTheDocument();
+      expect(screen.queryByText('Stop sharing and make a new link')).toBeNull();
+      expect(screen.getByText('Stop sharing')).toBeInTheDocument();
     });
 
     it('Revoke & Re-create keeps Create share link disabled while the new link is made', async () => {
@@ -258,8 +272,8 @@ describe('ShareModal', () => {
       vi.mocked(notesService.createNoteShare).mockReturnValue(new Promise((r) => { finish = r; }));
 
       render(<ShareModal {...defaultProps} />);
-      await waitFor(() => expect(screen.getByText('Revoke & Re-create')).toBeInTheDocument());
-      await user.click(screen.getByText('Revoke & Re-create'));
+      await waitFor(() => expect(screen.getByText('Stop sharing and make a new link')).toBeInTheDocument());
+      await user.click(screen.getByText('Stop sharing and make a new link'));
 
       await waitFor(() => expect(notesService.createNoteShare).toHaveBeenCalledTimes(1));
       const create = screen.queryByRole('button', { name: /create share link|creating/i });
@@ -279,13 +293,13 @@ describe('ShareModal', () => {
       vi.mocked(notesService.revokeNoteShare).mockRejectedValue(new Error('nope'));
 
       render(<ShareModal {...defaultProps} onClose={onClose} />);
-      await waitFor(() => expect(screen.getByText('Revoke & Re-create')).toBeInTheDocument());
-      await user.click(screen.getByText('Revoke & Re-create'));
+      await waitFor(() => expect(screen.getByText('Stop sharing and make a new link')).toBeInTheDocument());
+      await user.click(screen.getByText('Stop sharing and make a new link'));
 
-      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to revoke share link'));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Could not stop sharing. Try again.'));
       expect(notesService.createNoteShare).not.toHaveBeenCalled();
       expect(onClose).not.toHaveBeenCalled();
-      expect(screen.getByText('Revoke & Re-create')).toBeInTheDocument();
+      expect(screen.getByText('Stop sharing and make a new link')).toBeInTheDocument();
     });
 
     it('Revoke & Re-create says so, and offers a fresh create, when the new link fails', async () => {
@@ -296,10 +310,10 @@ describe('ShareModal', () => {
       vi.mocked(notesService.createNoteShare).mockRejectedValue(new Error('down'));
 
       render(<ShareModal {...defaultProps} onClose={onClose} />);
-      await waitFor(() => expect(screen.getByText('Revoke & Re-create')).toBeInTheDocument());
-      await user.click(screen.getByText('Revoke & Re-create'));
+      await waitFor(() => expect(screen.getByText('Stop sharing and make a new link')).toBeInTheDocument());
+      await user.click(screen.getByText('Stop sharing and make a new link'));
 
-      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Old link revoked, but a new one could not be made'));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('The old link no longer works, but a new one could not be made.'));
       expect(onClose).not.toHaveBeenCalled();
       expect(screen.getByText('Create share link')).toBeInTheDocument();
     });
@@ -324,13 +338,13 @@ describe('ShareModal', () => {
 
       // Now revoke it
       await waitFor(() => {
-        expect(screen.getByText('Revoke link')).toBeInTheDocument();
+        expect(screen.getByText('Stop sharing')).toBeInTheDocument();
       });
-      await user.click(screen.getByText('Revoke link'));
+      await user.click(screen.getByText('Stop sharing'));
 
       await waitFor(() => {
         expect(notesService.revokeNoteShare).toHaveBeenCalledWith(mockNote.id);
-        expect(toast.success).toHaveBeenCalledWith('Share link revoked');
+        expect(toast.success).toHaveBeenCalledWith('Sharing stopped. The link no longer works.');
         expect(onClose).toHaveBeenCalled();
       });
     });
@@ -346,13 +360,13 @@ describe('ShareModal', () => {
       render(<ShareModal {...defaultProps} />);
 
       await waitFor(() => {
-        expect(screen.getByText('Revoke & Re-create')).toBeInTheDocument();
+        expect(screen.getByText('Stop sharing and make a new link')).toBeInTheDocument();
       });
 
-      await user.click(screen.getByText('Revoke & Re-create'));
+      await user.click(screen.getByText('Stop sharing and make a new link'));
 
       await waitFor(() => {
-        expect(toast.error).toHaveBeenCalledWith('Failed to revoke share link');
+        expect(toast.error).toHaveBeenCalledWith('Could not stop sharing. Try again.');
       });
     });
   });

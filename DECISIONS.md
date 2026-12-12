@@ -19,6 +19,198 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-12 — Two bundle limits rise for the design review work
+
+**Status:** Active
+
+**Why:** PR #327 failed `fast-checks` on two size budgets. Built with a Sentry DSN as CI
+does, main measured 279.7 KB for the app shell and 1008.2 KB for the precache. The
+branch measures 282.9 KB and 1013.1 KB. The growth is about 3.1 KB gzip in the library
+chunk (the list row, the shared card and row hook, first-line titles, focus return, the
+empty-search actions), 0.6 KB of release notes, 0.4 KB in the Editor chunk and 0.3 KB of
+CSS. It is about 1,100 net new lines of library code. No leftover or duplicated code
+was found, so no trim recovers 1.9 KB without dropping a feature.
+
+**Decision:** Raise `appShellJs.limitKB` from 281 to 284 and `precache.limitKB` from
+1009 to 1015 (measurement rounded up, plus 1 KB). Both targets are unchanged. The app
+shell is now 2.1 KB under its 285 KB target, which is the promise: the next library
+feature will need a trim or a decision on the target. Raised in its own commit, by the
+agent that fixed the CI failure, so the owner can confirm or drop it at review.
+
+**Erratum, 2026-12-12:** The owner confirmed the raise the same day.
+
+**Rejected:** Loading the list row lazily (it would cut about 1 KB from the shell and
+nothing from the precache, and a reader who chose the list would see the library paint
+twice). Dropping a feature the owner agreed the same day. Raising the 285 KB target.
+
+## 2026-12-12 — The list view is an option in the Arrange row, and rows are not small cards
+
+**Status:** Active
+
+**Why:** The owner chose to build the design review's Folio idea as an option, with
+cards as the default. That is roadmap item 30, pulled forward ahead of its gate ("start
+when the cohort asks for one") on the owner's call.
+
+**Decision:** The switch is `View [Cards] [List]` in the Arrange row, beside "Chapters
+by" and "Notes by", in the same plain-text style. The roadmap said "toggle in header";
+the Arrange row is where the library's other display choices already are, and the
+header has no room on a phone. The choice is remembered per user, per device, and an
+unknown stored value falls back to cards. The Practice Space has the switch too, with
+its own key.
+
+A row is one line: title, plain preview, one tag, date. It has no card fill, shadow or
+leaf corner. It shares the card's preview, title-escaping, delete and focus code, so
+the two cannot drift. Rows have no swipe to pin: on touch the pin button is always
+visible instead. Rows show one tag name and `+N`, where cards show two. There is no
+keyboard shortcut for the switch.
+
+**The 2,000-note check is weaker than the roadmap asked for.** Item 30 said "2,000
+notes render without jank", proved by the item 80 fixture. That fixture does not exist
+yet. What ships is a unit test that 2,000 notes in list view mount 20 rows at first.
+Nobody has timed a real browser. Item 99 (virtualize the list) still stands.
+
+**Rejected:** Rows as the only layout. A toggle in the header. Swipe to pin on rows
+(a second gesture surface to keep correct, for an action one tap away). Multi-select,
+which stays roadmap item 98.
+
+## 2026-12-12 — A new note starts in the body, and an untitled note shows its first line
+
+**Status:** Active
+
+**Why:** A new note opened with the caret in the title. A thought caught in a hurry had
+to get past "Untitled" first, and a note saved without a title showed as "Untitled" on
+its card, which says nothing about it. The product's second success criterion is that a
+thought lands before the impulse passes. The design review of 2026-12-12 raised it and
+the owner agreed.
+
+**Decision:** A note opens with the caret in the body, a blank note included. The title
+is optional. ArrowUp on the first line of the body moves to the title, and Enter in the
+title moves to the body, so the keyboard reaches both. A note with no title shows the
+first line of its body as its card title, cut at a word end near 80 characters, and the
+preview starts at the second line. This is display only. Nothing is written into the
+title, the encrypted payload or the sync queue, so an untitled note stays untitled on
+every device and in every export. The iPhone app should match.
+
+**Rejected:** Writing the first line into the title on save (it changes the writer's
+note, and every device would then disagree about whether the title was typed). Keeping
+"Untitled" on the card while moving the caret (the card would still say nothing).
+Leaving the caret in the title.
+
+## 2026-12-12 — The library after the design review: full pinned cards, readable previews, a way out of an empty search
+
+**Status:** Active
+
+**Why:** The owner went through the rest of `docs/reviews/2026-12-12-ui-ux-review.md`
+one finding at a time. `docs/reviews/2026-12-12-ui-ux-review-outcome.md` lists every
+finding and what was decided. These are the library decisions.
+
+**Decision:** Pinned notes are full cards in the same grid as every other chapter, at
+every pin count. The compact pinned row is gone: one small card alone in a wide row
+looked less important than the notes below it. A long preview ends on a full-contrast
+line with an ellipsis, after five lines; the fade made real words unreadable. A search
+with no results says "No matching notes" and offers "Clear search", and "Search all
+notes" when a tag filter is on, which drops the filter and keeps the query. Coming back
+from a note opened from a card puts keyboard focus on that card. A screen reader hears
+the result count once typing stops. The Practice Space no longer gives new visitors a
+pinned welcome note; a visitor who has one keeps it.
+
+Two wording choices go with these. The Share as letter dialog leads with who can read
+the link, and "Revoke" is "Stop sharing". The export menus say that exported files are
+not encrypted.
+
+A list view, one line per note, will be built as an option with cards as the default.
+That pulls roadmap item 30 forward on the owner's call, ahead of its gate.
+
+**Rejected:** A wide spread for a single pinned note, as the review's Folio design drew
+it (the owner chose a normal card). Keeping "No thoughts found" with the new actions.
+Rows as the only library layout. The review's other two designs, a large page title,
+the notice beside "Try writing", new sync wording and a user study: reasons are in the
+outcome file.
+
+## 2026-12-12 — Trial: a bare marigold bookmark for pinned notes, and the landing sample opens the note it shows
+
+**Status:** Active (trial)
+
+**Why:** An outside design review (`docs/reviews/2026-12-12-ui-ux-review.md`) drew the
+pinned mark as a plain marigold bookmark, and found that the landing sample shows a
+caret, "Add tag" and "Saved here" but opens a blank note when tapped. The owner asked
+to try both before deciding.
+
+**Decision:** Two trials, each small enough to undo.
+
+The pinned mark is a bare marigold bookmark with a notched foot, where the pin button
+sits. The disc and the deep-green bookmark are gone. The known cost: marigold is 2.11:1
+on the white card, under the 3:1 a graphic needs, where the disc design carried the
+meaning in deep green. On the dark card it is 7.15:1. The shape and the button's name
+carry the meaning in light. If the trial ends, the disc of 2026-11-11 returns.
+
+The overlay on the landing sample opens that same note in the Practice Space, with the
+caret at the end of its text. It is a link, not a button, so a modified click behaves
+like one. The page still shows a picture of the editor and holds no editor of its own.
+Every "Try writing" button still opens a blank note.
+
+**Rejected:** A live editor in the hero: the reasons of 2026-09-10 stand, and it would
+pull the editor into the public shell. Renaming "Try writing" to "Start a blank note",
+which the review proposed: the buttons already do what they say. For the pin, a darker
+marigold that reaches 3:1 on white: it stops being the logo's colour.
+
+## 2026-12-12 — The Practice Space shows one account invitation, and its search takes a second row below 1024px
+
+**Status:** Active
+
+**Why:** The same review found the Practice Space header overlapping itself. At 768px
+the search box covered the "Practice space" label and part of New note. After a draft
+was saved, the header's "Create an account" link appeared beside the ribbon that says
+the same thing, and the overlap lasted to about 950px. Automated accessibility checks
+passed on that screen; they do not test for overlap.
+
+**Decision:** Row 1 of that header holds the logo, the label, New note, the theme
+switch, Sign in and sometimes the invitation: about 740px. Search needs about 280px
+more. So in the Practice Space search joins row 1 only from 1024px, and has its own row
+below that, as on a phone. The signed-in library keeps its 640px switch: its row is
+shorter and fits.
+
+One invitation shows at a time. While the ribbon is up, the ribbon carries it. Once it
+is dismissed and there is practice work to keep, the header link carries it from 768px,
+and a line under the tag row carries it below that. This narrows the earlier choice to
+put the invitation in the header (item 46): it is in the header once the ribbon is
+gone. With the ribbon dismissed and nothing to keep, no invitation shows, because there
+is nothing to keep. A Playwright spec checks that no two header controls overlap from
+639px to 1280px, in fresh and edited states.
+
+**Rejected:** Shrinking the search box to fit row 1 at tablet widths (under about 250px
+it is too short to read a query in). Moving the switch to 1024px for every header (the
+library does not need it). Keeping both invitations and hiding one by width only (they
+still showed together on a wide screen).
+
+## 2026-12-12 — The editor header names the way back, and Delete moves into the Note actions menu
+
+**Status:** Active
+
+**Why:** The same review found that Delete was a standing icon in the editor header
+while the named way back, "Return to notes", sat below the sheet. The logo and Escape
+also went back, but nothing in the header said so. The destructive action was easier to
+find than the exit.
+
+**Decision:** The header has a "Notes" action with a left arrow. It runs the same
+save-then-leave path as the logo and "Return to notes": a failed save keeps the note
+open with its words, Retry and Copy. Delete is the last item in the header menu, after a
+divider, in the destructive text colour. The confirmation dialog is unchanged.
+
+The menu is renamed from "Share and export" to "Note actions", because it now holds
+Delete and a reader looking for Delete would not look under the old name. Its icon
+stays the share glyph.
+
+Below 640px the logo is hidden in the editor and Notes takes its place. The row cannot
+hold the wordmark, Notes, the save status, the menu, the theme switch and the avatar at
+320 or 390px.
+
+**Rejected:** Keeping the logo on phones (something else in the row would have to
+shrink: an icon-only save status or a shorter wordmark). Naming the menu "More" (vague,
+and the toolbar already has "More editor commands"). A "⋯" icon for it (two "⋯" buttons
+on one phone screen). Removing the footer's "Return to notes" (it is where the reader
+is when they finish a long note).
+
 ## 2026-12-11 — Note titles are plain text, not sanitized HTML
 
 **Status:** Active
@@ -913,6 +1105,10 @@ letter shrank from 17 to 13 units to stay inside the visible part of the sun.
 middle one: the sun's centre 4.5 from the corner in the full mark and 0.75 in the small
 one, about a sixth hidden. The letter is gone (next entry up), so its size no longer
 matters.
+
+**Erratum 2026-12-12:** The pinned mark is on trial as a bare marigold bookmark, without
+the disc (entry of 2026-12-12). The disc described above is the design to return to if
+the trial ends.
 
 ---
 
@@ -1828,6 +2024,10 @@ elements that make a page read as a product site; the calm is in the chrome, not
 columns. Deferring the privacy message below the fold — it is the answer to "why not the
 notes app already on the phone", and the unencrypted trial is disclosed once in the
 preview footer rather than by hedging the promise three times.
+
+**Erratum 2026-12-12:** The overlay on the editor picture no longer opens a blank
+draft. On trial, it opens the note the picture shows (entry of 2026-12-12). The "Try
+writing" buttons still open the blank draft, and the hero still holds no live editor.
 
 ---
 

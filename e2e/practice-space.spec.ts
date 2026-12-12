@@ -57,7 +57,7 @@ test.describe('Try writing on a phone', () => {
 
     // The Practice Space, already in a note — not its library.
     await expect(page.getByTestId('note-editor')).toBeVisible();
-    await expect(page.getByPlaceholder(/untitled/i)).toBeFocused();
+    await expect(page.getByRole('textbox', { name: 'Note body' })).toBeFocused();
     await expect(page).toHaveURL(/\/demo/);
     const notice = page.getByTestId('demo-editor-notice');
     await expect(notice).toBeVisible();
@@ -114,8 +114,9 @@ test.describe('Try writing on a phone', () => {
 });
 
 test.describe('Keeping practice work', () => {
-  // The header link shows from sm up. Phones get it from the ribbon instead; the
-  // 'Sign-up link at 375 px' tests cover that. Desktop in every project.
+  // The header link shows from 768px up, once the ribbon (which carries the same
+  // invitation) is dismissed. Phones get it from the ribbon or the line under the tag
+  // row; the 'Sign-up link at 375 px' tests cover that. Desktop in every project.
   test.use({ viewport: { width: 1280, height: 800 }, hasTouch: false, isMobile: false });
 
   test('the keep CTA appears only once there is something to keep', async ({ page }) => {
@@ -131,9 +132,14 @@ test.describe('Keeping practice work', () => {
       'Demo · saved in this browser · not encrypted',
     );
     await page.getByPlaceholder(/untitled/i).fill('Something of mine');
-    await page.getByRole('button', { name: /yidhan/i }).click();
+    await page.getByRole('button', { name: 'Notes', exact: true }).click();
 
     await expect(page.getByTestId('library-view')).toBeVisible();
+    // The ribbon carries the invitation while it shows: one invitation, not two.
+    await expect(keep).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Create an account to keep your notes' })).toHaveCount(1);
+
+    await page.getByRole('button', { name: 'Dismiss' }).click();
     await expect(keep).toBeVisible();
   });
 
@@ -141,7 +147,8 @@ test.describe('Keeping practice work', () => {
     await page.goto('/demo');
     await page.getByRole('button', { name: 'New note', exact: true }).click();
     await page.getByPlaceholder(/untitled/i).fill('Something of mine');
-    await page.getByRole('button', { name: /yidhan/i }).click();
+    await page.getByRole('button', { name: 'Notes', exact: true }).click();
+    await page.getByRole('button', { name: 'Dismiss' }).click();
 
     await page.getByTestId('demo-keep-cta').click();
 
@@ -184,60 +191,8 @@ test.describe('Starter copy', () => {
   });
 });
 
-/** Item 111: a lone pinned card sits at the left of the Pinned band as a compact card,
- *  not centred in it. The welcome note is the Practice Space's only pinned note. */
-test.describe('Pinned row', () => {
-  async function welcomeAndBand(page: Page) {
-    await page.goto('/demo');
-    const band = page.locator('#chapter-pinned');
-    const card = band.locator('.note-card').first();
-    await expect(card).toBeVisible();
-    // Wait out the entrance animation so the box is final.
-    await page.waitForTimeout(600);
-    const bandBox = await band.boundingBox();
-    const cardBox = await card.boundingBox();
-    if (!bandBox || !cardBox) throw new Error('pinned band or welcome card has no box');
-    return { band, card, bandBox, cardBox };
-  }
-
-  test.describe('at 1440 px', () => {
-    test.use({ viewport: { width: 1440, height: 900 } });
-
-    test('the welcome card is left-aligned and compact, not centred in a wide band', async ({
-      page,
-    }) => {
-      const { card, bandBox, cardBox } = await welcomeAndBand(page);
-
-      await expect(page.locator('#chapter-pinned .note-card')).toHaveCount(1);
-      await expect(card).toHaveClass(/note-card-compact/);
-      // Much narrower than the band it sits in.
-      expect(cardBox.width).toBeLessThan(bandBox.width / 3);
-      // Starts at the band's content edge (px-12 plus the masonry gutter), and its
-      // centre is nowhere near the band's centre.
-      expect(cardBox.x - bandBox.x).toBeLessThan(80);
-      const cardCentre = cardBox.x + cardBox.width / 2;
-      const bandCentre = bandBox.x + bandBox.width / 2;
-      expect(Math.abs(cardCentre - bandCentre)).toBeGreaterThan(bandBox.width / 4);
-    });
-  });
-
-  test.describe('at 390 px', () => {
-    test.use({ viewport: { width: 390, height: 844 } });
-
-    test('the row stacks to the column and adds no horizontal scroll', async ({ page }) => {
-      const { bandBox, cardBox } = await welcomeAndBand(page);
-
-      expect(cardBox.x).toBeGreaterThanOrEqual(0);
-      expect(cardBox.x + cardBox.width).toBeLessThanOrEqual(390);
-      // Fills the column, as every other phone card does.
-      expect(cardBox.width).toBeGreaterThan(bandBox.width - 80);
-      const scrolls = await page.evaluate(
-        () => document.documentElement.scrollWidth > document.documentElement.clientWidth
-      );
-      expect(scrolls).toBe(false);
-    });
-  });
-});
+/* Pinned notes as ordinary cards, previews, empty search, focus return and untitled
+   cards: e2e/practice-library.spec.ts. */
 
 /** Launch review B10: at 375px with three tags, "+ Tag" stays on the tag row rather
  *  than wrapping onto its own line. */
@@ -409,8 +364,9 @@ test.describe('Card corner on a touch tablet at 820 px', () => {
 
   test('the unpinned pin and delete icons are visible', async ({ page }) => {
     const card = await firstUnpinnedCard(page);
-    expect(await opacityOf(card.getByRole('button', { name: 'Pin note' }))).toBeCloseTo(0.4);
-    expect(await opacityOf(card.getByRole('button', { name: 'Delete note' }))).toBeCloseTo(0.4);
+    // Full strength on touch: a faded icon fell under 3:1 on the card.
+    expect(await opacityOf(card.getByRole('button', { name: 'Pin note' }))).toBeCloseTo(1);
+    expect(await opacityOf(card.getByRole('button', { name: 'Delete note' }))).toBeCloseTo(1);
   });
 
   test('tapping the card corner outside the pin opens the note, not a pin', async ({ page }) => {
@@ -460,7 +416,7 @@ test.describe('Sign-up link at 375 px', () => {
     await page.goto('/demo');
     await page.getByRole('button', { name: 'New note', exact: true }).click();
     await page.getByPlaceholder(/untitled/i).fill('Something of mine');
-    await page.getByRole('button', { name: /yidhan/i }).click();
+    await page.getByRole('button', { name: 'Notes', exact: true }).click();
     await expect(page.getByTestId('library-view')).toBeVisible();
 
     await expect(page.getByTestId('demo-keep-cta')).toBeHidden();
@@ -474,7 +430,7 @@ test.describe('Sign-up link at 375 px', () => {
     await page.goto('/demo');
     await page.getByRole('button', { name: 'New note', exact: true }).click();
     await page.getByPlaceholder(/untitled/i).fill('Something of mine');
-    await page.getByRole('button', { name: /yidhan/i }).click();
+    await page.getByRole('button', { name: 'Notes', exact: true }).click();
     await expect(page.getByTestId('library-view')).toBeVisible();
     await expect(page.getByTestId('demo-keep-cta-phone')).toBeHidden();
 
@@ -493,6 +449,7 @@ test.describe('Sign-up link at 1280 px', () => {
     await page.getByRole('button', { name: 'New note', exact: true }).click();
     await page.getByPlaceholder(/untitled/i).fill('Something of mine');
     await page.getByRole('button', { name: /yidhan/i }).click();
+    await page.getByRole('button', { name: 'Dismiss' }).click();
     await expect(page.getByTestId('demo-keep-cta')).toHaveText('Create an account');
     await expect(page.getByRole('button', { name: 'Create an account to keep your notes' }).first()).toBeVisible();
   });

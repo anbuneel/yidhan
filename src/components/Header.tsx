@@ -84,6 +84,11 @@ export function Header({
           ),
           onClick: onExportMarkdown,
         },
+      ],
+      hint: 'Exported files are not encrypted.',
+    },
+    {
+      items: [
         {
           label: 'Import notes',
           icon: (

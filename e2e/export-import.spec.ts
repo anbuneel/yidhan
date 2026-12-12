@@ -45,7 +45,7 @@ test.describe('Export & Import', () => {
       const noteTitle = `Single Export ${Date.now()}`;
       await createNote(page, noteTitle, 'Single note content');
 
-      await page.getByRole('button', { name: 'Share and export', exact: true }).click();
+      await page.getByRole('button', { name: 'Note actions', exact: true }).click();
 
       const downloadPromise = page.waitForEvent('download');
       await page.getByRole('menuitem', { name: 'Download (.md)', exact: true }).click();
@@ -62,7 +62,7 @@ test.describe('Export & Import', () => {
       const noteTitle = `Single JSON ${Date.now()}`;
       await createNote(page, noteTitle, 'Single JSON content');
 
-      await page.getByRole('button', { name: 'Share and export', exact: true }).click();
+      await page.getByRole('button', { name: 'Note actions', exact: true }).click();
       await expect(page.getByRole('menuitem', { name: 'Download (.md)', exact: true })).toBeVisible();
       await expect(page.getByRole('menuitem', { name: /json/i })).toHaveCount(0);
     });
@@ -74,7 +74,7 @@ test.describe('Export & Import', () => {
       const noteContent = 'Plain text content';
       await createNote(page, noteTitle, noteContent);
 
-      await page.getByRole('button', { name: 'Share and export', exact: true }).click();
+      await page.getByRole('button', { name: 'Note actions', exact: true }).click();
       await page.getByRole('menuitem', { name: 'Copy as text', exact: true }).click();
 
       // Should show copied toast
