@@ -11,6 +11,7 @@
     "Shell-size PR 5 (search index, A4 and C20) moved MiniSearch into a lazy vendor-minisearch chunk: appShellJs 279.8 -> 276.0 KB, limit lowered to 277 (target stays 285). The split raised precache 978.2 -> 980.7 KB, limit raised to 982 (pre-approved in DECISIONS.md, 2026-11-28).",
     "The security dependency updates (PR #320) raised appShellJs 275.9 -> 279.4 KB (limit 281), largestChunk 116.1 -> 137.7 KB (limit 139) and precache 980.8 -> 1005.9 KB (limit 1007). Targets are unchanged (DECISIONS.md, 2026-12-03, owner confirmed).",
     "The editor batch (Esc in the note, New note button, page width, spellcheck) raised precache 1006.8 -> 1007.8 KB, limit raised to 1009 (DECISIONS.md, 2026-12-06). The target is unchanged.",
+    "The design review work (PR #327: list view, first-line titles, focus return, empty search) raised appShellJs 279.7 -> 282.9 KB, limit raised to 284, and precache 1008.2 -> 1013.1 KB, limit raised to 1015 (DECISIONS.md, 2026-12-12). Targets are unchanged; appShellJs is now 2.1 KB under its 285 KB target.",
     "landingPageTotal: the browser spec counts every request until network idle; the build check can only count what index.html names, so it measures less.",
     "landingPageTotal and precache were raised on 2026-11-09 for the Newsreader display cut the owner chose for big titles (DECISIONS.md). Both targets moved with the limits, so the rule above still holds.",
     "precache.forbidden also keeps every HTML file but index.html out: the JavaScript-off documents for the public pages (item 60) serve only visitors who cannot run the worker."
@@ -28,10 +29,10 @@
     "reachesTargetWith": "step 5 (reached: 290.9 KB in the browser); raised for the display cut on 2026-11-09 (measured: 307.8 KB)"
   },
   "appShellJs": {
-    "limitKB": 281,
+    "limitKB": 284,
     "targetKB": 285,
     "measures": "JS to render the unlocked library, Editor excluded (gzip): the entry path, the app shell (lazy since step 5) and what it imports, and Sentry, which loads after load since step 2. Session Replay was removed (shell-size plan D2)",
-    "reachesTargetWith": "shell-size PR 2 (reached: 278.8 KB, A1c); shell-size PR 5 measured 276.0 KB (A4, C20). The 285 KB target was set after PR 2; the earlier 330 KB target was reached with step 7 (325.4 KB)"
+    "reachesTargetWith": "shell-size PR 2 (reached: 278.8 KB, A1c); shell-size PR 5 measured 276.0 KB (A4, C20); PR #327 measured 282.9 KB. The 285 KB target was set after PR 2; the earlier 330 KB target was reached with step 7 (325.4 KB)"
   },
   "largestChunk": {
     "limitKB": 139,
@@ -40,7 +41,7 @@
     "reachesTargetWith": "step 5 (reached: 136.4 KB); shell-size PR 1 measured 116.1 KB; PR #320 measured 137.7 KB"
   },
   "precache": {
-    "limitKB": 1009,
+    "limitKB": 1015,
     "targetKB": 1108,
     "measures": "Precache transfer: every URL in dist/sw.js, counted once",
     "maxPngKB": 100,

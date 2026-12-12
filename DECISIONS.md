@@ -19,6 +19,28 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-12 — Two bundle limits rise for the design review work
+
+**Status:** Active
+
+**Why:** PR #327 failed `fast-checks` on two size budgets. Built with a Sentry DSN as CI
+does, main measured 279.7 KB for the app shell and 1008.2 KB for the precache. The
+branch measures 282.9 KB and 1013.1 KB. The growth is about 3.1 KB gzip in the library
+chunk (the list row, the shared card and row hook, first-line titles, focus return, the
+empty-search actions), 0.6 KB of release notes, 0.4 KB in the Editor chunk and 0.3 KB of
+CSS. It is about 1,100 net new lines of library code. No leftover or duplicated code
+was found, so no trim recovers 1.9 KB without dropping a feature.
+
+**Decision:** Raise `appShellJs.limitKB` from 281 to 284 and `precache.limitKB` from
+1009 to 1015 (measurement rounded up, plus 1 KB). Both targets are unchanged. The app
+shell is now 2.1 KB under its 285 KB target, which is the promise: the next library
+feature will need a trim or a decision on the target. Raised in its own commit, by the
+agent that fixed the CI failure, so the owner can confirm or drop it at review.
+
+**Rejected:** Loading the list row lazily (it would cut about 1 KB from the shell and
+nothing from the precache, and a reader who chose the list would see the library paint
+twice). Dropping a feature the owner agreed the same day. Raising the 285 KB target.
+
 ## 2026-12-12 — The list view is an option in the Arrange row, and rows are not small cards
 
 **Status:** Active
