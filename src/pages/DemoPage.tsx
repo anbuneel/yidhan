@@ -14,6 +14,7 @@ import toast from 'react-hot-toast';
 import { UNDO_TOAST_MS } from '../utils/undoToast';
 import { useAppShortcuts } from '../hooks/useAppShortcuts';
 import { useLibraryCardNavigation } from '../hooks/useLibraryCardNavigation';
+import { useCardFocusReturn } from '../hooks/useCardFocusReturn';
 import { useState, useCallback, useEffect, useMemo, Suspense, useRef } from 'react';
 import type { Note, Tag, Theme, TagColor } from '../types';
 import { useDemoState } from '../hooks/useDemoState';
@@ -312,14 +313,24 @@ export function DemoPage({
     });
   }, [initialNoteId, loading, notes, ensureStarterNote, warmEditorRoute, onInitialNoteOpened]);
 
+  // Back from a note puts focus on its card (or the nearest one left).
+  const libraryNoteIds = useMemo(() => displayNotes.map((note) => note.id), [displayNotes]);
+  const { noteOpenedFromLibrary } = useCardFocusReturn({
+    openNoteId: view === 'editor' ? selectedNoteId : null,
+    isLibraryVisible: view === 'library' && !loading,
+    libraryNoteIds,
+    searchInputId: DEMO_SEARCH_INPUT_ID,
+  });
+
   const handleNoteClick = useCallback((id: string) => {
+    noteOpenedFromLibrary(id);
     const openToken = ++openIntentRef.current;
     void warmEditorRoute().then(() => {
       if (!isMountedRef.current || openIntentRef.current !== openToken) return;
       setSelectedNoteId(id);
       setView('editor');
     });
-  }, [warmEditorRoute]);
+  }, [noteOpenedFromLibrary, warmEditorRoute]);
 
   const handleBack = () => {
     openIntentRef.current += 1;
@@ -440,6 +451,20 @@ export function DemoPage({
 
   const handleClearTagFilter = () => {
     setSelectedTagIds([]);
+  };
+
+  // A search that finds nothing offers a way back, as in the signed-in library.
+  const handleClearSearch = () => {
+    handleSearchChange('');
+    scheduleSearchFocus(DEMO_SEARCH_INPUT_ID);
+  };
+  const selectedTagNames = useMemo(
+    () => selectedTagIds.flatMap((id) => tags.find((tag) => tag.id === id)?.name ?? []),
+    [selectedTagIds, tags]
+  );
+  const handleSearchAllNotes = () => {
+    setSelectedTagIds([]);
+    scheduleSearchFocus(DEMO_SEARCH_INPUT_ID);
   };
 
   const handleAddTag = () => {
@@ -671,6 +696,9 @@ export function DemoPage({
           searchMatchTerms={matchedTermsByNoteId}
           isRankedSearch={isRankedSearch}
           isSearching={isSearching}
+          onClearSearch={handleClearSearch}
+          filterTagNames={selectedTagNames}
+          onSearchAllNotes={handleSearchAllNotes}
           focusedNoteId={focusedNoteId}
         />
         </div>

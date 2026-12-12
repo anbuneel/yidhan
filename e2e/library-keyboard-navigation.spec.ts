@@ -5,7 +5,8 @@ import { createNote, goToLibrary } from './fixtures';
 async function createPracticeNote(page: import('@playwright/test').Page, title: string) {
   await page.getByRole('button', { name: 'New note', exact: true }).click();
   await page.getByPlaceholder(/untitled/i).fill(title);
-  await page.getByRole('button', { name: /yidhan/i }).click();
+  // The header's Notes action: below 640px the editor has no logo to click.
+  await page.getByTestId('editor-header-back').click();
   await expect(page.getByTestId('library-view')).toBeVisible();
 }
 
@@ -16,10 +17,11 @@ publicTest.describe('Library keyboard navigation in Practice Space', () => {
     await createPracticeNote(page, 'Keyboard practice one');
     await createPracticeNote(page, 'Keyboard practice two');
 
-    const openControls = page.getByRole('button', { name: /Open note:/ });
-    await expect.poll(async () => openControls.count()).toBeGreaterThanOrEqual(2);
-    const firstCard = openControls.nth(0).locator('..');
-    const secondCard = openControls.nth(1).locator('..');
+    // The newest note comes first. Located by title: the masonry grid's DOM order
+    // runs down columns, not along the row the keyboard follows.
+    const firstCard = page.getByRole('group', { name: 'Note: Keyboard practice two', exact: true });
+    const secondCard = page.getByRole('group', { name: 'Note: Keyboard practice one', exact: true });
+    await expect(secondCard).toBeVisible();
 
     await page.keyboard.press('ArrowDown');
     await expect(firstCard).toBeFocused();

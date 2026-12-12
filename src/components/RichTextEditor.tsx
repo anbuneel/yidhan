@@ -5,7 +5,9 @@ import TextAlign from '@tiptap/extension-text-align';
 import Highlight from '@tiptap/extension-highlight';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
+import { Extension } from '@tiptap/core';
 import { DOMParser as ProseMirrorDOMParser } from '@tiptap/pm/model';
+import { Selection } from '@tiptap/pm/state';
 import { replaceContentWithFreshHistory } from '../utils/editorHistory';
 import type { EditorView } from '@tiptap/pm/view';
 import { useEffect, useEffectEvent, useRef, useMemo, useCallback, useState } from 'react';
@@ -64,6 +66,33 @@ function handlePaste(view: EditorView, event: ClipboardEvent): boolean {
   return true;
 }
 
+/**
+ * True when the caret sits on the first line of the document, so ArrowUp has
+ * nowhere left to go inside the body.
+ */
+function isCaretOnFirstLine(view: EditorView): boolean {
+  const { selection, doc } = view.state;
+  if (!selection.empty) return false;
+  const { $from } = selection;
+  if (!$from.parent.isTextblock) return false;
+  // Only the first textblock of the document.
+  if ($from.start() !== Selection.atStart(doc).$from.start()) return false;
+  if ($from.parentOffset === 0) return true;
+  try {
+    return view.endOfTextblock('up');
+  } catch {
+    // No layout to measure (tests): only the very start counts.
+    return false;
+  }
+}
+
+/** True when another field or a dialog holds focus, so the body must not take it. */
+function focusIsElsewhere(editorDom: HTMLElement): boolean {
+  const active = document.activeElement;
+  if (!active || active === document.body || active === document.documentElement) return false;
+  return !editorDom.contains(active);
+}
+
 // Get cursor position: prefer in-memory cache (fast), fallback to localStorage (cross-session)
 function getCursorPosition(noteId: string): CursorPosition | null {
   // Fast path: in-memory cache for tab switches
@@ -95,10 +124,17 @@ interface RichTextEditorProps {
   onBlur?: () => void;
   noteId?: string; // Used to reset editor when switching notes
   autoFocus?: boolean; // Focus editor at end of content on mount
+  /** ArrowUp on the first line. Return true if it moved focus out of the body. */
+  onArrowUpAtTop?: () => boolean;
   onEditorReady?: (editor: Editor) => void; // Callback when editor is ready
 }
 
-export function RichTextEditor({ content, onChange, onBlur, noteId, autoFocus, onEditorReady }: RichTextEditorProps) {
+export function RichTextEditor({ content, onChange, onBlur, noteId, autoFocus, onArrowUpAtTop, onEditorReady }: RichTextEditorProps) {
+  // Read from a ref so the memoized extension always calls the latest handler.
+  const onArrowUpAtTopRef = useRef(onArrowUpAtTop);
+  useEffect(() => {
+    onArrowUpAtTopRef.current = onArrowUpAtTop;
+  }, [onArrowUpAtTop]);
   // Track previous noteId to detect actual note switches
   const prevNoteIdRef = useRef<string | undefined>(noteId);
   // Track if we've set up selection listener for this editor instance
@@ -142,6 +178,19 @@ export function RichTextEditor({ content, onChange, onBlur, noteId, autoFocus, o
     SmartTypography,
     FindReplace,
     SlashCommand,
+    // Low priority, so an open slash menu still gets ArrowUp first.
+    Extension.create({
+      name: 'arrowUpToTitle',
+      priority: 1,
+      addKeyboardShortcuts() {
+        return {
+          ArrowUp: ({ editor: instance }) => {
+            if (!isCaretOnFirstLine(instance.view)) return false;
+            return onArrowUpAtTopRef.current?.() ?? false;
+          },
+        };
+      },
+    }),
   ], []);
 
   const editor = useEditor({
@@ -285,6 +334,9 @@ export function RichTextEditor({ content, onChange, onBlur, noteId, autoFocus, o
     // Use requestAnimationFrame to ensure editor view is ready
     requestAnimationFrame(() => {
       if (!editor || editor.isDestroyed) return;
+      // Never take focus from the title, a dialog or another field. This also
+      // covers a remount while the writer is typing in the title.
+      if (focusIsElsewhere(editor.view.dom)) return;
 
       try {
         if (savedPosition) {

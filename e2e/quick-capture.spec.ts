@@ -48,7 +48,8 @@ test.describe('Quick capture (item 44)', () => {
     await expect(page).toHaveURL(NOTE_URL, { timeout: 15000 });
     const noteUrl = page.url();
     await expect(page.getByTestId('note-editor')).toBeVisible();
-    await expect(page.getByPlaceholder(/untitled/i)).toBeFocused();
+    // A blank note opens with the caret in the body; the title is optional.
+    await expect(page.getByRole('textbox', { name: 'Note body' })).toBeFocused();
 
     // A reload opens the same note, and Back does not return to /n/new.
     await page.reload();
@@ -98,7 +99,7 @@ test.describe('Quick capture (item 44)', () => {
     await expect(page).toHaveURL(NOTE_URL);
     await expect.poll(() => page.url()).not.toBe(firstUrl);
     await expect(page.getByPlaceholder(/untitled/i)).toHaveValue('');
-    await expect(page.getByPlaceholder(/untitled/i)).toBeFocused();
+    await expect(page.getByRole('textbox', { name: 'Note body' })).toBeFocused();
 
     // The first note kept its title.
     await page.goBack();

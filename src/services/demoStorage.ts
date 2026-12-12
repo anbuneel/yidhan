@@ -71,9 +71,30 @@ const LEGACY_STARTER_FINGERPRINTS: Readonly<Record<string, string>> = {
   'starter-train': 'klxttobnbp',
 };
 
-// IDs of all starter notes for detection, current and legacy
+/**
+ * Starters no longer given to new visitors, with their last shipped copy. A browser
+ * that holds one keeps it, and an untouched one still counts as a starter, so it never
+ * migrates into an account. Deleted, it is not restored.
+ */
+const RETIRED_STARTER_NOTES: readonly DemoNote[] = [
+  {
+    localId: 'starter-welcome',
+    title: 'Welcome to Yidhan',
+    content: `<p>This is the Practice Space. Write, edit and tag notes to see how it works.</p>
+<p>Notes here are saved in this browser and are not encrypted. Create an account to encrypt and sync them.</p>`,
+    pinned: true,
+    tagIds: [],
+    createdAt: 0,
+    updatedAt: 0,
+  },
+];
+
+/** Current and retired starters: the copy an untouched starter is compared with. */
+const KNOWN_STARTER_NOTES: readonly DemoNote[] = [...STARTER_NOTES, ...RETIRED_STARTER_NOTES];
+
+// IDs of all starter notes for detection, current, retired and legacy
 const STARTER_NOTE_IDS = new Set([
-  ...STARTER_NOTES.map((n) => n.localId),
+  ...KNOWN_STARTER_NOTES.map((n) => n.localId),
   ...Object.keys(LEGACY_STARTER_FINGERPRINTS),
 ]);
 
@@ -111,7 +132,7 @@ function refreshSupersededStarterCopy(state: DemoState): boolean {
     const superseded = SUPERSEDED_STARTER_CONTENT[note.localId];
     if (!superseded?.includes(fingerprint(note.content))) continue;
 
-    const current = STARTER_NOTES.find((s) => s.localId === note.localId);
+    const current = KNOWN_STARTER_NOTES.find((s) => s.localId === note.localId);
     if (!current || current.content === note.content) continue;
 
     note.content = current.content;
@@ -197,7 +218,7 @@ export function saveDemoState(state: DemoState): void {
 function hasStarterNoteBeenEdited(
   note: Pick<DemoNote, 'localId' | 'title' | 'content' | 'pinned'>
 ): boolean {
-  const current = STARTER_NOTES.find((s) => s.localId === note.localId);
+  const current = KNOWN_STARTER_NOTES.find((s) => s.localId === note.localId);
   if (current) {
     return (
       note.title !== current.title ||

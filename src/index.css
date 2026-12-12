@@ -877,7 +877,11 @@ nav,
   }
 }
 
-/* Note Card Preview - Scaled down rich text */
+/* Note Card Preview - Scaled down rich text.
+   Five lines at most. A longer note stops on a full-contrast line ending in an
+   ellipsis: line clamp counts lines through paragraphs and list items. Every block
+   inside stays in the same formatting context (no flex, no overflow), or the clamp
+   cannot see its lines. */
 .note-card-preview {
   font-family: var(--font-body);
   font-size: calc(0.875rem * var(--reading-scale, 1));
@@ -885,22 +889,11 @@ nav,
   line-height: 1.6;
   color: var(--color-text-secondary);
   position: relative;
-}
-
-/* Smooth fade-out only when the preview is clipped. */
-.note-card-preview-overflowing {
-  mask-image: linear-gradient(
-    to bottom,
-    black 0%,
-    black calc(100% - 48px),
-    transparent 100%
-  );
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    black 0%,
-    black calc(100% - 48px),
-    transparent 100%
-  );
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
+  overflow: hidden;
 }
 
 .note-card-preview > * + * {
@@ -965,7 +958,8 @@ nav,
   border-radius: var(--radius-sm);
   padding: 0.5rem;
   margin: 0.25rem 0;
-  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .note-card-preview strong {
@@ -988,18 +982,21 @@ nav,
   margin: 0.25rem 0;
 }
 
+/* Block, not flex: a flex item is its own formatting context, so the line clamp
+   would not count its lines. The checkbox hangs in the left padding. */
 .note-card-preview ul[data-type="taskList"] li {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.35rem;
+  display: block;
+  position: relative;
+  padding-left: 1.35rem;
   margin: 0.1rem 0;
 }
 
 .note-card-preview ul[data-type="taskList"] li > label {
-  flex-shrink: 0;
+  position: absolute;
+  left: 0;
+  top: 0.2rem;
   display: flex;
   align-items: center;
-  margin-top: 0.15rem;
 }
 
 .note-card-preview ul[data-type="taskList"] li > label input[type="checkbox"] {
@@ -1033,7 +1030,6 @@ nav,
 }
 
 .note-card-preview ul[data-type="taskList"] li > div {
-  flex: 1;
   min-width: 0;
 }
 
@@ -1264,22 +1260,6 @@ nav,
 .masonry-grid-column > article,
 .masonry-grid-column > div {
   margin-bottom: 10px; /* vertical gap between cards - compact but breathable */
-}
-
-/* Item 111: one or two pinned notes as a left-aligned row of compact cards sized
-   to content. !important beats react-masonry-css's inline column width. */
-.pinned-row .masonry-grid-column {
-  flex: 0 1 auto;
-  width: auto !important;
-  min-width: min(14rem, 100%);
-  max-width: 22rem;
-}
-
-@media (max-width: 700px) {
-  .pinned-row .masonry-grid-column {
-    flex-basis: 100%;
-    max-width: none;
-  }
 }
 
 /* Hide scrollbar for tag filter bar (webkit) */

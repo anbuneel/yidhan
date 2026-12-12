@@ -137,6 +137,9 @@ describe('LandingPage', () => {
     expect(within(section).getByText('Phone and offline')).toBeInTheDocument();
     expect(section).toHaveTextContent(/expires within 30 days/i);
     expect(section).toHaveTextContent(/link fragment/i);
+    // The share dialog says "Stop sharing"; the landing copy uses the same words.
+    expect(section).toHaveTextContent(/you can stop sharing at any time/i);
+    expect(section).not.toHaveTextContent(/revoke/i);
   });
 
   it('answers the four FAQ questions: browsers/installing, free/funding, importing, and recovery', () => {

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ChapteredLibrary } from './ChapteredLibrary';
@@ -149,7 +149,7 @@ describe('ChapteredLibrary', () => {
     it('keeps search-empty distinct from library-empty and without a create button', () => {
       render(<ChapteredLibrary {...defaultProps} isSearching searchQuery="nothing" onNewNote={vi.fn()} />);
 
-      expect(screen.getByText('No thoughts found')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'No matching notes' })).toBeInTheDocument();
       expect(screen.queryByText('Your notes await')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Create your first note' })).not.toBeInTheDocument();
     });
@@ -190,6 +190,113 @@ describe('ChapteredLibrary', () => {
       expect(screen.getByTestId('library-view')).toHaveAttribute('aria-busy', 'true');
       expect(screen.queryByText('Your notes await')).not.toBeInTheDocument();
       expect(screen.queryByText('Create your first note')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('empty search', () => {
+    it('offers Clear search, as accent text rather than a filled button', async () => {
+      const user = userEvent.setup({ delay: null });
+      const onClearSearch = vi.fn();
+      render(<ChapteredLibrary {...defaultProps} isSearching searchQuery="sundial" onClearSearch={onClearSearch} />);
+
+      const clear = screen.getByRole('button', { name: 'Clear search' });
+      expect(clear).toHaveStyle({ color: 'var(--color-accent-text)' });
+      expect(clear.getAttribute('style')).not.toContain('--color-cta-bg');
+      expect(clear.className).not.toMatch(/rounded-(full|lg)\b/);
+      await user.click(clear);
+      expect(onClearSearch).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers Clear search for a query made only of operators', () => {
+      render(<ChapteredLibrary {...defaultProps} isSearching searchQuery="tag:missing is:pinned" onClearSearch={vi.fn()} />);
+
+      expect(screen.getByRole('button', { name: 'Clear search' })).toBeInTheDocument();
+    });
+
+    it('names the tag filter and offers to search all notes, keeping the query', async () => {
+      const user = userEvent.setup({ delay: null });
+      const onSearchAllNotes = vi.fn();
+      render(
+        <ChapteredLibrary
+          {...defaultProps}
+          isSearching
+          searchQuery=" sundial "
+          onClearSearch={vi.fn()}
+          filterTagNames={['Journal']}
+          onSearchAllNotes={onSearchAllNotes}
+        />
+      );
+
+      expect(screen.getByText('Nothing in Journal matches “sundial”.')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Search all notes' }));
+      expect(onSearchAllNotes).toHaveBeenCalledTimes(1);
+    });
+
+    it('names every tag of a multi-tag filter', () => {
+      render(
+        <ChapteredLibrary
+          {...defaultProps}
+          isSearching
+          searchQuery="sundial"
+          filterTagNames={['Journal', 'Ideas', 'Reading']}
+          onSearchAllNotes={vi.fn()}
+        />
+      );
+
+      expect(screen.getByText('Nothing in Journal, Ideas and Reading matches “sundial”.')).toBeInTheDocument();
+    });
+
+    it('offers no scope line or Search all notes without a tag filter', () => {
+      render(
+        <ChapteredLibrary {...defaultProps} isSearching searchQuery="sundial" onClearSearch={vi.fn()} filterTagNames={[]} onSearchAllNotes={vi.fn()} />
+      );
+
+      expect(screen.queryByText(/Nothing in/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Search all notes' })).not.toBeInTheDocument();
+    });
+
+    it('does not show on an empty library with no search', () => {
+      render(<ChapteredLibrary {...defaultProps} onClearSearch={vi.fn()} filterTagNames={['Journal']} onSearchAllNotes={vi.fn()} />);
+
+      expect(screen.getByText('Your notes await')).toBeInTheDocument();
+      expect(screen.queryByText('No matching notes')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Clear search' })).not.toBeInTheDocument();
+    });
+
+    it('does not show while a search has results', () => {
+      const note = createMockNote({ id: 'hit' });
+      vi.mocked(temporalGrouping.groupNotesByChapter).mockReturnValue([
+        { key: 'thisWeek', label: 'This week', notes: [note], isPinned: false },
+      ]);
+      render(<ChapteredLibrary {...defaultProps} notes={[note]} isSearching searchQuery="hit" onClearSearch={vi.fn()} />);
+
+      expect(screen.queryByText('No matching notes')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Clear search' })).not.toBeInTheDocument();
+    });
+
+    it('does not take focus from an open dialog when a search empties the list', () => {
+      const note = createMockNote({ id: 'hit' });
+      vi.mocked(temporalGrouping.groupNotesByChapter).mockReturnValue([
+        { key: 'thisWeek', label: 'This week', notes: [note], isPinned: false },
+      ]);
+      const { rerender } = render(
+        <>
+          <div role="dialog" aria-modal="true"><button type="button">Dialog action</button></div>
+          <ChapteredLibrary {...defaultProps} notes={[note]} isSearching searchQuery="h" onClearSearch={vi.fn()} />
+        </>
+      );
+      const dialogAction = screen.getByRole('button', { name: 'Dialog action' });
+      dialogAction.focus();
+
+      rerender(
+        <>
+          <div role="dialog" aria-modal="true"><button type="button">Dialog action</button></div>
+          <ChapteredLibrary {...defaultProps} notes={[]} isSearching searchQuery="hzz" onClearSearch={vi.fn()} />
+        </>
+      );
+
+      expect(screen.getByText('No matching notes')).toBeInTheDocument();
+      expect(dialogAction).toHaveFocus();
     });
   });
 
@@ -607,7 +714,7 @@ describe('ChapteredLibrary', () => {
       rerender(<ChapteredLibrary {...defaultProps} notes={[]} isSearching searchQuery="zzz" />);
       // The same node stays mounted, so screen readers hear the change.
       expect(announcer()).toBe(region);
-      expect(region).toHaveTextContent('No thoughts found. Try a different search.');
+      expect(region).toHaveTextContent('No matching notes.');
 
       rerender(<ChapteredLibrary {...defaultProps} notes={someNotes} isSearching searchQuery="a" />);
       expect(announcer()).toBe(region);
@@ -624,6 +731,89 @@ describe('ChapteredLibrary', () => {
       const { rerender } = render(<ChapteredLibrary {...defaultProps} notes={someNotes} />);
       rerender(<ChapteredLibrary {...defaultProps} notes={[]} />);
       expect(announcer()).toHaveTextContent('Your notes await.');
+    });
+  });
+
+  describe('search count announcements', () => {
+    const notesOf = (count: number) => Array.from({ length: count }, (_, i) => createMockNote({ id: `n${i}` }));
+    const announcer = () => screen.getByTestId('library-announcer');
+    const settle = () => act(() => { vi.advanceTimersByTime(500); });
+
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('announces the count once after quick typing settles', () => {
+      const { rerender } = render(<ChapteredLibrary {...defaultProps} notes={notesOf(5)} />);
+      rerender(<ChapteredLibrary {...defaultProps} notes={notesOf(4)} isSearching searchQuery="w" />);
+      act(() => { vi.advanceTimersByTime(200); });
+      rerender(<ChapteredLibrary {...defaultProps} notes={notesOf(3)} isSearching searchQuery="wo" />);
+      act(() => { vi.advanceTimersByTime(200); });
+      rerender(<ChapteredLibrary {...defaultProps} notes={notesOf(3)} isSearching searchQuery="wor" />);
+      act(() => { vi.advanceTimersByTime(499); });
+      expect(announcer()).toBeEmptyDOMElement();
+      act(() => { vi.advanceTimersByTime(1); });
+      expect(announcer()).toHaveTextContent('3 notes match');
+      expect(announcer().querySelectorAll('span')).toHaveLength(1);
+    });
+
+    it('uses the singular for one match', () => {
+      const { rerender } = render(<ChapteredLibrary {...defaultProps} notes={notesOf(5)} />);
+      rerender(<ChapteredLibrary {...defaultProps} notes={notesOf(1)} isSearching searchQuery="rare" />);
+      settle();
+      expect(announcer()).toHaveTextContent('1 note matches');
+    });
+
+    it('announces nothing when the search is cleared, even mid-wait', () => {
+      const { rerender } = render(<ChapteredLibrary {...defaultProps} notes={notesOf(5)} />);
+      rerender(<ChapteredLibrary {...defaultProps} notes={notesOf(2)} isSearching searchQuery="a" />);
+      act(() => { vi.advanceTimersByTime(300); });
+      rerender(<ChapteredLibrary {...defaultProps} notes={notesOf(5)} />);
+      settle();
+      expect(announcer()).toBeEmptyDOMElement();
+    });
+
+    it('announces the same count again for a new query, as a fresh node', () => {
+      const { rerender } = render(<ChapteredLibrary {...defaultProps} notes={notesOf(5)} />);
+      rerender(<ChapteredLibrary {...defaultProps} notes={notesOf(2)} isSearching searchQuery="cat" />);
+      settle();
+      const first = announcer().firstElementChild;
+      expect(first).toHaveTextContent('2 notes match');
+      rerender(<ChapteredLibrary {...defaultProps} notes={notesOf(2)} isSearching searchQuery="dog" />);
+      settle();
+      expect(announcer()).toHaveTextContent('2 notes match');
+      expect(announcer().firstElementChild).not.toBe(first);
+    });
+
+    it('does not announce again when nothing changed', () => {
+      const { rerender } = render(<ChapteredLibrary {...defaultProps} notes={notesOf(5)} />);
+      rerender(<ChapteredLibrary {...defaultProps} notes={notesOf(2)} isSearching searchQuery="cat" />);
+      settle();
+      const first = announcer().firstElementChild;
+      rerender(<ChapteredLibrary {...defaultProps} notes={notesOf(2)} isSearching searchQuery="cat " />);
+      settle();
+      expect(announcer().firstElementChild).toBe(first);
+    });
+
+    it('does not announce on first load or on a remount with the search still active', () => {
+      const { unmount } = render(<ChapteredLibrary {...defaultProps} notes={notesOf(3)} isSearching searchQuery="cat" />);
+      settle();
+      expect(announcer()).toBeEmptyDOMElement();
+      unmount();
+      render(<ChapteredLibrary {...defaultProps} notes={notesOf(3)} isSearching searchQuery="cat" />);
+      settle();
+      expect(announcer()).toBeEmptyDOMElement();
+    });
+
+    it('still announces an empty search at once, and a count when results return', () => {
+      const { rerender } = render(<ChapteredLibrary {...defaultProps} notes={notesOf(5)} />);
+      rerender(<ChapteredLibrary {...defaultProps} notes={[]} isSearching searchQuery="zzz" />);
+      expect(announcer()).toHaveTextContent('No matching notes.');
+      settle();
+      expect(announcer()).toHaveTextContent('No matching notes.');
+      rerender(<ChapteredLibrary {...defaultProps} notes={notesOf(4)} isSearching searchQuery="z" />);
+      expect(announcer()).toBeEmptyDOMElement();
+      settle();
+      expect(announcer()).toHaveTextContent('4 notes match');
     });
   });
 

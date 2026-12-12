@@ -41,8 +41,12 @@ vi.mock('../contexts/AuthContext', () => ({
   useAuth: vi.fn(),
 }));
 
+// The last props the body received, for focus-on-open checks.
+const richTextProps = vi.hoisted(() => ({ current: null as null | { autoFocus?: boolean; onArrowUpAtTop?: () => boolean } }));
 vi.mock('./RichTextEditor', () => ({
-  RichTextEditor: ({ content, onChange, onBlur, onEditorReady }: { content: string; onChange: (c: string) => void; onBlur: () => void; onEditorReady: (editor: unknown) => void }) => (
+  RichTextEditor: ({ content, onChange, onBlur, onEditorReady, autoFocus, onArrowUpAtTop }: { content: string; onChange: (c: string) => void; onBlur: () => void; onEditorReady: (editor: unknown) => void; autoFocus?: boolean; onArrowUpAtTop?: () => boolean }) => {
+    richTextProps.current = { autoFocus, onArrowUpAtTop };
+    return (
     <div data-testid="rich-text-editor" onBlur={onBlur} ref={() => {
       if (editorReadyControl.current) onEditorReady(keyboardEditor);
     }}>
@@ -52,7 +56,8 @@ vi.mock('./RichTextEditor', () => ({
         onChange={(e) => onChange(e.target.value)}
       />
     </div>
-  ),
+    );
+  },
 }));
 
 vi.mock('./EditorSidebar', () => ({ EditorSidebar: () => null }));
@@ -433,6 +438,60 @@ describe('Editor', () => {
       expect(title).toHaveAttribute('data-long', 'true');
       fireEvent.change(title, { target: { value: 'Short' } });
       expect(title).not.toHaveAttribute('data-long');
+    });
+    it('opens a blank note with the caret in the body, not the title', async () => {
+      const blank = createMockNote({ id: 'note-blank', title: '', content: '' });
+      render(<Editor {...defaultProps} note={blank} />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+      expect(richTextProps.current?.autoFocus).toBe(true);
+      expect(screen.getByLabelText('Note title')).not.toHaveFocus();
+      expect(screen.getByLabelText('Note title')).toHaveAttribute('placeholder', 'Untitled');
+      expect(screen.getByLabelText('Note title')).toHaveValue('');
+    });
+    it('opens a titled note with an empty body in the body too', async () => {
+      render(<Editor {...defaultProps} note={createMockNote({ id: 'note-titled', title: 'Plan', content: '' })} />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+      expect(richTextProps.current?.autoFocus).toBe(true);
+      expect(screen.getByLabelText('Note title')).not.toHaveFocus();
+    });
+    it('opens a note with words in the body, as before', () => {
+      render(<Editor {...defaultProps} />);
+      expect(richTextProps.current?.autoFocus).toBe(true);
+    });
+    it('queues no save for a blank note that only took focus', async () => {
+      const onUpdate = vi.fn().mockResolvedValue(undefined);
+      render(<Editor {...defaultProps} onUpdate={onUpdate} note={createMockNote({ id: 'note-idle', title: '', content: '' })} />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(onUpdate).not.toHaveBeenCalled();
+    });
+    it('does not focus the body of a note released elsewhere', () => {
+      render(<Editor {...defaultProps} releasedElsewhere note={createMockNote({ id: 'note-released', title: '', content: '' })} />);
+      expect(richTextProps.current?.autoFocus).toBe(false);
+    });
+    it('keeps the open-time focus decision when the note is released later', () => {
+      const note = createMockNote({ id: 'note-later', title: '', content: '' });
+      const view = render(<Editor {...defaultProps} note={note} />);
+      view.rerender(<Editor {...defaultProps} note={note} releasedElsewhere />);
+      expect(richTextProps.current?.autoFocus).toBe(true);
+    });
+    it('does not move focus to the title when the body is emptied', async () => {
+      render(<Editor {...defaultProps} />);
+      const body = screen.getByTestId('editor-content');
+      body.focus();
+      fireEvent.change(body, { target: { value: '' } });
+      await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+      expect(screen.getByLabelText('Note title')).not.toHaveFocus();
+      expect(body).toHaveFocus();
+    });
+    it('moves ArrowUp from the top of the body to the end of the title', () => {
+      render(<Editor {...defaultProps} />);
+      const title = screen.getByLabelText<HTMLTextAreaElement>('Note title');
+      let handled = false;
+      act(() => { handled = richTextProps.current?.onArrowUpAtTop?.() ?? false; });
+      expect(handled).toBe(true);
+      expect(title).toHaveFocus();
+      expect(title.selectionStart).toBe('Test Note'.length);
+      expect(title.selectionEnd).toBe('Test Note'.length);
     });
     it('moves title Enter to the start of the body, except during composition', () => {
       render(<Editor {...defaultProps} />);
@@ -829,6 +888,23 @@ describe('Editor', () => {
       ]);
       for (const item of items) expect(item).toHaveAttribute('tabindex', '-1');
       expect(items[0]).toHaveFocus();
+    });
+
+    it('says under Download (.md) that exported files are not encrypted, as text, not an item', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(<Editor {...defaultProps} />);
+      await user.click(screen.getByRole('button', { name: 'Note actions' }));
+      const hint = screen.getByText('Exported files are not encrypted.');
+      expect(screen.getByRole('menuitem', { name: 'Download (.md)' })).toHaveAccessibleDescription('Exported files are not encrypted.');
+      expect(screen.getByRole('menuitem', { name: 'Copy as text' })).not.toHaveAttribute('aria-describedby');
+      expect(hint).not.toHaveAttribute('role');
+      expect(hint).not.toHaveAttribute('tabindex');
+      expect(hint.getAttribute('style')).not.toMatch(/opacity/);
+
+      // Roving focus steps from Download straight to Delete.
+      screen.getByRole('menuitem', { name: 'Download (.md)' }).focus();
+      await user.keyboard('{ArrowDown}');
+      expect(screen.getByRole('menuitem', { name: 'Delete note' })).toHaveFocus();
     });
 
     it('moves through items with the arrow keys, wrapping, and with Home and End', async () => {

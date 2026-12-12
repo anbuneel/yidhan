@@ -1,17 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { createMockNote } from '../test/factories';
 import type { NoteDeleteHandler } from '../types';
 import * as sanitize from '../utils/sanitize';
 import { NoteCard } from './NoteCard';
-
-function setPreviewHeight(preview: HTMLElement, clientHeight: number, scrollHeight: number) {
-  Object.defineProperties(preview, {
-    clientHeight: { configurable: true, value: clientHeight },
-    scrollHeight: { configurable: true, value: scrollHeight },
-  });
-}
 
 function renderPreviewCard(content: string, isCompact = false) {
   const note = createMockNote({ id: 'preview-note', content });
@@ -143,78 +138,125 @@ describe('NoteCard delete button on compact cards', () => {
   });
 });
 
-describe('NoteCard preview mask', () => {
-  it('does not mask a one-line preview', async () => {
-    const { container, rerenderCard } = renderPreviewCard('<p>One clear line.</p>');
-    const preview = container.querySelector<HTMLElement>('.note-card-preview');
-    if (!preview) throw new Error('Full card preview was not rendered');
+describe('NoteCard preview ends on an ellipsis, not a fade', () => {
+  const css = readFileSync(resolve(__dirname, '../index.css'), 'utf8')
+    .replace(/\r\n/g, '\n')
+    .replace(/\/\*[\s\S]*?\*\//g, '');
+  const previewRules = Array.from(css.matchAll(/([^{}]*\.note-card-preview[^{}]*)\{([^}]*)\}/g));
 
-    setPreviewHeight(preview, 24, 24);
-    rerenderCard('<p>One clear line, updated.</p>');
-
-    await waitFor(() => expect(preview).not.toHaveClass('note-card-preview-overflowing'));
+  it('clamps the preview to five lines in CSS, so the browser draws the ellipsis', () => {
+    const base = previewRules.find(([, selector]) => selector.trim() === '.note-card-preview');
+    expect(base?.[2]).toContain('-webkit-line-clamp: 5');
+    expect(base?.[2]).toContain('display: -webkit-box');
+    expect(base?.[2]).toContain('overflow: hidden');
   });
 
-  it('does not mask a preview exactly at the overflow boundary', async () => {
-    const { container, rerenderCard } = renderPreviewCard('<p>Boundary preview.</p>');
-    const preview = container.querySelector<HTMLElement>('.note-card-preview');
-    if (!preview) throw new Error('Full card preview was not rendered');
-
-    setPreviewHeight(preview, 128, 128);
-    rerenderCard('<p>Boundary preview, updated.</p>');
-
-    await waitFor(() => expect(preview).not.toHaveClass('note-card-preview-overflowing'));
+  it('never masks or fades note text', () => {
+    for (const [, , body] of previewRules) expect(body).not.toMatch(/mask-image/);
+    expect(css).not.toContain('note-card-preview-overflowing');
   });
 
-  it('masks overflowing full previews but keeps compact cards on their truncation path', async () => {
-    const { container, rerenderCard } = renderPreviewCard('<p>Long preview.</p>');
-    const preview = container.querySelector<HTMLElement>('.note-card-preview');
-    if (!preview) throw new Error('Full card preview was not rendered');
-
-    setPreviewHeight(preview, 128, 129);
-    rerenderCard('<p>Long preview with another clipped line.</p>');
-    await waitFor(() => expect(preview).toHaveClass('note-card-preview-overflowing'));
-
-    rerenderCard('<p>Long preview with another clipped line.</p>', true);
-    expect(container.querySelector('.note-card-preview')).toBeNull();
-    expect(container.querySelector('.note-card-preview-overflowing')).toBeNull();
+  it('keeps blocks inside the preview in one formatting context, or the clamp cannot count them', () => {
+    // A flex item or an overflow box is its own context: its lines escape the clamp.
+    for (const [selector, body] of previewRules) {
+      if (selector.trim() === '.note-card-preview') continue;
+      expect(body, selector).not.toMatch(/display:\s*(flex|grid|inline-block)/);
+      expect(body, selector).not.toMatch(/overflow:\s*(hidden|auto|scroll)/);
+    }
   });
 
-  it('shares one ResizeObserver across many full cards and skips observing compact cards (C4)', async () => {
+  it('renders the preview without an inline height cap or a measuring observer', () => {
     const observerSpy = vi.spyOn(window, 'ResizeObserver');
+    const { container } = renderPreviewCard('<p>One.</p><p>Two.</p><ul><li><p>Three</p></li></ul>');
+    const preview = container.querySelector<HTMLElement>('.note-card-preview')!;
 
-    const compactRender = render(
-      <NoteCard note={createMockNote({ id: 'compact-1' })} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} isCompact />
-    );
+    expect(preview.style.maxHeight).toBe('');
+    expect(preview).not.toHaveClass('note-card-preview-overflowing');
     expect(observerSpy).not.toHaveBeenCalled();
-    compactRender.unmount();
+    observerSpy.mockRestore();
+  });
 
-    const fullRender = render(
-      <>
-        <NoteCard note={createMockNote({ id: 'full-1' })} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} />
-        <NoteCard note={createMockNote({ id: 'full-2' })} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} />
-        <NoteCard note={createMockNote({ id: 'full-3' })} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} />
-      </>
+  it('clamps a search snippet to five lines too', () => {
+    const note = createMockNote({ title: 'T', content: `<p>${'alpha beta '.repeat(80)}</p>` });
+    const { container } = render(
+      <NoteCard note={note} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} searchQuery="alpha" />
+    );
+    const snippet = container.querySelector<HTMLElement>('.search-snippet')!;
+    expect(snippet).toHaveClass('line-clamp-5');
+    expect(snippet.style.maxHeight).toBe('');
+    expect(snippet.querySelector('mark')).not.toBeNull();
+  });
+});
+
+describe('NoteCard untitled note shows its first line', () => {
+  function renderUntitled(content: string, props: { isCompact?: boolean; searchQuery?: string } = {}) {
+    const note = createMockNote({ id: 'untitled', title: '', content });
+    return render(
+      <NoteCard note={note} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} {...props} />
+    );
+  }
+
+  it('uses the first line as the title and in both accessible names', () => {
+    const { container } = renderUntitled('<p>Call the plumber</p><p>Ask about Friday.</p>');
+
+    expect(container.querySelector('h3')).toHaveTextContent('Call the plumber');
+    expect(screen.getByRole('button', { name: 'Open note: Call the plumber' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Note: Call the plumber' })).toBeInTheDocument();
+  });
+
+  it('starts the preview from the second line, so the first is not shown twice', () => {
+    const { container } = renderUntitled('<p>Call the plumber</p><p>Ask about Friday.</p>');
+    const preview = container.querySelector('.note-card-preview')!;
+
+    expect(preview).toHaveTextContent('Ask about Friday.');
+    expect(preview).not.toHaveTextContent('Call the plumber');
+  });
+
+  it('shows no "No content" under a note that is only its first line', () => {
+    const { container } = renderUntitled('<p>Just this</p>');
+
+    expect(container.querySelector('h3')).toHaveTextContent('Just this');
+    expect(container.querySelector('.note-card-preview')).toHaveTextContent('');
+  });
+
+  it('still shows "Untitled" and "No content" for a note with no title and no body', () => {
+    const { container } = renderUntitled('');
+
+    expect(container.querySelector('h3')).toHaveTextContent('Untitled');
+    expect(container.querySelector('.note-card-preview')).toHaveTextContent('No content');
+    expect(screen.getByRole('button', { name: 'Open note: Untitled' })).toBeInTheDocument();
+  });
+
+  it('starts a compact preview from the second line too', () => {
+    const { container } = renderUntitled('<p>Groceries</p><ul><li><p>Milk</p></li></ul>', { isCompact: true });
+
+    expect(container.querySelector('h3')).toHaveTextContent('Groceries');
+    expect(container.querySelector('p.truncate')).toHaveTextContent('Milk');
+    expect(container.querySelector('p.truncate')).not.toHaveTextContent('Groceries');
+  });
+
+  it('shows markup in the first line as text, never as elements', () => {
+    const { container } = renderUntitled('<p>&lt;img src=x onerror=alert(1)&gt; &amp; more</p>');
+    const title = container.querySelector('h3')!;
+
+    expect(title).toHaveTextContent('<img src=x onerror=alert(1)> & more');
+    expect(title.querySelector('img')).toBeNull();
+  });
+
+  it('highlights a search match in the first-line title', () => {
+    const { container } = renderUntitled('<p>Sundial repair</p><p>Bring the brass gnomon.</p>', { searchQuery: 'sundial' });
+
+    expect(container.querySelector('h3 mark')).toHaveTextContent('Sundial');
+  });
+
+  it('leaves a titled note alone', () => {
+    const note = createMockNote({ title: 'Kept title', content: '<p>Body line</p>' });
+    const { container } = render(
+      <NoteCard note={note} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} />
     );
 
-    expect(observerSpy).toHaveBeenCalledTimes(1);
-    const sharedInstance = observerSpy.mock.results[0].value as { observe: ReturnType<typeof vi.fn>; disconnect: ReturnType<typeof vi.fn> };
-    expect(sharedInstance.observe).toHaveBeenCalledTimes(3);
-
-    fullRender.unmount();
-    expect(sharedInstance.disconnect).toHaveBeenCalledTimes(1);
-
-    // Remount after all cards unmounted must create a clean observer and detect overflow.
-    const remount = render(
-      <NoteCard note={createMockNote({ id: 'full-4' })} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} />
-    );
-    expect(observerSpy).toHaveBeenCalledTimes(2);
-    const preview = remount.container.querySelector<HTMLElement>('.note-card-preview')!;
-    setPreviewHeight(preview, 128, 200);
-    remount.rerender(
-      <NoteCard note={createMockNote({ id: 'full-4', content: '<p>Updated overflow</p>' })} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} />
-    );
-    await waitFor(() => expect(preview).toHaveClass('note-card-preview-overflowing'));
+    expect(container.querySelector('h3')).toHaveTextContent('Kept title');
+    expect(container.querySelector('.note-card-preview')).toHaveTextContent('Body line');
   });
 });
 
@@ -647,7 +689,7 @@ describe('NoteCard touch icon contrast', () => {
     for (const cls of TOUCH) expect(classes(unpin)).not.toContain(cls);
   });
 
-  it('keeps the compact pinned row pin at full strength', () => {
+  it('keeps the pin on a compact card in the Pinned chapter at full strength', () => {
     renderNote({ pinned: true }, { isCompact: true, keepPin: true });
     const unpin = screen.getByRole('button', { name: 'Unpin note' });
     expect(classes(unpin)).toContain('opacity-100');

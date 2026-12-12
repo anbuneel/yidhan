@@ -8,6 +8,7 @@ import { NoteCard } from './NoteCard';
 import { SwipeableNoteCard } from './SwipeableNoteCard';
 import { LockedNoteCard } from './LockedNoteCard';
 import { useTouchCapable } from '../hooks/useMobileDetect';
+import { noteFirstLine } from '../utils/noteFirstLine';
 
 const INITIAL_CARD_COUNT = 6;
 const BATCH_SIZE = 6;
@@ -130,14 +131,9 @@ export const ChapterSection = memo(function ChapterSection({
   // lone card isn't stranded at column 1 of a wide, empty band. At 3+ cards the
   // full-width 3/2/1 grid is preserved. Widths track the app-true card width
   // (~440px) plus the 20px masonry gutter.
+  // Pinned notes are ordinary cards in the same grid as every other chapter.
   const cardCount = displayNotes.length;
-  // Item 111: one or two pinned notes sit as a left-aligned row of compact cards
-  // sized to content (`.pinned-row` in index.css). Search keeps the grid. The row
-  // is the same Masonry tree with a class, so a third pin does not remount it.
-  const isPinnedRow = isPinned && !isSearching && cardCount < 3;
-  const lowCountMaxWidth = isPinnedRow
-    ? undefined
-    : cardCount === 1 ? '480px' : cardCount === 2 ? '960px' : undefined;
+  const lowCountMaxWidth = cardCount === 1 ? '480px' : cardCount === 2 ? '960px' : undefined;
   const masonryBreakpoints = {
     default: Math.min(3, cardCount) || 1,
     1100: Math.min(2, cardCount) || 1,
@@ -200,11 +196,18 @@ export const ChapterSection = memo(function ChapterSection({
   const opacity = CHAPTER_OPACITY[chapterKey];
   const shouldAnimateEntrance = animateEntrance && !isSearching;
 
-  // Get first 3 note titles for collapsed preview
-  const previewTitles = notes
-    .slice(0, 3)
-    .map((n) => n.title || 'Untitled')
-    .join(' · ');
+  // First 3 note titles for the collapsed preview. An untitled note shows its
+  // first line, as its card does.
+  const showsCollapsedPreview = isCollapsible && !effectiveExpanded;
+  const previewTitles = useMemo(
+    () => showsCollapsedPreview
+      ? notes
+        .slice(0, 3)
+        .map((n) => n.title || noteFirstLine(n.content) || 'Untitled')
+        .join(' · ')
+      : '',
+    [notes, showsCollapsedPreview]
+  );
 
   const isHeaderInteractive = isCollapsible && !isSearching;
   const toggleExpanded = () => setIsExpanded((expanded) => !expanded);
@@ -306,7 +309,7 @@ export const ChapterSection = memo(function ChapterSection({
       )}
 
       {/* Collapsed Preview (only for collapsible sections when not searching) */}
-      {isCollapsible && !effectiveExpanded && previewTitles && (
+      {showsCollapsedPreview && previewTitles && (
         <div
           className="px-6 md:px-12 pb-2"
           style={{
@@ -337,7 +340,7 @@ export const ChapterSection = memo(function ChapterSection({
             >
               <Masonry
                 breakpointCols={masonryBreakpoints}
-                className={isPinnedRow ? 'masonry-grid pinned-row' : 'masonry-grid'}
+                className="masonry-grid"
                 columnClassName="masonry-grid-column"
               >
                 {displayNotes.map((note, index) => (
@@ -359,7 +362,7 @@ export const ChapterSection = memo(function ChapterSection({
                       <LockedNoteCard
                         note={note}
                         onRetry={onRetryLockedNote}
-                        isCompact={isCompact || isPinnedRow}
+                        isCompact={isCompact}
                       />
                     ) : isTouchDevice ? (
                       <SwipeableNoteCard
@@ -367,8 +370,9 @@ export const ChapterSection = memo(function ChapterSection({
                         onClick={onNoteClick}
                         onDelete={onNoteDelete}
                         onTogglePin={onTogglePin}
-                        isCompact={isCompact || isPinnedRow}
-                        keepPin={isPinnedRow}
+                        isCompact={isCompact}
+                        // Phone cards drop the pin button; the Pinned chapter keeps it to unpin.
+                        keepPin={isPinned}
                         searchQuery={isSearching ? searchQuery : undefined}
                         searchMatchTerms={searchMatchTerms?.get(note.id)}
                         isFocused={note.id === focusedNoteId}
@@ -379,8 +383,9 @@ export const ChapterSection = memo(function ChapterSection({
                         onClick={onNoteClick}
                         onDelete={onNoteDelete}
                         onTogglePin={onTogglePin}
-                        isCompact={isCompact || isPinnedRow}
-                        keepPin={isPinnedRow}
+                        isCompact={isCompact}
+                        // Phone cards drop the pin button; the Pinned chapter keeps it to unpin.
+                        keepPin={isPinned}
                         searchQuery={isSearching ? searchQuery : undefined}
                         searchMatchTerms={searchMatchTerms?.get(note.id)}
                         isFocused={note.id === focusedNoteId}

@@ -5,14 +5,16 @@ import { TagBadgeList } from './TagBadge';
 import { sanitizeHtml, escapeHtml, htmlToPlainText } from '../utils/sanitize';
 import { parseSearchQuery } from '../utils/searchQuery';
 import { buildSearchSnippet, highlightSearchText } from '../utils/searchText';
+import { noteFirstLine, withoutFirstLine } from '../utils/noteFirstLine';
 
 interface NoteCardProps {
   note: Note;
   onClick: (id: string) => void;
   onDelete: NoteDeleteHandler;
   onTogglePin: (id: string, pinned: boolean) => void;
+  /** The phone library's one-line card. */
   isCompact?: boolean;
-  /** Keep the pin button on a compact card: the pinned row's only mouse unpin. */
+  /** Keep the pin button on a compact card: the Pinned chapter's mouse unpin. */
   keepPin?: boolean;
   isDecorative?: boolean;
   searchQuery?: string;
@@ -31,7 +33,7 @@ interface PreviewLimits {
   hardTextChars: number;
 }
 
-/** Full cards clip at 8em, so a few blocks are always enough. */
+/** Full cards show five lines, so a few blocks are always enough. */
 const FULL_PREVIEW_LIMITS: PreviewLimits = {
   maxBlocks: 8,
   maxTotalBlocks: 20,
@@ -267,81 +269,6 @@ function truncateHtmlForPreview(
   return { html, truncated: false };
 }
 
-type OverflowListener = (isOverflowing: boolean) => void;
-
-const overflowListeners = new Map<HTMLElement, OverflowListener>();
-const pendingOverflowChecks = new Set<HTMLElement>();
-let sharedOverflowObserver: ResizeObserver | null = null;
-let overflowFrameId: number | null = null;
-
-function flushOverflowChecks(): void {
-  overflowFrameId = null;
-  if (pendingOverflowChecks.size === 0) return;
-
-  // Read every queued preview before issuing any state updates so layout is
-  // measured once per animation frame instead of interleaved per card.
-  const measurements: Array<[OverflowListener, boolean]> = [];
-  pendingOverflowChecks.forEach((element) => {
-    const listener = overflowListeners.get(element);
-    if (!listener || !element.isConnected) return;
-    measurements.push([listener, element.scrollHeight > element.clientHeight]);
-  });
-  pendingOverflowChecks.clear();
-
-  for (const [listener, isOverflowing] of measurements) {
-    listener(isOverflowing);
-  }
-}
-
-function scheduleOverflowCheck(element: HTMLElement): void {
-  pendingOverflowChecks.add(element);
-  if (overflowFrameId !== null) return;
-  if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-    overflowFrameId = window.requestAnimationFrame(flushOverflowChecks);
-  } else {
-    flushOverflowChecks();
-  }
-}
-
-function ensureSharedOverflowObserver(): ResizeObserver | null {
-  if (sharedOverflowObserver) return sharedOverflowObserver;
-  if (typeof ResizeObserver === 'undefined') return null;
-
-  sharedOverflowObserver = new ResizeObserver((entries) => {
-    for (const entry of entries) {
-      if (entry.target instanceof HTMLElement && overflowListeners.has(entry.target)) {
-        scheduleOverflowCheck(entry.target);
-      }
-    }
-  });
-  return sharedOverflowObserver;
-}
-
-function observePreviewOverflow(element: HTMLElement, listener: OverflowListener): () => void {
-  overflowListeners.set(element, listener);
-  const observer = ensureSharedOverflowObserver();
-  observer?.observe(element);
-  scheduleOverflowCheck(element);
-
-  return () => {
-    overflowListeners.delete(element);
-    pendingOverflowChecks.delete(element);
-    sharedOverflowObserver?.unobserve(element);
-    if (overflowListeners.size === 0) {
-      sharedOverflowObserver?.disconnect();
-      sharedOverflowObserver = null;
-      if (
-        overflowFrameId !== null &&
-        typeof window !== 'undefined' &&
-        typeof window.cancelAnimationFrame === 'function'
-      ) {
-        window.cancelAnimationFrame(overflowFrameId);
-        overflowFrameId = null;
-      }
-    }
-  };
-}
-
 /**
  * The mark of a pinned note: a bare marigold bookmark, 13x17, notched at 74%.
  * Experiment: marigold alone is about 2.1:1 on the white card (DESIGN.md).
@@ -386,9 +313,7 @@ export const NoteCard = memo(function NoteCard({
 }: NoteCardProps) {
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [isPreviewOverflowing, setIsPreviewOverflowing] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
-  const previewRef = useRef<HTMLDivElement>(null);
   const deleteRequestedRef = useRef(false);
   const mountedRef = useRef(true);
   const noteIdRef = useRef(note.id);
@@ -405,6 +330,14 @@ export const NoteCard = memo(function NoteCard({
   const searchTerms = searchMatchTerms ?? parsedSearchTerms;
   const hasSearchTerms = searchTerms.length > 0;
 
+  // A note with no title shows the first line of its body instead, and the preview
+  // starts from the second line. Display only: the stored title stays empty.
+  const firstLine = useMemo(
+    () => (note.title ? '' : noteFirstLine(truncateHtmlForPreview(note.content).html)),
+    [note.title, note.content]
+  );
+  const displayTitle = note.title || firstLine;
+
   // Run DOMPurify only for what this render mode needs: compact cards and
   // search results need plain text; full cards without a search snippet need HTML.
   // Outside search, slice long notes on block boundaries before sanitising.
@@ -413,10 +346,16 @@ export const NoteCard = memo(function NoteCard({
   const needsPlainText = isCompact || hasSearchTerms;
   const { plainText, plainTextTruncated } = useMemo(() => {
     if (!needsPlainText) return { plainText: '', plainTextTruncated: false };
-    if (hasSearchTerms) return { plainText: htmlToPlainText(note.content), plainTextTruncated: false };
-    const preview = truncateHtmlForPreview(note.content, COMPACT_PREVIEW_LIMITS);
+    if (hasSearchTerms) {
+      const body = firstLine ? withoutFirstLine(note.content) : note.content;
+      return { plainText: htmlToPlainText(body), plainTextTruncated: false };
+    }
+    const body = firstLine
+      ? withoutFirstLine(truncateHtmlForPreview(note.content).html)
+      : note.content;
+    const preview = truncateHtmlForPreview(body, COMPACT_PREVIEW_LIMITS);
     return { plainText: htmlToPlainText(preview.html), plainTextTruncated: preview.truncated };
-  }, [needsPlainText, hasSearchTerms, note.content]);
+  }, [needsPlainText, hasSearchTerms, note.content, firstLine]);
   const compactPreview = isCompact
     ? plainText.slice(0, COMPACT_PREVIEW_CHARS) +
       (plainText.length > COMPACT_PREVIEW_CHARS || plainTextTruncated ? '...' : '')
@@ -429,38 +368,18 @@ export const NoteCard = memo(function NoteCard({
   }, [hasSearchTerms, plainText, searchTerms]);
   const needsHtmlPreview = !isCompact && !searchSnippet;
   // Sanitized HTML preview preserves task list checkboxes, formatting structure
-  const htmlPreview = useMemo(
-    () => (needsHtmlPreview ? sanitizeHtml(truncateHtmlForPreview(note.content).html) : ''),
-    [needsHtmlPreview, note.content]
-  );
+  const htmlPreview = useMemo(() => {
+    if (!needsHtmlPreview) return '';
+    const preview = truncateHtmlForPreview(note.content).html;
+    return sanitizeHtml(firstLine ? withoutFirstLine(preview) : preview);
+  }, [needsHtmlPreview, note.content, firstLine]);
   const highlightedTitle = useMemo(() => {
     // A title is plain text (validateNoteTitle); escape it once for innerHTML.
-    if (!hasSearchTerms) return escapeHtml(note.title);
-    return highlightSearchText(note.title, searchTerms);
-  }, [hasSearchTerms, note.title, searchTerms]);
-
-  useEffect(() => {
-    if (!needsHtmlPreview) {
-      setIsPreviewOverflowing(false);
-      return;
-    }
-
-    const preview = previewRef.current;
-    if (!preview) return;
-
-    return observePreviewOverflow(preview, (isOverflowing) => {
-      setIsPreviewOverflowing((current) =>
-        current === isOverflowing ? current : isOverflowing
-      );
-    });
-  }, [needsHtmlPreview]);
-
-  useEffect(() => {
-    if (!needsHtmlPreview) return;
-    const preview = previewRef.current;
-    if (!preview) return;
-    scheduleOverflowCheck(preview);
-  }, [htmlPreview, needsHtmlPreview]);
+    if (!hasSearchTerms) return escapeHtml(displayTitle);
+    return highlightSearchText(displayTitle, searchTerms);
+  }, [hasSearchTerms, displayTitle, searchTerms]);
+  // A note that is only a first line has nothing left to preview.
+  const emptyPreviewText = firstLine ? '' : 'No content';
 
   const handleDeleteClick = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -531,7 +450,7 @@ export const NoteCard = memo(function NoteCard({
       role={isDecorative ? undefined : 'group'}
       data-library-card-id={isDecorative ? undefined : note.id}
       tabIndex={isDecorative ? undefined : isFocused ? 0 : -1}
-      aria-label={isDecorative ? undefined : `Note: ${note.title || 'Untitled'}`}
+      aria-label={isDecorative ? undefined : `Note: ${displayTitle || 'Untitled'}`}
       className={`
         group
         note-card
@@ -562,7 +481,7 @@ export const NoteCard = memo(function NoteCard({
         <button
           type="button"
           className="absolute inset-0 z-10 h-full w-full rounded-[inherit] border-0 bg-transparent p-0 focus-ring"
-          aria-label={`Open note: ${note.title || 'Untitled'}`}
+          aria-label={`Open note: ${displayTitle || 'Untitled'}`}
           // One tab stop per card: while the card holds the J/K roving focus, the
           // card is the stop (Enter opens it) and this button leaves the tab order.
           tabIndex={isFocused ? -1 : undefined}
@@ -570,7 +489,7 @@ export const NoteCard = memo(function NoteCard({
         />
       )}
 
-      {/* Pin button - top-right corner (full mode, or the compact pinned row).
+      {/* Pin button - top-right corner (full cards, and compact cards in the Pinned chapter).
           Touch screens have no hover, so an unpinned pin always shows there, and on
           any device with a touch pointer (a touch laptop reports hover); otherwise
           the corner is an invisible pin target. */}
@@ -609,13 +528,18 @@ export const NoteCard = memo(function NoteCard({
         </span>
       )}
 
-      {/* Title row - with inline pin in compact mode */}
-      <div className={`flex items-center gap-2 ${isCompact ? 'mb-1' : 'mb-3'} ${keepPin ? 'pr-9' : ''} shrink-0`}>
+      {/* Title row - with inline pin in compact mode. A standing pinned mark takes
+          the top-right corner, so a long title wraps short of it. */}
+      <div
+        className={`flex items-center gap-2 ${isCompact ? 'mb-1' : 'mb-3'} ${
+          isCompact ? (keepPin ? 'pr-9' : '') : note.pinned ? 'pr-6' : ''
+        } shrink-0`}
+      >
         {/* Inline pin icon (compact mode only, unless the pin button is kept) */}
         {isCompact && !keepPin && note.pinned && (
           <PinnedMark className="shrink-0" />
         )}
-        {/* Title - sanitized to prevent XSS */}
+        {/* Title: plain text, escaped once (or highlighted) for innerHTML */}
         <h3
           className={`
             font-semibold
@@ -633,12 +557,11 @@ export const NoteCard = memo(function NoteCard({
       {/* Search results use the match snippets; ordinary cards keep their rich preview. */}
       {searchSnippet ? (
         <p
-          className="search-snippet text-sm overflow-hidden"
+          className="search-snippet text-sm overflow-hidden line-clamp-5"
           style={{
             fontFamily: 'var(--font-body)',
             color: 'var(--color-text-secondary)',
             lineHeight: 1.6,
-            maxHeight: '8em',
           }}
           dangerouslySetInnerHTML={{ __html: searchSnippet }}
         />
@@ -650,19 +573,18 @@ export const NoteCard = memo(function NoteCard({
             color: 'var(--color-text-secondary)',
           }}
         >
-          {compactPreview || 'No content'}
+          {compactPreview || emptyPreviewText}
         </p>
       ) : (
         <div
-          ref={previewRef}
-          className={`overflow-hidden note-card-preview ${isPreviewOverflowing ? 'note-card-preview-overflowing' : ''}`}
+          className="note-card-preview"
           style={{
             fontFamily: 'var(--font-body)',
             color: 'var(--color-text-secondary)',
-            // Content-driven height up to ~5 lines; overflowing text fades at the cut.
-            maxHeight: '8em',
           }}
-          dangerouslySetInnerHTML={{ __html: htmlPreview || 'No content' }}
+          // Up to five lines; a longer note ends on a full-contrast line with an
+          // ellipsis (line clamp in index.css), never a fade.
+          dangerouslySetInnerHTML={{ __html: htmlPreview || emptyPreviewText }}
         />
       )}
 
@@ -695,8 +617,8 @@ export const NoteCard = memo(function NoteCard({
         </time>
 
         {/* Delete button. Shown at hover opacity on touch screens, for the same reason
-            as the pin button. Compact cards are the phone library and desktop pinned
-            rows: they show it on touch screens only, because there is no swipe to delete
+            as the pin button. Compact cards are the phone library: they show it on
+            touch screens only, because there is no swipe to delete
             (removed in #162 as too easy to trigger). */}
         {!isDecorative && (
           <button type="button"

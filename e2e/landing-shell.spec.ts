@@ -186,7 +186,7 @@ test.describe('Landing sample sheet', () => {
 
     await page.goto('/');
     await page.getByRole('button', { name: /^try writing$/i }).first().tap();
-    await expect(page.getByPlaceholder(/untitled/i)).toBeFocused();
+    await expect(page.getByRole('textbox', { name: 'Note body' })).toBeFocused();
     await expect(page.getByLabel('Note title')).toHaveValue('');
     await context.close();
   });

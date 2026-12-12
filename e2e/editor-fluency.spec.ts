@@ -15,7 +15,7 @@ async function openBlankPracticeNote(page: Page): Promise<void> {
   await page.goto('/demo');
   // Demo hydration seeds its starter notes asynchronously. Waiting for the
   // seed prevents an early new-note click from racing that initial state load.
-  await expect(page.getByRole('heading', { name: 'Welcome to Yidhan', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Opening draft', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'New note', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'New note', exact: true }).click();
   await expect(page.getByTestId('note-editor')).toBeVisible();

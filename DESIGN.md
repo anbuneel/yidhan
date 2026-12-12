@@ -124,6 +124,11 @@ A destructive item inside a menu ("Delete note" in the editor's Note actions men
 plain text in `--color-destructive`. `--color-destructive-text` is for text on the red
 fill, not for a menu item. Delete is never a standing icon beside the way out.
 
+A menu may hold one line of supporting text under the items it explains ("Exported
+files are not encrypted."): 12px, weight 400, `--color-text-tertiary`, never faded. It
+is not a menu item. Arrow keys skip it, and the items it explains point to it with
+`aria-describedby`.
+
 **The dark theme flips CTA polarity:** a light green fill with dark text, not a dark
 green with white text. The reasoning, first made for gold, is in `DECISIONS.md`
 (2026-03-22).
@@ -285,3 +290,9 @@ private journal.
 
 Some existing labels use softer names ("Faded notes" for trash, "Letting go" for
 account deletion). Keep them consistent where they appear; do not add more.
+
+Say what a control does in the reader's words, not the system's: "Stop sharing", not
+"Revoke link"; "No matching notes", not "No thoughts found".
+
+Note text on a card is never faded. A long preview ends on a full-contrast line with an
+ellipsis.

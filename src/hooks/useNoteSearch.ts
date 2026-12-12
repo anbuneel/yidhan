@@ -627,7 +627,7 @@ export function useNoteSearchResults(
 
     // The plain-text fallback has no fuzzy matching. While MiniSearch is still
     // loading, hold the previous non-empty results (or filter-matching notes)
-    // instead of returning [] so "No thoughts found" only appears after the real
+    // instead of returning [] so "No matching notes" only appears after the real
     // index answers (or if the chunk fails to load).
     if (!searchState.index && matchedNotes.length === 0 && !effectiveChunkFailed) {
       const candidates = notes.filter(

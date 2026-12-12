@@ -19,6 +19,60 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-12 — A new note starts in the body, and an untitled note shows its first line
+
+**Status:** Active
+
+**Why:** A new note opened with the caret in the title. A thought caught in a hurry had
+to get past "Untitled" first, and a note saved without a title showed as "Untitled" on
+its card, which says nothing about it. The product's second success criterion is that a
+thought lands before the impulse passes. The design review of 2026-12-12 raised it and
+the owner agreed.
+
+**Decision:** A note opens with the caret in the body, a blank note included. The title
+is optional. ArrowUp on the first line of the body moves to the title, and Enter in the
+title moves to the body, so the keyboard reaches both. A note with no title shows the
+first line of its body as its card title, cut at a word end near 80 characters, and the
+preview starts at the second line. This is display only. Nothing is written into the
+title, the encrypted payload or the sync queue, so an untitled note stays untitled on
+every device and in every export. The iPhone app should match.
+
+**Rejected:** Writing the first line into the title on save (it changes the writer's
+note, and every device would then disagree about whether the title was typed). Keeping
+"Untitled" on the card while moving the caret (the card would still say nothing).
+Leaving the caret in the title.
+
+## 2026-12-12 — The library after the design review: full pinned cards, readable previews, a way out of an empty search
+
+**Status:** Active
+
+**Why:** The owner went through the rest of `docs/reviews/2026-12-12-ui-ux-review.md`
+one finding at a time. `docs/reviews/2026-12-12-ui-ux-review-outcome.md` lists every
+finding and what was decided. These are the library decisions.
+
+**Decision:** Pinned notes are full cards in the same grid as every other chapter, at
+every pin count. The compact pinned row is gone: one small card alone in a wide row
+looked less important than the notes below it. A long preview ends on a full-contrast
+line with an ellipsis, after five lines; the fade made real words unreadable. A search
+with no results says "No matching notes" and offers "Clear search", and "Search all
+notes" when a tag filter is on, which drops the filter and keeps the query. Coming back
+from a note opened from a card puts keyboard focus on that card. A screen reader hears
+the result count once typing stops. The Practice Space no longer gives new visitors a
+pinned welcome note; a visitor who has one keeps it.
+
+Two wording choices go with these. The Share as letter dialog leads with who can read
+the link, and "Revoke" is "Stop sharing". The export menus say that exported files are
+not encrypted.
+
+A list view, one line per note, will be built as an option with cards as the default.
+That pulls roadmap item 30 forward on the owner's call, ahead of its gate.
+
+**Rejected:** A wide spread for a single pinned note, as the review's Folio design drew
+it (the owner chose a normal card). Keeping "No thoughts found" with the new actions.
+Rows as the only library layout. The review's other two designs, a large page title,
+the notice beside "Try writing", new sync wording and a user study: reasons are in the
+outcome file.
+
 ## 2026-12-12 — Trial: a bare marigold bookmark for pinned notes, and the landing sample opens the note it shows
 
 **Status:** Active (trial)

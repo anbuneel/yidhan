@@ -32,7 +32,7 @@ describe('Practice Space sign-up prompt count and guards (B4)', () => {
     vi.useRealTimers();
   });
 
-  it('counts 0 for untouched starter notes, never 5', () => {
+  it('counts 0 for untouched starter notes, never 4', () => {
     const starters = createDemoStarterPreviewState().notes.map((n) => ({
       id: n.localId,
       title: n.title,
@@ -40,11 +40,11 @@ describe('Practice Space sign-up prompt count and guards (B4)', () => {
       pinned: n.pinned,
     }));
 
-    expect(starters.length).toBeGreaterThanOrEqual(5);
+    expect(starters.length).toBeGreaterThanOrEqual(4);
     expect(countPracticeWork(starters)).toBe(0);
 
     const { result } = renderHook(() => useDemoState());
-    expect(result.current.notes.length).toBeGreaterThanOrEqual(5);
+    expect(result.current.notes.length).toBeGreaterThanOrEqual(4);
     expect(result.current.userNoteCount).toBe(0);
   });
 
@@ -52,13 +52,13 @@ describe('Practice Space sign-up prompt count and guards (B4)', () => {
     seedDemoState();
 
     // Edit one starter note.
-    updateDemoNote('starter-welcome', { content: '<p>Edited by visitor</p>' });
+    updateDemoNote('starter-revision', { content: '<p>Edited by visitor</p>' });
     // Create two new notes.
     createDemoNote({ title: 'First', content: '<p>One</p>', pinned: false, tagIds: [] });
     createDemoNote({ title: 'Second', content: '<p>Two</p>', pinned: false, tagIds: [] });
 
     const { result } = renderHook(() => useDemoState());
-    expect(result.current.notes.length).toBe(7); // 5 starters + 2 created
+    expect(result.current.notes.length).toBe(6); // 4 starters + 2 created
     expect(result.current.userNoteCount).toBe(3); // 1 edited starter + 2 created
   });
 

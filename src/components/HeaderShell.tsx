@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { useId, useState, useEffect, useRef, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import type { Theme } from '../types';
 import { useOptionalAuth } from '../contexts/authState';
 import { Logo } from './Logo';
@@ -61,6 +61,8 @@ export interface MenuItemConfig {
 
 export interface MenuSectionConfig {
   items: MenuItemConfig[];
+  /** Supporting text shown under the items. Each item in the section is described by it. */
+  hint?: string;
 }
 
 interface HeaderShellProps {
@@ -117,6 +119,7 @@ export function HeaderShell({
   );
   const isWideHeader = useSyncExternalStore(subscribe, getSnapshot, () => true);
   const profileMenuRef = useRef<HTMLDivElement>(null);
+  const hintIdPrefix = useId();
 
   // Get user display info
   const userFullName = user?.user_metadata?.full_name as string | undefined;
@@ -319,7 +322,9 @@ export function HeaderShell({
                 )}
 
                 {/* Custom menu sections */}
-                {menuSections?.map((section) => (
+                {menuSections?.map((section, sectionIndex) => {
+                  const hintId = section.hint ? `${hintIdPrefix}-hint-${sectionIndex}` : undefined;
+                  return (
                   <div key={section.items.map((item) => item.label).join('|')}>
                     <div
                       className="my-1 mx-3"
@@ -329,6 +334,7 @@ export function HeaderShell({
                       <button type="button"
                         key={item.label}
                         role="menuitem"
+                        aria-describedby={hintId}
                         onClick={() => {
                           setIsProfileMenuOpen(false);
                           // Restore focus to the persistent avatar trigger before invoking a
@@ -353,8 +359,22 @@ export function HeaderShell({
                         {item.badge}
                       </button>
                     ))}
+                    {section.hint && (
+                      // Plain text, not a menu item: no role, no tab stop, not clickable.
+                      <div
+                        id={hintId}
+                        className="px-4 pb-2 text-xs font-normal"
+                        style={{
+                          fontFamily: 'var(--font-body)',
+                          color: 'var(--color-text-tertiary)',
+                        }}
+                      >
+                        {section.hint}
+                      </div>
+                    )}
                   </div>
-                ))}
+                  );
+                })}
 
                 <div
                   className="my-1 mx-3"

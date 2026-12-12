@@ -1124,23 +1124,27 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
     setRemoteUpdate(null);
   }, [remoteUpdate]);
 
-  // Check if note has meaningful content (not just empty HTML)
-  // Uses current content state, not note.content prop, to handle unsaved changes
-  const hasContent = (() => {
-    const stripped = content.replace(/<[^>]*>/g, '').trim();
-    return stripped.length > 0;
-  })();
+  // A note opens with the caret in the body, a blank note included: the title is
+  // optional. Decided once per mount, so a later change never moves the caret.
+  // A note released elsewhere is not one to start typing in.
+  const [focusBodyOnOpen] = useState(() => !releasedElsewhere);
 
-  // Auto-resize title on mount and handle initial focus
+  // ArrowUp on the body's first line moves to the end of the title.
+  const focusTitleFromBody = useCallback(() => {
+    const el = titleRef.current;
+    if (!el) return false;
+    el.focus();
+    const end = el.value.length;
+    el.setSelectionRange(end, end);
+    return true;
+  }, []);
+
+  // Auto-resize title on mount
   useEffect(() => {
     const el = titleRef.current;
     if (!el) return;
-    const shouldFocus = !hasContent;
-    requestAnimationFrame(() => {
-      if (shouldFocus) el.focus();
-      fitTitle(el);
-    });
-  }, [note.id, hasContent]);
+    requestAnimationFrame(() => fitTitle(el));
+  }, [note.id]);
 
   // The title rests at two lines and opens in full while the writer is in it.
   // Line breaks move with the window width and when the display font arrives.
@@ -1604,6 +1608,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
             {/* Export options */}
             <button type="button" role="menuitem" tabIndex={-1}
               onClick={handleExportMarkdown}
+              aria-describedby="editor-export-hint"
               className="w-full px-4 py-2 text-left text-sm flex items-center gap-3 transition-colors duration-150 focus-ring focus-visible:bg-[var(--color-bg-secondary)]"
               style={{
                 fontFamily: 'var(--font-body)',
@@ -1621,6 +1626,17 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
               </svg>
               Download (.md)
             </button>
+            {/* Plain text, not a menu item: no role, no tab stop, not clickable. */}
+            <div
+              id="editor-export-hint"
+              className="px-4 pb-2 text-xs font-normal"
+              style={{
+                fontFamily: 'var(--font-body)',
+                color: 'var(--color-text-tertiary)',
+              }}
+            >
+              Exported files are not encrypted.
+            </div>
 
             {/* Delete sits last, behind a divider, so the way out stays more visible
                 than the destructive action. */}
@@ -1967,7 +1983,8 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
               onChange={handleContentChange}
               onBlur={performSave}
               noteId={note.id}
-              autoFocus={hasContent}
+              autoFocus={focusBodyOnOpen}
+              onArrowUpAtTop={focusTitleFromBody}
               onEditorReady={setEditor}
             />
           </div>

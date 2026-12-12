@@ -1,5 +1,5 @@
 import { fireEvent, render, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Editor } from '@tiptap/react';
 import { RichTextEditor } from './RichTextEditor';
 
@@ -212,5 +212,148 @@ describe('RichTextEditor extensions', () => {
     await waitFor(() => {
       expect(view.container.querySelector('.animated-placeholder')).toBeInTheDocument();
     });
+  });
+});
+
+/** Let the editor's focus frame run. */
+async function nextFrame(): Promise<void> {
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+}
+
+async function renderReady(props: Partial<React.ComponentProps<typeof RichTextEditor>> & { noteId: string }) {
+  const ready = vi.fn<(editor: Editor) => void>();
+  const onChange = vi.fn();
+  const view = render(<RichTextEditor content="<p></p>" onChange={onChange} onEditorReady={ready} {...props} />);
+  await waitFor(() => expect(ready).toHaveBeenCalled());
+  return { view, editor: ready.mock.calls[0][0], onChange };
+}
+
+describe('RichTextEditor focus on open', () => {
+  // Focusing scrolls the caret into view, which measures a Range. jsdom has no layout.
+  const rangeProto = Range.prototype as unknown as Record<string, unknown>;
+  const originalRects = rangeProto.getClientRects;
+  const originalBox = rangeProto.getBoundingClientRect;
+  beforeEach(() => {
+    localStorage.clear();
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    rangeProto.getClientRects = () => [];
+    rangeProto.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0);
+  });
+  afterEach(() => {
+    rangeProto.getClientRects = originalRects;
+    rangeProto.getBoundingClientRect = originalBox;
+  });
+
+  it('puts the caret in an empty body, and focus alone writes nothing', async () => {
+    const { editor, onChange } = await renderReady({ noteId: 'focus-blank', autoFocus: true });
+    await waitFor(() => expect(editor.view.dom).toHaveFocus());
+    expect(editor.state.selection.from).toBe(1);
+    await nextFrame();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('puts the caret at the end of a note with content, not the start', async () => {
+    const { editor } = await renderReady({ noteId: 'focus-full', autoFocus: true, content: '<p>First</p><p>Last line</p>' });
+    await waitFor(() => expect(editor.view.dom).toHaveFocus());
+    expect(editor.state.selection.from).toBe(editor.state.doc.content.size - 1);
+  });
+
+  it('does not focus without autoFocus', async () => {
+    const { editor } = await renderReady({ noteId: 'focus-off', autoFocus: false });
+    await nextFrame();
+    expect(editor.view.dom).not.toHaveFocus();
+  });
+
+  it('does not take focus from another field, such as the title', async () => {
+    const title = document.createElement('textarea');
+    document.body.appendChild(title);
+    title.focus();
+    try {
+      const { editor } = await renderReady({ noteId: 'focus-title', autoFocus: true });
+      await nextFrame();
+      expect(title).toHaveFocus();
+      expect(editor.view.dom).not.toHaveFocus();
+    } finally {
+      title.remove();
+    }
+  });
+
+  it('does not take focus from an open dialog', async () => {
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    const button = document.createElement('button');
+    dialog.appendChild(button);
+    document.body.appendChild(dialog);
+    button.focus();
+    try {
+      const { editor } = await renderReady({ noteId: 'focus-dialog', autoFocus: true });
+      await nextFrame();
+      expect(button).toHaveFocus();
+      expect(editor.view.dom).not.toHaveFocus();
+    } finally {
+      dialog.remove();
+    }
+  });
+
+  it('does not steal focus back on a remount of the same note while the title is in use', async () => {
+    // Words, so the first open records a caret position the remount would restore.
+    const first = await renderReady({ noteId: 'focus-remount', autoFocus: true, content: '<p>Words</p>' });
+    await waitFor(() => expect(first.editor.view.dom).toHaveFocus());
+    first.view.unmount();
+
+    const title = document.createElement('textarea');
+    document.body.appendChild(title);
+    title.focus();
+    try {
+      const second = await renderReady({ noteId: 'focus-remount', autoFocus: true, content: '<p>Words</p>' });
+      await nextFrame();
+      expect(title).toHaveFocus();
+      expect(second.editor.view.dom).not.toHaveFocus();
+    } finally {
+      title.remove();
+    }
+  });
+});
+
+describe('RichTextEditor ArrowUp to the title', () => {
+  beforeEach(() => localStorage.clear());
+
+  // jsdom has no layout, and the gap cursor plugin measures lines before our key
+  // handler runs. Report every line as the top line; position checks do the rest.
+  async function renderWithLines(props: Parameters<typeof renderReady>[0]) {
+    const result = await renderReady(props);
+    vi.spyOn(result.editor.view, 'endOfTextblock').mockReturnValue(true);
+    return result;
+  }
+
+  it('hands ArrowUp at the very start of the body to the title', async () => {
+    const onArrowUpAtTop = vi.fn(() => true);
+    const { editor } = await renderWithLines({ noteId: 'up-start', content: '<p>Alpha</p><p>Beta</p>', onArrowUpAtTop });
+    editor.commands.setTextSelection(1);
+    fireEvent.keyDown(editor.view.dom, { key: 'ArrowUp' });
+    expect(onArrowUpAtTop).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves ArrowUp alone below the first line, with a selection, or with a modifier', async () => {
+    const onArrowUpAtTop = vi.fn(() => true);
+    const { editor } = await renderWithLines({ noteId: 'up-other', content: '<p>Alpha</p><p>Beta</p>', onArrowUpAtTop });
+    // Start of the second paragraph.
+    editor.commands.setTextSelection(8);
+    fireEvent.keyDown(editor.view.dom, { key: 'ArrowUp' });
+    // A selection that starts at the top.
+    editor.commands.setTextSelection({ from: 1, to: 4 });
+    fireEvent.keyDown(editor.view.dom, { key: 'ArrowUp' });
+    // Shift+ArrowUp extends a selection; it does not leave the body.
+    editor.commands.setTextSelection(1);
+    fireEvent.keyDown(editor.view.dom, { key: 'ArrowUp', shiftKey: true });
+    expect(onArrowUpAtTop).not.toHaveBeenCalled();
+  });
+
+  it('does nothing at the start when no handler is given', async () => {
+    const { editor } = await renderWithLines({ noteId: 'up-none', content: '<p>Alpha</p>' });
+    editor.commands.setTextSelection(1);
+    expect(() => fireEvent.keyDown(editor.view.dom, { key: 'ArrowUp' })).not.toThrow();
+    expect(editor.state.selection.from).toBe(1);
   });
 });

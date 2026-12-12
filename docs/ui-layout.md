@@ -73,8 +73,7 @@ buttons span the width. A sample preview is one line with an ellipsis.
   or from the preview's "Create an account to keep and sync", which opens sign-up.
 - "Browse sample notes" is a real link to `/demo`; a plain click is routed in-app,
   a modified click is left to the browser.
-- The samples are the practice space starters minus the pinned welcome and the hero
-  note. Each is a link to `/demo/n/<id>` with a 2px accent rule on its left, the title,
+- The samples are the practice space starters minus the hero note. Each is a link to `/demo/n/<id>` with a 2px accent rule on its left, the title,
   and the first paragraph as a one-line plain-text preview. Opening a sample opens that
   existing note (restoring that one starter if deleted or missing from older storage,
   never duplicating an edited starter).
@@ -289,9 +288,26 @@ beside the save status.
   confirms a matching content hash.
 - A failed save keeps the draft on screen with Retry and Copy, rather than discarding it.
 
+## Opening a note
+
+A note opens with the caret in the body, a blank note included; the title is optional.
+A note with content opens with the caret where it was left, or at the end. Coming back
+from a note opened from a card puts keyboard focus on that card (the nearest card if it
+is gone), without moving the restored scroll position. It does nothing after creating a
+note, on first load, or behind a dialog.
+
+## Empty search
+
+A search with no results shows "No matching notes" and a "Clear search" action, which
+empties the query and focuses the search box. With a tag filter on it adds a line naming
+the scope ("Nothing in Journal matches “sundial”.") and "Search all notes", which drops
+the filter and keeps the query. Both are accent text, not filled buttons. A screen
+reader hears the result count once typing stops ("3 notes match"), and "No matching
+notes." for none. The library-empty state ("Your notes await") is separate.
+
 ## Quick capture
 
-- `/n/new` creates a note and opens it with the cursor in the title, then replaces
+- `/n/new` creates a note and opens it with the cursor in the body, then replaces
   itself with `/n/<id>`, so a reload or Back never creates a second one. Signed out it
   shows the landing page with sign-in open; locked, the unlock screen. The note is
   created after that step. A failed create returns to the library with an error.
@@ -310,6 +326,8 @@ beside the save status.
 | `Cmd/Ctrl + K` | Focus search | Editor, cursor elsewhere |
 | `Cmd/Ctrl + Shift + K` | Search all notes | Editor |
 | `Cmd/Ctrl + F` | Find in this note | Editor |
+| `Enter` | Move from the title to the start of the body | Editor, in the title |
+| `ArrowUp` | Move from the body to the end of the title | Editor, on the first line of the body, with no selection |
 | `Escape` | Close find, then exit focus mode, then save and go back | Editor, from the note body too; not behind a dialog or menu. In the slash menu it closes the menu first |
 | `Cmd/Ctrl + Shift + F` | Toggle focus mode | Editor |
 | `Cmd/Ctrl + Shift + C` | Copy note to clipboard | Editor |
@@ -351,8 +369,11 @@ Saved per device (localStorage), applied before the first render.
 ## Note actions menu
 
 The share icon in the editor header is "Note actions". In order: Share as letter
-(signed in, sharing on), Copy as text, Copy with formatting, Download (.md), then a
-divider and Delete note. A full-library JSON export stays in the header menu.
+(signed in, sharing on), Copy as text, Copy with formatting, Download (.md) with the
+line "Exported files are not encrypted." under it, then a divider and Delete note.
+The profile menu carries the same line under Export (JSON) and Export (Markdown). It is
+supporting text, not a menu item: arrow keys skip it and the export items point to it
+with `aria-describedby`. A full-library JSON export stays in the header menu.
 
 ## Tag Filter Bar (below header)
 
@@ -431,7 +452,7 @@ The `?` modal lists these under Library.
 │ Note Title                  [📌]│  ← Pin button (top-right, appears on hover)
 │                                 │
 │ Rich content preview with       │
-│ formatting (4-line clamp)...    │
+│ formatting, ending in an…       │
 │                                 │
 │ tag · tag      Just now    [🗑] │  ← Delete button (appears on hover)
 └─────────────────────────────────┘
@@ -439,7 +460,10 @@ The `?` modal lists these under Library.
 Card design: Compact "editorial index card" style
 - Padding: 24px sides, 20px bottom (p-6 pb-5)
 - Title: 1.25rem serif font
-- Preview: CSS line-clamp (4 lines)
+- Preview: five lines at most, ending on a full-contrast line with an ellipsis. No fade
+- A note with no title shows the first line of its body as the card title, and the
+  preview starts at the second line. Display only: nothing is written to the note. A
+  note with no title and no body shows "Untitled"
 - Grid: Masonry-style (items-start) - cards size to content
 
 Pinned notes:
@@ -471,14 +495,10 @@ Pinned notes:
 - Empty chapters are not rendered ("Honest Presence" pattern)
 - Collapsed state shows first 3 note titles as preview
 - Each chapter has its own masonry grid
-- Pinned with one or two notes is a compact row instead: compact cards, left-aligned
-  and sized to content (at most 22rem each), with the pin button kept so a mouse can
-  unpin. Three or more pinned notes use the masonry grid. Search results always use
-  the grid. Under 700 px the row stacks to one full-width column, like every chapter.
-  The row is the same masonry tree with a `pinned-row` class, so crossing three does
-  not remount the chapter
-- Other chapters with one or two cards cap their columns to the card count and centre
-  the group
+- Pinned uses the same masonry grid and full cards as every other chapter, at every
+  pin count. On a phone a pinned card keeps its Unpin button.
+- A chapter with one or two cards caps its columns to the card count and centres the
+  group
 
 ## Faded notes view
 

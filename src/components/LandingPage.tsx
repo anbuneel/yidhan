@@ -215,7 +215,7 @@ export function LandingPage({
             </div>
             <div className="landing-feature">
               <dt>Share as Letter</dt>
-              <dd>Send a read-only link to one note. The key stays in the link fragment, expires within 30 days, and can be revoked any time.</dd>
+              <dd>Send a read-only link to one note. The key stays in the link fragment, the link expires within 30 days, and you can stop sharing at any time.</dd>
             </div>
             <div className="landing-feature">
               <dt>Phone and offline</dt>

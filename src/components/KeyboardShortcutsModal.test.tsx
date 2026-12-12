@@ -46,6 +46,16 @@ describe('KeyboardShortcutsModal', () => {
     for (const key of keys) expect(row.getByText(key)).toBeInTheDocument();
   });
 
+  it.each([
+    ['Move from the title to the start of the body', 'Enter'],
+    ['Move from the first line to the end of the title', '↑'],
+  ])('lists the title and body key: %s', (description, key) => {
+    render(<KeyboardShortcutsModal isOpen onClose={vi.fn()} />);
+    const editorSection = screen.getByText('Editor').closest('div') as HTMLElement;
+    const shortcutRow = within(editorSection).getByText(description).closest('div') as HTMLElement;
+    expect(within(shortcutRow).getByText(key)).toBeInTheDocument();
+  });
+
   it('tells the reader Escape closes find before it does anything else', () => {
     render(<KeyboardShortcutsModal isOpen onClose={vi.fn()} />);
     expect(screen.getByText(/close find/i)).toBeInTheDocument();

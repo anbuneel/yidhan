@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, act, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, act, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DemoPage } from './DemoPage';
 import { DEMO_SEARCH_INPUT_ID } from '../utils/searchFocus';
@@ -17,10 +17,11 @@ const editorLoaderControl = vi.hoisted(() => ({
 }));
 
 const MockEditor = vi.hoisted(() => {
-  return ({ note }: { note: { id: string; title: string; content: string } }) => (
+  return ({ note, onBack }: { note: { id: string; title: string; content: string }; onBack?: () => void }) => (
     <div data-testid="mock-demo-editor" data-note-id={note.id}>
       <h1>{note.title}</h1>
       <p>{note.content}</p>
+      <button type="button" onClick={onBack}>Return to notes</button>
     </div>
   );
 });
@@ -174,7 +175,7 @@ describe('DemoPage search focus by viewport width', () => {
     renderDemo();
     await screen.findByTestId('library-view');
 
-    fireEvent.click(screen.getByRole('button', { name: /^Open note: Welcome to Yidhan$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Open note: Opening draft$/i }));
     await screen.findByTestId('mock-demo-editor');
 
     await user.keyboard('{Meta>}k{/Meta}');
@@ -428,8 +429,8 @@ describe('DemoPage initialNoteId (sample links)', () => {
 
     // While the editor chunk for `starter-revision` is still loading, click another note.
     await screen.findByTestId('library-view');
-    const openWelcomeButton = screen.getByRole('button', { name: /^Open note: Welcome to Yidhan$/i });
-    fireEvent.click(openWelcomeButton);
+    const openOtherButton = screen.getByRole('button', { name: /^Open note: Opening draft$/i });
+    fireEvent.click(openOtherButton);
 
     // Finish loading the editor chunk; the visitor's newer click must win over the sample.
     await act(async () => {
@@ -439,8 +440,8 @@ describe('DemoPage initialNoteId (sample links)', () => {
     });
 
     const editor = await screen.findByTestId('mock-demo-editor');
-    expect(editor).toHaveAttribute('data-note-id', 'starter-welcome');
-    expect(editor).toHaveTextContent('Welcome to Yidhan');
+    expect(editor).toHaveAttribute('data-note-id', 'starter-opening');
+    expect(editor).toHaveTextContent('Opening draft');
   });
 });
 
@@ -493,11 +494,78 @@ describe('DemoPage under StrictMode', () => {
     renderDemoStrict();
 
     await screen.findByTestId('library-view');
-    fireEvent.click(screen.getByRole('button', { name: /^Open note: Welcome to Yidhan$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Open note: Opening draft$/i }));
 
     const editor = await screen.findByTestId('mock-demo-editor');
-    expect(editor).toHaveAttribute('data-note-id', 'starter-welcome');
-    expect(editor).toHaveTextContent('Welcome to Yidhan');
+    expect(editor).toHaveAttribute('data-note-id', 'starter-opening');
+    expect(editor).toHaveTextContent('Opening draft');
+  });
+});
+
+describe('DemoPage focus after leaving a note', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('puts focus on the card of the note just left', async () => {
+    renderDemo();
+    await screen.findByTestId('library-view');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open note: Revision notes' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Return to notes' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Open note: Revision notes' })).toHaveFocus()
+    );
+  });
+
+  it('does not focus a card after a note started with New note', async () => {
+    renderDemo();
+    await screen.findByTestId('library-view');
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'New note' })[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Return to notes' }));
+
+    await screen.findByTestId('library-view');
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(document.activeElement?.getAttribute('aria-label') ?? '').not.toMatch(/^Open note:/);
+  });
+});
+
+describe('DemoPage empty search', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('clears the search and returns focus to the search box', async () => {
+    renderDemo();
+    await screen.findByTestId('library-view');
+    const search = screen.getByRole('textbox', { name: 'Search notes' });
+
+    fireEvent.change(search, { target: { value: 'zzzzqqq' } });
+    const empty = await screen.findByTestId('search-empty', {}, { timeout: 2000 });
+    expect(within(empty).getByRole('heading', { name: 'No matching notes' })).toBeInTheDocument();
+    fireEvent.click(within(empty).getByRole('button', { name: 'Clear search' }));
+
+    expect(search).toHaveValue('');
+    await waitFor(() => expect(search).toHaveFocus());
+    expect(await screen.findByRole('button', { name: 'Open note: Revision notes' })).toBeInTheDocument();
+  });
+
+  it('searches all notes with the same words when a tag filter hid the match', async () => {
+    renderDemo();
+    await screen.findByTestId('library-view');
+    const search = screen.getByRole('textbox', { name: 'Search notes' });
+
+    // "Revision notes" has no tag; filter to Journal, then search for it.
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by Journal' }));
+    fireEvent.change(search, { target: { value: 'station' } });
+
+    expect(await screen.findByText('Nothing in Journal matches “station”.', {}, { timeout: 2000 })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Search all notes' }));
+
+    expect(search).toHaveValue('station');
+    expect(await screen.findByRole('button', { name: 'Open note: Revision notes' })).toBeInTheDocument();
   });
 });
 

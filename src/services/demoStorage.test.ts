@@ -9,6 +9,7 @@ import {
   getDemoDataForMigration,
   updateDemoNote,
   deleteDemoNote,
+  ensureDemoStarterNote,
   restoreDemoNote,
   type DemoState,
 } from './demoStorage';
@@ -17,8 +18,30 @@ import {
 const OLD_WELCOME_CONTENT = `<p>A calm space for your thoughts. Pin important notes, organize with tags, and write in focus mode.</p>
 <p>Your notes are end-to-end encrypted — only you can read them.</p>`;
 
+/**
+ * The pinned welcome note as the last release before 2026-12-12 stored it. New
+ * visitors no longer get it; a browser that has it keeps it.
+ */
+const RETIRED_WELCOME_CONTENT = `<p>This is the Practice Space. Write, edit and tag notes to see how it works.</p>
+<p>Notes here are saved in this browser and are not encrypted. Create an account to encrypt and sync them.</p>`;
+
+function retiredWelcome(): DemoState['notes'][number] {
+  const now = Date.now();
+  return {
+    localId: 'starter-welcome',
+    title: 'Welcome to Yidhan',
+    content: RETIRED_WELCOME_CONTENT,
+    pinned: true,
+    tagIds: [],
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+/** A stored space from before 2026-12-12: today's starters plus the welcome note. */
 function seedState(mutate: (state: DemoState) => void): void {
   const state = createDemoStarterPreviewState();
+  state.notes.unshift(retiredWelcome());
   mutate(state);
   localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(state));
 }
@@ -114,10 +137,9 @@ describe('starter copy correction (item 152)', () => {
   });
 
   it('leaves a current starter untouched', () => {
-    const before = welcomeNote(createDemoStarterPreviewState()).content;
     seedState(() => {});
 
-    expect(welcomeNote(getDemoState()).content).toBe(before);
+    expect(welcomeNote(getDemoState()).content).toBe(RETIRED_WELCOME_CONTENT);
   });
 
   it('preserves the starter’s pin state and timestamps while correcting it', () => {
@@ -176,7 +198,7 @@ describe('Practice Space deletion', () => {
 });
 
 describe('hasPracticeWork', () => {
-  const starters = createDemoStarterPreviewState().notes.map((n) => ({
+  const starters = [retiredWelcome(), ...createDemoStarterPreviewState().notes].map((n) => ({
     id: n.localId,
     title: n.title,
     content: n.content,
@@ -446,7 +468,7 @@ describe('the 2026-11-10 starter change in an existing Practice Space', () => {
     expect(state.notes.map((n) => n.localId)).toEqual(
       createDemoStarterPreviewState().notes.map((n) => n.localId)
     );
-    expect(welcomeNote(state).content).not.toContain('A calm space');
+    expect(state.notes.map((n) => n.localId)).not.toContain('starter-welcome');
     expect(hasDemoState()).toBe(false);
   });
 
@@ -488,5 +510,37 @@ describe('the 2026-11-10 starter change in an existing Practice Space', () => {
     });
 
     expect(welcomeNote(getDemoState()).content).toContain('Mine now.');
+  });
+});
+
+describe('the retired welcome note (2026-12-12)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('is not given to a new visitor, and nothing starts pinned', () => {
+    const state = getDemoState();
+
+    expect(state.notes.map((n) => n.localId)).not.toContain('starter-welcome');
+    expect(state.notes.some((n) => n.pinned)).toBe(false);
+  });
+
+  it('stays, untouched and pinned, for a visitor who already has it', () => {
+    seedState(() => {});
+
+    const note = welcomeNote(getDemoState());
+    expect(note.pinned).toBe(true);
+    expect(note.content).toBe(RETIRED_WELCOME_CONTENT);
+    // Still a starter: it never moves into an account untouched.
+    expect(hasDemoState()).toBe(false);
+    expect(getDemoDataForMigration().notes).toHaveLength(0);
+  });
+
+  it('is not restored by a sample link once deleted', () => {
+    seedState(() => {});
+    expect(deleteDemoNote('starter-welcome')).toBe(true);
+
+    expect(ensureDemoStarterNote('starter-welcome')).toBeNull();
+    expect(getDemoState().notes.map((n) => n.localId)).not.toContain('starter-welcome');
   });
 });

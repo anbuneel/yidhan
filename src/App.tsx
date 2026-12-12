@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState, useEffect, useCallback, useRef } from 'react';
+import { Suspense, lazy, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { LibraryScreen } from './components/LibraryScreen';
 import { FadedNotesScreen } from './components/FadedNotesScreen';
@@ -14,6 +14,7 @@ import { clearScrollMemory, isPublicPageRoute, routeToDocumentTitle, routeToView
 import { useAuth } from './contexts/AuthContext';
 import { useEncryption } from './contexts/EncryptionContext';
 import { createEncryptedNote } from './services/encryptedNotes';
+import { useCardFocusReturn } from './hooks/useCardFocusReturn';
 import { useNetworkStatus } from './hooks/useNetworkStatus';
 import { useSchemaGuard } from './hooks/useSchemaGuard';
 import { useNotesSync } from './hooks/useNotesSync';
@@ -300,11 +301,21 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     onLockedNoteOpened: useCallback(() => replaceRoute({ name: 'library' }), [replaceRoute]),
   });
 
+  // Back from a note puts focus on its card (or the nearest one left).
+  const libraryNoteIds = useMemo(() => displayNotes.map((note) => note.id), [displayNotes]);
+  const { noteOpenedFromLibrary } = useCardFocusReturn({
+    openNoteId: selectedNoteId,
+    isLibraryVisible: view === 'library',
+    libraryNoteIds,
+    searchInputId: LIBRARY_SEARCH_INPUT_ID,
+  });
+
   const handleNoteClick = useCallback((id: string) => {
+    noteOpenedFromLibrary(id);
     void warmEditorRoute().then(() => {
       navigateToRoute({ name: 'note', noteId: id });
     });
-  }, [navigateToRoute, warmEditorRoute]);
+  }, [navigateToRoute, noteOpenedFromLibrary, warmEditorRoute]);
 
   // Back from a note is an ordinary navigation, not a history pop: the reader may
   // have arrived at `/n/<id>` directly, in which case there is nothing behind it.
@@ -525,6 +536,21 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     setSelectedTagIds,
   });
 
+  // A search that finds nothing offers a way back: clear it, or, when a tag filter
+  // narrows it, search every note with the same words. Focus goes to the search box.
+  const handleClearSearch = useCallback(() => {
+    handleSearchChange('');
+    scheduleSearchFocus(LIBRARY_SEARCH_INPUT_ID);
+  }, [handleSearchChange]);
+  const selectedTagNames = useMemo(
+    () => selectedTagIds.flatMap((id) => tags.find((tag) => tag.id === id)?.name ?? []),
+    [selectedTagIds, tags]
+  );
+  const handleSearchAllNotes = () => {
+    handleClearTagFilter();
+    scheduleSearchFocus(LIBRARY_SEARCH_INPUT_ID);
+  };
+
   // Card shortcuts are destructive (Delete fades a note), so they stay off while any
   // dialog is open. The roving-focus target check already rejects most of these, but
   // not every modal moves focus off the card when it opens.
@@ -732,6 +758,9 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
           searchMatchTerms: matchedTermsByNoteId,
           isRankedSearch,
           isSearching,
+          onClearSearch: handleClearSearch,
+          filterTagNames: selectedTagNames,
+          onSearchAllNotes: handleSearchAllNotes,
           isLoading: loading && notes.length === 0,
           focusedNoteId,
           arrangement,

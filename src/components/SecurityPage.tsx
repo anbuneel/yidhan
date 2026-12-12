@@ -201,7 +201,7 @@ export function SecurityPage({
               <p>
                 Which means the link <em>is</em> the key. Anyone you send it to, and anyone
                 they forward it to, can read that note. Shares expire within 30 days at the
-                latest, and you can revoke one at any time.
+                latest, and you can stop sharing at any time.
               </p>
             </Section>
 

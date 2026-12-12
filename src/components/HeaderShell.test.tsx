@@ -415,6 +415,50 @@ describe('HeaderShell', () => {
       expect(menuItem.onClick).toHaveBeenCalled();
     });
 
+    it('shows a section hint as plain text that describes only that section\'s items', async () => {
+      const user = userEvent.setup({ delay: null });
+      const onExport = vi.fn();
+      render(
+        <HeaderShell
+          {...defaultProps}
+          menuSections={[
+            { items: [{ label: 'Export (JSON)', icon: null, onClick: onExport }], hint: 'Exported files are not encrypted.' },
+            { items: [{ label: 'Import notes', icon: null, onClick: vi.fn() }] },
+          ]}
+        />
+      );
+
+      await user.click(screen.getByLabelText('Profile menu'));
+      const hint = screen.getByText('Exported files are not encrypted.');
+      const exportItem = screen.getByRole('menuitem', { name: 'Export (JSON)' });
+      expect(exportItem).toHaveAccessibleDescription('Exported files are not encrypted.');
+      expect(screen.getByRole('menuitem', { name: 'Import notes' })).not.toHaveAttribute('aria-describedby');
+      expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).not.toContain('Exported files are not encrypted.');
+      expect(hint).not.toHaveAttribute('role');
+      expect(hint).not.toHaveAttribute('tabindex');
+      expect(hint.tagName).toBe('DIV');
+      expect(hint.className).toContain('text-xs');
+      expect(hint.getAttribute('style')).not.toMatch(/opacity/);
+
+      await user.click(hint);
+      expect(onExport).not.toHaveBeenCalled();
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+    });
+
+    it('shows no hint for a section without one', async () => {
+      const user = userEvent.setup({ delay: null });
+      render(
+        <HeaderShell
+          {...defaultProps}
+          menuSections={[{ items: [{ label: 'Faded notes', icon: null, onClick: vi.fn() }] }]}
+        />
+      );
+
+      await user.click(screen.getByLabelText('Profile menu'));
+      expect(screen.queryByText(/not encrypted/)).not.toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: 'Faded notes' })).not.toHaveAttribute('aria-describedby');
+    });
+
     it('renders menu item badges', async () => {
       const user = userEvent.setup({ delay: null });
       const menuItem = {

@@ -45,6 +45,8 @@ const shortcuts: ShortcutSection[] = [
       { keys: ['Esc'], description: 'Close find / Exit focus mode / Save and return' },
       { keys: ['/'], description: 'Open slash commands menu' },
       { keys: [modKey, altKey, 'N'], description: 'Save and start a new note' },
+      { keys: ['Enter'], description: 'Move from the title to the start of the body' },
+      { keys: ['↑'], description: 'Move from the first line to the end of the title' },
     ],
   },
   {

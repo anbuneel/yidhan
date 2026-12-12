@@ -6,6 +6,13 @@ function isLibraryCardTarget(target: EventTarget | null, noteId: string | null):
   return target instanceof HTMLElement && target.dataset.libraryCardId === noteId;
 }
 
+/** The card whose open button has focus, as after a return from that note. */
+function cardOfOpenButton(target: EventTarget | null): string | null {
+  if (!(target instanceof HTMLButtonElement)) return null;
+  if (!target.getAttribute('aria-label')?.startsWith('Open note:')) return null;
+  return target.closest<HTMLElement>('[data-library-card-id]')?.dataset.libraryCardId ?? null;
+}
+
 function isLibraryBackgroundTarget(target: EventTarget | null): boolean {
   return target === document.body || target === document.documentElement;
 }
@@ -59,10 +66,13 @@ export function useLibraryCardNavigation({
 
     if (isPrevious || isNext) {
       if (navigableNotes.length === 0) return false;
-      if (focusedNoteId && !isFocusedCardTarget) return false;
-      if (!focusedNoteId && !isLibraryBackgroundTarget(event.target)) return false;
+      // Focus on a card's open button counts as being on that card.
+      const buttonCardId = cardOfOpenButton(event.target);
+      if (focusedNoteId && !isFocusedCardTarget && !buttonCardId) return false;
+      if (!focusedNoteId && !isLibraryBackgroundTarget(event.target) && !buttonCardId) return false;
 
-      const currentIndex = navigableNotes.findIndex((note) => note.id === focusedNoteId);
+      const fromId = buttonCardId ?? focusedNoteId;
+      const currentIndex = navigableNotes.findIndex((note) => note.id === fromId);
       const nextIndex = currentIndex === -1
         ? (isPrevious ? navigableNotes.length - 1 : 0)
         : Math.max(
