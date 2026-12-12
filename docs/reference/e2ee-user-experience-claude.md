@@ -25,9 +25,9 @@ Since v3.19.37 (item 27). Three steps on one full-screen card that blocks the
 library: passphrase, recovery key, done. Each step is labelled "Step N of 3".
 
 1. **Sign up** via email/password or Google OAuth.
-2. **Step 1, "Choose a passphrase".** The copy separates the two secrets: the account
-   password signs the writer in; the passphrase is a different secret that encrypts the
-   notes on the device and that Yidhan never sees.
+2. **Step 1, "Choose a passphrase".** The copy separates the two: the account signs
+   the writer in (by password, Google or GitHub); the passphrase unlocks the notes. It
+   encrypts them on the device and Yidhan never sees it.
    - Default: a passphrase made on the device — six words from a 1,831-word list,
      joined by hyphens, about 65 bits of entropy. **Copy** puts it on the clipboard;
      **Another one** makes a new one.

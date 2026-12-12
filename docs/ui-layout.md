@@ -69,7 +69,7 @@ buttons span the width. A sample preview is one line with an ellipsis.
   of the editor, not an imitation of one: there is no in-page textarea and nothing is
   written to `yidhan-demo-content` from here.
 - Every "Try writing" (hero, closing line) routes to `/demo/new`, a blank note, at
-  every width. The account comes from inside the practice space ("Keep these notes")
+  every width. The account comes from inside the practice space ("Create an account")
   or from the preview's "Create an account to keep and sync", which opens sign-up.
 - "Browse sample notes" is a real link to `/demo`; a plain click is routed in-app,
   a modified click is left to the browser.
@@ -444,7 +444,7 @@ Card design: Compact "editorial index card" style
 
 Pinned notes:
 - The pin button shows a bare marigold bookmark, 13×17px, always visible. This is a
-  trial: `DESIGN.md` (Logo) still specifies the disc holding a dark green bookmark
+  trial (`DESIGN.md`, Logo; `DECISIONS.md`, 2026-12-12)
 - On touch, the unpinned pin and the delete icon show at full opacity in
   `--color-input-border` (3:1 or better on the card), not faded
 - Sorted to appear first in the library

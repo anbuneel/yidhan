@@ -19,6 +19,90 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-12 — Trial: a bare marigold bookmark for pinned notes, and the landing sample opens the note it shows
+
+**Status:** Active (trial)
+
+**Why:** An outside design review (`docs/reviews/2026-12-12-ui-ux-review.md`) drew the
+pinned mark as a plain marigold bookmark, and found that the landing sample shows a
+caret, "Add tag" and "Saved here" but opens a blank note when tapped. The owner asked
+to try both before deciding.
+
+**Decision:** Two trials, each small enough to undo.
+
+The pinned mark is a bare marigold bookmark with a notched foot, where the pin button
+sits. The disc and the deep-green bookmark are gone. The known cost: marigold is 2.11:1
+on the white card, under the 3:1 a graphic needs, where the disc design carried the
+meaning in deep green. On the dark card it is 7.15:1. The shape and the button's name
+carry the meaning in light. If the trial ends, the disc of 2026-11-11 returns.
+
+The overlay on the landing sample opens that same note in the Practice Space, with the
+caret at the end of its text. It is a link, not a button, so a modified click behaves
+like one. The page still shows a picture of the editor and holds no editor of its own.
+Every "Try writing" button still opens a blank note.
+
+**Rejected:** A live editor in the hero: the reasons of 2026-09-10 stand, and it would
+pull the editor into the public shell. Renaming "Try writing" to "Start a blank note",
+which the review proposed: the buttons already do what they say. For the pin, a darker
+marigold that reaches 3:1 on white: it stops being the logo's colour.
+
+## 2026-12-12 — The Practice Space shows one account invitation, and its search takes a second row below 1024px
+
+**Status:** Active
+
+**Why:** The same review found the Practice Space header overlapping itself. At 768px
+the search box covered the "Practice space" label and part of New note. After a draft
+was saved, the header's "Create an account" link appeared beside the ribbon that says
+the same thing, and the overlap lasted to about 950px. Automated accessibility checks
+passed on that screen; they do not test for overlap.
+
+**Decision:** Row 1 of that header holds the logo, the label, New note, the theme
+switch, Sign in and sometimes the invitation: about 740px. Search needs about 280px
+more. So in the Practice Space search joins row 1 only from 1024px, and has its own row
+below that, as on a phone. The signed-in library keeps its 640px switch: its row is
+shorter and fits.
+
+One invitation shows at a time. While the ribbon is up, the ribbon carries it. Once it
+is dismissed and there is practice work to keep, the header link carries it from 768px,
+and a line under the tag row carries it below that. This narrows the earlier choice to
+put the invitation in the header (item 46): it is in the header once the ribbon is
+gone. With the ribbon dismissed and nothing to keep, no invitation shows, because there
+is nothing to keep. A Playwright spec checks that no two header controls overlap from
+639px to 1280px, in fresh and edited states.
+
+**Rejected:** Shrinking the search box to fit row 1 at tablet widths (under about 250px
+it is too short to read a query in). Moving the switch to 1024px for every header (the
+library does not need it). Keeping both invitations and hiding one by width only (they
+still showed together on a wide screen).
+
+## 2026-12-12 — The editor header names the way back, and Delete moves into the Note actions menu
+
+**Status:** Active
+
+**Why:** The same review found that Delete was a standing icon in the editor header
+while the named way back, "Return to notes", sat below the sheet. The logo and Escape
+also went back, but nothing in the header said so. The destructive action was easier to
+find than the exit.
+
+**Decision:** The header has a "Notes" action with a left arrow. It runs the same
+save-then-leave path as the logo and "Return to notes": a failed save keeps the note
+open with its words, Retry and Copy. Delete is the last item in the header menu, after a
+divider, in the destructive text colour. The confirmation dialog is unchanged.
+
+The menu is renamed from "Share and export" to "Note actions", because it now holds
+Delete and a reader looking for Delete would not look under the old name. Its icon
+stays the share glyph.
+
+Below 640px the logo is hidden in the editor and Notes takes its place. The row cannot
+hold the wordmark, Notes, the save status, the menu, the theme switch and the avatar at
+320 or 390px.
+
+**Rejected:** Keeping the logo on phones (something else in the row would have to
+shrink: an icon-only save status or a shorter wordmark). Naming the menu "More" (vague,
+and the toolbar already has "More editor commands"). A "⋯" icon for it (two "⋯" buttons
+on one phone screen). Removing the footer's "Return to notes" (it is where the reader
+is when they finish a long note).
+
 ## 2026-12-11 — Note titles are plain text, not sanitized HTML
 
 **Status:** Active
@@ -913,6 +997,10 @@ letter shrank from 17 to 13 units to stay inside the visible part of the sun.
 middle one: the sun's centre 4.5 from the corner in the full mark and 0.75 in the small
 one, about a sixth hidden. The letter is gone (next entry up), so its size no longer
 matters.
+
+**Erratum 2026-12-12:** The pinned mark is on trial as a bare marigold bookmark, without
+the disc (entry of 2026-12-12). The disc described above is the design to return to if
+the trial ends.
 
 ---
 
@@ -1828,6 +1916,10 @@ elements that make a page read as a product site; the calm is in the chrome, not
 columns. Deferring the privacy message below the fold — it is the answer to "why not the
 notes app already on the phone", and the unencrypted trial is disclosed once in the
 preview footer rather than by hedging the promise three times.
+
+**Erratum 2026-12-12:** The overlay on the editor picture no longer opens a blank
+draft. On trial, it opens the note the picture shows (entry of 2026-12-12). The "Try
+writing" buttons still open the blank draft, and the hero still holds no live editor.
 
 ---
 

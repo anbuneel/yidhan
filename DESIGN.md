@@ -46,6 +46,8 @@ Rules the contrast numbers force (`src/themes/contrast.test.ts` checks them):
   marks. In light it falls to 4.39:1 on the tinted surface.
 - **Marigold (`--color-brand-marigold`, `#F2A21B`) is never text on the light page**
   (1.94:1). It is a fill, in the logo and the pinned mark, and at 8% in the editor glow.
+  On the white card it is 2.11:1, so the pinned mark's shape carries the meaning, not
+  its colour (see Logo).
 - **`--color-glass-border` is a hairline**, for dividers and card outlines only. Input
   borders use `--color-input-border`, at 3:1 or better.
 - **Note text has its own colour and weight**: `--color-text-note` and `--note-weight`
@@ -53,9 +55,13 @@ Rules the contrast numbers force (`src/themes/contrast.test.ts` checks them):
 - **Placeholders use `--color-text-placeholder`**, at 4.5:1 on every surface, set once
   on `::placeholder` at full opacity. Never fade a placeholder or a line of text with
   `opacity`; pick the text token that passes.
+- **An icon that is always on screen is never faded below 3:1.** Touch has no hover, so
+  the unpinned pin and the delete icon on a note card show there at full opacity in
+  `--color-input-border`. Tertiary text at 40% was 1.8:1. On a pointer device they stay
+  hidden until the card is hovered.
 
 The logo greens are `--color-brand-leaf` (the theme accent) and
-`--color-brand-leaf-deep` (`#163026`, the icon tile and the pinned mark's bookmark).
+`--color-brand-leaf-deep` (`#163026`, the icon tile).
 
 ### Radius
 
@@ -108,11 +114,15 @@ by well-meaning edits.
 | **CTA** | `--color-cta-bg` / `--color-cta-text` | Positive primary actions (Save, Submit, Create, Stay) |
 | **Destructive** | `--color-destructive` / `--color-destructive-text` | Irreversible danger (Delete, Let go) |
 | **On-accent** | `--color-accent` / `--color-on-accent` | Toggle and active indicators (toolbar bold/italic/H1) |
-| **Accent as text** | `--color-accent-text` | Links and selected labels; the only accent allowed as running text. Secondary prompts beside a CTA, such as the practice space's "Keep these notes" |
+| **Accent as text** | `--color-accent-text` | Links and selected labels; the only accent allowed as running text. Secondary prompts beside a CTA, such as the practice space's "Create an account" |
 
 Primary buttons must use the CTA tokens — **not** `--color-accent` with `#fff`. No
 coloured glow under buttons. One filled CTA per header: a prompt to sign up never
-out-weighs the main action.
+out-weighs the main action, and only one sign-up prompt shows at a time.
+
+A destructive item inside a menu ("Delete note" in the editor's Note actions menu) is
+plain text in `--color-destructive`. `--color-destructive-text` is for text on the red
+fill, not for a menu item. Delete is never a standing icon beside the way out.
 
 **The dark theme flips CTA polarity:** a light green fill with dark text, not a dark
 green with white text. The reasoning, first made for gold, is in `DECISIONS.md`
@@ -208,10 +218,13 @@ the dot of the i. Fraunces never ships as a font. Decisions: `DECISIONS.md`,
   sign. The header logo (30px on a phone, 36px from 640px) uses it. **At 16px** the
   favicon has no lines (`tile-dark-small-no-line.svg`).
 - **The pinned mark** (`PinnedMark` in `src/components/NoteCard.tsx`). A pinned note
-  shows a marigold disc holding a bookmark in `--color-brand-leaf-deep`, where the pin
-  button sits. The disc is the logo's sun. Apart from the editor glow, this is marigold's one job in
-  the product. Do not use marigold for anything else: not highlights, not badges, not buttons. The bookmark carries the meaning,
-  because marigold alone is 1.94:1 on a white card.
+  shows a bare marigold bookmark, 13×17px with a notched foot, where the pin button
+  sits. There is no disc. Apart from the editor glow, this is marigold's one job in the
+  product. Do not use marigold for anything else: not highlights, not badges, not
+  buttons. This is a trial (`DECISIONS.md`, 2026-12-12). Marigold is 2.11:1 on the white
+  card and 7.15:1 on the dark one, so in light the mark is under 3:1. The bookmark shape
+  and the button's name ("Unpin note") carry the meaning. The disc holding a deep-green
+  bookmark is the design to return to if the trial ends.
 - **The sun is tucked behind the leaf.** Its centre sits just outside the leaf's
   top-left corner, the same distance left as above: 4.5 in the full mark (radius 19),
   0.75 in the small one (radius 3). The leaf and a thin gap (1.75, and 0.5) hide about
