@@ -104,6 +104,12 @@ export function noteFirstLine(html: string): string {
   return line ? capLength(line.text) : '';
 }
 
+/** True when the first line is longer than the cap, so the card shows only part of it. */
+export function isFirstLineCut(html: string): boolean {
+  const line = findFirstLine(html);
+  return line !== null && line.text.length > FIRST_LINE_MAX_CHARS;
+}
+
 function hasContent(element: Element): boolean {
   return Boolean(element.textContent?.trim()) || element.querySelector('img, hr') !== null;
 }

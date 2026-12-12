@@ -227,6 +227,25 @@ describe('NoteCard untitled note shows its first line', () => {
     expect(screen.getByRole('button', { name: 'Open note: Untitled' })).toBeInTheDocument();
   });
 
+  it('shows a search match that sits past the cut in a long first line', () => {
+    const longLine = `${'Notes from the long meeting about the kitchen '.repeat(3)}and the sundial in the yard`;
+    const { container } = renderUntitled(`<p>${longLine}</p><p>Second line.</p>`, { searchQuery: 'sundial' });
+
+    // The title is cut before the match, so the snippet has to carry it.
+    expect(container.querySelector('h3')).not.toHaveTextContent('sundial');
+    expect(container.querySelector('.search-snippet mark')).toHaveTextContent('sundial');
+  });
+
+  it('does not repeat a short first line in the search snippet', () => {
+    const { container } = renderUntitled('<p>Call the plumber</p><p>Ask the plumber about Friday.</p>', {
+      searchQuery: 'plumber',
+    });
+
+    expect(container.querySelector('h3 mark')).toHaveTextContent('plumber');
+    expect(container.querySelector('.search-snippet')).toHaveTextContent('Ask the plumber about Friday.');
+    expect(container.querySelector('.search-snippet')).not.toHaveTextContent('Call the plumber');
+  });
+
   it('starts a compact preview from the second line too', () => {
     const { container } = renderUntitled('<p>Groceries</p><ul><li><p>Milk</p></li></ul>', { isCompact: true });
 

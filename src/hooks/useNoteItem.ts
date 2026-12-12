@@ -3,7 +3,7 @@ import type { Note, NoteDeleteHandler } from '../types';
 import { sanitizeHtml, escapeHtml, htmlToPlainText } from '../utils/sanitize';
 import { parseSearchQuery } from '../utils/searchQuery';
 import { buildSearchSnippet, highlightSearchText } from '../utils/searchText';
-import { noteFirstLine, withoutFirstLine } from '../utils/noteFirstLine';
+import { isFirstLineCut, noteFirstLine, withoutFirstLine } from '../utils/noteFirstLine';
 import { truncateHtmlForPreview, plainPreviewLimits } from '../utils/notePreview';
 
 /**
@@ -66,7 +66,10 @@ export function useNotePreview(
   const { plainText, plainTextTruncated } = useMemo(() => {
     if (!needsPlainText) return { plainText: '', plainTextTruncated: false };
     if (hasSearchTerms) {
-      const body = firstLine ? withoutFirstLine(note.content) : note.content;
+      // The title shows the first line, so the snippet skips it. A first line cut at
+      // the cap is only partly shown: keep it, or a match past the cut shows nowhere.
+      const skipFirstLine = firstLine && !isFirstLineCut(note.content);
+      const body = skipFirstLine ? withoutFirstLine(note.content) : note.content;
       return { plainText: htmlToPlainText(body), plainTextTruncated: false };
     }
     const body = firstLine

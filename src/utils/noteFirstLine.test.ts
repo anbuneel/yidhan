@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FIRST_LINE_MAX_CHARS, noteFirstLine, withoutFirstLine } from './noteFirstLine';
+import { FIRST_LINE_MAX_CHARS, isFirstLineCut, noteFirstLine, withoutFirstLine } from './noteFirstLine';
 
 describe('noteFirstLine', () => {
   it('returns the first paragraph as plain text', () => {
@@ -78,5 +78,17 @@ describe('withoutFirstLine', () => {
 
   it('returns the body unchanged when it has no text', () => {
     expect(withoutFirstLine('<p></p>')).toBe('<p></p>');
+  });
+});
+
+describe('isFirstLineCut', () => {
+  it('is true only when the first line is longer than the cap', () => {
+    expect(isFirstLineCut(`<p>${'a'.repeat(FIRST_LINE_MAX_CHARS + 1)}</p>`)).toBe(true);
+    expect(isFirstLineCut(`<p>${'a'.repeat(FIRST_LINE_MAX_CHARS)}</p>`)).toBe(false);
+  });
+
+  it('judges the first line, not the whole note', () => {
+    expect(isFirstLineCut(`<p>Short</p><p>${'a'.repeat(200)}</p>`)).toBe(false);
+    expect(isFirstLineCut('')).toBe(false);
   });
 });
