@@ -109,11 +109,15 @@ export function sanitizeText(text: string): string {
 }
 
 /**
- * Convert HTML to plain text (strips tags, decodes entities).
- * Use for text node rendering (React will handle escaping).
- * Avoids double-escaping that occurs with sanitizeText + text nodes.
+ * Convert HTML to plain text: strips tags and decodes entities.
+ *
+ * The result is text, not HTML. `&lt;img&gt;` comes back as `<img>`, so render it
+ * as a React text node or escape it (`escapeHtml`, `highlightSearchText`) before
+ * it goes anywhere near innerHTML.
  */
 export function htmlToPlainText(html: string): string {
-  // Strip HTML tags but decode entities (DOMPurify decodes &amp; → &)
-  return DOMPurify.sanitize(html, { ALLOWED_TAGS: [] });
+  // DOMPurify.sanitize returns serialized HTML, which re-encodes `&` and `<`.
+  // Read the text out of the sanitized fragment instead.
+  const fragment = DOMPurify.sanitize(html, { ALLOWED_TAGS: [], RETURN_DOM_FRAGMENT: true });
+  return fragment?.textContent ?? '';
 }

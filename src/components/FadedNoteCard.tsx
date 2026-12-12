@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Note } from '../types';
 import { TagBadgeList } from './TagBadge';
-import { sanitizeHtml, sanitizeText } from '../utils/sanitize';
+import { sanitizeHtml } from '../utils/sanitize';
 import { getDeletionCountdown } from '../utils/deletionCopy';
 
 interface FadedNoteCardProps {
@@ -128,8 +128,9 @@ export function FadedNoteCard({ note, onRestore, onPermanentDelete }: FadedNoteC
           color: 'var(--color-text-secondary)',
           letterSpacing: '0.01em',
         }}
-        dangerouslySetInnerHTML={{ __html: sanitizeText(note.title) || 'Untitled' }}
-      />
+      >
+        {note.title || 'Untitled'}
+      </h3>
 
       {/* Preview */}
       <div
@@ -237,8 +238,9 @@ export function FadedNoteCard({ note, onRestore, onPermanentDelete }: FadedNoteC
           <p
             className="text-center text-sm -mt-2"
             style={{ fontFamily: 'var(--font-body)', color: 'var(--color-text-primary)' }}
-            dangerouslySetInnerHTML={{ __html: sanitizeText(note.title) || 'Untitled' }}
-          />
+          >
+            {note.title || 'Untitled'}
+          </p>
           <p
             className="text-center text-xs"
             style={{

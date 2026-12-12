@@ -7,6 +7,10 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.28.2', date: '2026-12-11', changes: [
+    { type: 'fix', text: 'A note title with < or & now saves and shows exactly as you typed it. Before, a title like "a < b & c" showed as "a &lt; b &amp; c", and anything after a < followed by a letter was lost. A title already saved that way shows as before; edit it once to fix it' },
+    { type: 'fix', text: 'Note previews and search results show & and < as written, not as &amp; and &lt;' },
+  ] },
   { version: '3.28.1', date: '2026-12-11', changes: [
     { type: 'fix', text: 'Settings now opens when you click it from a note, Faded notes, or any info page while signed in. Before, clicking Settings outside the library did nothing' },
   ] },

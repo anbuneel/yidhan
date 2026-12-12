@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sanitizeHtml, escapeHtml, sanitizeText } from './sanitize';
+import { sanitizeHtml, escapeHtml, sanitizeText, htmlToPlainText } from './sanitize';
 
 describe('sanitizeHtml', () => {
   it('allows safe HTML tags', () => {
@@ -152,5 +152,27 @@ describe('sanitizeText', () => {
   it('handles nested malicious content', () => {
     const input = '<script>alert("<xss>")</script>';
     expect(sanitizeText(input)).toBe('');
+  });
+});
+
+describe('htmlToPlainText', () => {
+  it('decodes entities instead of re-encoding them', () => {
+    expect(htmlToPlainText('<p>R&amp;D &lt;draft&gt;</p>')).toBe('R&D <draft>');
+  });
+
+  it('strips tags and keeps their text', () => {
+    expect(htmlToPlainText('<p>Visible <strong>text</strong></p>')).toBe('Visible text');
+  });
+
+  it('drops script and style content', () => {
+    expect(htmlToPlainText('<p>a</p><script>window.__x=1</script><style>p{}</style>')).toBe('a');
+  });
+
+  it('returns encoded markup as text, which callers must escape', () => {
+    expect(htmlToPlainText('&lt;img src=x onerror=alert(1)&gt;')).toBe('<img src=x onerror=alert(1)>');
+  });
+
+  it('returns an empty string for empty input', () => {
+    expect(htmlToPlainText('')).toBe('');
   });
 });

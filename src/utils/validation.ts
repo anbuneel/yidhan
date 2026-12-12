@@ -1,14 +1,16 @@
-import { htmlToPlainText } from './sanitize';
-
 // Constants
 export const MAX_NOTE_TITLE_LENGTH = 200;
 export const MAX_NOTE_CONTENT_LENGTH = 500000; // ~500KB
 
 /**
- * Validate and sanitize note title.
+ * Validate a note title.
  * - Trims whitespace
- * - Checks length limit
- * - Strips HTML tags (titles should be plain text)
+ * - Checks the length limit, in UTF-16 code units (`String.length`)
+ *
+ * A title is plain text. It is stored exactly as typed and rendered as text, or
+ * escaped once where it goes into HTML. It never passes through an HTML
+ * sanitizer: DOMPurify returns serialized HTML, so `a < b & c` was stored as
+ * `a &lt; b &amp; c` and `if a<b then` as `if a` (DECISIONS.md, 2026-12-11).
  */
 export function validateNoteTitle(title: string): string {
   if (!title) return '';
@@ -19,8 +21,7 @@ export function validateNoteTitle(title: string): string {
     throw new Error(`Title must be less than ${MAX_NOTE_TITLE_LENGTH} characters`);
   }
 
-  // Strip HTML tags to ensure title is plain text
-  return htmlToPlainText(trimmed);
+  return trimmed;
 }
 
 /**

@@ -26,20 +26,14 @@ describe('validateNoteTitle', () => {
     expect(validateNoteTitle('  Hello  ')).toBe('Hello');
   });
 
-  it('should strip HTML tags from titles', () => {
-    expect(validateNoteTitle('<b>Bold</b> title')).toBe('Bold title');
+  it('keeps < and & exactly as typed (a title is plain text)', () => {
+    expect(validateNoteTitle('a < b & c')).toBe('a < b & c');
+    expect(validateNoteTitle('if a<b then')).toBe('if a<b then');
+    expect(validateNoteTitle('R&D')).toBe('R&D');
   });
 
-  it('should strip script tags (XSS prevention)', () => {
-    expect(validateNoteTitle('<script>alert("xss")</script>Title')).toBe('Title');
-  });
-
-  it('should handle complex HTML injection', () => {
-    const xss = '<img src=x onerror=alert(1)>Note';
-    const result = validateNoteTitle(xss);
-    expect(result).not.toContain('<img');
-    expect(result).not.toContain('onerror');
-    expect(result).toContain('Note');
+  it('does not run markup through a sanitizer: it is stored as text and escaped where it renders', () => {
+    expect(validateNoteTitle('<img src=x onerror=alert(1)>Note')).toBe('<img src=x onerror=alert(1)>Note');
   });
 
   it('should allow plain text at the limit', () => {
@@ -64,12 +58,19 @@ describe('validateNoteTitle', () => {
     expect(validateNoteTitle('   ')).toBe('');
   });
 
-  it('should handle HTML entities in input', () => {
-    const result = validateNoteTitle('Tom &amp; Jerry');
-    // DOMPurify strips tags; entity decoding depends on DOM environment
-    expect(result).not.toContain('<');
-    expect(result).toContain('Tom');
-    expect(result).toContain('Jerry');
+  it('leaves entity text alone, neither decoding nor re-encoding it', () => {
+    expect(validateNoteTitle('Tom &amp; Jerry')).toBe('Tom &amp; Jerry');
+  });
+
+  it('counts the limit in UTF-16 code units, so an emoji counts as two', () => {
+    const atLimit = '📝'.repeat(MAX_NOTE_TITLE_LENGTH / 2);
+    expect(validateNoteTitle(atLimit)).toBe(atLimit);
+    expect(() => validateNoteTitle(atLimit + 'a')).toThrow();
+  });
+
+  it('applies the limit after trimming', () => {
+    const padded = `  ${'a'.repeat(MAX_NOTE_TITLE_LENGTH)}  `;
+    expect(validateNoteTitle(padded)).toBe('a'.repeat(MAX_NOTE_TITLE_LENGTH));
   });
 });
 
