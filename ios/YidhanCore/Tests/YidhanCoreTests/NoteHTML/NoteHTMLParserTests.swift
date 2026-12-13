@@ -169,6 +169,17 @@ struct EdgeDocumentTests {
         }
     }
 
+    @Test func aBlockInsideAnUnclosedInlineStaysABlock() throws {
+        let doc = try NoteHTMLParser.parse("<p><strong>bold</p>after<h2>Heading</h2>")
+        // The parser reopens <strong> after the paragraph, so "after" and the heading sit inside it.
+        guard case .container(let container) = doc.blocks.last else {
+            Issue.record("expected a container, got \(doc.blocks)")
+            return
+        }
+        #expect(container.tag == "strong")
+        #expect(container.blocks == [.looseInline(text("after")), .heading(Heading(level: 2, content: text("Heading")))])
+    }
+
     @Test(arguments: ["<p>", "</p>", "<p><strong>", "<<p>>", "<p a=\"", "<ul><li>", "<pre><code>", "<blockquote><blockquote>", "&", "&#xD800;", "<br/>"])
     func fragmentsDoNotCrash(_ html: String) throws {
         _ = try NoteHTMLParser.parse(html)

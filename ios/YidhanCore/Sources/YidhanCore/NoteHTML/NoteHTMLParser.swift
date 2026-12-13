@@ -62,8 +62,16 @@ public enum NoteHTMLParser {
             if let element = node as? Element {
                 let tag = element.tagName().lowercased()
                 if droppedElements.contains(tag) { continue }
-                if inlineElements.contains(tag) {
+                if inlineElements.contains(tag) && !containsBlock(element) {
                     run.append(node)
+                } else if inlineElements.contains(tag) {
+                    // Malformed HTML can leave a block inside an inline element, such as an
+                    // <h2> inside an unclosed <strong>. Keep the element as a container so
+                    // its blocks stay blocks.
+                    flushRun()
+                    result.append(.container(Container(
+                        tag: tag, attributes: allowedAttributes(of: element), blocks: blocks(in: element.getChildNodes())
+                    )))
                 } else {
                     flushRun()
                     result.append(contentsOf: block(for: element, tag: tag))
@@ -75,6 +83,17 @@ public enum NoteHTMLParser {
         }
         flushRun()
         return result
+    }
+
+    /// True if any descendant is a block element that is kept.
+    private static func containsBlock(_ element: Element) -> Bool {
+        for child in element.getChildNodes() {
+            guard let child = child as? Element else { continue }
+            let tag = child.tagName().lowercased()
+            if droppedElements.contains(tag) { continue }
+            if !inlineElements.contains(tag) || containsBlock(child) { return true }
+        }
+        return false
     }
 
     private static func block(for element: Element, tag: String) -> [NoteBlock] {
