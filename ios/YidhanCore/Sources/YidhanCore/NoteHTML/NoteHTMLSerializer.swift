@@ -1,0 +1,205 @@
+/// Writes an `EditableDocument` as the web stores it: what Tiptap's `getHTML()` gives
+/// after `sanitizeHtml`, byte for byte. Each rule comes from the web code and is pinned
+/// by the corpus (`scripts/note-html-corpus.mjs`, `web-note-html.json`):
+///
+/// - Tags: `<p>`, `<h1>` to `<h3>`, `<ul>`, `<ol>`, `<li><p>…</p></li>`, `<strong>`,
+///   `<em>`, and `<br>` with no slash. No attributes. Nothing between tags.
+/// - Text escaping: `&`, `<`, `>` and U+00A0 become `&amp;`, `&lt;`, `&gt;` and
+///   `&nbsp;`. Quotes stay as they are. This is the HTML fragment serialization
+///   algorithm, which `getHTML()` and DOMPurify both run.
+/// - Marks: ProseMirror's `DOMSerializer` opens a text node's marks in the schema's mark
+///   order (link, bold, code, italic, strike, underline, highlight), so bold is always
+///   outside italic. A mark stays open across neighbours that share it.
+///
+/// `serialize` writes the model exactly; the fidelity gate compares its output with the
+/// stored bytes. `serializeForSave` first applies the rules for what iOS writes
+/// (`EditableDocument.applyingSaveRules()`); every save from the editor goes through it.
+public enum NoteHTMLSerializer {
+    /// The model as stored HTML, with no save rules. Opening a note never changes a byte,
+    /// so the gate uses this.
+    public static func serialize(_ document: EditableDocument) -> String {
+        var out = ""
+        for block in document.blocks {
+            switch block {
+            case .paragraph(let content):
+                out += "<p>"
+                writeInline(content, into: &out)
+                out += "</p>"
+            case .heading(let level, let content):
+                out += "<h\(level.rawValue)>"
+                writeInline(content, into: &out)
+                out += "</h\(level.rawValue)>"
+            case .bulletList(let items):
+                writeList(tag: "ul", items: items, into: &out)
+            case .orderedList(let items):
+                writeList(tag: "ol", items: items, into: &out)
+            }
+        }
+        return out
+    }
+
+    /// What iOS saves: the save rules applied, then serialized. The one entry point for
+    /// the editor's saves (167-3 onwards).
+    public static func serializeForSave(_ document: EditableDocument) -> String {
+        serialize(document.applyingSaveRules())
+    }
+
+    private static func writeList(tag: String, items: [EditableListItem], into out: inout String) {
+        out += "<\(tag)>"
+        for item in items {
+            out += "<li><p>"
+            writeInline(item.content, into: &out)
+            out += "</p></li>"
+        }
+        out += "</\(tag)>"
+    }
+
+    /// The editable marks in the schema's order, outermost first.
+    private static let markOrder: [(mark: EditableMarks, open: String, close: String)] = [
+        (.bold, "<strong>", "</strong>"),
+        (.italic, "<em>", "</em>"),
+    ]
+
+    /// ProseMirror's `DOMSerializer.serializeFragment` mark algorithm: keep the longest
+    /// prefix of open marks the next node shares, close the rest, open what it adds.
+    private static func writeInline(_ content: [EditableInline], into out: inout String) {
+        var open: [(mark: EditableMarks, close: String)] = []
+        for node in normalized(content) {
+            let wanted = markOrder.filter { node.marks.contains($0.mark) }
+            var keep = 0
+            while keep < open.count, keep < wanted.count, open[keep].mark == wanted[keep].mark {
+                keep += 1
+            }
+            while open.count > keep {
+                out += open.removeLast().close
+            }
+            for entry in wanted[keep...] {
+                out += entry.open
+                open.append((entry.mark, entry.close))
+            }
+            switch node {
+            case .text(let text, _):
+                writeEscaped(text, into: &out)
+            case .hardBreak:
+                out += "<br>"
+            }
+        }
+        while let entry = open.popLast() {
+            out += entry.close
+        }
+    }
+
+    private static func writeEscaped(_ text: String, into out: inout String) {
+        // Scalar by scalar, so no character is recombined or normalised on the way.
+        var scalars = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars {
+            switch scalar {
+            case "&": scalars.append(contentsOf: "&amp;".unicodeScalars)
+            case "<": scalars.append(contentsOf: "&lt;".unicodeScalars)
+            case ">": scalars.append(contentsOf: "&gt;".unicodeScalars)
+            case "\u{00A0}": scalars.append(contentsOf: "&nbsp;".unicodeScalars)
+            default: scalars.append(scalar)
+            }
+        }
+        out.unicodeScalars.append(contentsOf: scalars)
+    }
+
+    /// ProseMirror's own invariant for inline content: no empty text, and neighbouring
+    /// text with the same marks is one node.
+    static func normalized(_ content: [EditableInline]) -> [EditableInline] {
+        var result: [EditableInline] = []
+        for node in content {
+            guard case .text(let text, let marks) = node else {
+                result.append(node)
+                continue
+            }
+            if text.unicodeScalars.isEmpty { continue }
+            if case .text(let previous, let previousMarks)? = result.last, previousMarks == marks {
+                var joined = previous
+                joined.unicodeScalars.append(contentsOf: text.unicodeScalars)
+                result[result.count - 1] = .text(joined, marks)
+            } else {
+                result.append(node)
+            }
+        }
+        return result
+    }
+}
+
+extension EditableDocument {
+    /// The document as iOS saves it. These rules apply when the writer edits, never when
+    /// a note opens, so opening a note changes no byte.
+    ///
+    /// 1. **It ends in a paragraph.** StarterKit's TrailingNode appends an empty
+    ///    paragraph to a document that ends in anything else, on the first transaction,
+    ///    and the web then autosaves a note nobody edited. An empty document becomes one
+    ///    empty paragraph, which is what the web editor holds for an empty note.
+    /// 2. **Spaces survive the web's load.** ProseMirror's parser collapses ASCII
+    ///    whitespace: a run becomes one space, and a space at the start of a block, after
+    ///    a hard break, after another space, or at the end of a block is dropped. Every
+    ///    space it would drop is written as U+00A0 instead, the way a browser keeps
+    ///    spaces in HTML, so the web shows what the writer typed and loads it unchanged.
+    ///    Tab, line feed, carriage return, form feed, U+2028 and U+2029 become spaces
+    ///    first: ProseMirror would collapse the first four, and the editor uses the last
+    ///    two for its own line structure.
+    /// 3. Inline content is normalized: empty text dropped, same-mark neighbours joined.
+    public func applyingSaveRules() -> EditableDocument {
+        var blocks = self.blocks.map { block -> EditableBlock in
+            switch block {
+            case .paragraph(let content):
+                .paragraph(Self.settlingWhitespace(content))
+            case .heading(let level, let content):
+                .heading(level, Self.settlingWhitespace(content))
+            case .bulletList(let items):
+                .bulletList(items.map { EditableListItem(content: Self.settlingWhitespace($0.content)) })
+            case .orderedList(let items):
+                .orderedList(items.map { EditableListItem(content: Self.settlingWhitespace($0.content)) })
+            }
+        }
+        if case .paragraph? = blocks.last {} else {
+            blocks.append(.paragraph([]))
+        }
+        return EditableDocument(blocks: blocks)
+    }
+
+    /// Characters a save turns into a space before placing spaces.
+    static func becomesSpaceOnSave(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar {
+        case "\t", "\n", "\r", "\u{0C}", "\u{2028}", "\u{2029}": true
+        default: false
+        }
+    }
+
+    private static func settlingWhitespace(_ content: [EditableInline]) -> [EditableInline] {
+        let content = NoteHTMLSerializer.normalized(content)
+        let endsInText: Bool
+        if case .text? = content.last { endsInText = true } else { endsInText = false }
+
+        var result: [EditableInline] = []
+        // The scalar before this one in the block; nil at the start and after a break.
+        var previous: Unicode.Scalar?
+        for (index, node) in content.enumerated() {
+            guard case .text(let text, let marks) = node else {
+                result.append(node)
+                previous = nil
+                continue
+            }
+            let scalars = text.unicodeScalars.map { becomesSpaceOnSave($0) ? " " : $0 }
+            let isLastNode = endsInText && index == content.count - 1
+            var settled = String.UnicodeScalarView()
+            for (position, original) in scalars.enumerated() {
+                var scalar = original
+                if scalar == " " {
+                    let atBlockEnd = isLastNode && position == scalars.count - 1
+                    if previous == nil || previous == " " || atBlockEnd {
+                        scalar = "\u{00A0}"
+                    }
+                }
+                settled.append(scalar)
+                previous = scalar
+            }
+            result.append(.text(String(settled), marks))
+        }
+        return result
+    }
+}

@@ -3,7 +3,9 @@ name: iOS
 # The iOS app under ios/. Runs only when a path in the iOS plan's "CI scope" changes
 # (docs/plans/2026-12-11-ios-swiftui-app-plan.md), plus the Swift theme generator's inputs
 # and this file. A change on either side of the shared contract can break the other, so
-# web paths the contract depends on are in the list. src/index.css is left out:
+# web paths the contract depends on are in the list. The note HTML corpus depends on the
+# editor's extensions, the sanitizer (src/utils/) and the Tiptap and DOMPurify versions
+# (package-lock.json). src/index.css is left out:
 # themeCss.test.ts catches CSS drift, and a CSS-only change cannot affect the iOS build.
 #
 # Not a required check. A path-filtered workflow never reports on a PR it skips, so a
@@ -20,6 +22,10 @@ on:
       - 'src/services/**'
       - 'supabase/migrations/**'
       - 'scripts/crypto-vectors.mjs'
+      - 'scripts/note-html-corpus.mjs'
+      - 'src/test/noteHtmlPipeline.ts'
+      - 'src/components/RichTextEditor.tsx'
+      - 'package-lock.json'
       - 'src/themes/**'
       - 'src/components/logoPaths.ts'
       - 'scripts/generate-theme-css.ts'
@@ -34,6 +40,10 @@ on:
       - 'src/services/**'
       - 'supabase/migrations/**'
       - 'scripts/crypto-vectors.mjs'
+      - 'scripts/note-html-corpus.mjs'
+      - 'src/test/noteHtmlPipeline.ts'
+      - 'src/components/RichTextEditor.tsx'
+      - 'package-lock.json'
       - 'src/themes/**'
       - 'src/components/logoPaths.ts'
       - 'scripts/generate-theme-css.ts'
@@ -74,6 +84,14 @@ jobs:
       - name: Check the web's golden vectors
         run: npm run vectors:generate -- --check
 
+      # web-note-html.json is what the web editor and sanitizer store today. If Tiptap,
+      # DOMPurify or the editor's extensions change the stored form, this fails until the
+      # file is rewritten, and the Swift corpus gate below then shows what iOS must match.
+      # The other direction, swift-note-html.json, is src/components/noteHtmlContract.test.tsx,
+      # in ci.yml's test run.
+      - name: Check the note HTML corpus
+        run: node scripts/note-html-corpus.mjs --check
+
   # swift test for YidhanCore, then the app built for the simulator with no signing.
   build:
     # The Xcode 27 image. It carries 27.0, 27.1 (default) and 27.2; 27.2 is selected
@@ -100,6 +118,8 @@ jobs:
 
       # Runs both vector directions on the Swift side: every web vector is decrypted and
       # re-derived, and swift-vectors.json is checked against what the code writes now.
+      # The same for note HTML: every web-note-html.json case round-trips with its
+      # verdict, and swift-note-html.json is checked against what the serializer writes.
       # The web side of swift-vectors.json is src/lib/__tests__/swiftVectors.test.ts, in
       # ci.yml's test run.
       - name: Test YidhanCore
