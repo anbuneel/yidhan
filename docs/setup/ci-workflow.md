@@ -133,15 +133,19 @@ re-open that gate without a redaction step.
 
 A separate workflow for the native app under `ios/` (`docs/setup/ios-build.md`).
 
-- **`theme-swift`** (Ubuntu, about a minute): `npm run theme:generate -- --check`. Fails if
-  `src/index.css` or `ios/Yidhan/Theme/Theme.generated.swift` is stale against
-  `src/themes/`.
+- **`generated-files`** (Ubuntu, about a minute): `npm run theme:generate -- --check`
+  fails if `src/index.css` or `ios/Yidhan/Theme/Theme.generated.swift` is stale against
+  `src/themes/`. `npm run vectors:generate -- --check` fails if
+  `ios/YidhanCore/Tests/Fixtures/web-vectors.json` is stale against the web crypto code.
 - **`build`** (`xcode-27` runner, Xcode 27.2 selected): `swift test` in
   `ios/YidhanCore`, then `xcodebuild build` of the `Yidhan` scheme for
   `generic/platform=iOS Simulator` with `CODE_SIGNING_ALLOWED=NO` and a fresh
-  `DerivedData` under `$RUNNER_TEMP`. No caching yet: there are no package dependencies to
-  restore. The session that adds the first remote package adds a SwiftPM cache keyed on
-  `Package.resolved`.
+  `DerivedData` under `$RUNNER_TEMP`. SwiftPM's clone cache
+  (`~/Library/Caches/org.swift.swiftpm`) is cached, keyed on both `Package.resolved`
+  files. `swift test` runs the golden vectors on the Swift side: it reads every web
+  vector, and it fails if `swift-vectors.json` is stale. The web side of
+  `swift-vectors.json` is `src/lib/__tests__/swiftVectors.test.ts`, which runs in
+  `ci.yml` with the other unit tests.
 
 It triggers on PRs to `main` and pushes to `main` that touch `ios/**`, the web paths in the
 iOS plan's CI scope (`src/lib/**`, `src/utils/**`, `src/services/**`,
@@ -255,6 +259,8 @@ If you need to force full tests on a non-src change, you can:
 
 ## History
 
+- **2026-12-13**: `ios.yml` checks the golden vectors both ways and caches Swift
+  packages; the `theme-swift` job is now `generated-files`. (iOS session 165-1)
 - **2026-12-13**: Added the `iOS` workflow (`ios.yml`): `swift test` and an unsigned
   simulator build on Xcode 27.2, path-filtered, not required. (iOS milestone 164)
 - **2026-09-07**: Removed `paths-ignore` from the push trigger — it conflicted with the

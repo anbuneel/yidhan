@@ -7,7 +7,7 @@ How to build, test and run the native iPhone app under `ios/`. The plan is
 
 | Path | What it is |
 |---|---|
-| `ios/YidhanCore/` | Swift package: crypto, models, schema and sync as later milestones add them. Builds for macOS too, so its tests run with no simulator |
+| `ios/YidhanCore/` | Swift package: the crypto core (`Sources/YidhanCore/Crypto/`), then models, schema and sync as later milestones add them. Builds for macOS too, so its tests run with no simulator |
 | `ios/Yidhan.xcodeproj` | The `Yidhan` app: SwiftUI, iPhone only, minimum iOS 17, bundle id `com.yidhan.app`. Links `YidhanCore` as a local package |
 | `ios/Yidhan/` | App sources. The project uses a synchronized folder, so a file added here is in the target without editing `project.pbxproj` |
 | `ios/Yidhan/Theme/Theme.generated.swift` | Theme colours, written by `npm run theme:generate`. Do not edit by hand |
@@ -29,6 +29,60 @@ cd ios/YidhanCore && swift test
 ```
 
 No simulator is needed. Tests use Swift Testing (`import Testing`).
+
+## Dependencies
+
+`YidhanCore` has two, both pinned exactly in `Package.swift`.
+
+- libsodium, for Argon2id, through
+  [`jedisct1/swift-sodium`](https://github.com/jedisct1/swift-sodium) (ISC licence, by
+  libsodium's author). Only its `Clibsodium` product is linked, which is a prebuilt
+  libsodium 1.0.22; the Swift wrapper is not built. The package's last tag is from 2020,
+  so the pin is a commit on `master`, by revision.
+- [SwiftSoup](https://github.com/scinfu/SwiftSoup) 2.15.0 (MIT licence), which parses
+  stored note HTML.
+
+To move a pin, change it in `Package.swift`, run `swift package resolve` in
+`ios/YidhanCore`, build the app once so Xcode rewrites its own pin file, and commit both
+`Package.resolved` files. After a libsodium change the vectors below must still pass.
+
+AES-GCM and HMAC come from CryptoKit.
+
+## Golden vectors
+
+The web and the iPhone app must produce the same bytes for every key, key check and
+note. Two files under `ios/YidhanCore/Tests/Fixtures/` hold that, one for each direction.
+Every secret in them is fake.
+
+| File | Written by | Read by |
+|---|---|---|
+| `web-vectors.json` | `npm run vectors:generate` (`scripts/crypto-vectors.mjs`, which runs the code in `src/lib/` with fixed salts and IVs) | `WebVectorTests.swift` and `ShouldNotFireTests.swift`, in `swift test` |
+| `swift-vectors.json` | `SwiftVectorTests.swift` | `src/lib/__tests__/swiftVectors.test.ts`, in `npm run test:run` |
+
+Both files are committed, and CI fails when either is stale. After a change to the
+crypto on either side, rewrite them in this order, because the Swift file takes its
+note text and titles from the web file:
+
+```bash
+npm run vectors:generate
+```
+
+```bash
+cd ios/YidhanCore && YIDHAN_WRITE_SWIFT_VECTORS=1 swift test --filter swiftVectorsFileIsCurrent
+```
+
+Then run both suites:
+
+```bash
+cd ios/YidhanCore && swift test
+```
+
+```bash
+npx vitest run src/lib/__tests__/swiftVectors.test.ts
+```
+
+A diff in a vector file is a change to what users' data looks like. If it was not
+meant, the code is wrong, not the file.
 
 ## Build and run the app
 
@@ -93,9 +147,10 @@ There is no app icon yet. It is needed before the first TestFlight upload.
 
 `.github/workflows/ios.yml`, separate from `ci.yml`. See `docs/setup/ci-workflow.md`.
 
-- `theme-swift` (Ubuntu): `npm run theme:generate -- --check`.
+- `generated-files` (Ubuntu): `npm run theme:generate -- --check` and
+  `npm run vectors:generate -- --check`.
 - `build` (`xcode-27`, Xcode 27.2 selected): `swift test` in `ios/YidhanCore`, then the
-  simulator build above, with no signing.
+  simulator build above, with no signing. Swift packages are cached.
 
 It runs only on PRs to `main` and pushes to `main` that touch `ios/`, the web paths the
 shared contract depends on, the Swift theme generator's inputs, or the workflow
