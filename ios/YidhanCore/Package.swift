@@ -13,8 +13,12 @@ let package = Package(
     products: [
         .library(name: "YidhanCore", targets: ["YidhanCore"]),
     ],
+    dependencies: [
+        // Parses stored note HTML into the schema model (NoteHTML/). MIT licence.
+        .package(url: "https://github.com/scinfu/SwiftSoup.git", exact: "2.15.0"),
+    ],
     targets: [
-        .target(name: "YidhanCore"),
-        .testTarget(name: "YidhanCoreTests", dependencies: ["YidhanCore"]),
+        .target(name: "YidhanCore", dependencies: ["SwiftSoup"]),
+        .testTarget(name: "YidhanCoreTests", dependencies: ["YidhanCore"], exclude: ["NoteHTML/Fixtures"]),
     ]
 )
