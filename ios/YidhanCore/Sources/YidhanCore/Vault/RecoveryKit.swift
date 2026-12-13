@@ -1,0 +1,302 @@
+import Foundation
+
+/// Making a recovery key for an unlocked account and storing `wrap(RK, K)` as
+/// `vault.recoveryWrap` (`prepareRecoveryKit` in `src/services/recoveryKit.ts`).
+///
+/// `user_metadata` has no compare-and-set (roadmap 136). Each write is preceded by a
+/// fresh read and followed by a read-back. That narrows the window; it does not close
+/// it.
+public actor RecoveryKit {
+    /// The recovery key, grouped, to show once. Nothing else keeps it.
+    public nonisolated let recoveryKeyText: String
+
+    private let userId: LowercaseUUID
+    private let master: MasterKey
+    private let recoveryKey: RecoveryKey
+    /// The stored wrap this kit replaces, or nil. Checked again at commit.
+    private let expected: String?
+    private let random: VaultRandom
+    private let now: Date
+    /// The wrap the last commit sent, so a write that landed and was reported as an
+    /// error is recognised on the retry.
+    private var written: String?
+    private var done = false
+
+    /// Refuses up front, before any key is shown, when the account has no usable vault,
+    /// when `keys` do not open it, when the stored recovery wrap is one this build
+    /// cannot read, or when a recovery key exists and `replacingExisting` is false: a
+    /// device with stale metadata must not silently replace a key made elsewhere.
+    ///
+    /// An account that has just migrated has its vault only once the migration lands.
+    /// Wait for `VaultMigration.migrate` before calling this.
+    public static func prepare(
+        keys: MasterKey,
+        userId: LowercaseUUID,
+        replacingExisting: Bool = false,
+        reader: some AccountMetadataReader
+    ) async throws -> RecoveryKit {
+        try await prepare(keys: keys, userId: userId, replacingExisting: replacingExisting, reader: reader, now: Date(), random: .system)
+    }
+
+    static func prepare(
+        keys: MasterKey,
+        userId: LowercaseUUID,
+        replacingExisting: Bool,
+        reader: some AccountMetadataReader,
+        now: Date,
+        random: VaultRandom
+    ) async throws -> RecoveryKit {
+        let fresh = try await FreshVault.read(from: reader, userId: userId)
+        guard VaultBuilder.masterVerifiesVault(keys, vault: fresh.vault, userId: userId) else {
+            throw VaultProcedureError.keysDoNotVerify
+        }
+        var expected: String?
+        switch RecoveryWrapMetadata.read(fresh.raw["recoveryWrap"]) {
+        case .absent:
+            expected = nil
+        case .valid(let existing):
+            guard replacingExisting else { throw VaultProcedureError.recoveryKeyExists }
+            expected = existing.wrappedKey
+        case .unsupported, .malformed:
+            // Do not write over what this build cannot read.
+            throw VaultProcedureError.unreadableStoredValue
+        }
+        return RecoveryKit(userId: userId, master: keys, recoveryKey: RecoveryKey(randomBytes: random), expected: expected, now: now, random: random)
+    }
+
+    private init(userId: LowercaseUUID, master: MasterKey, recoveryKey: RecoveryKey, expected: String?, now: Date, random: VaultRandom) {
+        self.userId = userId
+        self.master = master
+        self.recoveryKey = recoveryKey
+        self.expected = expected
+        self.now = now
+        self.random = random
+        recoveryKeyText = recoveryKey.text
+    }
+
+    /// Stores the wrap. Returns only once a read-back shows it on the server. Can be
+    /// retried after a failure; the same key is written, and a write that already landed
+    /// is not sent again.
+    public func commit(store: some AccountMetadataStore) async throws {
+        guard !done else { throw VaultProcedureError.discarded }
+
+        let fresh = try await FreshVault.read(from: store, userId: userId)
+        let current = fresh.vault.recoveryWrap?.wrappedKey
+        if let written, let current, sameStoredString(current, written) {
+            // The last attempt landed and only its confirmation was lost.
+            done = true
+            return
+        }
+        switch RecoveryWrapMetadata.read(fresh.raw["recoveryWrap"]) {
+        case .unsupported, .malformed:
+            throw VaultProcedureError.unreadableStoredValue
+        case .absent, .valid:
+            break
+        }
+        guard RecoveryKit.sameWrap(current, expected) else {
+            // The recovery key changed on another device.
+            throw VaultProcedureError.changedElsewhere
+        }
+        guard VaultBuilder.masterVerifiesVault(master, vault: fresh.vault, userId: userId) else {
+            // The vault key changed on another device.
+            throw VaultProcedureError.changedElsewhere
+        }
+
+        let recoveryVersion = (fresh.vault.recoveryWrap?.recoveryVersion ?? 0) + 1
+        let recoveryWrap = try RecoveryWrap.wrap(master, recoveryKey: recoveryKey, userId: userId, recoveryVersion: recoveryVersion, now: now, random: random)
+        // Self-check before writing: the wrap must open with this key to these bytes.
+        guard
+            let reopened = RecoveryWrap.unwrap(recoveryWrap, recoveryKey: recoveryKey, userId: userId),
+            constantTimeEqual(reopened.bytes, master.bytes)
+        else {
+            throw VaultProcedureError.selfCheckFailed
+        }
+        guard !done else { throw VaultProcedureError.discarded }
+
+        written = recoveryWrap.wrappedKey
+        // The whole stored vault, with only `recoveryWrap` replaced.
+        var vault = fresh.raw
+        vault["recoveryWrap"] = recoveryWrap.jsonObject
+        try await store.writeMetadata(["vault": .object(vault)])
+
+        let after = try await FreshVault.read(from: store, userId: userId)
+        guard let stored = after.vault.recoveryWrap?.wrappedKey, sameStoredString(stored, recoveryWrap.wrappedKey) else {
+            throw VaultProcedureError.notPersisted
+        }
+        done = true
+    }
+
+    /// Stops this kit. A later `commit` throws.
+    public func discard() {
+        done = true
+    }
+
+    private static func sameWrap(_ lhs: String?, _ rhs: String?) -> Bool {
+        switch (lhs, rhs) {
+        case (nil, nil): true
+        case (let left?, let right?): sameStoredString(left, right)
+        default: false
+        }
+    }
+}
+
+/// Unlocking with a recovery key (`recoveryUnlock` in `src/services/recoveryKit.ts`).
+///
+/// A recovery-key unlock does not hand out keys. It returns a `PendingRecovery`, and the
+/// only way from that to the account's keys is `setPassphrase`, after the new wrap is
+/// stored and read back. No note is decrypted in between.
+public enum RecoveryUnlock {
+    public enum Outcome: Sendable {
+        /// The key opened the vault and passed the vault key check. Set a new passphrase.
+        case opened(PendingRecovery)
+        /// Not a recovery key: the wrong length or characters. Nothing was read.
+        case invalidKey
+        /// A well-formed key that does not open this vault.
+        case wrongKey
+        /// The account has no recovery key to open, or is not set up.
+        case unavailable
+    }
+
+    /// `cached` is the metadata this client already holds. The server's current vault is
+    /// preferred, because a key made on another device since sign-in is only there. The
+    /// cached vault is used when the server cannot be read or holds no valid vault.
+    /// This does not write.
+    public static func unlock(
+        recoveryKeyText: String,
+        cached: AccountMetadata,
+        reader: some AccountMetadataReader
+    ) async throws -> Outcome {
+        try await unlock(recoveryKeyText: recoveryKeyText, cached: cached, reader: reader, random: .system)
+    }
+
+    static func unlock(
+        recoveryKeyText: String,
+        cached: AccountMetadata,
+        reader: some AccountMetadataReader,
+        random: VaultRandom
+    ) async throws -> Outcome {
+        guard let recoveryKey = RecoveryKey(text: recoveryKeyText) else { return .invalidKey }
+        guard let storedSalt = cached.metadata["encryption_salt"], storedSalt.isTruthy else { return .unavailable }
+        guard let saltText = storedSalt.stringValue, let legacySalt = Base64.decode(saltText) else {
+            throw PassphraseUnlock.Failure.invalidSalt
+        }
+        let userId = cached.userId
+
+        var vault: VaultMetadata?
+        do {
+            vault = try await FreshVault.read(from: reader, userId: userId).vault
+        } catch VaultProcedureError.accountChanged {
+            throw VaultProcedureError.accountChanged
+        } catch {
+            if case .valid(let local) = VaultMetadata.read(cached.metadata["vault"]) { vault = local }
+        }
+        guard let vault, vault.recoveryWrap != nil else { return .unavailable }
+        guard let master = VaultBuilder.openVault(recoveryKey: recoveryKey, vault: vault, userId: userId) else {
+            return .wrongKey
+        }
+        return .opened(PendingRecovery(master: master, base: vault, userId: userId, legacySalt: legacySalt, random: random))
+    }
+}
+
+/// Keys opened with a recovery key and held back until a new passphrase is saved
+/// (`RecoveryReset` on the web).
+///
+/// The keys are private to this type. Nothing outside it can read a note with them
+/// until `setPassphrase` returns them.
+public actor PendingRecovery {
+    private let master: MasterKey
+    private let userId: LowercaseUUID
+    private let legacySalt: Data
+    private let random: VaultRandom
+    /// The vault the next write is computed from.
+    private var base: VaultMetadata
+    /// Passphrase wraps this recovery wrote, so a write that landed and was reported as
+    /// an error is recognised on the retry.
+    private var ownWraps: Set<String> = []
+    private var discarded = false
+
+    init(master: MasterKey, base: VaultMetadata, userId: LowercaseUUID, legacySalt: Data, random: VaultRandom) {
+        self.master = master
+        self.base = base
+        self.userId = userId
+        self.legacySalt = legacySalt
+        self.random = random
+    }
+
+    /// Re-wraps `K` under a new passphrase (design §2.1) and returns the account's keys
+    /// once the server holds the new wrap.
+    ///
+    /// One write: the new wrap, `wrapVersion` and `keyCheckVersion` each up by one, the
+    /// stored recovery wrap carried over untouched, and the legacy key check retired.
+    /// Stops with `changedElsewhere` when another device changed the passphrase; the
+    /// caller then drops this recovery and asks the user to unlock again.
+    ///
+    /// Refuses a passphrase that fails the policy. Runs Argon2id once, or twice on a
+    /// retry after a write that landed unconfirmed.
+    public func setPassphrase(_ passphrase: String, store: some AccountMetadataStore) async throws -> MasterKey {
+        guard !discarded else { throw VaultProcedureError.discarded }
+        if let violation = PassphrasePolicy.validate(passphrase) { throw violation }
+
+        // Read before deriving, so another device's change is caught before Argon2id.
+        var fresh = try await FreshVault.read(from: store, userId: userId)
+        if !sameStoredString(fresh.vault.wrappedKey, base.wrappedKey) {
+            guard ownWraps.contains(fresh.vault.wrappedKey) else { throw VaultProcedureError.changedElsewhere }
+            base = fresh.vault
+            // An earlier write of ours landed and only its confirmation was lost. If
+            // this passphrase opens it, the work is done: do not wrap a second time.
+            if
+                let opened = try VaultBuilder.unlockVault(passphrase: passphrase, vault: fresh.vault, userId: userId),
+                constantTimeEqual(opened.bytes, master.bytes)
+            {
+                guard !discarded else { throw VaultProcedureError.discarded }
+                return master
+            }
+        }
+
+        let rewrapped = try VaultBuilder.rewrappedVault(
+            passphrase: passphrase,
+            master: master,
+            vault: base,
+            legacySalt: legacySalt,
+            userId: userId,
+            random: random
+        )
+
+        // Read again as late as possible: Argon2id ran above, and the write follows.
+        fresh = try await FreshVault.read(from: store, userId: userId)
+        guard sameStoredString(fresh.vault.wrappedKey, base.wrappedKey) else { throw VaultProcedureError.changedElsewhere }
+        guard !discarded else { throw VaultProcedureError.discarded }
+
+        ownWraps.insert(rewrapped.vault.wrappedKey)
+        try await store.writeMetadata(PendingRecovery.patch(raw: fresh.raw, rewrapped: rewrapped))
+
+        let after = try await FreshVault.read(from: store, userId: userId)
+        guard sameStoredString(after.vault.wrappedKey, rewrapped.vault.wrappedKey) else {
+            throw VaultProcedureError.notPersisted
+        }
+        base = after.vault
+        // Closed while the write was in flight. The new passphrase is saved; unlock
+        // with it.
+        guard !discarded else { throw VaultProcedureError.discarded }
+        return master
+    }
+
+    /// Closes this recovery. A later `setPassphrase` throws and returns no keys.
+    public func discard() {
+        discarded = true
+    }
+
+    /// The re-wrap write: `{ vault: { ...raw, ...next }, ...retiredLegacyKeyCheck }`.
+    ///
+    /// `next` has no `recoveryWrap`, so the stored one stays exactly as it is, and so
+    /// does every field this build does not know.
+    static func patch(raw: [String: JSONValue], rewrapped: VaultBuilder.Rewrapped) -> [String: JSONValue] {
+        var vault = raw
+        for (key, value) in rewrapped.vault.jsonFields {
+            vault[key] = value
+        }
+        var patch = rewrapped.retiredLegacyKeyCheck.jsonFields
+        patch["vault"] = .object(vault)
+        return patch
+    }
+}

@@ -17,8 +17,14 @@
 // bytes while a web function runs, then puts the real one back. No production code is
 // changed for it.
 //
-// Sessions 165-2 and 165-3 add the vault procedures, recovery wraps, the passphrase
-// policy, letters and backups.
+// The vault procedures (unlock, migration, setup, recovery kit, re-wrap) are the web's
+// own service functions, run against a fake account held in this file. They import
+// src/lib/supabase.ts, which this script swaps for that fake when it loads the modules,
+// and they read the clock, which is fixed the same way as the random bytes. Each vector
+// records the random bytes drawn and the exact metadata written, so the Swift port can
+// be given the same bytes and must write the same patch.
+//
+// Session 165-3 adds letters and backups.
 
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -83,12 +89,77 @@ async function withFixedRandom(chunks, fn) {
   }
 }
 
+/** Run `fn` with `new Date()` and `Date.now()` fixed at `iso`. */
+async function withFixedClock(iso, fn) {
+  const RealDate = globalThis.Date;
+  const fixed = RealDate.parse(iso);
+  class FixedDate extends RealDate {
+    constructor(...args) {
+      if (args.length === 0) super(fixed);
+      else super(...args);
+    }
+    static now() {
+      return fixed;
+    }
+  }
+  globalThis.Date = FixedDate;
+  try {
+    return await fn();
+  } finally {
+    globalThis.Date = RealDate;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// A fake account
+// ---------------------------------------------------------------------------
+
+// What the service procedures see as `supabase`: one signed-in user whose metadata is
+// held here. `updateUser` merges one top-level key at a time, as the auth server does,
+// and every write is recorded.
+const fakeAccount = { user: null, writes: [] };
+
+const fakeSupabase = {
+  auth: {
+    getUser: async () => ({ data: { user: fakeAccount.user ? structuredClone(fakeAccount.user) : null }, error: null }),
+    updateUser: async ({ data }) => {
+      fakeAccount.writes.push(structuredClone(data));
+      const metadata = fakeAccount.user.user_metadata;
+      for (const [key, value] of Object.entries(data)) {
+        if (value === null) delete metadata[key];
+        else metadata[key] = structuredClone(value);
+      }
+      return { data: { user: structuredClone(fakeAccount.user) }, error: null };
+    },
+  },
+};
+
+function signIn(userId, metadata) {
+  fakeAccount.user = { id: userId, user_metadata: structuredClone(metadata) };
+  fakeAccount.writes = [];
+}
+
+const storedMetadata = () => structuredClone(fakeAccount.user.user_metadata);
+const recordedWrites = () => structuredClone(fakeAccount.writes);
+
+/** Wait until `done()` is true, for the writes the web starts and does not await. */
+async function waitFor(done, what) {
+  for (let i = 0; i < 400; i++) {
+    if (done()) return;
+    await new Promise((resolveTimer) => setTimeout(resolveTimer, 5));
+  }
+  assert.fail(`timed out waiting for ${what}`);
+}
+
 // ---------------------------------------------------------------------------
 // The web code
 // ---------------------------------------------------------------------------
 
+const FAKE_SUPABASE_MODULE = '\0yidhan-vectors-fake-supabase';
+
 async function loadWebModules(root) {
-  const { createServer } = await import('vite');
+  const { createServer, normalizePath } = await import('vite');
+  const supabaseModule = normalizePath(resolve(root, 'src/lib/supabase.ts'));
   const server = await createServer({
     root,
     configFile: false,
@@ -97,12 +168,36 @@ async function loadWebModules(root) {
     // No listener, no websocket, no file watcher: this only compiles and runs modules.
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true, include: [] },
+    plugins: [
+      {
+        // src/lib/supabase.ts needs a project URL and makes a network client. The
+        // service procedures get the fake account above in its place. Nothing in src/
+        // is changed for this.
+        name: 'yidhan-vectors-fake-supabase',
+        enforce: 'pre',
+        async resolveId(source, importer) {
+          if (!importer) return null;
+          const resolved = await this.resolve(source, importer, { skipSelf: true });
+          return resolved?.id === supabaseModule ? FAKE_SUPABASE_MODULE : null;
+        },
+        load(id) {
+          return id === FAKE_SUPABASE_MODULE ? 'export const supabase = globalThis.__yidhanVectorSupabase;' : null;
+        },
+      },
+    ],
   });
+  globalThis.__yidhanVectorSupabase = fakeSupabase;
   const modules = {
     encryption: await server.ssrLoadModule('/src/lib/encryption.ts'),
     vaultKey: await server.ssrLoadModule('/src/lib/vaultKey.ts'),
     vaultMetadata: await server.ssrLoadModule('/src/lib/vaultMetadata.ts'),
     validation: await server.ssrLoadModule('/src/utils/validation.ts'),
+    recoveryKey: await server.ssrLoadModule('/src/lib/recoveryKey.ts'),
+    recoveryKeyFormat: await server.ssrLoadModule('/src/lib/recoveryKeyFormat.ts'),
+    passphrasePolicy: await server.ssrLoadModule('/src/utils/passphrasePolicy.ts'),
+    vaultUnlock: await server.ssrLoadModule('/src/services/vaultUnlock.ts'),
+    accountSetup: await server.ssrLoadModule('/src/services/accountSetup.ts'),
+    recoveryKit: await server.ssrLoadModule('/src/services/recoveryKit.ts'),
   };
   return { modules, close: () => server.close() };
 }
@@ -464,6 +559,624 @@ async function noteVectors({ encryption, vaultKey, validation }) {
 }
 
 // ---------------------------------------------------------------------------
+// Recovery key text
+// ---------------------------------------------------------------------------
+
+function recoveryKeyTextVectors({ recoveryKeyFormat }) {
+  const { formatRecoveryKey, parseRecoveryKey } = recoveryKeyFormat;
+
+  const format = [
+    ['zeros', new Uint8Array(32)],
+    ['all-ones', new Uint8Array(32).fill(0xff)],
+    ['counting', Uint8Array.from({ length: 32 }, (_, i) => i)],
+    ...[1, 2, 3, 4].map((n) => [`fake-${n}`, fakeBytes(`recovery-key-text:${n}`, 32)]),
+  ].map(([name, bytes]) => {
+    const text = formatRecoveryKey(bytes);
+    assert.equal(hex(parseRecoveryKey(text)), hex(bytes));
+    return { name, bytesHex: hex(bytes), text };
+  });
+
+  // A made-up key whose text holds O, I and B (read from 0, 1 and 8), and S, SS and FI
+  // (which toUpperCase makes out of three non-ASCII letters). It ends in Q, whose four
+  // spare bits are zero.
+  const canonical = 'OBIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ';
+  assert.equal(formatRecoveryKey(parseRecoveryKey(canonical)), canonical);
+  const groups = canonical.split('-');
+  const bare = groups.join('');
+
+  const parseInputs = [
+    ['canonical', canonical],
+    ['lowercase', canonical.toLowerCase()],
+    ['mixed-case', canonical.replace(/[A-M]/g, (ch) => ch.toLowerCase())],
+    ['no-hyphens', bare],
+    ['no-hyphens-lowercase', bare.toLowerCase()],
+    ['spaces-for-hyphens', groups.join(' ')],
+    ['padded', `  ${canonical}  \n`],
+    ['tabs-and-newlines', groups.join('\t\n\r\n')],
+    ['vertical-tab-and-form-feed', groups.join('\u000b\u000c')],
+    ['unicode-spaces', groups.join('       　﻿')],
+    ['double-hyphens', groups.join('--')],
+    ['hyphens-and-spaces', groups.join(' - ')],
+    ['a-space-between-every-character', [...bare].join(' ')],
+    ['leading-and-trailing-hyphens', `-${canonical}-`],
+    ['digits-for-letters', canonical.replace(/O/g, '0').replace(/I/g, '1').replace(/B/g, '8')],
+    ['digits-for-letters-lowercase', canonical.toLowerCase().replace(/o/g, '0').replace(/i/g, '1').replace(/b/g, '8')],
+    // toUpperCase turns these into ASCII letters, so the web reads them.
+    ['dotless-i', canonical.toLowerCase().replace(/i/g, 'ı')],
+    ['long-s', canonical.toLowerCase().replace('s', 'ſ')],
+    ['sharp-s-for-ss', canonical.toLowerCase().replace('ss', 'ß')],
+    ['fi-ligature', canonical.toLowerCase().replace('fi', 'ﬁ')],
+    // A typo that stays inside the alphabet is a different key, not a refusal.
+    ['one-wrong-letter', `P${canonical.slice(1)}`],
+    ['two-letters-swapped', `BO${canonical.slice(2)}`],
+    // Refused from here on.
+    ['empty', ''],
+    ['only-separators', ' - - \n'],
+    ['one-character-short', bare.slice(0, 51)],
+    ['one-character-long', `${bare}A`],
+    ['one-group-short', groups.slice(0, 12).join('-')],
+    ['twice', `${canonical} ${canonical}`],
+    ['digit-9', canonical.replace('W', '9')],
+    ['punctuation', canonical.replace('W', '!')],
+    ['base64-padding', `${bare.slice(0, 51)}=`],
+    ['accented-letter', canonical.replace('A', 'É')],
+    ['dotted-capital-i', canonical.replace('I', 'İ')],
+    ['kelvin-sign', canonical.replace('K', 'K')],
+    ['fullwidth-letter', canonical.replace('O', 'Ｏ')],
+    ['en-dashes', groups.join('–')],
+    ['em-dashes', groups.join('—')],
+    ['non-breaking-hyphens', groups.join('‑')],
+    ['underscores', groups.join('_')],
+    ['dots', groups.join('.')],
+    ['zero-width-spaces', groups.join('​')],
+    ['next-line-characters', groups.join('\u0085')],
+    // One character outside the BMP is two UTF-16 code units: 53 here, then 52.
+    ['astral-letter', canonical.replace('W', '𝐖')],
+    ['astral-letter-at-52-units', `${bare.slice(0, 50)}𝐖`],
+    // The last character's four spare bits must be zero. Q is 16; R is 17; B is 1.
+    ['tail-bit-set-r', `${canonical.slice(0, -1)}R`],
+    ['tail-bit-set-b', `${canonical.slice(0, -1)}B`],
+    ['tail-bits-set-7', `${canonical.slice(0, -1)}7`],
+    // 8 is read as B, so it fails the same way.
+    ['tail-bit-set-8', `${canonical.slice(0, -1)}8`],
+  ];
+  const parse = parseInputs.map(([name, input]) => {
+    const parsed = parseRecoveryKey(input);
+    return { name, input, bytesHex: parsed ? hex(parsed) : null };
+  });
+  assert.ok(parse.filter((entry) => entry.bytesHex === hex(parseRecoveryKey(canonical))).length >= 20);
+  assert.ok(parse.filter((entry) => entry.bytesHex === null).length >= 20);
+
+  return { byteCount: recoveryKeyFormat.RECOVERY_KEY_BYTES, canonical, format, parse };
+}
+
+// ---------------------------------------------------------------------------
+// Passphrase policy
+// ---------------------------------------------------------------------------
+
+function passphrasePolicyVectors({ passphrasePolicy }) {
+  const classes = {
+    lower: 'a',
+    'lower-other': 'a ',
+    'lower-upper': 'aB',
+    'lower-digit': 'a1',
+    'upper-digit-other': 'B1!',
+    'lower-upper-digit': 'aB1',
+    'all-four': 'aB1 ',
+  };
+  const inputs = [['empty', ''], ['one-character', 'a']];
+  for (const length of [11, 12, 15, 16, 19, 20, 40]) {
+    for (const [name, unit] of Object.entries(classes)) {
+      inputs.push([`${length}-${name}`, unit.repeat(length).slice(0, length - unit.length) + unit]);
+    }
+  }
+  inputs.push(
+    ['12-digits', '123456789012'],
+    ['12-uppercase', 'ABCDEFGHIJKL'],
+    ['12-symbols', '!@#$%^&*()_+'],
+    ['12-spaces', ' '.repeat(12)],
+    ['words', 'fake correct horse battery'],
+    ['untrimmed', '  fake pass  '],
+    ['nul-character', `${'a'.repeat(11)}\u0000`],
+    // One emoji is two UTF-16 code units and one Swift Character.
+    ['6-emoji-12-units', '😀'.repeat(6)],
+    ['5-emoji-and-a-letter-11-units', `a${'😀'.repeat(5)}`],
+    ['6-letters-3-emoji-12-units', `aaaaaa${'😀'.repeat(3)}`],
+    ['5-letters-3-emoji-11-units', `aaaaa${'😀'.repeat(3)}`],
+    // One family emoji is 8 code units and one Swift Character.
+    ['family-emoji-and-4-letters-12-units', '👩‍👩‍👧abcd'],
+    ['family-emoji-and-3-letters-11-units', '👩‍👩‍👧abc'],
+    // e with a combining accent is 2 code units and one Swift Character.
+    ['6-decomposed-12-units', 'é'.repeat(6)],
+    ['6-composed-6-units', 'é'.repeat(6)],
+    ['12-composed', 'é'.repeat(12)],
+    ['11-composed-and-a-letter', `${'é'.repeat(11)}a`],
+    // Non-Latin letters are "other" to the web's ASCII classes.
+    ['12-non-latin', 'ய'.repeat(12)],
+    ['11-non-latin-and-a-digit', `${'ய'.repeat(11)}1`],
+    ['11-non-latin', 'ய'.repeat(11)],
+    ['12-non-latin-uppercase', 'Α'.repeat(12)],
+    // Full-width digits are not \d.
+    ['12-fullwidth-digits', '１'.repeat(12)],
+    ['11-fullwidth-digits-and-a-digit', `${'１'.repeat(11)}1`]
+  );
+
+  const cases = inputs.map(([name, passphrase]) => ({
+    name,
+    passphrase,
+    utf16Length: passphrase.length,
+    strength: passphrasePolicy.evaluatePassphraseStrength(passphrase),
+    error: passphrasePolicy.validatePassphrasePolicy(passphrase),
+  }));
+  assert.ok(cases.some((entry) => entry.error === null));
+  assert.equal(new Set(cases.map((entry) => entry.error)).size >= 3, true);
+  return { minimumLength: passphrasePolicy.MIN_PASSPHRASE_LENGTH, cases };
+}
+
+// ---------------------------------------------------------------------------
+// The vault: reading it, unlocking, and every write
+// ---------------------------------------------------------------------------
+
+/** Every way `user_metadata.vault` and `vault.recoveryWrap` can read. */
+function metadataClassVectors({ encryption, vaultMetadata }, validVault, validRecoveryWrap) {
+  const b64 = (label, count) => encryption.toBase64(fakeBytes(`metadata-class:${label}`, count));
+  const without = (object, key) => {
+    const copy = structuredClone(object);
+    delete copy[key];
+    return copy;
+  };
+  const unpadded = (value) => value.replace(/=+$/, '');
+
+  const vaultCases = [
+    { name: 'absent', present: false },
+    { name: 'null', raw: null },
+    { name: 'valid', raw: validVault },
+    { name: 'valid-with-recovery-wrap', raw: { ...validVault, recoveryWrap: validRecoveryWrap } },
+    { name: 'valid-with-unknown-fields', raw: { ...validVault, futureField: { n: 1 }, anotherOne: [1, 'two', null] } },
+    { name: 'valid-with-unsupported-recovery-wrap', raw: { ...validVault, recoveryWrap: { ...validRecoveryWrap, version: 2 } } },
+    { name: 'valid-with-malformed-recovery-wrap', raw: { ...validVault, recoveryWrap: { version: 1 } } },
+    { name: 'valid-with-null-recovery-wrap', raw: { ...validVault, recoveryWrap: null } },
+    { name: 'valid-with-string-recovery-wrap', raw: { ...validVault, recoveryWrap: 'x' } },
+    { name: 'valid-later-versions', raw: { ...validVault, wrapVersion: 7, keyCheckVersion: 9 } },
+    { name: 'valid-unpadded-base64', raw: { ...validVault, kekSalt: unpadded(validVault.kekSalt), wrappedKey: unpadded(validVault.wrappedKey) } },
+    { name: 'valid-base64-with-whitespace', raw: { ...validVault, wrapIv: ` ${validVault.wrapIv.slice(0, 8)}\n${validVault.wrapIv.slice(8)} ` } },
+    { name: 'valid-one-byte-key-check', raw: { ...validVault, keyCheck: 'AA==' } },
+    { name: 'valid-any-migrated-at-text', raw: { ...validVault, migratedAt: 'not a date' } },
+    // Not an object.
+    { name: 'string', raw: 'vault' },
+    { name: 'empty-string', raw: '' },
+    { name: 'number', raw: 1 },
+    { name: 'zero', raw: 0 },
+    { name: 'true', raw: true },
+    { name: 'false', raw: false },
+    { name: 'array', raw: [validVault] },
+    { name: 'empty-array', raw: [] },
+    // A version this build does not know.
+    { name: 'empty-object', raw: {} },
+    { name: 'version-missing', raw: without(validVault, 'version') },
+    { name: 'version-2', raw: { ...validVault, version: 2 } },
+    { name: 'version-0', raw: { ...validVault, version: 0 } },
+    { name: 'version-string-1', raw: { ...validVault, version: '1' } },
+    { name: 'version-null', raw: { ...validVault, version: null } },
+    { name: 'version-true', raw: { ...validVault, version: true } },
+    { name: 'version-fraction', raw: { ...validVault, version: 1.5 } },
+    { name: 'version-2-and-nothing-else', raw: { version: 2 } },
+    // Version 1, but not complete.
+    { name: 'version-1-and-nothing-else', raw: { version: 1 } },
+    ...['wrapVersion', 'kekSalt', 'wrappedKey', 'wrapIv', 'keyCheck', 'keyCheckIv', 'keyCheckVersion', 'migratedAt'].flatMap((field) => [
+      { name: `${field}-missing`, raw: without(validVault, field) },
+      { name: `${field}-null`, raw: { ...validVault, [field]: null } },
+      { name: `${field}-wrong-type`, raw: { ...validVault, [field]: typeof validVault[field] === 'number' ? String(validVault[field]) : 12 } },
+    ]),
+    ...['wrapVersion', 'keyCheckVersion'].flatMap((field) => [
+      { name: `${field}-zero`, raw: { ...validVault, [field]: 0 } },
+      { name: `${field}-negative`, raw: { ...validVault, [field]: -1 } },
+      { name: `${field}-fraction`, raw: { ...validVault, [field]: 1.5 } },
+      { name: `${field}-true`, raw: { ...validVault, [field]: true } },
+    ]),
+    { name: 'kekSalt-15-bytes', raw: { ...validVault, kekSalt: b64('kek-salt-15', 15) } },
+    { name: 'kekSalt-17-bytes', raw: { ...validVault, kekSalt: b64('kek-salt-17', 17) } },
+    { name: 'kekSalt-empty', raw: { ...validVault, kekSalt: '' } },
+    { name: 'kekSalt-not-base64', raw: { ...validVault, kekSalt: '!!!!!!!!!!!!!!!!!!!!!!!!' } },
+    { name: 'kekSalt-base64url', raw: { ...validVault, kekSalt: '-_-_-_-_-_-_-_-_-_-_-g==' } },
+    { name: 'wrappedKey-79-bytes', raw: { ...validVault, wrappedKey: b64('wrapped-79', 79) } },
+    { name: 'wrappedKey-81-bytes', raw: { ...validVault, wrappedKey: b64('wrapped-81', 81) } },
+    { name: 'wrappedKey-64-bytes-no-tag', raw: { ...validVault, wrappedKey: b64('wrapped-64', 64) } },
+    { name: 'wrappedKey-92-bytes-nonce-in-front', raw: { ...validVault, wrappedKey: b64('wrapped-92', 92) } },
+    { name: 'wrappedKey-empty', raw: { ...validVault, wrappedKey: '' } },
+    { name: 'wrapIv-11-bytes', raw: { ...validVault, wrapIv: b64('wrap-iv-11', 11) } },
+    { name: 'wrapIv-13-bytes', raw: { ...validVault, wrapIv: b64('wrap-iv-13', 13) } },
+    { name: 'wrapIv-16-bytes', raw: { ...validVault, wrapIv: b64('wrap-iv-16', 16) } },
+    { name: 'keyCheck-empty', raw: { ...validVault, keyCheck: '' } },
+    { name: 'keyCheck-only-whitespace', raw: { ...validVault, keyCheck: '  ' } },
+    { name: 'keyCheck-not-base64', raw: { ...validVault, keyCheck: 'not base64!' } },
+    { name: 'keyCheckIv-11-bytes', raw: { ...validVault, keyCheckIv: b64('key-check-iv-11', 11) } },
+    { name: 'keyCheckIv-empty', raw: { ...validVault, keyCheckIv: '' } },
+    { name: 'migratedAt-empty', raw: { ...validVault, migratedAt: '' } },
+  ].map((entry) => {
+    const present = entry.present !== false;
+    const read = vaultMetadata.readVaultMetadata(present ? entry.raw : undefined);
+    const isObject = present && entry.raw !== null && typeof entry.raw === 'object' && !Array.isArray(entry.raw);
+    return {
+      name: entry.name,
+      present,
+      ...(present ? { raw: entry.raw } : {}),
+      status: read.status,
+      // What `readRecoveryWrap(raw.recoveryWrap)` says, whatever the vault's own status.
+      recoveryWrapStatus: isObject ? vaultMetadata.readRecoveryWrap(entry.raw.recoveryWrap).status : null,
+      // Whether the typed vault carries a recovery wrap: only a valid one.
+      hasRecoveryWrap: read.status === 'valid' ? read.vault.recoveryWrap !== undefined : null,
+      wrapVersion: read.status === 'valid' ? read.vault.wrapVersion : null,
+      keyCheckVersion: read.status === 'valid' ? read.vault.keyCheckVersion : null,
+    };
+  });
+
+  const recoveryCases = [
+    { name: 'absent', present: false },
+    { name: 'null', raw: null },
+    { name: 'valid', raw: validRecoveryWrap },
+    { name: 'valid-with-unknown-fields', raw: { ...validRecoveryWrap, hint: 'kept' } },
+    { name: 'valid-later-version', raw: { ...validRecoveryWrap, recoveryVersion: 4 } },
+    { name: 'valid-empty-created-at', raw: { ...validRecoveryWrap, createdAt: '' } },
+    { name: 'string', raw: 'wrap' },
+    { name: 'number', raw: 1 },
+    { name: 'true', raw: true },
+    { name: 'array', raw: [validRecoveryWrap] },
+    { name: 'empty-object', raw: {} },
+    { name: 'version-2', raw: { ...validRecoveryWrap, version: 2 } },
+    { name: 'version-string-1', raw: { ...validRecoveryWrap, version: '1' } },
+    { name: 'version-missing', raw: without(validRecoveryWrap, 'version') },
+    { name: 'version-1-and-nothing-else', raw: { version: 1 } },
+    ...['recoveryVersion', 'wrappedKey', 'wrapIv', 'createdAt'].flatMap((field) => [
+      { name: `${field}-missing`, raw: without(validRecoveryWrap, field) },
+      { name: `${field}-null`, raw: { ...validRecoveryWrap, [field]: null } },
+      { name: `${field}-wrong-type`, raw: { ...validRecoveryWrap, [field]: typeof validRecoveryWrap[field] === 'number' ? String(validRecoveryWrap[field]) : 12 } },
+    ]),
+    { name: 'recoveryVersion-zero', raw: { ...validRecoveryWrap, recoveryVersion: 0 } },
+    { name: 'recoveryVersion-fraction', raw: { ...validRecoveryWrap, recoveryVersion: 1.5 } },
+    { name: 'wrappedKey-79-bytes', raw: { ...validRecoveryWrap, wrappedKey: b64('recovery-wrapped-79', 79) } },
+    { name: 'wrappedKey-81-bytes', raw: { ...validRecoveryWrap, wrappedKey: b64('recovery-wrapped-81', 81) } },
+    { name: 'wrapIv-11-bytes', raw: { ...validRecoveryWrap, wrapIv: b64('recovery-iv-11', 11) } },
+    { name: 'wrapIv-13-bytes', raw: { ...validRecoveryWrap, wrapIv: b64('recovery-iv-13', 13) } },
+  ].map((entry) => {
+    const present = entry.present !== false;
+    const read = vaultMetadata.readRecoveryWrap(present ? entry.raw : undefined);
+    return {
+      name: entry.name,
+      present,
+      ...(present ? { raw: entry.raw } : {}),
+      status: read.status,
+      recoveryVersion: read.status === 'valid' ? read.recoveryWrap.recoveryVersion : null,
+    };
+  });
+
+  for (const status of ['absent', 'valid', 'unsupported', 'malformed']) {
+    assert.ok(vaultCases.some((entry) => entry.status === status), `no vault case reads as ${status}`);
+    assert.ok(recoveryCases.some((entry) => entry.status === status), `no recovery wrap case reads as ${status}`);
+  }
+  return { vault: vaultCases, recoveryWrap: recoveryCases };
+}
+
+async function vaultVectors(modules) {
+  const { encryption, vaultKey, vaultMetadata, vaultUnlock, accountSetup, recoveryKit } = modules;
+  const b64 = encryption.toBase64;
+  const random = (label, count) => fakeBytes(`vault-flow:${label}`, count);
+
+  const passphrase = 'fake vault passphrase 01';
+  const wrongPassphrase = 'fake vault passphrase 02';
+  const newPassphrase = 'Fake new passphrase 03';
+  const setupPassphrase = 'fake setup passphrase 04';
+
+  const procedures = [];
+  const accounts = [];
+
+  /**
+   * Unlock attempts against one account, each from a fresh sign-in. `random` and
+   * `expectWrites` cover the key-check upgrade, which the web starts without awaiting.
+   */
+  async function account(name, userId, metadata, attempts) {
+    const results = [];
+    for (const { passphrase: typed, random: chunks = [], expectWrites = 0 } of attempts) {
+      signIn(userId, metadata);
+      let outcome;
+      if (!metadata.encryption_salt) {
+        // EncryptionContext.unlockWithPassphrase refuses before it calls
+        // passphraseUnlock: "Encryption is not set up for this account."
+        outcome = { result: 'not-set-up' };
+      } else {
+        await withFixedRandom(chunks, async () => {
+          try {
+            const unlocked = await vaultUnlock.passphraseUnlock({
+              passphrase: typed,
+              salt: encryption.fromBase64(metadata.encryption_salt),
+              userId,
+              metadata: structuredClone(metadata),
+            });
+            outcome = unlocked
+              ? {
+                  result: 'unlocked',
+                  masterKeyHex: hex(vaultKey.copyMasterKey(unlocked.keys)),
+                  hasMigration: unlocked.migration !== null,
+                  offerRecoveryKey: unlocked.offerRecoveryKey,
+                }
+              : { result: 'wrong' };
+          } catch (err) {
+            outcome = { result: 'error', error: err.message };
+          }
+          await waitFor(() => fakeAccount.writes.length >= expectWrites, `${name}: the key-check upgrade`);
+          // Long enough for a write nobody expected to show up.
+          await new Promise((resolveTimer) => setTimeout(resolveTimer, 25));
+        });
+      }
+      assert.equal(fakeAccount.writes.length, expectWrites, `${name}: unexpected number of writes`);
+      results.push({ passphrase: typed, passphraseUtf8Hex: utf8Hex(typed), ...outcome, writes: recordedWrites() });
+    }
+    accounts.push({ name, userId, metadata: structuredClone(metadata), attempts: results });
+    return results;
+  }
+
+  // -- An account that has not migrated: the legacy fields only. ------------------
+  const legacySalt = random('legacy-salt', 16);
+  const legacyKeys = await encryption.deriveKeys(passphrase, legacySalt);
+  const master = vaultKey.copyMasterKey(legacyKeys);
+  const masterKeyHex = hex(master);
+  const legacyCheck = await withFixedRandom([random('legacy-key-check-iv', 12)], () =>
+    encryption.createKeyCheck(legacyKeys.encryptionKey, USER_ID)
+  );
+  const unmigrated = {
+    encryption_salt: b64(legacySalt),
+    encryption_key_check: legacyCheck.keyCheck,
+    encryption_key_check_iv: legacyCheck.keyCheckIv,
+    encryption_key_check_version: legacyCheck.keyCheckVersion,
+    encryption_version: 1,
+    // Not an encryption field. It must survive every write.
+    some_future_field: { kept: true },
+  };
+
+  // The same account with its key check in format v1: the sentinel with no AAD.
+  const v1Iv = random('legacy-key-check-v1-iv', 12);
+  const v1Ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: v1Iv }, legacyKeys.encryptionKey, new TextEncoder().encode('yidhan-key-check-v1'));
+  const unmigratedV1 = { ...unmigrated, encryption_key_check: b64(new Uint8Array(v1Ciphertext)), encryption_key_check_iv: b64(v1Iv) };
+  delete unmigratedV1.encryption_key_check_version;
+
+  // -- Migration: the legacy unlock, then the one write that stores the vault. -----
+  const migrationNow = '2026-03-04T05:06:07.089Z';
+  const migrationRandom = [random('kek-salt', 16), random('wrap-iv', 12), random('key-check-iv', 12)];
+  signIn(USER_ID, unmigrated);
+  const legacyUnlock = await vaultUnlock.passphraseUnlock({ passphrase, salt: legacySalt, userId: USER_ID, metadata: structuredClone(unmigrated) });
+  assert.ok(legacyUnlock?.migration, 'an unmigrated account must come back with a migration');
+  const migratedOk = await withFixedClock(migrationNow, () =>
+    withFixedRandom(migrationRandom, () => vaultUnlock.startMigration({ ...legacyUnlock.migration, userId: USER_ID, passphrase, legacySalt }))
+  );
+  assert.equal(migratedOk, true);
+  const migrated = storedMetadata();
+  assert.equal(vaultMetadata.readVaultMetadata(migrated.vault).status, 'valid');
+  procedures.push({
+    name: 'migration',
+    userId: USER_ID,
+    passphrase,
+    masterKeyHex,
+    now: migrationNow,
+    randomHex: migrationRandom.map(hex),
+    before: unmigrated,
+    writes: recordedWrites(),
+    after: migrated,
+  });
+
+  // A newer build has since added a field to the vault. Every later write must keep it.
+  const migratedByNewerBuild = structuredClone(migrated);
+  migratedByNewerBuild.vault.futureField = { addedBy: 'a newer build', n: 1 };
+
+  // -- A first recovery key, then a replacement. ------------------------------------
+  const kitKeys = await vaultKey.importMasterKey(master.slice(), legacySalt);
+  async function saveRecoveryKey(name, before, replace, now, chunks) {
+    signIn(USER_ID, before);
+    const recoveryKeyText = await withFixedClock(now, () =>
+      withFixedRandom(chunks, async () => {
+        const kit = await recoveryKit.prepareRecoveryKit({ keys: kitKeys, userId: USER_ID, replace });
+        const { displayKey } = kit;
+        await kit.commit();
+        return displayKey;
+      })
+    );
+    const after = storedMetadata();
+    procedures.push({
+      name,
+      userId: USER_ID,
+      masterKeyHex,
+      replace,
+      now,
+      randomHex: chunks.map(hex),
+      recoveryKeyText,
+      before,
+      writes: recordedWrites(),
+      after,
+    });
+    return { after, recoveryKeyText };
+  }
+  const firstKit = await saveRecoveryKey('recovery-kit-first', migratedByNewerBuild, false, '2026-03-05T00:00:00.000Z', [
+    random('recovery-key-1', 32),
+    random('recovery-iv-1', 12),
+  ]);
+  assert.equal(firstKit.after.vault.recoveryWrap.recoveryVersion, 1);
+  const secondKit = await saveRecoveryKey('recovery-kit-replace', firstKit.after, true, '2026-03-06T12:34:56.700Z', [
+    random('recovery-key-2', 32),
+    random('recovery-iv-2', 12),
+  ]);
+  assert.equal(secondKit.after.vault.recoveryWrap.recoveryVersion, 2);
+  const withRecovery = secondKit.after;
+
+  // -- Recovery-key unlock, then the re-wrap under a new passphrase. -----------------
+  const rewrapRandom = [
+    random('rewrap-kek-salt', 16),
+    random('rewrap-wrap-iv', 12),
+    random('rewrap-key-check-iv', 12),
+    random('rewrap-retired-key', 32),
+    random('rewrap-retired-iv', 12),
+  ];
+  signIn(USER_ID, withRecovery);
+  const recovered = await recoveryKit.recoveryUnlock({
+    recoveryKey: secondKit.recoveryKeyText,
+    userId: USER_ID,
+    salt: legacySalt,
+    metadata: structuredClone(withRecovery),
+  });
+  assert.equal(recovered.status, 'ok');
+  assert.equal(hex(vaultKey.copyMasterKey(recovered.keys)), masterKeyHex);
+  assert.equal(fakeAccount.writes.length, 0, 'a recovery-key unlock must not write');
+  // The replaced key no longer opens the vault.
+  const replacedKey = await recoveryKit.recoveryUnlock({ recoveryKey: firstKit.recoveryKeyText, userId: USER_ID, salt: legacySalt, metadata: structuredClone(withRecovery) });
+  assert.equal(replacedKey.status, 'wrong');
+  await withFixedRandom(rewrapRandom, () => recovered.reset.setPassphrase(newPassphrase));
+  const rewrapped = storedMetadata();
+  assert.equal(rewrapped.vault.wrapVersion, withRecovery.vault.wrapVersion + 1);
+  assert.equal(rewrapped.vault.keyCheckVersion, withRecovery.vault.keyCheckVersion + 1);
+  assert.deepEqual(rewrapped.vault.recoveryWrap, withRecovery.vault.recoveryWrap);
+  assert.deepEqual(rewrapped.vault.futureField, migratedByNewerBuild.vault.futureField);
+  procedures.push({
+    name: 'recovery-reset',
+    userId: USER_ID,
+    masterKeyHex,
+    recoveryKeyText: secondKit.recoveryKeyText,
+    replacedRecoveryKeyText: firstKit.recoveryKeyText,
+    oldPassphrase: passphrase,
+    newPassphrase,
+    randomHex: rewrapRandom.map(hex),
+    before: withRecovery,
+    writes: recordedWrites(),
+    after: rewrapped,
+  });
+
+  // -- A new account, set up straight into the vault. --------------------------------
+  const setupNow = '2026-03-07T08:09:10.011Z';
+  const setupRandom = [
+    random('setup-master', 64),
+    random('setup-legacy-salt', 16),
+    random('setup-kek-salt', 16),
+    random('setup-wrap-iv', 12),
+    random('setup-key-check-iv', 12),
+    random('setup-retired-key', 32),
+    random('setup-retired-iv', 12),
+    random('setup-recovery-key', 32),
+    random('setup-recovery-iv', 12),
+  ];
+  const notSetUp = { some_future_field: { kept: true } };
+  signIn(USER_ID, notSetUp);
+  const setup = await withFixedClock(setupNow, () =>
+    withFixedRandom(setupRandom, async () => {
+      const prepared = await accountSetup.prepareAccountSetup({ passphrase: setupPassphrase, userId: USER_ID });
+      const setupMasterKeyHex = hex(vaultKey.copyMasterKey(prepared.keys));
+      const kit = prepared.prepareRecoveryKit();
+      const { displayKey } = kit;
+      await kit.commit();
+      return { recoveryKeyText: displayKey, masterKeyHex: setupMasterKeyHex };
+    })
+  );
+  const newAccount = storedMetadata();
+  procedures.push({
+    name: 'setup',
+    userId: USER_ID,
+    passphrase: setupPassphrase,
+    masterKeyHex: setup.masterKeyHex,
+    recoveryKeyText: setup.recoveryKeyText,
+    now: setupNow,
+    randomHex: setupRandom.map(hex),
+    before: notSetUp,
+    writes: recordedWrites(),
+    after: newAccount,
+  });
+
+  // -- Unlock, for every kind of account. --------------------------------------------
+  const withVault = (metadata, vault) => ({ ...structuredClone(metadata), vault: structuredClone(vault) });
+  /** The same vault with one bit of the wrap changed: still well-formed, and it does not open. */
+  const withDamagedWrap = (metadata) => {
+    const copy = structuredClone(metadata);
+    const bytes = encryption.fromBase64(copy.vault.wrappedKey);
+    bytes[0] ^= 0x01;
+    copy.vault.wrappedKey = b64(bytes);
+    return copy;
+  };
+  const malformedVault = { version: 1, wrapVersion: 1 };
+  const unsupportedVault = { ...migrated.vault, version: 2 };
+  const upgradeRandom = [random('key-check-upgrade-iv', 12)];
+
+  await account('no-salt', USER_ID, {}, [{ passphrase }]);
+  const noSaltWithVault = structuredClone(migrated);
+  delete noSaltWithVault.encryption_salt;
+  await account('no-salt-with-vault', USER_ID, noSaltWithVault, [{ passphrase }]);
+
+  await account('unmigrated', USER_ID, unmigrated, [{ passphrase }, { passphrase: wrongPassphrase }]);
+  const [upgraded] = await account('unmigrated-v1-key-check', USER_ID, unmigratedV1, [
+    { passphrase, random: upgradeRandom, expectWrites: 1 },
+    { passphrase: wrongPassphrase },
+  ]);
+  procedures.push({
+    name: 'legacy-key-check-upgrade',
+    userId: USER_ID,
+    passphrase,
+    masterKeyHex,
+    randomHex: upgradeRandom.map(hex),
+    before: unmigratedV1,
+    writes: upgraded.writes,
+    after: { ...unmigratedV1, ...upgraded.writes[0] },
+  });
+  await account('unmigrated-v1-key-check-version-as-string', USER_ID, { ...unmigratedV1, encryption_key_check_version: '1' }, [
+    { passphrase, random: upgradeRandom, expectWrites: 1 },
+  ]);
+  await account('unmigrated-key-check-version-as-string', USER_ID, { ...unmigrated, encryption_key_check_version: '2' }, [{ passphrase }]);
+  await account('unmigrated-unknown-key-check-version', USER_ID, { ...unmigrated, encryption_key_check_version: 3 }, [{ passphrase }]);
+  const missingKeyCheck = structuredClone(unmigrated);
+  delete missingKeyCheck.encryption_key_check;
+  await account('unmigrated-missing-key-check', USER_ID, missingKeyCheck, [{ passphrase }]);
+  await account('unmigrated-empty-key-check-iv', USER_ID, { ...unmigrated, encryption_key_check_iv: '' }, [{ passphrase }]);
+
+  await account('migrated', USER_ID, migrated, [{ passphrase }, { passphrase: wrongPassphrase }]);
+  await account('migrated-other-user', OTHER_USER_ID, migrated, [{ passphrase }]);
+  await account('migrated-with-recovery-wrap', USER_ID, withRecovery, [{ passphrase }]);
+  await account('migrated-unsupported-recovery-wrap', USER_ID, withVault(migrated, { ...migrated.vault, recoveryWrap: { version: 2 } }), [{ passphrase }]);
+  await account('migrated-malformed-recovery-wrap', USER_ID, withVault(migrated, { ...migrated.vault, recoveryWrap: { version: 1 } }), [{ passphrase }]);
+  await account('migrated-unknown-key-check-version', USER_ID, { ...migrated, encryption_key_check_version: 3 }, [
+    { passphrase },
+    { passphrase: wrongPassphrase },
+  ]);
+
+  // A vault this build cannot use, beside legacy fields that still describe K.
+  await account('malformed-vault-valid-legacy', USER_ID, withVault(unmigrated, malformedVault), [{ passphrase }, { passphrase: wrongPassphrase }]);
+  await account('unsupported-vault-valid-legacy', USER_ID, withVault(unmigrated, unsupportedVault), [{ passphrase }]);
+  await account('non-object-vault-valid-legacy', USER_ID, withVault(unmigrated, 'vault'), [{ passphrase }]);
+  await account('damaged-wrap-valid-legacy', USER_ID, withDamagedWrap(migrated), [{ passphrase }, { passphrase: wrongPassphrase }]);
+  await account('malformed-vault-unknown-key-check-version', USER_ID, { ...withVault(unmigrated, malformedVault), encryption_key_check_version: 3 }, [{ passphrase }]);
+
+  // After the passphrase change the legacy key check is a retired one.
+  await account('rewrapped', USER_ID, rewrapped, [{ passphrase: newPassphrase }, { passphrase }]);
+  await account('damaged-wrap-retired-legacy', USER_ID, withDamagedWrap(rewrapped), [{ passphrase: newPassphrase }, { passphrase }]);
+  await account('malformed-vault-retired-legacy', USER_ID, withVault(rewrapped, malformedVault), [{ passphrase }, { passphrase: newPassphrase }]);
+
+  await account('new-account', USER_ID, newAccount, [{ passphrase: setupPassphrase }, { passphrase: wrongPassphrase }]);
+  await account('new-account-malformed-vault', USER_ID, withVault(newAccount, malformedVault), [{ passphrase: setupPassphrase }]);
+
+  // The contract's own lines, checked here so a web change that breaks one stops the script.
+  const attemptsOf = (name) => accounts.find((entry) => entry.name === name).attempts;
+  assert.equal(attemptsOf('migrated')[0].masterKeyHex, masterKeyHex);
+  assert.equal(attemptsOf('migrated')[1].result, 'wrong');
+  assert.equal(attemptsOf('malformed-vault-valid-legacy')[0].masterKeyHex, masterKeyHex);
+  assert.equal(attemptsOf('malformed-vault-valid-legacy')[0].hasMigration, false);
+  assert.equal(attemptsOf('damaged-wrap-valid-legacy')[0].masterKeyHex, masterKeyHex);
+  assert.equal(attemptsOf('rewrapped')[0].masterKeyHex, masterKeyHex);
+  assert.equal(attemptsOf('rewrapped')[1].result, 'wrong');
+  assert.equal(attemptsOf('damaged-wrap-retired-legacy')[1].result, 'wrong');
+  assert.equal(attemptsOf('malformed-vault-retired-legacy')[0].result, 'wrong');
+  assert.equal(attemptsOf('unmigrated-unknown-key-check-version')[0].result, 'error');
+  assert.equal(attemptsOf('new-account')[0].masterKeyHex, setup.masterKeyHex);
+
+  return {
+    accounts,
+    procedures,
+    metadataClasses: metadataClassVectors(modules, migrated.vault, firstKit.after.vault.recoveryWrap),
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Output
 // ---------------------------------------------------------------------------
 
@@ -491,6 +1204,9 @@ export async function buildWebVectors(root = process.cwd()) {
       keys: await keyVectors(modules),
       keyChecks: await keyCheckVectors(modules),
       notes: await noteVectors(modules),
+      recoveryKeyText: recoveryKeyTextVectors(modules),
+      passphrasePolicy: passphrasePolicyVectors(modules),
+      vault: await vaultVectors(modules),
     };
   } finally {
     await close();
