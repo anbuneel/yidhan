@@ -6,6 +6,11 @@
 public struct Sample: Sendable, Identifiable {
     public let id: String
     public let html: String
+
+    public init(id: String, html: String) {
+        self.id = id
+        self.html = html
+    }
 }
 
 public enum Samples {
