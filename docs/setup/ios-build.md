@@ -168,7 +168,7 @@ From Apple's developer account overview
   opening; rebuild and run again from Xcode.
 - Up to 10 App IDs, which expire after 7 days.
 - Up to 3 devices, which expire after 7 days.
-- Up to 3 apps per device. Inbax counts toward this.
+- Up to 3 apps per device. Every app you install with the same free team counts, so the owner's Inbax dev build takes one of the three.
 
 Capabilities, from Apple's capability table
 (<https://developer.apple.com/help/account/reference/supported-capabilities-ios>,
