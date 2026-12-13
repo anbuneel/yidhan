@@ -3,7 +3,7 @@
  *
  * Source: images/brand/export/*.svg, written by `python scripts/brand/flatten.py`.
  * Output: PNGs in images/brand/export/, copies where the app serves them (public/),
- * and the Android launcher icons.
+ * the Android launcher icons, and the iOS app icon.
  *
  * Size rule (owner, 2026-11-09 and 2026-11-11): at 16px the small drawing with no
  * line; from 17 to 48px the two-line small drawing; the
@@ -23,6 +23,7 @@ const ROOT = path.join(__dirname, '..');
 const SRC = path.join(ROOT, 'images/brand/export');
 const PUBLIC = path.join(ROOT, 'public');
 const ANDROID_RES = path.join(ROOT, 'android/app/src/main/res');
+const IOS_APPICON = 'ios/Yidhan/Assets.xcassets/AppIcon.appiconset';
 
 /** Corner radius for icons the platform shows as they are (purpose "any"). */
 const ROUND = 0.22;
@@ -37,6 +38,8 @@ type Job = {
   round?: boolean;
   /** Clip to a circle (Android legacy round icon). */
   circle?: boolean;
+  /** Strip the alpha channel (iOS App Store icons reject transparency). */
+  opaque?: boolean;
 };
 
 const TILE = 'tile-dark.svg';
@@ -64,6 +67,8 @@ const JOBS: Job[] = [
     ],
   },
   { svg: 'android-foreground.svg', size: 432, out: ['images/brand/export/android-foreground-432.png'] },
+  // iOS app icon: full square tile, no alpha, no rounded corners (iOS rounds it).
+  { svg: TILE, size: 1024, opaque: true, out: [`${IOS_APPICON}/AppIcon-1024.png`] },
 ];
 
 // Android launcher icons, per density. Launcher icons are 48dp and the adaptive
@@ -105,9 +110,12 @@ function prepare(svg: string, job: Job): string {
   return s;
 }
 
-async function renderPng(svg: string, size: number): Promise<Buffer> {
-  return sharp(Buffer.from(svg))
-    .resize(size, size)
+async function renderPng(svg: string, size: number, opaque = false): Promise<Buffer> {
+  let image = sharp(Buffer.from(svg)).resize(size, size);
+  if (opaque) {
+    image = image.flatten({ background: '#163026' }).removeAlpha();
+  }
+  return image
     .png({ compressionLevel: 9, palette: true, effort: 10 })
     .toBuffer();
 }
@@ -119,7 +127,7 @@ async function generateIcons() {
   }
   for (const job of JOBS) {
     const svg = prepare(fs.readFileSync(path.join(SRC, job.svg), 'utf8'), job);
-    const png = await renderPng(svg, job.size);
+    const png = await renderPng(svg, job.size, job.opaque);
     for (const out of job.out) {
       fs.mkdirSync(path.dirname(path.join(ROOT, out)), { recursive: true });
       fs.writeFileSync(path.join(ROOT, out), png);
@@ -131,7 +139,7 @@ async function generateIcons() {
     path.join(ANDROID_RES, 'values/ic_launcher_background.xml'),
     '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#163026</color>\n</resources>\n',
   );
-  console.log(`\nDone. ${PUBLIC} and ${ANDROID_RES} updated.`);
+  console.log(`\nDone. ${PUBLIC}, ${ANDROID_RES} and ${IOS_APPICON} updated.`);
 }
 
 generateIcons().catch((err) => {
