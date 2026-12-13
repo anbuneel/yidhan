@@ -327,7 +327,10 @@ what it needs has landed; sessions with nothing between them run at the same tim
 - **166:** 166-1 needs 165-2. 166-2 needs 166-1. 166-4 follows 166-3.
 - **167:** 167-2 needs the spike's result and the renderer's parser (166-4). Sessions
   3, 4 and 5 share the text view and run in order. 167-6 needs 165-3 and runs beside
-  them.
+  them. The spike ran on 2026-12-13 on the iOS 27.2 simulator only (draft PR #332):
+  go, with five workarounds, listed in its `RESULTS.md`. iOS 17 was not run, because
+  the owner skipped the simulator download, so the minimum iOS stays provisional until
+  the nine behaviours that file lists run on iOS 17.
 - **168 is serial** and needs 167-6. Its five sessions change the same engine.
 - **Beside 168:** 169-1 (needs 166-1), 169-2, and 169-4, which is server work. 169-3
   needs the Apple membership. 169-5 needs 169-1.
