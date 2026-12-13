@@ -120,6 +120,7 @@
     "e2e:perf": "playwright test --config playwright.perf.config.ts",
     "theme:generate": "tsx scripts/generate-theme-css.ts",
     "theme:preview": "tsx scripts/generate-theme-css.ts --preview",
+    "vectors:generate": "node scripts/crypto-vectors.mjs",
     "icons:generate": "tsx scripts/generate-icons.ts",
     "og:generate": "tsx scripts/generate-og-image.ts",
     "splash:generate": "tsx scripts/generate-splash-screens.ts",
