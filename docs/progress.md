@@ -1102,4 +1102,4 @@ not reconstructed here; see `docs/archive/` for the plans of that era.
   still open: the bare marigold pin and the landing sample that opens its note. The
   2,000-note list check is a render-count unit test, not a timed browser run. Not
   checked on real phones, Safari or Firefox.
-- **2026-12-12** — Writing experience from the iA Writer comparison: selection and sentence counts, focus mode at full window width with paragraph dimming, print styles and a menu item (roadmap 91), Literata and Courier Prime as writing fonts (precache limit 1015 to 1091 KB).
+- **2026-12-12** — Writing experience from the iA Writer comparison: selection and sentence counts, focus mode at full window width with paragraph dimming, print styles and a menu item (roadmap 91), Literata and Courier Prime as writing fonts (precache limit 1015 to 1091 KB). (#328)
