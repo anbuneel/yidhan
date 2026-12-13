@@ -6,6 +6,10 @@ import YidhanCore
 /// The top level is a `LazyVStack`, so a note of thousands of blocks builds only the
 /// blocks on screen. The caller supplies the page colour and the scroll container's
 /// surroundings; this view paints only the text.
+///
+/// Links open through the system only when `LinkPolicy` allows them. Text carries a link
+/// only for an allowed target already; the `openURL` check is a second gate, so no other
+/// path can open anything.
 struct NoteDocumentView: View {
     let document: NoteDocument
 
@@ -15,6 +19,9 @@ struct NoteDocumentView: View {
                 .padding(.horizontal, 20)
                 .padding(.vertical, 24)
         }
+        .environment(\.openURL, OpenURLAction { url in
+            LinkPolicy.isOpenable(url) ? .systemAction(url) : .discarded
+        })
     }
 }
 
@@ -26,7 +33,11 @@ struct NoteDocumentView: View {
 struct NoteBlocksView: View {
     let blocks: [NoteBlock]
     var isTopLevel = false
+    /// Extra space between sibling blocks, in points. A list item passes its line
+    /// spacing, since on the web each of its lines keeps its full line height.
+    var leading: CGFloat = 0
 
+    @Environment(\.insideTaskList) private var insideTaskList
     /// 1em of note text, scaled with Dynamic Type.
     @ScaledMetric(relativeTo: .body) private var em: CGFloat = 17
 
@@ -47,13 +58,17 @@ struct NoteBlocksView: View {
 
     private func gap(after previous: NoteBlock, before next: NoteBlock) -> CGFloat {
         let base: CGFloat = isTopLevel ? 1 : 0
-        return max(base, BlockMargins.bottom(previous), BlockMargins.top(next)) * em
+        return max(
+            base,
+            BlockMargins.bottom(previous, insideTaskList: insideTaskList),
+            BlockMargins.top(next, insideTaskList: insideTaskList)
+        ) * em + leading
     }
 }
 
 /// Block margins from src/index.css, in em of note text (1em = 1.2rem = 19.2px there).
 enum BlockMargins {
-    static func top(_ block: NoteBlock) -> CGFloat {
+    static func top(_ block: NoteBlock, insideTaskList: Bool = false) -> CGFloat {
         switch block {
         case .heading(let heading):
             switch heading.level {
@@ -62,19 +77,21 @@ enum BlockMargins {
             case 3: 24 / 19.2
             default: 0 // 4 to 6 read as paragraphs, as the web editor loads them
             }
-        default: vertical(block)
+        default: vertical(block, insideTaskList: insideTaskList)
         }
     }
 
-    static func bottom(_ block: NoteBlock) -> CGFloat {
+    static func bottom(_ block: NoteBlock, insideTaskList: Bool = false) -> CGFloat {
         switch block {
         case .heading(let heading): heading.level <= 3 ? 8 / 19.2 : 0
-        default: vertical(block)
+        default: vertical(block, insideTaskList: insideTaskList)
         }
     }
 
-    private static func vertical(_ block: NoteBlock) -> CGFloat {
+    private static func vertical(_ block: NoteBlock, insideTaskList: Bool) -> CGFloat {
         switch block {
+        // A task list inside another task list: `margin-top/bottom: 0.25rem`.
+        case .taskList where insideTaskList: 4 / 19.2
         case .blockquote: 28 / 19.2
         case .codeBlock: 20 / 19.2
         case .horizontalRule: 40 / 19.2
@@ -108,8 +125,12 @@ struct NoteBlockView: View {
             CodeBlockView(code: code)
         case .horizontalRule:
             HorizontalRuleView()
-        case .bulletList, .orderedList, .taskList:
-            ListFallbackView(list: block)
+        case .bulletList(let list):
+            MarkedListView(kind: .bullet, list: list)
+        case .orderedList(let list):
+            MarkedListView(kind: .ordered, list: list)
+        case .taskList(let list):
+            TaskListView(list: list)
         case .container(let container):
             NoteBlocksView(blocks: container.blocks)
         }
@@ -161,6 +182,7 @@ struct InlineTextView: View {
     let style: NoteTextStyle
     let align: TextAlign?
 
+    @Environment(\.noteTextStruck) private var struck
     @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
 
     var body: some View {
@@ -171,13 +193,14 @@ struct InlineTextView: View {
                 Text(verbatim: " ").accessibilityHidden(true)
             } else if runs.last?.isHardBreak == true {
                 // A break at the end of a block still opens a new line on the web.
-                PlainInlineFallback.text(for: runs + [InlineRun(text: " ")])
+                Text(InlineText.attributed(runs + [InlineRun(text: " ")], style: style, struck: struck))
             } else {
-                PlainInlineFallback.text(for: runs)
+                Text(InlineText.attributed(runs, style: style, struck: struck))
             }
         }
         .font(ReadingFonts.font(style.role))
         .foregroundStyle(style.color)
+        .tint(Theme.accentText)
         .lineSpacing(style.lineSpacing * scale)
         .multilineTextAlignment(align?.textAlignment ?? .leading)
         .frame(maxWidth: .infinity, alignment: align?.frameAlignment ?? .leading)
@@ -225,6 +248,7 @@ struct BlockquoteView: View {
 /// as `overflow-x: auto` does on the web.
 struct CodeBlockView: View {
     let code: CodeBlock
+    @Environment(\.noteTextStruck) private var struck
     @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
 
     var body: some View {
@@ -232,6 +256,7 @@ struct CodeBlockView: View {
             Text(verbatim: code.text.isEmpty ? " " : code.text)
                 .font(ReadingFonts.font(.codeBlock))
                 .foregroundStyle(Theme.textNote)
+                .strikethrough(struck)
                 .lineSpacing(8 * scale)
                 .fixedSize(horizontal: true, vertical: true)
                 .padding(.vertical, 16)

@@ -333,9 +333,9 @@ struct BlockNodeTests {
     }
 }
 
-// MARK: - Parsed now, rendered by 166-4
+// MARK: - Marks and lists
 
-@Suite("Marks and lists, parsed for 166-4")
+@Suite("Marks and lists")
 struct MarksAndListsTests {
     @Test func marksKeepTheirTagAndOrder() throws {
         let doc = try NoteHTMLParser.parse("<p><strong><em>both</em></strong> <b>b</b></p>")

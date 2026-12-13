@@ -10,6 +10,8 @@ import YidhanCore
 ///
 ///     xcrun simctl launch booted com.yidhan.app -RendererGallery -RendererFixture mixed
 ///
+/// Add `-RendererScrollToEnd` to open the fixture scrolled to its last line.
+///
 /// The fixtures are read from the source tree at
 /// `ios/YidhanCore/Tests/YidhanCoreTests/NoteHTML/Fixtures`, which only the Simulator can
 /// reach. They are not bundled into the app.
@@ -47,6 +49,7 @@ struct RendererFixtureScreen: View {
             switch RendererFixtures.document(named: name) {
             case .success(let document):
                 NoteDocumentView(document: document)
+                    .defaultScrollAnchor(RendererFixtures.scrollToEnd ? .bottom : .top)
             case .failure(let error):
                 Text(verbatim: "Could not load \(name): \(error)")
                     .foregroundStyle(Theme.error)
@@ -63,6 +66,14 @@ struct RendererFixtureScreen: View {
 enum RendererFixtures {
     /// A generated note of this many blocks, to check the top level builds lazily.
     static let longNoteName = "long-note-5000-blocks"
+    /// A generated ordered list long enough for four-digit markers. Stored HTML never
+    /// carries `start` (the web sanitizer drops it), so this is the only way a marker
+    /// reaches "1000.".
+    static let longListName = "ordered-list-1000-items"
+
+    static var scrollToEnd: Bool {
+        ProcessInfo.processInfo.arguments.contains("-RendererScrollToEnd")
+    }
 
     static let directory = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent() // Debug
@@ -72,10 +83,14 @@ enum RendererFixtures {
 
     static var names: [String] {
         let files = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
-        return files.filter { $0.hasSuffix(".html") }.map { String($0.dropLast(5)) }.sorted() + [longNoteName]
+        return files.filter { $0.hasSuffix(".html") }.map { String($0.dropLast(5)) }.sorted() + [longNoteName, longListName]
     }
 
     static func html(named name: String) throws -> String {
+        if name == longListName {
+            let items = (1...1000).map { "<li><p>Item \($0)</p></li>" }.joined()
+            return "<p>An ordered list of 1000 items.</p><ol>\(items)</ol><p>After the list.</p>"
+        }
         if name == longNoteName {
             return (1...2500).map { "<h2>Section \($0)</h2><p>Paragraph \($0) of a very long note.</p>" }.joined()
         }
