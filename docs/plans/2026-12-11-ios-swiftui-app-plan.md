@@ -259,12 +259,14 @@ summary and ends with something landed: a PR opened, or a commit on `main`. It s
 one area (`CLAUDE.md`, Session economy). It reads its milestone below and the contract
 sections that milestone names, not the whole plan.
 
-**Models.** Fable drives the 18 sessions that carry the contract, keys or sync: 165,
-sign-in and unlock in 166, the serializer and the store in 167, 168, 169, letters in
-172, and 106. Opus is enough for the 12 that build screens: 164, the rest of 166 and
-167, the rest of 172, and 105. Gemini Neon (`gemini-4-neon-high`), run through the `agy`
-CLI as on Inbax, can drive any build session in place of either. Sub-agents run on the
-session's model. Opus builds the first session, 164.
+**Models.** Opus drives every build session from 167-2 on, as the owner decided on
+2026-12-13. The first split gave Fable the 18 sessions that carry the contract, keys or
+sync, and it built 165-1 and 165-2. That used 63% of the week's Fable allowance in one
+day, with about seven of thirty sessions done. The Claude and Codex bots review every
+PR whichever model wrote it. Fable comes back for one session only when an Opus PR in
+that area draws findings a user could hit. Gemini Neon (`gemini-4-neon-high`), run
+through the `agy` CLI as on Inbax, can drive any build session in place of Opus.
+Sub-agents run on the session's model.
 
 **Orchestrator.** One session runs the plan and builds nothing. It starts each build
 session with a brief: the milestone, the numbered session, the route, the evidence, and
