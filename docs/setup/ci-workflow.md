@@ -149,9 +149,14 @@ A separate workflow for the native app under `ios/` (`docs/setup/ios-build.md`).
 
 It triggers on PRs to `main` and pushes to `main` that touch `ios/**`, the web paths in the
 iOS plan's CI scope (`src/lib/**`, `src/utils/**`, `src/services/**`,
-`supabase/migrations/**`, `scripts/crypto-vectors.mjs`), the Swift theme generator's
+`supabase/migrations/**`, `scripts/crypto-vectors.mjs`), `package.json` and
+`package-lock.json`, `src/components/ShareModal.tsx`, the Swift theme generator's
 inputs (`src/themes/**`, `src/components/logoPaths.ts`, `scripts/generate-theme-css.ts`,
-`scripts/theme-swift.ts`), or `ios.yml` itself. `src/index.css` is left out on purpose:
+`scripts/theme-swift.ts`), or `ios.yml` itself. The package files are there because the
+vector script runs the installed packages: a `hash-wasm` or Vite bump with no other change
+can change what the web code writes, and must run the vector check. That also means every
+dependency bump starts a macOS build. `ShareModal.tsx` is there because the vector script
+reads the share link's slug rule and template from it. `src/index.css` is left out on purpose:
 `src/themes/themeCss.test.ts` already catches CSS drift, and a CSS-only push to `main`
 should not start a macOS build. A newer
 push to the same PR cancels the older run, since macOS minutes cost more.
