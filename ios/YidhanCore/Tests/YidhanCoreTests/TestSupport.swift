@@ -30,18 +30,6 @@ extension SymmetricKey {
     var bytes: Data { withUnsafeBytes { Data($0) } }
 }
 
-// Test-only views of key memory. The library itself never copies key bytes into a
-// `Data`; these do, so a test can compare keys and print vector hex. A wiped key reads
-// as its raw buffer, which is zeros.
-
-extension MasterKey {
-    var bytes: Data { Data(storage.rawContentsForTesting()) }
-}
-
-extension RecoveryKey {
-    var bytes: Data { Data(storage.rawContentsForTesting()) }
-}
-
 extension Argon2id {
     /// The derivation as a `Data`, for tests that compare outputs.
     static func derive(

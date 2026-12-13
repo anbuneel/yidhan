@@ -73,6 +73,11 @@ public final class MasterKey: Sendable {
         storage.constantTimeEquals(other.storage)
     }
 
+    /// Tests and the vector writer only. A `Data` copy of the key that nothing zeroes;
+    /// all zeros after a wipe. Library code reads the key through `withBytes` and never
+    /// calls this.
+    var bytes: Data { Data(storage.rawContentsForTesting()) }
+
     /// The raw bytes inside `body`. Throws `KeyMemoryError.wiped` after a wipe.
     func withBytes<R>(_ body: (UnsafeRawBufferPointer) throws -> R) throws -> R {
         try storage.withBytes(body)

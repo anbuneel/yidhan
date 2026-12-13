@@ -42,6 +42,9 @@ public struct RecoveryKey: Sendable {
 
     public var isWiped: Bool { storage.isWiped }
 
+    /// Tests and the vector writer only, as `MasterKey.bytes`.
+    var bytes: Data { Data(storage.rawContentsForTesting()) }
+
     /// CryptoKit's copy, for one call. Throws `KeyMemoryError.wiped` after a wipe.
     var symmetricKey: SymmetricKey {
         get throws { try storage.withBytes { SymmetricKey(data: $0) } }
