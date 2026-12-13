@@ -14,11 +14,12 @@ public actor AccountSetup {
     static let firstRecoveryVersion = 1
 
     private let userId: LowercaseUUID
-    private let built: VaultBuilder.NewVault
+    // Internal, not private, so the key-memory tests can show `discard()` wipes them.
+    let built: VaultBuilder.NewVault
     private let random: VaultRandom
     private let now: Date
 
-    private var recoveryKey: RecoveryKey
+    private(set) var recoveryKey: RecoveryKey
     /// The recovery wrap the last commit sent, so a write that landed and was reported
     /// as an error is recognised on the retry.
     private var written: RecoveryWrapMetadata?

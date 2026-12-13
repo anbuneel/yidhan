@@ -11,8 +11,9 @@ public actor RecoveryKit {
     public nonisolated let recoveryKeyText: String
 
     private let userId: LowercaseUUID
-    private let master: MasterKey
-    private let recoveryKey: RecoveryKey
+    // Internal, not private, so the key-memory tests can show `discard()` wipes them.
+    let master: MasterKey
+    let recoveryKey: RecoveryKey
     /// The stored wrap this kit replaces, or nil. Checked again at commit.
     private let expected: String?
     private let random: VaultRandom
@@ -216,7 +217,8 @@ public enum RecoveryUnlock {
 /// The keys are private to this type. Nothing outside it can read a note with them
 /// until `setPassphrase` returns them.
 public actor PendingRecovery {
-    private let master: MasterKey
+    // Internal, not private, so the key-memory tests can show `discard()` wipes it.
+    let master: MasterKey
     private let userId: LowercaseUUID
     private let legacySalt: Data
     private let random: VaultRandom
