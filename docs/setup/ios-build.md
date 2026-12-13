@@ -97,7 +97,7 @@ There is no app icon yet. It is needed before the first TestFlight upload.
   simulator build above, with no signing.
 
 It runs only on PRs to `main` and pushes to `main` that touch `ios/`, the web paths the
-shared contract depends on, the theme generator's inputs and outputs, or the workflow
+shared contract depends on, the Swift theme generator's inputs, or the workflow
 itself. It is not a required check.
 
 ## Signing and TestFlight

@@ -1,9 +1,10 @@
 name: iOS
 
 # The iOS app under ios/. Runs only when a path in the iOS plan's "CI scope" changes
-# (docs/plans/2026-12-11-ios-swiftui-app-plan.md), plus the theme generator's inputs and
-# outputs and this file. A change on either side of the shared contract can break the
-# other, so web paths the contract depends on are in the list.
+# (docs/plans/2026-12-11-ios-swiftui-app-plan.md), plus the Swift theme generator's inputs
+# and this file. A change on either side of the shared contract can break the other, so
+# web paths the contract depends on are in the list. src/index.css is left out:
+# themeCss.test.ts catches CSS drift, and a CSS-only change cannot affect the iOS build.
 #
 # Not a required check. A path-filtered workflow never reports on a PR it skips, so a
 # required status here would leave a docs-only PR waiting forever (see
@@ -21,7 +22,6 @@ on:
       - 'scripts/crypto-vectors.mjs'
       - 'src/themes/**'
       - 'src/components/logoPaths.ts'
-      - 'src/index.css'
       - 'scripts/generate-theme-css.ts'
       - 'scripts/theme-swift.ts'
       - '.github/workflows/ios.yml'
@@ -36,7 +36,6 @@ on:
       - 'scripts/crypto-vectors.mjs'
       - 'src/themes/**'
       - 'src/components/logoPaths.ts'
-      - 'src/index.css'
       - 'scripts/generate-theme-css.ts'
       - 'scripts/theme-swift.ts'
       - '.github/workflows/ios.yml'
