@@ -3,8 +3,8 @@
 Throwaway code. It answers one question: can a TextKit 2 `UITextView`, wrapped for
 SwiftUI, edit the v1 subset (paragraphs, empty paragraphs, `<br>`, headings 1 to 3,
 bullet and ordered lists with one paragraph per item, bold, italic) well enough to build
-the editor on, and on which minimum iOS. The result is in the draft PR that added this
-folder.
+the editor on, and on which minimum iOS. The result is in `RESULTS.md` and in the
+draft PR that added this folder.
 
 Nothing here ships. The `Yidhan` app does not reference this folder, and CI does not
 build it. To remove the spike, delete `ios/Spikes/`.
