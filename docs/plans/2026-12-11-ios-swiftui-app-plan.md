@@ -262,8 +262,10 @@ sections that milestone names, not the whole plan.
 **Models.** Fable drives the 18 sessions that carry the contract, keys or sync: 165,
 sign-in and unlock in 166, the serializer and the store in 167, 168, 169, letters in
 172, and 106. Opus is enough for the 12 that build screens: 164, the rest of 166 and
-167, the rest of 172, and 105. Sub-agents run on the session's model. Every review
-comes from a model that did not write the change, Codex by default.
+167, the rest of 172, and 105. Gemini Neon (`gemini-4-neon-high`), run through the `agy`
+CLI as on Inbax, can drive any build session in place of either. Sub-agents run on the
+session's model. Every review comes from a model that did not write the change: Codex by
+default, and Codex or a Claude model when Gemini builds.
 
 **Three routes** (`CLAUDE.md`, Git workflow; `DECISIONS.md`, 2026-12-13). Nothing under
 `ios/` reaches a user until the owner uploads a TestFlight build, so a screen does not
