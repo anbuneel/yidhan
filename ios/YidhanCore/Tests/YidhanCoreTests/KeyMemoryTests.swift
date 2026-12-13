@@ -203,6 +203,20 @@ struct KeyMemoryTests {
         #expect(store.readCount == 0)
     }
 
+    /// A lock that lands while the migration waits on its read stops the write.
+    @Test func migrationWipedDuringItsReadWritesNothing() async throws {
+        let unmigrated = vectors.account("unmigrated")
+        let unlocked = try #require(try PassphraseUnlock.unlock(passphrase: unmigrated.rightPassphrase, account: unmigrated.account).unlocked)
+        let migration = try #require(unlocked.followUp.migration)
+        let store = unmigrated.store
+        store.beforeRead { _, _, _ in migration.wipe() }
+        await #expect(throws: KeyMemoryError.wiped) {
+            try await VaultMigration.migrate(migration, passphrase: unmigrated.rightPassphrase, store: store)
+        }
+        #expect(store.readCount == 1)
+        #expect(store.writes.isEmpty)
+    }
+
     @Test func wipingTheUnlockedKeysLeavesTicketsWhole() throws {
         let unmigrated = vectors.account("unmigrated")
         let unlocked = try #require(try PassphraseUnlock.unlock(passphrase: unmigrated.rightPassphrase, account: unmigrated.account).unlocked)
@@ -277,6 +291,19 @@ struct KeyMemoryTests {
             try await RecoveryKit.prepare(keys: keys, userId: uuid(migrated.userId), reader: ReadOnlyView(store: store))
         }
         #expect(store.readCount == 0)
+    }
+
+    /// A wipe while the fresh read is in flight is reported as a wiped key, not as
+    /// keys that do not match the vault.
+    @Test func recoveryKitKeyWipedDuringItsReadIsReportedAsWiped() async throws {
+        let migrated = vectors.account("migrated")
+        let store = migrated.store
+        let keys = migrated.masterKey
+        store.beforeRead { _, _, _ in keys.wipe() }
+        await #expect(throws: KeyMemoryError.wiped) {
+            try await RecoveryKit.prepare(keys: keys, userId: uuid(migrated.userId), reader: ReadOnlyView(store: store))
+        }
+        #expect(store.writes.isEmpty)
     }
 
     @Test func pendingRecoveryDiscardWipesItsCopy() async throws {

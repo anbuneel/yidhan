@@ -67,6 +67,8 @@ public enum VaultMigration {
         // The session may have changed while Argon2id ran. A vault written into another
         // account would not unwrap there, because the AAD binds the user id.
         let current = try await store.readAccount()
+        // A lock while the read was in flight wipes the ticket. Stop before writing.
+        guard !ticket.master.isWiped else { throw KeyMemoryError.wiped }
         guard current.userId == ticket.userId else { return .accountChanged }
         // Another device may have migrated meanwhile. Anything but "absent" stops here,
         // an unsupported or malformed vault included.

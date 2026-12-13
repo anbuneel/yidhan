@@ -1,3 +1,5 @@
+// `UnlockTiming` exists in debug builds only, so this test does too.
+#if DEBUG
 import Foundation
 import Testing
 @testable import YidhanCore
@@ -28,3 +30,4 @@ struct UnlockTimingTests {
         #expect(report.wrongPassphraseMilliseconds > report.oneDerivationMilliseconds)
     }
 }
+#endif

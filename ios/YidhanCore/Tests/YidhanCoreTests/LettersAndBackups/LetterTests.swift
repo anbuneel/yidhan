@@ -123,7 +123,7 @@ struct LetterTests {
             #expect(LetterLink.parse(path: link.pathname, fragment: link.fragment) == nil, "\(link.name)")
         }
         let names = Set(vectors.links.filter { $0.result == nil || $0.result?.keyHex.isEmpty == true }.map(\.name))
-        for required in ["key-42", "key-44", "key-padded", "key-padded-to-44", "token-plus", "token-padding", "token-dot", "token-21", "token-23"] {
+        for required in ["key-42", "key-44", "key-padded", "key-padded-to-44", "key-after-combining-mark", "token-plus", "token-padding", "token-dot", "token-21", "token-23"] {
             #expect(names.contains(required), "\(required) must be a refused vector")
         }
     }
@@ -141,6 +141,10 @@ struct LetterTests {
         #expect(LetterKey(fragmentText: " " + String(good.keyFragment.dropLast())) == nil)
         #expect(LetterKey(fragmentText: String(good.keyFragment.dropLast())) == nil)
         #expect(LetterKey(fragmentText: good.keyFragment + "A") == nil)
+        // `k=` is matched as bytes and must be dropped as bytes: a combining mark after
+        // `=` is one Character with it.
+        #expect(LetterLink.parse(path: "/s/\(good.token)", fragment: "k=\u{0301}" + good.keyFragment) == nil)
+        #expect(LetterLink.parse(path: "/s/\(good.token)", fragment: "k=" + good.keyFragment) != nil)
     }
 
     // MARK: Web vectors

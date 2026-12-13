@@ -49,6 +49,9 @@ public actor RecoveryKit {
     ) async throws -> RecoveryKit {
         guard !keys.isWiped else { throw KeyMemoryError.wiped }
         let fresh = try await FreshVault.read(from: reader, userId: userId)
+        // The caller's keys may have been wiped while the read was in flight. That is a
+        // lock, not keys that do not match the vault.
+        guard !keys.isWiped else { throw KeyMemoryError.wiped }
         guard VaultBuilder.masterVerifiesVault(keys, vault: fresh.vault, userId: userId) else {
             throw VaultProcedureError.keysDoNotVerify
         }

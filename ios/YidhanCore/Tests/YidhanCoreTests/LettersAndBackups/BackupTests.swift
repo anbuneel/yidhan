@@ -115,6 +115,24 @@ struct BackupTests {
         }
     }
 
+    /// Argon2id that fails to run (libsodium could not allocate its memory) is not a
+    /// wrong passphrase. The web lets that error through too; it never says the
+    /// passphrase was wrong.
+    @Test func derivationThatFailsToRunIsNotAWrongPassphrase() {
+        let file = vectors.file("ascii")
+        var result: Data?
+        do {
+            result = try EncryptedBackup.open(fileData: file.fileData, passphrase: "any fake passphrase 01") { _, _, _ in
+                throw Argon2Error.derivationFailed
+            }
+            Issue.record("a failed derivation opened the backup")
+        } catch {
+            #expect(error == .couldNotDeriveKey)
+            #expect(error != .wrongPassphrase)
+        }
+        #expect(result == nil)
+    }
+
     @Test func fileOverTheLimitIsRefusedBeforeParsing() {
         let limit = vectors.sizeLimit.maxLength
         #expect(limit == EncryptedBackup.maxFileByteCount)

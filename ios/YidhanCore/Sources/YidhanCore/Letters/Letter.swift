@@ -310,8 +310,11 @@ public enum LetterLink {
         guard tokenEnd == pathBytes.count || pathBytes[tokenEnd] == UInt8(ascii: "/") else { return nil }
         guard let token = LetterToken(String(decoding: pathBytes[prefix.count..<tokenEnd], as: UTF8.self)) else { return nil }
 
+        // `k=` is matched and dropped as bytes. Dropping two Characters would also drop
+        // a combining mark that follows `=`, which the web's pattern refuses.
         guard let fragment, fragment.utf8.starts(with: "k=".utf8) else { return nil }
-        guard let key = LetterKey(fragmentText: String(fragment.dropFirst(2))) else { return nil }
+        let keyText = String(decoding: fragment.utf8.dropFirst(2), as: UTF8.self)
+        guard let key = LetterKey(fragmentText: keyText) else { return nil }
         return Parsed(token: token, key: key)
     }
 

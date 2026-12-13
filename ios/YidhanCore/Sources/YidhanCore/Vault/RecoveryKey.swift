@@ -208,9 +208,17 @@ enum RecoveryWrap {
 struct VaultRandom: Sendable {
     let bytes: @Sendable (Int) -> Data
 
+    /// Fills the returned `Data` in place, with no array in between, so the only copy
+    /// of a new key is the one the caller copies out of and then wipes.
     static let system = VaultRandom { count in
         var generator = SystemRandomNumberGenerator()
-        return Data((0..<count).map { _ in UInt8.random(in: .min ... .max, using: &generator) })
+        var bytes = Data(count: count)
+        bytes.withUnsafeMutableBytes { buffer in
+            for index in buffer.indices {
+                buffer[index] = UInt8.random(in: .min ... .max, using: &generator)
+            }
+        }
+        return bytes
     }
 }
 

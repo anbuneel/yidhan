@@ -76,6 +76,10 @@ public enum EncryptedBackup {
         /// A well-formed backup this passphrase does not open. No part of the payload
         /// is returned.
         case wrongPassphrase
+        /// Argon2id did not run: libsodium could not start or could not allocate the
+        /// memory the file asks for. The passphrase was never tried. The web lets this
+        /// error through as it is; it never reports a wrong passphrase for it.
+        case couldNotDeriveKey
 
         public var message: String {
             switch self {
@@ -86,6 +90,7 @@ public enum EncryptedBackup {
             case .unsupportedParallelism: "This backup was made with settings this app cannot open."
             case .passphraseRequired: "A backup passphrase is required."
             case .wrongPassphrase: "That passphrase did not open this backup."
+            case .couldNotDeriveKey: "This device could not open the backup just now. Close other apps and try again."
             }
         }
     }
@@ -178,16 +183,26 @@ public enum EncryptedBackup {
     /// The header is checked in full before Argon2id runs, so a damaged file and a wrong
     /// passphrase are told apart. Runs Argon2id once; call it off the main thread.
     public static func open(fileData: Data, passphrase: String) throws(Failure) -> Data {
+        try open(fileData: fileData, passphrase: passphrase, derive: deriveKey)
+    }
+
+    /// `derive` is a seam for the test that a failed derivation is not reported as a
+    /// wrong passphrase. Production code passes `deriveKey`.
+    static func open(
+        fileData: Data,
+        passphrase: String,
+        derive: (PassphraseBytes, Data, KDFParameters) throws -> SymmetricKey
+    ) throws(Failure) -> Data {
         let envelope = try readEnvelope(fileData: fileData)
         let bytes = PassphraseBytes(passphrase)
         defer { bytes.wipe() }
         guard bytes.storage != nil else { throw .passphraseRequired }
 
         // The file's own parameters, so a backup written under other costs still opens.
-        guard let key = try? deriveKey(passphrase: bytes, salt: envelope.salt, parameters: envelope.kdf) else {
+        guard let key = try? derive(bytes, envelope.salt, envelope.kdf) else {
             // The parameters are inside the bounds and the salt is 16 bytes, so a
-            // derivation that fails here failed to allocate. Nothing opened.
-            throw .wrongPassphrase
+            // derivation that fails here could not start or allocate. Nothing opened.
+            throw .couldNotDeriveKey
         }
         let aad = aad(formatVersion: envelope.formatVersion, saltText: envelope.saltText)
         guard let payload = try? AESGCM.open(envelope.ciphertext, key: key, iv: envelope.iv, aad: aad) else {

@@ -1390,6 +1390,9 @@ async function letterVectors({ encryption, notes, shareRoute, base64, shareSlug 
     ['key-padded-to-44', `/s/${token}`, `#k=${key.slice(0, 42)}A=`],
     ['key-standard-alphabet', `/s/${token}`, `#k=${key.slice(0, 41)}+/`],
     ['key-trailing-parameter', `/s/${token}`, `#k=${key}&x=1`],
+    // A combining mark after `k=` joins `=` in one Swift Character; the web's pattern
+    // still refuses it.
+    ['key-after-combining-mark', `/s/${token}`, `#k=\u0301${key}`],
     ['key-other-name', `/s/${token}`, `#key=${key}`],
     ['no-fragment', `/s/${token}`, ''],
     ['token-21', `/s/${token.slice(0, 21)}`, `#k=${key}`],
@@ -1415,6 +1418,7 @@ async function letterVectors({ encryption, notes, shareRoute, base64, shareSlug 
   assert.equal(resultOf('token-only-path').keyHex, good.keyHex);
   assert.equal(resultOf('spare-bits-in-key').keyHex, good.keyHex);
   assert.equal(resultOf('key-44').keyHex, '');
+  assert.equal(resultOf('key-after-combining-mark').keyHex, '');
   assert.equal(resultOf('token-23'), null);
 
   return {
