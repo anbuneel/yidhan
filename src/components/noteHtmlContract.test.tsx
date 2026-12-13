@@ -1,0 +1,147 @@
+/**
+ * The note HTML contract between the web editor and the iOS editor (plan milestone 167).
+ *
+ * 1. The headless pipeline in `src/test/noteHtmlPipeline.ts`, which
+ *    `scripts/note-html-corpus.mjs` runs to write the iOS corpus, builds the same schema
+ *    as `RichTextEditor`.
+ * 2. Every case in `web-note-html.json` is what the real `RichTextEditor` stores for its
+ *    input, so the corpus the Swift gate reads is the web's own output.
+ * 3. Every document in `swift-note-html.json`, which the Swift tests write with
+ *    `serializeForSave`, loads in the real `RichTextEditor` with no change to its HTML
+ *    and no update event, even after a transaction. A note iOS saves is one the web
+ *    opens without rewriting or autosaving.
+ *
+ * Every case in both files is synthetic.
+ */
+
+import { render, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { Editor as HeadlessEditor } from '@tiptap/core';
+import type { Editor } from '@tiptap/react';
+import type { Schema } from '@tiptap/pm/model';
+import { TextSelection } from '@tiptap/pm/state';
+import { RichTextEditor } from './RichTextEditor';
+import { sanitizeHtml } from '../utils/sanitize';
+import { editorStoredForms, importStoredForm, noteSchemaExtensions } from '../test/noteHtmlPipeline';
+
+interface WebCase {
+  name: string;
+  source: 'editor' | 'import' | 'verbatim';
+  expect: string;
+  input: string;
+  stored: string;
+  storedAfterFirstTransaction?: string;
+  storedUtf8Hex: string;
+}
+
+interface SwiftCase {
+  name: string;
+  html: string;
+  htmlUtf8Hex: string;
+}
+
+const fixture = (name: string) => readFileSync(resolve(process.cwd(), 'ios/YidhanCore/Tests/Fixtures', name), 'utf8');
+const webCorpus = JSON.parse(fixture('web-note-html.json')) as { schemaMarkOrder: string[]; cases: WebCase[] };
+const swiftCases = (JSON.parse(fixture('swift-note-html.json')) as { cases: SwiftCase[] }).cases;
+const utf8Hex = (text: string) => Buffer.from(text, 'utf8').toString('hex');
+
+async function mountEditor(content: string) {
+  const ready = vi.fn<(editor: Editor) => void>();
+  const onChange = vi.fn<(html: string) => void>();
+  const view = render(<RichTextEditor content={content} onChange={onChange} onEditorReady={ready} />);
+  await waitFor(() => expect(ready).toHaveBeenCalled());
+  return { editor: ready.mock.calls[0][0], onChange, unmount: view.unmount };
+}
+
+/** A transaction with no edit, then a caret move to the end: what opening a note does. */
+function touch(editor: Editor): void {
+  editor.view.dispatch(editor.state.tr.setMeta('noteHtmlContract', 'no edit'));
+  editor.view.dispatch(editor.state.tr.setSelection(TextSelection.atEnd(editor.state.doc)));
+}
+
+/** The parts of a schema that decide what parses and what `getHTML()` writes. */
+function schemaShape(schema: Schema) {
+  const attrs = (spec: { attrs?: Record<string, { default?: unknown }> }) =>
+    Object.entries(spec.attrs ?? {}).map(([name, attr]) => [name, attr.default ?? null]);
+  return {
+    nodes: Object.values(schema.nodes).map((type) => ({
+      name: type.name,
+      content: type.spec.content ?? '',
+      group: type.spec.group ?? '',
+      marks: type.spec.marks ?? null,
+      attrs: attrs(type.spec),
+    })),
+    marks: Object.values(schema.marks).map((type) => ({
+      name: type.name,
+      excludes: type.spec.excludes ?? null,
+      inclusive: type.spec.inclusive ?? null,
+      attrs: attrs(type.spec),
+    })),
+  };
+}
+
+describe('the headless pipeline behind the iOS corpus', () => {
+  it('builds the same schema as RichTextEditor, in the same mark order', async () => {
+    const { editor, unmount } = await mountEditor('<p></p>');
+    const headless = new HeadlessEditor({ element: document.createElement('div'), extensions: noteSchemaExtensions() });
+    try {
+      expect(schemaShape(headless.schema)).toEqual(schemaShape(editor.schema));
+      expect(Object.keys(editor.schema.marks)).toEqual(webCorpus.schemaMarkOrder);
+    } finally {
+      headless.destroy();
+      unmount();
+    }
+  });
+});
+
+describe('web-note-html.json is what the web stores', () => {
+  it('has its byte check right for every case', () => {
+    expect(webCorpus.cases.length).toBeGreaterThan(200);
+    for (const entry of webCorpus.cases) expect(utf8Hex(entry.stored), entry.name).toBe(entry.storedUtf8Hex);
+  });
+
+  it.each(webCorpus.cases.filter((entry) => entry.source === 'editor'))('$name: the real editor stores it', async (entry) => {
+    const { editor, unmount } = await mountEditor(entry.input);
+    try {
+      expect(sanitizeHtml(editor.getHTML())).toBe(entry.stored);
+      touch(editor);
+      expect(sanitizeHtml(editor.getHTML())).toBe(entry.storedAfterFirstTransaction);
+      // The headless pipeline agrees with the real editor.
+      expect(editorStoredForms(entry.input)).toEqual({ stored: entry.stored, storedAfterFirstTransaction: entry.storedAfterFirstTransaction });
+    } finally {
+      unmount();
+    }
+  });
+
+  it('stores import cases through the sanitizer alone, and verbatim cases are ones the web cannot store', () => {
+    for (const entry of webCorpus.cases) {
+      if (entry.source === 'import') expect(importStoredForm(entry.input), entry.name).toBe(entry.stored);
+      if (entry.source === 'verbatim') {
+        expect(entry.stored, entry.name).toBe(entry.input);
+        expect(sanitizeHtml(entry.input), entry.name).not.toBe(entry.input);
+      }
+    }
+  });
+});
+
+describe('swift-note-html.json: what iOS saves loads unchanged in the web editor', () => {
+  it('has cases, with their byte check right', () => {
+    expect(swiftCases.length).toBeGreaterThan(100);
+    for (const entry of swiftCases) expect(utf8Hex(entry.html), entry.name).toBe(entry.htmlUtf8Hex);
+  });
+
+  it.each(swiftCases)('$name', async (entry) => {
+    const { editor, onChange, unmount } = await mountEditor(entry.html);
+    try {
+      expect(editor.getHTML()).toBe(entry.html);
+      touch(editor);
+      expect(editor.getHTML()).toBe(entry.html);
+      expect(sanitizeHtml(editor.getHTML())).toBe(entry.html);
+      expect(onChange).not.toHaveBeenCalled();
+    } finally {
+      unmount();
+    }
+  });
+});

@@ -1,0 +1,2182 @@
+{
+  "about": [
+    "The note HTML corpus, written by the web code. Do not edit: run node scripts/note-html-corpus.mjs.",
+    "Every case is synthetic. No real note content."
+  ],
+  "schemaMarkOrder": [
+    "link",
+    "bold",
+    "code",
+    "italic",
+    "strike",
+    "underline",
+    "highlight"
+  ],
+  "cases": [
+    {
+      "name": "spike/paragraph",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>A plain paragraph.</p>",
+      "stored": "<p>A plain paragraph.</p>",
+      "storedAfterFirstTransaction": "<p>A plain paragraph.</p>",
+      "storedUtf8Hex": "3c703e4120706c61696e207061726167726170682e3c2f703e"
+    },
+    {
+      "name": "spike/emptyParagraphs",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>First</p><p></p><p></p><p>After two empty paragraphs</p>",
+      "stored": "<p>First</p><p></p><p></p><p>After two empty paragraphs</p>",
+      "storedAfterFirstTransaction": "<p>First</p><p></p><p></p><p>After two empty paragraphs</p>",
+      "storedUtf8Hex": "3c703e46697273743c2f703e3c703e3c2f703e3c703e3c2f703e3c703e41667465722074776f20656d70747920706172616772617068733c2f703e"
+    },
+    {
+      "name": "spike/hardBreak",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>Line one<br>Line two</p>",
+      "stored": "<p>Line one<br>Line two</p>",
+      "storedAfterFirstTransaction": "<p>Line one<br>Line two</p>",
+      "storedUtf8Hex": "3c703e4c696e65206f6e653c62723e4c696e652074776f3c2f703e"
+    },
+    {
+      "name": "spike/trailingHardBreak",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>Ends with a break<br></p>",
+      "stored": "<p>Ends with a break<br></p>",
+      "storedAfterFirstTransaction": "<p>Ends with a break<br></p>",
+      "storedUtf8Hex": "3c703e456e64732077697468206120627265616b3c62723e3c2f703e"
+    },
+    {
+      "name": "spike/headings",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<h1>Heading one</h1><h2>Heading two</h2><h3>Heading three</h3><p>Body text.</p>",
+      "stored": "<h1>Heading one</h1><h2>Heading two</h2><h3>Heading three</h3><p>Body text.</p>",
+      "storedAfterFirstTransaction": "<h1>Heading one</h1><h2>Heading two</h2><h3>Heading three</h3><p>Body text.</p>",
+      "storedUtf8Hex": "3c68313e48656164696e67206f6e653c2f68313e3c68323e48656164696e672074776f3c2f68323e3c68333e48656164696e672074687265653c2f68333e3c703e426f647920746578742e3c2f703e"
+    },
+    {
+      "name": "spike/endsInHeading",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>Body</p><h2>Ends in a heading</h2>",
+      "stored": "<p>Body</p><h2>Ends in a heading</h2>",
+      "storedAfterFirstTransaction": "<p>Body</p><h2>Ends in a heading</h2><p></p>",
+      "storedUtf8Hex": "3c703e426f64793c2f703e3c68323e456e647320696e20612068656164696e673c2f68323e"
+    },
+    {
+      "name": "spike/bulletList",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<ul><li><p>One</p></li><li><p>Two</p></li><li><p>Three</p></li></ul><p></p>",
+      "stored": "<ul><li><p>One</p></li><li><p>Two</p></li><li><p>Three</p></li></ul><p></p>",
+      "storedAfterFirstTransaction": "<ul><li><p>One</p></li><li><p>Two</p></li><li><p>Three</p></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e4f6e653c2f703e3c2f6c693e3c6c693e3c703e54776f3c2f703e3c2f6c693e3c6c693e3c703e54687265653c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "spike/orderedList",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<ol><li><p>First</p></li><li><p>Second</p></li><li><p>Third</p></li></ol><p></p>",
+      "stored": "<ol><li><p>First</p></li><li><p>Second</p></li><li><p>Third</p></li></ol><p></p>",
+      "storedAfterFirstTransaction": "<ol><li><p>First</p></li><li><p>Second</p></li><li><p>Third</p></li></ol><p></p>",
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e46697273743c2f703e3c2f6c693e3c6c693e3c703e5365636f6e643c2f703e3c2f6c693e3c6c693e3c703e54686972643c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "spike/emptyListItem",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<ul><li><p>Before</p></li><li><p></p></li><li><p>After</p></li></ul><p></p>",
+      "stored": "<ul><li><p>Before</p></li><li><p></p></li><li><p>After</p></li></ul><p></p>",
+      "storedAfterFirstTransaction": "<ul><li><p>Before</p></li><li><p></p></li><li><p>After</p></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e4265666f72653c2f703e3c2f6c693e3c6c693e3c703e3c2f703e3c2f6c693e3c6c693e3c703e41667465723c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "spike/adjacentLists",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li></ul><ul><li><p>b</p></li></ul><ol><li><p>c</p></li></ol><p></p>",
+      "stored": "<ul><li><p>a</p></li></ul><ul><li><p>b</p></li></ul><ol><li><p>c</p></li></ol><p></p>",
+      "storedAfterFirstTransaction": "<ul><li><p>a</p></li></ul><ul><li><p>b</p></li></ul><ol><li><p>c</p></li></ol><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c756c3e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e633c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "spike/listHardBreak",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<ul><li><p>Item with<br>a hard break</p></li><li><p><strong>Bold</strong> item</p></li></ul><p></p>",
+      "stored": "<ul><li><p>Item with<br>a hard break</p></li><li><p><strong>Bold</strong> item</p></li></ul><p></p>",
+      "storedAfterFirstTransaction": "<ul><li><p>Item with<br>a hard break</p></li><li><p><strong>Bold</strong> item</p></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e4974656d20776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c6c693e3c703e3c7374726f6e673e426f6c643c2f7374726f6e673e206974656d3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "spike/marks",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><strong>bold</strong> and <em>italic</em> and <strong><em>both</em></strong></p>",
+      "stored": "<p><strong>bold</strong> and <em>italic</em> and <strong><em>both</em></strong></p>",
+      "storedAfterFirstTransaction": "<p><strong>bold</strong> and <em>italic</em> and <strong><em>both</em></strong></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e626f6c643c2f7374726f6e673e20616e64203c656d3e6974616c69633c2f656d3e20616e64203c7374726f6e673e3c656d3e626f74683c2f656d3e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "spike/overlappingMarks",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><strong>bold <em>bold italic</em></strong><em> italic</em></p>",
+      "stored": "<p><strong>bold <em>bold italic</em></strong><em> italic</em></p>",
+      "storedAfterFirstTransaction": "<p><strong>bold <em>bold italic</em></strong><em> italic</em></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e626f6c64203c656d3e626f6c64206974616c69633c2f656d3e3c2f7374726f6e673e3c656d3e206974616c69633c2f656d3e3c2f703e"
+    },
+    {
+      "name": "spike/markedBreak",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><strong>a<br>b</strong></p>",
+      "stored": "<p><strong>a<br>b</strong></p>",
+      "storedAfterFirstTransaction": "<p><strong>a<br>b</strong></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e613c62723e623c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "spike/entities",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>Fish &amp; chips &lt;3 &gt; 2&nbsp; spaces \"quotes\" 'single'</p>",
+      "stored": "<p>Fish &amp; chips &lt;3 &gt; 2&nbsp; spaces \"quotes\" 'single'</p>",
+      "storedAfterFirstTransaction": "<p>Fish &amp; chips &lt;3 &gt; 2&nbsp; spaces \"quotes\" 'single'</p>",
+      "storedUtf8Hex": "3c703e466973682026616d703b20636869707320266c743b33202667743b2032266e6273703b20737061636573202271756f74657322202773696e676c65273c2f703e"
+    },
+    {
+      "name": "spike/unicode",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<ul><li><p>caf\u00e9 cafe\u0301</p></li><li><p>\ud83d\udc4d\ud83c\udffd thumbs</p></li><li><p>\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd</p></li></ul><p></p>",
+      "stored": "<ul><li><p>caf\u00e9 cafe\u0301</p></li><li><p>\ud83d\udc4d\ud83c\udffd thumbs</p></li><li><p>\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd</p></li></ul><p></p>",
+      "storedAfterFirstTransaction": "<ul><li><p>caf\u00e9 cafe\u0301</p></li><li><p>\ud83d\udc4d\ud83c\udffd thumbs</p></li><li><p>\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd</p></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e636166c3a92063616665cc813c2f703e3c2f6c693e3c6c693e3c703ef09f918df09f8fbd207468756d62733c2f703e3c2f6c693e3c6c693e3c703ed7a9d79cd795d79d20d7a2d795d79cd79d3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "spike/emptyParagraphDoc",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "storedAfterFirstTransaction": "<p></p>",
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "spike/emptyString",
+      "source": "import",
+      "expect": "editable",
+      "input": "",
+      "stored": "",
+      "storedUtf8Hex": ""
+    },
+    {
+      "name": "spike/long",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<h2>Section 1</h2><p>Paragraph 1 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 1.1</p></li><li><p>Point 1.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 2</h2><p>Paragraph 2 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 2.1</p></li><li><p>Point 2.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 3</h2><p>Paragraph 3 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 3.1</p></li><li><p>Point 3.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 4</h2><p>Paragraph 4 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 4.1</p></li><li><p>Point 4.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 5</h2><p>Paragraph 5 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 5.1</p></li><li><p>Point 5.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 6</h2><p>Paragraph 6 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 6.1</p></li><li><p>Point 6.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 7</h2><p>Paragraph 7 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 7.1</p></li><li><p>Point 7.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 8</h2><p>Paragraph 8 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 8.1</p></li><li><p>Point 8.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 9</h2><p>Paragraph 9 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 9.1</p></li><li><p>Point 9.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 10</h2><p>Paragraph 10 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 10.1</p></li><li><p>Point 10.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 11</h2><p>Paragraph 11 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 11.1</p></li><li><p>Point 11.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 12</h2><p>Paragraph 12 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 12.1</p></li><li><p>Point 12.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 13</h2><p>Paragraph 13 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 13.1</p></li><li><p>Point 13.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 14</h2><p>Paragraph 14 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 14.1</p></li><li><p>Point 14.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 15</h2><p>Paragraph 15 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 15.1</p></li><li><p>Point 15.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 16</h2><p>Paragraph 16 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 16.1</p></li><li><p>Point 16.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 17</h2><p>Paragraph 17 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 17.1</p></li><li><p>Point 17.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 18</h2><p>Paragraph 18 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 18.1</p></li><li><p>Point 18.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 19</h2><p>Paragraph 19 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 19.1</p></li><li><p>Point 19.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 20</h2><p>Paragraph 20 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 20.1</p></li><li><p>Point 20.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 21</h2><p>Paragraph 21 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 21.1</p></li><li><p>Point 21.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 22</h2><p>Paragraph 22 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 22.1</p></li><li><p>Point 22.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 23</h2><p>Paragraph 23 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 23.1</p></li><li><p>Point 23.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 24</h2><p>Paragraph 24 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 24.1</p></li><li><p>Point 24.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 25</h2><p>Paragraph 25 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 25.1</p></li><li><p>Point 25.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 26</h2><p>Paragraph 26 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 26.1</p></li><li><p>Point 26.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 27</h2><p>Paragraph 27 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 27.1</p></li><li><p>Point 27.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 28</h2><p>Paragraph 28 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 28.1</p></li><li><p>Point 28.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 29</h2><p>Paragraph 29 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 29.1</p></li><li><p>Point 29.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 30</h2><p>Paragraph 30 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 30.1</p></li><li><p>Point 30.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 31</h2><p>Paragraph 31 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 31.1</p></li><li><p>Point 31.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 32</h2><p>Paragraph 32 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 32.1</p></li><li><p>Point 32.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 33</h2><p>Paragraph 33 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 33.1</p></li><li><p>Point 33.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 34</h2><p>Paragraph 34 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 34.1</p></li><li><p>Point 34.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 35</h2><p>Paragraph 35 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 35.1</p></li><li><p>Point 35.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 36</h2><p>Paragraph 36 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 36.1</p></li><li><p>Point 36.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 37</h2><p>Paragraph 37 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 37.1</p></li><li><p>Point 37.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 38</h2><p>Paragraph 38 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 38.1</p></li><li><p>Point 38.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 39</h2><p>Paragraph 39 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 39.1</p></li><li><p>Point 39.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 40</h2><p>Paragraph 40 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 40.1</p></li><li><p>Point 40.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><p>The end.</p>",
+      "stored": "<h2>Section 1</h2><p>Paragraph 1 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 1.1</p></li><li><p>Point 1.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 2</h2><p>Paragraph 2 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 2.1</p></li><li><p>Point 2.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 3</h2><p>Paragraph 3 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 3.1</p></li><li><p>Point 3.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 4</h2><p>Paragraph 4 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 4.1</p></li><li><p>Point 4.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 5</h2><p>Paragraph 5 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 5.1</p></li><li><p>Point 5.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 6</h2><p>Paragraph 6 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 6.1</p></li><li><p>Point 6.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 7</h2><p>Paragraph 7 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 7.1</p></li><li><p>Point 7.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 8</h2><p>Paragraph 8 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 8.1</p></li><li><p>Point 8.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 9</h2><p>Paragraph 9 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 9.1</p></li><li><p>Point 9.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 10</h2><p>Paragraph 10 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 10.1</p></li><li><p>Point 10.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 11</h2><p>Paragraph 11 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 11.1</p></li><li><p>Point 11.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 12</h2><p>Paragraph 12 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 12.1</p></li><li><p>Point 12.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 13</h2><p>Paragraph 13 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 13.1</p></li><li><p>Point 13.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 14</h2><p>Paragraph 14 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 14.1</p></li><li><p>Point 14.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 15</h2><p>Paragraph 15 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 15.1</p></li><li><p>Point 15.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 16</h2><p>Paragraph 16 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 16.1</p></li><li><p>Point 16.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 17</h2><p>Paragraph 17 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 17.1</p></li><li><p>Point 17.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 18</h2><p>Paragraph 18 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 18.1</p></li><li><p>Point 18.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 19</h2><p>Paragraph 19 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 19.1</p></li><li><p>Point 19.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 20</h2><p>Paragraph 20 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 20.1</p></li><li><p>Point 20.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 21</h2><p>Paragraph 21 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 21.1</p></li><li><p>Point 21.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 22</h2><p>Paragraph 22 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 22.1</p></li><li><p>Point 22.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 23</h2><p>Paragraph 23 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 23.1</p></li><li><p>Point 23.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 24</h2><p>Paragraph 24 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 24.1</p></li><li><p>Point 24.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 25</h2><p>Paragraph 25 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 25.1</p></li><li><p>Point 25.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 26</h2><p>Paragraph 26 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 26.1</p></li><li><p>Point 26.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 27</h2><p>Paragraph 27 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 27.1</p></li><li><p>Point 27.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 28</h2><p>Paragraph 28 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 28.1</p></li><li><p>Point 28.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 29</h2><p>Paragraph 29 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 29.1</p></li><li><p>Point 29.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 30</h2><p>Paragraph 30 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 30.1</p></li><li><p>Point 30.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 31</h2><p>Paragraph 31 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 31.1</p></li><li><p>Point 31.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 32</h2><p>Paragraph 32 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 32.1</p></li><li><p>Point 32.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 33</h2><p>Paragraph 33 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 33.1</p></li><li><p>Point 33.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 34</h2><p>Paragraph 34 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 34.1</p></li><li><p>Point 34.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 35</h2><p>Paragraph 35 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 35.1</p></li><li><p>Point 35.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 36</h2><p>Paragraph 36 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 36.1</p></li><li><p>Point 36.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 37</h2><p>Paragraph 37 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 37.1</p></li><li><p>Point 37.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 38</h2><p>Paragraph 38 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 38.1</p></li><li><p>Point 38.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 39</h2><p>Paragraph 39 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 39.1</p></li><li><p>Point 39.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 40</h2><p>Paragraph 40 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 40.1</p></li><li><p>Point 40.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><p>The end.</p>",
+      "storedAfterFirstTransaction": "<h2>Section 1</h2><p>Paragraph 1 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 1.1</p></li><li><p>Point 1.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 2</h2><p>Paragraph 2 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 2.1</p></li><li><p>Point 2.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 3</h2><p>Paragraph 3 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 3.1</p></li><li><p>Point 3.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 4</h2><p>Paragraph 4 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 4.1</p></li><li><p>Point 4.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 5</h2><p>Paragraph 5 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 5.1</p></li><li><p>Point 5.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 6</h2><p>Paragraph 6 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 6.1</p></li><li><p>Point 6.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 7</h2><p>Paragraph 7 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 7.1</p></li><li><p>Point 7.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 8</h2><p>Paragraph 8 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 8.1</p></li><li><p>Point 8.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 9</h2><p>Paragraph 9 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 9.1</p></li><li><p>Point 9.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 10</h2><p>Paragraph 10 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 10.1</p></li><li><p>Point 10.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 11</h2><p>Paragraph 11 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 11.1</p></li><li><p>Point 11.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 12</h2><p>Paragraph 12 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 12.1</p></li><li><p>Point 12.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 13</h2><p>Paragraph 13 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 13.1</p></li><li><p>Point 13.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 14</h2><p>Paragraph 14 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 14.1</p></li><li><p>Point 14.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 15</h2><p>Paragraph 15 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 15.1</p></li><li><p>Point 15.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 16</h2><p>Paragraph 16 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 16.1</p></li><li><p>Point 16.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 17</h2><p>Paragraph 17 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 17.1</p></li><li><p>Point 17.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 18</h2><p>Paragraph 18 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 18.1</p></li><li><p>Point 18.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 19</h2><p>Paragraph 19 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 19.1</p></li><li><p>Point 19.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 20</h2><p>Paragraph 20 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 20.1</p></li><li><p>Point 20.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 21</h2><p>Paragraph 21 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 21.1</p></li><li><p>Point 21.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 22</h2><p>Paragraph 22 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 22.1</p></li><li><p>Point 22.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 23</h2><p>Paragraph 23 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 23.1</p></li><li><p>Point 23.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 24</h2><p>Paragraph 24 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 24.1</p></li><li><p>Point 24.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 25</h2><p>Paragraph 25 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 25.1</p></li><li><p>Point 25.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 26</h2><p>Paragraph 26 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 26.1</p></li><li><p>Point 26.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 27</h2><p>Paragraph 27 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 27.1</p></li><li><p>Point 27.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 28</h2><p>Paragraph 28 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 28.1</p></li><li><p>Point 28.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 29</h2><p>Paragraph 29 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 29.1</p></li><li><p>Point 29.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 30</h2><p>Paragraph 30 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 30.1</p></li><li><p>Point 30.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 31</h2><p>Paragraph 31 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 31.1</p></li><li><p>Point 31.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 32</h2><p>Paragraph 32 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 32.1</p></li><li><p>Point 32.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 33</h2><p>Paragraph 33 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 33.1</p></li><li><p>Point 33.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 34</h2><p>Paragraph 34 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 34.1</p></li><li><p>Point 34.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 35</h2><p>Paragraph 35 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 35.1</p></li><li><p>Point 35.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 36</h2><p>Paragraph 36 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 36.1</p></li><li><p>Point 36.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 37</h2><p>Paragraph 37 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 37.1</p></li><li><p>Point 37.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 38</h2><p>Paragraph 38 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 38.1</p></li><li><p>Point 38.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 39</h2><p>Paragraph 39 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 39.1</p></li><li><p>Point 39.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><h2>Section 40</h2><p>Paragraph 40 with enough words to wrap onto a second line on a phone screen, so line fragments are not all one height.</p><ul><li><p>Point 40.1</p></li><li><p>Point 40.2 with<br>a hard break</p></li></ul><ol><li><p>Step one</p></li><li><p>Step two</p></li></ol><p>The end.</p>",
+      "storedUtf8Hex": "3c68323e53656374696f6e20313c2f68323e3c703e5061726167726170682031207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e7420312e313c2f703e3c2f6c693e3c6c693e3c703e506f696e7420312e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e20323c2f68323e3c703e5061726167726170682032207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e7420322e313c2f703e3c2f6c693e3c6c693e3c703e506f696e7420322e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e20333c2f68323e3c703e5061726167726170682033207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e7420332e313c2f703e3c2f6c693e3c6c693e3c703e506f696e7420332e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e20343c2f68323e3c703e5061726167726170682034207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e7420342e313c2f703e3c2f6c693e3c6c693e3c703e506f696e7420342e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e20353c2f68323e3c703e5061726167726170682035207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e7420352e313c2f703e3c2f6c693e3c6c693e3c703e506f696e7420352e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e20363c2f68323e3c703e5061726167726170682036207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e7420362e313c2f703e3c2f6c693e3c6c693e3c703e506f696e7420362e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e20373c2f68323e3c703e5061726167726170682037207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e7420372e313c2f703e3c2f6c693e3c6c693e3c703e506f696e7420372e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e20383c2f68323e3c703e5061726167726170682038207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e7420382e313c2f703e3c2f6c693e3c6c693e3c703e506f696e7420382e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e20393c2f68323e3c703e5061726167726170682039207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e7420392e313c2f703e3c2f6c693e3c6c693e3c703e506f696e7420392e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2031303c2f68323e3c703e506172616772617068203130207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742031302e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742031302e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2031313c2f68323e3c703e506172616772617068203131207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742031312e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742031312e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2031323c2f68323e3c703e506172616772617068203132207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742031322e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742031322e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2031333c2f68323e3c703e506172616772617068203133207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742031332e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742031332e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2031343c2f68323e3c703e506172616772617068203134207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742031342e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742031342e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2031353c2f68323e3c703e506172616772617068203135207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742031352e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742031352e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2031363c2f68323e3c703e506172616772617068203136207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742031362e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742031362e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2031373c2f68323e3c703e506172616772617068203137207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742031372e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742031372e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2031383c2f68323e3c703e506172616772617068203138207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742031382e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742031382e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2031393c2f68323e3c703e506172616772617068203139207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742031392e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742031392e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2032303c2f68323e3c703e506172616772617068203230207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742032302e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742032302e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2032313c2f68323e3c703e506172616772617068203231207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742032312e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742032312e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2032323c2f68323e3c703e506172616772617068203232207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742032322e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742032322e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2032333c2f68323e3c703e506172616772617068203233207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742032332e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742032332e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2032343c2f68323e3c703e506172616772617068203234207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742032342e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742032342e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2032353c2f68323e3c703e506172616772617068203235207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742032352e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742032352e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2032363c2f68323e3c703e506172616772617068203236207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742032362e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742032362e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2032373c2f68323e3c703e506172616772617068203237207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742032372e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742032372e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2032383c2f68323e3c703e506172616772617068203238207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742032382e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742032382e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2032393c2f68323e3c703e506172616772617068203239207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742032392e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742032392e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2033303c2f68323e3c703e506172616772617068203330207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742033302e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742033302e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2033313c2f68323e3c703e506172616772617068203331207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742033312e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742033312e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2033323c2f68323e3c703e506172616772617068203332207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742033322e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742033322e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2033333c2f68323e3c703e506172616772617068203333207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742033332e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742033332e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2033343c2f68323e3c703e506172616772617068203334207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742033342e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742033342e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2033353c2f68323e3c703e506172616772617068203335207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742033352e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742033352e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2033363c2f68323e3c703e506172616772617068203336207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742033362e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742033362e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2033373c2f68323e3c703e506172616772617068203337207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742033372e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742033372e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2033383c2f68323e3c703e506172616772617068203338207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742033382e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742033382e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2033393c2f68323e3c703e506172616772617068203339207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742033392e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742033392e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c68323e53656374696f6e2034303c2f68323e3c703e506172616772617068203430207769746820656e6f75676820776f72647320746f2077726170206f6e746f2061207365636f6e64206c696e65206f6e20612070686f6e652073637265656e2c20736f206c696e6520667261676d656e747320617265206e6f7420616c6c206f6e65206865696768742e3c2f703e3c756c3e3c6c693e3c703e506f696e742034302e313c2f703e3c2f6c693e3c6c693e3c703e506f696e742034302e3220776974683c62723e61206861726420627265616b3c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e53746570206f6e653c2f703e3c2f6c693e3c6c693e3c703e537465702074776f3c2f703e3c2f6c693e3c2f6f6c3e3c703e54686520656e642e3c2f703e"
+    },
+    {
+      "name": "spike/taskList",
+      "source": "editor",
+      "expect": "taskList",
+      "input": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>todo</p></div></li></ul><p></p>",
+      "stored": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>todo</p></div></li></ul><p></p>",
+      "storedAfterFirstTransaction": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>todo</p></div></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e746f646f3c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "spike/codeBlock",
+      "source": "editor",
+      "expect": "codeBlock",
+      "input": "<pre><code>let x = 1</code></pre><p></p>",
+      "stored": "<pre><code>let x = 1</code></pre><p></p>",
+      "storedAfterFirstTransaction": "<pre><code>let x = 1</code></pre><p></p>",
+      "storedUtf8Hex": "3c7072653e3c636f64653e6c65742078203d20313c2f636f64653e3c2f7072653e3c703e3c2f703e"
+    },
+    {
+      "name": "spike/inlineCode",
+      "source": "editor",
+      "expect": "inlineCode",
+      "input": "<p>use <code>x</code></p>",
+      "stored": "<p>use <code>x</code></p>",
+      "storedAfterFirstTransaction": "<p>use <code>x</code></p>",
+      "storedUtf8Hex": "3c703e757365203c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "spike/link",
+      "source": "editor",
+      "expect": "link",
+      "input": "<p><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://example.com\">link</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">link</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">link</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e6c696e6b3c2f613e3c2f703e"
+    },
+    {
+      "name": "spike/javascriptLink",
+      "source": "verbatim",
+      "expect": "link",
+      "input": "<p><a href=\"javascript:alert(1)\">x</a></p>",
+      "stored": "<p><a href=\"javascript:alert(1)\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c6120687265663d226a6176617363726970743a616c657274283129223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "spike/highlight",
+      "source": "editor",
+      "expect": "highlight",
+      "input": "<p><mark>marked</mark></p>",
+      "stored": "<p><mark>marked</mark></p>",
+      "storedAfterFirstTransaction": "<p><mark>marked</mark></p>",
+      "storedUtf8Hex": "3c703e3c6d61726b3e6d61726b65643c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "spike/underline",
+      "source": "editor",
+      "expect": "underline",
+      "input": "<p><u>under</u></p>",
+      "stored": "<p><u>under</u></p>",
+      "storedAfterFirstTransaction": "<p><u>under</u></p>",
+      "storedUtf8Hex": "3c703e3c753e756e6465723c2f753e3c2f703e"
+    },
+    {
+      "name": "spike/strike",
+      "source": "editor",
+      "expect": "strike",
+      "input": "<p><s>struck</s></p>",
+      "stored": "<p><s>struck</s></p>",
+      "storedAfterFirstTransaction": "<p><s>struck</s></p>",
+      "storedUtf8Hex": "3c703e3c733e73747275636b3c2f733e3c2f703e"
+    },
+    {
+      "name": "spike/blockquote",
+      "source": "editor",
+      "expect": "blockquote",
+      "input": "<blockquote><p>quote</p></blockquote>",
+      "stored": "<blockquote><p>quote</p></blockquote>",
+      "storedAfterFirstTransaction": "<blockquote><p>quote</p></blockquote><p></p>",
+      "storedUtf8Hex": "3c626c6f636b71756f74653e3c703e71756f74653c2f703e3c2f626c6f636b71756f74653e"
+    },
+    {
+      "name": "spike/horizontalRule",
+      "source": "editor",
+      "expect": "horizontalRule",
+      "input": "<p>a</p><hr><p>b</p>",
+      "stored": "<p>a</p><hr><p>b</p>",
+      "storedAfterFirstTransaction": "<p>a</p><hr><p>b</p>",
+      "storedUtf8Hex": "3c703e613c2f703e3c68723e3c703e623c2f703e"
+    },
+    {
+      "name": "spike/heading4",
+      "source": "import",
+      "expect": "headingLevel",
+      "input": "<h4>four</h4>",
+      "stored": "<h4>four</h4>",
+      "storedUtf8Hex": "3c68343e666f75723c2f68343e"
+    },
+    {
+      "name": "spike/textAlign",
+      "source": "editor",
+      "expect": "textAlign",
+      "input": "<p style=\"text-align: center;\">centred</p>",
+      "stored": "<p style=\"text-align: center;\">centred</p>",
+      "storedAfterFirstTransaction": "<p style=\"text-align: center;\">centred</p>",
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e63656e747265643c2f703e"
+    },
+    {
+      "name": "spike/nestedList",
+      "source": "editor",
+      "expect": "nestedList",
+      "input": "<ul><li><p>outer</p><ul><li><p>inner</p></li></ul></li></ul><p></p>",
+      "stored": "<ul><li><p>outer</p><ul><li><p>inner</p></li></ul></li></ul><p></p>",
+      "storedAfterFirstTransaction": "<ul><li><p>outer</p><ul><li><p>inner</p></li></ul></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e6f757465723c2f703e3c756c3e3c6c693e3c703e696e6e65723c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "spike/twoParagraphItem",
+      "source": "editor",
+      "expect": "listItemContent",
+      "input": "<ul><li><p>one</p><p>two</p></li></ul><p></p>",
+      "stored": "<ul><li><p>one</p><p>two</p></li></ul><p></p>",
+      "storedAfterFirstTransaction": "<ul><li><p>one</p><p>two</p></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e6f6e653c2f703e3c703e74776f3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "spike/orderedStart",
+      "source": "verbatim",
+      "expect": "notStoredForm",
+      "input": "<ol start=\"3\"><li><p>three</p></li></ol><p></p>",
+      "stored": "<ol start=\"3\"><li><p>three</p></li></ol><p></p>",
+      "storedUtf8Hex": "3c6f6c2073746172743d2233223e3c6c693e3c703e74687265653c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "spike/unknownTag",
+      "source": "import",
+      "expect": "otherElement",
+      "input": "<p><span>x</span></p>",
+      "stored": "<p><span>x</span></p>",
+      "storedUtf8Hex": "3c703e3c7370616e3e783c2f7370616e3e3c2f703e"
+    },
+    {
+      "name": "spike/unknownAttribute",
+      "source": "verbatim",
+      "expect": "notStoredForm",
+      "input": "<p class=\"x\">x</p>",
+      "stored": "<p class=\"x\">x</p>",
+      "storedUtf8Hex": "3c7020636c6173733d2278223e783c2f703e"
+    },
+    {
+      "name": "spike/selfClosingBreak",
+      "source": "verbatim",
+      "expect": "notStoredForm",
+      "input": "<p>a<br />b</p>",
+      "stored": "<p>a<br />b</p>",
+      "storedUtf8Hex": "3c703e613c6272202f3e623c2f703e"
+    },
+    {
+      "name": "spike/quotEntity",
+      "source": "verbatim",
+      "expect": "notStoredForm",
+      "input": "<p>&quot;x&quot;</p>",
+      "stored": "<p>&quot;x&quot;</p>",
+      "storedUtf8Hex": "3c703e2671756f743b782671756f743b3c2f703e"
+    },
+    {
+      "name": "spike/wrongMarkOrder",
+      "source": "import",
+      "expect": "notStoredForm",
+      "input": "<p><em><strong>x</strong></em></p>",
+      "stored": "<p><em><strong>x</strong></em></p>",
+      "storedUtf8Hex": "3c703e3c656d3e3c7374726f6e673e783c2f7374726f6e673e3c2f656d3e3c2f703e"
+    },
+    {
+      "name": "spike/splitMarks",
+      "source": "import",
+      "expect": "notStoredForm",
+      "input": "<p><strong>a</strong><strong>b</strong></p>",
+      "stored": "<p><strong>a</strong><strong>b</strong></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e613c2f7374726f6e673e3c7374726f6e673e623c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "spike/textOutsideBlock",
+      "source": "import",
+      "expect": "looseContent",
+      "input": "loose text",
+      "stored": "loose text",
+      "storedUtf8Hex": "6c6f6f73652074657874"
+    },
+    {
+      "name": "spike/newlineInText",
+      "source": "import",
+      "expect": "whitespace",
+      "input": "<p>a\nb</p>",
+      "stored": "<p>a\nb</p>",
+      "storedUtf8Hex": "3c703e610a623c2f703e"
+    },
+    {
+      "name": "spike/endsInEmptyHeading",
+      "source": "editor",
+      "expect": "endsInEmptyBlock",
+      "input": "<p>a</p><h1></h1>",
+      "stored": "<p>a</p><h1></h1>",
+      "storedAfterFirstTransaction": "<p>a</p><h1></h1><p></p>",
+      "storedUtf8Hex": "3c703e613c2f703e3c68313e3c2f68313e"
+    },
+    {
+      "name": "spike/endsInEmptyListItem",
+      "source": "editor",
+      "expect": "endsInEmptyBlock",
+      "input": "<ul><li><p>a</p></li><li><p></p></li></ul>",
+      "stored": "<ul><li><p>a</p></li><li><p></p></li></ul>",
+      "storedAfterFirstTransaction": "<ul><li><p>a</p></li><li><p></p></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e3c2f703e3c2f6c693e3c2f756c3e"
+    },
+    {
+      "name": "node/paragraph",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>Paragraph</p>",
+      "stored": "<p>Paragraph</p>",
+      "storedAfterFirstTransaction": "<p>Paragraph</p>",
+      "storedUtf8Hex": "3c703e5061726167726170683c2f703e"
+    },
+    {
+      "name": "node/heading1",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<h1>One</h1><p></p>",
+      "stored": "<h1>One</h1><p></p>",
+      "storedAfterFirstTransaction": "<h1>One</h1><p></p>",
+      "storedUtf8Hex": "3c68313e4f6e653c2f68313e3c703e3c2f703e"
+    },
+    {
+      "name": "node/heading2",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<h2>Two</h2><p></p>",
+      "stored": "<h2>Two</h2><p></p>",
+      "storedAfterFirstTransaction": "<h2>Two</h2><p></p>",
+      "storedUtf8Hex": "3c68323e54776f3c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "node/heading3",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<h3>Three</h3><p></p>",
+      "stored": "<h3>Three</h3><p></p>",
+      "storedAfterFirstTransaction": "<h3>Three</h3><p></p>",
+      "storedUtf8Hex": "3c68333e54687265653c2f68333e3c703e3c2f703e"
+    },
+    {
+      "name": "node/heading4ByEditor",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<h4>Four</h4>",
+      "stored": "<p>Four</p>",
+      "storedAfterFirstTransaction": "<p>Four</p>",
+      "storedUtf8Hex": "3c703e466f75723c2f703e"
+    },
+    {
+      "name": "node/heading5",
+      "source": "import",
+      "expect": "headingLevel",
+      "input": "<h5>Five</h5>",
+      "stored": "<h5>Five</h5>",
+      "storedUtf8Hex": "3c68353e466976653c2f68353e"
+    },
+    {
+      "name": "node/heading6",
+      "source": "import",
+      "expect": "headingLevel",
+      "input": "<h6>Six</h6>",
+      "stored": "<h6>Six</h6>",
+      "storedUtf8Hex": "3c68363e5369783c2f68363e"
+    },
+    {
+      "name": "node/bulletList",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<ul><li><p>Bullet</p></li></ul><p></p>",
+      "stored": "<ul><li><p>Bullet</p></li></ul><p></p>",
+      "storedAfterFirstTransaction": "<ul><li><p>Bullet</p></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e42756c6c65743c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "node/orderedList",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<ol><li><p>Ordered</p></li></ol><p></p>",
+      "stored": "<ol><li><p>Ordered</p></li></ol><p></p>",
+      "storedAfterFirstTransaction": "<ol><li><p>Ordered</p></li></ol><p></p>",
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e4f7264657265643c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "node/orderedListTwelve",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<ol><li><p>Item 1</p></li><li><p>Item 2</p></li><li><p>Item 3</p></li><li><p>Item 4</p></li><li><p>Item 5</p></li><li><p>Item 6</p></li><li><p>Item 7</p></li><li><p>Item 8</p></li><li><p>Item 9</p></li><li><p>Item 10</p></li><li><p>Item 11</p></li><li><p>Item 12</p></li></ol><p></p>",
+      "stored": "<ol><li><p>Item 1</p></li><li><p>Item 2</p></li><li><p>Item 3</p></li><li><p>Item 4</p></li><li><p>Item 5</p></li><li><p>Item 6</p></li><li><p>Item 7</p></li><li><p>Item 8</p></li><li><p>Item 9</p></li><li><p>Item 10</p></li><li><p>Item 11</p></li><li><p>Item 12</p></li></ol><p></p>",
+      "storedAfterFirstTransaction": "<ol><li><p>Item 1</p></li><li><p>Item 2</p></li><li><p>Item 3</p></li><li><p>Item 4</p></li><li><p>Item 5</p></li><li><p>Item 6</p></li><li><p>Item 7</p></li><li><p>Item 8</p></li><li><p>Item 9</p></li><li><p>Item 10</p></li><li><p>Item 11</p></li><li><p>Item 12</p></li></ol><p></p>",
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e4974656d20313c2f703e3c2f6c693e3c6c693e3c703e4974656d20323c2f703e3c2f6c693e3c6c693e3c703e4974656d20333c2f703e3c2f6c693e3c6c693e3c703e4974656d20343c2f703e3c2f6c693e3c6c693e3c703e4974656d20353c2f703e3c2f6c693e3c6c693e3c703e4974656d20363c2f703e3c2f6c693e3c6c693e3c703e4974656d20373c2f703e3c2f6c693e3c6c693e3c703e4974656d20383c2f703e3c2f6c693e3c6c693e3c703e4974656d20393c2f703e3c2f6c693e3c6c693e3c703e4974656d2031303c2f703e3c2f6c693e3c6c693e3c703e4974656d2031313c2f703e3c2f6c693e3c6c693e3c703e4974656d2031323c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "node/orderedStartDroppedBySanitizer",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<ol start=\"3\"><li><p>three</p></li></ol><p></p>",
+      "stored": "<ol><li><p>three</p></li></ol><p></p>",
+      "storedAfterFirstTransaction": "<ol><li><p>three</p></li></ol><p></p>",
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e74687265653c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "node/hardBreak",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>a<br>b</p>",
+      "stored": "<p>a<br>b</p>",
+      "storedAfterFirstTransaction": "<p>a<br>b</p>",
+      "storedUtf8Hex": "3c703e613c62723e623c2f703e"
+    },
+    {
+      "name": "node/taskListChecked",
+      "source": "editor",
+      "expect": "taskList",
+      "input": "<ul data-type=\"taskList\"><li data-type=\"taskItem\" data-checked=\"true\"><p>done</p></li></ul><p></p>",
+      "stored": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>done</p></div></li></ul><p></p>",
+      "storedAfterFirstTransaction": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>done</p></div></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e646f6e653c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "node/taskListUnchecked",
+      "source": "editor",
+      "expect": "taskList",
+      "input": "<ul data-type=\"taskList\"><li data-type=\"taskItem\" data-checked=\"false\"><p>open</p></li></ul><p></p>",
+      "stored": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>open</p></div></li></ul><p></p>",
+      "storedAfterFirstTransaction": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>open</p></div></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e6f70656e3c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "node/taskListNested",
+      "source": "editor",
+      "expect": "taskList",
+      "input": "<ul data-type=\"taskList\"><li data-type=\"taskItem\" data-checked=\"false\"><p>outer</p><ul data-type=\"taskList\"><li data-type=\"taskItem\" data-checked=\"true\"><p>inner</p></li></ul></li></ul><p></p>",
+      "stored": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>outer</p><ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>inner</p></div></li></ul></div></li></ul><p></p>",
+      "storedAfterFirstTransaction": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>outer</p><ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>inner</p></div></li></ul></div></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e6f757465723c2f703e3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e696e6e65723c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "node/codeBlock",
+      "source": "editor",
+      "expect": "codeBlock",
+      "input": "<pre><code>line one\nline two</code></pre><p></p>",
+      "stored": "<pre><code>line one\nline two</code></pre><p></p>",
+      "storedAfterFirstTransaction": "<pre><code>line one\nline two</code></pre><p></p>",
+      "storedUtf8Hex": "3c7072653e3c636f64653e6c696e65206f6e650a6c696e652074776f3c2f636f64653e3c2f7072653e3c703e3c2f703e"
+    },
+    {
+      "name": "node/codeBlockLanguage",
+      "source": "editor",
+      "expect": "codeBlock",
+      "input": "<pre><code class=\"language-js\">const a = 1;</code></pre><p></p>",
+      "stored": "<pre><code>const a = 1;</code></pre><p></p>",
+      "storedAfterFirstTransaction": "<pre><code>const a = 1;</code></pre><p></p>",
+      "storedUtf8Hex": "3c7072653e3c636f64653e636f6e73742061203d20313b3c2f636f64653e3c2f7072653e3c703e3c2f703e"
+    },
+    {
+      "name": "node/blockquote",
+      "source": "editor",
+      "expect": "blockquote",
+      "input": "<blockquote><p>Quoted</p></blockquote><p></p>",
+      "stored": "<blockquote><p>Quoted</p></blockquote><p></p>",
+      "storedAfterFirstTransaction": "<blockquote><p>Quoted</p></blockquote><p></p>",
+      "storedUtf8Hex": "3c626c6f636b71756f74653e3c703e51756f7465643c2f703e3c2f626c6f636b71756f74653e3c703e3c2f703e"
+    },
+    {
+      "name": "node/horizontalRule",
+      "source": "editor",
+      "expect": "horizontalRule",
+      "input": "<p>above</p><hr><p>below</p>",
+      "stored": "<p>above</p><hr><p>below</p>",
+      "storedAfterFirstTransaction": "<p>above</p><hr><p>below</p>",
+      "storedUtf8Hex": "3c703e61626f76653c2f703e3c68723e3c703e62656c6f773c2f703e"
+    },
+    {
+      "name": "mark/bold",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><strong>bold</strong></p>",
+      "stored": "<p><strong>bold</strong></p>",
+      "storedAfterFirstTransaction": "<p><strong>bold</strong></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e626f6c643c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "mark/boldFromB",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><b>bold</b></p>",
+      "stored": "<p><strong>bold</strong></p>",
+      "storedAfterFirstTransaction": "<p><strong>bold</strong></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e626f6c643c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "mark/italic",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><em>italic</em></p>",
+      "stored": "<p><em>italic</em></p>",
+      "storedAfterFirstTransaction": "<p><em>italic</em></p>",
+      "storedUtf8Hex": "3c703e3c656d3e6974616c69633c2f656d3e3c2f703e"
+    },
+    {
+      "name": "mark/italicFromI",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><i>italic</i></p>",
+      "stored": "<p><em>italic</em></p>",
+      "storedAfterFirstTransaction": "<p><em>italic</em></p>",
+      "storedUtf8Hex": "3c703e3c656d3e6974616c69633c2f656d3e3c2f703e"
+    },
+    {
+      "name": "mark/underline",
+      "source": "editor",
+      "expect": "underline",
+      "input": "<p><u>underline</u></p>",
+      "stored": "<p><u>underline</u></p>",
+      "storedAfterFirstTransaction": "<p><u>underline</u></p>",
+      "storedUtf8Hex": "3c703e3c753e756e6465726c696e653c2f753e3c2f703e"
+    },
+    {
+      "name": "mark/strike",
+      "source": "editor",
+      "expect": "strike",
+      "input": "<p><s>strike</s></p>",
+      "stored": "<p><s>strike</s></p>",
+      "storedAfterFirstTransaction": "<p><s>strike</s></p>",
+      "storedUtf8Hex": "3c703e3c733e737472696b653c2f733e3c2f703e"
+    },
+    {
+      "name": "mark/code",
+      "source": "editor",
+      "expect": "inlineCode",
+      "input": "<p><code>code</code></p>",
+      "stored": "<p><code>code</code></p>",
+      "storedAfterFirstTransaction": "<p><code>code</code></p>",
+      "storedUtf8Hex": "3c703e3c636f64653e636f64653c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "mark/highlight",
+      "source": "editor",
+      "expect": "highlight",
+      "input": "<p><mark>highlight</mark></p>",
+      "stored": "<p><mark>highlight</mark></p>",
+      "storedAfterFirstTransaction": "<p><mark>highlight</mark></p>",
+      "storedUtf8Hex": "3c703e3c6d61726b3e686967686c696768743c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "mark/link",
+      "source": "editor",
+      "expect": "link",
+      "input": "<p><a href=\"https://example.com/a?b=1&amp;c=2\">link</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/a?b=1&amp;c=2\">link</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/a?b=1&amp;c=2\">link</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f613f623d3126616d703b633d32223e6c696e6b3c2f613e3c2f703e"
+    },
+    {
+      "name": "mark/mailtoLink",
+      "source": "editor",
+      "expect": "link",
+      "input": "<p><a href=\"mailto:someone@example.com\">mail</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"mailto:someone@example.com\">mail</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"mailto:someone@example.com\">mail</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d226d61696c746f3a736f6d656f6e65406578616d706c652e636f6d223e6d61696c3c2f613e3c2f703e"
+    },
+    {
+      "name": "mark/javascriptLinkDroppedByEditor",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a href=\"javascript:alert(1)\">x</a></p>",
+      "stored": "<p>x</p>",
+      "storedAfterFirstTransaction": "<p>x</p>",
+      "storedUtf8Hex": "3c703e783c2f703e"
+    },
+    {
+      "name": "mark/javascriptLinkThroughSanitizer",
+      "source": "import",
+      "expect": "link",
+      "input": "<p><a href=\"javascript:alert(1)\">x</a></p>",
+      "stored": "<p><a>x</a></p>",
+      "storedUtf8Hex": "3c703e3c613e783c2f613e3c2f703e"
+    },
+    {
+      "name": "align/p-left",
+      "source": "editor",
+      "expect": "textAlign",
+      "input": "<p style=\"text-align: left;\">aligned</p>",
+      "stored": "<p style=\"text-align: left;\">aligned</p>",
+      "storedAfterFirstTransaction": "<p style=\"text-align: left;\">aligned</p>",
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a206c6566743b223e616c69676e65643c2f703e"
+    },
+    {
+      "name": "align/h1-left",
+      "source": "editor",
+      "expect": "textAlign",
+      "input": "<h1 style=\"text-align: left;\">aligned</h1><p></p>",
+      "stored": "<h1 style=\"text-align: left;\">aligned</h1><p></p>",
+      "storedAfterFirstTransaction": "<h1 style=\"text-align: left;\">aligned</h1><p></p>",
+      "storedUtf8Hex": "3c6831207374796c653d22746578742d616c69676e3a206c6566743b223e616c69676e65643c2f68313e3c703e3c2f703e"
+    },
+    {
+      "name": "align/p-center",
+      "source": "editor",
+      "expect": "textAlign",
+      "input": "<p style=\"text-align: center;\">aligned</p>",
+      "stored": "<p style=\"text-align: center;\">aligned</p>",
+      "storedAfterFirstTransaction": "<p style=\"text-align: center;\">aligned</p>",
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e616c69676e65643c2f703e"
+    },
+    {
+      "name": "align/h1-center",
+      "source": "editor",
+      "expect": "textAlign",
+      "input": "<h1 style=\"text-align: center;\">aligned</h1><p></p>",
+      "stored": "<h1 style=\"text-align: center;\">aligned</h1><p></p>",
+      "storedAfterFirstTransaction": "<h1 style=\"text-align: center;\">aligned</h1><p></p>",
+      "storedUtf8Hex": "3c6831207374796c653d22746578742d616c69676e3a2063656e7465723b223e616c69676e65643c2f68313e3c703e3c2f703e"
+    },
+    {
+      "name": "align/p-right",
+      "source": "editor",
+      "expect": "textAlign",
+      "input": "<p style=\"text-align: right;\">aligned</p>",
+      "stored": "<p style=\"text-align: right;\">aligned</p>",
+      "storedAfterFirstTransaction": "<p style=\"text-align: right;\">aligned</p>",
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2072696768743b223e616c69676e65643c2f703e"
+    },
+    {
+      "name": "align/h1-right",
+      "source": "editor",
+      "expect": "textAlign",
+      "input": "<h1 style=\"text-align: right;\">aligned</h1><p></p>",
+      "stored": "<h1 style=\"text-align: right;\">aligned</h1><p></p>",
+      "storedAfterFirstTransaction": "<h1 style=\"text-align: right;\">aligned</h1><p></p>",
+      "storedUtf8Hex": "3c6831207374796c653d22746578742d616c69676e3a2072696768743b223e616c69676e65643c2f68313e3c703e3c2f703e"
+    },
+    {
+      "name": "align/p-justify",
+      "source": "editor",
+      "expect": "textAlign",
+      "input": "<p style=\"text-align: justify;\">aligned</p>",
+      "stored": "<p style=\"text-align: justify;\">aligned</p>",
+      "storedAfterFirstTransaction": "<p style=\"text-align: justify;\">aligned</p>",
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a206a7573746966793b223e616c69676e65643c2f703e"
+    },
+    {
+      "name": "align/h1-justify",
+      "source": "editor",
+      "expect": "textAlign",
+      "input": "<h1 style=\"text-align: justify;\">aligned</h1><p></p>",
+      "stored": "<h1 style=\"text-align: justify;\">aligned</h1><p></p>",
+      "storedAfterFirstTransaction": "<h1 style=\"text-align: justify;\">aligned</h1><p></p>",
+      "storedUtf8Hex": "3c6831207374796c653d22746578742d616c69676e3a206a7573746966793b223e616c69676e65643c2f68313e3c703e3c2f703e"
+    },
+    {
+      "name": "align/h2-center",
+      "source": "editor",
+      "expect": "textAlign",
+      "input": "<h2 style=\"text-align: center;\">aligned</h2><p></p>",
+      "stored": "<h2 style=\"text-align: center;\">aligned</h2><p></p>",
+      "storedAfterFirstTransaction": "<h2 style=\"text-align: center;\">aligned</h2><p></p>",
+      "storedUtf8Hex": "3c6832207374796c653d22746578742d616c69676e3a2063656e7465723b223e616c69676e65643c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "align/h3-right",
+      "source": "editor",
+      "expect": "textAlign",
+      "input": "<h3 style=\"text-align: right;\">aligned</h3><p></p>",
+      "stored": "<h3 style=\"text-align: right;\">aligned</h3><p></p>",
+      "storedAfterFirstTransaction": "<h3 style=\"text-align: right;\">aligned</h3><p></p>",
+      "storedUtf8Hex": "3c6833207374796c653d22746578742d616c69676e3a2072696768743b223e616c69676e65643c2f68333e3c703e3c2f703e"
+    },
+    {
+      "name": "align/blockquote",
+      "source": "import",
+      "expect": "blockquote",
+      "input": "<blockquote style=\"text-align: center;\"><p>q</p></blockquote>",
+      "stored": "<blockquote style=\"text-align: center;\"><p>q</p></blockquote>",
+      "storedUtf8Hex": "3c626c6f636b71756f7465207374796c653d22746578742d616c69676e3a2063656e7465723b223e3c703e713c2f703e3c2f626c6f636b71756f74653e"
+    },
+    {
+      "name": "mixed/everything",
+      "source": "editor",
+      "expect": "underline",
+      "input": "<h1>Title</h1><p>Some <strong>bold</strong>, <em>italic</em>, <u>under</u>, <s>struck</s>, <code>code</code>, <mark>marked</mark> and <a href=\"https://example.com\">a link</a>.</p><ul><li><p>bullet</p></li></ul><ol><li><p>ordered</p></li></ol><ul data-type=\"taskList\"><li data-type=\"taskItem\" data-checked=\"true\"><p>task</p></li></ul><blockquote><p>quote</p></blockquote><pre><code>code</code></pre><hr><p style=\"text-align: center;\">centred</p>",
+      "stored": "<h1>Title</h1><p>Some <strong>bold</strong>, <em>italic</em>, <u>under</u>, <s>struck</s>, <code>code</code>, <mark>marked</mark> and <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">a link</a>.</p><ul><li><p>bullet</p></li></ul><ol><li><p>ordered</p></li></ol><ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>task</p></div></li></ul><blockquote><p>quote</p></blockquote><pre><code>code</code></pre><hr><p style=\"text-align: center;\">centred</p>",
+      "storedAfterFirstTransaction": "<h1>Title</h1><p>Some <strong>bold</strong>, <em>italic</em>, <u>under</u>, <s>struck</s>, <code>code</code>, <mark>marked</mark> and <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">a link</a>.</p><ul><li><p>bullet</p></li></ul><ol><li><p>ordered</p></li></ol><ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>task</p></div></li></ul><blockquote><p>quote</p></blockquote><pre><code>code</code></pre><hr><p style=\"text-align: center;\">centred</p>",
+      "storedUtf8Hex": "3c68313e5469746c653c2f68313e3c703e536f6d65203c7374726f6e673e626f6c643c2f7374726f6e673e2c203c656d3e6974616c69633c2f656d3e2c203c753e756e6465723c2f753e2c203c733e73747275636b3c2f733e2c203c636f64653e636f64653c2f636f64653e2c203c6d61726b3e6d61726b65643c2f6d61726b3e20616e64203c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e61206c696e6b3c2f613e2e3c2f703e3c756c3e3c6c693e3c703e62756c6c65743c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e6f7264657265643c2f703e3c2f6c693e3c2f6f6c3e3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e7461736b3c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c626c6f636b71756f74653e3c703e71756f74653c2f703e3c2f626c6f636b71756f74653e3c7072653e3c636f64653e636f64653c2f636f64653e3c2f7072653e3c68723e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e63656e747265643c2f703e"
+    },
+    {
+      "name": "nested/link-bold",
+      "source": "editor",
+      "expect": "link",
+      "input": "<p><a href=\"https://example.com\"><strong>x</strong></a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><strong>x</strong></a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><strong>x</strong></a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c7374726f6e673e783c2f7374726f6e673e3c2f613e3c2f703e"
+    },
+    {
+      "name": "nested/link-code",
+      "source": "editor",
+      "expect": "inlineCode",
+      "input": "<p><a href=\"https://example.com\"><code>x</code></a></p>",
+      "stored": "<p><code>x</code></p>",
+      "storedAfterFirstTransaction": "<p><code>x</code></p>",
+      "storedUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "nested/link-italic",
+      "source": "editor",
+      "expect": "link",
+      "input": "<p><a href=\"https://example.com\"><em>x</em></a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><em>x</em></a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><em>x</em></a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c656d3e783c2f656d3e3c2f613e3c2f703e"
+    },
+    {
+      "name": "nested/link-strike",
+      "source": "editor",
+      "expect": "link",
+      "input": "<p><a href=\"https://example.com\"><s>x</s></a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><s>x</s></a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><s>x</s></a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c733e783c2f733e3c2f613e3c2f703e"
+    },
+    {
+      "name": "nested/link-underline",
+      "source": "editor",
+      "expect": "link",
+      "input": "<p><a href=\"https://example.com\"><u>x</u></a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><u>x</u></a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><u>x</u></a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c753e783c2f753e3c2f613e3c2f703e"
+    },
+    {
+      "name": "nested/link-highlight",
+      "source": "editor",
+      "expect": "link",
+      "input": "<p><a href=\"https://example.com\"><mark>x</mark></a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><mark>x</mark></a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><mark>x</mark></a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c6d61726b3e783c2f6d61726b3e3c2f613e3c2f703e"
+    },
+    {
+      "name": "nested/bold-link",
+      "source": "editor",
+      "expect": "link",
+      "input": "<p><strong><a href=\"https://example.com\">x</a></strong></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><strong>x</strong></a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><strong>x</strong></a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c7374726f6e673e783c2f7374726f6e673e3c2f613e3c2f703e"
+    },
+    {
+      "name": "nested/bold-code",
+      "source": "editor",
+      "expect": "inlineCode",
+      "input": "<p><strong><code>x</code></strong></p>",
+      "stored": "<p><code>x</code></p>",
+      "storedAfterFirstTransaction": "<p><code>x</code></p>",
+      "storedUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "nested/bold-italic",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><strong><em>x</em></strong></p>",
+      "stored": "<p><strong><em>x</em></strong></p>",
+      "storedAfterFirstTransaction": "<p><strong><em>x</em></strong></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e3c656d3e783c2f656d3e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "nested/bold-strike",
+      "source": "editor",
+      "expect": "strike",
+      "input": "<p><strong><s>x</s></strong></p>",
+      "stored": "<p><strong><s>x</s></strong></p>",
+      "storedAfterFirstTransaction": "<p><strong><s>x</s></strong></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e3c733e783c2f733e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "nested/bold-underline",
+      "source": "editor",
+      "expect": "underline",
+      "input": "<p><strong><u>x</u></strong></p>",
+      "stored": "<p><strong><u>x</u></strong></p>",
+      "storedAfterFirstTransaction": "<p><strong><u>x</u></strong></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e3c753e783c2f753e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "nested/bold-highlight",
+      "source": "editor",
+      "expect": "highlight",
+      "input": "<p><strong><mark>x</mark></strong></p>",
+      "stored": "<p><strong><mark>x</mark></strong></p>",
+      "storedAfterFirstTransaction": "<p><strong><mark>x</mark></strong></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e3c6d61726b3e783c2f6d61726b3e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "nested/code-link",
+      "source": "editor",
+      "expect": "inlineCode",
+      "input": "<p><code><a href=\"https://example.com\">x</a></code></p>",
+      "stored": "<p><code>x</code></p>",
+      "storedAfterFirstTransaction": "<p><code>x</code></p>",
+      "storedUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "nested/code-bold",
+      "source": "editor",
+      "expect": "inlineCode",
+      "input": "<p><code><strong>x</strong></code></p>",
+      "stored": "<p><code>x</code></p>",
+      "storedAfterFirstTransaction": "<p><code>x</code></p>",
+      "storedUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "nested/code-italic",
+      "source": "editor",
+      "expect": "inlineCode",
+      "input": "<p><code><em>x</em></code></p>",
+      "stored": "<p><code>x</code></p>",
+      "storedAfterFirstTransaction": "<p><code>x</code></p>",
+      "storedUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "nested/code-strike",
+      "source": "editor",
+      "expect": "inlineCode",
+      "input": "<p><code><s>x</s></code></p>",
+      "stored": "<p><code>x</code></p>",
+      "storedAfterFirstTransaction": "<p><code>x</code></p>",
+      "storedUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "nested/code-underline",
+      "source": "editor",
+      "expect": "inlineCode",
+      "input": "<p><code><u>x</u></code></p>",
+      "stored": "<p><code>x</code></p>",
+      "storedAfterFirstTransaction": "<p><code>x</code></p>",
+      "storedUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "nested/code-highlight",
+      "source": "editor",
+      "expect": "inlineCode",
+      "input": "<p><code><mark>x</mark></code></p>",
+      "stored": "<p><code>x</code></p>",
+      "storedAfterFirstTransaction": "<p><code>x</code></p>",
+      "storedUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "nested/italic-link",
+      "source": "editor",
+      "expect": "link",
+      "input": "<p><em><a href=\"https://example.com\">x</a></em></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><em>x</em></a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><em>x</em></a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c656d3e783c2f656d3e3c2f613e3c2f703e"
+    },
+    {
+      "name": "nested/italic-bold",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><em><strong>x</strong></em></p>",
+      "stored": "<p><strong><em>x</em></strong></p>",
+      "storedAfterFirstTransaction": "<p><strong><em>x</em></strong></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e3c656d3e783c2f656d3e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "nested/italic-code",
+      "source": "editor",
+      "expect": "inlineCode",
+      "input": "<p><em><code>x</code></em></p>",
+      "stored": "<p><code>x</code></p>",
+      "storedAfterFirstTransaction": "<p><code>x</code></p>",
+      "storedUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "nested/italic-strike",
+      "source": "editor",
+      "expect": "strike",
+      "input": "<p><em><s>x</s></em></p>",
+      "stored": "<p><em><s>x</s></em></p>",
+      "storedAfterFirstTransaction": "<p><em><s>x</s></em></p>",
+      "storedUtf8Hex": "3c703e3c656d3e3c733e783c2f733e3c2f656d3e3c2f703e"
+    },
+    {
+      "name": "nested/italic-underline",
+      "source": "editor",
+      "expect": "underline",
+      "input": "<p><em><u>x</u></em></p>",
+      "stored": "<p><em><u>x</u></em></p>",
+      "storedAfterFirstTransaction": "<p><em><u>x</u></em></p>",
+      "storedUtf8Hex": "3c703e3c656d3e3c753e783c2f753e3c2f656d3e3c2f703e"
+    },
+    {
+      "name": "nested/italic-highlight",
+      "source": "editor",
+      "expect": "highlight",
+      "input": "<p><em><mark>x</mark></em></p>",
+      "stored": "<p><em><mark>x</mark></em></p>",
+      "storedAfterFirstTransaction": "<p><em><mark>x</mark></em></p>",
+      "storedUtf8Hex": "3c703e3c656d3e3c6d61726b3e783c2f6d61726b3e3c2f656d3e3c2f703e"
+    },
+    {
+      "name": "nested/strike-link",
+      "source": "editor",
+      "expect": "link",
+      "input": "<p><s><a href=\"https://example.com\">x</a></s></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><s>x</s></a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><s>x</s></a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c733e783c2f733e3c2f613e3c2f703e"
+    },
+    {
+      "name": "nested/strike-bold",
+      "source": "editor",
+      "expect": "strike",
+      "input": "<p><s><strong>x</strong></s></p>",
+      "stored": "<p><strong><s>x</s></strong></p>",
+      "storedAfterFirstTransaction": "<p><strong><s>x</s></strong></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e3c733e783c2f733e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "nested/strike-code",
+      "source": "editor",
+      "expect": "inlineCode",
+      "input": "<p><s><code>x</code></s></p>",
+      "stored": "<p><code>x</code></p>",
+      "storedAfterFirstTransaction": "<p><code>x</code></p>",
+      "storedUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "nested/strike-italic",
+      "source": "editor",
+      "expect": "strike",
+      "input": "<p><s><em>x</em></s></p>",
+      "stored": "<p><em><s>x</s></em></p>",
+      "storedAfterFirstTransaction": "<p><em><s>x</s></em></p>",
+      "storedUtf8Hex": "3c703e3c656d3e3c733e783c2f733e3c2f656d3e3c2f703e"
+    },
+    {
+      "name": "nested/strike-underline",
+      "source": "editor",
+      "expect": "strike",
+      "input": "<p><s><u>x</u></s></p>",
+      "stored": "<p><s><u>x</u></s></p>",
+      "storedAfterFirstTransaction": "<p><s><u>x</u></s></p>",
+      "storedUtf8Hex": "3c703e3c733e3c753e783c2f753e3c2f733e3c2f703e"
+    },
+    {
+      "name": "nested/strike-highlight",
+      "source": "editor",
+      "expect": "strike",
+      "input": "<p><s><mark>x</mark></s></p>",
+      "stored": "<p><s><mark>x</mark></s></p>",
+      "storedAfterFirstTransaction": "<p><s><mark>x</mark></s></p>",
+      "storedUtf8Hex": "3c703e3c733e3c6d61726b3e783c2f6d61726b3e3c2f733e3c2f703e"
+    },
+    {
+      "name": "nested/underline-link",
+      "source": "editor",
+      "expect": "link",
+      "input": "<p><u><a href=\"https://example.com\">x</a></u></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><u>x</u></a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><u>x</u></a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c753e783c2f753e3c2f613e3c2f703e"
+    },
+    {
+      "name": "nested/underline-bold",
+      "source": "editor",
+      "expect": "underline",
+      "input": "<p><u><strong>x</strong></u></p>",
+      "stored": "<p><strong><u>x</u></strong></p>",
+      "storedAfterFirstTransaction": "<p><strong><u>x</u></strong></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e3c753e783c2f753e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "nested/underline-code",
+      "source": "editor",
+      "expect": "inlineCode",
+      "input": "<p><u><code>x</code></u></p>",
+      "stored": "<p><code>x</code></p>",
+      "storedAfterFirstTransaction": "<p><code>x</code></p>",
+      "storedUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "nested/underline-italic",
+      "source": "editor",
+      "expect": "underline",
+      "input": "<p><u><em>x</em></u></p>",
+      "stored": "<p><em><u>x</u></em></p>",
+      "storedAfterFirstTransaction": "<p><em><u>x</u></em></p>",
+      "storedUtf8Hex": "3c703e3c656d3e3c753e783c2f753e3c2f656d3e3c2f703e"
+    },
+    {
+      "name": "nested/underline-strike",
+      "source": "editor",
+      "expect": "strike",
+      "input": "<p><u><s>x</s></u></p>",
+      "stored": "<p><s><u>x</u></s></p>",
+      "storedAfterFirstTransaction": "<p><s><u>x</u></s></p>",
+      "storedUtf8Hex": "3c703e3c733e3c753e783c2f753e3c2f733e3c2f703e"
+    },
+    {
+      "name": "nested/underline-highlight",
+      "source": "editor",
+      "expect": "underline",
+      "input": "<p><u><mark>x</mark></u></p>",
+      "stored": "<p><u><mark>x</mark></u></p>",
+      "storedAfterFirstTransaction": "<p><u><mark>x</mark></u></p>",
+      "storedUtf8Hex": "3c703e3c753e3c6d61726b3e783c2f6d61726b3e3c2f753e3c2f703e"
+    },
+    {
+      "name": "nested/highlight-link",
+      "source": "editor",
+      "expect": "link",
+      "input": "<p><mark><a href=\"https://example.com\">x</a></mark></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><mark>x</mark></a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><mark>x</mark></a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c6d61726b3e783c2f6d61726b3e3c2f613e3c2f703e"
+    },
+    {
+      "name": "nested/highlight-bold",
+      "source": "editor",
+      "expect": "highlight",
+      "input": "<p><mark><strong>x</strong></mark></p>",
+      "stored": "<p><strong><mark>x</mark></strong></p>",
+      "storedAfterFirstTransaction": "<p><strong><mark>x</mark></strong></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e3c6d61726b3e783c2f6d61726b3e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "nested/highlight-code",
+      "source": "editor",
+      "expect": "inlineCode",
+      "input": "<p><mark><code>x</code></mark></p>",
+      "stored": "<p><code>x</code></p>",
+      "storedAfterFirstTransaction": "<p><code>x</code></p>",
+      "storedUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "nested/highlight-italic",
+      "source": "editor",
+      "expect": "highlight",
+      "input": "<p><mark><em>x</em></mark></p>",
+      "stored": "<p><em><mark>x</mark></em></p>",
+      "storedAfterFirstTransaction": "<p><em><mark>x</mark></em></p>",
+      "storedUtf8Hex": "3c703e3c656d3e3c6d61726b3e783c2f6d61726b3e3c2f656d3e3c2f703e"
+    },
+    {
+      "name": "nested/highlight-strike",
+      "source": "editor",
+      "expect": "strike",
+      "input": "<p><mark><s>x</s></mark></p>",
+      "stored": "<p><s><mark>x</mark></s></p>",
+      "storedAfterFirstTransaction": "<p><s><mark>x</mark></s></p>",
+      "storedUtf8Hex": "3c703e3c733e3c6d61726b3e783c2f6d61726b3e3c2f733e3c2f703e"
+    },
+    {
+      "name": "nested/highlight-underline",
+      "source": "editor",
+      "expect": "underline",
+      "input": "<p><mark><u>x</u></mark></p>",
+      "stored": "<p><u><mark>x</mark></u></p>",
+      "storedAfterFirstTransaction": "<p><u><mark>x</mark></u></p>",
+      "storedUtf8Hex": "3c703e3c753e3c6d61726b3e783c2f6d61726b3e3c2f753e3c2f703e"
+    },
+    {
+      "name": "nested/chain-italic-bold",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><em><strong>x</strong></em></p>",
+      "stored": "<p><strong><em>x</em></strong></p>",
+      "storedAfterFirstTransaction": "<p><strong><em>x</em></strong></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e3c656d3e783c2f656d3e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "nested/chain-bold-italic-bold",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><strong><em><strong>x</strong></em></strong></p>",
+      "stored": "<p><strong><em>x</em></strong></p>",
+      "storedAfterFirstTransaction": "<p><strong><em>x</em></strong></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e3c656d3e783c2f656d3e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "nested/chain-italic-italic",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><em><em>x</em></em></p>",
+      "stored": "<p><em>x</em></p>",
+      "storedAfterFirstTransaction": "<p><em>x</em></p>",
+      "storedUtf8Hex": "3c703e3c656d3e783c2f656d3e3c2f703e"
+    },
+    {
+      "name": "nested/chain-highlight-underline-strike-italic-bold-link",
+      "source": "editor",
+      "expect": "link",
+      "input": "<p><mark><u><s><em><strong><a href=\"https://example.com\">x</a></strong></em></s></u></mark></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><strong><em><s><u><mark>x</mark></u></s></em></strong></a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><strong><em><s><u><mark>x</mark></u></s></em></strong></a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c7374726f6e673e3c656d3e3c733e3c753e3c6d61726b3e783c2f6d61726b3e3c2f753e3c2f733e3c2f656d3e3c2f7374726f6e673e3c2f613e3c2f703e"
+    },
+    {
+      "name": "nested/chain-link-bold-italic-strike-underline-highlight",
+      "source": "editor",
+      "expect": "link",
+      "input": "<p><a href=\"https://example.com\"><strong><em><s><u><mark>x</mark></u></s></em></strong></a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><strong><em><s><u><mark>x</mark></u></s></em></strong></a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><strong><em><s><u><mark>x</mark></u></s></em></strong></a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c7374726f6e673e3c656d3e3c733e3c753e3c6d61726b3e783c2f6d61726b3e3c2f753e3c2f733e3c2f656d3e3c2f7374726f6e673e3c2f613e3c2f703e"
+    },
+    {
+      "name": "nested/chain-underline-italic-bold",
+      "source": "editor",
+      "expect": "underline",
+      "input": "<p><u><em><strong>x</strong></em></u></p>",
+      "stored": "<p><strong><em><u>x</u></em></strong></p>",
+      "storedAfterFirstTransaction": "<p><strong><em><u>x</u></em></strong></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e3c656d3e3c753e783c2f753e3c2f656d3e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "nested/chain-strike-bold-italic",
+      "source": "editor",
+      "expect": "strike",
+      "input": "<p><s><strong><em>x</em></strong></s></p>",
+      "stored": "<p><strong><em><s>x</s></em></strong></p>",
+      "storedAfterFirstTransaction": "<p><strong><em><s>x</s></em></strong></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e3c656d3e3c733e783c2f733e3c2f656d3e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "nested/partialOverlap",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>a<strong>b<em>c</em></strong><em>d</em>e</p>",
+      "stored": "<p>a<strong>b<em>c</em></strong><em>d</em>e</p>",
+      "storedAfterFirstTransaction": "<p>a<strong>b<em>c</em></strong><em>d</em>e</p>",
+      "storedUtf8Hex": "3c703e613c7374726f6e673e623c656d3e633c2f656d3e3c2f7374726f6e673e3c656d3e643c2f656d3e653c2f703e"
+    },
+    {
+      "name": "nested/italicAroundBoldRuns",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><em>a<strong>b</strong>c</em></p>",
+      "stored": "<p><em>a</em><strong><em>b</em></strong><em>c</em></p>",
+      "storedAfterFirstTransaction": "<p><em>a</em><strong><em>b</em></strong><em>c</em></p>",
+      "storedUtf8Hex": "3c703e3c656d3e613c2f656d3e3c7374726f6e673e3c656d3e623c2f656d3e3c2f7374726f6e673e3c656d3e633c2f656d3e3c2f703e"
+    },
+    {
+      "name": "nested/boldAroundItalicRuns",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><strong>a<em>b</em>c</strong></p>",
+      "stored": "<p><strong>a<em>b</em>c</strong></p>",
+      "storedAfterFirstTransaction": "<p><strong>a<em>b</em>c</strong></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e613c656d3e623c2f656d3e633c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "nested/splitMarksJoined",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><strong>a</strong><strong>b</strong></p>",
+      "stored": "<p><strong>ab</strong></p>",
+      "storedAfterFirstTransaction": "<p><strong>ab</strong></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e61623c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "nested/emptyMarkDropped",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>a<strong></strong>b</p>",
+      "stored": "<p>ab</p>",
+      "storedAfterFirstTransaction": "<p>ab</p>",
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "nested/markAcrossBreak",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><em>a<br>b</em></p>",
+      "stored": "<p><em>a<br>b</em></p>",
+      "storedAfterFirstTransaction": "<p><em>a<br>b</em></p>",
+      "storedUtf8Hex": "3c703e3c656d3e613c62723e623c2f656d3e3c2f703e"
+    },
+    {
+      "name": "nested/markStartsAtBreak",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>a<br><strong>b</strong></p>",
+      "stored": "<p>a<br><strong>b</strong></p>",
+      "storedAfterFirstTransaction": "<p>a<br><strong>b</strong></p>",
+      "storedUtf8Hex": "3c703e613c62723e3c7374726f6e673e623c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "nested/markEndsAtBreak",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><strong>a</strong><br>b</p>",
+      "stored": "<p><strong>a</strong><br>b</p>",
+      "storedAfterFirstTransaction": "<p><strong>a</strong><br>b</p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e613c2f7374726f6e673e3c62723e623c2f703e"
+    },
+    {
+      "name": "nested/breakInsideBothMarks",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><strong><em>a<br>b</em></strong></p>",
+      "stored": "<p><strong><em>a<br>b</em></strong></p>",
+      "storedAfterFirstTransaction": "<p><strong><em>a<br>b</em></strong></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e3c656d3e613c62723e623c2f656d3e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "nested/marksInHeading",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<h2><strong>a</strong> <em>b</em></h2><p></p>",
+      "stored": "<h2><strong>a</strong> <em>b</em></h2><p></p>",
+      "storedAfterFirstTransaction": "<h2><strong>a</strong> <em>b</em></h2><p></p>",
+      "storedUtf8Hex": "3c68323e3c7374726f6e673e613c2f7374726f6e673e203c656d3e623c2f656d3e3c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "nested/marksInList",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<ol><li><p><em>a</em><strong>b</strong></p></li></ol><p></p>",
+      "stored": "<ol><li><p><em>a</em><strong>b</strong></p></li></ol><p></p>",
+      "storedAfterFirstTransaction": "<ol><li><p><em>a</em><strong>b</strong></p></li></ol><p></p>",
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e3c656d3e613c2f656d3e3c7374726f6e673e623c2f7374726f6e673e3c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "nested/spaceBetweenMarks",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><strong>a</strong> <em>b</em></p>",
+      "stored": "<p><strong>a</strong> <em>b</em></p>",
+      "storedAfterFirstTransaction": "<p><strong>a</strong> <em>b</em></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e613c2f7374726f6e673e203c656d3e623c2f656d3e3c2f703e"
+    },
+    {
+      "name": "entities/ampersandLessGreater",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>&amp; &lt; &gt; &amp;amp; &lt;p&gt;</p>",
+      "stored": "<p>&amp; &lt; &gt; &amp;amp; &lt;p&gt;</p>",
+      "storedAfterFirstTransaction": "<p>&amp; &lt; &gt; &amp;amp; &lt;p&gt;</p>",
+      "storedUtf8Hex": "3c703e26616d703b20266c743b202667743b2026616d703b616d703b20266c743b702667743b3c2f703e"
+    },
+    {
+      "name": "entities/quotesBecomeLiteral",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>&quot;double&quot; &#39;single&#39; &apos;apos&apos;</p>",
+      "stored": "<p>\"double\" 'single' 'apos'</p>",
+      "storedAfterFirstTransaction": "<p>\"double\" 'single' 'apos'</p>",
+      "storedUtf8Hex": "3c703e22646f75626c6522202773696e676c6527202761706f73273c2f703e"
+    },
+    {
+      "name": "entities/namedBecomeCharacters",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>&copy; &eacute; &mdash; &hellip; &euro;</p>",
+      "stored": "<p>\u00a9 \u00e9 \u2014 \u2026 \u20ac</p>",
+      "storedAfterFirstTransaction": "<p>\u00a9 \u00e9 \u2014 \u2026 \u20ac</p>",
+      "storedUtf8Hex": "3c703ec2a920c3a920e2809420e280a620e282ac3c2f703e"
+    },
+    {
+      "name": "entities/numericBecomeCharacters",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>&#233; &#xE9; &#x1F600;</p>",
+      "stored": "<p>\u00e9 \u00e9 \ud83d\ude00</p>",
+      "storedAfterFirstTransaction": "<p>\u00e9 \u00e9 \ud83d\ude00</p>",
+      "storedUtf8Hex": "3c703ec3a920c3a920f09f98803c2f703e"
+    },
+    {
+      "name": "entities/nbspKept",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>a&nbsp;b&nbsp;&nbsp;c &nbsp;d</p>",
+      "stored": "<p>a&nbsp;b&nbsp;&nbsp;c &nbsp;d</p>",
+      "storedAfterFirstTransaction": "<p>a&nbsp;b&nbsp;&nbsp;c &nbsp;d</p>",
+      "storedUtf8Hex": "3c703e61266e6273703b62266e6273703b266e6273703b6320266e6273703b643c2f703e"
+    },
+    {
+      "name": "entities/nbspOnly",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>&nbsp;</p>",
+      "stored": "<p>&nbsp;</p>",
+      "storedAfterFirstTransaction": "<p>&nbsp;</p>",
+      "storedUtf8Hex": "3c703e266e6273703b3c2f703e"
+    },
+    {
+      "name": "entities/nbspEdges",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>&nbsp;a&nbsp;</p>",
+      "stored": "<p>&nbsp;a&nbsp;</p>",
+      "storedAfterFirstTransaction": "<p>&nbsp;a&nbsp;</p>",
+      "storedUtf8Hex": "3c703e266e6273703b61266e6273703b3c2f703e"
+    },
+    {
+      "name": "entities/scriptAsText",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>",
+      "stored": "<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>",
+      "storedAfterFirstTransaction": "<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>",
+      "storedUtf8Hex": "3c703e266c743b7363726970742667743b616c657274283129266c743b2f7363726970742667743b3c2f703e"
+    },
+    {
+      "name": "entities/inHeadingAndList",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<h1>A &amp; B</h1><ul><li><p>&lt;tag&gt;</p></li></ul><p></p>",
+      "stored": "<h1>A &amp; B</h1><ul><li><p>&lt;tag&gt;</p></li></ul><p></p>",
+      "storedAfterFirstTransaction": "<h1>A &amp; B</h1><ul><li><p>&lt;tag&gt;</p></li></ul><p></p>",
+      "storedUtf8Hex": "3c68313e412026616d703b20423c2f68313e3c756c3e3c6c693e3c703e266c743b7461672667743b3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "entities/inMarks",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><strong>&amp;</strong><em>&lt;</em></p>",
+      "stored": "<p><strong>&amp;</strong><em>&lt;</em></p>",
+      "storedAfterFirstTransaction": "<p><strong>&amp;</strong><em>&lt;</em></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e26616d703b3c2f7374726f6e673e3c656d3e266c743b3c2f656d3e3c2f703e"
+    },
+    {
+      "name": "entities/numericNotStored",
+      "source": "verbatim",
+      "expect": "notStoredForm",
+      "input": "<p>&#38;</p>",
+      "stored": "<p>&#38;</p>",
+      "storedUtf8Hex": "3c703e262333383b3c2f703e"
+    },
+    {
+      "name": "entities/namedNotStored",
+      "source": "verbatim",
+      "expect": "notStoredForm",
+      "input": "<p>&copy;</p>",
+      "stored": "<p>&copy;</p>",
+      "storedUtf8Hex": "3c703e26636f70793b3c2f703e"
+    },
+    {
+      "name": "entities/gtUnescaped",
+      "source": "verbatim",
+      "expect": "notStoredForm",
+      "input": "<p>a > b</p>",
+      "stored": "<p>a > b</p>",
+      "storedUtf8Hex": "3c703e61203e20623c2f703e"
+    },
+    {
+      "name": "empty/emptyString",
+      "source": "import",
+      "expect": "editable",
+      "input": "",
+      "stored": "",
+      "storedUtf8Hex": ""
+    },
+    {
+      "name": "empty/emptyStringByEditor",
+      "source": "editor",
+      "expect": "editable",
+      "input": "",
+      "stored": "<p></p>",
+      "storedAfterFirstTransaction": "<p></p>",
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "empty/oneEmptyParagraph",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "storedAfterFirstTransaction": "<p></p>",
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "empty/threeEmptyParagraphs",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p></p><p></p><p></p>",
+      "stored": "<p></p><p></p><p></p>",
+      "storedAfterFirstTransaction": "<p></p><p></p><p></p>",
+      "storedUtf8Hex": "3c703e3c2f703e3c703e3c2f703e3c703e3c2f703e"
+    },
+    {
+      "name": "empty/emptyThenText",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p></p><p>text</p>",
+      "stored": "<p></p><p>text</p>",
+      "storedAfterFirstTransaction": "<p></p><p>text</p>",
+      "storedUtf8Hex": "3c703e3c2f703e3c703e746578743c2f703e"
+    },
+    {
+      "name": "empty/textThenEmpty",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>text</p><p></p>",
+      "stored": "<p>text</p><p></p>",
+      "storedAfterFirstTransaction": "<p>text</p><p></p>",
+      "storedUtf8Hex": "3c703e746578743c2f703e3c703e3c2f703e"
+    },
+    {
+      "name": "empty/emptyBetweenLists",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li></ul><p></p><ol><li><p>b</p></li></ol><p></p>",
+      "stored": "<ul><li><p>a</p></li></ul><p></p><ol><li><p>b</p></li></ol><p></p>",
+      "storedAfterFirstTransaction": "<ul><li><p>a</p></li></ul><p></p><ol><li><p>b</p></li></ol><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e3c6f6c3e3c6c693e3c703e623c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "empty/emptyHeadingInMiddle",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<h2></h2><p>after</p>",
+      "stored": "<h2></h2><p>after</p>",
+      "storedAfterFirstTransaction": "<h2></h2><p>after</p>",
+      "storedUtf8Hex": "3c68323e3c2f68323e3c703e61667465723c2f703e"
+    },
+    {
+      "name": "empty/emptyFirstItem",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<ul><li><p></p></li><li><p>b</p></li></ul><p></p>",
+      "stored": "<ul><li><p></p></li><li><p>b</p></li></ul><p></p>",
+      "storedAfterFirstTransaction": "<ul><li><p></p></li><li><p>b</p></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e3c2f703e3c2f6c693e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "empty/onlyBreak",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><br></p>",
+      "stored": "<p><br></p>",
+      "storedAfterFirstTransaction": "<p><br></p>",
+      "storedUtf8Hex": "3c703e3c62723e3c2f703e"
+    },
+    {
+      "name": "empty/twoBreaks",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><br><br></p>",
+      "stored": "<p><br><br></p>",
+      "storedAfterFirstTransaction": "<p><br><br></p>",
+      "storedUtf8Hex": "3c703e3c62723e3c62723e3c2f703e"
+    },
+    {
+      "name": "empty/leadingBreak",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><br>after</p>",
+      "stored": "<p><br>after</p>",
+      "storedAfterFirstTransaction": "<p><br>after</p>",
+      "storedUtf8Hex": "3c703e3c62723e61667465723c2f703e"
+    },
+    {
+      "name": "empty/endsInHeading",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>a</p><h3>end</h3>",
+      "stored": "<p>a</p><h3>end</h3>",
+      "storedAfterFirstTransaction": "<p>a</p><h3>end</h3><p></p>",
+      "storedUtf8Hex": "3c703e613c2f703e3c68333e656e643c2f68333e"
+    },
+    {
+      "name": "empty/endsInList",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>a</p><ul><li><p>end</p></li></ul>",
+      "stored": "<p>a</p><ul><li><p>end</p></li></ul>",
+      "storedAfterFirstTransaction": "<p>a</p><ul><li><p>end</p></li></ul><p></p>",
+      "storedUtf8Hex": "3c703e613c2f703e3c756c3e3c6c693e3c703e656e643c2f703e3c2f6c693e3c2f756c3e"
+    },
+    {
+      "name": "empty/endsInOrderedList",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<ol><li><p>end</p></li></ol>",
+      "stored": "<ol><li><p>end</p></li></ol>",
+      "storedAfterFirstTransaction": "<ol><li><p>end</p></li></ol><p></p>",
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e656e643c2f703e3c2f6c693e3c2f6f6c3e"
+    },
+    {
+      "name": "empty/onlyHeading",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<h1>alone</h1>",
+      "stored": "<h1>alone</h1>",
+      "storedAfterFirstTransaction": "<h1>alone</h1><p></p>",
+      "storedUtf8Hex": "3c68313e616c6f6e653c2f68313e"
+    },
+    {
+      "name": "empty/emptyList",
+      "source": "import",
+      "expect": "emptyList",
+      "input": "<ul></ul>",
+      "stored": "<ul></ul>",
+      "storedUtf8Hex": "3c756c3e3c2f756c3e"
+    },
+    {
+      "name": "empty/emptyListItem",
+      "source": "import",
+      "expect": "listItemContent",
+      "input": "<ul><li></li></ul><p></p>",
+      "stored": "<ul><li></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "empty/bareListItem",
+      "source": "import",
+      "expect": "listItemContent",
+      "input": "<ul><li>bare</li></ul><p></p>",
+      "stored": "<ul><li>bare</li></ul><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e626172653c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "unicode/composed",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>caf\u00e9</p>",
+      "stored": "<p>caf\u00e9</p>",
+      "storedAfterFirstTransaction": "<p>caf\u00e9</p>",
+      "storedUtf8Hex": "3c703e636166c3a93c2f703e"
+    },
+    {
+      "name": "unicode/decomposed",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>cafe\u0301</p>",
+      "stored": "<p>cafe\u0301</p>",
+      "storedAfterFirstTransaction": "<p>cafe\u0301</p>",
+      "storedUtf8Hex": "3c703e63616665cc813c2f703e"
+    },
+    {
+      "name": "unicode/bothInOne",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>caf\u00e9 cafe\u0301</p>",
+      "stored": "<p>caf\u00e9 cafe\u0301</p>",
+      "storedAfterFirstTransaction": "<p>caf\u00e9 cafe\u0301</p>",
+      "storedUtf8Hex": "3c703e636166c3a92063616665cc813c2f703e"
+    },
+    {
+      "name": "unicode/decomposedInHeading",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<h1>cafe\u0301</h1><p></p>",
+      "stored": "<h1>cafe\u0301</h1><p></p>",
+      "storedAfterFirstTransaction": "<h1>cafe\u0301</h1><p></p>",
+      "storedUtf8Hex": "3c68313e63616665cc813c2f68313e3c703e3c2f703e"
+    },
+    {
+      "name": "unicode/emojiSkinTone",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>\ud83d\udc4d\ud83c\udffd</p>",
+      "stored": "<p>\ud83d\udc4d\ud83c\udffd</p>",
+      "storedAfterFirstTransaction": "<p>\ud83d\udc4d\ud83c\udffd</p>",
+      "storedUtf8Hex": "3c703ef09f918df09f8fbd3c2f703e"
+    },
+    {
+      "name": "unicode/emojiZwj",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66 family</p>",
+      "stored": "<p>\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66 family</p>",
+      "storedAfterFirstTransaction": "<p>\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66 family</p>",
+      "storedUtf8Hex": "3c703ef09f91a8e2808df09f91a9e2808df09f91a7e2808df09f91a62066616d696c793c2f703e"
+    },
+    {
+      "name": "unicode/flag",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>\ud83c\uddee\ud83c\uddf3 \ud83c\uddeb\ud83c\uddf7</p>",
+      "stored": "<p>\ud83c\uddee\ud83c\uddf3 \ud83c\uddeb\ud83c\uddf7</p>",
+      "storedAfterFirstTransaction": "<p>\ud83c\uddee\ud83c\uddf3 \ud83c\uddeb\ud83c\uddf7</p>",
+      "storedUtf8Hex": "3c703ef09f87aef09f87b320f09f87abf09f87b73c2f703e"
+    },
+    {
+      "name": "unicode/variationSelector",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>\u2764\ufe0f \u2764</p>",
+      "stored": "<p>\u2764\ufe0f \u2764</p>",
+      "storedAfterFirstTransaction": "<p>\u2764\ufe0f \u2764</p>",
+      "storedUtf8Hex": "3c703ee29da4efb88f20e29da43c2f703e"
+    },
+    {
+      "name": "unicode/hebrew",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd</p>",
+      "stored": "<p>\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd</p>",
+      "storedAfterFirstTransaction": "<p>\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd</p>",
+      "storedUtf8Hex": "3c703ed7a9d79cd795d79d20d7a2d795d79cd79d3c2f703e"
+    },
+    {
+      "name": "unicode/arabic",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>\u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645</p>",
+      "stored": "<p>\u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645</p>",
+      "storedAfterFirstTransaction": "<p>\u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645</p>",
+      "storedUtf8Hex": "3c703ed985d8b1d8add8a8d8a720d8a8d8a7d984d8b9d8a7d984d9853c2f703e"
+    },
+    {
+      "name": "unicode/mixedDirection",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>abc \u05e9\u05dc\u05d5\u05dd 123 <strong>\u0645\u0631\u062d\u0628\u0627</strong> def</p>",
+      "stored": "<p>abc \u05e9\u05dc\u05d5\u05dd 123 <strong>\u0645\u0631\u062d\u0628\u0627</strong> def</p>",
+      "storedAfterFirstTransaction": "<p>abc \u05e9\u05dc\u05d5\u05dd 123 <strong>\u0645\u0631\u062d\u0628\u0627</strong> def</p>",
+      "storedUtf8Hex": "3c703e61626320d7a9d79cd795d79d20313233203c7374726f6e673ed985d8b1d8add8a8d8a73c2f7374726f6e673e206465663c2f703e"
+    },
+    {
+      "name": "unicode/rtlList",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<ol><li><p>\u05d0\u05d7\u05d3</p></li><li><p>\u05e9\u05ea\u05d9\u05d9\u05dd</p></li></ol><p></p>",
+      "stored": "<ol><li><p>\u05d0\u05d7\u05d3</p></li><li><p>\u05e9\u05ea\u05d9\u05d9\u05dd</p></li></ol><p></p>",
+      "storedAfterFirstTransaction": "<ol><li><p>\u05d0\u05d7\u05d3</p></li><li><p>\u05e9\u05ea\u05d9\u05d9\u05dd</p></li></ol><p></p>",
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703ed790d797d7933c2f703e3c2f6c693e3c6c693e3c703ed7a9d7aad799d799d79d3c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "unicode/tamil",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>\u0bae\u0bbf\u0ba4\u0bcd\u0ba4\u0bbf\u0bb1\u0ba9\u0bcd</p>",
+      "stored": "<p>\u0bae\u0bbf\u0ba4\u0bcd\u0ba4\u0bbf\u0bb1\u0ba9\u0bcd</p>",
+      "storedAfterFirstTransaction": "<p>\u0bae\u0bbf\u0ba4\u0bcd\u0ba4\u0bbf\u0bb1\u0ba9\u0bcd</p>",
+      "storedUtf8Hex": "3c703ee0aeaee0aebfe0aea4e0af8de0aea4e0aebfe0aeb1e0aea9e0af8d3c2f703e"
+    },
+    {
+      "name": "unicode/cjk",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>\u65e5\u672c\u8a9e \u4e2d\u6587 \ud55c\uad6d\uc5b4</p>",
+      "stored": "<p>\u65e5\u672c\u8a9e \u4e2d\u6587 \ud55c\uad6d\uc5b4</p>",
+      "storedAfterFirstTransaction": "<p>\u65e5\u672c\u8a9e \u4e2d\u6587 \ud55c\uad6d\uc5b4</p>",
+      "storedUtf8Hex": "3c703ee697a5e69cace8aa9e20e4b8ade6968720ed959ceab5adec96b43c2f703e"
+    },
+    {
+      "name": "unicode/zeroWidth",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>a\u200bb\u200cc\u200dd\ufeffe</p>",
+      "stored": "<p>a\u200bb\u200cc\u200dd\ufeffe</p>",
+      "storedAfterFirstTransaction": "<p>a\u200bb\u200cc\u200dd\ufeffe</p>",
+      "storedUtf8Hex": "3c703e61e2808b62e2808c63e2808d64efbbbf653c2f703e"
+    },
+    {
+      "name": "unicode/directionMarks",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>a\u200eb\u200fc\u202ad\u202ce</p>",
+      "stored": "<p>a\u200eb\u200fc\u202ad\u202ce</p>",
+      "storedAfterFirstTransaction": "<p>a\u200eb\u200fc\u202ad\u202ce</p>",
+      "storedUtf8Hex": "3c703e61e2808e62e2808f63e280aa64e280ac653c2f703e"
+    },
+    {
+      "name": "unicode/astralMath",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>\ud835\udc00\ud835\udc01</p>",
+      "stored": "<p>\ud835\udc00\ud835\udc01</p>",
+      "storedAfterFirstTransaction": "<p>\ud835\udc00\ud835\udc01</p>",
+      "storedUtf8Hex": "3c703ef09d9080f09d90813c2f703e"
+    },
+    {
+      "name": "unicode/lineSeparatorByEditor",
+      "source": "editor",
+      "expect": "whitespace",
+      "input": "<p>a\u2028b</p>",
+      "stored": "<p>a\u2028b</p>",
+      "storedAfterFirstTransaction": "<p>a\u2028b</p>",
+      "storedUtf8Hex": "3c703e61e280a8623c2f703e"
+    },
+    {
+      "name": "unicode/paragraphSeparatorByEditor",
+      "source": "editor",
+      "expect": "whitespace",
+      "input": "<p>a\u2029b</p>",
+      "stored": "<p>a\u2029b</p>",
+      "storedAfterFirstTransaction": "<p>a\u2029b</p>",
+      "storedUtf8Hex": "3c703e61e280a9623c2f703e"
+    },
+    {
+      "name": "whitespace/doubleSpaceCollapsed",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>a  b</p>",
+      "stored": "<p>a b</p>",
+      "storedAfterFirstTransaction": "<p>a b</p>",
+      "storedUtf8Hex": "3c703e6120623c2f703e"
+    },
+    {
+      "name": "whitespace/leadingAndTrailingDropped",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>  a  </p>",
+      "stored": "<p>a</p>",
+      "storedAfterFirstTransaction": "<p>a</p>",
+      "storedUtf8Hex": "3c703e613c2f703e"
+    },
+    {
+      "name": "whitespace/tabsAndNewlinesCollapsed",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>a\tb\nc\r\nd</p>",
+      "stored": "<p>a b c d</p>",
+      "storedAfterFirstTransaction": "<p>a b c d</p>",
+      "storedUtf8Hex": "3c703e612062206320643c2f703e"
+    },
+    {
+      "name": "whitespace/spaceBeforeBreakKept",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>a <br>b</p>",
+      "stored": "<p>a <br>b</p>",
+      "storedAfterFirstTransaction": "<p>a <br>b</p>",
+      "storedUtf8Hex": "3c703e61203c62723e623c2f703e"
+    },
+    {
+      "name": "whitespace/spaceAfterBreakDropped",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>a<br> b</p>",
+      "stored": "<p>a<br>b</p>",
+      "storedAfterFirstTransaction": "<p>a<br>b</p>",
+      "storedUtf8Hex": "3c703e613c62723e623c2f703e"
+    },
+    {
+      "name": "whitespace/spaceBetweenMarksKept",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><strong>a </strong>b</p>",
+      "stored": "<p><strong>a </strong>b</p>",
+      "storedAfterFirstTransaction": "<p><strong>a </strong>b</p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e61203c2f7374726f6e673e623c2f703e"
+    },
+    {
+      "name": "whitespace/betweenBlocksDropped",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>a</p>\n  <p>b</p>",
+      "stored": "<p>a</p><p>b</p>",
+      "storedAfterFirstTransaction": "<p>a</p><p>b</p>",
+      "storedUtf8Hex": "3c703e613c2f703e3c703e623c2f703e"
+    },
+    {
+      "name": "whitespace/nbspAndSpaceMixed",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>a&nbsp; &nbsp;b</p>",
+      "stored": "<p>a&nbsp; &nbsp;b</p>",
+      "storedAfterFirstTransaction": "<p>a&nbsp; &nbsp;b</p>",
+      "storedUtf8Hex": "3c703e61266e6273703b20266e6273703b623c2f703e"
+    },
+    {
+      "name": "whitespace/doubleSpaceByImport",
+      "source": "import",
+      "expect": "editable",
+      "input": "<p>a  b</p>",
+      "stored": "<p>a  b</p>",
+      "storedUtf8Hex": "3c703e612020623c2f703e"
+    },
+    {
+      "name": "whitespace/leadingSpaceByImport",
+      "source": "import",
+      "expect": "editable",
+      "input": "<p> a</p>",
+      "stored": "<p> a</p>",
+      "storedUtf8Hex": "3c703e20613c2f703e"
+    },
+    {
+      "name": "whitespace/trailingSpaceByImport",
+      "source": "import",
+      "expect": "editable",
+      "input": "<p>a </p>",
+      "stored": "<p>a </p>",
+      "storedUtf8Hex": "3c703e61203c2f703e"
+    },
+    {
+      "name": "whitespace/spaceAfterBreakByImport",
+      "source": "import",
+      "expect": "editable",
+      "input": "<p>a<br> b</p>",
+      "stored": "<p>a<br> b</p>",
+      "storedUtf8Hex": "3c703e613c62723e20623c2f703e"
+    },
+    {
+      "name": "whitespace/tabByImport",
+      "source": "import",
+      "expect": "whitespace",
+      "input": "<p>a\tb</p>",
+      "stored": "<p>a\tb</p>",
+      "storedUtf8Hex": "3c703e6109623c2f703e"
+    },
+    {
+      "name": "whitespace/newlineByImport",
+      "source": "import",
+      "expect": "whitespace",
+      "input": "<p>a\nb</p>",
+      "stored": "<p>a\nb</p>",
+      "storedUtf8Hex": "3c703e610a623c2f703e"
+    },
+    {
+      "name": "whitespace/carriageReturnByImport",
+      "source": "import",
+      "expect": "whitespace",
+      "input": "<p>a\rb</p>",
+      "stored": "<p>a\nb</p>",
+      "storedUtf8Hex": "3c703e610a623c2f703e"
+    },
+    {
+      "name": "whitespace/lineSeparatorByImport",
+      "source": "import",
+      "expect": "whitespace",
+      "input": "<p>a\u2028b</p>",
+      "stored": "<p>a\u2028b</p>",
+      "storedUtf8Hex": "3c703e61e280a8623c2f703e"
+    },
+    {
+      "name": "whitespace/betweenBlocksByImport",
+      "source": "import",
+      "expect": "notStoredForm",
+      "input": "<p>a</p>\n<p>b</p>",
+      "stored": "<p>a</p>\n<p>b</p>",
+      "storedUtf8Hex": "3c703e613c2f703e0a3c703e623c2f703e"
+    },
+    {
+      "name": "whitespace/newlineInListByImport",
+      "source": "import",
+      "expect": "notStoredForm",
+      "input": "<ul>\n<li><p>a</p></li>\n</ul>",
+      "stored": "<ul>\n<li><p>a</p></li>\n</ul>",
+      "storedUtf8Hex": "3c756c3e0a3c6c693e3c703e613c2f703e3c2f6c693e0a3c2f756c3e"
+    },
+    {
+      "name": "refuse/nestedOrderedInBullet",
+      "source": "editor",
+      "expect": "nestedList",
+      "input": "<ul><li><p>a</p><ol><li><p>b</p></li></ol></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p><ol><li><p>b</p></li></ol></li></ul><p></p>",
+      "storedAfterFirstTransaction": "<ul><li><p>a</p><ol><li><p>b</p></li></ol></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c6f6c3e3c6c693e3c703e623c2f703e3c2f6c693e3c2f6f6c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "refuse/nestedTaskInBullet",
+      "source": "editor",
+      "expect": "nestedList",
+      "input": "<ul><li><p>a</p><ul data-type=\"taskList\"><li data-type=\"taskItem\" data-checked=\"false\"><p>b</p></li></ul></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p><ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>b</p></div></li></ul></li></ul><p></p>",
+      "storedAfterFirstTransaction": "<ul><li><p>a</p><ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>b</p></div></li></ul></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e623c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "refuse/headingInListItemByEditor",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<ul><li><h2>head</h2></li></ul><p></p>",
+      "stored": "<ul><li><p></p></li></ul><h2>head</h2><p></p>",
+      "storedAfterFirstTransaction": "<ul><li><p></p></li></ul><h2>head</h2><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e3c2f703e3c2f6c693e3c2f756c3e3c68323e686561643c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "refuse/headingInListItem",
+      "source": "import",
+      "expect": "listItemContent",
+      "input": "<ul><li><h2>head</h2></li></ul><p></p>",
+      "stored": "<ul><li><h2>head</h2></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e3c68323e686561643c2f68323e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "refuse/blockquoteInListItem",
+      "source": "editor",
+      "expect": "listItemContent",
+      "input": "<ul><li><p>a</p><blockquote><p>b</p></blockquote></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p><blockquote><p>b</p></blockquote></li></ul><p></p>",
+      "storedAfterFirstTransaction": "<ul><li><p>a</p><blockquote><p>b</p></blockquote></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c626c6f636b71756f74653e3c703e623c2f703e3c2f626c6f636b71756f74653e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "refuse/listInBlockquote",
+      "source": "editor",
+      "expect": "blockquote",
+      "input": "<blockquote><ul><li><p>a</p></li></ul></blockquote><p></p>",
+      "stored": "<blockquote><ul><li><p>a</p></li></ul></blockquote><p></p>",
+      "storedAfterFirstTransaction": "<blockquote><ul><li><p>a</p></li></ul></blockquote><p></p>",
+      "storedUtf8Hex": "3c626c6f636b71756f74653e3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c2f626c6f636b71756f74653e3c703e3c2f703e"
+    },
+    {
+      "name": "refuse/boldTagB",
+      "source": "verbatim",
+      "expect": "notStoredForm",
+      "input": "<p><b>x</b></p>",
+      "stored": "<p><b>x</b></p>",
+      "storedUtf8Hex": "3c703e3c623e783c2f623e3c2f703e"
+    },
+    {
+      "name": "refuse/italicTagI",
+      "source": "verbatim",
+      "expect": "notStoredForm",
+      "input": "<p><i>x</i></p>",
+      "stored": "<p><i>x</i></p>",
+      "storedUtf8Hex": "3c703e3c693e783c2f693e3c2f703e"
+    },
+    {
+      "name": "refuse/emptyMark",
+      "source": "import",
+      "expect": "notStoredForm",
+      "input": "<p><strong></strong></p>",
+      "stored": "<p><strong></strong></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "refuse/sameMarkTwice",
+      "source": "import",
+      "expect": "notStoredForm",
+      "input": "<p><strong><strong>x</strong></strong></p>",
+      "stored": "<p><strong><strong>x</strong></strong></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e3c7374726f6e673e783c2f7374726f6e673e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "refuse/italicOutsideBold",
+      "source": "import",
+      "expect": "notStoredForm",
+      "input": "<p><em>a<strong>b</strong></em></p>",
+      "stored": "<p><em>a<strong>b</strong></em></p>",
+      "storedUtf8Hex": "3c703e3c656d3e613c7374726f6e673e623c2f7374726f6e673e3c2f656d3e3c2f703e"
+    },
+    {
+      "name": "refuse/div",
+      "source": "import",
+      "expect": "otherElement",
+      "input": "<div><p>x</p></div>",
+      "stored": "<div><p>x</p></div>",
+      "storedUtf8Hex": "3c6469763e3c703e783c2f703e3c2f6469763e"
+    },
+    {
+      "name": "refuse/spanAroundBlock",
+      "source": "import",
+      "expect": "otherElement",
+      "input": "<span><p>x</p></span>",
+      "stored": "<span><p>x</p></span>",
+      "storedUtf8Hex": "3c7370616e3e3c703e783c2f703e3c2f7370616e3e"
+    },
+    {
+      "name": "refuse/label",
+      "source": "import",
+      "expect": "otherElement",
+      "input": "<p><label>x</label></p>",
+      "stored": "<p><label>x</label></p>",
+      "storedUtf8Hex": "3c703e3c6c6162656c3e783c2f6c6162656c3e3c2f703e"
+    },
+    {
+      "name": "refuse/dataTypeOnParagraph",
+      "source": "import",
+      "expect": "attribute",
+      "input": "<p data-type=\"x\">x</p>",
+      "stored": "<p data-type=\"x\">x</p>",
+      "storedUtf8Hex": "3c7020646174612d747970653d2278223e783c2f703e"
+    },
+    {
+      "name": "refuse/dataTypeOnBulletList",
+      "source": "import",
+      "expect": "attribute",
+      "input": "<ul data-type=\"x\"><li><p>a</p></li></ul><p></p>",
+      "stored": "<ul data-type=\"x\"><li><p>a</p></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c20646174612d747970653d2278223e3c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "refuse/targetOnStrong",
+      "source": "import",
+      "expect": "attribute",
+      "input": "<p><strong target=\"_blank\">x</strong></p>",
+      "stored": "<p><strong target=\"_blank\">x</strong></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e67207461726765743d225f626c616e6b223e783c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "refuse/looseTextAfterBlock",
+      "source": "import",
+      "expect": "looseContent",
+      "input": "<p>a</p>b",
+      "stored": "<p>a</p>b",
+      "storedUtf8Hex": "3c703e613c2f703e62"
+    },
+    {
+      "name": "refuse/looseBreak",
+      "source": "import",
+      "expect": "looseContent",
+      "input": "<br>",
+      "stored": "<br>",
+      "storedUtf8Hex": "3c62723e"
+    },
+    {
+      "name": "refuse/looseStrong",
+      "source": "import",
+      "expect": "looseContent",
+      "input": "<strong>x</strong>",
+      "stored": "<strong>x</strong>",
+      "storedUtf8Hex": "3c7374726f6e673e783c2f7374726f6e673e"
+    },
+    {
+      "name": "refuse/strayTextInList",
+      "source": "import",
+      "expect": "listItemContent",
+      "input": "<ul>stray<li><p>a</p></li></ul><p></p>",
+      "stored": "<ul>stray<li><p>a</p></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c3e73747261793c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "refuse/uppercaseTag",
+      "source": "verbatim",
+      "expect": "notStoredForm",
+      "input": "<P>x</P>",
+      "stored": "<P>x</P>",
+      "storedUtf8Hex": "3c503e783c2f503e"
+    },
+    {
+      "name": "refuse/styleNotTextAlign",
+      "source": "verbatim",
+      "expect": "attribute",
+      "input": "<p style=\"color: red;\">x</p>",
+      "stored": "<p style=\"color: red;\">x</p>",
+      "storedUtf8Hex": "3c70207374796c653d22636f6c6f723a207265643b223e783c2f703e"
+    },
+    {
+      "name": "refuse/unknownAttributeOnHeading",
+      "source": "verbatim",
+      "expect": "notStoredForm",
+      "input": "<h1 id=\"x\">x</h1><p></p>",
+      "stored": "<h1 id=\"x\">x</h1><p></p>",
+      "storedUtf8Hex": "3c68312069643d2278223e783c2f68313e3c703e3c2f703e"
+    },
+    {
+      "name": "refuse/singleQuotedAttribute",
+      "source": "verbatim",
+      "expect": "textAlign",
+      "input": "<p style='text-align: center;'>x</p>",
+      "stored": "<p style='text-align: center;'>x</p>",
+      "storedUtf8Hex": "3c70207374796c653d27746578742d616c69676e3a2063656e7465723b273e783c2f703e"
+    },
+    {
+      "name": "refuse/unclosedParagraph",
+      "source": "verbatim",
+      "expect": "notStoredForm",
+      "input": "<p>x",
+      "stored": "<p>x",
+      "storedUtf8Hex": "3c703e78"
+    },
+    {
+      "name": "refuse/comment",
+      "source": "verbatim",
+      "expect": "notStoredForm",
+      "input": "<p>a<!-- note -->b</p>",
+      "stored": "<p>a<!-- note -->b</p>",
+      "storedUtf8Hex": "3c703e613c212d2d206e6f7465202d2d3e623c2f703e"
+    },
+    {
+      "name": "refuse/script",
+      "source": "verbatim",
+      "expect": "notStoredForm",
+      "input": "<p>a</p><script>alert(1)</script>",
+      "stored": "<p>a</p><script>alert(1)</script>",
+      "storedUtf8Hex": "3c703e613c2f703e3c7363726970743e616c6572742831293c2f7363726970743e"
+    },
+    {
+      "name": "refuse/selfClosingBreakInList",
+      "source": "verbatim",
+      "expect": "notStoredForm",
+      "input": "<ul><li><p>a<br/>b</p></li></ul><p></p>",
+      "stored": "<ul><li><p>a<br/>b</p></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c62722f3e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "refuse/nbspLiteral",
+      "source": "verbatim",
+      "expect": "notStoredForm",
+      "input": "<p>a\u00a0b</p>",
+      "stored": "<p>a\u00a0b</p>",
+      "storedUtf8Hex": "3c703e61c2a0623c2f703e"
+    }
+  ]
+}
