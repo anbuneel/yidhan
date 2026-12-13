@@ -4,6 +4,7 @@ import Testing
 @testable import YidhanCore
 
 /// Writes `swift-vectors.json`: what the Swift crypto core produces, for the web to read.
+/// The vault part is built in `Vault/VaultSwiftVectors.swift`.
 /// `src/lib/__tests__/swiftVectors.test.ts` decrypts and re-derives every entry with the
 /// web code.
 ///
@@ -30,7 +31,7 @@ enum SwiftVectors {
         return out.prefix(count)
     }
 
-    static func build() throws -> [String: Any] {
+    static func build() async throws -> [String: Any] {
         let web = Fixtures.web
 
         // Wire format
@@ -151,6 +152,7 @@ enum SwiftVectors {
             "keys": ["legacy": legacy, "kek": kek, "vaultWrap": vaultWrap],
             "keyChecks": ["sealed": sealed, "legacyVersions": legacyVersions],
             "notes": ["masterKeyHex": master.bytes.hex, "encrypted": encrypted, "titles": titles],
+            "vault": try await vault(),
         ]
     }
 
@@ -178,8 +180,8 @@ private extension String {
 
 @Suite("Swift vectors")
 struct SwiftVectorTests {
-    @Test func swiftVectorsFileIsCurrent() throws {
-        let fresh = try SwiftVectors.serialize(SwiftVectors.build())
+    @Test func swiftVectorsFileIsCurrent() async throws {
+        let fresh = try SwiftVectors.serialize(await SwiftVectors.build())
 
         if ProcessInfo.processInfo.environment["YIDHAN_WRITE_SWIFT_VECTORS"] == "1" {
             try fresh.write(to: Fixtures.swiftVectorsURL)
@@ -195,8 +197,10 @@ struct SwiftVectorTests {
         #expect(same, "swift-vectors.json is stale. Run: YIDHAN_WRITE_SWIFT_VECTORS=1 swift test --filter swiftVectorsFileIsCurrent")
     }
 
-    @Test func buildingTwiceGivesTheSameFile() throws {
-        #expect(try SwiftVectors.serialize(SwiftVectors.build()) == SwiftVectors.serialize(SwiftVectors.build()))
+    @Test func buildingTwiceGivesTheSameFile() async throws {
+        let first = try SwiftVectors.serialize(await SwiftVectors.build())
+        let second = try SwiftVectors.serialize(await SwiftVectors.build())
+        #expect(first == second)
     }
 
     @Test func swiftVectorsOpenInSwift() throws {

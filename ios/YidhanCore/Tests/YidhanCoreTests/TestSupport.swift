@@ -245,6 +245,10 @@ struct WebVectors: Decodable {
     let keys: Keys
     let keyChecks: KeyChecks
     let notes: Notes
+    // Session 165-2. The types are in Vault/VaultTestKit.swift.
+    let recoveryKeyText: RecoveryKeyTextVectors
+    let passphrasePolicy: PassphrasePolicyVectors
+    let vault: VaultVectors
 }
 
 extension WebVectors.Notes {

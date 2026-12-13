@@ -571,6 +571,2923 @@
       }
     ]
   },
+  "vault" : {
+    "accounts" : [
+      {
+        "expect" : {
+          "hasLegacyKeyCheckUpgrade" : false,
+          "hasMigration" : false,
+          "keyCheckSource" : "vault",
+          "keyCheckVersion" : 1,
+          "migratedAt" : "2026-12-13T08:09:10.011Z",
+          "offerRecoveryKey" : true,
+          "path" : "vault",
+          "recoveryWrapStatus" : "absent",
+          "vaultStatus" : "valid",
+          "wrapVersion" : 1
+        },
+        "masterKeyHex" : "94c6ce5b79d03801663e25d67502afffb8720b51c195cd4ebc0cb2fab9fc2bab323834a249c36d2ea49c397aa9c4e10e633c160521a9dab507d358b68c1c1734",
+        "metadata" : {
+          "encryption_key_check" : "ZF1F78FSbPIIJAD2OP9SThWK/UFYuiuhS/RoBh5CQB6Q6ME=",
+          "encryption_key_check_iv" : "7QZA3Hik+DtaJuDQ",
+          "encryption_key_check_version" : 2,
+          "encryption_salt" : "0DVg7dJLjGDwdakmssO4Sg==",
+          "encryption_version" : 1,
+          "some_future_field" : {
+            "kept" : true
+          },
+          "vault" : {
+            "kekSalt" : "MMtZqz98BuKKJU+hPXGF0A==",
+            "keyCheck" : "hqyCmTraEp7RVuuLTBFovmxsB8udbNTmftee2y7VKJsCs1c=",
+            "keyCheckIv" : "j5zbghzQDWMvVGUg",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-12-13T08:09:10.011Z",
+            "version" : 1,
+            "wrapIv" : "bP6x+l4IScfXzpU5",
+            "wrappedKey" : "+MEVZ27M10imWK3qzubnkrvYQV2UPebmF6dpJEcL0HQP0G4KCjWP1YBy+0zAYjhCNQ5WuXRGxzdRfUfuX45Q1nRjMWmFSwVfWVnNNFYlZO4=",
+            "wrapVersion" : 1
+          }
+        },
+        "name" : "migrated",
+        "passphrase" : "fake swift vault passphrase 01",
+        "passphraseUtf8Hex" : "66616b65207377696674207661756c742070617373706872617365203031",
+        "userId" : "0a0b0c0d-1111-4222-8333-444455556666"
+      },
+      {
+        "expect" : {
+          "hasLegacyKeyCheckUpgrade" : false,
+          "hasMigration" : false,
+          "keyCheckSource" : "vault",
+          "keyCheckVersion" : 1,
+          "migratedAt" : "2026-12-13T08:09:10.011Z",
+          "offerRecoveryKey" : false,
+          "path" : "vault",
+          "recoveryVersion" : 1,
+          "recoveryWrapStatus" : "valid",
+          "vaultStatus" : "valid",
+          "wrapVersion" : 1
+        },
+        "masterKeyHex" : "94c6ce5b79d03801663e25d67502afffb8720b51c195cd4ebc0cb2fab9fc2bab323834a249c36d2ea49c397aa9c4e10e633c160521a9dab507d358b68c1c1734",
+        "metadata" : {
+          "encryption_key_check" : "ZF1F78FSbPIIJAD2OP9SThWK/UFYuiuhS/RoBh5CQB6Q6ME=",
+          "encryption_key_check_iv" : "7QZA3Hik+DtaJuDQ",
+          "encryption_key_check_version" : 2,
+          "encryption_salt" : "0DVg7dJLjGDwdakmssO4Sg==",
+          "encryption_version" : 1,
+          "some_future_field" : {
+            "kept" : true
+          },
+          "vault" : {
+            "kekSalt" : "MMtZqz98BuKKJU+hPXGF0A==",
+            "keyCheck" : "hqyCmTraEp7RVuuLTBFovmxsB8udbNTmftee2y7VKJsCs1c=",
+            "keyCheckIv" : "j5zbghzQDWMvVGUg",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-12-13T08:09:10.011Z",
+            "recoveryWrap" : {
+              "createdAt" : "2026-12-13T08:10:00.000Z",
+              "recoveryVersion" : 1,
+              "version" : 1,
+              "wrapIv" : "XLbYlbQOA9f2d26v",
+              "wrappedKey" : "9r8n4Y6N/A9zHClU1XkaCkucT+L1EeYYqsw2CyEsj/nffEM1aQp+H8slmdTCLG2FDIbO7fLT6JlIesB2TQWzXcx1oQry4EiG0BXH8Om4PNg="
+            },
+            "version" : 1,
+            "wrapIv" : "bP6x+l4IScfXzpU5",
+            "wrappedKey" : "+MEVZ27M10imWK3qzubnkrvYQV2UPebmF6dpJEcL0HQP0G4KCjWP1YBy+0zAYjhCNQ5WuXRGxzdRfUfuX45Q1nRjMWmFSwVfWVnNNFYlZO4=",
+            "wrapVersion" : 1
+          }
+        },
+        "name" : "with-recovery-key",
+        "passphrase" : "fake swift vault passphrase 01",
+        "passphraseUtf8Hex" : "66616b65207377696674207661756c742070617373706872617365203031",
+        "recoveryKeyText" : "A3AS-G2WA-YTLV-P3V3-GLIO-R4UR-3YZK-O36W-TZ3O-HA4A-4RHK-QDFE-I5QQ",
+        "userId" : "0a0b0c0d-1111-4222-8333-444455556666"
+      },
+      {
+        "expect" : {
+          "hasLegacyKeyCheckUpgrade" : false,
+          "hasMigration" : false,
+          "keyCheckSource" : "vault",
+          "keyCheckVersion" : 1,
+          "migratedAt" : "2026-12-13T08:09:10.011Z",
+          "offerRecoveryKey" : false,
+          "path" : "vault",
+          "recoveryVersion" : 2,
+          "recoveryWrapStatus" : "valid",
+          "vaultStatus" : "valid",
+          "wrapVersion" : 1
+        },
+        "masterKeyHex" : "94c6ce5b79d03801663e25d67502afffb8720b51c195cd4ebc0cb2fab9fc2bab323834a249c36d2ea49c397aa9c4e10e633c160521a9dab507d358b68c1c1734",
+        "metadata" : {
+          "encryption_key_check" : "ZF1F78FSbPIIJAD2OP9SThWK/UFYuiuhS/RoBh5CQB6Q6ME=",
+          "encryption_key_check_iv" : "7QZA3Hik+DtaJuDQ",
+          "encryption_key_check_version" : 2,
+          "encryption_salt" : "0DVg7dJLjGDwdakmssO4Sg==",
+          "encryption_version" : 1,
+          "some_future_field" : {
+            "kept" : true
+          },
+          "vault" : {
+            "kekSalt" : "MMtZqz98BuKKJU+hPXGF0A==",
+            "keyCheck" : "hqyCmTraEp7RVuuLTBFovmxsB8udbNTmftee2y7VKJsCs1c=",
+            "keyCheckIv" : "j5zbghzQDWMvVGUg",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-12-13T08:09:10.011Z",
+            "recoveryWrap" : {
+              "createdAt" : "2026-12-13T08:11:00.500Z",
+              "recoveryVersion" : 2,
+              "version" : 1,
+              "wrapIv" : "WZme/ZT5IG52YQKt",
+              "wrappedKey" : "4La2uJSWouLWgCmIcc7SHIjf1C1c5eDc1FYk+vTeEcq5ljywKrgHPUc4jY/9LJ0NTdQJlFqrshin1TDjuyXTU2thCs+SRx51B0V85Gd2Y/s="
+            },
+            "version" : 1,
+            "wrapIv" : "bP6x+l4IScfXzpU5",
+            "wrappedKey" : "+MEVZ27M10imWK3qzubnkrvYQV2UPebmF6dpJEcL0HQP0G4KCjWP1YBy+0zAYjhCNQ5WuXRGxzdRfUfuX45Q1nRjMWmFSwVfWVnNNFYlZO4=",
+            "wrapVersion" : 1
+          }
+        },
+        "name" : "recovery-key-replaced",
+        "passphrase" : "fake swift vault passphrase 01",
+        "passphraseUtf8Hex" : "66616b65207377696674207661756c742070617373706872617365203031",
+        "recoveryKeyText" : "CYUR-7FT5-UNSZ-2JDS-JI72-MAPC-MZ4U-MCNG-XCJC-FK5K-X5FI-TMHN-SQJA",
+        "replacedRecoveryKeyText" : "A3AS-G2WA-YTLV-P3V3-GLIO-R4UR-3YZK-O36W-TZ3O-HA4A-4RHK-QDFE-I5QQ",
+        "userId" : "0a0b0c0d-1111-4222-8333-444455556666"
+      },
+      {
+        "expect" : {
+          "hasLegacyKeyCheckUpgrade" : false,
+          "hasMigration" : false,
+          "keyCheckSource" : "vault",
+          "keyCheckVersion" : 2,
+          "migratedAt" : "2026-12-13T08:09:10.011Z",
+          "offerRecoveryKey" : false,
+          "path" : "vault",
+          "recoveryVersion" : 2,
+          "recoveryWrapStatus" : "valid",
+          "vaultStatus" : "valid",
+          "wrapVersion" : 2
+        },
+        "masterKeyHex" : "94c6ce5b79d03801663e25d67502afffb8720b51c195cd4ebc0cb2fab9fc2bab323834a249c36d2ea49c397aa9c4e10e633c160521a9dab507d358b68c1c1734",
+        "metadata" : {
+          "encryption_key_check" : "lIV2U4Qh6tS0LfMrsZfkun84t34w5vxjOXC1BDjYu7zTp2E=",
+          "encryption_key_check_iv" : "gkEAP5/YmAx2Nn8X",
+          "encryption_key_check_version" : 2,
+          "encryption_salt" : "0DVg7dJLjGDwdakmssO4Sg==",
+          "encryption_version" : 1,
+          "some_future_field" : {
+            "kept" : true
+          },
+          "vault" : {
+            "kekSalt" : "B1Zmwuc3UxooQov4Y9NhdQ==",
+            "keyCheck" : "kV2qEusDSgpHL9Nbpu0ORVySEwWCk+Jf8Wa3fJnox7VNE7M=",
+            "keyCheckIv" : "uIhvy26PfYVfiA+5",
+            "keyCheckVersion" : 2,
+            "migratedAt" : "2026-12-13T08:09:10.011Z",
+            "recoveryWrap" : {
+              "createdAt" : "2026-12-13T08:11:00.500Z",
+              "recoveryVersion" : 2,
+              "version" : 1,
+              "wrapIv" : "WZme/ZT5IG52YQKt",
+              "wrappedKey" : "4La2uJSWouLWgCmIcc7SHIjf1C1c5eDc1FYk+vTeEcq5ljywKrgHPUc4jY/9LJ0NTdQJlFqrshin1TDjuyXTU2thCs+SRx51B0V85Gd2Y/s="
+            },
+            "version" : 1,
+            "wrapIv" : "2hD8PckZxqQ7jhI8",
+            "wrappedKey" : "EdquDQBBDbqI7ZqbPhp0XYdCa6E5oyAiMPN5NdPVSBf7soXKRJipzUMph1MQqZd/F0JNNx6LZM7G9NGNjZ4SF7HBTcqrY1RfHgzwukZB23M=",
+            "wrapVersion" : 2
+          }
+        },
+        "name" : "rewrapped",
+        "oldPassphrase" : "fake swift vault passphrase 01",
+        "passphrase" : "Fake swift vault passphrase 02",
+        "passphraseUtf8Hex" : "46616b65207377696674207661756c742070617373706872617365203032",
+        "recoveryKeyText" : "CYUR-7FT5-UNSZ-2JDS-JI72-MAPC-MZ4U-MCNG-XCJC-FK5K-X5FI-TMHN-SQJA",
+        "replacedRecoveryKeyText" : "A3AS-G2WA-YTLV-P3V3-GLIO-R4UR-3YZK-O36W-TZ3O-HA4A-4RHK-QDFE-I5QQ",
+        "userId" : "0a0b0c0d-1111-4222-8333-444455556666"
+      },
+      {
+        "expect" : {
+          "hasLegacyKeyCheckUpgrade" : false,
+          "hasMigration" : true,
+          "keyCheckSource" : "legacy",
+          "offerRecoveryKey" : true,
+          "path" : "legacy",
+          "recoveryWrapStatus" : "absent",
+          "vaultStatus" : "absent"
+        },
+        "masterKeyHex" : "1a795fa9df7f1bd5ef3b5981d548806415c8ff5f76b1d600bf9fc86842e0f2623205e3f384f059f1baa64051dc083fa2ddaedf0bf2efce49b8eddd0bef5e5009",
+        "metadata" : {
+          "encryption_key_check" : "RctQU4WCcffaVCdNXeKyfhQnxeRUufzW2Mez3m+ov+PNOeo=",
+          "encryption_key_check_iv" : "EOq6rxVPWzMFsiQM",
+          "encryption_key_check_version" : 2,
+          "encryption_salt" : "HwqUdEMqSder2d2q02w3IA=="
+        },
+        "name" : "legacy-key-check-upgraded",
+        "passphrase" : "fake swift vault passphrase 01",
+        "passphraseUtf8Hex" : "66616b65207377696674207661756c742070617373706872617365203031",
+        "userId" : "0a0b0c0d-1111-4222-8333-444455556666"
+      },
+      {
+        "expect" : {
+          "hasLegacyKeyCheckUpgrade" : false,
+          "hasMigration" : false,
+          "keyCheckSource" : "vault",
+          "keyCheckVersion" : 1,
+          "migratedAt" : "2026-12-13T09:00:00.007Z",
+          "offerRecoveryKey" : false,
+          "path" : "vault",
+          "recoveryVersion" : 1,
+          "recoveryWrapStatus" : "valid",
+          "vaultStatus" : "valid",
+          "wrapVersion" : 1
+        },
+        "masterKeyHex" : "26c9d6dc1d27fed9d708cdabab75412959d3780b2c7064b495677ddf726d5c8a7b3895ab2794c092927709bc3ce8ebf8ee9182651566c696bb2c463cde1098b6",
+        "metadata" : {
+          "encryption_key_check" : "6ReOUUHjyx2zl2bvr/xF6OAgZI6UyvDJ/2XjkaaG2map238=",
+          "encryption_key_check_iv" : "lM4/2ANJAP5az/Pl",
+          "encryption_key_check_version" : 2,
+          "encryption_salt" : "5KOHFYSPQ/6t8IzpOYEVdw==",
+          "encryption_version" : 1,
+          "vault" : {
+            "kekSalt" : "A6l4XqxCHL8esE2lDyuyZA==",
+            "keyCheck" : "rhVTwjOJ0WgZWP5uNf1eYOn+7HracwrtHnzlA6lpCQ1LfWk=",
+            "keyCheckIv" : "WWOWEw6xvYASP20d",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-12-13T09:00:00.007Z",
+            "recoveryWrap" : {
+              "createdAt" : "2026-12-13T09:00:00.007Z",
+              "recoveryVersion" : 1,
+              "version" : 1,
+              "wrapIv" : "HHT9Fjc6YZFCecny",
+              "wrappedKey" : "wLf+in8c05+GFlylc9lXxb0cX+8oD9vmFeGuAbu5f9Nq50hwJn6NNlaLBdIZijiEtPDHZZsUVS/BTPDENjaC9itcZRo90Vv2gxbLbkNB3h8="
+            },
+            "version" : 1,
+            "wrapIv" : "zRSweVB/X5MzMJxz",
+            "wrappedKey" : "G8THaEjadwbTryYxVzLCN4db9Lr6dFON+aY6UeBGAuNwzxvyw6yxJ2+nmaJN0vbCFy3f4l7yDF1BZratiqPZ1RPes6rRuO9+4v3WwLzHPPE=",
+            "wrapVersion" : 1
+          }
+        },
+        "name" : "new-account",
+        "passphrase" : "fake swift setup passphrase 03",
+        "passphraseUtf8Hex" : "66616b652073776966742073657475702070617373706872617365203033",
+        "recoveryKeyText" : "ALWW-ZUWK-GUOF-OY3Q-I2QD-3TTY-WID6-4LLB-5YJQ-475R-ENDL-3XVU-XSPA",
+        "userId" : "0a0b0c0d-1111-4222-8333-44445555ffff"
+      }
+    ],
+    "metadataClasses" : {
+      "recoveryWrap" : [
+        {
+          "name" : "absent",
+          "present" : false,
+          "status" : "absent"
+        },
+        {
+          "name" : "null",
+          "present" : true,
+          "raw" : null,
+          "status" : "absent"
+        },
+        {
+          "name" : "valid",
+          "present" : true,
+          "raw" : {
+            "createdAt" : "2026-03-05T00:00:00.000Z",
+            "recoveryVersion" : 1,
+            "version" : 1,
+            "wrapIv" : "jH5LEyostlw4uhTU",
+            "wrappedKey" : "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw="
+          },
+          "status" : "valid"
+        },
+        {
+          "name" : "valid-with-unknown-fields",
+          "present" : true,
+          "raw" : {
+            "createdAt" : "2026-03-05T00:00:00.000Z",
+            "hint" : "kept",
+            "recoveryVersion" : 1,
+            "version" : 1,
+            "wrapIv" : "jH5LEyostlw4uhTU",
+            "wrappedKey" : "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw="
+          },
+          "status" : "valid"
+        },
+        {
+          "name" : "valid-later-version",
+          "present" : true,
+          "raw" : {
+            "createdAt" : "2026-03-05T00:00:00.000Z",
+            "recoveryVersion" : 4,
+            "version" : 1,
+            "wrapIv" : "jH5LEyostlw4uhTU",
+            "wrappedKey" : "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw="
+          },
+          "status" : "valid"
+        },
+        {
+          "name" : "valid-empty-created-at",
+          "present" : true,
+          "raw" : {
+            "createdAt" : "",
+            "recoveryVersion" : 1,
+            "version" : 1,
+            "wrapIv" : "jH5LEyostlw4uhTU",
+            "wrappedKey" : "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw="
+          },
+          "status" : "valid"
+        },
+        {
+          "name" : "string",
+          "present" : true,
+          "raw" : "wrap",
+          "status" : "malformed"
+        },
+        {
+          "name" : "number",
+          "present" : true,
+          "raw" : 1,
+          "status" : "malformed"
+        },
+        {
+          "name" : "true",
+          "present" : true,
+          "raw" : true,
+          "status" : "malformed"
+        },
+        {
+          "name" : "array",
+          "present" : true,
+          "raw" : [
+            {
+              "createdAt" : "2026-03-05T00:00:00.000Z",
+              "recoveryVersion" : 1,
+              "version" : 1,
+              "wrapIv" : "jH5LEyostlw4uhTU",
+              "wrappedKey" : "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw="
+            }
+          ],
+          "status" : "malformed"
+        },
+        {
+          "name" : "empty-object",
+          "present" : true,
+          "raw" : {
+
+          },
+          "status" : "unsupported"
+        },
+        {
+          "name" : "version-2",
+          "present" : true,
+          "raw" : {
+            "createdAt" : "2026-03-05T00:00:00.000Z",
+            "recoveryVersion" : 1,
+            "version" : 2,
+            "wrapIv" : "jH5LEyostlw4uhTU",
+            "wrappedKey" : "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw="
+          },
+          "status" : "unsupported"
+        },
+        {
+          "name" : "version-string-1",
+          "present" : true,
+          "raw" : {
+            "createdAt" : "2026-03-05T00:00:00.000Z",
+            "recoveryVersion" : 1,
+            "version" : "1",
+            "wrapIv" : "jH5LEyostlw4uhTU",
+            "wrappedKey" : "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw="
+          },
+          "status" : "unsupported"
+        },
+        {
+          "name" : "version-missing",
+          "present" : true,
+          "raw" : {
+            "createdAt" : "2026-03-05T00:00:00.000Z",
+            "recoveryVersion" : 1,
+            "wrapIv" : "jH5LEyostlw4uhTU",
+            "wrappedKey" : "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw="
+          },
+          "status" : "unsupported"
+        },
+        {
+          "name" : "version-1-and-nothing-else",
+          "present" : true,
+          "raw" : {
+            "version" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "recoveryVersion-missing",
+          "present" : true,
+          "raw" : {
+            "createdAt" : "2026-03-05T00:00:00.000Z",
+            "version" : 1,
+            "wrapIv" : "jH5LEyostlw4uhTU",
+            "wrappedKey" : "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw="
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "recoveryVersion-null",
+          "present" : true,
+          "raw" : {
+            "createdAt" : "2026-03-05T00:00:00.000Z",
+            "recoveryVersion" : null,
+            "version" : 1,
+            "wrapIv" : "jH5LEyostlw4uhTU",
+            "wrappedKey" : "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw="
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "recoveryVersion-wrong-type",
+          "present" : true,
+          "raw" : {
+            "createdAt" : "2026-03-05T00:00:00.000Z",
+            "recoveryVersion" : "1",
+            "version" : 1,
+            "wrapIv" : "jH5LEyostlw4uhTU",
+            "wrappedKey" : "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw="
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrappedKey-missing",
+          "present" : true,
+          "raw" : {
+            "createdAt" : "2026-03-05T00:00:00.000Z",
+            "recoveryVersion" : 1,
+            "version" : 1,
+            "wrapIv" : "jH5LEyostlw4uhTU"
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrappedKey-null",
+          "present" : true,
+          "raw" : {
+            "createdAt" : "2026-03-05T00:00:00.000Z",
+            "recoveryVersion" : 1,
+            "version" : 1,
+            "wrapIv" : "jH5LEyostlw4uhTU",
+            "wrappedKey" : null
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrappedKey-wrong-type",
+          "present" : true,
+          "raw" : {
+            "createdAt" : "2026-03-05T00:00:00.000Z",
+            "recoveryVersion" : 1,
+            "version" : 1,
+            "wrapIv" : "jH5LEyostlw4uhTU",
+            "wrappedKey" : 12
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrapIv-missing",
+          "present" : true,
+          "raw" : {
+            "createdAt" : "2026-03-05T00:00:00.000Z",
+            "recoveryVersion" : 1,
+            "version" : 1,
+            "wrappedKey" : "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw="
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrapIv-null",
+          "present" : true,
+          "raw" : {
+            "createdAt" : "2026-03-05T00:00:00.000Z",
+            "recoveryVersion" : 1,
+            "version" : 1,
+            "wrapIv" : null,
+            "wrappedKey" : "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw="
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrapIv-wrong-type",
+          "present" : true,
+          "raw" : {
+            "createdAt" : "2026-03-05T00:00:00.000Z",
+            "recoveryVersion" : 1,
+            "version" : 1,
+            "wrapIv" : 12,
+            "wrappedKey" : "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw="
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "createdAt-missing",
+          "present" : true,
+          "raw" : {
+            "recoveryVersion" : 1,
+            "version" : 1,
+            "wrapIv" : "jH5LEyostlw4uhTU",
+            "wrappedKey" : "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw="
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "createdAt-null",
+          "present" : true,
+          "raw" : {
+            "createdAt" : null,
+            "recoveryVersion" : 1,
+            "version" : 1,
+            "wrapIv" : "jH5LEyostlw4uhTU",
+            "wrappedKey" : "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw="
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "createdAt-wrong-type",
+          "present" : true,
+          "raw" : {
+            "createdAt" : 12,
+            "recoveryVersion" : 1,
+            "version" : 1,
+            "wrapIv" : "jH5LEyostlw4uhTU",
+            "wrappedKey" : "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw="
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "recoveryVersion-zero",
+          "present" : true,
+          "raw" : {
+            "createdAt" : "2026-03-05T00:00:00.000Z",
+            "recoveryVersion" : 0,
+            "version" : 1,
+            "wrapIv" : "jH5LEyostlw4uhTU",
+            "wrappedKey" : "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw="
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "recoveryVersion-fraction",
+          "present" : true,
+          "raw" : {
+            "createdAt" : "2026-03-05T00:00:00.000Z",
+            "recoveryVersion" : 1.5,
+            "version" : 1,
+            "wrapIv" : "jH5LEyostlw4uhTU",
+            "wrappedKey" : "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw="
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrappedKey-79-bytes",
+          "present" : true,
+          "raw" : {
+            "createdAt" : "2026-03-05T00:00:00.000Z",
+            "recoveryVersion" : 1,
+            "version" : 1,
+            "wrapIv" : "jH5LEyostlw4uhTU",
+            "wrappedKey" : "GxZNFRqP3UMgplb4pnD1hGsXzhyUGkqRjKh0Vt06pB9nA9HPjRhvuJyt4uAVTFx2pLnKGtglY5q50c/N1LViy7OkUOPkqBPkWU3svSpVPg=="
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrappedKey-81-bytes",
+          "present" : true,
+          "raw" : {
+            "createdAt" : "2026-03-05T00:00:00.000Z",
+            "recoveryVersion" : 1,
+            "version" : 1,
+            "wrapIv" : "jH5LEyostlw4uhTU",
+            "wrappedKey" : "Ap0kctU9YpXBpGoNJLwRtJVWup8LxLdf+cEeqqCN/OUsgiwMO7wgXDCwFNmA/TIH7CQ62T2ZhPrBSdyGVzXDoWO8CQm/1A7Bc1Hod12DmnS0"
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrapIv-11-bytes",
+          "present" : true,
+          "raw" : {
+            "createdAt" : "2026-03-05T00:00:00.000Z",
+            "recoveryVersion" : 1,
+            "version" : 1,
+            "wrapIv" : "E7UddyfUQRkcywE=",
+            "wrappedKey" : "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw="
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrapIv-13-bytes",
+          "present" : true,
+          "raw" : {
+            "createdAt" : "2026-03-05T00:00:00.000Z",
+            "recoveryVersion" : 1,
+            "version" : 1,
+            "wrapIv" : "XPtqZMYfj81tGf4Biw==",
+            "wrappedKey" : "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw="
+          },
+          "status" : "malformed"
+        }
+      ],
+      "vault" : [
+        {
+          "name" : "absent",
+          "present" : false,
+          "status" : "absent"
+        },
+        {
+          "name" : "null",
+          "present" : true,
+          "raw" : null,
+          "status" : "absent"
+        },
+        {
+          "hasRecoveryWrap" : false,
+          "keyCheckVersion" : 1,
+          "name" : "valid",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "valid",
+          "wrapVersion" : 1
+        },
+        {
+          "hasRecoveryWrap" : true,
+          "keyCheckVersion" : 1,
+          "name" : "valid-with-recovery-wrap",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "recoveryWrap" : {
+              "createdAt" : "2026-03-05T00:00:00.000Z",
+              "recoveryVersion" : 1,
+              "version" : 1,
+              "wrapIv" : "jH5LEyostlw4uhTU",
+              "wrappedKey" : "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw="
+            },
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "valid",
+          "wrapVersion" : 1
+        },
+        {
+          "hasRecoveryWrap" : false,
+          "keyCheckVersion" : 1,
+          "name" : "valid-with-unknown-fields",
+          "present" : true,
+          "raw" : {
+            "anotherOne" : [
+              1,
+              "two",
+              null
+            ],
+            "futureField" : {
+              "n" : 1
+            },
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "valid",
+          "wrapVersion" : 1
+        },
+        {
+          "hasRecoveryWrap" : false,
+          "keyCheckVersion" : 1,
+          "name" : "valid-with-unsupported-recovery-wrap",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "recoveryWrap" : {
+              "createdAt" : "2026-03-05T00:00:00.000Z",
+              "recoveryVersion" : 1,
+              "version" : 2,
+              "wrapIv" : "jH5LEyostlw4uhTU",
+              "wrappedKey" : "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw="
+            },
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "valid",
+          "wrapVersion" : 1
+        },
+        {
+          "hasRecoveryWrap" : false,
+          "keyCheckVersion" : 1,
+          "name" : "valid-with-malformed-recovery-wrap",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "recoveryWrap" : {
+              "version" : 1
+            },
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "valid",
+          "wrapVersion" : 1
+        },
+        {
+          "hasRecoveryWrap" : false,
+          "keyCheckVersion" : 1,
+          "name" : "valid-with-null-recovery-wrap",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "recoveryWrap" : null,
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "valid",
+          "wrapVersion" : 1
+        },
+        {
+          "hasRecoveryWrap" : false,
+          "keyCheckVersion" : 1,
+          "name" : "valid-with-string-recovery-wrap",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "recoveryWrap" : "x",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "valid",
+          "wrapVersion" : 1
+        },
+        {
+          "hasRecoveryWrap" : false,
+          "keyCheckVersion" : 9,
+          "name" : "valid-later-versions",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 9,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 7
+          },
+          "status" : "valid",
+          "wrapVersion" : 7
+        },
+        {
+          "hasRecoveryWrap" : false,
+          "keyCheckVersion" : 1,
+          "name" : "valid-unpadded-base64",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho",
+            "wrapVersion" : 1
+          },
+          "status" : "valid",
+          "wrapVersion" : 1
+        },
+        {
+          "hasRecoveryWrap" : false,
+          "keyCheckVersion" : 1,
+          "name" : "valid-base64-with-whitespace",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : " Dc+9H9qH\nK1f7PhG2 ",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "valid",
+          "wrapVersion" : 1
+        },
+        {
+          "hasRecoveryWrap" : false,
+          "keyCheckVersion" : 1,
+          "name" : "valid-one-byte-key-check",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "AA==",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "valid",
+          "wrapVersion" : 1
+        },
+        {
+          "hasRecoveryWrap" : false,
+          "keyCheckVersion" : 1,
+          "name" : "valid-any-migrated-at-text",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "not a date",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "valid",
+          "wrapVersion" : 1
+        },
+        {
+          "name" : "string",
+          "present" : true,
+          "raw" : "vault",
+          "status" : "malformed"
+        },
+        {
+          "name" : "empty-string",
+          "present" : true,
+          "raw" : "",
+          "status" : "malformed"
+        },
+        {
+          "name" : "number",
+          "present" : true,
+          "raw" : 1,
+          "status" : "malformed"
+        },
+        {
+          "name" : "zero",
+          "present" : true,
+          "raw" : 0,
+          "status" : "malformed"
+        },
+        {
+          "name" : "true",
+          "present" : true,
+          "raw" : true,
+          "status" : "malformed"
+        },
+        {
+          "name" : "false",
+          "present" : true,
+          "raw" : false,
+          "status" : "malformed"
+        },
+        {
+          "name" : "array",
+          "present" : true,
+          "raw" : [
+            {
+              "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+              "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+              "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+              "keyCheckVersion" : 1,
+              "migratedAt" : "2026-03-04T05:06:07.089Z",
+              "version" : 1,
+              "wrapIv" : "Dc+9H9qHK1f7PhG2",
+              "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+              "wrapVersion" : 1
+            }
+          ],
+          "status" : "malformed"
+        },
+        {
+          "name" : "empty-array",
+          "present" : true,
+          "raw" : [
+
+          ],
+          "status" : "malformed"
+        },
+        {
+          "name" : "empty-object",
+          "present" : true,
+          "raw" : {
+
+          },
+          "status" : "unsupported"
+        },
+        {
+          "name" : "version-missing",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "unsupported"
+        },
+        {
+          "name" : "version-2",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 2,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "unsupported"
+        },
+        {
+          "name" : "version-0",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 0,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "unsupported"
+        },
+        {
+          "name" : "version-string-1",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : "1",
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "unsupported"
+        },
+        {
+          "name" : "version-null",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : null,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "unsupported"
+        },
+        {
+          "name" : "version-true",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : true,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "unsupported"
+        },
+        {
+          "name" : "version-fraction",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1.5,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "unsupported"
+        },
+        {
+          "name" : "version-2-and-nothing-else",
+          "present" : true,
+          "raw" : {
+            "version" : 2
+          },
+          "status" : "unsupported"
+        },
+        {
+          "name" : "version-1-and-nothing-else",
+          "present" : true,
+          "raw" : {
+            "version" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrapVersion-missing",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho="
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrapVersion-null",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : null
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrapVersion-wrong-type",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : "1"
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "kekSalt-missing",
+          "present" : true,
+          "raw" : {
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "kekSalt-null",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : null,
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "kekSalt-wrong-type",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : 12,
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrappedKey-missing",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrappedKey-null",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : null,
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrappedKey-wrong-type",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : 12,
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrapIv-missing",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrapIv-null",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : null,
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrapIv-wrong-type",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : 12,
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "keyCheck-missing",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "keyCheck-null",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : null,
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "keyCheck-wrong-type",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : 12,
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "keyCheckIv-missing",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "keyCheckIv-null",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : null,
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "keyCheckIv-wrong-type",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : 12,
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "keyCheckVersion-missing",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "keyCheckVersion-null",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : null,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "keyCheckVersion-wrong-type",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : "1",
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "migratedAt-missing",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "migratedAt-null",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : null,
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "migratedAt-wrong-type",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : 12,
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrapVersion-zero",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 0
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrapVersion-negative",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : -1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrapVersion-fraction",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1.5
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrapVersion-true",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : true
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "keyCheckVersion-zero",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 0,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "keyCheckVersion-negative",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : -1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "keyCheckVersion-fraction",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1.5,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "keyCheckVersion-true",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : true,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "kekSalt-15-bytes",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "GNNWA9ZDorwtwixJmU7a",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "kekSalt-17-bytes",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "CDuvuMIslSUVy8O057lnH60=",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "kekSalt-empty",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "kekSalt-not-base64",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "!!!!!!!!!!!!!!!!!!!!!!!!",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "kekSalt-base64url",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "-_-_-_-_-_-_-_-_-_-_-g==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrappedKey-79-bytes",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "oyPLS/xhpD/YylCa58IvN6GPhKZVa4fh28koIz+AEp5wyKTQu0AzJ+fnINBTKv08T1BbigW1iY6dpA4K+6U2Go94dtU94lZJAwbJ2d3hfQ==",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrappedKey-81-bytes",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "yNV9Rkzd+YdnlEhz6sJVMlRUJ+eKKStvYmgqXvkvcpQOEh77MXJrpglhqh0FI53TDtNhb7UkkHIFrJnpXV86X8zJJ7clD+T/2CxdxkHqrelq",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrappedKey-64-bytes-no-tag",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "IBMScr6xKf4WyqKEFY9c6H6wOyV5t5r64GS1J6EPPfwp41OI6eGBrNI3UtPxx0ihsbtj/2NeqmaUFnV8eZxcwQ==",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrappedKey-92-bytes-nonce-in-front",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "wUiD9inkS0pvCqRJpGXoFgZWqlWmnqTQvuIg7Mnjaf6E41oXrexgq/Hj8P2t8S9p4gmgw8ak+JuoLCeqAg8v4O2faHWxjMXcqcKBFJohtWymXcOUBKYOO07fV6U=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrappedKey-empty",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrapIv-11-bytes",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "1btA+RNu2jW34eg=",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrapIv-13-bytes",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "PHWbyz7LW+Z+hPaS3A==",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "wrapIv-16-bytes",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "bvtCvCrdb6P5Z6x3NdU/dQ==",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "keyCheck-empty",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "keyCheck-only-whitespace",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "  ",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "keyCheck-not-base64",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "not base64!",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "keyCheckIv-11-bytes",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "+0ybujMwZDtSt1M=",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "keyCheckIv-empty",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "2026-03-04T05:06:07.089Z",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        },
+        {
+          "name" : "migratedAt-empty",
+          "present" : true,
+          "raw" : {
+            "kekSalt" : "ROIzqMt4MpG3AEIo3wFlzg==",
+            "keyCheck" : "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv" : "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion" : 1,
+            "migratedAt" : "",
+            "version" : 1,
+            "wrapIv" : "Dc+9H9qHK1f7PhG2",
+            "wrappedKey" : "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapVersion" : 1
+          },
+          "status" : "malformed"
+        }
+      ]
+    },
+    "passphrasePolicy" : {
+      "cases" : [
+        {
+          "error" : "Passphrase must be at least 12 characters",
+          "name" : "empty",
+          "passphrase" : "",
+          "strength" : null,
+          "utf16Length" : 0
+        },
+        {
+          "error" : "Passphrase must be at least 12 characters",
+          "name" : "one-character",
+          "passphrase" : "a",
+          "strength" : {
+            "label" : "Too short",
+            "score" : 1
+          },
+          "utf16Length" : 1
+        },
+        {
+          "error" : "Passphrase must be at least 12 characters",
+          "name" : "11-lower",
+          "passphrase" : "aaaaaaaaaaa",
+          "strength" : {
+            "label" : "Too short",
+            "score" : 1
+          },
+          "utf16Length" : 11
+        },
+        {
+          "error" : "Passphrase must be at least 12 characters",
+          "name" : "11-lower-other",
+          "passphrase" : "a a a a aa ",
+          "strength" : {
+            "label" : "Too short",
+            "score" : 1
+          },
+          "utf16Length" : 11
+        },
+        {
+          "error" : "Passphrase must be at least 12 characters",
+          "name" : "11-lower-upper",
+          "passphrase" : "aBaBaBaBaaB",
+          "strength" : {
+            "label" : "Too short",
+            "score" : 1
+          },
+          "utf16Length" : 11
+        },
+        {
+          "error" : "Passphrase must be at least 12 characters",
+          "name" : "11-lower-digit",
+          "passphrase" : "a1a1a1a1aa1",
+          "strength" : {
+            "label" : "Too short",
+            "score" : 1
+          },
+          "utf16Length" : 11
+        },
+        {
+          "error" : "Passphrase must be at least 12 characters",
+          "name" : "11-upper-digit-other",
+          "passphrase" : "B1!B1!B1B1!",
+          "strength" : {
+            "label" : "Too short",
+            "score" : 1
+          },
+          "utf16Length" : 11
+        },
+        {
+          "error" : "Passphrase must be at least 12 characters",
+          "name" : "11-lower-upper-digit",
+          "passphrase" : "aB1aB1aBaB1",
+          "strength" : {
+            "label" : "Too short",
+            "score" : 1
+          },
+          "utf16Length" : 11
+        },
+        {
+          "error" : "Passphrase must be at least 12 characters",
+          "name" : "11-all-four",
+          "passphrase" : "aB1 aB1aB1 ",
+          "strength" : {
+            "label" : "Too short",
+            "score" : 1
+          },
+          "utf16Length" : 11
+        },
+        {
+          "error" : "Use a stronger passphrase. Mix words with spaces, numbers, or symbols.",
+          "name" : "12-lower",
+          "passphrase" : "aaaaaaaaaaaa",
+          "strength" : {
+            "label" : "Weak",
+            "score" : 1
+          },
+          "utf16Length" : 12
+        },
+        {
+          "error" : null,
+          "name" : "12-lower-other",
+          "passphrase" : "a a a a a a ",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 12
+        },
+        {
+          "error" : null,
+          "name" : "12-lower-upper",
+          "passphrase" : "aBaBaBaBaBaB",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 12
+        },
+        {
+          "error" : null,
+          "name" : "12-lower-digit",
+          "passphrase" : "a1a1a1a1a1a1",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 12
+        },
+        {
+          "error" : null,
+          "name" : "12-upper-digit-other",
+          "passphrase" : "B1!B1!B1!B1!",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 12
+        },
+        {
+          "error" : null,
+          "name" : "12-lower-upper-digit",
+          "passphrase" : "aB1aB1aB1aB1",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 12
+        },
+        {
+          "error" : null,
+          "name" : "12-all-four",
+          "passphrase" : "aB1 aB1 aB1 ",
+          "strength" : {
+            "label" : "Good",
+            "score" : 3
+          },
+          "utf16Length" : 12
+        },
+        {
+          "error" : "Use a stronger passphrase. Mix words with spaces, numbers, or symbols.",
+          "name" : "15-lower",
+          "passphrase" : "aaaaaaaaaaaaaaa",
+          "strength" : {
+            "label" : "Weak",
+            "score" : 1
+          },
+          "utf16Length" : 15
+        },
+        {
+          "error" : null,
+          "name" : "15-lower-other",
+          "passphrase" : "a a a a a a aa ",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 15
+        },
+        {
+          "error" : null,
+          "name" : "15-lower-upper",
+          "passphrase" : "aBaBaBaBaBaBaaB",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 15
+        },
+        {
+          "error" : null,
+          "name" : "15-lower-digit",
+          "passphrase" : "a1a1a1a1a1a1aa1",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 15
+        },
+        {
+          "error" : null,
+          "name" : "15-upper-digit-other",
+          "passphrase" : "B1!B1!B1!B1!B1!",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 15
+        },
+        {
+          "error" : null,
+          "name" : "15-lower-upper-digit",
+          "passphrase" : "aB1aB1aB1aB1aB1",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 15
+        },
+        {
+          "error" : null,
+          "name" : "15-all-four",
+          "passphrase" : "aB1 aB1 aB1aB1 ",
+          "strength" : {
+            "label" : "Good",
+            "score" : 3
+          },
+          "utf16Length" : 15
+        },
+        {
+          "error" : "Use a stronger passphrase. Mix words with spaces, numbers, or symbols.",
+          "name" : "16-lower",
+          "passphrase" : "aaaaaaaaaaaaaaaa",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 16
+        },
+        {
+          "error" : null,
+          "name" : "16-lower-other",
+          "passphrase" : "a a a a a a a a ",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 16
+        },
+        {
+          "error" : null,
+          "name" : "16-lower-upper",
+          "passphrase" : "aBaBaBaBaBaBaBaB",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 16
+        },
+        {
+          "error" : null,
+          "name" : "16-lower-digit",
+          "passphrase" : "a1a1a1a1a1a1a1a1",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 16
+        },
+        {
+          "error" : null,
+          "name" : "16-upper-digit-other",
+          "passphrase" : "B1!B1!B1!B1!BB1!",
+          "strength" : {
+            "label" : "Good",
+            "score" : 3
+          },
+          "utf16Length" : 16
+        },
+        {
+          "error" : null,
+          "name" : "16-lower-upper-digit",
+          "passphrase" : "aB1aB1aB1aB1aaB1",
+          "strength" : {
+            "label" : "Good",
+            "score" : 3
+          },
+          "utf16Length" : 16
+        },
+        {
+          "error" : null,
+          "name" : "16-all-four",
+          "passphrase" : "aB1 aB1 aB1 aB1 ",
+          "strength" : {
+            "label" : "Good",
+            "score" : 3
+          },
+          "utf16Length" : 16
+        },
+        {
+          "error" : "Use a stronger passphrase. Mix words with spaces, numbers, or symbols.",
+          "name" : "19-lower",
+          "passphrase" : "aaaaaaaaaaaaaaaaaaa",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 19
+        },
+        {
+          "error" : null,
+          "name" : "19-lower-other",
+          "passphrase" : "a a a a a a a a aa ",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 19
+        },
+        {
+          "error" : null,
+          "name" : "19-lower-upper",
+          "passphrase" : "aBaBaBaBaBaBaBaBaaB",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 19
+        },
+        {
+          "error" : null,
+          "name" : "19-lower-digit",
+          "passphrase" : "a1a1a1a1a1a1a1a1aa1",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 19
+        },
+        {
+          "error" : null,
+          "name" : "19-upper-digit-other",
+          "passphrase" : "B1!B1!B1!B1!B1!BB1!",
+          "strength" : {
+            "label" : "Good",
+            "score" : 3
+          },
+          "utf16Length" : 19
+        },
+        {
+          "error" : null,
+          "name" : "19-lower-upper-digit",
+          "passphrase" : "aB1aB1aB1aB1aB1aaB1",
+          "strength" : {
+            "label" : "Good",
+            "score" : 3
+          },
+          "utf16Length" : 19
+        },
+        {
+          "error" : null,
+          "name" : "19-all-four",
+          "passphrase" : "aB1 aB1 aB1 aB1aB1 ",
+          "strength" : {
+            "label" : "Good",
+            "score" : 3
+          },
+          "utf16Length" : 19
+        },
+        {
+          "error" : "Use a stronger passphrase. Mix words with spaces, numbers, or symbols.",
+          "name" : "20-lower",
+          "passphrase" : "aaaaaaaaaaaaaaaaaaaa",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 20
+        },
+        {
+          "error" : null,
+          "name" : "20-lower-other",
+          "passphrase" : "a a a a a a a a a a ",
+          "strength" : {
+            "label" : "Good",
+            "score" : 3
+          },
+          "utf16Length" : 20
+        },
+        {
+          "error" : null,
+          "name" : "20-lower-upper",
+          "passphrase" : "aBaBaBaBaBaBaBaBaBaB",
+          "strength" : {
+            "label" : "Good",
+            "score" : 3
+          },
+          "utf16Length" : 20
+        },
+        {
+          "error" : null,
+          "name" : "20-lower-digit",
+          "passphrase" : "a1a1a1a1a1a1a1a1a1a1",
+          "strength" : {
+            "label" : "Good",
+            "score" : 3
+          },
+          "utf16Length" : 20
+        },
+        {
+          "error" : null,
+          "name" : "20-upper-digit-other",
+          "passphrase" : "B1!B1!B1!B1!B1!B1B1!",
+          "strength" : {
+            "label" : "Good",
+            "score" : 3
+          },
+          "utf16Length" : 20
+        },
+        {
+          "error" : null,
+          "name" : "20-lower-upper-digit",
+          "passphrase" : "aB1aB1aB1aB1aB1aBaB1",
+          "strength" : {
+            "label" : "Good",
+            "score" : 3
+          },
+          "utf16Length" : 20
+        },
+        {
+          "error" : null,
+          "name" : "20-all-four",
+          "passphrase" : "aB1 aB1 aB1 aB1 aB1 ",
+          "strength" : {
+            "label" : "Strong",
+            "score" : 4
+          },
+          "utf16Length" : 20
+        },
+        {
+          "error" : "Use a stronger passphrase. Mix words with spaces, numbers, or symbols.",
+          "name" : "40-lower",
+          "passphrase" : "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 40
+        },
+        {
+          "error" : null,
+          "name" : "40-lower-other",
+          "passphrase" : "a a a a a a a a a a a a a a a a a a a a ",
+          "strength" : {
+            "label" : "Good",
+            "score" : 3
+          },
+          "utf16Length" : 40
+        },
+        {
+          "error" : null,
+          "name" : "40-lower-upper",
+          "passphrase" : "aBaBaBaBaBaBaBaBaBaBaBaBaBaBaBaBaBaBaBaB",
+          "strength" : {
+            "label" : "Good",
+            "score" : 3
+          },
+          "utf16Length" : 40
+        },
+        {
+          "error" : null,
+          "name" : "40-lower-digit",
+          "passphrase" : "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "strength" : {
+            "label" : "Good",
+            "score" : 3
+          },
+          "utf16Length" : 40
+        },
+        {
+          "error" : null,
+          "name" : "40-upper-digit-other",
+          "passphrase" : "B1!B1!B1!B1!B1!B1!B1!B1!B1!B1!B1!B1!BB1!",
+          "strength" : {
+            "label" : "Good",
+            "score" : 3
+          },
+          "utf16Length" : 40
+        },
+        {
+          "error" : null,
+          "name" : "40-lower-upper-digit",
+          "passphrase" : "aB1aB1aB1aB1aB1aB1aB1aB1aB1aB1aB1aB1aaB1",
+          "strength" : {
+            "label" : "Good",
+            "score" : 3
+          },
+          "utf16Length" : 40
+        },
+        {
+          "error" : null,
+          "name" : "40-all-four",
+          "passphrase" : "aB1 aB1 aB1 aB1 aB1 aB1 aB1 aB1 aB1 aB1 ",
+          "strength" : {
+            "label" : "Strong",
+            "score" : 4
+          },
+          "utf16Length" : 40
+        },
+        {
+          "error" : "Use a stronger passphrase. Mix words with spaces, numbers, or symbols.",
+          "name" : "12-digits",
+          "passphrase" : "123456789012",
+          "strength" : {
+            "label" : "Weak",
+            "score" : 1
+          },
+          "utf16Length" : 12
+        },
+        {
+          "error" : "Use a stronger passphrase. Mix words with spaces, numbers, or symbols.",
+          "name" : "12-uppercase",
+          "passphrase" : "ABCDEFGHIJKL",
+          "strength" : {
+            "label" : "Weak",
+            "score" : 1
+          },
+          "utf16Length" : 12
+        },
+        {
+          "error" : "Use a stronger passphrase. Mix words with spaces, numbers, or symbols.",
+          "name" : "12-symbols",
+          "passphrase" : "!@#$%^&*()_+",
+          "strength" : {
+            "label" : "Weak",
+            "score" : 1
+          },
+          "utf16Length" : 12
+        },
+        {
+          "error" : "Use a stronger passphrase. Mix words with spaces, numbers, or symbols.",
+          "name" : "12-spaces",
+          "passphrase" : "            ",
+          "strength" : {
+            "label" : "Weak",
+            "score" : 1
+          },
+          "utf16Length" : 12
+        },
+        {
+          "error" : null,
+          "name" : "words",
+          "passphrase" : "fake correct horse battery",
+          "strength" : {
+            "label" : "Good",
+            "score" : 3
+          },
+          "utf16Length" : 26
+        },
+        {
+          "error" : null,
+          "name" : "untrimmed",
+          "passphrase" : "  fake pass  ",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 13
+        },
+        {
+          "error" : null,
+          "name" : "nul-character",
+          "passphrase" : "aaaaaaaaaaa\u0000",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 12
+        },
+        {
+          "error" : "Use a stronger passphrase. Mix words with spaces, numbers, or symbols.",
+          "name" : "6-emoji-12-units",
+          "passphrase" : "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "strength" : {
+            "label" : "Weak",
+            "score" : 1
+          },
+          "utf16Length" : 12
+        },
+        {
+          "error" : "Passphrase must be at least 12 characters",
+          "name" : "5-emoji-and-a-letter-11-units",
+          "passphrase" : "a\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "strength" : {
+            "label" : "Too short",
+            "score" : 1
+          },
+          "utf16Length" : 11
+        },
+        {
+          "error" : null,
+          "name" : "6-letters-3-emoji-12-units",
+          "passphrase" : "aaaaaa\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 12
+        },
+        {
+          "error" : "Passphrase must be at least 12 characters",
+          "name" : "5-letters-3-emoji-11-units",
+          "passphrase" : "aaaaa\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "strength" : {
+            "label" : "Too short",
+            "score" : 1
+          },
+          "utf16Length" : 11
+        },
+        {
+          "error" : null,
+          "name" : "family-emoji-and-4-letters-12-units",
+          "passphrase" : "\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67abcd",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 12
+        },
+        {
+          "error" : "Passphrase must be at least 12 characters",
+          "name" : "family-emoji-and-3-letters-11-units",
+          "passphrase" : "\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67abc",
+          "strength" : {
+            "label" : "Too short",
+            "score" : 1
+          },
+          "utf16Length" : 11
+        },
+        {
+          "error" : null,
+          "name" : "6-decomposed-12-units",
+          "passphrase" : "e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 12
+        },
+        {
+          "error" : "Passphrase must be at least 12 characters",
+          "name" : "6-composed-6-units",
+          "passphrase" : "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
+          "strength" : {
+            "label" : "Too short",
+            "score" : 1
+          },
+          "utf16Length" : 6
+        },
+        {
+          "error" : "Use a stronger passphrase. Mix words with spaces, numbers, or symbols.",
+          "name" : "12-composed",
+          "passphrase" : "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
+          "strength" : {
+            "label" : "Weak",
+            "score" : 1
+          },
+          "utf16Length" : 12
+        },
+        {
+          "error" : null,
+          "name" : "11-composed-and-a-letter",
+          "passphrase" : "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9a",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 12
+        },
+        {
+          "error" : "Use a stronger passphrase. Mix words with spaces, numbers, or symbols.",
+          "name" : "12-non-latin",
+          "passphrase" : "\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf",
+          "strength" : {
+            "label" : "Weak",
+            "score" : 1
+          },
+          "utf16Length" : 12
+        },
+        {
+          "error" : null,
+          "name" : "11-non-latin-and-a-digit",
+          "passphrase" : "\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf1",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 12
+        },
+        {
+          "error" : "Passphrase must be at least 12 characters",
+          "name" : "11-non-latin",
+          "passphrase" : "\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf",
+          "strength" : {
+            "label" : "Too short",
+            "score" : 1
+          },
+          "utf16Length" : 11
+        },
+        {
+          "error" : "Use a stronger passphrase. Mix words with spaces, numbers, or symbols.",
+          "name" : "12-non-latin-uppercase",
+          "passphrase" : "\u0391\u0391\u0391\u0391\u0391\u0391\u0391\u0391\u0391\u0391\u0391\u0391",
+          "strength" : {
+            "label" : "Weak",
+            "score" : 1
+          },
+          "utf16Length" : 12
+        },
+        {
+          "error" : "Use a stronger passphrase. Mix words with spaces, numbers, or symbols.",
+          "name" : "12-fullwidth-digits",
+          "passphrase" : "\uff11\uff11\uff11\uff11\uff11\uff11\uff11\uff11\uff11\uff11\uff11\uff11",
+          "strength" : {
+            "label" : "Weak",
+            "score" : 1
+          },
+          "utf16Length" : 12
+        },
+        {
+          "error" : null,
+          "name" : "11-fullwidth-digits-and-a-digit",
+          "passphrase" : "\uff11\uff11\uff11\uff11\uff11\uff11\uff11\uff11\uff11\uff11\uff111",
+          "strength" : {
+            "label" : "Fair",
+            "score" : 2
+          },
+          "utf16Length" : 12
+        }
+      ],
+      "minimumLength" : 12
+    },
+    "recoveryKeyText" : {
+      "format" : [
+        {
+          "bytesHex" : "0000000000000000000000000000000000000000000000000000000000000000",
+          "name" : "zeros",
+          "text" : "AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA"
+        },
+        {
+          "bytesHex" : "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "name" : "all-ones",
+          "text" : "7777-7777-7777-7777-7777-7777-7777-7777-7777-7777-7777-7777-777Q"
+        },
+        {
+          "bytesHex" : "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "name" : "counting",
+          "text" : "AAAQ-EAYE-AUDA-OCAJ-BIFQ-YDIO-B4IB-CEQT-CQKR-MFYY-DENB-WHA5-DYPQ"
+        },
+        {
+          "bytesHex" : "f5cbc37c05e577b9eecb5aac7ff778f9e4865d7c4b605ba05c1286457c493617",
+          "name" : "fake-1",
+          "text" : "6XF4-G7AF-4V33-T3WL-LKWH-753Y-7HSI-MXL4-JNQF-XIC4-CKDE-K7CJ-GYLQ"
+        },
+        {
+          "bytesHex" : "7707401971f5ae72a9a84d1813cf47d04e7f35da5d89dc1de7944ef42934bbe6",
+          "name" : "fake-2",
+          "text" : "O4DU-AGLR-6WXH-FKNI-JUMB-HT2H-2BHH-6NO2-LWE5-YHPH-SRHP-IKJU-XPTA"
+        },
+        {
+          "bytesHex" : "783dd3b0e0d5dbf35ea7ac7d09d2190392a76f7bfa555b083422d2a00f9c4488",
+          "name" : "fake-3",
+          "text" : "PA65-HMHA-2XN7-GXVH-VR6Q-TUQZ-AOJK-O333-7JKV-WCBU-ELJK-AD44-ISEA"
+        },
+        {
+          "bytesHex" : "66b737df0001fc637e33e682130bf4b97074c3f29f4415d15cf4ee6b67d5f4be",
+          "name" : "fake-4",
+          "text" : "M23T-PXYA-AH6G-G7RT-42BB-GC7U-XFYH-JQ7S-T5CB-LUK4-6TXG-WZ6V-6S7A"
+        }
+      ],
+      "parse" : [
+        {
+          "bytesHex" : "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045",
+          "input" : "OBIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ",
+          "name" : "canonical"
+        },
+        {
+          "bytesHex" : "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045",
+          "input" : "obiw-an2k-fish-boss-siob-7a3q-zz5t-mnop-qrst-uvwx-yz23-4567-abcq",
+          "name" : "lowercase"
+        },
+        {
+          "bytesHex" : "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045",
+          "input" : "ObiW-aN2k-fiSh-bOSS-SiOb-7a3Q-ZZ5T-mNOP-QRST-UVWX-YZ23-4567-abcQ",
+          "name" : "mixed-case"
+        },
+        {
+          "bytesHex" : "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045",
+          "input" : "OBIWAN2KFISHBOSSSIOB7A3QZZ5TMNOPQRSTUVWXYZ234567ABCQ",
+          "name" : "no-hyphens"
+        },
+        {
+          "bytesHex" : "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045",
+          "input" : "obiwan2kfishbosssiob7a3qzz5tmnopqrstuvwxyz234567abcq",
+          "name" : "no-hyphens-lowercase"
+        },
+        {
+          "bytesHex" : "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045",
+          "input" : "OBIW AN2K FISH BOSS SIOB 7A3Q ZZ5T MNOP QRST UVWX YZ23 4567 ABCQ",
+          "name" : "spaces-for-hyphens"
+        },
+        {
+          "bytesHex" : "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045",
+          "input" : "  OBIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ  \n",
+          "name" : "padded"
+        },
+        {
+          "bytesHex" : "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045",
+          "input" : "OBIW\t\n\r\nAN2K\t\n\r\nFISH\t\n\r\nBOSS\t\n\r\nSIOB\t\n\r\n7A3Q\t\n\r\nZZ5T\t\n\r\nMNOP\t\n\r\nQRST\t\n\r\nUVWX\t\n\r\nYZ23\t\n\r\n4567\t\n\r\nABCQ",
+          "name" : "tabs-and-newlines"
+        },
+        {
+          "bytesHex" : "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045",
+          "input" : "OBIW\u000b\fAN2K\u000b\fFISH\u000b\fBOSS\u000b\fSIOB\u000b\f7A3Q\u000b\fZZ5T\u000b\fMNOP\u000b\fQRST\u000b\fUVWX\u000b\fYZ23\u000b\f4567\u000b\fABCQ",
+          "name" : "vertical-tab-and-form-feed"
+        },
+        {
+          "bytesHex" : "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045",
+          "input" : "OBIW\u00a0\u1680\u2003\u2028\u2029\u202f\u205f\u3000\ufeffAN2K\u00a0\u1680\u2003\u2028\u2029\u202f\u205f\u3000\ufeffFISH\u00a0\u1680\u2003\u2028\u2029\u202f\u205f\u3000\ufeffBOSS\u00a0\u1680\u2003\u2028\u2029\u202f\u205f\u3000\ufeffSIOB\u00a0\u1680\u2003\u2028\u2029\u202f\u205f\u3000\ufeff7A3Q\u00a0\u1680\u2003\u2028\u2029\u202f\u205f\u3000\ufeffZZ5T\u00a0\u1680\u2003\u2028\u2029\u202f\u205f\u3000\ufeffMNOP\u00a0\u1680\u2003\u2028\u2029\u202f\u205f\u3000\ufeffQRST\u00a0\u1680\u2003\u2028\u2029\u202f\u205f\u3000\ufeffUVWX\u00a0\u1680\u2003\u2028\u2029\u202f\u205f\u3000\ufeffYZ23\u00a0\u1680\u2003\u2028\u2029\u202f\u205f\u3000\ufeff4567\u00a0\u1680\u2003\u2028\u2029\u202f\u205f\u3000\ufeffABCQ",
+          "name" : "unicode-spaces"
+        },
+        {
+          "bytesHex" : "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045",
+          "input" : "OBIW--AN2K--FISH--BOSS--SIOB--7A3Q--ZZ5T--MNOP--QRST--UVWX--YZ23--4567--ABCQ",
+          "name" : "double-hyphens"
+        },
+        {
+          "bytesHex" : "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045",
+          "input" : "OBIW - AN2K - FISH - BOSS - SIOB - 7A3Q - ZZ5T - MNOP - QRST - UVWX - YZ23 - 4567 - ABCQ",
+          "name" : "hyphens-and-spaces"
+        },
+        {
+          "bytesHex" : "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045",
+          "input" : "O B I W A N 2 K F I S H B O S S S I O B 7 A 3 Q Z Z 5 T M N O P Q R S T U V W X Y Z 2 3 4 5 6 7 A B C Q",
+          "name" : "a-space-between-every-character"
+        },
+        {
+          "bytesHex" : "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045",
+          "input" : "-OBIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ-",
+          "name" : "leading-and-trailing-hyphens"
+        },
+        {
+          "bytesHex" : "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045",
+          "input" : "081W-AN2K-F1SH-80SS-S108-7A3Q-ZZ5T-MN0P-QRST-UVWX-YZ23-4567-A8CQ",
+          "name" : "digits-for-letters"
+        },
+        {
+          "bytesHex" : "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045",
+          "input" : "081w-an2k-f1sh-80ss-s108-7a3q-zz5t-mn0p-qrst-uvwx-yz23-4567-a8cq",
+          "name" : "digits-for-letters-lowercase"
+        },
+        {
+          "bytesHex" : "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045",
+          "input" : "ob\u0131w-an2k-f\u0131sh-boss-s\u0131ob-7a3q-zz5t-mnop-qrst-uvwx-yz23-4567-abcq",
+          "name" : "dotless-i"
+        },
+        {
+          "bytesHex" : "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045",
+          "input" : "obiw-an2k-fi\u017fh-boss-siob-7a3q-zz5t-mnop-qrst-uvwx-yz23-4567-abcq",
+          "name" : "long-s"
+        },
+        {
+          "bytesHex" : "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045",
+          "input" : "obiw-an2k-fish-bo\u00df-siob-7a3q-zz5t-mnop-qrst-uvwx-yz23-4567-abcq",
+          "name" : "sharp-s-for-ss"
+        },
+        {
+          "bytesHex" : "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045",
+          "input" : "obiw-an2k-\ufb01sh-boss-siob-7a3q-zz5t-mnop-qrst-uvwx-yz23-4567-abcq",
+          "name" : "fi-ligature"
+        },
+        {
+          "bytesHex" : "785160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045",
+          "input" : "PBIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ",
+          "name" : "one-wrong-letter"
+        },
+        {
+          "bytesHex" : "0b9160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045",
+          "input" : "BOIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ",
+          "name" : "two-letters-swapped"
+        },
+        {
+          "bytesHex" : null,
+          "input" : "",
+          "name" : "empty"
+        },
+        {
+          "bytesHex" : null,
+          "input" : " - - \n",
+          "name" : "only-separators"
+        },
+        {
+          "bytesHex" : null,
+          "input" : "OBIWAN2KFISHBOSSSIOB7A3QZZ5TMNOPQRSTUVWXYZ234567ABC",
+          "name" : "one-character-short"
+        },
+        {
+          "bytesHex" : null,
+          "input" : "OBIWAN2KFISHBOSSSIOB7A3QZZ5TMNOPQRSTUVWXYZ234567ABCQA",
+          "name" : "one-character-long"
+        },
+        {
+          "bytesHex" : null,
+          "input" : "OBIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567",
+          "name" : "one-group-short"
+        },
+        {
+          "bytesHex" : null,
+          "input" : "OBIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ OBIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ",
+          "name" : "twice"
+        },
+        {
+          "bytesHex" : null,
+          "input" : "OBI9-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ",
+          "name" : "digit-9"
+        },
+        {
+          "bytesHex" : null,
+          "input" : "OBI!-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ",
+          "name" : "punctuation"
+        },
+        {
+          "bytesHex" : null,
+          "input" : "OBIWAN2KFISHBOSSSIOB7A3QZZ5TMNOPQRSTUVWXYZ234567ABC=",
+          "name" : "base64-padding"
+        },
+        {
+          "bytesHex" : null,
+          "input" : "OBIW-\u00c9N2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ",
+          "name" : "accented-letter"
+        },
+        {
+          "bytesHex" : null,
+          "input" : "OB\u0130W-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ",
+          "name" : "dotted-capital-i"
+        },
+        {
+          "bytesHex" : null,
+          "input" : "OBIW-AN2\u212a-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ",
+          "name" : "kelvin-sign"
+        },
+        {
+          "bytesHex" : null,
+          "input" : "\uff2fBIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ",
+          "name" : "fullwidth-letter"
+        },
+        {
+          "bytesHex" : null,
+          "input" : "OBIW\u2013AN2K\u2013FISH\u2013BOSS\u2013SIOB\u20137A3Q\u2013ZZ5T\u2013MNOP\u2013QRST\u2013UVWX\u2013YZ23\u20134567\u2013ABCQ",
+          "name" : "en-dashes"
+        },
+        {
+          "bytesHex" : null,
+          "input" : "OBIW\u2014AN2K\u2014FISH\u2014BOSS\u2014SIOB\u20147A3Q\u2014ZZ5T\u2014MNOP\u2014QRST\u2014UVWX\u2014YZ23\u20144567\u2014ABCQ",
+          "name" : "em-dashes"
+        },
+        {
+          "bytesHex" : null,
+          "input" : "OBIW\u2011AN2K\u2011FISH\u2011BOSS\u2011SIOB\u20117A3Q\u2011ZZ5T\u2011MNOP\u2011QRST\u2011UVWX\u2011YZ23\u20114567\u2011ABCQ",
+          "name" : "non-breaking-hyphens"
+        },
+        {
+          "bytesHex" : null,
+          "input" : "OBIW_AN2K_FISH_BOSS_SIOB_7A3Q_ZZ5T_MNOP_QRST_UVWX_YZ23_4567_ABCQ",
+          "name" : "underscores"
+        },
+        {
+          "bytesHex" : null,
+          "input" : "OBIW.AN2K.FISH.BOSS.SIOB.7A3Q.ZZ5T.MNOP.QRST.UVWX.YZ23.4567.ABCQ",
+          "name" : "dots"
+        },
+        {
+          "bytesHex" : null,
+          "input" : "OBIW\u200bAN2K\u200bFISH\u200bBOSS\u200bSIOB\u200b7A3Q\u200bZZ5T\u200bMNOP\u200bQRST\u200bUVWX\u200bYZ23\u200b4567\u200bABCQ",
+          "name" : "zero-width-spaces"
+        },
+        {
+          "bytesHex" : null,
+          "input" : "OBIW\u0085AN2K\u0085FISH\u0085BOSS\u0085SIOB\u00857A3Q\u0085ZZ5T\u0085MNOP\u0085QRST\u0085UVWX\u0085YZ23\u00854567\u0085ABCQ",
+          "name" : "next-line-characters"
+        },
+        {
+          "bytesHex" : null,
+          "input" : "OBI\ud835\udc16-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ",
+          "name" : "astral-letter"
+        },
+        {
+          "bytesHex" : null,
+          "input" : "OBIWAN2KFISHBOSSSIOB7A3QZZ5TMNOPQRSTUVWXYZ234567AB\ud835\udc16",
+          "name" : "astral-letter-at-52-units"
+        },
+        {
+          "bytesHex" : null,
+          "input" : "OBIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCR",
+          "name" : "tail-bit-set-r"
+        },
+        {
+          "bytesHex" : null,
+          "input" : "OBIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCB",
+          "name" : "tail-bit-set-b"
+        },
+        {
+          "bytesHex" : null,
+          "input" : "OBIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABC7",
+          "name" : "tail-bits-set-7"
+        },
+        {
+          "bytesHex" : null,
+          "input" : "OBIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABC8",
+          "name" : "tail-bit-set-8"
+        }
+      ]
+    }
+  },
   "wireFormat" : {
     "base64" : [
       {

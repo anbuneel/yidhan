@@ -6,10 +6,15 @@
  * `src/lib/`, so a note or key the iPhone app writes is one the web can read. The
  * other direction is `scripts/crypto-vectors.mjs` and the Swift `WebVectorTests`.
  *
+ * The vault part holds whole accounts the Swift procedures built: migrated, given a
+ * recovery key, re-wrapped under a new passphrase, set up from nothing. The web's own
+ * unlock service opens each one. Supabase is replaced by a stub that records writes,
+ * and no unlock here may write.
+ *
  * Real Web Crypto and real Argon2id. Every secret in the file is fake.
  */
 
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { webcrypto } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -33,9 +38,46 @@ import {
   toBase64,
   verifyKeyCheck,
 } from '../encryption';
-import { deriveKekBytes, importKek, importMasterKey, unwrapMasterKey } from '../vaultKey';
-import { parseKeyCheckVersion } from '../vaultMetadata';
+import { copyMasterKey, deriveKekBytes, importKek, importMasterKey, unlockVault, unwrapMasterKey } from '../vaultKey';
+import { parseKeyCheckVersion, readRecoveryWrap, readVaultMetadata, selectKeyCheck } from '../vaultMetadata';
+import { openVaultWithRecoveryKey } from '../recoveryKey';
+import { formatRecoveryKey, parseRecoveryKey, recoveryKeysMatch } from '../recoveryKeyFormat';
+import { passphraseUnlock } from '../../services/vaultUnlock';
+import { evaluatePassphraseStrength, validatePassphrasePolicy, MIN_PASSPHRASE_LENGTH } from '../../utils/passphrasePolicy';
 import { validateNoteTitle } from '../../utils/validation';
+
+// The unlock service imports the Supabase client. Nothing here may reach it: an unlock
+// of these accounts writes nothing, and the stub records a call if one happens.
+const supabaseAuth = vi.hoisted(() => ({
+  getUser: vi.fn(async () => ({ data: { user: null }, error: null })),
+  updateUser: vi.fn(async () => ({ data: { user: null }, error: null })),
+}));
+vi.mock('../supabase', () => ({ supabase: { auth: supabaseAuth } }));
+
+interface SwiftVaultAccount {
+  name: string;
+  userId: string;
+  passphrase: string;
+  passphraseUtf8Hex: string;
+  oldPassphrase?: string;
+  masterKeyHex: string;
+  recoveryKeyText?: string;
+  replacedRecoveryKeyText?: string;
+  metadata: Record<string, unknown>;
+  expect: {
+    vaultStatus: 'absent' | 'valid' | 'unsupported' | 'malformed';
+    recoveryWrapStatus: 'absent' | 'valid' | 'unsupported' | 'malformed';
+    path: 'vault' | 'legacy' | 'legacyFallback';
+    hasMigration: boolean;
+    hasLegacyKeyCheckUpgrade: boolean;
+    offerRecoveryKey: boolean;
+    keyCheckSource: 'vault' | 'legacy';
+    wrapVersion?: number;
+    keyCheckVersion?: number;
+    recoveryVersion?: number;
+    migratedAt?: string;
+  };
+}
 
 interface SwiftVectors {
   wireFormat: { base64: Array<{ bytesHex: string; encoded: string }> };
@@ -63,6 +105,35 @@ interface SwiftVectors {
       version: number;
     }>;
     titles: Array<{ name: string; input: string; output: string | null }>;
+  };
+  vault: {
+    accounts: SwiftVaultAccount[];
+    recoveryKeyText: {
+      format: Array<{ name: string; bytesHex: string; text: string }>;
+      parse: Array<{ name: string; input: string; bytesHex: string | null }>;
+    };
+    passphrasePolicy: {
+      minimumLength: number;
+      cases: Array<{
+        name: string;
+        passphrase: string;
+        utf16Length: number;
+        strength: { label: string; score: number } | null;
+        error: string | null;
+      }>;
+    };
+    metadataClasses: {
+      vault: Array<{
+        name: string;
+        present: boolean;
+        raw?: unknown;
+        status: string;
+        wrapVersion?: number;
+        keyCheckVersion?: number;
+        hasRecoveryWrap?: boolean;
+      }>;
+      recoveryWrap: Array<{ name: string; present: boolean; raw?: unknown; status: string }>;
+    };
   };
 }
 
@@ -95,6 +166,19 @@ describe('swift-vectors.json, read by the web code', () => {
     expect(vectors.keyChecks.legacyVersions.length).toBeGreaterThanOrEqual(21);
     expect(vectors.notes.encrypted.length).toBeGreaterThanOrEqual(14);
     expect(vectors.notes.titles.length).toBeGreaterThanOrEqual(32);
+    expect(vectors.vault.accounts.map((account) => account.name)).toEqual([
+      'migrated',
+      'with-recovery-key',
+      'recovery-key-replaced',
+      'rewrapped',
+      'legacy-key-check-upgraded',
+      'new-account',
+    ]);
+    expect(vectors.vault.recoveryKeyText.format.length).toBeGreaterThanOrEqual(7);
+    expect(vectors.vault.recoveryKeyText.parse.length).toBeGreaterThanOrEqual(48);
+    expect(vectors.vault.passphrasePolicy.cases.length).toBeGreaterThanOrEqual(74);
+    expect(vectors.vault.metadataClasses.vault.length).toBeGreaterThanOrEqual(83);
+    expect(vectors.vault.metadataClasses.recoveryWrap.length).toBeGreaterThanOrEqual(33);
   });
 
   describe('wire format', () => {
@@ -258,6 +342,210 @@ describe('swift-vectors.json, read by the web code', () => {
         expect(output, vector.name).toBe(vector.output);
       }
       expect(vectors.notes.titles.some((vector) => vector.output === null)).toBe(true);
+    });
+  });
+
+  describe('vault accounts the Swift procedures built', () => {
+    const salt = (account: SwiftVaultAccount) => fromBase64(account.metadata.encryption_salt as string);
+    const unlock = (account: SwiftVaultAccount, passphrase: string, userId = account.userId) =>
+      passphraseUnlock({ passphrase, salt: salt(account), userId, metadata: account.metadata });
+    const validVault = (account: SwiftVaultAccount) => {
+      const read = readVaultMetadata(account.metadata.vault);
+      if (read.status !== 'valid') throw new Error(`${account.name} has no valid vault`);
+      return read.vault;
+    };
+    const withVault = vectors.vault.accounts.filter((account) => account.expect.vaultStatus === 'valid');
+    const withRecoveryKey = vectors.vault.accounts.filter((account) => account.recoveryKeyText);
+
+    it('reads each account the way Swift read it', () => {
+      for (const account of vectors.vault.accounts) {
+        const read = readVaultMetadata(account.metadata.vault);
+        expect(read.status, account.name).toBe(account.expect.vaultStatus);
+        expect(selectKeyCheck(account.metadata).source, account.name).toBe(account.expect.keyCheckSource);
+        if (read.status !== 'valid') continue;
+        expect(read.vault.wrapVersion, account.name).toBe(account.expect.wrapVersion);
+        expect(read.vault.keyCheckVersion, account.name).toBe(account.expect.keyCheckVersion);
+        expect(read.vault.migratedAt, account.name).toBe(account.expect.migratedAt);
+        expect(new Date(read.vault.migratedAt).toISOString(), account.name).toBe(read.vault.migratedAt);
+        const recovery = readRecoveryWrap((account.metadata.vault as Record<string, unknown>).recoveryWrap);
+        expect(recovery.status, account.name).toBe(account.expect.recoveryWrapStatus);
+        expect(read.vault.recoveryWrap?.recoveryVersion, account.name).toBe(account.expect.recoveryVersion);
+      }
+      expect(withVault).toHaveLength(5);
+      expect(withRecoveryKey).toHaveLength(4);
+    });
+
+    it('unlocks each account with its passphrase, to the same K, and writes nothing', async () => {
+      supabaseAuth.getUser.mockClear();
+      supabaseAuth.updateUser.mockClear();
+      for (const account of vectors.vault.accounts) {
+        expect(utf8Hex(account.passphrase), account.name).toBe(account.passphraseUtf8Hex);
+        const result = await unlock(account, account.passphrase);
+        if (!result) throw new Error(`${account.name} did not unlock`);
+        expect(hex(copyMasterKey(result.keys)), account.name).toBe(account.masterKeyHex);
+        expect(result.migration !== null, account.name).toBe(account.expect.hasMigration);
+        expect(result.offerRecoveryKey, account.name).toBe(account.expect.offerRecoveryKey);
+
+        // What a restore path does: the stored key check verifies under K.
+        const check = selectKeyCheck(account.metadata);
+        expect(check.keyCheckVersion, account.name).toBe(2);
+        expect(
+          await verifyKeyCheck(result.keys.encryptionKey, check.keyCheck as string, check.keyCheckIv as string, account.userId, 2),
+          account.name
+        ).toBe(true);
+      }
+      // The web upgrades a v1 legacy key check by writing. No write means the check
+      // Swift upgraded was read as v2.
+      expect(supabaseAuth.updateUser).not.toHaveBeenCalled();
+      expect(supabaseAuth.getUser).not.toHaveBeenCalled();
+    }, 60_000);
+
+    it('does not unlock with a wrong passphrase, the old passphrase or another user id', async () => {
+      for (const account of vectors.vault.accounts) {
+        expect(await unlock(account, `${account.passphrase} `), account.name).toBeNull();
+        expect(await unlock(account, account.passphrase, OTHER_ID), account.name).toBeNull();
+        if (account.oldPassphrase) {
+          expect(await unlock(account, account.oldPassphrase), account.name).toBeNull();
+        }
+      }
+      expect(vectors.vault.accounts.some((account) => account.oldPassphrase)).toBe(true);
+      expect(supabaseAuth.updateUser).not.toHaveBeenCalled();
+    }, 60_000);
+
+    it('opens each vault through the vault path, not the legacy fallback', async () => {
+      for (const account of withVault) {
+        const keys = await unlockVault(account.passphrase, validVault(account), account.userId, salt(account));
+        if (!keys) throw new Error(`${account.name}: the vault did not open`);
+        expect(hex(copyMasterKey(keys)), account.name).toBe(account.masterKeyHex);
+      }
+    }, 60_000);
+
+    it('opens with the recovery key Swift showed, in any spelling the web accepts', async () => {
+      for (const account of withRecoveryKey) {
+        const text = account.recoveryKeyText as string;
+        const key = parseRecoveryKey(text);
+        if (!key) throw new Error(`${account.name}: the recovery key did not parse`);
+        expect(formatRecoveryKey(key), account.name).toBe(text);
+        expect(recoveryKeysMatch(text, text.toLowerCase().replace(/-/g, ' ')), account.name).toBe(true);
+        const keys = await openVaultWithRecoveryKey(key, validVault(account), account.userId, salt(account));
+        if (!keys) throw new Error(`${account.name}: the recovery key did not open the vault`);
+        expect(hex(copyMasterKey(keys)), account.name).toBe(account.masterKeyHex);
+
+        // Not under another user id, and not with a key one bit away.
+        expect(await openVaultWithRecoveryKey(key, validVault(account), OTHER_ID, salt(account)), account.name).toBeNull();
+        const flipped = key.slice();
+        flipped[0] ^= 1;
+        expect(await openVaultWithRecoveryKey(flipped, validVault(account), account.userId, salt(account)), account.name).toBeNull();
+      }
+    });
+
+    it('does not open with a recovery key that was replaced', async () => {
+      const replaced = vectors.vault.accounts.filter((account) => account.replacedRecoveryKeyText);
+      expect(replaced.length).toBeGreaterThanOrEqual(2);
+      for (const account of replaced) {
+        const old = parseRecoveryKey(account.replacedRecoveryKeyText as string);
+        if (!old) throw new Error(`${account.name}: the replaced recovery key did not parse`);
+        expect(await openVaultWithRecoveryKey(old, validVault(account), account.userId, salt(account)), account.name).toBeNull();
+      }
+    });
+
+    it('keeps the recovery wrap through a passphrase change, and retires the legacy key check', async () => {
+      const before = vectors.vault.accounts.find((account) => account.name === 'recovery-key-replaced');
+      const after = vectors.vault.accounts.find((account) => account.name === 'rewrapped');
+      if (!before || !after) throw new Error('the re-wrap vectors are missing');
+      expect(validVault(after).recoveryWrap).toEqual(validVault(before).recoveryWrap);
+      expect(validVault(after).wrapVersion).toBe(validVault(before).wrapVersion + 1);
+      expect(validVault(after).keyCheckVersion).toBe(validVault(before).keyCheckVersion + 1);
+      expect(validVault(after).kekSalt).not.toBe(validVault(before).kekSalt);
+      expect(validVault(after).kekSalt).not.toBe(after.metadata.encryption_salt);
+      expect(after.metadata.encryption_salt).toBe(before.metadata.encryption_salt);
+      expect(after.metadata.some_future_field).toEqual(before.metadata.some_future_field);
+
+      // The legacy key check now belongs to a key nobody holds: K does not verify it.
+      const keys = await importMasterKey(unhex(after.masterKeyHex), salt(after));
+      const legacy = [after.metadata.encryption_key_check as string, after.metadata.encryption_key_check_iv as string] as const;
+      expect(after.metadata.encryption_key_check_version).toBe(2);
+      expect(legacy[0]).not.toBe(before.metadata.encryption_key_check);
+      expect(await verifyKeyCheck(keys.encryptionKey, legacy[0], legacy[1], after.userId, 2)).toBe(false);
+      expect(
+        await verifyKeyCheck(
+          keys.encryptionKey,
+          before.metadata.encryption_key_check as string,
+          before.metadata.encryption_key_check_iv as string,
+          before.userId,
+          2
+        )
+      ).toBe(true);
+    });
+
+    it('sets up a new account whose K is random, not derived from the passphrase', async () => {
+      const account = vectors.vault.accounts.find((entry) => entry.name === 'new-account');
+      if (!account) throw new Error('the new-account vector is missing');
+      const derived = await deriveKeys(account.passphrase, salt(account));
+      expect(hex(copyMasterKey(derived))).not.toBe(account.masterKeyHex);
+      const legacy = [account.metadata.encryption_key_check as string, account.metadata.encryption_key_check_iv as string] as const;
+      const keys = await importMasterKey(unhex(account.masterKeyHex), salt(account));
+      expect(await verifyKeyCheck(derived.encryptionKey, legacy[0], legacy[1], account.userId, 2)).toBe(false);
+      expect(await verifyKeyCheck(keys.encryptionKey, legacy[0], legacy[1], account.userId, 2)).toBe(false);
+      expect(validVault(account).kekSalt).not.toBe(account.metadata.encryption_salt);
+      expect(account.metadata.encryption_version).toBe(1);
+    });
+  });
+
+  describe('recovery key text', () => {
+    it('formats the same bytes to the same text', () => {
+      for (const vector of vectors.vault.recoveryKeyText.format) {
+        expect(formatRecoveryKey(unhex(vector.bytesHex)), vector.name).toBe(vector.text);
+        const parsed = parseRecoveryKey(vector.text);
+        expect(parsed && hex(parsed), vector.name).toBe(vector.bytesHex);
+      }
+    });
+
+    it('accepts and refuses the same typed keys', () => {
+      for (const vector of vectors.vault.recoveryKeyText.parse) {
+        const parsed = parseRecoveryKey(vector.input);
+        expect(parsed ? hex(parsed) : null, vector.name).toBe(vector.bytesHex);
+      }
+      const parse = vectors.vault.recoveryKeyText.parse;
+      expect(parse.some((vector) => vector.bytesHex === null)).toBe(true);
+      expect(parse.some((vector) => vector.bytesHex !== null)).toBe(true);
+    });
+  });
+
+  describe('passphrase policy', () => {
+    it('counts, scores and refuses the same passphrases', () => {
+      expect(vectors.vault.passphrasePolicy.minimumLength).toBe(MIN_PASSPHRASE_LENGTH);
+      for (const vector of vectors.vault.passphrasePolicy.cases) {
+        expect(vector.passphrase.length, vector.name).toBe(vector.utf16Length);
+        expect(evaluatePassphraseStrength(vector.passphrase), vector.name).toEqual(vector.strength);
+        expect(validatePassphrasePolicy(vector.passphrase), vector.name).toBe(vector.error);
+      }
+      const cases = vectors.vault.passphrasePolicy.cases;
+      expect(cases.some((vector) => vector.error === null)).toBe(true);
+      expect(new Set(cases.map((vector) => vector.error)).size).toBeGreaterThanOrEqual(3);
+    });
+  });
+
+  describe('stored vault metadata', () => {
+    it('classifies every stored vault the way Swift did', () => {
+      for (const vector of vectors.vault.metadataClasses.vault) {
+        const read = readVaultMetadata(vector.present ? vector.raw : undefined);
+        expect(read.status, vector.name).toBe(vector.status);
+        if (read.status !== 'valid') continue;
+        expect(read.vault.wrapVersion, vector.name).toBe(vector.wrapVersion);
+        expect(read.vault.keyCheckVersion, vector.name).toBe(vector.keyCheckVersion);
+        expect(read.vault.recoveryWrap !== undefined, vector.name).toBe(vector.hasRecoveryWrap);
+      }
+      const statuses = new Set(vectors.vault.metadataClasses.vault.map((vector) => vector.status));
+      expect([...statuses].sort()).toEqual(['absent', 'malformed', 'unsupported', 'valid']);
+    });
+
+    it('classifies every stored recovery wrap the way Swift did', () => {
+      for (const vector of vectors.vault.metadataClasses.recoveryWrap) {
+        expect(readRecoveryWrap(vector.present ? vector.raw : undefined).status, vector.name).toBe(vector.status);
+      }
+      const statuses = new Set(vectors.vault.metadataClasses.recoveryWrap.map((vector) => vector.status));
+      expect([...statuses].sort()).toEqual(['absent', 'malformed', 'unsupported', 'valid']);
     });
   });
 });
