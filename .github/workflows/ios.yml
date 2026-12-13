@@ -1,0 +1,102 @@
+name: iOS
+
+# The iOS app under ios/. Runs only when a path in the iOS plan's "CI scope" changes
+# (docs/plans/2026-12-11-ios-swiftui-app-plan.md), plus the theme generator's inputs and
+# outputs and this file. A change on either side of the shared contract can break the
+# other, so web paths the contract depends on are in the list.
+#
+# Not a required check. A path-filtered workflow never reports on a PR it skips, so a
+# required status here would leave a docs-only PR waiting forever (see
+# docs/setup/ci-workflow.md, Path Filtering). ci.yml keeps its unfiltered triggers.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - 'src/lib/**'
+      - 'src/utils/**'
+      - 'src/services/**'
+      - 'supabase/migrations/**'
+      - 'scripts/crypto-vectors.mjs'
+      - 'src/themes/**'
+      - 'src/components/logoPaths.ts'
+      - 'src/index.css'
+      - 'scripts/generate-theme-css.ts'
+      - 'scripts/theme-swift.ts'
+      - '.github/workflows/ios.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - 'src/lib/**'
+      - 'src/utils/**'
+      - 'src/services/**'
+      - 'supabase/migrations/**'
+      - 'scripts/crypto-vectors.mjs'
+      - 'src/themes/**'
+      - 'src/components/logoPaths.ts'
+      - 'src/index.css'
+      - 'scripts/generate-theme-css.ts'
+      - 'scripts/theme-swift.ts'
+      - '.github/workflows/ios.yml'
+
+# A newer push to the same PR makes the older macOS run worthless; stop paying for it.
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Theme.generated.swift must match src/themes/. Runs on Linux: it needs Node, not Xcode.
+  theme-swift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check generated theme files
+        run: npm run theme:generate -- --check
+
+  # swift test for YidhanCore, then the app built for the simulator with no signing.
+  build:
+    # The Xcode 27 image. It carries 27.0, 27.1 (default) and 27.2; 27.2 is selected
+    # below so CI matches docs/setup/ios-build.md.
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 27.2
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.2.app
+          xcodebuild -version
+          swift --version
+
+      # No caching yet: YidhanCore has no package dependencies, so there is nothing to
+      # restore. The session that adds the first remote package (165) adds a cache of
+      # the SwiftPM checkouts keyed on Package.resolved.
+      - name: Test YidhanCore
+        working-directory: ios/YidhanCore
+        run: swift test
+
+      - name: Build the app for the simulator
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project ios/Yidhan.xcodeproj \
+            -scheme Yidhan \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO

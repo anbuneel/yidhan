@@ -6,6 +6,9 @@ Yidhan uses GitHub Actions for continuous integration. `fast-checks` gates every
 `full-tests`, `service-worker`, `perf` and `e2e` run after it, in parallel. The diagram
 below leaves out `perf`; it runs on everything, like `service-worker`.
 
+The iOS app has its own workflow, `.github/workflows/ios.yml`, which runs only when an
+iOS-related path changes. See **iOS workflow** below.
+
 ## Workflow Behavior
 
 | Change Type | fast-checks | full-tests | service-worker | e2e |
@@ -126,9 +129,36 @@ who can read the run's artifacts. The upload is gated on the credentials being a
 a credentialed failure prints a notice instead (`DECISIONS.md`, 2026-09-08). Do not
 re-open that gate without a redaction step.
 
+### iOS workflow (`ios.yml`)
+
+A separate workflow for the native app under `ios/` (`docs/setup/ios-build.md`).
+
+- **`theme-swift`** (Ubuntu, about a minute): `npm run theme:generate -- --check`. Fails if
+  `src/index.css` or `ios/Yidhan/Theme/Theme.generated.swift` is stale against
+  `src/themes/`.
+- **`build`** (`xcode-27` runner, Xcode 27.2 selected): `swift test` in
+  `ios/YidhanCore`, then `xcodebuild build` of the `Yidhan` scheme for
+  `generic/platform=iOS Simulator` with `CODE_SIGNING_ALLOWED=NO` and a fresh
+  `DerivedData` under `$RUNNER_TEMP`. No caching yet: there are no package dependencies to
+  restore. The session that adds the first remote package adds a SwiftPM cache keyed on
+  `Package.resolved`.
+
+It triggers on PRs to `main` and pushes to `main` that touch `ios/**`, the web paths in the
+iOS plan's CI scope (`src/lib/**`, `src/utils/**`, `src/services/**`,
+`supabase/migrations/**`, `scripts/crypto-vectors.mjs`), the theme generator's inputs and
+outputs (`src/themes/**`, `src/components/logoPaths.ts`, `src/index.css`,
+`scripts/generate-theme-css.ts`, `scripts/theme-swift.ts`), or `ios.yml` itself. A newer
+push to the same PR cancels the older run, since macOS minutes cost more.
+
+**It is not a required check, and must not become one as it stands.** It is
+path-filtered, so on a PR that touches none of those paths it never reports, and a
+required status would sit in "expected" forever, which is the problem described under
+Path Filtering. To make it required, first change it to trigger on everything and skip
+its steps inside the job when no iOS path changed, so it always reports.
+
 ## Path Filtering
 
-There is none, deliberately. It was removed on 2026-09-07.
+There is none in `ci.yml`, deliberately. It was removed on 2026-09-07.
 
 The push trigger used to carry `paths-ignore: ['docs/**', '*.md', 'LICENSE']`, which
 conflicted with branch protection. `main` requires the `fast-checks` status, and a
@@ -223,6 +253,8 @@ If you need to force full tests on a non-src change, you can:
 
 ## History
 
+- **2026-12-13**: Added the `iOS` workflow (`ios.yml`): `swift test` and an unsigned
+  simulator build on Xcode 27.2, path-filtered, not required. (iOS milestone 164)
 - **2026-09-07**: Removed `paths-ignore` from the push trigger — it conflicted with the
   `fast-checks` required status check on `main` (see Path Filtering).
 - **2026-11-27**: Added the `perf` job (item D1 of the shell-size plan).
