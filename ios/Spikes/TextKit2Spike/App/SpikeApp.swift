@@ -5,6 +5,7 @@ import UIKit
 // Launch arguments, for UI tests and manual runs:
 //   -sample <id>               a sample from Samples (default: "demo")
 //   -smartPunctuation off      turn off smart quotes and dashes (default: iOS default)
+//   -caret <n>                 focus the editor with the caret at UTF-16 offset n
 
 @main
 struct TextKit2SpikeApp: App {
@@ -43,6 +44,14 @@ final class SpikeState {
         sampleID = id
         let sample = id == "demo" ? Self.demo : Samples.named(id) ?? Self.demo
         editor.load(html: sample.html)
+    }
+
+    /// Focus with the caret where -caret says. Needs the view in a window, so it runs
+    /// after the screen appears.
+    func focusFromLaunchArguments() {
+        guard let caret = UserDefaults.standard.string(forKey: "caret").flatMap(Int.init) else { return }
+        editor.textView.becomeFirstResponder()
+        editor.textView.selectedRange = NSRange(location: min(caret, editor.textView.textStorage.length), length: 0)
     }
 
     func refresh() {
@@ -89,6 +98,10 @@ struct SpikeScreen: View {
         }
         .background(Theme.bgPrimary)
         .tint(Theme.accent)
+        .task {
+            try? await Task.sleep(for: .milliseconds(300))
+            state.focusFromLaunchArguments()
+        }
     }
 
     private var toolbar: some View {
