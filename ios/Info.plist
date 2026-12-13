@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Newsreader16pt-Regular.ttf</string>
+		<string>Newsreader16pt-Italic.ttf</string>
+		<string>Newsreader16pt-SemiBold.ttf</string>
+		<string>Newsreader16pt-SemiBoldItalic.ttf</string>
+		<string>CourierPrime-Regular.ttf</string>
+		<string>CourierPrime-Bold.ttf</string>
+		<string>CourierPrime-Italic.ttf</string>
+		<string>CourierPrime-BoldItalic.ttf</string>
+	</array>
+</dict>
+</plist>
