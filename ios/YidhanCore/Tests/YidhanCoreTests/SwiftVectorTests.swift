@@ -153,6 +153,8 @@ enum SwiftVectors {
             "keyChecks": ["sealed": sealed, "legacyVersions": legacyVersions],
             "notes": ["masterKeyHex": master.bytes.hex, "encrypted": encrypted, "titles": titles],
             "vault": try await vault(),
+            "letters": try letters(),
+            "backups": try backups(),
         ]
     }
 
