@@ -131,6 +131,79 @@ struct ShouldNotFireTests {
         #expect((try? NoteCipher.read(clearPayload, noteId: noteId, userId: userId, key: key)) == .locked)
     }
 
+    @Test func plaintextWithIncompleteEncryptionFieldsIsRejectedNotLocked() {
+        let key = web.notes.masterKey.encryptionKey
+        let note = web.notes.note(named: "plain")
+        let noteId = uuid(note.noteId)
+        let userId = uuid(note.userId)
+
+        // Text in a plaintext column and one or more encryption fields missing. Missing
+        // fields alone would lock the note; the text makes it a plaintext row.
+        let removals: [(String, (inout StoredNoteFields) -> Void)] = [
+            ("no payload", { $0.encryptedPayload = nil }),
+            ("empty payload", { $0.encryptedPayload = "" }),
+            ("no iv", { $0.encryptionIv = nil }),
+            ("no version", { $0.encryptionVersion = nil }),
+            ("no hash", { $0.contentHash = nil }),
+            ("empty hash", { $0.contentHash = "" }),
+            ("only a version", { $0.encryptedPayload = nil; $0.encryptionIv = nil; $0.contentHash = nil }),
+            ("only a payload", { $0.encryptionIv = nil; $0.encryptionVersion = nil; $0.contentHash = nil }),
+        ]
+        let leaks: [(String, (inout StoredNoteFields) -> Void)] = [
+            ("title", { $0.title = "leaked" }),
+            ("content", { $0.content = "<p>leaked</p>" }),
+            ("both", { $0.title = "leaked"; $0.content = "<p>leaked</p>" }),
+        ]
+        for (removed, remove) in removals {
+            for (leaked, leak) in leaks {
+                var fields = note.fields
+                remove(&fields)
+                leak(&fields)
+                #expect(throws: PlaintextNoteError(noteId: noteId), "\(removed), plaintext \(leaked)") {
+                    try NoteCipher.read(fields, noteId: noteId, userId: userId, key: key)
+                }
+            }
+        }
+
+        // The same for a format version this build does not know, and for a wrong key.
+        var newerFormat = note.fields
+        newerFormat.encryptionVersion = 2
+        newerFormat.title = "leaked"
+        #expect(throws: PlaintextNoteError(noteId: noteId)) { try NoteCipher.read(newerFormat, noteId: noteId, userId: userId, key: key) }
+        var wrongKey = note.fields
+        wrongKey.content = "<p>leaked</p>"
+        #expect(throws: PlaintextNoteError(noteId: noteId)) {
+            try NoteCipher.read(wrongKey, noteId: noteId, userId: userId, key: SymmetricKey(data: Data(repeating: 7, count: 32)))
+        }
+    }
+
+    @Test func halfEncryptedRowWithEmptyPlaintextColumnsStillLocks() throws {
+        let key = web.notes.masterKey.encryptionKey
+        let note = web.notes.note(named: "plain")
+        let removals: [(String, (inout StoredNoteFields) -> Void)] = [
+            ("no payload", { $0.encryptedPayload = nil }),
+            ("empty payload", { $0.encryptedPayload = "" }),
+            ("no iv", { $0.encryptionIv = nil }),
+            ("empty iv", { $0.encryptionIv = "" }),
+            ("no version", { $0.encryptionVersion = nil }),
+            ("no hash", { $0.contentHash = nil }),
+            ("empty hash", { $0.contentHash = "" }),
+            ("only a version", { $0.encryptedPayload = nil; $0.encryptionIv = nil; $0.contentHash = nil }),
+            ("only a payload", { $0.encryptionIv = nil; $0.encryptionVersion = nil; $0.contentHash = nil }),
+            ("only a hash", { $0.encryptedPayload = nil; $0.encryptionIv = nil; $0.encryptionVersion = nil }),
+        ]
+        // Plaintext columns empty as the web stores them, and absent.
+        for emptyColumn in ["", nil] as [String?] {
+            for (removed, remove) in removals {
+                var fields = note.fields
+                fields.title = emptyColumn
+                fields.content = emptyColumn
+                remove(&fields)
+                #expect(try NoteCipher.read(fields, noteId: uuid(note.noteId), userId: uuid(note.userId), key: key) == .locked, "\(removed)")
+            }
+        }
+    }
+
     @Test func ciphertextThatWillNotOpenReadsAsLocked() throws {
         let note = web.notes.note(named: "plain")
         let key = web.notes.masterKey.encryptionKey

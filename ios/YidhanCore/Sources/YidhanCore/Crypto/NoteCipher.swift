@@ -146,10 +146,12 @@ public enum NoteCipher {
     /// Reads a stored row.
     ///
     /// - A row with no encryption fields, or with text in its plaintext columns, throws
-    ///   `PlaintextNoteError`. Nothing from it is returned.
-    /// - A row that is encrypted but does not open returns `ReadNote.locked`: some
-    ///   fields missing, a format version this build does not know, a wrong key, changed
-    ///   bytes, or a payload that is not the note JSON.
+    ///   `PlaintextNoteError`. Nothing from it is returned. The plaintext columns are
+    ///   checked first, so this holds even when some encryption fields are missing.
+    /// - A row with empty plaintext columns that does not open returns
+    ///   `ReadNote.locked`: some encryption fields missing, a format version this build
+    ///   does not know, a wrong key, changed bytes, or a payload that is not the note
+    ///   JSON.
     /// - Otherwise the decrypted title and content.
     public static func read(
         _ fields: StoredNoteFields,
@@ -167,12 +169,15 @@ public enum NoteCipher {
         if !hasPayload && !hasIv && !hasVersion && !hasHash {
             throw PlaintextNoteError(noteId: noteId)
         }
-        if !hasPayload || !hasIv || !hasVersion || !hasHash {
-            // Half-encrypted. Not a plaintext note; it is corruption, so it locks.
-            return .locked
-        }
+        // Text in a plaintext column is a data incident whatever else the row holds, so
+        // this comes before the half-encrypted case. The web checks in the other order
+        // (`decryptNoteIfNeeded`) and would lock such a row; this is stricter.
         if !(fields.title ?? "").isEmpty || !(fields.content ?? "").isEmpty {
             throw PlaintextNoteError(noteId: noteId)
+        }
+        if !hasPayload || !hasIv || !hasVersion || !hasHash {
+            // Half-encrypted, with empty plaintext columns. It is corruption, so it locks.
+            return .locked
         }
         guard fields.encryptionVersion == encryptionVersion else {
             // A newer format. Do not guess at it with this format's rules.
