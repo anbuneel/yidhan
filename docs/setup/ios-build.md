@@ -11,6 +11,7 @@ How to build, test and run the native iPhone app under `ios/`. The plan is
 | `ios/Yidhan.xcodeproj` | The `Yidhan` app: SwiftUI, iPhone only, minimum iOS 17, bundle id `com.yidhan.app`. Links `YidhanCore` as a local package |
 | `ios/Yidhan/` | App sources. The project uses a synchronized folder, so a file added here is in the target without editing `project.pbxproj` |
 | `ios/Yidhan/Theme/Theme.generated.swift` | Theme colours, written by `npm run theme:generate`. Do not edit by hand |
+| `ios/Config/Yidhan.xcconfig` | The app target's bundle id and signing team (empty). Optionally includes `ios/Config/Local.xcconfig`, which is gitignored |
 
 The Capacitor Android app is separate. `capacitor.config.ts` points Capacitor's iOS path
 at a folder that does not exist, so `npx cap sync` never touches `ios/`.
@@ -100,6 +101,93 @@ It runs only on PRs to `main` and pushes to `main` that touch `ios/`, the web pa
 shared contract depends on, the Swift theme generator's inputs, or the workflow
 itself. It is not a required check.
 
+## Run on your own iPhone with a free Apple ID
+
+A free Apple ID gives an Xcode "Personal Team", which can install the app on your own
+phone without the paid membership. Use it for device checks until the membership
+arrives. Every step is the owner's: an agent does not sign in to Xcode, pick a team or
+install on a phone.
+
+### How the team is set
+
+The repo is public, so the team id is never committed. `ios/Config/Yidhan.xcconfig`
+sets an empty `DEVELOPMENT_TEAM` and includes `ios/Config/Local.xcconfig` if that file
+exists. `Local.xcconfig` is gitignored. Without it, the build is unsigned, as in CI.
+
+**Do not pick the team in Xcode's Signing & Capabilities pane.** Xcode writes the
+choice into `project.pbxproj`, which is committed and would override the xcconfig. Set
+it in `Local.xcconfig` instead; the pane then shows it.
+
+### Bundle id: use `com.yidhan.app.dev`
+
+`Local.xcconfig.example` sets `PRODUCT_BUNDLE_IDENTIFIER = com.yidhan.app.dev`. Keep it.
+A Personal Team registers the bundle id as an App ID under itself. Apple says these App
+IDs expire after 7 days, but no Apple page says whether one blocks the paid team from
+registering the same id while it is live (unconfirmed). A separate dev id avoids the
+question. It also lets a dev build and a later TestFlight build of `com.yidhan.app` sit
+on the same phone. Apple's docs say Xcode refuses a bundle id that is not unique.
+
+### Steps
+
+1. Copy the example and set your team id:
+
+   ```bash
+   cp ios/Config/Local.xcconfig.example ios/Config/Local.xcconfig
+   ```
+
+   In Xcode > Settings > Apple Accounts, sign in with your Apple ID. The team appears as
+   "(Personal Team)". Put its team id in `DEVELOPMENT_TEAM` in `Local.xcconfig`. The id
+   is shown in Xcode's account settings, or in the Signing & Capabilities pane after you
+   pick the team; if you pick it there to read the id, run
+   `git checkout ios/Yidhan.xcodeproj/project.pbxproj` afterwards. Where Xcode shows the
+   id is unconfirmed.
+2. Pair the phone. Open Device Hub in Xcode. Connect the phone by cable, tap Trust on
+   the phone, and click Pair if it appears. On iOS 27 or later you can pair over Wi-Fi
+   instead: same network, then Add Device (+) > Pair Nearby Device.
+3. Turn on Developer Mode on the phone: Settings > Privacy & Security > Developer Mode.
+   Tap Restart. After the restart, tap Enable and enter the passcode. The switch only
+   appears after you start pairing.
+4. In Xcode, pick the phone as the run destination and press Run. With automatic
+   signing, Xcode registers the device and makes the provisioning profile. Click
+   Register if it appears under Signing.
+5. If the phone refuses to open the app as an untrusted developer, go to Settings >
+   General > VPN & Device Management, select your Apple ID's developer profile and trust
+   it (unconfirmed: no readable Apple page states this step).
+
+Sources:
+<https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices>,
+<https://developer.apple.com/documentation/xcode/managing-your-simulated-and-physical-devices-in-device-hub>,
+<https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device>.
+
+### Limits of a Personal Team
+
+From Apple's developer account overview
+(<https://developer.apple.com/help/account/basics/about-your-developer-account>):
+
+- Provisioning profiles expire 7 days after they are issued. The app then stops
+  opening; rebuild and run again from Xcode.
+- Up to 10 App IDs, which expire after 7 days.
+- Up to 3 devices, which expire after 7 days.
+- Up to 3 apps per device. Every app you install with the same free team counts, so the owner's Inbax dev build takes one of the three.
+
+Capabilities, from Apple's capability table
+(<https://developer.apple.com/help/account/reference/supported-capabilities-ios>,
+the "Apple Developer" column is the free account):
+
+| Capability | Free team | Needed by |
+|---|---|---|
+| Sign in with Apple | No | 169-3. Needs the paid membership |
+| Push notifications | No | Not planned for v1 |
+| iCloud, Associated domains | No | Not planned for v1 |
+| Background modes | Yes | 168 (background sync task) |
+| Data protection | Yes | 168 (file protection) |
+| Keychain sharing | Yes | Only if the app shares keychain items with an extension |
+
+Face ID is not in the capability table. An app uses it through LocalAuthentication with
+an `NSFaceIDUsageDescription` Info.plist entry, not an entitlement, so it should work on
+a free team (106). Plain keychain storage in the app's own keychain needs no capability
+either. Both of those are unconfirmed: no Apple page read for this guide says so.
+
 ## Signing and TestFlight
 
 **Waiting on the Apple Developer Program membership (not applied for as of 2026-12-13).**
@@ -122,10 +210,11 @@ Xcode's automatic signing can also register it on first build. Unconfirmed.
 
 ### 2. Turn on signing in Xcode
 
-Unconfirmed. Xcode > Settings > Accounts: add the Apple ID. Then in the project, select
-the `Yidhan` target > Signing & Capabilities, keep "Automatically manage signing" on (the
-project already sets `CODE_SIGN_STYLE = Automatic`), and pick the team. Xcode writes the
-team id into `DEVELOPMENT_TEAM` in `project.pbxproj`; commit that change.
+Unconfirmed. Xcode > Settings > Apple Accounts: add the Apple ID. Set the paid team's id
+in `ios/Config/Local.xcconfig` as described in "Run on your own iPhone with a free Apple
+ID", and remove the dev bundle id line there so the build uses `com.yidhan.app`. Do not
+pick the team in the Signing & Capabilities pane: that writes it into the committed
+`project.pbxproj`. The project already sets `CODE_SIGN_STYLE = Automatic`.
 
 ### 3. Create the app record
 
