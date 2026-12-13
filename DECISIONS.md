@@ -19,6 +19,29 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-13 — Not every change needs a PR; the route is chosen by area
+
+**Status:** Active
+
+**Why:** `CLAUDE.md` sent all feature work through a branch and a PR. The iOS plan is
+about 30 sessions of work. A PR and a review round for every screen costs more than it
+finds, and nothing under `ios/` reaches a user until the owner uploads a TestFlight
+build. The owner's other project, Inbax, already chooses the route by area and asked for
+the same here.
+
+**Decision:** Three routes. Docs, copy, CSS, tests and small fixes go direct to `main`.
+Medium changes outside the risky areas go direct after one diff review by a model that
+did not write them. Encryption, sync, auth, sharing, migrations, the service worker, CI,
+dependencies, new surfaces, the web and iOS contract, and anything over about 500 lines
+go through a branch and a PR. Another review round is owed only when the last one found
+something a user could hit in normal use. The iOS plan carries a table of sessions, PRs
+and models per milestone.
+
+**Rejected:** A PR for everything (the cost above). Direct to `main` for everything (a
+defect in encryption, sync or auth is silent and reaches stored data). Taking Inbax's
+standing permission for an agent to merge its own PR in the same change: merging stays
+an explicit request here.
+
 ## 2026-12-12 — Focus mode fills the window, with long lines, and two more writing fonts
 
 **Status:** Active

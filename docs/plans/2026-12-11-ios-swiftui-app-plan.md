@@ -1,5 +1,5 @@
 Status: ACTIVE
-Last verified: 2026-12-12
+Last verified: 2026-12-13
 
 # iOS app in SwiftUI
 
@@ -244,10 +244,74 @@ Swift tests decrypt and re-derive every vector. Swift writes `swift-vectors.json
 a Vitest test decrypts those with the web code. The vectors cover every item above,
 including new-account, migration, re-wrap, backup envelope and title outputs.
 
-**CI scope.** Both vector suites and the HTML corpus run on every PR that touches
-`ios/`, `src/lib/`, `src/utils/` (sanitize, validation, export, backup),
-`src/services/` (sync, notes, vault), `supabase/migrations/` or
+**CI scope.** Both vector suites and the HTML corpus run on every PR, and every push to
+`main`, that touches `ios/`, `src/lib/`, `src/utils/` (sanitize, validation, export,
+backup), `src/services/` (sync, notes, vault), `supabase/migrations/` or
 `scripts/crypto-vectors.mjs`. A change on either side can break the other.
+
+## How the work runs
+
+About 30 sessions, 20 PRs and 10 direct commits. These counts are estimates. A session
+that runs long splits in two, and the table below is updated when it does.
+
+**Sessions.** A session is one Claude Code conversation. It starts from a short state
+summary and ends with something landed: a PR opened, or a commit on `main`. It stays in
+one area (`CLAUDE.md`, Session economy). It reads its milestone below and the contract
+sections that milestone names, not the whole plan.
+
+**Models.** Fable drives the 18 sessions that carry the contract, keys or sync: 165,
+sign-in and unlock in 166, the serializer and the store in 167, 168, 169, letters in
+172, and 106. Opus is enough for the 12 that build screens: 164, the rest of 166 and
+167, the rest of 172, and 105. Sub-agents run on the session's model. Every review
+comes from a model that did not write the change, Codex by default.
+
+**Three routes** (`CLAUDE.md`, Git workflow; `DECISIONS.md`, 2026-12-13). Nothing under
+`ios/` reaches a user until the owner uploads a TestFlight build, so a screen does not
+need a PR. The contract, keys, sync and auth do: a defect there is silent and reaches
+stored data.
+
+- **Branch and PR:** `YidhanCore` crypto and vault procedures, the store and sync
+  engine, auth, letters, Face ID, migrations and Edge Functions, CI, anything that
+  changes a vector or the HTML corpus, and any change under `src/` or `supabase/`.
+- **Direct to `main` after one diff review** by a model that did not write it: screens,
+  the read-only renderer, editor interaction, search, export, settings.
+- **Direct to `main`:** docs, the setup guide, copy, test-only changes, the device
+  checklist.
+
+**Review.** One independent pass per PR. A PR that touches encryption, sync or auth gets
+the multi-agent review; the rest get one `/code-review`. Check each finding against the
+code before acting on it. Another round is owed only when the last one found something
+a user could hit in normal use; an edge case is fixed or filed as an issue, with no new
+round. Each session says what its evidence will be before it edits: vectors for crypto,
+the named web test for a sync rule, a device screenshot for a screen.
+
+**Pushes.** Commit locally as often as needed. Push once per finished piece of work;
+every push to `main` runs CI and redeploys the web app. Check the open PRs before
+starting a session, so two sessions do not build the same thing.
+
+| Item | Sessions | PRs | Direct | What each session lands |
+|---|---|---|---|---|
+| 164 | 1 | 1 | 0 | The scaffold, the empty app and the macOS CI job, as one PR |
+| 165 | 3 | 3 | 0 | (1) The vector script, wire format, keys, key checks, note encryption and hash. (2) Vault procedures over a metadata store: unlock with the legacy fallback, setup, re-wrap, recovery key text, passphrase policy. (3) Letters, the backup envelope, key memory, device timing, CI scope |
+| 166 | 4 | 1 | 3 | (1) Sign-in, unlock, lock and the recording-client test, as a PR. (2) Pull, library, locked cards, privacy screen. (3) Renderer: blocks. (4) Renderer: marks, lists, task lists, links |
+| 167 | 6 | 3 | 3 | (1) The TextKit 2 spike, as a draft PR that carries the result. (2) Schema model, serializer, corpus gate, the headless Tiptap gate and the survey, as a PR. (3) The text view: paragraphs, headings, bold, italic. (4) List editing. (5) Paste, smart punctuation, title, the fidelity gate on screen, failed saves. (6) The notes and queue tables, encrypted autosave and the test-account switch, as a PR |
+| 168 | 5 | 5 | 0 | (1) Schema guard, queue, batches, retries. (2) Note and tag writes: insert mapping, the `updated_at` filter, zero-row cases, rebuild. (3) Pulls, cursors, membership scans. (4) Realtime, conflicts, hydration. (5) Background task, sign-out, file protection, the two-device test; editing turns on for real accounts |
+| 169 | 5 | 5 | 0 | (1) Recovery-key unlock, migration, key-check upgrade. (2) Google and GitHub. (3) Sign in with Apple, on iOS and the web. (4) The Apple code exchange function, token table and worker revocation. (5) Account setup on the phone; deletion request and cancel |
+| 172 | 4 | 1 | 3 | (1) Tags, pin, delete, trash. (2) Search. (3) Letters, as a PR. (4) Export and settings |
+| 106 | 1 | 1 | 0 | Face ID, as one PR |
+| 105 | 1 | 0 | 1 | Privacy manifest, labels, the device checklist |
+
+**Steps that need the owner.** An agent does not do these, and a session that reaches
+one stops and says so.
+
+- The Apple Developer membership, signing, and every TestFlight upload and install.
+- Every check on a real iPhone.
+- Applying a migration by hand, then running `verify_migration_state.sql`.
+- Deploying an Edge Function to production.
+- Supabase dashboard settings: redirect URLs, the Apple provider, client IDs.
+- The Apple Services ID and `.p8` key.
+- Open questions 1 and 4.
+- Merging a PR. An agent merges only when asked.
 
 ## Milestones
 

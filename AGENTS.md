@@ -133,9 +133,30 @@ behaviour.
 
 ## Git workflow
 
-Feature work goes through a branch and a PR. Small, low-risk changes (typos, doc
-touch-ups) may go direct to main — after `npm run check`, or the sync check alone if
-the change is docs-only.
+Not every change needs a PR. Choose the route by area first, then by size
+(`DECISIONS.md`, 2026-12-13). These rules pick a route once the user has asked for the
+Git action; they do not authorise a commit, push or merge by themselves.
+
+- **Direct to `main`:** docs, copy, CSS, test-only changes, small UI changes, and small
+  bug fixes that come with a test that fails before and passes after, outside the PR
+  areas below.
+- **Direct to `main` after one diff review** by a model that did not write the change:
+  medium changes (about 150 to 500 lines) outside the PR areas. iOS screens go this way.
+- **Branch and PR:** encryption and key handling, the sync engine and offline store,
+  auth and account deletion, sharing, migrations and Edge Functions, the service worker
+  and `vite.config.ts`, CI, `vercel.json`, dependency changes, a new surface, the
+  contract the web and iOS share (crypto vectors, the note HTML schema), or anything
+  over about 500 lines.
+
+Before any push that touches `src/`, run `npm run check`; a docs-only push runs the sync
+check alone. Commit locally as often as needed and push once per finished piece of work:
+every push to `main` runs CI and deploys. Check the open PRs before starting, so two
+sessions do not build the same thing. A direct change that alters behaviour carries its
+`docs/progress.md` and changelog entries in the same commit.
+
+**Review rounds.** Check each finding against the code before acting on it. Another
+round is owed only when the last one found something a user could hit in normal use; an
+edge case is fixed or filed as an issue, with no new round.
 
 `AGENTS.md` is generated from `CLAUDE.md` — never edit it directly. The pre-commit hook
 regenerates and stages it from the staged blob. Arm hooks once with
