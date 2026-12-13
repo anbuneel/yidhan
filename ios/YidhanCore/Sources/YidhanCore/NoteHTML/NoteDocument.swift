@@ -49,11 +49,11 @@ public enum NoteBlock: Equatable, Sendable {
     case codeBlock(CodeBlock)
     /// `<hr>`.
     case horizontalRule(attributes: [HTMLAttribute])
-    /// `<ul>`. Rendered by milestone 166-4.
+    /// `<ul>`.
     case bulletList(NoteList)
-    /// `<ol>`. Rendered by milestone 166-4.
+    /// `<ol>`.
     case orderedList(NoteList)
-    /// `<ul data-type="taskList">`. Rendered by milestone 166-4.
+    /// `<ul data-type="taskList">`.
     case taskList(TaskList)
     /// A block element outside the editor's schema, such as `<div>` or an unknown tag.
     /// Its children are kept, so its text is never lost.
@@ -231,7 +231,7 @@ public struct InlineElement: Equatable, Sendable {
     }
 }
 
-/// What an inline element means. Marks are rendered by milestone 166-4.
+/// What an inline element means. `InlineStyle` combines marks for display.
 public struct InlineMark: Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
         case bold, italic, underline, strike, code, highlight, link

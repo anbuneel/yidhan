@@ -333,9 +333,9 @@ struct BlockNodeTests {
     }
 }
 
-// MARK: - Parsed now, rendered by 166-4
+// MARK: - Marks and lists
 
-@Suite("Marks and lists, parsed for 166-4")
+@Suite("Marks and lists")
 struct MarksAndListsTests {
     @Test func marksKeepTheirTagAndOrder() throws {
         let doc = try NoteHTMLParser.parse("<p><strong><em>both</em></strong> <b>b</b></p>")
@@ -349,7 +349,7 @@ struct MarksAndListsTests {
     }
 
     @Test func linkKeepsItsAllowedAttributesInOrder() throws {
-        let doc = try Fixture.document("marks-and-lists-fallback")
+        let doc = try Fixture.document("marks-and-lists")
         guard case .paragraph(let p) = doc.blocks[0] else {
             Issue.record("expected a paragraph")
             return
@@ -366,7 +366,7 @@ struct MarksAndListsTests {
     }
 
     @Test func listsAndTaskLists() throws {
-        let doc = try Fixture.document("marks-and-lists-fallback")
+        let doc = try Fixture.document("marks-and-lists")
         #expect(doc.blocks.count == 4)
         guard case .bulletList(let bullets) = doc.blocks[1],
               case .orderedList(let ordered) = doc.blocks[2],
