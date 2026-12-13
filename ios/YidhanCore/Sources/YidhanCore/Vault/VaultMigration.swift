@@ -16,6 +16,12 @@ public enum VaultMigration {
         /// The legacy key check the unlock verified. `K` must still open it before
         /// anything is wrapped.
         let legacyKeyCheck: LegacyKeyCheckFields
+
+        /// Zeroes this ticket's copy of `K`. `migrate` then throws `KeyMemoryError.wiped`
+        /// and writes nothing. Dropping the ticket wipes it too.
+        public func wipe() {
+            master.wipe()
+        }
     }
 
     public enum Outcome: Sendable, Equatable {
@@ -45,8 +51,11 @@ public enum VaultMigration {
         now: Date,
         random: VaultRandom
     ) async throws -> Outcome {
+        guard !ticket.master.isWiped else { throw KeyMemoryError.wiped }
+        let bytes = PassphraseBytes(passphrase)
+        defer { bytes.wipe() }
         let vault = try VaultBuilder.migratedVault(
-            passphrase: passphrase,
+            passphrase: bytes,
             master: ticket.master,
             legacySalt: ticket.legacySalt,
             userId: ticket.userId,
@@ -83,6 +92,12 @@ public enum LegacyKeyCheckUpgrade {
         let keys: MasterKey
         /// The stored key check the unlock verified.
         let verified: LegacyKeyCheckFields
+
+        /// Zeroes this ticket's copy of `K`. `upgrade` then throws `KeyMemoryError.wiped`
+        /// and writes nothing. Dropping the ticket wipes it too.
+        public func wipe() {
+            keys.wipe()
+        }
     }
 
     public enum Outcome: Sendable, Equatable {
@@ -105,6 +120,7 @@ public enum LegacyKeyCheckUpgrade {
     }
 
     static func upgrade(_ ticket: Ticket, store: some AccountMetadataStore, random: VaultRandom) async throws -> Outcome {
+        guard !ticket.keys.isWiped else { throw KeyMemoryError.wiped }
         let current = try await store.readAccount()
         guard current.userId == ticket.userId else { return .accountChanged }
         guard
@@ -117,7 +133,7 @@ public enum LegacyKeyCheckUpgrade {
             return .keyCheckChanged
         }
 
-        let sealed = try KeyCheck.create(key: ticket.keys.encryptionKey, userId: ticket.userId, iv: random.bytes(AESGCM.ivByteCount))
+        let sealed = try KeyCheck.create(key: try ticket.keys.encryptionKey, userId: ticket.userId, iv: random.bytes(AESGCM.ivByteCount))
         let fields = LegacyKeyCheckFields(keyCheck: sealed.keyCheck, keyCheckIv: sealed.keyCheckIv, format: sealed.format)
         try await store.writeMetadata(fields.jsonFields)
         return .upgraded

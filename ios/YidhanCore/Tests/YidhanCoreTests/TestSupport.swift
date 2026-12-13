@@ -30,6 +30,73 @@ extension SymmetricKey {
     var bytes: Data { withUnsafeBytes { Data($0) } }
 }
 
+// Test-only views of key memory. The library itself never copies key bytes into a
+// `Data`; these do, so a test can compare keys and print vector hex. A wiped key reads
+// as its raw buffer, which is zeros.
+
+extension MasterKey {
+    var bytes: Data { Data(storage.rawContentsForTesting()) }
+}
+
+extension RecoveryKey {
+    var bytes: Data { Data(storage.rawContentsForTesting()) }
+}
+
+extension Argon2id {
+    /// The derivation as a `Data`, for tests that compare outputs.
+    static func derive(
+        passphrase: String,
+        salt: Data,
+        outputByteCount: Int,
+        parameters: Argon2Parameters = .account
+    ) throws -> Data {
+        let output = try derive(passphrase: PassphraseBytes(passphrase), salt: salt, outputByteCount: outputByteCount, parameters: parameters)
+        return Data(output.rawContentsForTesting())
+    }
+}
+
+extension VaultBuilder {
+    // The 165-2 tests call these with a `String`. The library converts a passphrase to
+    // bytes once, at the public entry point, and passes the bytes down.
+
+    static func unlockVault(passphrase: String, vault: VaultMetadata, userId: LowercaseUUID) throws -> MasterKey? {
+        try unlockVault(passphrase: PassphraseBytes(passphrase), vault: vault, userId: userId)
+    }
+
+    static func migratedVault(
+        passphrase: String,
+        master: MasterKey,
+        legacySalt: Data,
+        userId: LowercaseUUID,
+        legacyKeyCheck: LegacyKeyCheckFields,
+        now: Date,
+        random: VaultRandom
+    ) throws -> VaultMetadata {
+        try migratedVault(
+            passphrase: PassphraseBytes(passphrase), master: master, legacySalt: legacySalt, userId: userId,
+            legacyKeyCheck: legacyKeyCheck, now: now, random: random
+        )
+    }
+
+    static func newVault(passphrase: String, userId: LowercaseUUID, now: Date, random: VaultRandom) throws -> NewVault {
+        try newVault(passphrase: PassphraseBytes(passphrase), userId: userId, now: now, random: random)
+    }
+
+    static func rewrappedVault(
+        passphrase: String,
+        master: MasterKey,
+        vault: VaultMetadata,
+        legacySalt: Data,
+        userId: LowercaseUUID,
+        random: VaultRandom
+    ) throws -> Rewrapped {
+        try rewrappedVault(
+            passphrase: PassphraseBytes(passphrase), master: master, vault: vault, legacySalt: legacySalt,
+            userId: userId, random: random
+        )
+    }
+}
+
 /// Byte equality. Swift's `==` on `String` treats a composed and a decomposed spelling
 /// as equal, which is exactly the difference these tests must see.
 func sameBytes(_ lhs: String, _ rhs: String) -> Bool {

@@ -69,8 +69,8 @@ struct WebVectorTests {
             let salt = try #require(Base64.decode(vector.salt))
             let master = try KeyDerivation.legacyMasterKey(passphrase: vector.passphrase, salt: salt)
             // First 32 bytes are the AES key, last 32 the HMAC key.
-            #expect(master.encryptionKey.bytes.hex == vector.encryptionKeyHex, "\(vector.name)")
-            #expect(master.hashKey.bytes.hex == vector.hashKeyHex, "\(vector.name)")
+            #expect(try master.encryptionKey.bytes.hex == vector.encryptionKeyHex, "\(vector.name)")
+            #expect(try master.hashKey.bytes.hex == vector.hashKeyHex, "\(vector.name)")
             #expect(master.bytes.hex == vector.encryptionKeyHex + vector.hashKeyHex, "\(vector.name)")
         }
     }
@@ -147,14 +147,14 @@ struct WebVectorTests {
 
             // The vault key check verifies under K, in format v2.
             let format = KeyCheckFormat.ofVaultKeyCheck(keyCheckVersion: account.vault.keyCheckVersion)
-            #expect(KeyCheck.verify(key: master.encryptionKey, keyCheck: account.vault.keyCheck, keyCheckIv: account.vault.keyCheckIv, userId: userId, format: format))
+            #expect(KeyCheck.verify(key: try master.encryptionKey, keyCheck: account.vault.keyCheck, keyCheckIv: account.vault.keyCheckIv, userId: userId, format: format))
         }
     }
 
     // MARK: Notes
 
     @Test func notesDecryptToTheWebsText() throws {
-        let key = web.notes.masterKey.encryptionKey
+        let key = try web.notes.masterKey.encryptionKey
         for note in web.notes.encrypted {
             let opened = try NoteCipher.decrypt(ciphertext: note.ciphertext, iv: note.iv, noteId: uuid(note.noteId), userId: uuid(note.userId), key: key)
             #expect(sameBytes(opened.title, note.title), "\(note.name)")
@@ -172,8 +172,8 @@ struct WebVectorTests {
         }
     }
 
-    @Test func contentHashMatches() {
-        let hashKey = web.notes.masterKey.hashKey
+    @Test func contentHashMatches() throws {
+        let hashKey = try web.notes.masterKey.hashKey
         for note in web.notes.encrypted {
             let hash = NoteCipher.contentHash(title: note.title, content: note.content, hashKey: hashKey)
             #expect(sameBytes(hash, note.contentHash), "\(note.name)")

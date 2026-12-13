@@ -23,7 +23,7 @@ public enum VaultWrap {
         case didNotUnwrap
     }
 
-    /// Wraps `K` with a fresh random IV.
+    /// Wraps `K` with a fresh random IV. Throws `KeyMemoryError.wiped` for a wiped key.
     public static func wrap(
         _ master: MasterKey,
         kek: SymmetricKey,
@@ -42,7 +42,8 @@ public enum VaultWrap {
         iv: Data
     ) throws -> Wrapped {
         guard wrapVersion >= 1 else { throw Failure.invalidWrapVersion }
-        let sealed = try AESGCM.seal(master.bytes, key: kek, iv: iv, aad: aad(userId: userId, wrapVersion: wrapVersion))
+        let aad = aad(userId: userId, wrapVersion: wrapVersion)
+        let sealed = try master.withBytes { try AESGCM.seal($0, key: kek, iv: iv, aad: aad) }
         return Wrapped(wrappedKey: Base64.encode(sealed), wrapIv: Base64.encode(iv))
     }
 
@@ -59,9 +60,12 @@ public enum VaultWrap {
             wrapVersion >= 1,
             let sealed = Base64.decode(wrappedKey),
             let iv = Base64.decode(wrapIv),
-            let opened = try? AESGCM.open(sealed, key: kek, iv: iv, aad: aad(userId: userId, wrapVersion: wrapVersion)),
-            let master = try? MasterKey(bytes: opened)
+            let opened = try? AESGCM.openSecure(sealed, key: kek, iv: iv, aad: aad(userId: userId, wrapVersion: wrapVersion))
         else {
+            throw .didNotUnwrap
+        }
+        guard let master = try? MasterKey(storage: opened) else {
+            opened.wipe()
             throw .didNotUnwrap
         }
         return master

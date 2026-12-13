@@ -41,6 +41,13 @@ public enum PassphraseUnlock {
         /// Offer a recovery key: the vault opened and holds no recovery wrap, or the
         /// account is about to migrate. Never when a recovery wrap exists in any form.
         public let offerRecoveryKey: Bool
+
+        /// Wipes the key copy in each ticket. A wiped ticket's procedure throws
+        /// `KeyMemoryError.wiped` and writes nothing. The unlocked `keys` are not touched.
+        public func wipe() {
+            migration?.wipe()
+            legacyKeyCheckUpgrade?.wipe()
+        }
     }
 
     public enum Outcome: Sendable {
@@ -71,7 +78,17 @@ public enum PassphraseUnlock {
 
     /// Unlocks from metadata the caller already holds. Design §3.3: the wrapped key
     /// first, then the legacy derivation.
+    ///
+    /// The passphrase is converted to bytes once, here, and those bytes are wiped when
+    /// the call returns. The returned keys and each follow-up ticket are separate copies:
+    /// wipe `keys` on lock and sign-out, and wipe or drop the tickets once used.
     public static func unlock(passphrase: String, account: AccountMetadata) throws -> Outcome {
+        let bytes = PassphraseBytes(passphrase)
+        defer { bytes.wipe() }
+        return try unlock(passphrase: bytes, account: account)
+    }
+
+    static func unlock(passphrase: PassphraseBytes, account: AccountMetadata) throws -> Outcome {
         let metadata = account.metadata
         let userId = account.userId
 
@@ -124,7 +141,7 @@ public enum PassphraseUnlock {
             path: .legacy,
             followUp: FollowUp(
                 migration: absent
-                    ? VaultMigration.Ticket(userId: userId, master: legacy.keys, legacySalt: salt, legacyKeyCheck: legacy.keyCheck)
+                    ? VaultMigration.Ticket(userId: userId, master: try legacy.keys.copy(), legacySalt: salt, legacyKeyCheck: legacy.keyCheck)
                     : nil,
                 legacyKeyCheckUpgrade: legacy.upgrade,
                 offerRecoveryKey: absent
@@ -141,7 +158,7 @@ public enum PassphraseUnlock {
     /// Derive from `encryption_salt` and verify `encryption_key_check`
     /// (`unlockWithLegacyKeys`). Nil for a wrong passphrase.
     private static func unlockWithLegacyKeys(
-        passphrase: String,
+        passphrase: PassphraseBytes,
         salt: Data,
         account: AccountMetadata,
         format: KeyCheckFormat?,
@@ -161,14 +178,14 @@ public enum PassphraseUnlock {
         guard salt.count == KeyDerivation.saltByteCount else { throw Failure.invalidSalt }
 
         let keys = try KeyDerivation.legacyMasterKey(passphrase: passphrase, salt: salt)
-        guard KeyCheck.verify(key: keys.encryptionKey, keyCheck: keyCheck, keyCheckIv: keyCheckIv, userId: account.userId, format: format) else {
+        guard KeyCheck.verify(keys: keys, keyCheck: keyCheck, keyCheckIv: keyCheckIv, userId: account.userId, format: format) else {
             return nil
         }
         let verified = LegacyKeyCheckFields(keyCheck: keyCheck, keyCheckIv: keyCheckIv, format: format)
         return LegacyUnlock(
             keys: keys,
             keyCheck: verified,
-            upgrade: format == .current ? nil : LegacyKeyCheckUpgrade.Ticket(userId: account.userId, keys: keys, verified: verified)
+            upgrade: format == .current ? nil : LegacyKeyCheckUpgrade.Ticket(userId: account.userId, keys: try keys.copy(), verified: verified)
         )
     }
 }

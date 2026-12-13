@@ -58,8 +58,8 @@ enum SwiftVectors {
                 "passphrase": entry.passphrase,
                 "passphraseUtf8Hex": Data(entry.passphrase.utf8).hex,
                 "salt": Base64.encode(sharedSalt),
-                "encryptionKeyHex": master.encryptionKey.bytes.hex,
-                "hashKeyHex": master.hashKey.bytes.hex,
+                "encryptionKeyHex": try master.encryptionKey.bytes.hex,
+                "hashKeyHex": try master.hashKey.bytes.hex,
             ]
         }
         let kekSalt = fakeBytes("kek-salt", 16)
@@ -216,7 +216,7 @@ struct SwiftVectorTests {
                 iv: try #require(note["iv"] as? String),
                 noteId: uuid(try #require(note["noteId"] as? String)),
                 userId: uuid(try #require(note["userId"] as? String)),
-                key: master.encryptionKey
+                key: try master.encryptionKey
             )
             #expect(sameBytes(opened.title, try #require(note["title"] as? String)))
             #expect(sameBytes(opened.content, try #require(note["content"] as? String)))
