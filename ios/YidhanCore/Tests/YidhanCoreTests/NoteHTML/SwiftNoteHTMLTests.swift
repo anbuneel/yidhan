@@ -97,6 +97,106 @@ enum SwiftNoteHTML {
         return cases.map { ($0.0, EditableDocument(blocks: $0.1)) }
     }
 
+    /// Documents made by driving the editor's engine (167-3): what its edits produce,
+    /// so the web checks the editor's output and not only hand-built models.
+    static var edited: [(name: String, document: EditableDocument)] {
+        func edit(_ name: String, _ html: String, _ body: (EditorSession) -> Void) -> (String, EditableDocument) {
+            guard case .editable(let note) = FidelityGate.open(html) else { fatalError("\(name): \(html) is not editable") }
+            let session = EditorSession(note: note, storage: NSMutableAttributedString())
+            body(session)
+            session.contentDidChange()
+            return (name, session.document)
+        }
+        func at(_ text: String, _ session: EditorSession) -> Int { EditorKit.location(of: text, in: session) }
+        let caret = { (location: Int) in NSRange(location: location, length: 0) }
+        return [
+            edit("edited/returnAtEndOfBoldThenTyped", "<p><strong>bold</strong></p>") { s in
+                EditorKit.type("x", at: s.engine.insertParagraphBreak(replacing: caret(4)), in: s)
+            },
+            edit("edited/returnAtEndOfHeadingThenTyped", "<h1>Title</h1>") { s in
+                EditorKit.type("body", at: s.engine.insertParagraphBreak(replacing: caret(5)), in: s)
+            },
+            edit("edited/returnInsideHeading", "<h3>TitleTwo</h3>") { s in
+                s.engine.insertParagraphBreak(replacing: caret(5))
+            },
+            edit("edited/returnAtStartOfParagraph", "<p>abc</p>") { s in
+                s.engine.insertParagraphBreak(replacing: caret(0))
+            },
+            edit("edited/emptiedLastHeading", "<p>a</p><h1>b</h1>") { s in
+                EditorKit.deleteBackward(at: 3, in: s)
+            },
+            edit("edited/emptyHeadingInTheMiddle", "<p>a</p><p></p><p>b</p>") { s in
+                s.engine.setTextBlock(.heading(.two), for: caret(2))
+            },
+            edit("edited/headingCommandOverThreeBlocks", "<p>aa</p><p>bb</p><p>cc</p><p>dd</p>") { s in
+                s.engine.setTextBlock(.heading(.three), for: NSRange(location: 1, length: at("cc", s) + 1 - 1))
+            },
+            edit("edited/headingFromMarkedParagraph", "<p>a <em>b</em> <strong>c</strong></p>") { s in
+                s.engine.setTextBlock(.heading(.one), for: caret(0))
+            },
+            edit("edited/paragraphFromHeading", "<h2>Back to body</h2><p>x</p>") { s in
+                s.engine.setTextBlock(.paragraph, for: caret(0))
+            },
+            edit("edited/hardBreakInBoldHeading", "<h2><strong>ab</strong></h2>") { s in
+                s.engine.insertHardBreak(replacing: caret(1))
+            },
+            edit("edited/hardBreakAtEndOfParagraph", "<p>end</p><p>next</p>") { s in
+                s.engine.insertHardBreak(replacing: caret(3))
+            },
+            edit("edited/boldAcrossParagraphs", "<p>one</p><h2>two</h2>") { s in
+                s.engine.toggleMark(.bold, at: NSRange(location: 1, length: 5))
+            },
+            edit("edited/italicInsideBold", "<p><strong>abc</strong></p>") { s in
+                s.engine.toggleMark(.italic, at: NSRange(location: 1, length: 1))
+            },
+            edit("edited/boldOverAHardBreak", "<p>a<br>b</p>") { s in
+                s.engine.toggleMark(.bold, at: NSRange(location: 0, length: 3))
+            },
+            edit("edited/boldRemovedFromMiddle", "<p><strong>abcde</strong></p>") { s in
+                s.engine.toggleMark(.bold, at: NSRange(location: 2, length: 1))
+            },
+            edit("edited/boldWithCaretThenTyped", "<p>ab</p>") { s in
+                s.engine.toggleMark(.bold, at: caret(1))
+                EditorKit.type("XY", at: 1, in: s)
+            },
+            edit("edited/returnInListItem", "<ul><li><p>onetwo</p></li></ul><p></p>") { s in
+                s.engine.insertParagraphBreak(replacing: caret(3))
+            },
+            edit("edited/returnTwiceInOrderedItem", "<ol><li><p>onetwo</p></li></ol><p></p>") { s in
+                let next = s.engine.insertParagraphBreak(replacing: caret(3))
+                s.engine.insertParagraphBreak(replacing: caret(next - 1))
+            },
+            edit("edited/typedInListItem", "<ol><li><p>one</p></li><li><p>two</p></li></ol>") { s in
+                EditorKit.type("!", at: 3, in: s)
+            },
+            edit("edited/joinedItemIntoParagraph", "<p>intro</p><ul><li><p>item</p></li><li><p>next</p></li></ul><p></p>") { s in
+                s.engine.replace(NSRange(location: at("item", s) - 1, length: 1), with: "", marks: [])
+            },
+            edit("edited/emptiedLastListItem", "<ul><li><p>a</p></li><li><p>b</p></li></ul>") { s in
+                EditorKit.deleteBackward(at: 3, in: s)
+            },
+            edit("edited/paragraphEditBesideLists", "<p>intro</p><ul><li><p>one</p></li><li><p><strong>two</strong><br>more</p></li><li><p></p></li></ul><ol><li><p>first</p></li></ol><ul><li><p>adjacent</p></li></ul><p>outro</p>") { s in
+                EditorKit.type(" more", at: 5, in: s)
+            },
+            edit("edited/unicodeKeptBesideAnEdit", "<p>caf\u{E9} cafe\u{301}</p><p>\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467} \u{1F1EE}\u{1F1F3} \u{1F44D}\u{1F3FD}</p><p>edit here</p>") { s in
+                EditorKit.type("x", at: at("here", s), in: s)
+            },
+            edit("edited/loadedDoubleSpaceThenTyped", "<p>a  b</p>") { s in
+                EditorKit.type("c", at: 4, in: s)
+            },
+            edit("edited/typedIntoEmptyNote", "") { s in
+                EditorKit.type("first words", at: 0, in: s)
+            },
+            edit("edited/everythingDeleted", "<h1>gone</h1>") { s in
+                s.engine.replace(NSRange(location: 0, length: 4), with: "", marks: [])
+            },
+            edit("edited/spacesTypedAtEdges", "<p>mid</p>") { s in
+                EditorKit.type("  ", at: 3, in: s)
+                EditorKit.type(" ", at: 0, in: s)
+            },
+        ]
+    }
+
     /// Every editable web corpus case, opened and saved unedited.
     static var reopened: [(name: String, document: EditableDocument)] {
         WebNoteCorpus.loaded.cases.compactMap { entry in
@@ -106,7 +206,7 @@ enum SwiftNoteHTML {
     }
 
     static func build() -> [(name: String, html: String)] {
-        (built + reopened).map { ($0.name, NoteHTMLSerializer.serializeForSave($0.document)) }
+        (built + edited + reopened).map { ($0.name, NoteHTMLSerializer.serializeForSave($0.document)) }
     }
 
     /// Plain JSON with every non-ASCII UTF-16 unit escaped, so composed and decomposed

@@ -69,11 +69,17 @@ private func model(_ html: String) -> EditableDocument? {
         ("<p>a<!-- c -->b</p>", .notStoredForm),
         ("<ul></ul>", .emptyList),
         ("<ul><li></li></ul><p></p>", .listItemContent),
-        ("<p>a</p><h1></h1>", .endsInEmptyBlock),
-        ("<ul><li><p>a</p></li><li><p></p></li></ul>", .endsInEmptyBlock),
     ])
     func notTheStoredFormIsReadOnly(html: String, expected: ReadOnlyReason) {
         #expect(reason(html) == expected)
+    }
+
+    /// The text view keeps an empty last block's kind (167-3), so these open editable,
+    /// with their bytes unchanged.
+    @Test(arguments: ["<p>a</p><h1></h1>", "<ul><li><p>a</p></li><li><p></p></li></ul>", "<h2></h2>", "<ol><li><p></p></li></ol>"])
+    func aNoteEndingInAnEmptyBlockIsEditable(html: String) throws {
+        let document = try #require(model(html))
+        #expect(NoteHTMLSerializer.serialize(document).utf8.elementsEqual(html.utf8))
     }
 
     /// The gate is a pure function of the input: it hands back no rewritten HTML, so a

@@ -36,11 +36,6 @@ public enum ReadOnlyReason: String, CaseIterable, Codable, Sendable {
     /// Tab, line feed, carriage return or form feed in text, which ProseMirror would
     /// collapse, or U+2028 or U+2029, which the editor uses for line structure.
     case whitespace
-    /// The note ends in an empty heading or an empty list item. The text view keeps a
-    /// block's type on the character that ends it, so an empty last block has nowhere to
-    /// keep it (167-1 RESULTS.md, finding 4). The web writes these only through imports:
-    /// on any edit TrailingNode adds a paragraph after them.
-    case endsInEmptyBlock
     /// Inside the subset, but the serializer does not reproduce the stored bytes: a
     /// `<br />`, `&quot;`, marks in another order, split marks, a dropped attribute,
     /// whitespace between blocks. Never repaired.
@@ -50,6 +45,9 @@ public enum ReadOnlyReason: String, CaseIterable, Codable, Sendable {
 /// What the fidelity gate decided for a note.
 public enum FidelityResult: Equatable, Sendable {
     /// The note can be edited; the model serializes back to exactly the stored bytes.
+    /// A note that ends in an empty heading or list item is editable too: the text view
+    /// keeps the last paragraph's kind beside its text (`EditorEngine.lastBlock`), so an
+    /// empty last block keeps its type (167-3).
     case editable(EditableDocument)
     /// The note opens read-only and is never saved from iOS.
     case readOnly(ReadOnlyReason)
@@ -75,24 +73,10 @@ public enum FidelityGate {
         } catch {
             return .readOnly(error.reason)
         }
-        if endsInEmptyBlock(document) {
-            return .readOnly(.endsInEmptyBlock)
-        }
         guard NoteHTMLSerializer.serialize(document).utf8.elementsEqual(storedHTML.utf8) else {
             return .readOnly(.notStoredForm)
         }
         return .editable(document)
-    }
-
-    private static func endsInEmptyBlock(_ document: EditableDocument) -> Bool {
-        switch document.blocks.last {
-        case .heading(_, let content)?:
-            content.isEmpty
-        case .bulletList(let items)?, .orderedList(let items)?:
-            items.last?.content.isEmpty ?? false
-        default:
-            false
-        }
     }
 }
 

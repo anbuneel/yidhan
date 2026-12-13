@@ -167,6 +167,24 @@
       "storedUtf8Hex": "3c703e3c2f703e"
     },
     {
+      "name": "spike/endsInEmptyHeading",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>a</p><h1></h1>",
+      "stored": "<p>a</p><h1></h1>",
+      "storedAfterFirstTransaction": "<p>a</p><h1></h1><p></p>",
+      "storedUtf8Hex": "3c703e613c2f703e3c68313e3c2f68313e"
+    },
+    {
+      "name": "spike/endsInEmptyListItem",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li><li><p></p></li></ul>",
+      "stored": "<ul><li><p>a</p></li><li><p></p></li></ul>",
+      "storedAfterFirstTransaction": "<ul><li><p>a</p></li><li><p></p></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e3c2f703e3c2f6c693e3c2f756c3e"
+    },
+    {
       "name": "spike/emptyString",
       "source": "import",
       "expect": "editable",
@@ -378,24 +396,6 @@
       "input": "<p>a\nb</p>",
       "stored": "<p>a\nb</p>",
       "storedUtf8Hex": "3c703e610a623c2f703e"
-    },
-    {
-      "name": "spike/endsInEmptyHeading",
-      "source": "editor",
-      "expect": "endsInEmptyBlock",
-      "input": "<p>a</p><h1></h1>",
-      "stored": "<p>a</p><h1></h1>",
-      "storedAfterFirstTransaction": "<p>a</p><h1></h1><p></p>",
-      "storedUtf8Hex": "3c703e613c2f703e3c68313e3c2f68313e"
-    },
-    {
-      "name": "spike/endsInEmptyListItem",
-      "source": "editor",
-      "expect": "endsInEmptyBlock",
-      "input": "<ul><li><p>a</p></li><li><p></p></li></ul>",
-      "stored": "<ul><li><p>a</p></li><li><p></p></li></ul>",
-      "storedAfterFirstTransaction": "<ul><li><p>a</p></li><li><p></p></li></ul><p></p>",
-      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e3c2f703e3c2f6c693e3c2f756c3e"
     },
     {
       "name": "node/paragraph",
