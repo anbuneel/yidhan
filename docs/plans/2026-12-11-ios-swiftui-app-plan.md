@@ -315,9 +315,12 @@ starting a session, so two sessions do not build the same thing.
 **Order.** `165-2` means the second session of 165 in the table. A session starts when
 what it needs has landed; sessions with nothing between them run at the same time.
 
-- **164 first.** Everything needs `ios/` to exist. The scaffold and CI job land now.
-  The TestFlight half waits on the Apple membership, which is not applied for as of
-  2026-12-13. Nothing else waits on it until a build must reach a phone.
+- **164 first.** Everything needs `ios/` to exist. The scaffold and CI job landed on
+  2026-12-13 (#329). The TestFlight half waits on the Apple membership, which is not
+  applied for as of 2026-12-13. Until then, a build reaches the owner's phone through
+  an install from Xcode with a free Apple ID (a Personal Team), as the owner decided
+  on 2026-12-13. `docs/setup/ios-build.md` owns the steps and the limits. It does not
+  replace the membership for TestFlight, 169-3 or 105.
 - **After 164, three at once:** 165-1, the editor spike (167-1, which needs only
   Xcode), and 166-3 (the renderer works from stored HTML fixtures and needs no keys).
 - **165 is serial:** 165-1, then 165-2, then 165-3.
@@ -336,7 +339,8 @@ what it needs has landed; sessions with nothing between them run at the same tim
 one stops and says so.
 
 - Applying to the Apple Developer Program. Not done as of 2026-12-13.
-- Signing, and every TestFlight upload and install.
+- Signing, every install on the phone from Xcode, and every TestFlight upload and
+  install.
 - Every check on a real iPhone.
 - Applying a migration by hand, then running `verify_migration_state.sql`.
 - Deploying an Edge Function to production.
