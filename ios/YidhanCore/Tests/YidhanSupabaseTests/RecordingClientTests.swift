@@ -204,13 +204,42 @@ struct RecordingClientLaunchTests {
         await first.signIn(email: account.email, password: VectorAccounts.password)
 
         recorder.server.revokeAll(userId: account.userId)
+        let before = recorder.requests.count
         let relaunched = AppSession(gateway: recorder.gateway(storage: storage))
         await relaunched.start()
+        let afterRelaunch = recorder.requests.dropFirst(before).map(\.description)
 
         #expect(relaunched.screen == .signIn)
         #expect(relaunched.keyHolder.isEmpty)
+        #expect(storage.isEmpty, "the refused session is cleared")
         #expect(recorder.violations.isEmpty, "\(recorder.violations)")
-        #expect(recorder.requests.contains { $0.description == "POST /auth/v1/token?grant_type=refresh_token" })
+        #expect(afterRelaunch.contains("POST /auth/v1/token?grant_type=refresh_token"), "\(afterRelaunch)")
+        #expect(!afterRelaunch.contains("GET /auth/v1/user"), "no read is tried with a refused session")
+    }
+
+    @Test func restoreNeverReturnsAUserForARefusedExpiredSession() async {
+        // supabase-swift also refreshes an expired stored session by itself when the
+        // client is made, so the screen ends on sign-in either way. This asks the gateway
+        // directly: it must not hand back the stored user for a session it could not
+        // refresh.
+        let account = VectorAccounts.named("migrated")
+        let recorder = Recorder()
+        recorder.server.add(account)
+        recorder.server.tokenLifetime = 5
+        let storage = InMemoryAuthStorage()
+        _ = try? await recorder.gateway(storage: storage).signIn(email: account.email, password: VectorAccounts.password)
+        recorder.server.revokeAll(userId: account.userId)
+
+        let relaunched = recorder.gateway(storage: storage)
+        let restored: SignedInUser?
+        do {
+            restored = try await relaunched.restoreSession()
+        } catch {
+            #expect(error as? AuthGatewayError == .sessionRejected)
+            restored = nil
+        }
+        #expect(restored == nil)
+        #expect(storage.isEmpty)
     }
 
     @Test func wrongCredentialsShowTheWebsText() async {
@@ -300,5 +329,138 @@ struct RecorderSelfTests {
         #expect(policy.violation(request("POST", "/auth/v1/recover")) != nil)
         #expect(policy.violation(request("POST", "/functions/v1/delete-account")) != nil)
         #expect(policy.violation(request("POST", "/storage/v1/object/x")) != nil)
+    }
+}
+
+/// Passing trouble keeps the session; only a refusal ends it. Each test fails on the code
+/// before the fix in review of PR 335.
+@MainActor
+@Suite("Recording client: what signs a user out")
+struct RecordingClientSessionKeepingTests {
+    static let rateLimited = FakeSupabaseServer.Reply.json(status: 429, ["code": .string("over_request_rate_limit"), "message": .string("Request rate limit reached")])
+    static let timedOut = FakeSupabaseServer.Reply.json(status: 408, ["code": .string("request_timeout"), "message": .string("Request timeout")])
+    static let refusedToken = FakeSupabaseServer.Reply.json(status: 401, ["code": .string("bad_jwt"), "message": .string("invalid JWT: token is expired")])
+
+    /// A first launch that signs in with tokens that expire at once, so the next launch
+    /// has to refresh.
+    func signedInWithAnExpiredToken(_ recorder: Recorder, _ storage: InMemoryAuthStorage) async -> VectorAccounts.Account {
+        let account = VectorAccounts.named("migrated")
+        recorder.server.add(account)
+        recorder.server.tokenLifetime = 5
+        let first = AppSession(gateway: recorder.gateway(storage: storage))
+        await first.start()
+        await first.signIn(email: account.email, password: VectorAccounts.password)
+        return account
+    }
+
+    @Test(arguments: ["429", "408"])
+    func aRefreshThatIsRateLimitedOrTimesOutAtLaunchKeepsTheSession(status: String) async {
+        let recorder = Recorder()
+        let storage = InMemoryAuthStorage()
+        _ = await signedInWithAnExpiredToken(recorder, storage)
+        let reply = status == "429" ? Self.rateLimited : Self.timedOut
+        recorder.server.scriptRefreshes(reply, reply, reply, reply)
+
+        let relaunched = AppSession(gateway: recorder.gateway(storage: storage))
+        await relaunched.start()
+
+        #expect(relaunched.screen == .locked)
+        #expect(!storage.isEmpty, "a \(status) is not a sign-out")
+        #expect(recorder.violations.isEmpty, "\(recorder.violations)")
+    }
+
+    @Test func aRateLimitedReadDuringUnlockKeepsTheSession() async {
+        let account = VectorAccounts.named("migrated")
+        let recorder = Recorder()
+        recorder.server.add(account)
+        let storage = InMemoryAuthStorage()
+        let session = AppSession(gateway: recorder.gateway(storage: storage))
+        await session.start()
+        await session.signIn(email: account.email, password: VectorAccounts.password)
+
+        recorder.server.scriptUserReads(Self.rateLimited)
+        await session.unlock(passphrase: account.rightPassphrase)
+
+        #expect(session.screen == .locked)
+        #expect(session.unlockNoticeText == UnlockCopy.generic)
+        #expect(!storage.isEmpty)
+        await session.unlock(passphrase: account.rightPassphrase)
+        #expect(session.screen == .unlocked, "the next try works")
+    }
+
+    @Test func aTokenRefusedWhileTheRefreshTokenIsGoodRefreshesAndKeepsTheSession() async {
+        // A phone clock running slow: the SDK thinks the access token is live, the
+        // server does not.
+        let account = VectorAccounts.named("migrated")
+        let recorder = Recorder()
+        recorder.server.add(account)
+        let storage = InMemoryAuthStorage()
+        let session = AppSession(gateway: recorder.gateway(storage: storage))
+        await session.start()
+        await session.signIn(email: account.email, password: VectorAccounts.password)
+        let before = recorder.requests.count
+
+        recorder.server.scriptUserReads(Self.refusedToken)
+        await session.unlock(passphrase: account.rightPassphrase)
+
+        #expect(session.screen == .unlocked)
+        #expect(!storage.isEmpty)
+        #expect(recorder.requests.dropFirst(before).map(\.description) == [
+            "GET /auth/v1/user",
+            "POST /auth/v1/token?grant_type=refresh_token",
+            "GET /auth/v1/user",
+        ])
+        #expect(recorder.violations.isEmpty, "\(recorder.violations)")
+    }
+
+    @Test func aTokenRefusedWhoseRefreshIsRefusedToSignsOut() async {
+        let account = VectorAccounts.named("migrated")
+        let recorder = Recorder()
+        recorder.server.add(account)
+        let storage = InMemoryAuthStorage()
+        let session = AppSession(gateway: recorder.gateway(storage: storage))
+        await session.start()
+        await session.signIn(email: account.email, password: VectorAccounts.password)
+
+        recorder.server.revokeAll(userId: account.userId)
+        await session.unlock(passphrase: account.rightPassphrase)
+
+        #expect(session.screen == .signIn)
+        #expect(session.keyHolder.isEmpty)
+        #expect(storage.isEmpty)
+    }
+
+    @Test func aLateRefusalForASignedOutUserLeavesTheNextUsersSessionAlone() async throws {
+        let first = VectorAccounts.named("migrated")
+        let second = VectorAccounts.named("migrated-other-user")
+        let recorder = Recorder()
+        recorder.server.add(first)
+        recorder.server.add(second)
+        let storage = InMemoryAuthStorage()
+        let gateway = recorder.gateway(storage: storage)
+        _ = try await gateway.signIn(email: first.email, password: VectorAccounts.password)
+
+        // The first user's read is held on the wire.
+        let held = HeldReply()
+        recorder.server.holdNextUserRead(held)
+        let reader = gateway.metadataReader
+        let reading = Task { try await reader.readAccount() }
+        await held.untilArrived()
+
+        // The first user signs out (the server ends their tokens) and the second signs in.
+        await gateway.signOut()
+        _ = try await gateway.signIn(email: second.email, password: VectorAccounts.password)
+        let secondSession = storage.snapshot
+        let before = recorder.requests.count
+
+        // Now the first user's read is answered: 401, their token is gone.
+        held.open()
+        _ = try? await reading.value
+
+        #expect(storage.snapshot == secondSession, "the second user's session is untouched")
+        #expect(gateway.client.auth.currentSession?.user.id.uuidString.lowercased() == second.userId)
+        #expect(!recorder.requests.dropFirst(before).contains { $0.description.contains("refresh_token") || $0.path == "/auth/v1/logout" })
+        let account = try await reader.readAccount()
+        #expect(account.userId.value == second.userId)
     }
 }

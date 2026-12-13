@@ -53,6 +53,10 @@ public final class AppSession {
     @ObservationIgnored private var epoch = 0
     @ObservationIgnored private var backgroundedAt: ContinuousClock.Instant?
     @ObservationIgnored private var lockouts: [LowercaseUUID: Lockout] = [:]
+    @ObservationIgnored private var hasStarted = false
+    /// The server sign-out still running. A sign-in waits for it, so a late global
+    /// logout cannot end the session that sign-in creates.
+    @ObservationIgnored private var pendingSignOut: Task<Void, Never>?
 
     private struct Lockout {
         var failedAttempts = 0
@@ -78,7 +82,9 @@ public final class AppSession {
 
     /// Restores a stored session. Runs once, at launch.
     public func start() async {
-        guard let gateway, screen == .starting else { return }
+        guard let gateway, screen == .starting, !hasStarted else { return }
+        hasStarted = true
+        epoch += 1
         let started = epoch
         do {
             let restored = try await gateway.restoreSession()
@@ -107,6 +113,10 @@ public final class AppSession {
         epoch += 1
         let started = epoch
         isWorking = true
+        if let pendingSignOut {
+            await pendingSignOut.value
+            guard epoch == started else { return }
+        }
         do {
             let signedIn = try await gateway.signIn(email: email, password: password)
             guard epoch == started else { return }
@@ -119,11 +129,19 @@ public final class AppSession {
         }
     }
 
-    /// Clears the keys and the screen first, then ends the session on the server.
+    /// Clears the keys and the screen first, then ends the session on the server. A
+    /// sign-in started meanwhile waits until the server sign-out has finished.
     public func signOut() async {
         guard let gateway, screen != .notConfigured else { return }
         showSignIn()
-        await gateway.signOut()
+        let previous = pendingSignOut
+        let task = Task {
+            await previous?.value
+            await gateway.signOut()
+        }
+        pendingSignOut = task
+        await task.value
+        if pendingSignOut == task { pendingSignOut = nil }
     }
 
     // MARK: Unlock and lock
@@ -142,6 +160,9 @@ public final class AppSession {
             return
         }
 
+        // A new epoch, so the setup check still reading from the screen's arrival cannot
+        // move the screen or sign out from under this unlock.
+        epoch += 1
         let started = epoch
         isWorking = true
         let reader = ExpectedUserReader(base: gateway.metadataReader, userId: user.id)
@@ -154,9 +175,11 @@ public final class AppSession {
             }
         }.value
 
-        // Locked, signed out or switched user while it ran: the result goes nowhere.
-        guard epoch == started, screen == .locked, self.user == user else { return }
+        // Locked, signed out or switched user while it ran: the result goes nowhere. Each
+        // of those reset `isWorking` itself.
+        guard epoch == started else { return }
         isWorking = false
+        guard screen == .locked, self.user == user else { return }
 
         switch result {
         case .success(.unlocked(let unlocked)):

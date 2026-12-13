@@ -162,7 +162,21 @@ final class RecordingURLProtocol: URLProtocol, @unchecked Sendable {
             headers: request.allHTTPHeaderFields ?? [:],
             body: Self.body(of: request)
         )
-        switch recorder.handle(recorded) {
+        if let held = recorder.server.takeHold(for: recorded) {
+            // Answer later, on this loading thread's run loop, once the test releases it.
+            nonisolated(unsafe) let runLoop = CFRunLoopGetCurrent()
+            held.hold { [self] in
+                let reply = recorder.handle(recorded)
+                CFRunLoopPerformBlock(runLoop, CFRunLoopMode.commonModes.rawValue) { self.deliver(reply, for: url) }
+                CFRunLoopWakeUp(runLoop)
+            }
+            return
+        }
+        deliver(recorder.handle(recorded), for: url)
+    }
+
+    private func deliver(_ reply: FakeSupabaseServer.Reply, for url: URL) {
+        switch reply {
         case .failure(let error):
             client?.urlProtocol(self, didFailWithError: error)
         case .response(let status, let data):
@@ -195,6 +209,47 @@ final class RecordingURLProtocol: URLProtocol, @unchecked Sendable {
     }
 }
 
+/// One request held back until the test opens it.
+final class HeldReply: @unchecked Sendable {
+    private let lock = NSLock()
+    private var release: (() -> Void)?
+    private var isOpen = false
+    private var watchers: [CheckedContinuation<Void, Never>] = []
+
+    /// Called from the loading thread with the work that answers the request.
+    func hold(_ work: @escaping () -> Void) {
+        let (runNow, waiting): (Bool, [CheckedContinuation<Void, Never>]) = lock.withLock {
+            if isOpen { return (true, []) }
+            release = work
+            let waiting = watchers
+            watchers = []
+            return (false, waiting)
+        }
+        waiting.forEach { $0.resume() }
+        if runNow { work() }
+    }
+
+    func untilArrived() async {
+        await withCheckedContinuation { continuation in
+            let arrived = lock.withLock {
+                if release != nil { return true }
+                watchers.append(continuation)
+                return false
+            }
+            if arrived { continuation.resume() }
+        }
+    }
+
+    func open() {
+        let work: (() -> Void)? = lock.withLock {
+            isOpen = true
+            defer { release = nil }
+            return release
+        }
+        work?()
+    }
+}
+
 /// supabase-swift's session storage, in memory. A test that "relaunches" builds a second
 /// gateway over the same storage.
 final class InMemoryAuthStorage: AuthLocalStorage, @unchecked Sendable {
@@ -206,6 +261,8 @@ final class InMemoryAuthStorage: AuthLocalStorage, @unchecked Sendable {
     func remove(key: String) throws { _ = lock.withLock { items.removeValue(forKey: key) } }
 
     var isEmpty: Bool { lock.withLock { items.isEmpty } }
+    /// The stored values, to tell one stored session from another.
+    var snapshot: [String: Data] { lock.withLock { items } }
 }
 
 /// A Supabase auth server in memory: password sign-in, refresh, user read, logout. Error
@@ -233,6 +290,9 @@ final class FakeSupabaseServer: @unchecked Sendable {
     private var accessTokens: [String: String] = [:]
     private var refreshTokens: [String: String] = [:]
     private var signInFailure: Reply?
+    private var userReadScript: [Reply] = []
+    private var refreshScript: [Reply] = []
+    private var heldUserRead: HeldReply?
     /// Lifetime of issued access tokens. Below about 30 seconds supabase-swift treats a
     /// session as expired at once.
     var tokenLifetime: Int {
@@ -259,8 +319,38 @@ final class FakeSupabaseServer: @unchecked Sendable {
         lock.withLock { signInFailure = reply }
     }
 
+    /// The next `GET /auth/v1/user` requests get these replies, whatever the token.
+    func scriptUserReads(_ replies: Reply...) {
+        lock.withLock { userReadScript = replies }
+    }
+
+    /// The next refresh-token grants get these replies, and no token is used up.
+    func scriptRefreshes(_ replies: Reply...) {
+        lock.withLock { refreshScript = replies }
+    }
+
+    /// The next `GET /auth/v1/user` waits until the test opens `held`, then is answered
+    /// as the server stands at that moment.
+    func holdNextUserRead(_ held: HeldReply) {
+        lock.withLock { heldUserRead = held }
+    }
+
+    func takeHold(for request: RecordedRequest) -> HeldReply? {
+        lock.withLock {
+            guard request.method == "GET", request.path == "/auth/v1/user", let held = heldUserRead else { return nil }
+            heldUserRead = nil
+            return held
+        }
+    }
+
     func reply(to request: RecordedRequest) -> Reply {
         lock.withLock {
+            if request.method == "GET", request.path == "/auth/v1/user", !userReadScript.isEmpty {
+                return userReadScript.removeFirst()
+            }
+            if request.path == "/auth/v1/token", request.query["grant_type"] == "refresh_token", !refreshScript.isEmpty {
+                return refreshScript.removeFirst()
+            }
             switch (request.method, request.path) {
             case ("POST", "/auth/v1/token") where request.query["grant_type"] == "password":
                 if let signInFailure { return signInFailure }

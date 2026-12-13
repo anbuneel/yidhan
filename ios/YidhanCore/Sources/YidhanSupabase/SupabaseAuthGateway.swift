@@ -49,15 +49,13 @@ public final class SupabaseAuthGateway: AuthGateway {
             let session = try await client.auth.session
             return SignedInUser(id: LowercaseUUID(session.user.id))
         } catch {
-            switch Self.classifyRestore(error) {
-            case .network:
-                return SignedInUser(id: LowercaseUUID(stored.user.id))
-            case .sessionRejected:
-                await clearLocalSession()
+            if Self.classify(error) == .sessionRejected {
+                // supabase-swift has already removed the refused session.
                 throw AuthGatewayError.sessionRejected
-            case .server(let message):
-                throw AuthGatewayError.server(message: message)
             }
+            // Offline, rate-limited, a timeout or a server error: keep the session and
+            // show the unlock screen. Unlocking reads again and says what went wrong.
+            return SignedInUser(id: LowercaseUUID(stored.user.id))
         }
     }
 
@@ -78,10 +76,6 @@ public final class SupabaseAuthGateway: AuthGateway {
         try? await client.auth.signOut()
     }
 
-    private func clearLocalSession() async {
-        try? await client.auth.signOut(scope: .local)
-    }
-
     // MARK: Error mapping
 
     static func isNetwork(_ error: any Error) -> Bool {
@@ -90,18 +84,19 @@ public final class SupabaseAuthGateway: AuthGateway {
         return nsError.domain == NSURLErrorDomain
     }
 
-    /// A refresh the server refuses means the session is over. A 5xx is not that.
-    static func classifyRestore(_ error: any Error) -> AuthGatewayError {
+    /// Maps an error from getting or refreshing the session.
+    ///
+    /// Only `sessionMissing` means the session is over. supabase-swift throws it when no
+    /// session is stored, and when the server refuses a refresh outright
+    /// (`session_not_found`, `session_expired`, `refresh_token_not_found`,
+    /// `refresh_token_already_used`, a banned user); in that case it has already removed
+    /// that session, and only that one. Everything else, a 408, a 429, a 5xx or another
+    /// client error, is passing trouble and must not sign anyone out.
+    static func classify(_ error: any Error) -> AuthGatewayError {
         if isNetwork(error) { return .network }
         if let auth = error as? AuthError {
-            switch auth {
-            case .sessionMissing:
-                return .sessionRejected
-            case .api(let message, _, _, let response):
-                return (400..<500).contains(response.statusCode) ? .sessionRejected : .server(message: message)
-            default:
-                return .sessionRejected
-            }
+            if case .sessionMissing = auth { return .sessionRejected }
+            return .server(message: auth.message)
         }
         return .server(message: "")
     }
@@ -137,51 +132,81 @@ struct SupabaseMetadataReader: AccountMetadataReader {
     }
 
     func readAccount() async throws -> AccountMetadata {
-        let accessToken: String
+        let session: Session
         do {
-            accessToken = try await client.auth.session.accessToken
+            session = try await client.auth.session
         } catch {
-            let mapped = SupabaseAuthGateway.classifyRestore(error)
-            if mapped == .sessionRejected { await clearLocalSession() }
-            throw mapped
+            throw SupabaseAuthGateway.classify(error)
         }
 
+        let first = try await fetchUser(accessToken: session.accessToken)
+        guard first.isRefused else { return try first.account() }
+
+        // The server refused a token this device thought was live: a clock that runs
+        // slow, or a token that expired on the way. Refresh once and try again, but only
+        // while the stored session is still the one that failed. A late answer for a
+        // user who has since signed out must not touch the next user's session.
+        guard client.auth.currentSession?.accessToken == session.accessToken else {
+            throw VaultProcedureError.accountChanged
+        }
+        let refreshed: Session
+        do {
+            refreshed = try await client.auth.refreshSession(refreshToken: session.refreshToken)
+        } catch {
+            // A refused refresh comes back as sessionMissing, with that session already
+            // removed by supabase-swift. Anything else keeps the session.
+            throw SupabaseAuthGateway.classify(error)
+        }
+
+        let second = try await fetchUser(accessToken: refreshed.accessToken)
+        guard second.isRefused else { return try second.account() }
+        // A token minted a moment ago is refused too: the user is gone or banned. Remove
+        // the session, if it is still this one.
+        if client.auth.currentSession?.accessToken == refreshed.accessToken {
+            try? await client.auth.signOut(scope: .local)
+        }
+        throw AuthGatewayError.sessionRejected
+    }
+
+    private struct UserReply {
+        let status: Int
+        let data: Data
+
+        /// 401 or 403: the server refused the token.
+        var isRefused: Bool { status == 401 || status == 403 }
+
+        func account() throws -> AccountMetadata {
+            guard (200..<300).contains(status) else { throw AuthGatewayError.server(message: "") }
+            guard
+                let user = try? JSONDecoder().decode(UserResponse.self, from: data),
+                let userId = LowercaseUUID(user.id)
+            else {
+                throw AuthGatewayError.server(message: "")
+            }
+            let metadata: [String: JSONValue]
+            switch user.userMetadata {
+            case .none, .null?: metadata = [:]
+            case .object(let object)?: metadata = object
+            default: throw AuthGatewayError.server(message: "")
+            }
+            return AccountMetadata(userId: userId, metadata: metadata)
+        }
+    }
+
+    private func fetchUser(accessToken: String) async throws -> UserReply {
         var request = URLRequest(url: userURL)
         request.httpMethod = "GET"
         request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         request.setValue(anonKey, forHTTPHeaderField: "apikey")
         request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
-
-        let data: Data
-        let response: URLResponse
         do {
-            (data, response) = try await urlSession.data(for: request)
+            let (data, response) = try await urlSession.data(for: request)
+            guard let http = response as? HTTPURLResponse else { throw AuthGatewayError.server(message: "") }
+            return UserReply(status: http.statusCode, data: data)
+        } catch let error as AuthGatewayError {
+            throw error
         } catch {
             throw SupabaseAuthGateway.isNetwork(error) ? AuthGatewayError.network : AuthGatewayError.server(message: "")
         }
-        guard let http = response as? HTTPURLResponse else { throw AuthGatewayError.server(message: "") }
-        if http.statusCode == 401 || http.statusCode == 403 {
-            await clearLocalSession()
-            throw AuthGatewayError.sessionRejected
-        }
-        guard (200..<300).contains(http.statusCode) else { throw AuthGatewayError.server(message: "") }
-
-        guard
-            let user = try? JSONDecoder().decode(UserResponse.self, from: data),
-            let userId = LowercaseUUID(user.id)
-        else {
-            throw AuthGatewayError.server(message: "")
-        }
-        let metadata: [String: JSONValue]
-        switch user.userMetadata {
-        case .none, .null?: metadata = [:]
-        case .object(let object)?: metadata = object
-        default: throw AuthGatewayError.server(message: "")
-        }
-        return AccountMetadata(userId: userId, metadata: metadata)
-    }
-
-    private func clearLocalSession() async {
-        try? await client.auth.signOut(scope: .local)
     }
 }

@@ -12,8 +12,9 @@ public struct SignedInUser: Sendable, Equatable {
 /// Why an auth call failed. The server's own text travels in `.server` only so it can be
 /// mapped to the web's wording (`SignInErrorText`); it is never shown or logged as is.
 public enum AuthGatewayError: Error, Equatable, Sendable {
-    /// The server refused the session: expired or revoked refresh token, deleted user, or
-    /// a 401 or 403 on a read. The local session is already cleared.
+    /// The server refused the session: a refresh token it no longer accepts, or a read
+    /// refused even after a fresh refresh. That session is already cleared. A rate limit
+    /// or a timeout is never this.
     case sessionRejected
     /// No connection, a timeout, or a response that never arrived.
     case network
@@ -27,10 +28,10 @@ public enum AuthGatewayError: Error, Equatable, Sendable {
 public protocol AuthGateway: Sendable {
     /// The stored session's user, or nil when none is stored.
     ///
-    /// Asks the server: the session is refreshed when expired, then the user is read
-    /// fresh. A rejected session is cleared and throws `.sessionRejected`. When the
-    /// server cannot be reached, returns the stored session's user, so the app can show
-    /// the unlock screen; unlocking needs the server anyway.
+    /// Refreshes the session when it has expired. A refresh the server refuses clears
+    /// the session and throws `.sessionRejected`. Anything passing (no connection, a
+    /// timeout, a rate limit, a server error) keeps the session and returns its user, so
+    /// the app can show the unlock screen; unlocking reads the server anyway.
     func restoreSession() async throws -> SignedInUser?
 
     /// Email and password sign-in (`signInWithPassword` on the web).

@@ -491,3 +491,106 @@ struct SignInErrorTextTests {
         #expect(SignInErrorText.text(for: CancellationError()) == "An error occurred. Please try again")
     }
 }
+
+// Races found in review of PR 335. Each test fails on the code before the fix.
+@MainActor
+@Suite("Session: races")
+struct SessionRaceTests {
+    @Test func aSignInWaitsUntilTheServerSignOutHasFinished() async {
+        let harness = SessionHarness(accounts: ["migrated"])
+        await harness.signInAndUnlock("migrated")
+        let gate = Gate()
+        harness.gateway.gateInSignOut = gate
+        let session = harness.session
+
+        let signingOut = Task { await session.signOut() }
+        await gate.untilArrived()
+        #expect(session.screen == .signIn)
+        #expect(session.keyHolder.isEmpty)
+
+        let signIns = harness.gateway.signInCount
+        let signingIn = Task { await session.signIn(email: harness.account("migrated").email, password: VaultVectors.Account.password) }
+        for _ in 0..<20 { await Task.yield() }
+        #expect(harness.gateway.signInCount == signIns, "no sign-in reaches the server while the logout runs")
+        #expect(session.isWorking)
+
+        await gate.open()
+        await signingOut.value
+        await signingIn.value
+        #expect(harness.gateway.signInCount == signIns + 1)
+        #expect(session.screen == .locked)
+        #expect(!session.isWorking)
+    }
+
+    @Test func aLateSetUpCheckThatFailsDoesNotSignOutAnUnlockedUser() async {
+        let harness = SessionHarness(accounts: ["migrated"])
+        // Read 1 is the setup check when the unlock screen opens. It waits, then reports
+        // the session refused, as a stale answer would.
+        let gate = Gate()
+        harness.gateway.gateForRead[1] = gate
+        harness.gateway.behaviourForRead[1] = .rejectSession
+        await harness.session.start()
+        let session = harness.session
+        let signingIn = Task {
+            await session.signIn(email: harness.account("migrated").email, password: VaultVectors.Account.password)
+        }
+        await gate.untilArrived()
+        #expect(session.screen == .locked)
+
+        await session.unlock(passphrase: harness.account("migrated").rightPassphrase)
+        #expect(session.screen == .unlocked)
+        await gate.open()
+        await signingIn.value
+
+        #expect(session.screen == .unlocked)
+        #expect(session.keyHolder.keys != nil)
+    }
+
+    @Test func aSetUpCheckThatFinishesDuringAnUnlockLeavesNothingRunning() async {
+        let harness = SessionHarness(accounts: ["no-salt"])
+        let setUpCheck = Gate()
+        let unlockRead = Gate()
+        harness.gateway.gateForRead[1] = setUpCheck
+        harness.gateway.gateForRead[2] = unlockRead
+        await harness.session.start()
+        let session = harness.session
+        let signingIn = Task {
+            await session.signIn(email: harness.account("no-salt").email, password: VaultVectors.Account.password)
+        }
+        await setUpCheck.untilArrived()
+        let unlocking = Task { await session.unlock(passphrase: "a passphrase this account never set") }
+        await unlockRead.untilArrived()
+        #expect(session.isWorking)
+
+        await setUpCheck.open()
+        await signingIn.value
+        await unlockRead.open()
+        await unlocking.value
+
+        #expect(session.screen == .needsWebSetup)
+        #expect(!session.isWorking, "the screen is not left busy")
+        #expect(session.keyHolder.isEmpty)
+    }
+
+    @Test func startRunsOnceEvenWhenCalledTwice() async {
+        let harness = SessionHarness(accounts: ["migrated"])
+        let store = harness.stores["migrated"]!
+        harness.gateway.setSignedIn(store)
+        harness.gateway.restore(.success(SignedInUser(id: store.userId)))
+        let gate = Gate()
+        harness.gateway.gateForRestore[1] = gate
+        let session = harness.session
+
+        let first = Task { await session.start() }
+        await gate.untilArrived()
+        await session.start()
+        await session.unlock(passphrase: harness.account("migrated").rightPassphrase)
+        await gate.open()
+        await first.value
+        await session.unlock(passphrase: harness.account("migrated").rightPassphrase)
+
+        #expect(harness.gateway.restoreCount == 1)
+        #expect(session.screen == .unlocked)
+        #expect(session.keyHolder.keys != nil)
+    }
+}

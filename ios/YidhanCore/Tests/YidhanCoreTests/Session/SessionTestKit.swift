@@ -67,6 +67,15 @@ final class FakeAuthGateway: AuthGateway, @unchecked Sendable {
     private(set) var signInCount = 0
     private(set) var signOutCount = 0
     private(set) var readCount = 0
+    private(set) var restoreCount = 0
+    /// Gates for single reads, by read number from 1. Each waits before it answers.
+    var gateForRead: [Int: Gate] = [:]
+    /// How single reads behave, by read number from 1. Others use `reads(_:)`.
+    var behaviourForRead: [Int: ReadBehaviour] = [:]
+    /// Gates for single restores, by call number from 1.
+    var gateForRestore: [Int: Gate] = [:]
+    /// When set, the server sign-out waits here before it finishes.
+    var gateInSignOut: Gate?
     /// When set, every account read waits here before it answers.
     var gateBeforeRead: Gate?
     /// When set, every account read takes the account, then waits here before it
@@ -99,7 +108,9 @@ final class FakeAuthGateway: AuthGateway, @unchecked Sendable {
     }
 
     func restoreSession() async throws -> SignedInUser? {
-        try lock.withLock { try restoreAnswer.get() }
+        let number = lock.withLock { restoreCount += 1; return restoreCount }
+        if let gate = gateForRestore[number] { await gate.pass() }
+        return try lock.withLock { try restoreAnswer.get() }
     }
 
     func signIn(email: String, password: String) async throws -> SignedInUser {
@@ -119,6 +130,7 @@ final class FakeAuthGateway: AuthGateway, @unchecked Sendable {
             signOutCount += 1
             signedIn = nil
         }
+        if let gateInSignOut { await gateInSignOut.pass() }
     }
 
     var metadataReader: any AccountMetadataReader { Reader(gateway: self) }
@@ -130,9 +142,10 @@ final class FakeAuthGateway: AuthGateway, @unchecked Sendable {
 
     private func read() async throws -> AccountMetadata {
         if let gateBeforeRead { await gateBeforeRead.pass() }
+        let number = lock.withLock { readCount += 1; return readCount }
+        if let gate = gateForRead[number] { await gate.pass() }
         let (store, behaviour): (FakeAccountStore?, ReadBehaviour) = lock.withLock {
-            readCount += 1
-            return (signedIn, readBehaviour)
+            (signedIn, behaviourForRead[number] ?? readBehaviour)
         }
         switch behaviour {
         case .answer: break
