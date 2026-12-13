@@ -264,8 +264,14 @@ sign-in and unlock in 166, the serializer and the store in 167, 168, 169, letter
 172, and 106. Opus is enough for the 12 that build screens: 164, the rest of 166 and
 167, the rest of 172, and 105. Gemini Neon (`gemini-4-neon-high`), run through the `agy`
 CLI as on Inbax, can drive any build session in place of either. Sub-agents run on the
-session's model. Every review comes from a model that did not write the change: Codex by
-default, and Codex or a Claude model when Gemini builds.
+session's model. Opus builds the first session, 164.
+
+**Orchestrator.** One session runs the plan and builds nothing. It starts each build
+session with a brief: the milestone, the numbered session, the route, the evidence, and
+the points where it must stop for the owner. It reads each report, checks the result
+against the diff, and updates the table below. A session that ends in a PR works in its
+own worktree. Sessions that commit direct to `main` share the checkout and run one at a
+time. Sessions run in parallel wherever the **Order** list allows.
 
 **Three routes** (`CLAUDE.md`, Git workflow; `DECISIONS.md`, 2026-12-13). Nothing under
 `ios/` reaches a user until the owner uploads a TestFlight build, so a screen does not
@@ -280,12 +286,15 @@ stored data.
 - **Direct to `main`:** docs, the setup guide, copy, test-only changes, the device
   checklist.
 
-**Review.** One independent pass per PR. A PR that touches encryption, sync or auth gets
-the multi-agent review; the rest get one `/code-review`. Check each finding against the
-code before acting on it. Another round is owed only when the last one found something
-a user could hit in normal use; an edge case is fixed or filed as an issue, with no new
-round. Each session says what its evidence will be before it edits: vectors for crypto,
-the named web test for a sync rule, a device screenshot for a screen.
+**Review.** The Claude and Codex GitHub bots review every PR. That is the review: no
+session adds a multi-agent round on top unless the owner asks for one. The Claude bot
+reviews once, when the PR opens, so open a PR when the work is finished, not as an early
+draft. A direct commit on the middle route gets one diff review from a model that did
+not write it. Check each finding against the code before acting on it. Another round is
+owed only when the last one found something a user could hit in normal use; an edge case
+is fixed or filed as an issue, with no new round. Each session says what its evidence
+will be before it edits: vectors for crypto, the named web test for a sync rule, a
+device screenshot for a screen.
 
 **Pushes.** Commit locally as often as needed. Push once per finished piece of work;
 every push to `main` runs CI and redeploys the web app. Check the open PRs before
@@ -303,10 +312,31 @@ starting a session, so two sessions do not build the same thing.
 | 106 | 1 | 1 | 0 | Face ID, as one PR |
 | 105 | 1 | 0 | 1 | Privacy manifest, labels, the device checklist |
 
+**Order.** `165-2` means the second session of 165 in the table. A session starts when
+what it needs has landed; sessions with nothing between them run at the same time.
+
+- **164 first.** Everything needs `ios/` to exist. The scaffold and CI job land now.
+  The TestFlight half waits on the Apple membership, which is not applied for as of
+  2026-12-13. Nothing else waits on it until a build must reach a phone.
+- **After 164, three at once:** 165-1, the editor spike (167-1, which needs only
+  Xcode), and 166-3 (the renderer works from stored HTML fixtures and needs no keys).
+- **165 is serial:** 165-1, then 165-2, then 165-3.
+- **166:** 166-1 needs 165-2. 166-2 needs 166-1. 166-4 follows 166-3.
+- **167:** 167-2 needs the spike's result and the renderer's parser (166-4). Sessions
+  3, 4 and 5 share the text view and run in order. 167-6 needs 165-3 and runs beside
+  them.
+- **168 is serial** and needs 167-6. Its five sessions change the same engine.
+- **Beside 168:** 169-1 (needs 166-1), 169-2, and 169-4, which is server work. 169-3
+  needs the Apple membership. 169-5 needs 169-1.
+- **Early from 172:** search (172-2) and export and settings (172-4) need only 166-2.
+  Tags and trash (172-1) and letters (172-3) need 168.
+- **106** needs 166-1 and can run any time after it. **105** is last.
+
 **Steps that need the owner.** An agent does not do these, and a session that reaches
 one stops and says so.
 
-- The Apple Developer membership, signing, and every TestFlight upload and install.
+- Applying to the Apple Developer Program. Not done as of 2026-12-13.
+- Signing, and every TestFlight upload and install.
 - Every check on a real iPhone.
 - Applying a migration by hand, then running `verify_migration_state.sql`.
 - Deploying an Edge Function to production.
