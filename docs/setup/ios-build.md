@@ -32,14 +32,19 @@ No simulator is needed. Tests use Swift Testing (`import Testing`).
 
 ## Dependencies
 
-`YidhanCore` has one: libsodium, for Argon2id, through
-[`jedisct1/swift-sodium`](https://github.com/jedisct1/swift-sodium) (ISC licence, by
-libsodium's author). Only its `Clibsodium` product is linked, which is a prebuilt
-libsodium 1.0.22; the Swift wrapper is not built. The package's last tag is from 2020, so
-`Package.swift` pins a commit on `master` by revision. To move the pin, change the
-revision, run `swift package resolve` in `ios/YidhanCore`, build the app once so Xcode
-rewrites its own pin file, and commit both `Package.resolved` files. The vectors below
-must still pass.
+`YidhanCore` has two, both pinned exactly in `Package.swift`.
+
+- libsodium, for Argon2id, through
+  [`jedisct1/swift-sodium`](https://github.com/jedisct1/swift-sodium) (ISC licence, by
+  libsodium's author). Only its `Clibsodium` product is linked, which is a prebuilt
+  libsodium 1.0.22; the Swift wrapper is not built. The package's last tag is from 2020,
+  so the pin is a commit on `master`, by revision.
+- [SwiftSoup](https://github.com/scinfu/SwiftSoup) 2.15.0 (MIT licence), which parses
+  stored note HTML.
+
+To move a pin, change it in `Package.swift`, run `swift package resolve` in
+`ios/YidhanCore`, build the app once so Xcode rewrites its own pin file, and commit both
+`Package.resolved` files. After a libsodium change the vectors below must still pass.
 
 AES-GCM and HMAC come from CryptoKit.
 
