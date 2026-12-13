@@ -1,0 +1,10 @@
+// Copy to Local.xcconfig in this folder. Local.xcconfig is gitignored; never commit it.
+// See docs/setup/ios-build.md, "Run on your own iPhone with a free Apple ID".
+
+// Your team id: Xcode > Settings > Apple Accounts, select the account, then the team.
+// A free Apple ID shows a "Personal Team".
+DEVELOPMENT_TEAM = YOUR_TEAM_ID
+
+// A development bundle id, so the free team never registers com.yidhan.app, and a dev
+// build and a later TestFlight build can sit on the same phone.
+PRODUCT_BUNDLE_IDENTIFIER = com.yidhan.app.dev

@@ -79,6 +79,8 @@ ios/**/.build/
 ios/**/.swiftpm/
 ios/**/DerivedData/
 ios/**/xcuserdata/
+# Per-developer signing team and bundle id (ios/Config/Local.xcconfig.example).
+ios/Config/Local.xcconfig
 
 # Capacitor general
 *.keystore
