@@ -29,6 +29,27 @@ struct KeyMemoryTests {
         bytes.wipe()
     }
 
+    /// Two tasks that compare the same two keys from opposite sides must not
+    /// deadlock. Each comparison holds both buffers' locks at once, so they have to
+    /// be taken in one fixed order.
+    @Test func comparingTwoKeysFromBothSidesAtOnceDoesNotDeadlock() throws {
+        let first = SecureBytes(copying: [UInt8](repeating: 7, count: 64))
+        let second = try first.copy()
+        let group = DispatchGroup()
+        let mismatches = ManagedAtomicCounter()
+        for (left, right) in [(first, second), (second, first)] {
+            group.enter()
+            Thread.detachNewThread {
+                for _ in 0..<20_000 where !left.constantTimeEquals(right) {
+                    mismatches.increment()
+                }
+                group.leave()
+            }
+        }
+        #expect(group.wait(timeout: .now() + 20) == .success, "the comparisons deadlocked")
+        #expect(mismatches.value == 0)
+    }
+
     @Test func deinitWipesTheBufferBeforeFreeingIt() {
         let seen = Observed()
         do {
@@ -306,4 +327,12 @@ private final class Observed: @unchecked Sendable {
     }
 
     var value: [UInt8]? { lock.withLock { contents } }
+}
+
+/// A counter two threads can bump.
+private final class ManagedAtomicCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    func increment() { lock.lock(); count += 1; lock.unlock() }
+    var value: Int { lock.lock(); defer { lock.unlock() }; return count }
 }

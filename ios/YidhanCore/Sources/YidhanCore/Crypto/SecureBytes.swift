@@ -97,11 +97,14 @@ final class SecureBytes: @unchecked Sendable {
     }
 
     /// Constant time over the bytes. False when either side is wiped or the lengths
-    /// differ.
+    /// differ. Holds both locks at once, so it always takes them in address order:
+    /// `a.constantTimeEquals(b)` and `b.constantTimeEquals(a)` on two threads would
+    /// otherwise deadlock.
     func constantTimeEquals(_ other: SecureBytes) -> Bool {
         guard count == other.count, self !== other else { return self === other && !isWiped }
-        let result = try? withBytes { left in
-            try other.withBytes { right in
+        let (outer, inner) = ObjectIdentifier(self) < ObjectIdentifier(other) ? (self, other) : (other, self)
+        let result = try? outer.withBytes { left in
+            try inner.withBytes { right in
                 var difference: UInt8 = 0
                 for index in 0..<count {
                     difference |= left[index] ^ right[index]
