@@ -316,6 +316,9 @@ struct WebVectors: Decodable {
     let recoveryKeyText: RecoveryKeyTextVectors
     let passphrasePolicy: PassphrasePolicyVectors
     let vault: VaultVectors
+    // Session 165-3. The types are in LettersAndBackups/LetterBackupTestKit.swift.
+    let letters: LetterVectors
+    let backups: BackupVectors
 }
 
 extension WebVectors.Notes {

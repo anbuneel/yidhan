@@ -5279,5 +5279,752 @@
         }
       ]
     }
+  },
+  "letters": {
+    "origin": "https://fake-letters.example",
+    "encryptionVersion": 1,
+    "letters": [
+      {
+        "name": "plain",
+        "title": "A fake letter",
+        "content": "<p>Hello from a fake note.</p>",
+        "tags": [
+          {
+            "name": "fake",
+            "color": "sage"
+          }
+        ],
+        "sharedAt": "2026-12-13T09:30:15.250Z",
+        "randomHex": [
+          "0c6c55f98421e332dbc2d3a1e441d00e6127d21181ebeb7db9952896f35370d0",
+          "c1c156b40b82b1145c48e2adcab43816",
+          "be31a2beb36194f1fe7aabda"
+        ],
+        "keyHex": "0c6c55f98421e332dbc2d3a1e441d00e6127d21181ebeb7db9952896f35370d0",
+        "keyFragment": "DGxV-YQh4zLbwtOh5EHQDmEn0hGB6-t9uZUolvNTcNA",
+        "token": "wcFWtAuCsRRcSOKtyrQ4Fg",
+        "encryptedPayload": "WPb3nfIV95wydWThxsiN6yNEPOMy5og0m4LVY2iL3CIfkbBse9R12wbpo4jDg1syZt60vrQBM2nTKz+0e6jvj2HJt8peYvH9Et2MtoRJqyEOo1mJRagPZ8mxDgwRe8rtLyUlAQXDfzKoptAGamXkCxrConi72UtoiX7ZvjV9gtXNTCXe9jitDt4FXV9FXGunDEvHno9orbQquJEjz212CJXEVRZRQ9deV8QXw26Y",
+        "iv": "vjGivrNhlPH+eqva",
+        "encryptionVersion": 1,
+        "payloadUtf8Hex": "7b2276657273696f6e223a312c227469746c65223a22412066616b65206c6574746572222c22636f6e74656e74223a223c703e48656c6c6f2066726f6d20612066616b65206e6f74652e3c2f703e222c2274616773223a5b7b226e616d65223a2266616b65222c22636f6c6f72223a2273616765227d5d2c227368617265644174223a22323032362d31322d31335430393a33303a31352e3235305a227d",
+        "linkWithSlug": "https://fake-letters.example/s/wcFWtAuCsRRcSOKtyrQ4Fg/a-fake-letter#k=DGxV-YQh4zLbwtOh5EHQDmEn0hGB6-t9uZUolvNTcNA",
+        "linkWithoutSlug": "https://fake-letters.example/s/wcFWtAuCsRRcSOKtyrQ4Fg#k=DGxV-YQh4zLbwtOh5EHQDmEn0hGB6-t9uZUolvNTcNA"
+      },
+      {
+        "name": "empty",
+        "title": "",
+        "content": "",
+        "tags": [],
+        "sharedAt": "2026-12-13T09:30:15.250Z",
+        "randomHex": [
+          "a1e2ee70f7abba2d480ffad6644ddb4b5caa3104512350c25d835791e4cf1377",
+          "244ed37924c6957f620385e6682ae45f",
+          "1d306424ba6a372498011cde"
+        ],
+        "keyHex": "a1e2ee70f7abba2d480ffad6644ddb4b5caa3104512350c25d835791e4cf1377",
+        "keyFragment": "oeLucPerui1ID_rWZE3bS1yqMQRRI1DCXYNXkeTPE3c",
+        "token": "JE7TeSTGlX9iA4XmaCrkXw",
+        "encryptedPayload": "v2rFXIxd7Ukr01+YpGTY2VCN5wDlaGIqGC6bIXGWYgfUvrlcDCbm+M51YMFYyy4tHNoVbGlPkRWh9lb0/nnT6/txFBozS1aqvR6BzKo/G1MSUd5SS8jGCDzIuo1kO5mMUbOZCE0=",
+        "iv": "HTBkJLpqNySYARze",
+        "encryptionVersion": 1,
+        "payloadUtf8Hex": "7b2276657273696f6e223a312c227469746c65223a22222c22636f6e74656e74223a22222c2274616773223a5b5d2c227368617265644174223a22323032362d31322d31335430393a33303a31352e3235305a227d",
+        "linkWithSlug": "https://fake-letters.example/s/JE7TeSTGlX9iA4XmaCrkXw/#k=oeLucPerui1ID_rWZE3bS1yqMQRRI1DCXYNXkeTPE3c",
+        "linkWithoutSlug": "https://fake-letters.example/s/JE7TeSTGlX9iA4XmaCrkXw#k=oeLucPerui1ID_rWZE3bS1yqMQRRI1DCXYNXkeTPE3c"
+      },
+      {
+        "name": "escapes",
+        "title": "Slashes / \"quotes\" \\ and a tab\t",
+        "content": "<p>\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f\u007f\u2028\u2029</p><a href=\"https://example.com/a/b\">/</a>",
+        "tags": [
+          {
+            "name": "a/b",
+            "color": "\"ink\""
+          },
+          {
+            "name": "two",
+            "color": "rose"
+          }
+        ],
+        "sharedAt": "2026-12-13T09:30:15.250Z",
+        "randomHex": [
+          "d99d503e499595373306a59de2f4faabab413cb48676c76587234983adaef0e2",
+          "d9c9e4aa337460556a86841208b63881",
+          "a73229c40b913943a4b6c2ad"
+        ],
+        "keyHex": "d99d503e499595373306a59de2f4faabab413cb48676c76587234983adaef0e2",
+        "keyFragment": "2Z1QPkmVlTczBqWd4vT6q6tBPLSGdsdlhyNJg62u8OI",
+        "token": "2cnkqjN0YFVqhoQSCLY4gQ",
+        "encryptedPayload": "EF6fRbn1MwLRHRdEofsIodJ0D0dLy4UNv/KB73ZZfKwBreUa5gggFAR3jkZ0VepOC8EnkMuPDHDJ4hKjsG86DJi59LGAvNrkZpNHmRAO5RVIjYAwqXdZnbAp7eUNx15clBxHMi4iyRCCqvptyOEcCQCB+v/PKOTYHePHwJztQe7vY9gYB9phpB55ILGaCavfpIJOAeuaWABAbiRguFje01YQnXzfhX2jlte7iC9BUMu5LRyWBtna3nUaT8agweyxZf1B7uAhpaos5C9ZEmo5ywBdjaQKWoG4mAlc5IdKK8v0kHPPG762m6VcfX7J3KR7m7uKj9iONp/EpmM2lbx0TOBWyU3Hbk6UBKh/rHAq+zUtUqmQRPlqOldVFUvd/QYEwlOywGaX3rUQJq/HQazOkVdPbeC49lwXdorVv4I6MsG4s03whuvM5xIAhvW9PxocZfA9Lo/yGr/W8f43ZnKdbf7sc9/pkyHc8zXJ9xsiZtkdQCAkjltdp/oNTmREvIFIkqZpcH29D+idfny+jJ4XKpw2O4VW8O59sOkNPIW0hI767ctH7aIlXX4=",
+        "iv": "pzIpxAuROUOktsKt",
+        "encryptionVersion": 1,
+        "payloadUtf8Hex": "7b2276657273696f6e223a312c227469746c65223a22536c6173686573202f205c2271756f7465735c22205c5c20616e642061207461625c74222c22636f6e74656e74223a223c703e5c75303030305c75303030315c75303030325c75303030335c75303030345c75303030355c75303030365c75303030375c625c745c6e5c75303030625c665c725c75303030655c75303030665c75303031305c75303031315c75303031325c75303031335c75303031345c75303031355c75303031365c75303031375c75303031385c75303031395c75303031615c75303031625c75303031635c75303031645c75303031655c75303031667fe280a8e280a93c2f703e3c6120687265663d5c2268747470733a2f2f6578616d706c652e636f6d2f612f625c223e2f3c2f613e222c2274616773223a5b7b226e616d65223a22612f62222c22636f6c6f72223a225c22696e6b5c22227d2c7b226e616d65223a2274776f222c22636f6c6f72223a22726f7365227d5d2c227368617265644174223a22323032362d31322d31335430393a33303a31352e3235305a227d",
+        "linkWithSlug": "https://fake-letters.example/s/2cnkqjN0YFVqhoQSCLY4gQ/slashes-quotes-and-a-tab#k=2Z1QPkmVlTczBqWd4vT6q6tBPLSGdsdlhyNJg62u8OI",
+        "linkWithoutSlug": "https://fake-letters.example/s/2cnkqjN0YFVqhoQSCLY4gQ#k=2Z1QPkmVlTczBqWd4vT6q6tBPLSGdsdlhyNJg62u8OI"
+      },
+      {
+        "name": "non-latin-and-emoji",
+        "title": "\u0bae\u0bca\u0bb4\u0bbf \ud83d\udd11 caf\u00e9 cafe\u0301",
+        "content": "<p>\u65e5\u672c\u8a9e \ud83d\ude00</p>",
+        "tags": [
+          {
+            "name": "\u0bae\u0bca\u0bb4\u0bbf",
+            "color": "sage"
+          }
+        ],
+        "sharedAt": "2026-12-13T09:30:15.250Z",
+        "randomHex": [
+          "3a9d03a24fd3a3f674802ac4692021ff6c6e85fc27e8333ca82fe75018513654",
+          "9ab39fcd2830a3fb5fbdcb3b5d45ae68",
+          "83ce9468d48931762dc4c82b"
+        ],
+        "keyHex": "3a9d03a24fd3a3f674802ac4692021ff6c6e85fc27e8333ca82fe75018513654",
+        "keyFragment": "Op0Dok_To_Z0gCrEaSAh_2xuhfwn6DM8qC_nUBhRNlQ",
+        "token": "mrOfzSgwo_tfvcs7XUWuaA",
+        "encryptedPayload": "YGuk12gU1zivtIxIxBOfiP+zjlVEhE4BQUAAOeuBv9S4tLATQZ6YdjNX5JxTesB6bgUJ4y2r7VplmB4BUW13PPfgVNXX78PAAV97M3+pMoyAJ6PGjuovBHOxD1LqS7Nn1VbW0GpVQK4s9z4Ww4gUegf1pfviDOTeEPuQ9POttt2qzyNlHQrkID5XiYcqr8A6/0c4jdEL+wIj8wCxqk/vrY9au22P41cSRNhsnUCdLvggXTmYar/HZsymRh4xAw==",
+        "iv": "g86UaNSJMXYtxMgr",
+        "encryptionVersion": 1,
+        "payloadUtf8Hex": "7b2276657273696f6e223a312c227469746c65223a22e0aeaee0af8ae0aeb4e0aebf20f09f949120636166c3a92063616665cc81222c22636f6e74656e74223a223c703ee697a5e69cace8aa9e20f09f98803c2f703e222c2274616773223a5b7b226e616d65223a22e0aeaee0af8ae0aeb4e0aebf222c22636f6c6f72223a2273616765227d5d2c227368617265644174223a22323032362d31322d31335430393a33303a31352e3235305a227d",
+        "linkWithSlug": "https://fake-letters.example/s/mrOfzSgwo_tfvcs7XUWuaA/caf-cafe#k=Op0Dok_To_Z0gCrEaSAh_2xuhfwn6DM8qC_nUBhRNlQ",
+        "linkWithoutSlug": "https://fake-letters.example/s/mrOfzSgwo_tfvcs7XUWuaA#k=Op0Dok_To_Z0gCrEaSAh_2xuhfwn6DM8qC_nUBhRNlQ"
+      }
+    ],
+    "links": [
+      {
+        "name": "token-only-path",
+        "pathname": "/s/wcFWtAuCsRRcSOKtyrQ4Fg",
+        "hash": "#k=DGxV-YQh4zLbwtOh5EHQDmEn0hGB6-t9uZUolvNTcNA",
+        "result": {
+          "token": "wcFWtAuCsRRcSOKtyrQ4Fg",
+          "keyHex": "0c6c55f98421e332dbc2d3a1e441d00e6127d21181ebeb7db9952896f35370d0"
+        }
+      },
+      {
+        "name": "with-slug",
+        "pathname": "/s/wcFWtAuCsRRcSOKtyrQ4Fg/a-fake-letter",
+        "hash": "#k=DGxV-YQh4zLbwtOh5EHQDmEn0hGB6-t9uZUolvNTcNA",
+        "result": {
+          "token": "wcFWtAuCsRRcSOKtyrQ4Fg",
+          "keyHex": "0c6c55f98421e332dbc2d3a1e441d00e6127d21181ebeb7db9952896f35370d0"
+        }
+      },
+      {
+        "name": "empty-slug",
+        "pathname": "/s/wcFWtAuCsRRcSOKtyrQ4Fg/",
+        "hash": "#k=DGxV-YQh4zLbwtOh5EHQDmEn0hGB6-t9uZUolvNTcNA",
+        "result": {
+          "token": "wcFWtAuCsRRcSOKtyrQ4Fg",
+          "keyHex": "0c6c55f98421e332dbc2d3a1e441d00e6127d21181ebeb7db9952896f35370d0"
+        }
+      },
+      {
+        "name": "spare-bits-in-key",
+        "pathname": "/s/wcFWtAuCsRRcSOKtyrQ4Fg",
+        "hash": "#k=DGxV-YQh4zLbwtOh5EHQDmEn0hGB6-t9uZUolvNTcNB",
+        "result": {
+          "token": "wcFWtAuCsRRcSOKtyrQ4Fg",
+          "keyHex": "0c6c55f98421e332dbc2d3a1e441d00e6127d21181ebeb7db9952896f35370d0"
+        }
+      },
+      {
+        "name": "key-42",
+        "pathname": "/s/wcFWtAuCsRRcSOKtyrQ4Fg",
+        "hash": "#k=DGxV-YQh4zLbwtOh5EHQDmEn0hGB6-t9uZUolvNTcN",
+        "result": {
+          "token": "wcFWtAuCsRRcSOKtyrQ4Fg",
+          "keyHex": ""
+        }
+      },
+      {
+        "name": "key-44",
+        "pathname": "/s/wcFWtAuCsRRcSOKtyrQ4Fg",
+        "hash": "#k=DGxV-YQh4zLbwtOh5EHQDmEn0hGB6-t9uZUolvNTcNAA",
+        "result": {
+          "token": "wcFWtAuCsRRcSOKtyrQ4Fg",
+          "keyHex": ""
+        }
+      },
+      {
+        "name": "key-padded",
+        "pathname": "/s/wcFWtAuCsRRcSOKtyrQ4Fg",
+        "hash": "#k=DGxV-YQh4zLbwtOh5EHQDmEn0hGB6-t9uZUolvNTcNA=",
+        "result": {
+          "token": "wcFWtAuCsRRcSOKtyrQ4Fg",
+          "keyHex": ""
+        }
+      },
+      {
+        "name": "key-padded-to-44",
+        "pathname": "/s/wcFWtAuCsRRcSOKtyrQ4Fg",
+        "hash": "#k=DGxV-YQh4zLbwtOh5EHQDmEn0hGB6-t9uZUolvNTcNA=",
+        "result": {
+          "token": "wcFWtAuCsRRcSOKtyrQ4Fg",
+          "keyHex": ""
+        }
+      },
+      {
+        "name": "key-standard-alphabet",
+        "pathname": "/s/wcFWtAuCsRRcSOKtyrQ4Fg",
+        "hash": "#k=DGxV-YQh4zLbwtOh5EHQDmEn0hGB6-t9uZUolvNTc+/",
+        "result": {
+          "token": "wcFWtAuCsRRcSOKtyrQ4Fg",
+          "keyHex": ""
+        }
+      },
+      {
+        "name": "key-trailing-parameter",
+        "pathname": "/s/wcFWtAuCsRRcSOKtyrQ4Fg",
+        "hash": "#k=DGxV-YQh4zLbwtOh5EHQDmEn0hGB6-t9uZUolvNTcNA&x=1",
+        "result": {
+          "token": "wcFWtAuCsRRcSOKtyrQ4Fg",
+          "keyHex": ""
+        }
+      },
+      {
+        "name": "key-other-name",
+        "pathname": "/s/wcFWtAuCsRRcSOKtyrQ4Fg",
+        "hash": "#key=DGxV-YQh4zLbwtOh5EHQDmEn0hGB6-t9uZUolvNTcNA",
+        "result": {
+          "token": "wcFWtAuCsRRcSOKtyrQ4Fg",
+          "keyHex": ""
+        }
+      },
+      {
+        "name": "no-fragment",
+        "pathname": "/s/wcFWtAuCsRRcSOKtyrQ4Fg",
+        "hash": "",
+        "result": {
+          "token": "wcFWtAuCsRRcSOKtyrQ4Fg",
+          "keyHex": ""
+        }
+      },
+      {
+        "name": "token-21",
+        "pathname": "/s/wcFWtAuCsRRcSOKtyrQ4F",
+        "hash": "#k=DGxV-YQh4zLbwtOh5EHQDmEn0hGB6-t9uZUolvNTcNA",
+        "result": null
+      },
+      {
+        "name": "token-23",
+        "pathname": "/s/wcFWtAuCsRRcSOKtyrQ4FgA",
+        "hash": "#k=DGxV-YQh4zLbwtOh5EHQDmEn0hGB6-t9uZUolvNTcNA",
+        "result": null
+      },
+      {
+        "name": "token-plus",
+        "pathname": "/s/wcFWtAuCsRRcSOKtyrQ4F+",
+        "hash": "#k=DGxV-YQh4zLbwtOh5EHQDmEn0hGB6-t9uZUolvNTcNA",
+        "result": null
+      },
+      {
+        "name": "token-padding",
+        "pathname": "/s/wcFWtAuCsRRcSOKtyrQ4F=",
+        "hash": "#k=DGxV-YQh4zLbwtOh5EHQDmEn0hGB6-t9uZUolvNTcNA",
+        "result": null
+      },
+      {
+        "name": "token-dot",
+        "pathname": "/s/wcFWtAuCsRRcSOKtyrQ4F.",
+        "hash": "#k=DGxV-YQh4zLbwtOh5EHQDmEn0hGB6-t9uZUolvNTcNA",
+        "result": null
+      },
+      {
+        "name": "token-then-other",
+        "pathname": "/s/wcFWtAuCsRRcSOKtyrQ4Fg.html",
+        "hash": "#k=DGxV-YQh4zLbwtOh5EHQDmEn0hGB6-t9uZUolvNTcNA",
+        "result": null
+      },
+      {
+        "name": "uppercase-route",
+        "pathname": "/S/wcFWtAuCsRRcSOKtyrQ4Fg",
+        "hash": "#k=DGxV-YQh4zLbwtOh5EHQDmEn0hGB6-t9uZUolvNTcNA",
+        "result": null
+      },
+      {
+        "name": "nested-route",
+        "pathname": "/app/s/wcFWtAuCsRRcSOKtyrQ4Fg",
+        "hash": "#k=DGxV-YQh4zLbwtOh5EHQDmEn0hGB6-t9uZUolvNTcNA",
+        "result": null
+      },
+      {
+        "name": "no-route",
+        "pathname": "/",
+        "hash": "#k=DGxV-YQh4zLbwtOh5EHQDmEn0hGB6-t9uZUolvNTcNA",
+        "result": null
+      }
+    ],
+    "slugs": [
+      {
+        "title": "A fake letter",
+        "slug": "a-fake-letter"
+      },
+      {
+        "title": "  Leading and trailing  ",
+        "slug": "leading-and-trailing"
+      },
+      {
+        "title": "Multiple   spaces\tand\ttabs\nand lines",
+        "slug": "multiple-spaces-and-tabs-and-lines"
+      },
+      {
+        "title": "Punctuation: commas, dots... and !?",
+        "slug": "punctuation-commas-dots-and"
+      },
+      {
+        "title": "already-hyphenated--title",
+        "slug": "already-hyphenated--title"
+      },
+      {
+        "title": "Trailing hyphens ---",
+        "slug": "trailing-hyphens"
+      },
+      {
+        "title": "\u0130stanbul notes",
+        "slug": "istanbul-notes"
+      },
+      {
+        "title": "\u212aelvin scale",
+        "slug": "kelvin-scale"
+      },
+      {
+        "title": "caf\u00e9 and cafe\u0301",
+        "slug": "caf-and-cafe"
+      },
+      {
+        "title": "\u0bae\u0bca\u0bb4\u0bbf only",
+        "slug": "only"
+      },
+      {
+        "title": "\u65e5\u672c\u8a9e",
+        "slug": ""
+      },
+      {
+        "title": "\ud83d\udd11\ud83d\udd11",
+        "slug": ""
+      },
+      {
+        "title": "ideographic\u3000space and no-break\u00a0space and bom\ufeffhere",
+        "slug": "ideographic-space-and-no-break-space-and-bom-here"
+      },
+      {
+        "title": "en\u2002quad and line\u2028separator",
+        "slug": "en-quad-and-line-separator"
+      },
+      {
+        "title": "UPPER CASE TITLE",
+        "slug": "upper-case-title"
+      },
+      {
+        "title": "Stra\u00dfe \u1e9e",
+        "slug": "strae"
+      },
+      {
+        "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "slug": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      {
+        "title": "word word word word word word word word word word word end",
+        "slug": "word-word-word-word-word-word-word-word-word-word-word-end"
+      },
+      {
+        "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b",
+        "slug": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+        "title": "",
+        "slug": ""
+      }
+    ]
+  },
+  "backups": {
+    "format": "yidhan-backup",
+    "formatVersion": 1,
+    "files": [
+      {
+        "name": "ascii",
+        "passphrase": "fake backup passphrase 01",
+        "passphraseUtf8Hex": "66616b65206261636b75702070617373706872617365203031",
+        "createdAt": "2026-12-13T10:00:00.000Z",
+        "randomHex": [
+          "a9898ad5df31f572b21e9e138088f394",
+          "de4bd8523319b393e699fcb5"
+        ],
+        "payloadUtf8Hex": "7b0a20202276657273696f6e223a20322c0a2020226578706f727465644174223a2022323032362d31322d31335431303a30303a30302e3030305a222c0a20202270726f66696c65223a207b0a2020202022646973706c61794e616d65223a202246616b6520506572736f6e222c0a2020202022656d61696c223a202266616b65406578616d706c652e696e76616c6964220a20207d2c0a2020226e6f746573223a205b0a202020207b0a202020202020227469746c65223a2022412066616b65206261636b65642d7570206e6f7465222c0a20202020202022636f6e74656e74223a20223c703e4f6e6c792066616b6520776f7264732e3c2f703e222c0a2020202020202274616773223a205b0a20202020202020202266616b65220a2020202020205d2c0a2020202020202270696e6e6564223a20747275652c0a20202020202022637265617465644174223a2022323032362d31322d30315430383a30303a30302e3030305a222c0a20202020202022757064617465644174223a2022323032362d31322d30325430383a30303a30302e3030305a220a202020207d2c0a202020207b0a202020202020227469746c65223a20224e6f6e2d4c6174696e20e0aeaee0af8ae0aeb4e0aebf20f09f9491222c0a20202020202022636f6e74656e74223a20223c703e636166c3a9202f205c2271756f7465735c223c2f703e222c0a2020202020202274616773223a205b5d2c0a2020202020202270696e6e6564223a2066616c73652c0a20202020202022637265617465644174223a2022323032362d31322d30335430383a30303a30302e3030305a222c0a20202020202022757064617465644174223a2022323032362d31322d30335430393a30303a30302e3030305a220a202020207d0a20205d2c0a20202274616773223a205b0a202020207b0a202020202020226e616d65223a202266616b65222c0a20202020202022636f6c6f72223a202273616765220a202020207d0a20205d2c0a20202273686172654c696e6b73223a205b0a202020207b0a202020202020226e6f74655469746c65223a2022412066616b65206261636b65642d7570206e6f7465222c0a202020202020226e6f74654964223a202266306531643263332d616161612d346262622d386363632d646464646565656530303031222c0a20202020202022746f6b656e223a20225a6d46725a53317a614746795a5331306232746c6267222c0a20202020202022657870697265734174223a206e756c6c2c0a20202020202022637265617465644174223a2022323032362d31322d30345430303a30303a30302e3030305a220a202020207d0a20205d0a7d",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}"
+      },
+      {
+        "name": "composed",
+        "passphrase": "caf\u00e9 fake backup passphrase",
+        "passphraseUtf8Hex": "636166c3a92066616b65206261636b75702070617373706872617365",
+        "createdAt": "2026-12-13T10:00:00.000Z",
+        "randomHex": [
+          "82592195dcd2d30e138f06260e19061c",
+          "6bf880771c51e88fb935aff5"
+        ],
+        "payloadUtf8Hex": "7b0a20202276657273696f6e223a20322c0a2020226578706f727465644174223a2022323032362d31322d31335431303a30303a30302e3030305a222c0a20202270726f66696c65223a207b0a2020202022646973706c61794e616d65223a202246616b6520506572736f6e222c0a2020202022656d61696c223a202266616b65406578616d706c652e696e76616c6964220a20207d2c0a2020226e6f746573223a205b0a202020207b0a202020202020227469746c65223a2022412066616b65206261636b65642d7570206e6f7465222c0a20202020202022636f6e74656e74223a20223c703e4f6e6c792066616b6520776f7264732e3c2f703e222c0a2020202020202274616773223a205b0a20202020202020202266616b65220a2020202020205d2c0a2020202020202270696e6e6564223a20747275652c0a20202020202022637265617465644174223a2022323032362d31322d30315430383a30303a30302e3030305a222c0a20202020202022757064617465644174223a2022323032362d31322d30325430383a30303a30302e3030305a220a202020207d2c0a202020207b0a202020202020227469746c65223a20224e6f6e2d4c6174696e20e0aeaee0af8ae0aeb4e0aebf20f09f9491222c0a20202020202022636f6e74656e74223a20223c703e636166c3a9202f205c2271756f7465735c223c2f703e222c0a2020202020202274616773223a205b5d2c0a2020202020202270696e6e6564223a2066616c73652c0a20202020202022637265617465644174223a2022323032362d31322d30335430383a30303a30302e3030305a222c0a20202020202022757064617465644174223a2022323032362d31322d30335430393a30303a30302e3030305a220a202020207d0a20205d2c0a20202274616773223a205b0a202020207b0a202020202020226e616d65223a202266616b65222c0a20202020202022636f6c6f72223a202273616765220a202020207d0a20205d2c0a20202273686172654c696e6b73223a205b0a202020207b0a202020202020226e6f74655469746c65223a2022412066616b65206261636b65642d7570206e6f7465222c0a202020202020226e6f74654964223a202266306531643263332d616161612d346262622d386363632d646464646565656530303031222c0a20202020202022746f6b656e223a20225a6d46725a53317a614746795a5331306232746c6267222c0a20202020202022657870697265734174223a206e756c6c2c0a20202020202022637265617465644174223a2022323032362d31322d30345430303a30303a30302e3030305a220a202020207d0a20205d0a7d",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"glkhldzS0w4TjwYmDhkGHA==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"a/iAdxxR6I+5Na/1\"\n  },\n  \"ciphertext\": \"bcWZZ1ub3woJdrLX1wqK/R21yUON8MiVhF6/VTcDmqgjSDEr64UQ1zMpccwGIKmDQ/5zi3ZPyKDpQrHkHVPJuOUM48ROQh+8cB8fxvbutP10ArEfhna9+uNqn44JF5HAKFfrCfxOBAEI6D7wdXEkLykJlYUgTVrv4E9upBWGHGx9asLwv3l7Ibu4NI56jCdr0KQlJied+ZvNF/uKawGjsY/Jj8Japt8/cPG2hnMyi7piPsg93u5tWZyYcbm2jXTdDRDmDNfaOY7LkQkylHBKQ5LumDyzskgVCXWGCRhSWUaVT5OdBzyTuw3DcvEPqqpnwKCSazeSs16fOUnyC9bdFXGGKJsjdvrK9oLXRNn3r4UF1AoA6hQJideKj+WGF426B9eGccYgfsHSUVKwTe5KxdedgnqseNLsM5O+528IeufxNf2Ny0K8plgfHSS8Pr6CRKUfliSX+/sCYDmE4Xk8Tdktll2r6wl945NiVeut3U9ld3BhFUvYERXGyvOa+st/w+mNRiCfCFhfTWs0lxM09Y3Ii6a+ZIDIkVW6/Ru50FHqTuL+QtsSAYjGWVl73HoFP+iZJ7/ZI9zPofWvbgurpGPNNQztfly+QhQFzS750pCVdYXoXCCvvnJIXqIrjmSGRGCdzdkv15prur30SVhzjt1kUlpDpRFm1uI501ISgBqCa0dWvBDcUCImyjK/Hwxboaf5puzViAd0I9Q3kusyhvXdF/4TIk5tJXonDEyF3Lnxfnm5XDARtNl6+zaDgi4pXUH3RFWOoYRBWu8fGL20+6+7lHkh1s+jpAw2sdRoSNzJQfRerodU4Wde9aIZQXM7YtxCRFFQLZlFZM0BlJ4UWSxvw5tLPomj8Wov9BVgBeYWpsGvC4qx3HYNEkCYhIbf2A39YjEVLqmbDcbKWtQto2Pqj5NXgvwFlaokO3ZiG91QrMWrrva7NPR3/3S/Q46/nBqgjVbiXpa6Rv/EvLXHyFtlniPQO4Aox2mKwrzUhkF+xHwt51aouWUOJ6TzM7C2AhY7Ppy0/Eyxt6P4/74PTjUBF3os4PPSt0WZERbfeXSCOyHP3aOvXVLTPARWWR3cug/lJ7eTr/ADXnFF8K6rXIYQKgHWg3d1cSBVKxhu7E1Pkw2B0O7AcT3o8NAI8GvHA6MdtSAH+SORLrHC4yHPPV94U5YoFc+jI8ZH9B0n3fBGS5qAM8VFuzEoJ0RDgVm7HvfaZhmZOdJO13z/P3YHEYF7TxhXX56u3EFDNtUfOhKzYRnwTVvvJXlGpi2SG64J2diLFD6K8aWuFaqFz0iRlYQ2td03lGXYE6T3zL3MLyJrpljE\"\n}"
+      }
+    ],
+    "decomposedPassphrase": {
+      "passphrase": "cafe\u0301 fake backup passphrase",
+      "file": "composed",
+      "web": {
+        "opened": false,
+        "error": "BackupPassphraseError",
+        "message": "That passphrase did not open this backup."
+      }
+    },
+    "parallelismTwo": {
+      "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"hIe0u8fKqUUjjpLDdMoOCg==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 2\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"jPDDWoTBxDl/U8E3\"\n  },\n  \"ciphertext\": \"xkovS4VzIF+WY037rPWM7G6M6EGfBtXvkSUzYsR3vEHShdpvBd0aP8X8/1BQFDfoH7cEAErdoTSa+X0xT52mNV43KTIs4K9srvqxW7ih7vBmgYJYY4z5kmoINB/TrVoXMXtWcODvCl728IRs6DyfYgsWE5+JsOhI6C1eopsPbtTtBqOnZxozAVN9tCnMrSvsaDKJG9H/QFelzdp7glRJDOsngoNsK/jniBps+7qGPh+2rKNW/WqzYaP48lINpXGkbSspLUXtWs7mBHEsLnV+6FGcrc4r99eZxuVYrqVqjQs9wWnUwLXYifIQEsowxPzJ6esyXKrltsxHUamGLbYDQpuPsX+OXy28TW2b3Q2+AizRYHIWAM4VGcloTsBcjHYxEFGJu9ILZUfgHSfPawxkLAyh7r6kjBlqC0nKQ/W6T0LfiydVRAaLQGLh5gHHr46k2ZJqw1DqFbH/FZUaAYYmTZ0UnoaMAWjHE+wGFPOtxC+ZhoTNDmXiZ1mrf4khJHAwQ5TMFaJ9/zLwNSVuSMwxJFMAj5j8SX5i1DDokGJQ1bJp8WxlSCHWmbTLqyWh9WC5XZiAcW857d6Sd0z1y7Xjl+urW2pKVYQ5kHu1Iof435+oQOzCtkJLF3ubVmkgMutv38DmbjMfGmwG6N9MgeFJunn78sU2/LrmsyYuEBqYuhvKxPTNgss5/BabR8Os42EGSb9qOw1x09gExeZc8Y96dQRHjUOraBFT3jILEg0NmXyqtkP4eMysBP+5P1kiWrjnKPZvwulspLexsefI/AkD7i41Uan49GOT1sMLplMxNkEX3hnx4GLxv3Mgw5JfGNHbEY0++547bAf+90R2MoeID4vF/NrNCbj+moCyYjv6m83xjkpL/62/IZ8Y8cV2HqindlOrsqbTeoove6OhRXtRY/lQ8h5gr0L/1a7Mf9I6ORwT0ERuBO/SbhHDGldLBMxEIRSmy7oz5233qj14xr278BSSMOrXZHP9grjFyhFMXO1XUmcvNiV7BF48XrSyZQQTEwgNQBNwcVMK/RVcBuqqfFlfuIjomSIcU0BvsEdVx1f7OAsMXlb70kvV9Y9EDPmf2JI28ldbuIB9x69Drd/NHm4Ii8hMjy3I/BvWJsjPZrj2FJrdOe03pNf/MpZKGR6/uqnyG3Z1PJD3dBQWHyBQdjBO/RvXcJuQuVh4oIS8iTNEdlDXRuXkJMfMe75vMcuV+TqJtcfibQIIR/THqA7DVMmNqyu+B4KyjrrA8tPXTxOnUzck1O9XAt4Udg7/GGdzUEQe8M+7GXtb5kge5TR51koLUYmaP1M4UiwcpvHSimMo6+JH\"\n}",
+      "passphrase": "fake backup passphrase 01",
+      "web": {
+        "opened": true,
+        "payloadUtf8Hex": "7b0a20202276657273696f6e223a20322c0a2020226578706f727465644174223a2022323032362d31322d31335431303a30303a30302e3030305a222c0a20202270726f66696c65223a207b0a2020202022646973706c61794e616d65223a202246616b6520506572736f6e222c0a2020202022656d61696c223a202266616b65406578616d706c652e696e76616c6964220a20207d2c0a2020226e6f746573223a205b0a202020207b0a202020202020227469746c65223a2022412066616b65206261636b65642d7570206e6f7465222c0a20202020202022636f6e74656e74223a20223c703e4f6e6c792066616b6520776f7264732e3c2f703e222c0a2020202020202274616773223a205b0a20202020202020202266616b65220a2020202020205d2c0a2020202020202270696e6e6564223a20747275652c0a20202020202022637265617465644174223a2022323032362d31322d30315430383a30303a30302e3030305a222c0a20202020202022757064617465644174223a2022323032362d31322d30325430383a30303a30302e3030305a220a202020207d2c0a202020207b0a202020202020227469746c65223a20224e6f6e2d4c6174696e20e0aeaee0af8ae0aeb4e0aebf20f09f9491222c0a20202020202022636f6e74656e74223a20223c703e636166c3a9202f205c2271756f7465735c223c2f703e222c0a2020202020202274616773223a205b5d2c0a2020202020202270696e6e6564223a2066616c73652c0a20202020202022637265617465644174223a2022323032362d31322d30335430383a30303a30302e3030305a222c0a20202020202022757064617465644174223a2022323032362d31322d30335430393a30303a30302e3030305a220a202020207d0a20205d2c0a20202274616773223a205b0a202020207b0a202020202020226e616d65223a202266616b65222c0a20202020202022636f6c6f72223a202273616765220a202020207d0a20205d2c0a20202273686172654c696e6b73223a205b0a202020207b0a202020202020226e6f74655469746c65223a2022412066616b65206261636b65642d7570206e6f7465222c0a202020202020226e6f74654964223a202266306531643263332d616161612d346262622d386363632d646464646565656530303031222c0a20202020202022746f6b656e223a20225a6d46725a53317a614746795a5331306232746c6267222c0a20202020202022657870697265734174223a206e756c6c2c0a20202020202022637265617465644174223a2022323032362d31322d30345430303a30303a30302e3030305a220a202020207d0a20205d0a7d"
+      }
+    },
+    "changed": [
+      {
+        "name": "wrong-passphrase",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "not the backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupPassphraseError",
+          "message": "That passphrase did not open this backup."
+        }
+      },
+      {
+        "name": "salt-without-padding",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupPassphraseError",
+          "message": "That passphrase did not open this backup."
+        }
+      },
+      {
+        "name": "salt-with-whitespace",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x 9XKyHp4TgIjzlA==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupPassphraseError",
+          "message": "That passphrase did not open this backup."
+        }
+      },
+      {
+        "name": "salt-other-bytes",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"B5XmE6XyjPsmDTsQ2Z0a2A==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupPassphraseError",
+          "message": "That passphrase did not open this backup."
+        }
+      },
+      {
+        "name": "salt-15-bytes",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"SihTW0lB4COgJFT/ZzGG\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This backup file looks incomplete or damaged. (salt is the wrong length)"
+        }
+      },
+      {
+        "name": "salt-not-base64",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"!!!!\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This backup file looks incomplete or damaged. (salt could not be read)"
+        }
+      },
+      {
+        "name": "salt-empty",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This backup file looks incomplete or damaged."
+        }
+      },
+      {
+        "name": "iv-11-bytes",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"ntm0/mNHWqKMsNE=\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This backup file looks incomplete or damaged. (nonce is the wrong length)"
+        }
+      },
+      {
+        "name": "format-version-2",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 2,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This backup was made by a newer version of Yidhan. Update the app, then try again."
+        }
+      },
+      {
+        "name": "format-version-0",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 0,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This backup file looks incomplete or damaged."
+        }
+      },
+      {
+        "name": "format-version-fraction",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1.5,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This backup file looks incomplete or damaged."
+        }
+      },
+      {
+        "name": "format-version-string",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": \"1\",\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This backup file looks incomplete or damaged."
+        }
+      },
+      {
+        "name": "format-version-true",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": true,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This backup file looks incomplete or damaged."
+        }
+      },
+      {
+        "name": "format-version-missing",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This backup file looks incomplete or damaged."
+        }
+      },
+      {
+        "name": "format-other",
+        "fileText": "{\n  \"format\": \"yidhan-backup-2\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This does not look like a Yidhan backup."
+        }
+      },
+      {
+        "name": "kdf-other",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2i\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This backup file looks incomplete or damaged. (unknown key derivation)"
+        }
+      },
+      {
+        "name": "cipher-other",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-128-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This backup file looks incomplete or damaged. (unknown cipher)"
+        }
+      },
+      {
+        "name": "memory-below",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA==\",\n    \"iterations\": 3,\n    \"memorySize\": 8191,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This backup file looks incomplete or damaged. (memorySize is out of range)"
+        }
+      },
+      {
+        "name": "memory-above",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA==\",\n    \"iterations\": 3,\n    \"memorySize\": 131073,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This backup file looks incomplete or damaged. (memorySize is out of range)"
+        }
+      },
+      {
+        "name": "memory-as-string",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA==\",\n    \"iterations\": 3,\n    \"memorySize\": \"65536\",\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This backup file looks incomplete or damaged. (memorySize is not a number)"
+        }
+      },
+      {
+        "name": "memory-fraction",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536.5,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This backup file looks incomplete or damaged. (memorySize is out of range)"
+        }
+      },
+      {
+        "name": "iterations-0",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA==\",\n    \"iterations\": 0,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This backup file looks incomplete or damaged. (iterations is out of range)"
+        }
+      },
+      {
+        "name": "iterations-5",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA==\",\n    \"iterations\": 5,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This backup file looks incomplete or damaged. (iterations is out of range)"
+        }
+      },
+      {
+        "name": "iterations-true",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA==\",\n    \"iterations\": true,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This backup file looks incomplete or damaged. (iterations is not a number)"
+        }
+      },
+      {
+        "name": "parallelism-0",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 0\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This backup file looks incomplete or damaged. (parallelism is out of range)"
+        }
+      },
+      {
+        "name": "parallelism-5",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 5\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This backup file looks incomplete or damaged. (parallelism is out of range)"
+        }
+      },
+      {
+        "name": "parallelism-2",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 2\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95R2pq/Wmc\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupPassphraseError",
+          "message": "That passphrase did not open this backup."
+        }
+      },
+      {
+        "name": "ciphertext-tag-only",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYg==\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This backup file looks incomplete or damaged. (its contents are missing)"
+        }
+      },
+      {
+        "name": "ciphertext-cut",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEyXPEKroi7MCk7YG0Z3ItG51JEiiz2uKLTxAAWhbIpN38bc8SeKVgK+QPmWuuJEROmF2SO6e3fP+RalrwN+rPyoSjMW2q8vNx5EJ8DZOHi7V0zCZdamfNpIV0TaVsLCwD0RM9Vai3QPGvGyT1GvGozrNb/SB003cT1/loL1hAthNsCzckOqcbxhP+ABqERUoetbrrAsGYyjj9S5kyRkDnRV2L5BCqDqxiRYrxcs8jL/Ub3OYS1hxlNM4MXvjmDfgw591g8lJ4sUiQDx19HI0EZMkPoDj/+hDPhaNZqHvry9/QlqgaDiBibu1oEBJ4nl3BRx1AlC4MGWUroLoANsgDFrGhVXP0zLF8vRIh5ARMd/HXmxsTTIzuFfeoGYS8LptDxBuHMtIoYRMnZQzFFLGuHotfud8kp14xnmI6vrKHDy0AcjLaC6xtZxYcYp6tC/6AjhNXo0x9gBPvmgEkFHd0fSIkemAbzFrPEQt5OejN0pozSC4my5AEmihlITUsN09SSu+aGdQujA3KVe9bkfCLcFhZ9PXvDE42KSIua+yy9fz4iJbeqHt+oNaVpyx/6hiXbZ8uj8fvlygo/1Qn46b9WWsM8L+denTw3O8ZaTDDVeQ4Hd8a4qiwxN9E6j9QvpZdEvXerk/aRQtj4/KUsAp1qkSIHNXkAFUAQk7uh4Wn/n2OpJ0MUp+bReDRMwZRUG6kr61sSIa1aeKsBfRnij/P8I3hmE40KOqM1Ec3AotcGg5VHHT2yRAEKaXU5b21QnAyq46F9SoWILP+AOZEaAoyp1dlyFUm1O4Q2vKq5zEdIdTU21w4KRCpQ95Rw==\"\n}",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupPassphraseError",
+          "message": "That passphrase did not open this backup."
+        }
+      },
+      {
+        "name": "file-cut",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"qYmK1d8x9XKyHp4TgIjzlA==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"3kvYUjMZs5Pmmfy1\"\n  },\n  \"ciphertext\": \"A/KOio/p3GTm0g718fJYYgEQExu8N+z5b08QbjLqirz4xrDFCG6vPrVU+xGbnSYuh54ZHbdrIWfNNnqOxhJ/AnbZ28194Tk69QRkbxD1J1i1qJpFfVEbFQISpfN9lPKOs4bKSeg3cTI3WDzauF8ii6lexn5wa3nUpyPzgSc6q2JewBkj/qTBB6djum6+ns4ay1dgTVc0QESSt7KoIeXU5ULOZ89QLszoUuOsP3MzcHU2ZN12yL2wL4uoFfrml0/LZXGbtBw72YKb+afyI5NUFpmXCvILF87vTnErDjlvthHgKBjg+DmlYeBDlaoi2OMyNDpzqqKj/o8r/M4uLwCnEVq5feTqv6/V1eIPesLp6RSfCUSNdZnNRAE72PkjBsnv/PDsBYCNa0J97bzQHHIBOKlg93OgZyOYz+t14w2v3Oidi/Omx6AoZ9z5nlN3B3a76VpW3uIccdtwPhMPYw4cj+EibKP0tiE/vd5LQlPvUsMxW/SVEy",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This backup file looks incomplete or damaged."
+        }
+      },
+      {
+        "name": "not-json",
+        "fileText": "not a backup",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This backup file looks incomplete or damaged."
+        }
+      },
+      {
+        "name": "json-array",
+        "fileText": "[]",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This does not look like a Yidhan backup."
+        }
+      },
+      {
+        "name": "json-null",
+        "fileText": "null",
+        "passphrase": "fake backup passphrase 01",
+        "web": {
+          "opened": false,
+          "error": "BackupFormatError",
+          "message": "This does not look like a Yidhan backup."
+        }
+      }
+    ],
+    "sizeLimit": {
+      "maxLength": 52428800,
+      "over": {
+        "opened": false,
+        "error": "BackupFormatError",
+        "message": "This backup file is too large to open."
+      },
+      "at": {
+        "opened": false,
+        "error": "BackupFormatError",
+        "message": "This backup file looks incomplete or damaged."
+      }
+    }
   }
 }
