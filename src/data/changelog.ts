@@ -7,6 +7,12 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.30.0', date: '2026-12-12', changes: [
+    { type: 'improvement', text: 'Focus mode now fills the window, and the paragraph you are writing stays at full strength while the others fade' },
+    { type: 'feature', text: 'Select some text to see how many words, sentences and characters it holds. Writing details, beside the date, now counts sentences too' },
+    { type: 'feature', text: 'Print a note or save it as a PDF: choose Print or save as PDF in Note actions, or use your browser’s Print' },
+    { type: 'feature', text: 'Writing font: write in Literata or Courier Prime, a typewriter face, from Settings → Editor. Newsreader stays the default' },
+  ] },
   { version: '3.29.0', date: '2026-12-12', changes: [
     { type: 'feature', text: 'List view: show your library one line per note. Choose View, then List, above your notes. Cards stay the default, and the choice is remembered on this device' },
     { type: 'improvement', text: 'A Notes button in the note header takes you back to your notes. On a phone it sits where the logo was. It saves first; if the save fails, the note stays open with your words' },

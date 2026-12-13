@@ -1906,27 +1906,134 @@ nav,
   position: relative;
 }
 
-/* Subtle vignette overlay in focus mode */
-.focus-mode-active::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 5;
-  background: radial-gradient(
-    ellipse 80% 70% at 50% 50%,
-    transparent 60%,
-    rgba(0, 0, 0, 0.06) 100%
-  );
-  transition: opacity 300ms ease;
+/* Focus mode fills the window: the sheet loses its edges and the words run nearly
+   the full width, whatever the Page width setting says (DECISIONS.md, 2026-12-12). */
+.focus-mode-active {
+  --editor-measure: 100%;
 }
 
-[data-theme="dark"] .focus-mode-active::after {
-  background: radial-gradient(
-    ellipse 80% 70% at 50% 50%,
-    transparent 60%,
-    rgba(0, 0, 0, 0.15) 100%
-  );
+.focus-mode-active .editor-writing-area {
+  margin-top: 0;
+  min-height: 100dvh;
+  padding-inline: clamp(1rem, 6vw, 5rem);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Only the block holding the caret or selection stays at full strength
+   (src/editor/CurrentBlock.ts). With focus outside the body, such as in the title
+   or find and replace, nothing is dimmed. */
+.focus-mode-active .rich-text-editor .ProseMirror :is(p, h1, h2, h3, pre) {
+  transition: opacity 200ms ease;
+}
+
+.focus-mode-active .rich-text-editor .ProseMirror.ProseMirror-focused :is(p, h1, h2, h3, pre):not(.is-current-block) {
+  opacity: 0.35;
+}
+
+/* Writing font (Settings → Editor, src/editor/writingFont.ts): the note body only.
+   Courier Prime is latin only, so other scripts fall to the system monospace. */
+:root[data-writing-font="literata"] .editor-writing-area .rich-text-editor .ProseMirror,
+:root[data-writing-font="literata"] .editor-writing-area .rich-text-editor .ProseMirror :is(h1, h2, h3, blockquote) {
+  font-family: 'Literata Latin', var(--font-serif);
+}
+
+:root[data-writing-font="mono"] .editor-writing-area .rich-text-editor .ProseMirror,
+:root[data-writing-font="mono"] .editor-writing-area .rich-text-editor .ProseMirror :is(h1, h2, h3, blockquote) {
+  font-family: var(--font-mono);
+}
+
+/* Printing a note, or saving it as PDF: the title and the words, in black on white
+   in either theme. It lists what stays, so new editor chrome never prints by
+   accident. */
+.editor-print-title {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 18mm;
+  }
+
+  :root,
+  body:has(.editor-page) {
+    color-scheme: light;
+    background: Canvas !important;
+  }
+
+  /* Nothing outside the note: toasts, ribbons, menus and dialogs. */
+  body:has(.editor-page) *:not(.editor-page, .editor-page *, :has(.editor-page)),
+  .editor-page > :not(main),
+  .editor-page > main > :not(.editor-writing-area),
+  .editor-writing-area > :not(.editor-title-zone, .editor-body),
+  .editor-title-zone > :not(.editor-print-title),
+  .editor-page .animated-placeholder {
+    display: none !important;
+  }
+
+  /* The editor scrolls inside the window, which would print one screenful. */
+  html:has(.editor-page),
+  body:has(.editor-page),
+  body:has(.editor-page) :has(.editor-page),
+  .editor-page,
+  .editor-page main,
+  .editor-writing-area {
+    position: static !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    overflow: visible !important;
+    transform: none !important;
+    animation: none !important;
+    opacity: 1 !important;
+  }
+
+  .editor-page .editor-writing-area {
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .editor-page,
+  .editor-page * {
+    color: CanvasText !important;
+    background: transparent !important;
+    text-shadow: none !important;
+  }
+
+  .editor-page .editor-print-title {
+    display: block;
+    margin-bottom: 1.5rem;
+    font-family: var(--font-display);
+    font-size: 24pt;
+    font-weight: 500;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .editor-page .rich-text-editor .ProseMirror {
+    min-height: 0 !important;
+    font-size: 12pt;
+  }
+
+  /* Dimmed blocks print at full strength. */
+  .editor-page .rich-text-editor .ProseMirror * {
+    opacity: 1 !important;
+  }
+
+  .editor-page .rich-text-editor .ProseMirror :is(h1, h2, h3) {
+    break-after: avoid;
+  }
+
+  .editor-page .rich-text-editor .ProseMirror pre {
+    white-space: pre-wrap;
+    border: 1px solid GrayText;
+  }
+
+  .editor-page .rich-text-editor .ProseMirror mark {
+    text-decoration: underline;
+  }
 }
 
 /* Focus mode indicator pill */
@@ -2351,7 +2458,7 @@ textarea:focus,
   top: calc(100% + 6px);
   right: 0;
   width: max-content;
-  max-width: min(22rem, calc(100vw - 24px));
+  max-width: min(30rem, calc(100vw - 24px));
   padding: 7px 10px;
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-plain);
@@ -2360,7 +2467,7 @@ textarea:focus,
   box-shadow: var(--shadow-sm);
   font-family: var(--font-body);
   font-size: 0.75rem;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .editor-find-panel {

@@ -1,8 +1,9 @@
 /* ============================================
    SELF-HOSTED FONTS
    Newsreader for every word, with a display cut for big titles, Courier
-   Prime for code and the recovery key, Literata for Cyrillic and Greek only
-   (DECISIONS.md, 2026-11-09).
+   Prime for code and the recovery key, Literata for Cyrillic and Greek
+   (DECISIONS.md, 2026-11-09). Courier Prime and Literata are also writing fonts
+   (DECISIONS.md, 2026-12-12).
 
    Files in src/assets/fonts/ come from scripts/build-fonts.py: the woff2
    subsets Google Fonts serves, with the optical-size axis pinned and the
@@ -177,6 +178,30 @@
   src: url('./assets/fonts/literata-italic-greek.woff2') format('woff2');
   /* greek */
   unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+
+/* Literata's latin, for a writer who picks it (Settings → Editor → Writing font). A
+   separate family, so latin text in the default stack never fetches it. Accented
+   letters outside latin-1 fall to Newsreader. */
+
+@font-face {
+  font-family: 'Literata Latin';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./assets/fonts/literata-roman-latin.woff2') format('woff2');
+  /* latin */
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Literata Latin';
+  font-style: italic;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./assets/fonts/literata-italic-latin.woff2') format('woff2');
+  /* latin */
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 /* Courier Prime, static: regular, italic and bold. Latin only; monospace in

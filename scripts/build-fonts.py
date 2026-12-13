@@ -38,11 +38,13 @@ FAMILIES = [
     # (file prefix, Google Fonts css2 query, subsets to keep or None for all, trim?)
     ("newsreader", "Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800", None, True),
     ("courier-prime", "Courier+Prime:ital,wght@0,400;0,700;1,400", None, False),
-    # Literata is only the Cyrillic and Greek fallback for Newsreader.
+    # Literata is the Cyrillic and Greek fallback for Newsreader; its latin subset is
+    # for writers who pick it (src/fonts.css, 'Literata Latin'). No latin-ext: the
+    # precache budget has no room for it.
     (
         "literata",
         "Literata:ital,opsz,wght@0,7..72,200..900;1,7..72,200..900",
-        {"cyrillic", "cyrillic-ext", "greek", "greek-ext"},
+        {"cyrillic", "cyrillic-ext", "greek", "greek-ext", "latin"},
         True,
     ),
 ]

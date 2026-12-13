@@ -261,10 +261,16 @@ beside the save status.
   (`useMobileDetect`) never render the sidebar and keep the inline toolbar from 768px
   up.
 - **Writing details** — `EditorMetrics.tsx`, the lines icon before the date in the
-  metadata row. Hover or focus shows words, characters and reading time; on mobile a
-  tap toggles it.
+  metadata row. Hover or focus shows words, sentences, characters and reading time; on
+  mobile a tap toggles it. With text selected, each count reads against the note's
+  ("12 of 340 words") and the reading time is the selection's.
 - **Focus mode** — `focus-mode-active` on the scroll container fades descendant
-  `.focus-mode-target` elements.
+  `.focus-mode-target` elements. The sheet loses its edges and fills the window, whatever
+  the Page width. While the caret is in the body, every block but the current one is at
+  35% (`src/editor/CurrentBlock.ts`).
+- **Printing** — the browser's Print, or Note actions → Print or save as PDF, prints the
+  title and the body only, in black on white in either theme. The `@media print` block in
+  `index.css` lists what stays. The Android app has no menu item.
 - **New note** — a + icon in the header from 640px, and a "New note" text button
   beside "Return to notes" in the footer at every width (the phone header has no room
   beside the save status). Both run the `Ctrl + Alt + N` path: save, then start a new
@@ -360,6 +366,8 @@ newest change.
 
 Saved per device (localStorage), applied before the first render.
 
+- **Writing font** — Newsreader (default), Literata or Courier Prime, for the note body
+  only (`src/editor/writingFont.ts`).
 - **Text size** — Small, Default, Large (0.9×, 1×, 1.15×). Scales the editor body,
   its headings and quotes, and note card previews, through `--reading-scale`
   (`src/editor/textSize.ts`). The landing page, public pages and shared notes do not
@@ -369,7 +377,8 @@ Saved per device (localStorage), applied before the first render.
 ## Note actions menu
 
 The share icon in the editor header is "Note actions". In order: Share as letter
-(signed in, sharing on), Copy as text, Copy with formatting, Download (.md) with the
+(signed in, sharing on), Copy as text, Copy with formatting, Print or save as PDF (not on
+Android), Download (.md) with the
 line "Exported files are not encrypted." under it, then a divider and Delete note.
 The profile menu carries the same line under Export (JSON) and Export (Markdown). It is
 supporting text, not a menu item: arrow keys skip it and the export items point to it

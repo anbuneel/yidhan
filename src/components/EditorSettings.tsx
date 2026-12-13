@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { loadSmartTypographyPreference, setSmartTypographyPreference } from '../editor/smartTypographyPreference';
 import { TEXT_SIZE_LABELS, TEXT_SIZES, loadTextSize, setTextSize, type TextSize } from '../editor/textSize';
 import { EDITOR_WIDTH_LABELS, EDITOR_WIDTHS, loadEditorWidth, setEditorWidth, type EditorWidth } from '../editor/editorWidth';
+import { WRITING_FONT_LABELS, WRITING_FONTS, loadWritingFont, setWritingFont, type WritingFont } from '../editor/writingFont';
 
 interface OptionGroupProps<T extends string> {
   id: string;
@@ -23,7 +24,7 @@ function OptionGroup<T extends string>({ id, heading, hint, options, labels, val
       <p className="text-xs mb-3" style={{ color: 'var(--color-text-tertiary)' }}>
         {hint}
       </p>
-      <div role="radiogroup" aria-labelledby={id} className="flex gap-1">
+      <div role="radiogroup" aria-labelledby={id} className="flex flex-wrap gap-1">
         {options.map((option) => {
           const selected = option === value;
           return (
@@ -49,8 +50,9 @@ function OptionGroup<T extends string>({ id, heading, hint, options, labels, val
   );
 }
 
-/** Settings → Editor: text size, page width and smart typography. All are saved on this device. */
+/** Settings → Editor: writing font, text size, page width and smart typography. All are saved on this device. */
 export function EditorSettings() {
+  const [writingFont, setWritingFontState] = useState<WritingFont>(loadWritingFont);
   const [textSize, setTextSizeState] = useState<TextSize>(loadTextSize);
   const [editorWidth, setEditorWidthState] = useState<EditorWidth>(loadEditorWidth);
   const [smartTypography, setSmartTypographyState] = useState(loadSmartTypographyPreference);
@@ -65,6 +67,11 @@ export function EditorSettings() {
     setEditorWidthState(width);
   };
 
+  const chooseWritingFont = (font: WritingFont) => {
+    setWritingFont(font);
+    setWritingFontState(font);
+  };
+
   const toggleSmartTypography = () => {
     const next = !smartTypography;
     setSmartTypographyPreference(next);
@@ -76,6 +83,16 @@ export function EditorSettings() {
       <p className="text-sm mb-5" style={{ color: 'var(--color-text-secondary)' }}>
         These settings apply on this device.
       </p>
+
+      <OptionGroup
+        id="settings-writing-font"
+        heading="Writing font"
+        hint="For the words of a note."
+        options={WRITING_FONTS}
+        labels={WRITING_FONT_LABELS}
+        value={writingFont}
+        onChoose={chooseWritingFont}
+      />
 
       <OptionGroup
         id="settings-text-size"

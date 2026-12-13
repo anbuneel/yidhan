@@ -1,11 +1,19 @@
 import type { Editor } from '@tiptap/react';
 import { useState } from 'react';
 import { useEditorTransactions } from '../editor/useEditorTransactions';
-import { calculateDocumentWritingMetrics, calculateWritingMetrics } from '../editor/writingMetrics';
+import {
+  calculateDocumentWritingMetrics,
+  calculateWritingMetrics,
+  countDocumentSentences,
+} from '../editor/writingMetrics';
 
 interface EditorMetricsProps {
   editor: Editor | null;
   isMobile: boolean;
+}
+
+function plural(count: number, noun: string): string {
+  return count === 1 ? noun : `${noun}s`;
 }
 
 export function EditorMetrics({ editor, isMobile }: EditorMetricsProps) {
@@ -14,7 +22,25 @@ export function EditorMetrics({ editor, isMobile }: EditorMetricsProps) {
 
   const doc = editor?.state?.doc;
   const metrics = doc ? calculateDocumentWritingMetrics(doc) : calculateWritingMetrics('');
-  const summary = `${metrics.words} ${metrics.words === 1 ? 'word' : 'words'}, ${metrics.characters} ${metrics.characters === 1 ? 'character' : 'characters'}, ${metrics.readingMinutes || 'less than 1'} min read`;
+  const summary = `${metrics.words} ${plural(metrics.words, 'word')}, ${metrics.characters} ${plural(metrics.characters, 'character')}, ${metrics.readingMinutes || 'less than 1'} min read`;
+
+  // Selected words are counted against the note: "12 of 340 words". A selection with
+  // no text in it, such as a divider, shows the note's own counts.
+  const selection = editor?.state?.selection;
+  const selected = doc && selection && !selection.empty
+    && doc.textBetween(selection.from, selection.to, ' ').trim() !== ''
+    ? selection
+    : null;
+  const shown = doc && selected
+    ? calculateDocumentWritingMetrics(doc, selected.from, selected.to)
+    : metrics;
+  // Sentences are the slow count, so only while the details are open.
+  const sentences = isRevealed && doc ? countDocumentSentences(doc) : 0;
+  const selectedSentences = isRevealed && doc && selected
+    ? countDocumentSentences(doc, selected.from, selected.to)
+    : 0;
+  const count = (part: number, total: number, noun: string) =>
+    selected ? `${part} of ${total} ${plural(total, noun)}` : `${total} ${plural(total, noun)}`;
 
   return (
     <span
@@ -46,11 +72,13 @@ export function EditorMetrics({ editor, isMobile }: EditorMetricsProps) {
         <span className="sr-only">Writing details</span>
       </button>
       <output className="editor-metrics-detail" hidden={!isRevealed} aria-live="polite">
-        {metrics.words} {metrics.words === 1 ? 'word' : 'words'}
+        {count(shown.words, metrics.words, 'word')}
         <span aria-hidden="true"> · </span>
-        {metrics.characters} {metrics.characters === 1 ? 'character' : 'characters'}
+        {count(selectedSentences, sentences, 'sentence')}
         <span aria-hidden="true"> · </span>
-        {metrics.readingMinutes === 0 ? 'Less than 1 min read' : `${metrics.readingMinutes} min read`}
+        {count(shown.characters, metrics.characters, 'character')}
+        <span aria-hidden="true"> · </span>
+        {shown.readingMinutes === 0 ? 'Less than 1 min read' : `${shown.readingMinutes} min read`}
       </output>
     </span>
   );

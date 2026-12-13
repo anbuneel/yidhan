@@ -5,17 +5,20 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SmartTypography } from '../editor/SmartTypography';
 import { applyStoredTextSize, loadTextSize } from '../editor/textSize';
 import { applyStoredEditorWidth, loadEditorWidth } from '../editor/editorWidth';
+import { applyStoredWritingFont, loadWritingFont } from '../editor/writingFont';
 import { EditorSettings } from './EditorSettings';
 
 beforeEach(() => {
   localStorage.clear();
   delete document.documentElement.dataset.textSize;
   delete document.documentElement.dataset.editorWidth;
+  delete document.documentElement.dataset.writingFont;
 });
 
 afterEach(() => {
   delete document.documentElement.dataset.textSize;
   delete document.documentElement.dataset.editorWidth;
+  delete document.documentElement.dataset.writingFont;
 });
 
 const sizes = () => within(screen.getByRole('radiogroup', { name: 'Text size' }));
@@ -67,6 +70,7 @@ describe('EditorSettings', () => {
     expect(sizes().getByRole('radio', { name: 'Default' })).toHaveAttribute('aria-checked', 'true');
 
     delete document.documentElement.dataset.editorWidth;
+  delete document.documentElement.dataset.writingFont;
     applyStoredEditorWidth();
     expect(document.documentElement.dataset.editorWidth).toBe('wide');
 
@@ -121,5 +125,26 @@ describe('EditorSettings', () => {
     render(<EditorSettings />);
     fireEvent.click(screen.getByRole('switch', { name: 'Smart typography' }));
     expect(storage.enabled).toBe(true);
+  });
+
+  it('applies a chosen writing font, restores it after a reload and ignores a bad value', () => {
+    render(<EditorSettings />);
+    const fonts = within(screen.getByRole('radiogroup', { name: 'Writing font' }));
+    expect(fonts.getByRole('radio', { name: 'Newsreader' })).toHaveAttribute('aria-checked', 'true');
+    expect(document.documentElement.dataset.writingFont).toBeUndefined();
+
+    fireEvent.click(fonts.getByRole('radio', { name: 'Courier Prime' }));
+    expect(document.documentElement.dataset.writingFont).toBe('mono');
+    delete document.documentElement.dataset.writingFont;
+    applyStoredWritingFont();
+    expect(document.documentElement.dataset.writingFont).toBe('mono');
+
+    fireEvent.click(fonts.getByRole('radio', { name: 'Literata' }));
+    expect(document.documentElement.dataset.writingFont).toBe('literata');
+
+    localStorage.setItem('yidhan:editor:writing-font', 'comic');
+    applyStoredWritingFont();
+    expect(document.documentElement.dataset.writingFont).toBeUndefined();
+    expect(loadWritingFont()).toBe('serif');
   });
 });

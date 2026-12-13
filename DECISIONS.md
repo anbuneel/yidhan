@@ -19,6 +19,30 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-12 — Focus mode fills the window, with long lines, and two more writing fonts
+
+**Status:** Active
+
+**Why:** The owner compared Yidhan with iA Writer and asked for five things: counts for a
+selection, a choice of writing fonts, paragraph dimming, print to PDF, and a focus mode
+that uses almost the whole window.
+
+**Decision:** In focus mode the sheet loses its edges and the text runs the width of the
+window less a margin, whatever the Page width setting says. Every block but the current one
+is dimmed, and the vignette is gone. Settings → Editor offers Newsreader, Literata or
+Courier Prime for the note body. Courier Prime was for code and the recovery key only, and
+Literata for Cyrillic and Greek only; both are now also writing fonts by choice. There is
+still no sans-serif. Literata's latin files are a separate family, so text in the default
+font never fetches them. They are precached like every font, which raises
+`precache.limitKB` from 1015 to 1091. The target is unchanged.
+
+**Rejected:** Holding focus mode text to 75 to 80 characters a line, which was
+recommended: at a 1440px window the lines are now about 160 characters. The owner chose
+width. Literata's latin-ext files: they would take the precache past its 1108 KB target,
+so accented letters outside latin-1 show in Newsreader.
+
+---
+
 ## 2026-12-12 — Two bundle limits rise for the design review work
 
 **Status:** Active
