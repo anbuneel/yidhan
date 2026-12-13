@@ -1,20 +1,35 @@
 import SwiftUI
 import YidhanCore
+import YidhanSupabase
 
 @main
 struct YidhanApp: App {
+    /// Built once, from the Info.plist values the build settings fill in. With none set,
+    /// the session has no gateway and the app makes no network call.
+    @State private var session = SessionFactory.makeSession(infoDictionary: YidhanApp.infoDictionary)
+
     var body: some Scene {
         WindowGroup {
             #if DEBUG
-            // The renderer gallery opens only on request, and never in a release build.
+            // The galleries open only on request, and never in a release build.
             if RendererGallery.isRequested {
                 RendererGallery()
+            } else if let state = SessionGallery.requestedState {
+                SessionGallery(state: state)
             } else {
-                LogoScreen()
+                SessionRootView(session: session)
             }
             #else
-            LogoScreen()
+            SessionRootView(session: session)
             #endif
         }
+    }
+
+    private static var infoDictionary: [String: Any]? {
+        #if DEBUG
+        // A gallery run never builds a client.
+        if RendererGallery.isRequested || SessionGallery.requestedState != nil { return nil }
+        #endif
+        return Bundle.main.infoDictionary
     }
 }

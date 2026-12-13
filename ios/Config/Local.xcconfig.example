@@ -8,3 +8,9 @@ DEVELOPMENT_TEAM = YOUR_TEAM_ID
 // A development bundle id, so the free team never registers com.yidhan.app, and a dev
 // build and a later TestFlight build can sit on the same phone.
 PRODUCT_BUNDLE_IDENTIFIER = com.yidhan.app.dev
+
+// The Supabase project the app signs in to. Supabase dashboard > Project Settings >
+// API: the project URL without https:// and the anon (public) key. Leave both empty for
+// a build that shows "Not configured" and makes no network call.
+YIDHAN_SUPABASE_HOST = YOUR_PROJECT_REF.supabase.co
+YIDHAN_SUPABASE_ANON_KEY = YOUR_ANON_KEY

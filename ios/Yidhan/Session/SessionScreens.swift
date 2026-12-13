@@ -1,0 +1,186 @@
+import SwiftUI
+import YidhanCore
+
+// The screens of milestone 166-1. Each takes plain values and closures, so the debug
+// gallery can show any state without a server. `SessionRootView` binds them to
+// `AppSession`.
+
+/// No project host or key in this build. Only the owner or a developer sees this.
+struct NotConfiguredScreen: View {
+    var body: some View {
+        SessionSheet {
+            SessionTitle(text: "Not configured")
+            SessionBody(text: "This build has no Supabase project, so it cannot sign in. Set YIDHAN_SUPABASE_HOST and YIDHAN_SUPABASE_ANON_KEY in ios/Config/Local.xcconfig and build again. The steps are in docs/setup/ios-build.md.")
+                .padding(.top, 8)
+        }
+    }
+}
+
+/// Email and password, as on the web's sign-in panel. Sign-up, password reset and
+/// Google, GitHub and Apple sign-in come later (169).
+struct SignInScreen: View {
+    let error: String?
+    let isWorking: Bool
+    let onSignIn: (_ email: String, _ password: String) -> Void
+    var initialEmail = ""
+
+    @State private var email = ""
+    @State private var password = ""
+    @FocusState private var focus: Field?
+
+    private enum Field { case email, password }
+
+    var body: some View {
+        SessionSheet {
+            LogoMark()
+                .frame(width: 44, height: 44)
+                .padding(.bottom, 16)
+            SessionTitle(text: "Welcome back")
+                .padding(.bottom, 24)
+
+            SessionField(label: "Email") {
+                TextField("", text: $email)
+                    .textContentType(.username)
+                    .keyboardType(.emailAddress)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.next)
+                    .focused($focus, equals: .email)
+                    .onSubmit { focus = .password }
+            }
+            .padding(.bottom, 16)
+
+            SessionField(label: "Password") {
+                SecureField("", text: $password)
+                    .textContentType(.password)
+                    .submitLabel(.go)
+                    .focused($focus, equals: .password)
+                    .onSubmit(submit)
+            }
+            .padding(.bottom, 20)
+
+            if let error {
+                SessionNotice(text: error)
+                    .frame(maxWidth: .infinity)
+                    .multilineTextAlignment(.center)
+                    .padding(.bottom, 16)
+            }
+
+            SessionPrimaryButton(title: "Sign in", isBusy: isWorking, isEnabled: canSubmit, action: submit)
+        }
+        .onAppear { if email.isEmpty { email = initialEmail } }
+    }
+
+    private var canSubmit: Bool {
+        !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !password.isEmpty
+    }
+
+    private func submit() {
+        guard canSubmit, !isWorking else { return }
+        focus = nil
+        onSignIn(email, password)
+    }
+}
+
+/// "Unlock your notes", after the web's unlock panel, without the recovery-key and
+/// "Remember this browser" options (169 and 106).
+struct UnlockScreen: View {
+    let notice: String?
+    let lockoutSeconds: Int?
+    let isWorking: Bool
+    let onUnlock: (_ passphrase: String) -> Void
+    let onSignOut: () -> Void
+
+    @State private var passphrase = ""
+    @FocusState private var fieldFocused: Bool
+
+    var body: some View {
+        SessionSheet {
+            SessionTitle(text: UnlockCopy.title)
+                .padding(.bottom, 8)
+            SessionBody(text: UnlockCopy.body)
+                .padding(.bottom, 24)
+
+            SessionField(label: UnlockCopy.fieldLabel) {
+                SecureField(UnlockCopy.placeholder, text: $passphrase, prompt: Text(UnlockCopy.placeholder).foregroundStyle(Theme.textPlaceholder))
+                    .textContentType(.password)
+                    .submitLabel(.go)
+                    .focused($fieldFocused)
+                    .onSubmit(submit)
+            }
+            .padding(.bottom, 16)
+
+            if let notice {
+                SessionNotice(text: notice)
+                    .padding(.bottom, 16)
+            }
+
+            SessionPrimaryButton(title: buttonTitle, isBusy: isWorking, isEnabled: canSubmit, action: submit)
+                .padding(.bottom, 8)
+            SessionQuietButton(title: "Sign out", action: onSignOut)
+        }
+        .onAppear { fieldFocused = true }
+    }
+
+    private var buttonTitle: String {
+        if isWorking { return UnlockCopy.buttonBusy }
+        if let lockoutSeconds { return UnlockCopy.lockedButton(seconds: lockoutSeconds) }
+        return UnlockCopy.button
+    }
+
+    private var canSubmit: Bool {
+        !passphrase.isEmpty && lockoutSeconds == nil
+    }
+
+    /// Takes the passphrase out of the field once and clears the field before the unlock
+    /// starts, so the text does not sit in view state while Argon2id runs.
+    private func submit() {
+        guard canSubmit, !isWorking else { return }
+        let typed = passphrase
+        passphrase = ""
+        onUnlock(typed)
+    }
+}
+
+/// The account has never set a passphrase. Setup is on the web.
+struct NeedsWebSetupScreen: View {
+    let onSignOut: () -> Void
+
+    var body: some View {
+        SessionSheet {
+            SessionTitle(text: UnlockCopy.notSetUpTitle)
+                .padding(.bottom, 8)
+            SessionBody(text: UnlockCopy.notSetUpBody)
+                .padding(.bottom, 24)
+            SessionQuietButton(title: "Sign out", action: onSignOut)
+        }
+    }
+}
+
+/// Stands in for the library until 166-2.
+struct UnlockedPlaceholderScreen: View {
+    let onLock: () -> Void
+    let onSignOut: () -> Void
+
+    var body: some View {
+        SessionSheet {
+            SessionTitle(text: "Your notes are unlocked")
+                .padding(.bottom, 8)
+            SessionBody(text: "The vault is open on this iPhone. Your library comes in the next build.")
+                .padding(.bottom, 24)
+            SessionPrimaryButton(title: "Lock now", action: onLock)
+                .padding(.bottom, 8)
+            SessionQuietButton(title: "Sign out", action: onSignOut)
+        }
+    }
+}
+
+#Preview("Sign in, light") {
+    SignInScreen(error: SignInErrorText.invalidCredentials, isWorking: false, onSignIn: { _, _ in })
+        .preferredColorScheme(.light)
+}
+
+#Preview("Unlock, dark") {
+    UnlockScreen(notice: UnlockCopy.wrongPassphrase(attemptsRemaining: 4), lockoutSeconds: nil, isWorking: false, onUnlock: { _ in }, onSignOut: {})
+        .preferredColorScheme(.dark)
+}
