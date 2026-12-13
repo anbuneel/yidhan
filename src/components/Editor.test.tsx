@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { useState } from 'react';
 import type { DerivedKeys } from '../lib/encryption';
 import { VaultLockedSaveError } from '../utils/saveErrors';
@@ -884,7 +885,7 @@ describe('Editor', () => {
       expect(trigger).toHaveAttribute('aria-controls', menu.id);
       const items = within(menu).getAllByRole('menuitem');
       expect(items.map((item) => item.textContent?.trim())).toEqual([
-        'Share as letter', 'Copy as text', 'Copy with formatting', 'Download (.md)', 'Delete note',
+        'Share as letter', 'Copy as text', 'Copy with formatting', 'Print or save as PDF', 'Download (.md)', 'Delete note',
       ]);
       for (const item of items) expect(item).toHaveAttribute('tabindex', '-1');
       expect(items[0]).toHaveFocus();
@@ -905,6 +906,25 @@ describe('Editor', () => {
       screen.getByRole('menuitem', { name: 'Download (.md)' }).focus();
       await user.keyboard('{ArrowDown}');
       expect(screen.getByRole('menuitem', { name: 'Delete note' })).toHaveFocus();
+    });
+
+    it('prints from the menu and closes it, and offers no print item on Android', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const print = vi.fn();
+      vi.stubGlobal('print', print);
+      const { unmount } = render(<Editor {...defaultProps} />);
+      await user.click(screen.getByRole('button', { name: 'Note actions' }));
+      await user.click(screen.getByRole('menuitem', { name: 'Print or save as PDF' }));
+      expect(print).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('menu', { name: 'Note actions' })).not.toBeInTheDocument();
+      unmount();
+      vi.unstubAllGlobals();
+
+      const native = vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+      render(<Editor {...defaultProps} />);
+      await user.click(screen.getByRole('button', { name: 'Note actions' }));
+      expect(screen.queryByRole('menuitem', { name: 'Print or save as PDF' })).not.toBeInTheDocument();
+      native.mockRestore();
     });
 
     it('moves through items with the arrow keys, wrapping, and with Home and End', async () => {

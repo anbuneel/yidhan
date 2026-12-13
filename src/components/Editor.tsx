@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { VaultLockedSaveError } from '../utils/saveErrors';
 import type { OpenDraftState } from '../hooks/useReleasedDraft';
 import { useMenuButton } from '../hooks/useMenuButton';
@@ -1200,6 +1201,12 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
   };
 
   // Export handlers
+  // The print dialog makes the PDF, on this device. index.css decides what prints.
+  const handlePrint = () => {
+    setShowExportMenu(false);
+    window.print();
+  };
+
   const handleExportMarkdown = async () => {
     const currentNote = { ...note, title, content };
     setShowExportMenu(false);
@@ -1606,6 +1613,29 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
             />
 
             {/* Export options */}
+            {/* The Android WebView has no print dialog, so the app does not offer one. */}
+            {!Capacitor.isNativePlatform() && (
+              <button type="button" role="menuitem" tabIndex={-1}
+                onClick={handlePrint}
+                aria-describedby="editor-export-hint"
+                className="w-full px-4 py-2 text-left text-sm flex items-center gap-3 transition-colors duration-150 focus-ring focus-visible:bg-[var(--color-bg-secondary)]"
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  color: 'var(--color-text-primary)',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = 'var(--color-bg-secondary)';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = 'transparent';
+                }}
+              >
+                <svg className="size-4 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 9V4h10v5M7 17H5a2 2 0 01-2-2v-4a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2h-2M7 14h10v6H7z" />
+                </svg>
+                Print or save as PDF
+              </button>
+            )}
             <button type="button" role="menuitem" tabIndex={-1}
               onClick={handleExportMarkdown}
               aria-describedby="editor-export-hint"
@@ -1680,8 +1710,8 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
   return (
     <div
       ref={scrollContainerRef}
-      className={`h-[100dvh] overflow-y-auto ${isFocusMode ? 'focus-mode-active' : ''}`}
-      style={{ background: 'var(--page-background)' }}
+      className={`editor-page h-[100dvh] overflow-y-auto ${isFocusMode ? 'focus-mode-active' : ''}`}
+      style={{ background: isFocusMode ? 'var(--color-manuscript-bg)' : 'var(--page-background)' }}
       data-testid="note-editor"
     >
       {releasedElsewhere && (
@@ -1910,6 +1940,8 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
 
           {/* Title Zone */}
           <div className="editor-title-zone">
+            {/* Only on paper: a textarea prints just the lines it shows on screen. */}
+            {title && <div className="editor-print-title" aria-hidden="true">{title}</div>}
             {/* Title */}
             <textarea
               ref={titleRef}
@@ -1977,7 +2009,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
           <div className="editor-title-divider focus-mode-target" aria-hidden="true" />
 
           {/* Rich Text Content — generous top margin for breathing room */}
-          <div className="mt-8">
+          <div className="editor-body mt-8">
             <RichTextEditor
               content={content}
               onChange={handleContentChange}

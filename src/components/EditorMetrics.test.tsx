@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Editor } from '@tiptap/react';
 import { Editor as CoreEditor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
-import { calculateDocumentWritingMetrics, calculateWritingMetrics } from '../editor/writingMetrics';
+import { calculateDocumentWritingMetrics, calculateWritingMetrics, countSentences } from '../editor/writingMetrics';
 import { EditorMetrics } from './EditorMetrics';
 
 function metricsEditor(text: string): Editor {
@@ -76,5 +76,55 @@ describe('EditorMetrics', () => {
     expect(screen.getByText(/2 words/)).toBeVisible();
     fireEvent.blur(trigger);
     expect(screen.getByText(/2 words/)).not.toBeVisible();
+  });
+
+  it('counts sentences across blocks, other scripts and text with no full stop', () => {
+    expect(countSentences('')).toBe(0);
+    expect(countSentences('no full stop')).toBe(1);
+    expect(countSentences('One. Two! Three?')).toBe(3);
+    expect(countSentences('A heading\nThen a line.')).toBe(2);
+    expect(countSentences('今日は雨です。明日は晴れです。')).toBe(2);
+    expect(countSentences('வணக்கம். நன்றி.')).toBe(2);
+    expect(countSentences('...\n\n')).toBe(0);
+  });
+
+  const realEditor = () => new CoreEditor({
+    extensions: [StarterKit],
+    content: '<h2>Title here</h2><p>One two. Three four.</p><ul><li><p>five</p></li></ul><hr><p>six</p>',
+  });
+
+  const details = (editor: CoreEditor) => {
+    render(<EditorMetrics editor={editor as unknown as Editor} isMobile={false} />);
+    fireEvent.pointerEnter(screen.getByRole('button', { name: /writing details/i }).parentElement!);
+    return document.querySelector('.editor-metrics-detail')!.textContent;
+  };
+
+  it('counts a selection against the whole note', () => {
+    const editor = realEditor();
+    // "One two." inside the first paragraph.
+    let start = 0;
+    editor.state.doc.descendants((node, pos) => {
+      if (node.textContent.startsWith('One') && node.isTextblock) start = pos + 1;
+    });
+    editor.commands.setTextSelection({ from: start, to: start + 'One two.'.length });
+    const text = details(editor);
+    expect(text).toContain('2 of 8 words');
+    expect(text).toContain('1 of 5 sentences');
+    expect(text).toContain('8 of ');
+    editor.destroy();
+  });
+
+  it('shows the note counts for a caret or a selection with no text', () => {
+    const editor = realEditor();
+    let rule = 0;
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'horizontalRule') rule = pos;
+    });
+    editor.commands.setNodeSelection(rule);
+    const text = details(editor);
+    expect(text).toContain('8 words');
+    expect(text).toContain('5 sentences');
+    expect(text).not.toContain(' of ');
+    editor.destroy();
   });
 });

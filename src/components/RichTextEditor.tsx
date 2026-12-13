@@ -13,6 +13,7 @@ import type { EditorView } from '@tiptap/pm/view';
 import { useEffect, useEffectEvent, useRef, useMemo, useCallback, useState } from 'react';
 import { SlashCommand } from './SlashCommand';
 import { FindReplace } from '../editor/FindReplace';
+import { CurrentBlock } from '../editor/CurrentBlock';
 import { SmartTypography } from '../editor/SmartTypography';
 import { markdownToHtml } from '../utils/markdownToHtml';
 import { sanitizeHtml } from '../utils/sanitize';
@@ -177,6 +178,7 @@ export function RichTextEditor({ content, onChange, onBlur, noteId, autoFocus, o
     }),
     SmartTypography,
     FindReplace,
+    CurrentBlock,
     SlashCommand,
     // Low priority, so an open slash menu still gets ArrowUp first.
     Extension.create({

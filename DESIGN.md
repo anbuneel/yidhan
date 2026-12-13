@@ -161,8 +161,8 @@ are aliases of it.
 |---|---|---|
 | Newsreader, roman and italic, 400 to 700, optical size pinned at 18 | `--font-serif` | Every word not listed below |
 | Newsreader Display, optical size 72, weight 500, latin roman | `--font-title` | Big titles: the note title, the landing headline and the landing sheet's headings |
-| Courier Prime, regular, italic, bold | `--font-mono` | Inline code, code blocks and the recovery key only. Not the toolbar, the search box or status text |
-| Literata, roman and italic | in `--font-serif`, after Newsreader | Cyrillic and Greek only. Declared with those unicode ranges, so a Latin page never fetches it |
+| Courier Prime, regular, italic, bold | `--font-mono` | Inline code, code blocks and the recovery key, and the note body when the writer chooses it (Settings → Editor → Writing font). Not the toolbar, the search box or status text |
+| Literata, roman and italic | in `--font-serif`, after Newsreader | Cyrillic and Greek. Declared with those unicode ranges, so a Latin page never fetches it. Its latin subset is a separate family, `Literata Latin`, used only when the writer picks Literata as the writing font |
 
 Rules:
 

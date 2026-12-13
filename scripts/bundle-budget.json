@@ -12,6 +12,7 @@
     "The security dependency updates (PR #320) raised appShellJs 275.9 -> 279.4 KB (limit 281), largestChunk 116.1 -> 137.7 KB (limit 139) and precache 980.8 -> 1005.9 KB (limit 1007). Targets are unchanged (DECISIONS.md, 2026-12-03, owner confirmed).",
     "The editor batch (Esc in the note, New note button, page width, spellcheck) raised precache 1006.8 -> 1007.8 KB, limit raised to 1009 (DECISIONS.md, 2026-12-06). The target is unchanged.",
     "The design review work (PR #327: list view, first-line titles, focus return, empty search) raised appShellJs 279.7 -> 282.9 KB, limit raised to 284, and precache 1008.2 -> 1013.1 KB, limit raised to 1015 (DECISIONS.md, 2026-12-12, owner confirmed). Targets are unchanged; appShellJs is now 2.1 KB under its 285 KB target.",
+    "Literata's latin roman and italic, a writing font the writer can pick (75 KB of woff2), raised precache 1014.5 -> 1089.5 KB, limit raised to 1091 (DECISIONS.md, 2026-12-12, owner approved). The target is unchanged.",
     "landingPageTotal: the browser spec counts every request until network idle; the build check can only count what index.html names, so it measures less.",
     "landingPageTotal and precache were raised on 2026-11-09 for the Newsreader display cut the owner chose for big titles (DECISIONS.md). Both targets moved with the limits, so the rule above still holds.",
     "precache.forbidden also keeps every HTML file but index.html out: the JavaScript-off documents for the public pages (item 60) serve only visitors who cannot run the worker."
@@ -41,7 +42,7 @@
     "reachesTargetWith": "step 5 (reached: 136.4 KB); shell-size PR 1 measured 116.1 KB; PR #320 measured 137.7 KB"
   },
   "precache": {
-    "limitKB": 1015,
+    "limitKB": 1091,
     "targetKB": 1108,
     "measures": "Precache transfer: every URL in dist/sw.js, counted once",
     "maxPngKB": 100,

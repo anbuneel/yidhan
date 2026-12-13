@@ -129,8 +129,7 @@ the "done when" below is the summary, that document is the detail.
 | 78 | Real Markdown parser and serializer with fixtures, replacing the regex chain | weeks |  | Fixture suite of at least 40 documents passes; #17 property test still passes · CI |
 | 89 | Importers: Markdown folders and zips, Bear and TextBundle, Notion export, Apple Notes export workflows, Obsidian folders with `[[links]]` mapped to #92 | weeks | Needs #78 | Each importer is a pure function with at least five real-world fixtures; counts match the source · unit tests |
 | 90 | Import preview before, counts and reconciliation after, unsupported formatting explained | days | Needs #89 | The preview lists what will and will not carry over; the summary matches the created notes · E2E |
-| 91 | Print stylesheet and readable PDF via print | days |  | A 3,000-word note prints with headings, lists, and code intact and no UI chrome · print snapshot |
-| 162 | Make a book: select notes or a date range, arrange them, and print a clean anthology with a contents page, entirely on the device | weeks | Needs #91 | A twelve-note selection prints with a contents page, one note per section and no UI chrome · print snapshot |
+| 162 | Make a book: select notes or a date range, arrange them, and print a clean anthology with a contents page, entirely on the device | weeks | Print styles for one note exist (2026-12-12) | A twelve-note selection prints with a contents page, one note per section and no UI chrome · print snapshot |
 | 133 | Evernote `.enex` importer with attachments | weeks | Start when #34 shipped | An `.enex` with images imports with counts matching · fixture test |
 | 134 | DOCX export | weeks | Start when #78 shipped and cohort demand | A note exports to a `.docx` that opens in Word with headings and lists intact · fixture comparison |
 
@@ -172,7 +171,6 @@ the "done when" below is the summary, that document is the detail.
 | 66 | Edge states designed: locked note, offline editor, failed sync, expired letter, on-this-device-only | days |  | Each state has a screen and a Storybook-style fixture · visual regression |
 | 68 | Screen-reader verification: editor labelling, status announcements, focus order, modal behaviour | days |  | Checklist passed with VoiceOver and NVDA; the save status is announced · checklist in repo |
 | 108 | Card-to-manuscript view transition and its reverse, progressive enhancement | weeks | Needs #28 | Works in Chrome and Safari; instant elsewhere; respects reduced motion · visual check per browser |
-| 109 | Reading settings: text size (three steps), line length, body typeface. The Washi and Mori themes were deleted in the redesign (2026-11-09) | days |  | Settings persist per device and survive a refresh · E2E |
 | 110 | In-product hints: one per first three notes; empty search suggests an operator; no tour | days |  | Hints dismiss forever and never reappear after sign-in elsewhere · E2E |
 | 124 | Task tests for long titles, dense tags, RTL, Tamil and CJK input, zoom, real virtual keyboards | days |  | Each fixture renders without clipping or overlap · visual regression |
 | — | App icon and OG image as shippable branding assets | days |  |

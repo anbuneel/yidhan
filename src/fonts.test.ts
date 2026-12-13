@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // Fonts: one serif (Newsreader), Courier Prime for code, Literata for Cyrillic
-// and Greek only (DECISIONS.md, 2026-11-09). Most cases here check where a face
+// and Greek (DECISIONS.md, 2026-11-09), and latin as a chosen writing font. Most cases here check where a face
 // must not be: Literata on latin text, a removed family anywhere, faked caps.
 
 const root = resolve(__dirname, '..');
@@ -48,9 +48,9 @@ function walk(dir: string): string[] {
 }
 
 describe('self-hosted fonts', () => {
-  it('declares only the four families', () => {
+  it('declares only the five families', () => {
     expect(new Set(faces.map((face) => face.family))).toEqual(
-      new Set(['Newsreader', 'Newsreader Display', 'Literata', 'Courier Prime'])
+      new Set(['Newsreader', 'Newsreader Display', 'Literata', 'Literata Latin', 'Courier Prime'])
     );
   });
 
@@ -115,6 +115,17 @@ describe('self-hosted fonts', () => {
       expect(overlaps(face.ranges, 0x0370, 0x03ff), face.file).toBe(false);
       expect(overlaps(face.ranges, 0x0400, 0x04ff), face.file).toBe(false);
     }
+  });
+
+  it('keeps Literata latin out of every stack but the chosen writing font', () => {
+    expect(facesOf('Literata Latin').map((face) => face.file).sort()).toEqual([
+      'literata-italic-latin.woff2',
+      'literata-roman-latin.woff2',
+    ]);
+    // Every place the family is named must sit behind the writer's choice.
+    const rules = read('src/index.css').split('}').filter((rule) => rule.includes("'Literata Latin'"));
+    expect(rules).toHaveLength(1);
+    expect(rules[0]).toContain(':root[data-writing-font="literata"]');
   });
 
   it('references only files that exist, and leaves no file unreferenced', () => {
