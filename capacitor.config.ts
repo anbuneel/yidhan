@@ -4,6 +4,12 @@ const config: CapacitorConfig = {
   appId: 'com.yidhan.app',
   appName: 'Yidhan',
   webDir: 'dist',
+  // Capacitor is Android-only. ios/ holds the native SwiftUI app, and the CLI treats any
+  // existing ios.path folder as an added platform, so `npx cap sync` would write into it.
+  // This path never exists, so the CLI skips iOS.
+  ios: {
+    path: 'capacitor-ios-unused',
+  },
   android: {
     backgroundColor: '#151C18', // Dark theme page (src/themes/dark.ts)
     allowMixedContent: false,

@@ -73,13 +73,12 @@ android/.idea/
 android/app/src/main/assets/public/
 android/app/src/main/assets/capacitor.config.json
 
-# Capacitor iOS (for future use)
-ios/App/Pods/
-ios/App/App/public/
-ios/App/App/capacitor.config.json
-ios/*.xcworkspace/xcuserdata/
-ios/*.xcodeproj/xcuserdata/
-ios/DerivedData/
+# Native iOS app (SwiftUI, not Capacitor). Commit project.pbxproj, shared schemes,
+# Package.swift and Package.resolved; ignore build output and per-user Xcode state.
+ios/**/.build/
+ios/**/.swiftpm/
+ios/**/DerivedData/
+ios/**/xcuserdata/
 
 # Capacitor general
 *.keystore

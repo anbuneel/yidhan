@@ -1103,3 +1103,4 @@ not reconstructed here; see `docs/archive/` for the plans of that era.
   2,000-note list check is a render-count unit test, not a timed browser run. Not
   checked on real phones, Safari or Firefox.
 - **2026-12-12** — Writing experience from the iA Writer comparison: selection and sentence counts, focus mode at full window width with paragraph dimming, print styles and a menu item (roadmap 91), Literata and Courier Prime as writing fonts (precache limit 1015 to 1091 KB). (#328)
+- **2026-12-13** — iOS milestone 164, first half: the `ios/` scaffold (the `YidhanCore` Swift package and the `Yidhan` SwiftUI app, minimum iOS 17), a logo screen on the theme background, `Theme.generated.swift` written by `npm run theme:generate`, and the path-filtered `iOS` workflow (`swift test` and an unsigned simulator build on Xcode 27.2). Setup in `docs/setup/ios-build.md`. The TestFlight half waits on the Apple Developer Program membership, not applied for yet. (#329)
