@@ -1,5 +1,5 @@
 {
-  "originHash" : "0e3f8478d9dede07fa43a59f57905de1f17d125d3bc35b8ad281677bcb8ad078",
+  "originHash" : "5ca8f8a63eaa0bc55a22d3ab45b7dc7ba7ce6f38273a2631a42e501df7ffd11d",
   "pins" : [
     {
       "identity" : "swift-sodium",
@@ -7,6 +7,15 @@
       "location" : "https://github.com/jedisct1/swift-sodium.git",
       "state" : {
         "revision" : "19d6edbb70bce36891993518cd399a043153007a"
+      }
+    },
+    {
+      "identity" : "swiftsoup",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/scinfu/SwiftSoup.git",
+      "state" : {
+        "revision" : "0f2673d141da653f5a0747525524dbed72dbc4ff",
+        "version" : "2.15.0"
       }
     }
   ],

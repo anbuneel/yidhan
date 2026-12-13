@@ -22,14 +22,17 @@ let package = Package(
             url: "https://github.com/jedisct1/swift-sodium.git",
             revision: "19d6edbb70bce36891993518cd399a043153007a"
         ),
+        // Parses stored note HTML into the schema model (NoteHTML/). MIT licence.
+        .package(url: "https://github.com/scinfu/SwiftSoup.git", exact: "2.15.0"),
     ],
     targets: [
         .target(
             name: "YidhanCore",
             dependencies: [
                 .product(name: "Clibsodium", package: "swift-sodium"),
+                "SwiftSoup",
             ]
         ),
-        .testTarget(name: "YidhanCoreTests", dependencies: ["YidhanCore"]),
+        .testTarget(name: "YidhanCoreTests", dependencies: ["YidhanCore"], exclude: ["NoteHTML/Fixtures"]),
     ]
 )

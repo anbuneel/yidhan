@@ -8,6 +8,15 @@
       "state" : {
         "revision" : "19d6edbb70bce36891993518cd399a043153007a"
       }
+    },
+    {
+      "identity" : "swiftsoup",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/scinfu/SwiftSoup.git",
+      "state" : {
+        "revision" : "0f2673d141da653f5a0747525524dbed72dbc4ff",
+        "version" : "2.15.0"
+      }
     }
   ],
   "version" : 3

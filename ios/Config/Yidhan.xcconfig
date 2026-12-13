@@ -1,0 +1,14 @@
+// Build settings for the Yidhan app target, Debug and Release.
+//
+// The signing team is not committed: the repo is public. To run on your own iPhone,
+// copy Local.xcconfig.example to Local.xcconfig (gitignored) and set your team there.
+// See docs/setup/ios-build.md, "Run on your own iPhone with a free Apple ID".
+//
+// Do not pick the team in Xcode's Signing & Capabilities pane: Xcode writes it into
+// project.pbxproj, which is committed.
+
+PRODUCT_BUNDLE_IDENTIFIER = com.yidhan.app
+DEVELOPMENT_TEAM =
+
+// Optional: a missing file is not an error, so CI and a fresh clone build unsigned.
+#include? "Local.xcconfig"
