@@ -92,6 +92,14 @@ struct SessionRootView: View {
                 error: session.setupError,
                 isWorking: session.isWorking,
                 writeSent: session.setupWriteSent,
+                suggestion: SetupSuggestion(
+                    text: session.setupSuggestion,
+                    onShow: { session.showSetupSuggestion() },
+                    onAnother: { session.anotherSetupSuggestion() },
+                    onUse: { Task { await session.prepareSetupWithSuggestion() } },
+                    onClear: { session.clearSetupSuggestion() }
+                ),
+                startersWaiting: session.setupWritesStarterNotes,
                 onContinue: { passphrase, confirmation in
                     Task { await session.prepareSetup(passphrase: passphrase, confirmation: confirmation) }
                 },

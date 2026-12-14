@@ -16,6 +16,7 @@ import Foundation
 /// - `appBecameActive` and `appEnteredBackground`: the scene's phase.
 /// - `isOpen` and `localLibrary`: the library from the local store. With no sync open
 ///   for the user, the session uses the read-only pull, as before.
+/// - `seedStarterNotes`: once, when a setup on this device opens the notes.
 ///
 /// Only the configured test account ever gets a sync. For any other account
 /// `vaultOpened` returns false and nothing is built, opened or sent.
@@ -50,4 +51,22 @@ public protocol SessionSync: AnyObject {
     /// Called when the server refused the session during a sync. The session goes back
     /// to sign-in.
     var onSessionRefused: (@MainActor () -> Void)? { get set }
+
+    /// Writes a new account's starter notes into the open sync for `userId`, once, right
+    /// after setup on this device. False, with nothing written, when no sync is open for
+    /// `userId` or the store already holds anything.
+    @discardableResult
+    func seedStarterNotes(userId: LowercaseUUID, keys: MasterKey) -> Bool
+
+    /// Whether this device writes notes for `userId` (the editing switch). Only for the
+    /// wording of setup's last step.
+    func writesNotes(for userId: LowercaseUUID) -> Bool
+}
+
+extension SessionSync {
+    /// An owner that does not say otherwise writes no starter notes.
+    @discardableResult
+    public func seedStarterNotes(userId: LowercaseUUID, keys: MasterKey) -> Bool { false }
+
+    public func writesNotes(for userId: LowercaseUUID) -> Bool { false }
 }

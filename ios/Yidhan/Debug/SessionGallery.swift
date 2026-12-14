@@ -14,11 +14,12 @@ import YidhanCore
 /// recovery-key-wrong, recovery-key-none, recovery-key-failed, new-passphrase,
 /// new-passphrase-too-short, new-passphrase-few-classes, new-passphrase-mismatch,
 /// new-passphrase-offline, new-passphrase-changed, new-passphrase-not-saved,
-/// new-passphrase-saving. Setup on the phone (169-5): setup-passphrase,
+/// new-passphrase-saving. Setup on the phone (169-5): setup-passphrase (with a random
+/// suggested passphrase), setup-own (the suggestion hidden, own fields),
 /// setup-passphrase-typed (the strength meter and the mismatch line, no real text),
 /// setup-too-short, setup-mismatch, setup-preparing, setup-key, setup-confirm,
 /// setup-confirm-not-saved, setup-confirm-offline, setup-confirm-failed, setup-saving,
-/// setup-done, setup-elsewhere (the unlock screen after another device finished first).
+/// setup-done, setup-done-starters, setup-elsewhere (the unlock screen after another device finished first).
 /// Deletion (169-5): welcome-back, welcome-back-error, welcome-back-staying, farewell
 /// (the sign-in screen with the line after a request). Settings has the rest
 /// (`SettingsGallery`). The library has its own gallery (`LibraryGallery`).
@@ -32,6 +33,23 @@ struct SessionGallery: View {
     }
 
     var body: some View {
+        screen
+            // `-GalleryScroll center|bottom`: opens a long screen scrolled, for
+            // screenshots at the largest text sizes.
+            .defaultScrollAnchor(Self.scrollAnchor)
+    }
+
+    private static var scrollAnchor: UnitPoint? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-GalleryScroll"), index + 1 < arguments.count else { return nil }
+        switch arguments[index + 1] {
+        case "center": return .center
+        case "bottom": return .bottom
+        default: return nil
+        }
+    }
+
+    @ViewBuilder private var screen: some View {
         switch state {
         case "not-configured":
             NotConfiguredScreen()
@@ -85,14 +103,17 @@ struct SessionGallery: View {
             NeedsWebSetupScreen(onSignOut: {})
         case "setup-passphrase":
             setup(.passphrase)
+        case "setup-own":
+            // "Type my own instead": the suggestion hidden.
+            ownStep(error: nil)
         case "setup-passphrase-typed":
             SessionSheet {
-                SetupPassphraseStep(error: nil, isWorking: false, onContinue: { _, _ in }, onSignOut: {}, initialPassphrase: "gallery-text-1", initialConfirmation: "gallery-text")
+                SetupPassphraseStep(error: nil, isWorking: false, onContinue: { _, _ in }, onSignOut: {}, initialPassphrase: "gallery-text-1", initialConfirmation: "gallery-text", typesOwn: true)
             }
         case "setup-too-short":
-            setup(.passphrase, error: PassphrasePolicy.Violation.tooShort.message)
+            ownStep(error: PassphrasePolicy.Violation.tooShort.message)
         case "setup-mismatch":
-            setup(.passphrase, error: SetupCopy.mismatch)
+            ownStep(error: SetupCopy.mismatch)
         case "setup-preparing":
             setup(.passphrase, isWorking: true)
         case "setup-key":
@@ -109,6 +130,8 @@ struct SessionGallery: View {
             setup(.confirmRecoveryKey, isWorking: true)
         case "setup-done":
             setup(.done)
+        case "setup-done-starters":
+            setup(.done, startersWaiting: true)
         case "setup-elsewhere":
             UnlockScreen(notice: SetupCopy.setUpElsewhere, lockoutSeconds: nil, isWorking: false, onUnlock: { _ in }, onSignOut: {})
         case "welcome-back":
@@ -136,11 +159,22 @@ struct SessionGallery: View {
     private static let galleryKey = "GALL-ERYK-EYAB-CDEF-GHIJ-KLMN-OPQR-STUV-WXYZ-2345-6723-4567-ABCD"
     private static let galleryRelease = Date(timeIntervalSince1970: 1_798_452_000)
 
-    private func setup(_ step: AppSession.SetupStep, error: String? = nil, isWorking: Bool = false, writeSent: Bool = false) -> some View {
+    /// A fresh random suggestion each launch, never a fixed one: no passphrase in the
+    /// repository looks like one to use.
+    private static let gallerySuggestion = PassphraseSuggestion.make()
+
+    private func setup(_ step: AppSession.SetupStep, error: String? = nil, isWorking: Bool = false, writeSent: Bool = false, startersWaiting: Bool = false) -> some View {
         SetupScreen(
             step: step, recoveryKey: Self.galleryKey, error: error, isWorking: isWorking, writeSent: writeSent,
+            suggestion: SetupSuggestion(text: Self.gallerySuggestion), startersWaiting: startersWaiting,
             onContinue: { _, _ in }, onSaved: {}, onBack: {}, onShowAgain: {}, onSave: { _ in }, onOpen: {}, onSignOut: {}
         )
+    }
+
+    private func ownStep(error: String?) -> some View {
+        SessionSheet {
+            SetupPassphraseStep(error: error, isWorking: false, suggestion: SetupSuggestion(text: Self.gallerySuggestion), onContinue: { _, _ in }, onSignOut: {}, typesOwn: true)
+        }
     }
 
     private func welcomeBack(error: String?, isWorking: Bool) -> some View {
