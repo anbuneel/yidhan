@@ -9,7 +9,8 @@ import YidhanCore
 ///     xcrun simctl launch booted com.yidhan.app -LibraryGallery library
 ///
 /// States: library, locked, empty, loading, offline, server-error, unsafe, refresh-failed,
-/// empty-refresh-failed, reader, cover.
+/// empty-refresh-failed, reader, cover, and for search (172-2) search, search-operator,
+/// search-empty, search-locked.
 struct LibraryGallery: View {
     let state: String
 
@@ -32,12 +33,28 @@ struct LibraryGallery: View {
         case "empty-refresh-failed": screen(.loaded(notes: [], refreshFailure: .offline))
         case "reader": screen(.loaded(notes: LibraryFixtures.notes, refreshFailure: nil), path: [LibraryFixtures.readerNoteId])
         case "cover": PrivacyCoverView()
+        case "search": screen(.loaded(notes: LibraryFixtures.notes, refreshFailure: nil), query: "soup lentl")
+        case "search-operator": screen(.loaded(notes: LibraryFixtures.notes, refreshFailure: nil), query: "tag:journal")
+        case "search-empty": screen(.loaded(notes: LibraryFixtures.notes, refreshFailure: nil), query: "sundial")
+        case "search-locked": screen(.loaded(notes: LibraryFixtures.notesWithLockedFirst, refreshFailure: nil), query: "the")
         default: Text(verbatim: "Unknown gallery state: \(state)")
         }
     }
 
-    private func screen(_ state: Library.State, path: [LowercaseUUID] = []) -> some View {
-        LibraryScreen(
+    /// One search per gallery state, kept so a redraw does not start it again.
+    private static var searches: [String: LibrarySearch] = [:]
+
+    private static func search(for state: String, notes: [LibraryNote], query: String) -> LibrarySearch {
+        if let search = searches[state] { return search }
+        let search = LibrarySearch.gallery(notes: notes, query: query)
+        searches[state] = search
+        return search
+    }
+
+    private func screen(_ state: Library.State, path: [LowercaseUUID] = [], query: String = "") -> some View {
+        let notes: [LibraryNote]
+        if case .loaded(let loaded, _) = state { notes = loaded } else { notes = [] }
+        return LibraryScreen(
             state: state,
             isRefreshing: false,
             now: LibraryFixtures.now,
@@ -48,6 +65,9 @@ struct LibraryGallery: View {
             onLoad: {},
             onLock: {},
             onSignOut: {},
+            search: Self.search(for: self.state, notes: notes, query: query),
+            // Shows the Settings item, so search and the menu are seen together.
+            onSettings: {},
             initialPath: path
         )
     }
@@ -92,6 +112,7 @@ enum LibraryFixtures {
         note(2, title: "", content: "<p>Untitled notes show their first line as the title</p><p>And the preview starts at the second line, cut with an ellipsis when it runs long enough to need one.</p>", daysAgo: 0.2, tags: ["Journal"]),
         note(3, title: "Reading list", content: "<p>Short stories first, then the long novel over the winter.</p>", daysAgo: 1),
         note(4, title: "Meeting notes", content: "<p>Agree the scope, then the dates. Nothing else on the agenda.</p>", daysAgo: 4, tags: ["Work"]),
+        note(8, title: "", content: "<p>Soup for the week</p><p>Make a big pot on Sunday: lentils, carrot and a squeeze of lemon. It keeps for days.</p>", daysAgo: 6, tags: ["Journal", "Kitchen"]),
         note(5, title: "Recipe: lentil soup", content: "<p>Onion, carrot, celery. Red lentils, stock, lemon at the end.</p>", daysAgo: 10),
         note(6, title: "Trip ideas", content: "<p>Coast path in May. Book the hostel early.</p>", daysAgo: 45),
         note(7, title: "Old draft", content: "<p>Kept for the opening line.</p>", daysAgo: 200),
