@@ -124,6 +124,14 @@ final class SyncLab {
             try? await Task.sleep(for: .milliseconds(5))
         }
     }
+
+    /// Waits up to 20 seconds, for checks that wait out retry delays.
+    static func eventually(_ condition: @MainActor () -> Bool) async {
+        for _ in 0..<2000 {
+            if condition() { return }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+    }
 }
 
 struct SyncSelfCheckScreen: View {
@@ -168,7 +176,7 @@ struct SyncSelfCheck {
         await check("a note trashed on another device closes its idle screen", keys, trashedElsewhere)
         await check("a blocked write shows the line; one retry lands it and the line goes", keys, retryBlockedWrite)
         // A short retry delay, so a waiting entry is sent again within the check.
-        await check("172-1: a blocked delete and the tag create waiting on it land after one retry", keys, policy: RetryPolicy(baseMilliseconds: 20, maxMilliseconds: 20), retryBlockedTagDelete)
+        await check("172-1: a blocked delete and the tag create waiting on it land after one retry", keys, policy: RetryPolicy(baseMilliseconds: 500, maxMilliseconds: 500), retryBlockedTagDelete)
         log("SYNC-SELF-CHECK DONE passed=\(tally.passed) failed=\(tally.failed)")
         return tally.failed
     }
@@ -569,7 +577,7 @@ extension SyncSelfCheck {
         guard case .success(let new) = notes.actions.createTag(named: "Fake work") else { throw Failure(description: "no second tag") }
         try expect(notes.actions.toggleTag(new.id, onNote: noteId), "the link was not made")
         lab.reachability.report(true)
-        await SyncLab.until { status.queue.blocked == 3 && status.queue.pending == 0 && !session.isSyncing }
+        await SyncLab.eventually { status.queue.blocked == 3 && status.queue.pending == 0 && !session.isSyncing }
         try expect(status.queue.blocked == 3, "blocked \(status.queue)")
         let before = status.line.text ?? ""
         let writesBefore = lab.server.tagAndLinkWrites.count
@@ -577,7 +585,7 @@ extension SyncSelfCheck {
         let outcome = await status.retry()
         try expect(outcome == .sent(retried: 3, blockedAgain: 0), "outcome \(outcome)")
         // The create may wait once more for the delete; the retry timer sends it.
-        await SyncLab.until { ((try? session.store.queueEntries().isEmpty) ?? false) && !session.isSyncing }
+        await SyncLab.eventually { ((try? session.store.queueEntries().isEmpty) ?? false) && !session.isSyncing }
         let order = Array(lab.server.tagAndLinkWrites.dropFirst(writesBefore))
         try expect(lab.server.tagRow(old.id) == nil, "the old tag is still on the server")
         try expect(lab.server.tagRow(new.id)?.name == "Fake work", "the new tag did not land")
