@@ -151,3 +151,12 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             CODE_SIGNING_ALLOWED=NO
+
+      # The privacy manifest must be in the built app, parse, match its source, and
+      # declare every required-reason API the linked code uses (plan item 105,
+      # docs/setup/ios-app-store.md).
+      - name: Check the privacy manifest
+        run: |
+          swift ios/scripts/check-privacy-manifest.swift \
+            "$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphonesimulator/Yidhan.app" \
+            ios/Yidhan/PrivacyInfo.xcprivacy

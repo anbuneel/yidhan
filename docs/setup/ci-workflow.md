@@ -140,7 +140,9 @@ A separate workflow for the native app under `ios/` (`docs/setup/ios-build.md`).
 - **`build`** (`xcode-27` runner, Xcode 27.2 selected): `swift test` in
   `ios/YidhanCore`, then `xcodebuild build` of the `Yidhan` scheme for
   `generic/platform=iOS Simulator` with `CODE_SIGNING_ALLOWED=NO` and a fresh
-  `DerivedData` under `$RUNNER_TEMP`. SwiftPM's clone cache
+  `DerivedData` under `$RUNNER_TEMP`, then
+  `ios/scripts/check-privacy-manifest.swift` on the built app
+  (`docs/setup/ios-app-store.md`). SwiftPM's clone cache
   (`~/Library/Caches/org.swift.swiftpm`) is cached, keyed on both `Package.resolved`
   files. `swift test` runs the golden vectors on the Swift side: it reads every web
   vector, and it fails if `swift-vectors.json` is stale. The web side of
