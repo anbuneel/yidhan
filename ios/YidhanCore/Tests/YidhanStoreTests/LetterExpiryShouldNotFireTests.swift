@@ -108,6 +108,7 @@ struct LetterExpiryShouldNotFireTests {
             #expect(model.problem == .changedElsewhere)
         }
         #expect(model.link == nil, "the link \(link.count) characters long no longer opens, so it goes")
+        #expect(model.notice == nil, "the notice about the dropped link goes with it")
     }
 
     @Test func aLetterEndedInThisSheetIsNotOpenedAgainByAnExpiryChange() async throws {
@@ -414,10 +415,12 @@ struct LetterExpiryShouldNotFireTests {
         case .deleted: try harness.sql("DELETE FROM notes WHERE id = ?", [noteId.value])
         case .otherUsers: try harness.sql("UPDATE notes SET userId = ? WHERE id = ?", [Kit.otherUser.value, noteId.value])
         }
+        #expect(model.notice == .created)
         harness.fake.clearLog()
         await model.changeExpiry(to: .oneDay)
         #expect(harness.shareRequests.isEmpty)
         #expect(model.phase == .refused(kind == .deleted ? .missing : .otherUser))
+        #expect(model.notice == nil, "no notice about a link the sheet no longer shows")
     }
 
     // MARK: The clock

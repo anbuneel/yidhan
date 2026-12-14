@@ -397,6 +397,8 @@ public final class LetterSheetModel {
         // Like stopping, this needs no note content: only the session, the key and the
         // owner.
         if let refusal = source().refusal, refusal.blocksReading {
+            // The refused sheet shows no link, so no notice about one.
+            notice = nil
             phase = .refused(refusal)
             return
         }
@@ -480,12 +482,14 @@ public final class LetterSheetModel {
         pending = nil
     }
 
-    /// Takes a freshly read row. The shown link goes when the row no longer opens it.
+    /// Takes a freshly read row. The shown link goes when the row no longer opens it,
+    /// and the notice about that link goes with it.
     private func adopt(_ read: LetterRow?) {
         row = read
         if let linkToken, read?.token != linkToken || read?.revokedAt != nil || !(read?.state(now: now()).isLive ?? false) {
             self.linkToken = nil
             link = nil
+            notice = nil
         }
     }
 }
