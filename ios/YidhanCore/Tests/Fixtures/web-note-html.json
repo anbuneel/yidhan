@@ -2177,6 +2177,3448 @@
       "input": "<p>a\u00a0b</p>",
       "stored": "<p>a\u00a0b</p>",
       "storedUtf8Hex": "3c703e61c2a0623c2f703e"
+    },
+    {
+      "name": "list/returnInsideItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>abcd</p></li><li><p>x</p></li></ul><p></p>",
+      "stored": "<ul><li><p>abcd</p></li><li><p>x</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>ab</p></li><li><p>cd</p></li><li><p>x</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e616263643c2f703e3c2f6c693e3c6c693e3c703e783c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/returnAtEndOfItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>abcd</p></li><li><p>x</p></li></ul><p></p>",
+      "stored": "<ul><li><p>abcd</p></li><li><p>x</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            4
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>abcd</p></li><li><p></p></li><li><p>x</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e616263643c2f703e3c2f6c693e3c6c693e3c703e783c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/returnAtStartOfItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>abcd</p></li><li><p>x</p></li></ul><p></p>",
+      "stored": "<ul><li><p>abcd</p></li><li><p>x</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p></p></li><li><p>abcd</p></li><li><p>x</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e616263643c2f703e3c2f6c693e3c6c693e3c703e783c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/returnInEmptyLastItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>a</p></li><li><p></p></li></ol><p>z</p>",
+      "stored": "<ol><li><p>a</p></li><li><p></p></li></ol><p>z</p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>a</p></li></ol><p></p><p>z</p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e3c2f703e3c2f6c693e3c2f6f6c3e3c703e7a3c2f703e"
+    },
+    {
+      "name": "list/returnInEmptyMiddleItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>a</p></li><li><p></p></li><li><p>c</p></li></ol><p></p>",
+      "stored": "<ol><li><p>a</p></li><li><p></p></li><li><p>c</p></li></ol><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>a</p></li></ol><p></p><ol><li><p>c</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e3c2f703e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/returnInEmptyFirstItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p></p></li><li><p>b</p></li></ol><p></p>",
+      "stored": "<ol><li><p></p></li><li><p>b</p></li></ol><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<p></p><ol><li><p>b</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e3c2f703e3c2f6c693e3c6c693e3c703e623c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/returnInEmptyOnlyItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p></p></li></ul><p></p>",
+      "stored": "<ul><li><p></p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<p></p><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/returnInEmptyOnlyItemAtEnd",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>q</p><ul><li><p></p></li></ul>",
+      "stored": "<p>q</p><ul><li><p></p></li></ul>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<p>q</p><p></p><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "ios": {
+        "stored": "<p>q</p><p></p>",
+        "why": "The note ends in a list, so the web added its trailing paragraph before the edit; the lifted item makes a second one. iOS adds the trailing paragraph only on save, and the lifted item already is one.",
+        "reason": "trailingParagraph"
+      },
+      "storedUtf8Hex": "3c703e713c2f703e3c756c3e3c6c693e3c703e3c2f703e3c2f6c693e3c2f756c3e"
+    },
+    {
+      "name": "list/returnTwiceLeavesTheList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li></ul><p>z</p>",
+      "stored": "<ul><li><p>ab</p></li></ul><p>z</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>ab</p></li></ul><p></p><p>z</p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c703e7a3c2f703e"
+    },
+    {
+      "name": "list/returnInsideBoldThenTyped",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p><strong>abcd</strong></p></li></ul><p></p>",
+      "stored": "<ul><li><p><strong>abcd</strong></p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "type": "X"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p><strong>ab</strong></p></li><li><p><strong>Xcd</strong></p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e3c7374726f6e673e616263643c2f7374726f6e673e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/returnAtEndOfBoldThenTyped",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p><strong>abcd</strong></p></li></ul><p></p>",
+      "stored": "<ul><li><p><strong>abcd</strong></p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            4
+          ]
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "type": "X"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p><strong>abcd</strong></p></li><li><p><strong>X</strong></p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e3c7374726f6e673e616263643c2f7374726f6e673e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/returnTwiceDropsItalic",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p><em>ab</em></p></li></ul><p></p>",
+      "stored": "<ul><li><p><em>ab</em></p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p><em>ab</em></p></li></ul><p>x</p><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e3c656d3e61623c2f656d3e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/returnAfterHardBreak",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab<br>cd</p></li></ul><p></p>",
+      "stored": "<ul><li><p>ab<br>cd</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>ab<br></p></li><li><p>cd</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c62723e63643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/returnBeforeBoldHardBreak",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p><strong>a<br>b</strong></p></li></ul><p></p>",
+      "stored": "<ul><li><p><strong>a<br>b</strong></p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p><strong>a</strong></p></li><li><p><strong><br>b</strong></p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e3c7374726f6e673e613c62723e623c2f7374726f6e673e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/returnOverSelectionInItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>abcd</p></li></ul><p></p>",
+      "stored": "<ul><li><p>abcd</p></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li><li><p>d</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e616263643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/returnOverSelectionParagraphToItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abcd</p><ul><li><p>efgh</p></li></ul><p></p>",
+      "stored": "<p>abcd</p><ul><li><p>efgh</p></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<p>ab</p><p>gh</p><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c703e616263643c2f703e3c756c3e3c6c693e3c703e656667683c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/returnOverSelectionAcrossItems",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>abcd</p></li><li><p>efgh</p></li></ul><p></p>",
+      "stored": "<ul><li><p>abcd</p></li><li><p>efgh</p></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>ab</p><p>gh</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "ios": {
+        "stored": "<ul><li><p>ab</p></li><li><p>gh</p></li></ul><p></p>",
+        "why": "The web puts two paragraphs in one item, which v1 cannot hold. iOS deletes the selection, then splits the item.",
+        "reason": "outsideSubset"
+      },
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e616263643c2f703e3c2f6c693e3c6c693e3c703e656667683c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/returnOverSelectionItemToParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>abcd</p></li></ul><p>efgh</p>",
+      "stored": "<ul><li><p>abcd</p></li></ul><p>efgh</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>ab</p><p>gh</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "ios": {
+        "stored": "<ul><li><p>ab</p></li><li><p>gh</p></li></ul><p></p>",
+        "why": "The web puts two paragraphs in one item, which v1 cannot hold. iOS deletes the selection, then splits the item.",
+        "reason": "outsideSubset"
+      },
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e616263643c2f703e3c2f6c693e3c2f756c3e3c703e656667683c2f703e"
+    },
+    {
+      "name": "list/liftedThenTyped",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>a</p></li><li><p></p></li><li><p>c</p></li></ol><p></p>",
+      "stored": "<ol><li><p>a</p></li><li><p></p></li><li><p>c</p></li></ol><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>a</p></li></ol><p>x</p><ol><li><p>c</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e3c2f703e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/liftedThenBackspace",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>a</p></li><li><p></p></li><li><p>c</p></li></ol><p></p>",
+      "stored": "<ol><li><p>a</p></li><li><p></p></li><li><p>c</p></li></ol><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>a</p></li></ol><ol><li><p>c</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e3c2f703e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/liftedThenDelete",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>a</p></li><li><p></p></li><li><p>c</p></li></ol><p></p>",
+      "stored": "<ol><li><p>a</p></li><li><p></p></li><li><p>c</p></li></ol><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>a</p></li></ol><ol><li><p>c</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e3c2f703e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/backspaceInsideItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>abc</p></li></ul><p></p>",
+      "stored": "<ul><li><p>abc</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>ac</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e6162633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/backspaceAtStartOfFirstItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>q</p><ul><li><p>ab</p></li><li><p>cd</p></li></ul><p></p>",
+      "stored": "<p>q</p><ul><li><p>ab</p></li><li><p>cd</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p>q</p><p>ab</p><ul><li><p>cd</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c703e713c2f703e3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/backspaceAtStartOfFirstItemOfNote",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li><li><p>cd</p></li></ul><p></p>",
+      "stored": "<ul><li><p>ab</p></li><li><p>cd</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p>ab</p><ul><li><p>cd</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/backspaceAtStartOfMiddleItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>ab</p></li><li><p>cd</p></li><li><p>ef</p></li></ol><p></p>",
+      "stored": "<ol><li><p>ab</p></li><li><p>cd</p></li><li><p>ef</p></li></ol><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>ab</p></li></ol><p>cd</p><ol><li><p>ef</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c6c693e3c703e65663c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/backspaceAtStartOfLastItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>ab</p></li><li><p>cd</p></li></ol><p></p>",
+      "stored": "<ol><li><p>ab</p></li><li><p>cd</p></li></ol><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>ab</p></li></ol><p>cd</p><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/backspaceAtStartOfOnlyItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>q</p><ul><li><p>ab</p></li></ul><p></p>",
+      "stored": "<p>q</p><ul><li><p>ab</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p>q</p><p>ab</p><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c703e713c2f703e3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/backspaceAtStartOfOnlyItemOfNote",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li></ul><p></p>",
+      "stored": "<ul><li><p>ab</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p>ab</p><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/backspaceInEmptyOnlyItemOfNote",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p></p></li></ul><p>cd</p>",
+      "stored": "<ul><li><p></p></li></ul><p>cd</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p></p><p>cd</p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e3c2f703e3c2f6c693e3c2f756c3e3c703e63643c2f703e"
+    },
+    {
+      "name": "list/backspaceAtStartOfEmptyMiddleItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>ab</p></li><li><p></p></li><li><p>ef</p></li></ol><p></p>",
+      "stored": "<ol><li><p>ab</p></li><li><p></p></li><li><p>ef</p></li></ol><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>ab</p></li></ol><p></p><ol><li><p>ef</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e3c2f703e3c2f6c693e3c6c693e3c703e65663c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/backspaceTwiceFromMiddleItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>ab</p></li><li><p>cd</p></li><li><p>ef</p></li></ol><p></p>",
+      "stored": "<ol><li><p>ab</p></li><li><p>cd</p></li><li><p>ef</p></li></ol><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>abcd</p></li></ol><ol><li><p>ef</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c6c693e3c703e65663c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/backspaceAtStartOfFirstItemAfterHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h2>q</h2><ul><li><p>ab</p></li></ul><p></p>",
+      "stored": "<h2>q</h2><ul><li><p>ab</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<h2>q</h2><p>ab</p><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c68323e713c2f68323e3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/backspaceAtStartOfFirstItemAfterList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li></ul><ol><li><p>b</p></li><li><p>c</p></li></ol><p></p>",
+      "stored": "<ul><li><p>a</p></li></ul><ol><li><p>b</p></li><li><p>c</p></li></ol><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li></ul><p>b</p><ol><li><p>c</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e623c2f703e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/backspaceAtStartOfFirstItemAfterSameKindList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li></ul><ul><li><p>b</p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p></li></ul><ul><li><p>b</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li></ul><p>b</p><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c756c3e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/backspaceAtStartOfParagraphAfterList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li></ul><p>cd</p>",
+      "stored": "<ul><li><p>ab</p></li></ul><p>cd</p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>abcd</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c703e63643c2f703e"
+    },
+    {
+      "name": "list/backspaceAtStartOfEmptyParagraphAfterList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li></ul><p></p><p>z</p>",
+      "stored": "<ul><li><p>ab</p></li></ul><p></p><p>z</p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>ab</p></li></ul><p>z</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e3c703e7a3c2f703e"
+    },
+    {
+      "name": "list/backspaceAtStartOfHeadingAfterList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li></ul><h2>cd</h2><p></p>",
+      "stored": "<ul><li><p>ab</p></li></ul><h2>cd</h2><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>abcd</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c68323e63643c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "list/backspaceAtStartOfParagraphAfterEmptyItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p></p></li></ul><p>cd</p>",
+      "stored": "<ul><li><p></p></li></ul><p>cd</p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>cd</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e3c2f703e3c2f6c693e3c2f756c3e3c703e63643c2f703e"
+    },
+    {
+      "name": "list/backspaceAtStartOfHeadingAfterEmptyItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li><li><p></p></li></ul><h2>cd</h2><p></p>",
+      "stored": "<ul><li><p>a</p></li><li><p></p></li></ul><h2>cd</h2><p></p>",
+      "steps": [
+        {
+          "at": [
+            2,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li><li><p>cd</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e3c2f703e3c2f6c693e3c2f756c3e3c68323e63643c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "list/backspaceAtStartOfHeadingAfterEmptyParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p><h2>cd</h2><p></p>",
+      "stored": "<p></p><h2>cd</h2><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<h2>cd</h2><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e3c68323e63643c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "list/backspaceAtStartOfParagraphAfterEmptyHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h2></h2><p>cd</p>",
+      "stored": "<h2></h2><p>cd</p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p>cd</p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c68323e3c2f68323e3c703e63643c2f703e"
+    },
+    {
+      "name": "list/backspaceAfterHardBreakInItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a<br>b</p></li></ul><p></p>",
+      "stored": "<ul><li><p>a<br>b</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>ab</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c62723e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/deleteInsideItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>abc</p></li></ol><p></p>",
+      "stored": "<ol><li><p>abc</p></li></ol><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>ac</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e6162633c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/deleteAtEndOfItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>ab</p></li><li><p>cd</p></li></ol><p></p>",
+      "stored": "<ol><li><p>ab</p></li><li><p>cd</p></li></ol><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>abcd</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/deleteAtEndOfEmptyItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p></p></li><li><p>cd</p></li></ol><p></p>",
+      "stored": "<ol><li><p></p></li><li><p>cd</p></li></ol><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>cd</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e3c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/deleteAtEndOfEmptyMiddleItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li><li><p></p></li><li><p>b</p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p></li><li><p></p></li><li><p>b</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e3c2f703e3c2f6c693e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/deleteAtEndOfLastItemBeforeParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>ab</p></li></ol><p>cd</p>",
+      "stored": "<ol><li><p>ab</p></li></ol><p>cd</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>ab</p></li><li><p>cd</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f6f6c3e3c703e63643c2f703e"
+    },
+    {
+      "name": "list/deleteAtEndOfLastItemBeforeEmptyParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>ab</p></li></ol><p></p><p>z</p>",
+      "stored": "<ol><li><p>ab</p></li></ol><p></p><p>z</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>ab</p></li><li><p></p></li></ol><p>z</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e3c703e7a3c2f703e"
+    },
+    {
+      "name": "list/deleteAtEndOfLastItemBeforeParagraphWithBreak",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li></ul><p>c<br>d</p>",
+      "stored": "<ul><li><p>ab</p></li></ul><p>c<br>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>ab</p></li><li><p>c<br>d</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c703e633c62723e643c2f703e"
+    },
+    {
+      "name": "list/deleteAtEndOfLastItemJoinsTheNextList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>ab</p></li></ol><p>cd</p><ol><li><p>ef</p></li></ol><p></p>",
+      "stored": "<ol><li><p>ab</p></li></ol><p>cd</p><ol><li><p>ef</p></li></ol><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>ab</p></li><li><p>cd</p></li><li><p>ef</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f6f6c3e3c703e63643c2f703e3c6f6c3e3c6c693e3c703e65663c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/deleteAtEndOfLastItemKeepsOtherKindApart",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li></ul><p>cd</p><ol><li><p>ef</p></li></ol><p></p>",
+      "stored": "<ul><li><p>ab</p></li></ul><p>cd</p><ol><li><p>ef</p></li></ol><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>ab</p></li><li><p>cd</p></li></ul><ol><li><p>ef</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c703e63643c2f703e3c6f6c3e3c6c693e3c703e65663c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/deleteAtEndOfLastItemBeforeHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>ab</p></li></ol><h2>cd</h2><p></p>",
+      "stored": "<ol><li><p>ab</p></li></ol><h2>cd</h2><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>abcd</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f6f6c3e3c68323e63643c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "list/deleteAtEndOfLastItemBeforeEmptyHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li></ul><h2></h2><p>z</p>",
+      "stored": "<ul><li><p>ab</p></li></ul><h2></h2><p>z</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>ab</p></li></ul><p>z</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c68323e3c2f68323e3c703e7a3c2f703e"
+    },
+    {
+      "name": "list/deleteInEmptyLastItemMovesTheCaret",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li><li><p></p></li></ul><p>cd</p>",
+      "stored": "<ul><li><p>a</p></li><li><p></p></li></ul><p>cd</p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li><li><p></p></li></ul><p>cd</p>",
+      "caretAfterEdit": [
+        2,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e3c2f703e3c2f6c693e3c2f756c3e3c703e63643c2f703e"
+    },
+    {
+      "name": "list/deleteInEmptyOnlyItemMovesTheCaret",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p></p></li></ul><p>cd</p>",
+      "stored": "<ul><li><p></p></li></ul><p>cd</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p></p></li></ul><p>cd</p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e3c2f703e3c2f6c693e3c2f756c3e3c703e63643c2f703e"
+    },
+    {
+      "name": "list/deleteAtEndOfLastItemBeforeAnotherList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li></ul><ol><li><p>cd</p></li><li><p>ef</p></li></ol><p></p>",
+      "stored": "<ul><li><p>ab</p></li></ul><ol><li><p>cd</p></li><li><p>ef</p></li></ol><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>ab</p><p>cd</p></li><li><p>ef</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "ios": {
+        "stored": "<ul><li><p>abcd</p></li><li><p>ef</p></li></ul><p></p>",
+        "why": "The web puts two paragraphs in one item, which v1 cannot hold. iOS joins them into one.",
+        "reason": "outsideSubset"
+      },
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e63643c2f703e3c2f6c693e3c6c693e3c703e65663c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/deleteAtEndOfParagraphBeforeList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p><ul><li><p>cd</p></li><li><p>ef</p></li></ul><p></p>",
+      "stored": "<p>ab</p><ul><li><p>cd</p></li><li><p>ef</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<p>ab</p><p>cd</p><ul><li><p>ef</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e3c756c3e3c6c693e3c703e63643c2f703e3c2f6c693e3c6c693e3c703e65663c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/deleteAtEndOfBoldParagraphBeforeList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><strong>ab</strong></p><ul><li><p>cd</p></li></ul><p></p>",
+      "stored": "<p><strong>ab</strong></p><ul><li><p>cd</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<p><strong>ab</strong></p><p>cd</p><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e3c7374726f6e673e61623c2f7374726f6e673e3c2f703e3c756c3e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/deleteAtEndOfHeadingBeforeList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h2>q</h2><ul><li><p>a</p></li></ul><p></p>",
+      "stored": "<h2>q</h2><ul><li><p>a</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<h2>q</h2><p>a</p><p></p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c68323e713c2f68323e3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/deleteAtEndOfParagraphBeforeEmptyItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>q</p><ul><li><p></p></li></ul><p></p>",
+      "stored": "<p>q</p><ul><li><p></p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<p>q</p><p></p><p></p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c703e713c2f703e3c756c3e3c6c693e3c703e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/deleteInEmptyParagraphBeforeList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>x</p><p></p><ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>",
+      "stored": "<p>x</p><p></p><ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<p>x</p><ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c703e783c2f703e3c703e3c2f703e3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/deleteInEmptyHeadingBeforeList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h2></h2><ul><li><p>a</p></li></ul><p></p>",
+      "stored": "<h2></h2><ul><li><p>a</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c68323e3c2f68323e3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/deleteInEmptyParagraphBeforeHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p><h2>cd</h2><p></p>",
+      "stored": "<p></p><h2>cd</h2><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<h2>cd</h2><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e3c68323e63643c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "list/selectionAcrossItems",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>abcd</p></li><li><p>efgh</p></li><li><p>ij</p></li></ol><p></p>",
+      "stored": "<ol><li><p>abcd</p></li><li><p>efgh</p></li><li><p>ij</p></li></ol><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>abgh</p></li><li><p>ij</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e616263643c2f703e3c2f6c693e3c6c693e3c703e656667683c2f703e3c2f6c693e3c6c693e3c703e696a3c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/selectionOverAWholeItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>abcd</p></li><li><p>efgh</p></li><li><p>ij</p></li></ol><p></p>",
+      "stored": "<ol><li><p>abcd</p></li><li><p>efgh</p></li><li><p>ij</p></li></ol><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>abcd</p></li><li><p>ij</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e616263643c2f703e3c2f6c693e3c6c693e3c703e656667683c2f703e3c2f6c693e3c6c693e3c703e696a3c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/selectionFromItemIntoParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>abcd</p></li><li><p>efgh</p></li></ol><p>ijkl</p>",
+      "stored": "<ol><li><p>abcd</p></li><li><p>efgh</p></li></ol><p>ijkl</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>abcd</p></li><li><p>efkl</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        1,
+        2
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e616263643c2f703e3c2f6c693e3c6c693e3c703e656667683c2f703e3c2f6c693e3c2f6f6c3e3c703e696a6b6c3c2f703e"
+    },
+    {
+      "name": "list/selectionFromItemIntoParagraphByDelete",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>abcd</p></li><li><p>efgh</p></li></ol><p>ijkl</p>",
+      "stored": "<ol><li><p>abcd</p></li><li><p>efgh</p></li></ol><p>ijkl</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>abcd</p></li><li><p>efkl</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        1,
+        2
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e616263643c2f703e3c2f6c693e3c6c693e3c703e656667683c2f703e3c2f6c693e3c2f6f6c3e3c703e696a6b6c3c2f703e"
+    },
+    {
+      "name": "list/selectionFromParagraphIntoList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abcd</p><ol><li><p>efgh</p></li><li><p>ijkl</p></li></ol><p></p>",
+      "stored": "<p>abcd</p><ol><li><p>efgh</p></li><li><p>ijkl</p></li></ol><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p>abgh</p><ol><li><p>ijkl</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e616263643c2f703e3c6f6c3e3c6c693e3c703e656667683c2f703e3c2f6c693e3c6c693e3c703e696a6b6c3c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/selectionAcrossTwoLists",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>abcd</p></li><li><p>efgh</p></li></ul><ol><li><p>ijkl</p></li><li><p>mnop</p></li></ol><p></p>",
+      "stored": "<ul><li><p>abcd</p></li><li><p>efgh</p></li></ul><ol><li><p>ijkl</p></li><li><p>mnop</p></li></ol><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>abcd</p></li><li><p>efkl</p></li><li><p>mnop</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        2
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e616263643c2f703e3c2f6c693e3c6c693e3c703e656667683c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e696a6b6c3c2f703e3c2f6c693e3c6c693e3c703e6d6e6f703c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/selectionAcrossTwoListsTypedOver",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>abcd</p></li><li><p>efgh</p></li></ul><ol><li><p>ijkl</p></li><li><p>mnop</p></li></ol><p></p>",
+      "stored": "<ul><li><p>abcd</p></li><li><p>efgh</p></li></ul><ol><li><p>ijkl</p></li><li><p>mnop</p></li></ol><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "type": "Z"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>abcd</p></li><li><p>efZkl</p></li><li><p>mnop</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        3
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e616263643c2f703e3c2f6c693e3c6c693e3c703e656667683c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e696a6b6c3c2f703e3c2f6c693e3c6c693e3c703e6d6e6f703c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/selectionToTheStartOfTheNextList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li></ul><ol><li><p>cd</p></li><li><p>ef</p></li></ol><p></p>",
+      "stored": "<ul><li><p>ab</p></li></ul><ol><li><p>cd</p></li><li><p>ef</p></li></ol><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              0
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>acd</p></li><li><p>ef</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e63643c2f703e3c2f6c693e3c6c693e3c703e65663c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/selectionFromTheEndOfAnItemToTheNext",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li><li><p>cd</p></li></ul><p></p>",
+      "stored": "<ul><li><p>ab</p></li><li><p>cd</p></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              0
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>abcd</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/selectionFromItemIntoHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li></ul><h2>cd</h2><p></p>",
+      "stored": "<ul><li><p>ab</p></li></ul><h2>cd</h2><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>ad</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c68323e63643c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "list/selectionFromHeadingIntoList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h2>ab</h2><ul><li><p>cd</p></li><li><p>ef</p></li></ul><p></p>",
+      "stored": "<h2>ab</h2><ul><li><p>cd</p></li><li><p>ef</p></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<h2>ad</h2><ul><li><p>ef</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c68323e61623c2f68323e3c756c3e3c6c693e3c703e63643c2f703e3c2f6c693e3c6c693e3c703e65663c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/selectionFromItemStartIntoParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>x</p><ol><li><p>abcd</p></li></ol><p>ef</p>",
+      "stored": "<p>x</p><ol><li><p>abcd</p></li></ol><p>ef</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p>x</p><p>f</p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c703e783c2f703e3c6f6c3e3c6c693e3c703e616263643c2f703e3c2f6c693e3c2f6f6c3e3c703e65663c2f703e"
+    },
+    {
+      "name": "list/selectionFromItemStartIntoParagraphTypedOver",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>x</p><ol><li><p>abcd</p></li></ol><p>ef</p>",
+      "stored": "<p>x</p><ol><li><p>abcd</p></li></ol><p>ef</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "type": "Q"
+        }
+      ],
+      "storedAfterEdit": "<p>x</p><ol><li><p>Qf</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e783c2f703e3c6f6c3e3c6c693e3c703e616263643c2f703e3c2f6c693e3c2f6f6c3e3c703e65663c2f703e"
+    },
+    {
+      "name": "list/selectionFromItemStartIntoItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>abcd</p></li><li><p>efgh</p></li></ol><p></p>",
+      "stored": "<ol><li><p>abcd</p></li><li><p>efgh</p></li></ol><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>fgh</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e616263643c2f703e3c2f6c693e3c6c693e3c703e656667683c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/selectionFromParagraphStartIntoItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>x</p><p>abcd</p><ol><li><p>efgh</p></li></ol><p></p>",
+      "stored": "<p>x</p><p>abcd</p><ol><li><p>efgh</p></li></ol><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p>x</p><ol><li><p>fgh</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c703e783c2f703e3c703e616263643c2f703e3c6f6c3e3c6c693e3c703e656667683c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/selectionFromItemStartToTheNextListsItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li></ul><ol><li><p>cd</p></li><li><p>ef</p></li></ol><p>yz</p>",
+      "stored": "<ul><li><p>ab</p></li></ul><ol><li><p>cd</p></li><li><p>ef</p></li></ol><p>yz</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>d</p></li><li><p>ef</p></li></ol><p>yz</p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e63643c2f703e3c2f6c693e3c6c693e3c703e65663c2f703e3c2f6c693e3c2f6f6c3e3c703e797a3c2f703e"
+    },
+    {
+      "name": "list/selectionOverAWholeList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>x</p><ul><li><p>ab</p></li><li><p>cd</p></li></ul><p>y</p>",
+      "stored": "<p>x</p><ul><li><p>ab</p></li><li><p>cd</p></li></ul><p>y</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p>x</p><p>y</p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c703e783c2f703e3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f756c3e3c703e793c2f703e"
+    },
+    {
+      "name": "list/selectionOverAWholeListByDelete",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>x</p><ul><li><p>ab</p></li><li><p>cd</p></li></ul><p>y</p>",
+      "stored": "<p>x</p><ul><li><p>ab</p></li><li><p>cd</p></li></ul><p>y</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<p>x</p><p>y</p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c703e783c2f703e3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f756c3e3c703e793c2f703e"
+    },
+    {
+      "name": "list/selectionOverAWholeListTypedOver",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>x</p><ul><li><p>ab</p></li><li><p>cd</p></li></ul><p>y</p>",
+      "stored": "<p>x</p><ul><li><p>ab</p></li><li><p>cd</p></li></ul><p>y</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "type": "Q"
+        }
+      ],
+      "storedAfterEdit": "<p>x</p><ul><li><p>Q</p></li></ul><p>y</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e783c2f703e3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f756c3e3c703e793c2f703e"
+    },
+    {
+      "name": "list/selectionOverAWholeListAndMore",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>x</p><ul><li><p>ab</p></li><li><p>cd</p></li></ul><p>y</p>",
+      "stored": "<p>x</p><ul><li><p>ab</p></li><li><p>cd</p></li></ul><p>y</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              3,
+              0
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p>xy</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c703e783c2f703e3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f756c3e3c703e793c2f703e"
+    },
+    {
+      "name": "list/selectionOverTwoWholeLists",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li></ul><ol><li><p>cd</p></li></ol><p>yz</p>",
+      "stored": "<ul><li><p>ab</p></li></ul><ol><li><p>cd</p></li></ol><p>yz</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p></p></li></ul><p>yz</p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f6f6c3e3c703e797a3c2f703e"
+    },
+    {
+      "name": "list/selectionFromAWholeListIntoParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>x</p><ul><li><p>ab</p></li><li><p>cd</p></li></ul><p>yz</p>",
+      "stored": "<p>x</p><ul><li><p>ab</p></li><li><p>cd</p></li></ul><p>yz</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              1,
+              0
+            ],
+            [
+              3,
+              1
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p>x</p><p>z</p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c703e783c2f703e3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f756c3e3c703e797a3c2f703e"
+    },
+    {
+      "name": "list/selectionFromLaterItemStartIntoParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>ab</p></li><li><p>cd</p></li></ol><p>ef</p>",
+      "stored": "<ol><li><p>ab</p></li><li><p>cd</p></li></ol><p>ef</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>ab</p></li><li><p>f</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f6f6c3e3c703e65663c2f703e"
+    },
+    {
+      "name": "list/selectionFromParagraphStartToTheEndOfAList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p><ul><li><p>cd</p></li><li><p>ef</p></li></ul><p>z</p>",
+      "stored": "<p>ab</p><ul><li><p>cd</p></li><li><p>ef</p></li></ul><p>z</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p></p><p>z</p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e3c756c3e3c6c693e3c703e63643c2f703e3c2f6c693e3c6c693e3c703e65663c2f703e3c2f6c693e3c2f756c3e3c703e7a3c2f703e"
+    },
+    {
+      "name": "list/selectionFromParagraphStartIntoTheLastItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p><ul><li><p>cd</p></li><li><p>ef</p></li></ul><p>z</p>",
+      "stored": "<p>ab</p><ul><li><p>cd</p></li><li><p>ef</p></li></ul><p>z</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>f</p></li></ul><p>z</p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e3c756c3e3c6c693e3c703e63643c2f703e3c2f6c693e3c6c693e3c703e65663c2f703e3c2f6c693e3c2f756c3e3c703e7a3c2f703e"
+    },
+    {
+      "name": "list/selectionOfEverythingFromAHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h1>ab</h1><p>cd</p>",
+      "stored": "<h1>ab</h1><p>cd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p></p><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "ios": {
+        "stored": "<p></p>",
+        "why": "The web keeps an empty heading, its TrailingNode adds a paragraph after it, and its clear-document rule then makes the heading a paragraph: two empty paragraphs. iOS leaves one, as it does for every other note emptied this way.",
+        "reason": "trailingParagraph"
+      },
+      "storedUtf8Hex": "3c68313e61623c2f68313e3c703e63643c2f703e"
+    },
+    {
+      "name": "list/selectionOfEverything",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>abcd</p></li></ol><p>ef</p>",
+      "stored": "<ol><li><p>abcd</p></li></ol><p>ef</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e616263643c2f703e3c2f6c693e3c2f6f6c3e3c703e65663c2f703e"
+    },
+    {
+      "name": "list/selectionOfEverythingTypedOver",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>abcd</p></li></ol><p>ef</p>",
+      "stored": "<ol><li><p>abcd</p></li></ol><p>ef</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "type": "Q"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>Q</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e616263643c2f703e3c2f6c693e3c2f6f6c3e3c703e65663c2f703e"
+    },
+    {
+      "name": "list/shiftTabInMiddleItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Shift-Tab"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li></ul><p>b</p><ul><li><p>c</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e623c2f703e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/shiftTabInFirstItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "key": "Shift-Tab"
+        }
+      ],
+      "storedAfterEdit": "<p>a</p><ul><li><p>b</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/shiftTabOverTwoItems",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "key": "Shift-Tab"
+        }
+      ],
+      "storedAfterEdit": "<p>a</p><p>b</p><ul><li><p>c</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e623c2f703e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/shiftTabInParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li></ul><p>b</p>",
+      "stored": "<ul><li><p>a</p></li></ul><p>b</p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Shift-Tab"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li></ul><p>b</p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c703e623c2f703e"
+    },
+    {
+      "name": "list/tabInFirstItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "key": "Tab"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/tabInParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "key": "Tab"
+        }
+      ],
+      "storedAfterEdit": "<p>ab</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "list/tabInSecondItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Tab"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p><ul><li><p>b</p></li></ul></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "ios": {
+        "stored": "<ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>",
+        "why": "The web nests the item. v1 has no nested lists, so Tab in a list does nothing on iOS.",
+        "reason": "outsideSubset"
+      },
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/bulletListOnParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p><p>cd</p>",
+      "stored": "<p>ab</p><p>cd</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "command": "bulletList"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>ab</p></li></ul><p>cd</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e3c703e63643c2f703e"
+    },
+    {
+      "name": "list/orderedListOnParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p><p>cd</p>",
+      "stored": "<p>ab</p><p>cd</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "command": "orderedList"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>ab</p></li></ol><p>cd</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e3c703e63643c2f703e"
+    },
+    {
+      "name": "list/bulletListOverTwoParagraphs",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p><p>cd</p><p>ef</p>",
+      "stored": "<p>ab</p><p>cd</p><p>ef</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "command": "bulletList"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>ab</p></li><li><p>cd</p></li></ul><p>ef</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e3c703e63643c2f703e3c703e65663c2f703e"
+    },
+    {
+      "name": "list/bulletListOnHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h2>ab</h2><p>cd</p>",
+      "stored": "<h2>ab</h2><p>cd</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "command": "bulletList"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>ab</p></li></ul><p>cd</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c68323e61623c2f68323e3c703e63643c2f703e"
+    },
+    {
+      "name": "list/bulletListOverHeadingAndParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h2>ab</h2><p>cd</p><p></p>",
+      "stored": "<h2>ab</h2><p>cd</p><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "command": "bulletList"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>ab</p></li><li><p>cd</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c68323e61623c2f68323e3c703e63643c2f703e3c703e3c2f703e"
+    },
+    {
+      "name": "list/bulletListOnEmptyNote",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "command": "bulletList"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p></p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "list/bulletListOffMiddleItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "command": "bulletList"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li></ul><p>b</p><ul><li><p>c</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e623c2f703e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/bulletListOffFirstItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "command": "bulletList"
+        }
+      ],
+      "storedAfterEdit": "<p>a</p><ul><li><p>b</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/bulletListOffEveryItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "command": "bulletList"
+        }
+      ],
+      "storedAfterEdit": "<p>a</p><p>b</p><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/bulletListOffEmptyOnlyItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p></p></li></ul><p></p>",
+      "stored": "<ul><li><p></p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "command": "bulletList"
+        }
+      ],
+      "storedAfterEdit": "<p></p><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/orderedListOnBulletItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "command": "orderedList"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e623c2f703e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/orderedListOverTwoBulletItems",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "command": "orderedList"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e623c2f703e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/orderedListOverTwoLists",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li></ul><ol><li><p>b</p></li></ol><p></p>",
+      "stored": "<ul><li><p>a</p></li></ul><ol><li><p>b</p></li></ol><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "command": "orderedList"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>a</p></li><li><p>b</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e623c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/bulletListOverTwoLists",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li></ul><ol><li><p>b</p></li></ol><p></p>",
+      "stored": "<ul><li><p>a</p></li></ul><ol><li><p>b</p></li></ol><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "command": "bulletList"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e623c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/bulletListJoinsTheListBefore",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li></ul><p>b</p>",
+      "stored": "<ul><li><p>a</p></li></ul><p>b</p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "command": "bulletList"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c703e623c2f703e"
+    },
+    {
+      "name": "list/bulletListJoinsTheListAfter",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a</p><ul><li><p>b</p></li></ul><p></p>",
+      "stored": "<p>a</p><ul><li><p>b</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "command": "bulletList"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c703e613c2f703e3c756c3e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/bulletListJoinsBothLists",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li></ul><p>b</p><ul><li><p>c</p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p></li></ul><p>b</p><ul><li><p>c</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "command": "bulletList"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c703e623c2f703e3c756c3e3c6c693e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/bulletListBesideOrderedListStaysApart",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>a</p></li></ol><p>b</p>",
+      "stored": "<ol><li><p>a</p></li></ol><p>b</p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "command": "bulletList"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>a</p></li></ol><ul><li><p>b</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f6f6c3e3c703e623c2f703e"
+    },
+    {
+      "name": "list/orderedListJoinsTheListBefore",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>a</p></li></ol><p>b</p>",
+      "stored": "<ol><li><p>a</p></li></ol><p>b</p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "command": "orderedList"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>a</p></li><li><p>b</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f6f6c3e3c703e623c2f703e"
+    },
+    {
+      "name": "list/orderedListOnHeadingAfterList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>a</p></li></ol><h1>b</h1>",
+      "stored": "<ol><li><p>a</p></li></ol><h1>b</h1>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "command": "orderedList"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>a</p></li><li><p>b</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f6f6c3e3c68313e623c2f68313e"
+    },
+    {
+      "name": "list/bulletListOverItemAndParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li><li><p>b</p></li></ul><p>c</p><p></p>",
+      "stored": "<ul><li><p>a</p></li><li><p>b</p></li></ul><p>c</p><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "command": "bulletList"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        2,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e633c2f703e3c703e3c2f703e"
+    },
+    {
+      "name": "list/orderedListOverItemAndParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li><li><p>b</p></li></ul><p>c</p><p></p>",
+      "stored": "<ul><li><p>a</p></li><li><p>b</p></li></ul><p>c</p><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "command": "orderedList"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li></ul><ol><li><p>b</p></li><li><p>c</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        2,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e633c2f703e3c703e3c2f703e"
+    },
+    {
+      "name": "list/bulletListOverParagraphAndItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a</p><ul><li><p>b</p></li><li><p>c</p></li></ul><p></p>",
+      "stored": "<p>a</p><ul><li><p>b</p></li><li><p>c</p></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "command": "bulletList"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p><ul><li><p>b</p></li><li><p>c</p></li></ul></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "ios": {
+        "stored": "<ul><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ul><p></p>",
+        "why": "The web nests the list inside the new item. v1 has no nested lists, so iOS makes one list.",
+        "reason": "outsideSubset"
+      },
+      "storedUtf8Hex": "3c703e613c2f703e3c756c3e3c6c693e3c703e623c2f703e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/orderedListOverParagraphAndItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a</p><ul><li><p>b</p></li><li><p>c</p></li></ul><p></p>",
+      "stored": "<p>a</p><ul><li><p>b</p></li><li><p>c</p></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "command": "orderedList"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>a</p><ul><li><p>b</p></li><li><p>c</p></li></ul></li></ol><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "ios": {
+        "stored": "<ol><li><p>a</p></li><li><p>b</p></li></ol><ul><li><p>c</p></li></ul><p></p>",
+        "why": "The web nests the list inside the new item. v1 has no nested lists, so iOS makes both blocks numbered items.",
+        "reason": "outsideSubset"
+      },
+      "storedUtf8Hex": "3c703e613c2f703e3c756c3e3c6c693e3c703e623c2f703e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/paragraphCommandInItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "command": "paragraph"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li></ul><p>b</p><ul><li><p>c</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e623c2f703e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/headingCommandInItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "command": "heading1"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li></ul><h1>b</h1><ul><li><p>c</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e623c2f703e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/paragraphCommandOverTwoItems",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "command": "paragraph"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e623c2f703e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/headingCommandOverItemAndParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li><li><p>b</p></li></ul><p>c</p>",
+      "stored": "<ul><li><p>a</p></li><li><p>b</p></li></ul><p>c</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "command": "heading2"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li><li><p>b</p></li></ul><h2>c</h2><p></p>",
+      "caretAfterEdit": [
+        2,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e633c2f703e"
+    },
+    {
+      "name": "list/paragraphCommandOverParagraphAndItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a</p><ul><li><p>b</p></li></ul><p></p>",
+      "stored": "<p>a</p><ul><li><p>b</p></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "command": "paragraph"
+        }
+      ],
+      "storedAfterEdit": "<p>a</p><ul><li><p>b</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e613c2f703e3c756c3e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/returnInTheMiddleOfTwelve",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>Item 1</p></li><li><p>Item 2</p></li><li><p>Item 3</p></li><li><p>Item 4</p></li><li><p>Item 5</p></li><li><p>Item 6</p></li><li><p>Item 7</p></li><li><p>Item 8</p></li><li><p>Item 9</p></li><li><p>Item 10</p></li><li><p>Item 11</p></li><li><p>Item 12</p></li></ol><p></p>",
+      "stored": "<ol><li><p>Item 1</p></li><li><p>Item 2</p></li><li><p>Item 3</p></li><li><p>Item 4</p></li><li><p>Item 5</p></li><li><p>Item 6</p></li><li><p>Item 7</p></li><li><p>Item 8</p></li><li><p>Item 9</p></li><li><p>Item 10</p></li><li><p>Item 11</p></li><li><p>Item 12</p></li></ol><p></p>",
+      "steps": [
+        {
+          "at": [
+            5,
+            6
+          ]
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "type": "new"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>Item 1</p></li><li><p>Item 2</p></li><li><p>Item 3</p></li><li><p>Item 4</p></li><li><p>Item 5</p></li><li><p>Item 6</p></li><li><p>new</p></li><li><p>Item 7</p></li><li><p>Item 8</p></li><li><p>Item 9</p></li><li><p>Item 10</p></li><li><p>Item 11</p></li><li><p>Item 12</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        6,
+        3
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e4974656d20313c2f703e3c2f6c693e3c6c693e3c703e4974656d20323c2f703e3c2f6c693e3c6c693e3c703e4974656d20333c2f703e3c2f6c693e3c6c693e3c703e4974656d20343c2f703e3c2f6c693e3c6c693e3c703e4974656d20353c2f703e3c2f6c693e3c6c693e3c703e4974656d20363c2f703e3c2f6c693e3c6c693e3c703e4974656d20373c2f703e3c2f6c693e3c6c693e3c703e4974656d20383c2f703e3c2f6c693e3c6c693e3c703e4974656d20393c2f703e3c2f6c693e3c6c693e3c703e4974656d2031303c2f703e3c2f6c693e3c6c693e3c703e4974656d2031313c2f703e3c2f6c693e3c6c693e3c703e4974656d2031323c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "list/liftFromTheMiddleOfTwelve",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>Item 1</p></li><li><p>Item 2</p></li><li><p>Item 3</p></li><li><p>Item 4</p></li><li><p>Item 5</p></li><li><p>Item 6</p></li><li><p>Item 7</p></li><li><p>Item 8</p></li><li><p>Item 9</p></li><li><p>Item 10</p></li><li><p>Item 11</p></li><li><p>Item 12</p></li></ol><p></p>",
+      "stored": "<ol><li><p>Item 1</p></li><li><p>Item 2</p></li><li><p>Item 3</p></li><li><p>Item 4</p></li><li><p>Item 5</p></li><li><p>Item 6</p></li><li><p>Item 7</p></li><li><p>Item 8</p></li><li><p>Item 9</p></li><li><p>Item 10</p></li><li><p>Item 11</p></li><li><p>Item 12</p></li></ol><p></p>",
+      "steps": [
+        {
+          "at": [
+            5,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>Item 1</p></li><li><p>Item 2</p></li><li><p>Item 3</p></li><li><p>Item 4</p></li><li><p>Item 5</p></li></ol><p>Item 6</p><ol><li><p>Item 7</p></li><li><p>Item 8</p></li><li><p>Item 9</p></li><li><p>Item 10</p></li><li><p>Item 11</p></li><li><p>Item 12</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        5,
+        0
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e4974656d20313c2f703e3c2f6c693e3c6c693e3c703e4974656d20323c2f703e3c2f6c693e3c6c693e3c703e4974656d20333c2f703e3c2f6c693e3c6c693e3c703e4974656d20343c2f703e3c2f6c693e3c6c693e3c703e4974656d20353c2f703e3c2f6c693e3c6c693e3c703e4974656d20363c2f703e3c2f6c693e3c6c693e3c703e4974656d20373c2f703e3c2f6c693e3c6c693e3c703e4974656d20383c2f703e3c2f6c693e3c6c693e3c703e4974656d20393c2f703e3c2f6c693e3c6c693e3c703e4974656d2031303c2f703e3c2f6c693e3c6c693e3c703e4974656d2031313c2f703e3c2f6c693e3c6c693e3c703e4974656d2031323c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
     }
   ]
 }

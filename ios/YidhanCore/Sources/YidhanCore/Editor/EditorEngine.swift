@@ -10,17 +10,18 @@ import Foundation
 /// `insertText` from code skips the delegate (167-1 RESULTS.md, finding 3), so the app
 /// never uses it for its own edits.
 ///
-/// What this engine does not do, and who does: list keys (Return on an empty item, Tab,
-/// Backspace at an item start, renumbering) are 167-4. Paste is 167-5. Saving is 167-6.
+/// List editing (Return, Backspace and Delete at item edges, the list commands) is in
+/// `EditorLists.swift`. What this engine does not do, and who does: paste is 167-5,
+/// saving is 167-6. Numbers are drawn by the app; the storage holds none.
 public final class EditorEngine {
     public let storage: NSMutableAttributedString
     /// The kind of the last paragraph, which has no `\n` to carry it.
-    public private(set) var lastBlock: EditorBlockKind
+    public internal(set) var lastBlock: EditorBlockKind
     public let emptyIsNoBlocks: Bool
-    private var lastListNumber: Int
+    var lastListNumber: Int
     /// Marks chosen with a caret and nothing typed yet (ProseMirror's stored marks).
     /// They hold only while the caret stays where they were chosen.
-    private var pending: (location: Int, marks: EditableMarks)?
+    var pending: (location: Int, marks: EditableMarks)?
 
     /// Loads the note into `storage`, replacing whatever it held. Opening changes no
     /// byte: no trailing paragraph is added here, only by `serializeForSave` on save.
@@ -115,7 +116,9 @@ public final class EditorEngine {
     public func replace(_ range: NSRange, with text: String, marks: EditableMarks) -> Int {
         let range = EditorText.graphemeAligned(range, in: string)
         let kind = blockKind(of: paragraph(at: range.location))
-        let endsInLastParagraph = paragraph(at: NSMaxRange(range)).terminator == nil
+        let endParagraph = paragraph(at: NSMaxRange(range))
+        let endKind = blockKind(of: endParagraph)
+        let endsInLastParagraph = endParagraph.terminator == nil
         let inserted = NSMutableAttributedString()
         for (index, line) in text.components(separatedBy: "\n").enumerated() {
             if index > 0 { inserted.append(NSAttributedString(string: "\n", attributes: [.yidhanBlock: kind.attributeValue])) }
@@ -133,23 +136,37 @@ public final class EditorEngine {
             lastBlock = kind
         }
         normalize(NSRange(location: range.location, length: inserted.length))
+        // Across two lists, the rest of the second list joins the first, as ProseMirror
+        // joins the two list nodes when it deletes between them.
+        if kind.isListItem, endKind.isListItem, endKind != kind, let next = self.next(joined), blockKind(of: next) == endKind {
+            setKind(kind, from: next, through: endOfRun(from: next))
+        }
         storage.endEditing()
         pending = nil
         return caret
     }
 
-    /// Return. Splits the paragraph at the selection; both halves keep its kind, except
-    /// that Return at the end of a heading starts a paragraph, as ProseMirror does. In a
-    /// list item this makes a new item in the same list (the list keys are 167-4).
-    /// The marks at the caret carry on into the new paragraph, as Tiptap's `splitBlock`
-    /// keeps bold and italic. Returns the new caret.
+    /// Return. A selection is deleted first, by the rules of `deleteSelection`, as
+    /// ProseMirror's `splitBlock` and `splitListItem` delete it. Then the paragraph splits
+    /// at the caret; both halves keep its kind, except that Return at the end of a
+    /// heading starts a paragraph, as ProseMirror does. In a list item the split makes a
+    /// new item in the same list, and Return in an empty item leaves the list instead
+    /// (`liftEmptyItem`). The marks at the caret carry on into the new paragraph, as
+    /// Tiptap's `splitBlock` keeps bold and italic. Returns the new caret.
     @discardableResult
     public func insertParagraphBreak(replacing range: NSRange) -> Int {
         let marks = typingState(at: range).marks
-        let original = paragraph(at: range.location)
+        let range = EditorText.graphemeAligned(range, in: string)
+        storage.beginEditing()
+        defer { storage.endEditing() }
+        let start = range.length > 0 ? deleteSelection(range) : range.location
+        let original = paragraph(at: start)
         let kind = blockKind(of: original)
-        let atEnd = NSMaxRange(range) >= NSMaxRange(paragraph(at: NSMaxRange(range)).content)
-        let caret = replace(range, with: "\n", marks: [])
+        if kind.isListItem, original.content.length == 0 {
+            return liftEmptyItem(original)
+        }
+        let atEnd = start >= NSMaxRange(original.content)
+        let caret = replace(NSRange(location: start, length: 0), with: "\n", marks: [])
         if case .heading = kind, atEnd {
             setKind(.paragraph, of: paragraph(at: caret))
         }
@@ -164,24 +181,32 @@ public final class EditorEngine {
         return replace(range, with: EditorText.hardBreakString, marks: marks)
     }
 
-    /// Makes every paragraph or heading the selection touches this kind. List items are
-    /// left alone: the web would put a heading inside the item (`<li><h1>`), which v1
-    /// cannot edit, and lifting an item out of its list is 167-4. Returns whether
+    /// Makes every paragraph or heading the selection touches this kind. Returns whether
     /// anything changed.
+    ///
+    /// List items follow Tiptap's `setNode`, which the web's toolbar runs: with the caret
+    /// or selection in one item, the item leaves its list as this kind (and the list
+    /// splits around it). Over several blocks, items are left alone and only the blocks
+    /// outside lists change; over several items and nothing else, nothing changes. A
+    /// heading inside an item (`<li><h1>`) is never made.
     ///
     /// A selection that ends just after a `\n` does not touch the paragraph after it:
     /// UIKit's paragraph selection (a triple tap) takes the `\n` with it, and the writer
     /// chose one paragraph.
     @discardableResult
     public func setTextBlock(_ kind: EditorBlockKind, for selection: NSRange) -> Bool {
-        precondition(!kind.isListItem, "list commands are 167-4")
-        var range = selection
-        if range.length > 0, string.character(at: NSMaxRange(range) - 1) == EditorText.paragraphSeparator {
-            range.length -= 1
+        precondition(!kind.isListItem, "list commands are toggleList")
+        let selected = selectedParagraphs(selection)
+        if selected.count == 1, blockKind(of: selected[0]).isListItem {
+            storage.beginEditing()
+            lift([selected[0]], to: kind)
+            storage.endEditing()
+            pending = nil
+            return true
         }
         var changed = false
         storage.beginEditing()
-        for paragraph in EditorText.paragraphs(touching: range, in: string) {
+        for paragraph in selected {
             let current = blockKind(of: paragraph)
             guard !current.isListItem, current != kind else { continue }
             setKind(kind, of: paragraph)
@@ -191,7 +216,7 @@ public final class EditorEngine {
         return changed
     }
 
-    private func setKind(_ kind: EditorBlockKind, of paragraph: EditorParagraph) {
+    func setKind(_ kind: EditorBlockKind, of paragraph: EditorParagraph) {
         if paragraph.terminator == nil { lastBlock = kind }
         if paragraph.full.length > 0 {
             storage.addAttribute(.yidhanBlock, value: kind.attributeValue, range: paragraph.full)
@@ -246,8 +271,8 @@ public final class EditorEngine {
         pending = nil
     }
 
-    /// A fresh number for a list made by a command. Unused until 167-4 adds list
-    /// commands; kept here so numbers never collide with loaded ones.
+    /// A fresh number for a list made by a command or split off by one, so it never
+    /// collides with a loaded list or another made since.
     public func newListNumber() -> Int {
         lastListNumber += 1
         return lastListNumber

@@ -85,6 +85,17 @@ enum SwiftNoteHTML {
             ("spaces/lineSeparators", [p(t("a\u{2028}b\u{2029}c"))]),
             ("spaces/noBreakThenSpace", [p(t("a\u{A0} b \u{A0}c"))]),
             ("spaces/inHeadingAndItem", [.heading(.one, [t(" h  ")]), .bulletList([item(t("  x  "))]), p()]),
+            // What list edits make (167-4).
+            ("lists/splitAroundParagraph", [.orderedList([item(t("a"))]), p(), .orderedList([item(t("c"))]), p()]),
+            ("lists/sameKindTouching", [.orderedList([item(t("a"))]), .orderedList([item(t("b"))]), p()]),
+            ("lists/headingBetween", [.bulletList([item(t("a"))]), .heading(.one, [t("b")]), .bulletList([item(t("c"))]), p()]),
+            ("lists/onlyEmptyItem", [.bulletList([item()]), p()]),
+            ("lists/emptyOrderedFirst", [.orderedList([item(), item(t("b"))]), p()]),
+            ("lists/itemWithOnlyABreak", [.bulletList([item(br)]), p()]),
+            ("lists/itemEndingInABreak", [.bulletList([item(t("ab"), br)]), p()]),
+            ("lists/boldItemStartingWithABreak", [.bulletList([item(t("a", b)), item(.hardBreak(b), t("b", b))]), p()]),
+            ("lists/hundredAndOneItems", [.orderedList((1...101).map { EditableListItem(content: [t("Item \($0)")]) }), p()]),
+            ("lists/leadingSpaceInItem", [.orderedList([item(t(" a")), item(t("b "))]), p()]),
         ]
         var long: [EditableBlock] = []
         for section in 1...20 {
@@ -197,6 +208,18 @@ enum SwiftNoteHTML {
         ]
     }
 
+    /// Every list edit in the web corpus, as iOS makes it (167-4): what each key and
+    /// command leaves, so the web loads exactly those documents.
+    static var listEdited: [(name: String, document: EditableDocument)] {
+        WebNoteCorpus.loaded.cases.filter { $0.source == "edit" }.map { entry in
+            guard let driver = try? EditorDriver(entry.stored), let steps = entry.steps else {
+                fatalError("\(entry.name) did not open")
+            }
+            for step in steps { driver.run(step) }
+            return ("listEdit/\(entry.name)", driver.session.document)
+        }
+    }
+
     /// Every editable web corpus case, opened and saved unedited.
     static var reopened: [(name: String, document: EditableDocument)] {
         WebNoteCorpus.loaded.cases.compactMap { entry in
@@ -206,7 +229,7 @@ enum SwiftNoteHTML {
     }
 
     static func build() -> [(name: String, html: String)] {
-        (built + edited + reopened).map { ($0.name, NoteHTMLSerializer.serializeForSave($0.document)) }
+        (built + edited + listEdited + reopened).map { ($0.name, NoteHTMLSerializer.serializeForSave($0.document)) }
     }
 
     /// Plain JSON with every non-ASCII UTF-16 unit escaped, so composed and decomposed

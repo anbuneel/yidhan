@@ -69,14 +69,14 @@ struct EditorShouldNotFireTests {
         #expect(!session.isChanged)
     }
 
-    /// A heading command in a list item does nothing: the web would write `<li><h1>`,
-    /// which v1 cannot edit.
-    @Test func aHeadingCommandInAListItemDoesNothing() throws {
-        let html = "<ul><li><p>item</p></li></ul><p></p>"
-        let session = try EditorKit.session(html)
-        #expect(!session.engine.setTextBlock(.heading(.one), for: NSRange(location: 1, length: 0)))
+    /// A heading command with the caret in a list item changes that item only: it
+    /// leaves its list as a heading, as the web's `setNode` lifts it, and the items
+    /// around it stay items. No `<li><h1>` is ever made.
+    @Test func aHeadingCommandInAListItemChangesOnlyThatItem() throws {
+        let session = try EditorKit.session("<ul><li><p>one</p></li><li><p>item</p></li><li><p>three</p></li></ul><p></p>")
+        #expect(session.engine.setTextBlock(.heading(.one), for: NSRange(location: EditorKit.location(of: "item", in: session) + 1, length: 0)))
         session.contentDidChange()
-        #expect(EditorKit.html(session) == html)
+        #expect(EditorKit.html(session) == "<ul><li><p>one</p></li></ul><h1>item</h1><ul><li><p>three</p></li></ul><p></p>")
     }
 
     // MARK: Marks do not leak; block commands touch only their blocks

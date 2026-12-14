@@ -29,19 +29,23 @@ struct NoteTextViewRepresentable: UIViewRepresentable {
     func updateUIView(_ view: NoteTextView, context: Context) {}
 }
 
-/// Paragraph, headings 1 to 3, bold, italic, line break, undo and redo. Active states
-/// use the on-accent pair (DESIGN.md, "Button and accent taxonomy").
+/// Paragraph, headings 1 to 3, bullet and numbered lists, bold, italic, line break,
+/// undo and redo. Active states use the on-accent pair (DESIGN.md, "Button and accent
+/// taxonomy"). In a list item the paragraph and heading buttons take the item out of
+/// its list, as on the web.
 struct EditorToolbar: View {
     let controller: NoteEditorController
 
     var body: some View {
-        let inList = controller.currentBlock.isListItem
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 4) {
-                blockButton("P", label: "Paragraph", kind: .paragraph, disabled: inList)
-                blockButton("H1", label: "Heading 1", kind: .heading(.one), disabled: inList)
-                blockButton("H2", label: "Heading 2", kind: .heading(.two), disabled: inList)
-                blockButton("H3", label: "Heading 3", kind: .heading(.three), disabled: inList)
+                blockButton("P", label: "Paragraph", kind: .paragraph)
+                blockButton("H1", label: "Heading 1", kind: .heading(.one))
+                blockButton("H2", label: "Heading 2", kind: .heading(.two))
+                blockButton("H3", label: "Heading 3", kind: .heading(.three))
+                divider
+                listButton(.bullet, symbol: "list.bullet", label: "Bullet list")
+                listButton(.ordered, symbol: "list.number", label: "Numbered list")
                 divider
                 markButton(.bold, symbol: "bold", label: "Bold")
                 markButton(.italic, symbol: "italic", label: "Italic")
@@ -72,8 +76,16 @@ struct EditorToolbar: View {
         Rectangle().fill(Theme.glassBorder).frame(width: 1, height: 22).padding(.horizontal, 4)
     }
 
-    private func blockButton(_ title: String, label: String, kind: EditorBlockKind, disabled: Bool) -> some View {
-        ToolbarButton(isActive: controller.currentBlock == kind, isDisabled: disabled, label: label) {
+    private func listButton(_ kind: EditorListKind, symbol: String, label: String) -> some View {
+        ToolbarButton(isActive: controller.currentBlock.listKind == kind, isDisabled: false, label: label) {
+            controller.toggleList(kind)
+        } content: {
+            Image(systemName: symbol)
+        }
+    }
+
+    private func blockButton(_ title: String, label: String, kind: EditorBlockKind) -> some View {
+        ToolbarButton(isActive: controller.currentBlock == kind, isDisabled: false, label: label) {
             controller.setBlock(kind)
         } content: {
             Text(verbatim: title).font(.system(.subheadline, design: .serif).weight(.semibold))
