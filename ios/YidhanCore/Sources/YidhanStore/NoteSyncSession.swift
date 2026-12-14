@@ -587,6 +587,9 @@ public final class EditorNoteStore: NoteWriteStore {
     private let store: LocalNoteDatabase
     /// The content hash the editor's words are based on. Nil for a new note.
     public private(set) var basedOn: String?
+    /// Runs after each save that reached the store (issue 353: a kept draft whose words
+    /// this screen holds is deleted then).
+    public var onSaved: (@MainActor () -> Void)?
 
     @MainActor
     init(session: NoteSyncSession, basedOn: String?) {
@@ -599,8 +602,11 @@ public final class EditorNoteStore: NoteWriteStore {
     public func apply(_ write: NoteWrite) throws {
         let outcome = try store.applyEditorSave(write, basedOn: basedOn)
         basedOn = write.encrypted.contentHash
-        let session = self.session
-        MainActor.assumeIsolated { session?.didSave(outcome) }
+        let session = self.session, onSaved = self.onSaved
+        MainActor.assumeIsolated {
+            session?.didSave(outcome)
+            onSaved?()
+        }
     }
 
     /// The editor now shows another device's copy, whose hash this is.

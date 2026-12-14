@@ -93,6 +93,7 @@ struct LibraryScreen: View {
                             DatabaseBehindBanner(applied: behind.applied, required: behind.required, onCheckAgain: sync?.onCheckAgain ?? {})
                         }
                         if let status = sync?.status { SyncStatusLineView(model: status) }
+                        if let kept = sync?.keptDrafts { KeptDraftsNotice(offers: kept) { path.append($0) } }
                     }
                 }
                 .overlay(alignment: .bottom) {

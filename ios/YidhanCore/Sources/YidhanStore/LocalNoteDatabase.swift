@@ -49,7 +49,7 @@ public final class LocalNoteDatabase: NoteWriteStore, @unchecked Sendable {
 
     public let userId: LowercaseUUID
     public let databaseURL: URL
-    private let testAccount: TestAccountSetting
+    let testAccount: TestAccountSetting
     let queue: DatabaseQueue
     /// The server's schema answer. Every write checks it (`checkWritable`).
     public let schemaGate: SchemaGate

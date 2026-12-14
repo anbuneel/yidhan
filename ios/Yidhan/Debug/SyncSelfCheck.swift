@@ -19,8 +19,9 @@ import UIKit
 /// `-SyncGallery <state>` shows the real library and note screen over the same fake, for
 /// screenshots: `library`, `note`, `conflict`, `behind`; and for 172-1 `tags` (tags and a
 /// pinned note), `filter`, `filter-empty`, `tag-editor`, `tag-picker`, `faded`,
-/// `faded-delete`; and the sync line: `line-blocked`, `line-retrying`, `line-reconnect`,
-/// `line-offline`, `line-pending` (after 30 seconds), `line-behind`.
+/// `faded-delete`; for issue 353 `kept-library`, `kept-note`, `kept-sheet`; and the
+/// sync line: `line-blocked`, `line-retrying`, `line-reconnect`, `line-offline`,
+/// `line-pending` (after 30 seconds), `line-behind`.
 @MainActor
 final class SyncLab {
     static let user = LowercaseUUID("0a0b0c0d-1111-4222-8333-0000000168f5")!
@@ -174,6 +175,12 @@ struct SyncSelfCheck {
         await check("a tag made offline with its link syncs in order and survives a pull", keys, offlineTag)
         await check("a trash from the note screen saves and closes it first", keys, trashFromNoteScreen)
         await check("a note trashed on another device closes its idle screen", keys, trashedElsewhere)
+        await check("a save that fails at a lock is kept, offered and restored", keys, keptAtLock)
+        await check("a save that fails at an auto-lock is kept, offered and restored", keys, keptAtAutoLock)
+        await check("a save that fails in the background is kept through a kill", keys, keptAtBackgroundThenKill)
+        await check("a draft that cannot be written never stops the lock", keys, lockWithADraftThatCannotBeWritten)
+        await check("of two drafts, the one chosen is the one restored", keys, twoDraftsRestoreTheChosenOne)
+        await check("a draft with no base is never restored over a later save", keys, aDraftWithNoBaseIsNotRestoredOverALaterSave)
         await check("a blocked write shows the line; one retry lands it and the line goes", keys, retryBlockedWrite)
         // A short retry delay, so a waiting entry is sent again within the check.
         await check("172-1: a blocked delete and the tag create waiting on it land after one retry", keys, policy: RetryPolicy(baseMilliseconds: 20, maxMilliseconds: 20), retryBlockedTagDelete)
@@ -628,7 +635,8 @@ struct SyncGallery: View {
                         databaseBehind: session.databaseBehind,
                         onCheckAgain: {},
                         actions: library == nil ? nil : notes.actions,
-                        status: notes.status
+                        status: notes.status,
+                        keptDrafts: notes.keptDrafts
                     ),
                     tagFilter: library.map { library in
                         LibraryTagFilter(
@@ -668,7 +676,7 @@ struct SyncGallery: View {
         if let other { _ = try? lab.server.otherDeviceSaves(UUID().uuidString.lowercased(), title: "Fake", html: "<p>Fake</p>", keys: other) }
         guard lab.unlock(), let session = lab.session else { return }
         await session.settle()
-        let notes = SyncedNotes(session: session, keyHolder: lab.holder)
+        var notes = SyncedNotes(session: session, keyHolder: lab.holder)
         // Before the offline note below: these pull and sync while the fake is online.
         if Self.tagStates.contains(state) { await buildTags(lab, session, notes) }
         if state != "behind", let conflictId = LowercaseUUID(conflicted),
@@ -692,6 +700,10 @@ struct SyncGallery: View {
             }
             await session.settle()
         }
+        if KeptDraftGallery.states.contains(state), let id = LowercaseUUID(synced),
+           let again = await KeptDraftGallery.prepare(lab, notes: notes, noteId: id) {
+            notes = again
+        }
         self.list = await lab.library()
         self.search = LibrarySearch.gallery(notes: list, query: "")
         if Self.tagStates.contains(state) {
@@ -704,12 +716,13 @@ struct SyncGallery: View {
             self.library = library
         }
         switch state {
-        case "note": path = LowercaseUUID(synced).map { [$0] } ?? []
+        case "note", "kept-note": path = LowercaseUUID(synced).map { [$0] } ?? []
         case "conflict": path = LowercaseUUID(conflicted).map { [$0] } ?? []
         default: break
         }
         self.notes = notes
         self.lab = lab
+        GallerySnapshot.takeSoon()
     }
 
     /// The sync line ("Retry blocked changes"), one state each.
@@ -774,7 +787,7 @@ struct SyncGallery: View {
     static let tagStates: Set<String> = ["tags", "filter", "filter-empty", "tag-editor", "tag-picker", "faded", "faded-delete"]
 
     private var sheet: String? {
-        ["tag-editor", "tag-picker", "faded", "faded-delete"].contains(state) ? state : nil
+        ["tag-editor", "tag-picker", "faded", "faded-delete", "kept-sheet"].contains(state) ? state : nil
     }
 
     @ViewBuilder private func gallerySheet(_ actions: NoteActions) -> some View {
@@ -783,6 +796,8 @@ struct SyncGallery: View {
             if let tag = actions.tags.first { TagEditorSheet(actions: actions, mode: .edit(tag)) }
         case "tag-picker":
             if let id = list.first(where: { $0.pinned })?.id { TagPickerSheet(actions: actions, noteId: id) }
+        case "kept-sheet":
+            if let offers = notes?.keptDrafts { KeptDraftsSheet(offers: offers) { _ in } }
         default:
             FadedNotesScreen(actions: actions, now: Date(), asksToDeleteFirst: state == "faded-delete")
         }
