@@ -11,13 +11,13 @@ import Testing
 @Suite("Sync pulls: recorded requests")
 struct SyncPullRecordingTests {
     static let firstPull = [
-        "GET notes?select=*&order=id.asc&offset=0&limit=2",
-        "GET notes?select=*&order=id.asc&offset=2&limit=2",
-        "GET notes?select=id&order=id.asc&offset=0&limit=2",
-        "GET notes?select=id&order=id.asc&offset=2&limit=2",
-        "GET tags?select=*&order=id.asc&offset=0&limit=2",
-        "GET tags?select=id&order=id.asc&offset=0&limit=2",
-        "GET note_tags?select=note_id%2Ctag_id&order=note_id.asc%2Ctag_id.asc&offset=0&limit=2",
+        "GET notes?select=*&order=id.asc&limit=2",
+        "GET notes?select=*&id=gt.<b>&order=id.asc&limit=2",
+        "GET notes?select=id&order=id.asc&limit=2",
+        "GET notes?select=id&id=gt.<b>&order=id.asc&limit=2",
+        "GET tags?select=*&order=id.asc&limit=2",
+        "GET tags?select=id&order=id.asc&limit=2",
+        "GET note_tags?select=note_id%2Ctag_id&order=note_id.asc%2Ctag_id.asc&limit=2",
     ]
 
     /// Ids sort as `a`, `b`, `c` on the server, so the pages are stable.
@@ -64,13 +64,13 @@ struct SyncPullRecordingTests {
         #expect(h.fake.lines(Self.names) == [
             // The cursor is in milliseconds and Postgres keeps microseconds, so the
             // newest row comes back too (<b>). It is skipped, not rewritten.
-            "GET notes?select=*&updated_at=gt.\(encode(noteCursor))&order=id.asc&offset=0&limit=2",
-            "GET notes?select=*&updated_at=gt.\(encode(noteCursor))&order=id.asc&offset=2&limit=2",
-            "GET notes?select=id&order=id.asc&offset=0&limit=2",
-            "GET notes?select=id&order=id.asc&offset=2&limit=2",
-            "GET tags?select=*&updated_at=gt.\(encode(tagCursor))&order=id.asc&offset=0&limit=2",
-            "GET tags?select=id&order=id.asc&offset=0&limit=2",
-            "GET note_tags?select=note_id%2Ctag_id&order=note_id.asc%2Ctag_id.asc&offset=0&limit=2",
+            "GET notes?select=*&updated_at=gt.\(encode(noteCursor))&order=id.asc&limit=2",
+            "GET notes?select=*&updated_at=gt.\(encode(noteCursor))&id=gt.<c>&order=id.asc&limit=2",
+            "GET notes?select=id&order=id.asc&limit=2",
+            "GET notes?select=id&id=gt.<b>&order=id.asc&limit=2",
+            "GET tags?select=*&updated_at=gt.\(encode(tagCursor))&order=id.asc&limit=2",
+            "GET tags?select=id&order=id.asc&limit=2",
+            "GET note_tags?select=note_id%2Ctag_id&order=note_id.asc%2Ctag_id.asc&limit=2",
         ])
         #expect(h.fake.restRequests.allSatisfy { $0.method == "GET" })
     }
@@ -89,7 +89,7 @@ struct SyncPullRecordingTests {
         #expect(try h.local(Self.noteA).confirmedContentHash == h.fake.note(Self.noteA)?.contentHash)
         let encode = { (text: String) in SupabaseNoteWriteServer.formEncode(text) }
         var expected = Self.firstPull
-        expected[4] = "GET tags?select=*&updated_at=gt.\(encode(tagCursor))&order=id.asc&offset=0&limit=2"
+        expected[4] = "GET tags?select=*&updated_at=gt.\(encode(tagCursor))&order=id.asc&limit=2"
         #expect(h.fake.lines(Self.names) == expected)
     }
 

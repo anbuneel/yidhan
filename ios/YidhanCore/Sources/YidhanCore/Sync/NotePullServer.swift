@@ -6,7 +6,8 @@ import Foundation
 // (`src/services/syncEngine.ts`) and `reconcileNoteTags` (`src/services/noteTagSync.ts`)
 // make, one page at a time. Each is a GET. The paging loop and every rule about what to
 // do with the rows live in `SyncPuller` (YidhanStore). The only real server is
-// `SupabaseNoteWriteServer` (YidhanSupabase); tests use a fake PostgREST.
+// `SupabaseNoteWriteServer` (YidhanSupabase); tests use a fake PostgREST. The web pages
+// with `range` (offsets); iOS pages by key, for the reason below.
 //
 // Nothing here holds or needs a key. Rows are ciphertext and are stored as they come.
 
@@ -15,23 +16,28 @@ import Foundation
 /// answer (another account signed in, the session ended, editing not allowed) has
 /// `isCancellation` set, and nothing was sent.
 ///
-/// Each method reads one page: `offset` rows skipped, at most `limit` returned. The
-/// order is fixed, so pages do not overlap or skip rows while nothing changes.
+/// Each method reads one page of at most `limit` rows, after a key: the last row of the
+/// page before, or nil for the first page. Keyset pages, not offsets: a row deleted on
+/// another device between two pages cannot shift a surviving row out of the read, so a
+/// read that finishes really is every row (Codex finding on #348).
 public protocol NotePullServer: Sendable {
     /// The user every request is sent as.
     var userId: LowercaseUUID { get }
 
-    /// `from('notes').select('*')[.gt('updated_at', after)].order('id').range(...)`
-    func notesPage(updatedAfter: String?, offset: Int, limit: Int) async throws -> [ServerNoteRow]
-    /// `from('notes').select('id').order('id').range(...)`, the note membership scan.
-    func noteIdsPage(offset: Int, limit: Int) async throws -> [String]
-    /// `from('tags').select('*')[.gt('updated_at', after)].order('id').range(...)`
-    func tagsPage(updatedAfter: String?, offset: Int, limit: Int) async throws -> [ServerTagVersion]
-    /// `from('tags').select('id').order('id').range(...)`, the tag membership scan.
-    func tagIdsPage(offset: Int, limit: Int) async throws -> [String]
-    /// `from('note_tags').select('note_id, tag_id').order('note_id').order('tag_id').range(...)`,
-    /// the link scan `reconcileNoteTags` makes.
-    func noteTagsPage(offset: Int, limit: Int) async throws -> [ServerNoteTagRow]
+    /// `from('notes').select('*')[.gt('updated_at', after)][.gt('id', afterId)].order('id').limit(n)`
+    func notesPage(updatedAfter: String?, afterId: String?, limit: Int) async throws -> [ServerNoteRow]
+    /// `from('notes').select('id')[.gt('id', afterId)].order('id').limit(n)`, the note
+    /// membership scan.
+    func noteIdsPage(afterId: String?, limit: Int) async throws -> [String]
+    /// `from('tags').select('*')[.gt('updated_at', after)][.gt('id', afterId)].order('id').limit(n)`
+    func tagsPage(updatedAfter: String?, afterId: String?, limit: Int) async throws -> [ServerTagVersion]
+    /// `from('tags').select('id')[.gt('id', afterId)].order('id').limit(n)`, the tag
+    /// membership scan.
+    func tagIdsPage(afterId: String?, limit: Int) async throws -> [String]
+    /// `from('note_tags').select('note_id, tag_id')[.or(after)].order('note_id').order('tag_id').limit(n)`,
+    /// the link scan `reconcileNoteTags` makes. `after` is the last link of the page
+    /// before: `or=(note_id.gt.A,and(note_id.eq.A,tag_id.gt.B))`.
+    func noteTagsPage(after: ServerNoteTagRow?, limit: Int) async throws -> [ServerNoteTagRow]
 }
 
 /// One `id` column row, as a membership scan reads it.

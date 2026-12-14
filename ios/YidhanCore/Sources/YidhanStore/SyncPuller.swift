@@ -119,27 +119,27 @@ public final class SyncPuller: @unchecked Sendable {
 
         do {
             let notesAfter = cursors.notes > 0 ? ServerTimestamp.isoString(milliseconds: cursors.notes) : nil
-            let notes = try await fetchAll(shouldStop) { [server] offset, limit in
-                try await server.notesPage(updatedAfter: notesAfter, offset: offset, limit: limit)
+            let notes = try await fetchAll(shouldStop) { [server] (last: ServerNoteRow?, limit) in
+                try await server.notesPage(updatedAfter: notesAfter, afterId: last?.id, limit: limit)
             }
-            let noteIds = try await fetchAll(shouldStop) { [server] offset, limit in
-                try await server.noteIdsPage(offset: offset, limit: limit)
+            let noteIds = try await fetchAll(shouldStop) { [server] (last: String?, limit) in
+                try await server.noteIdsPage(afterId: last, limit: limit)
             }
             let tagsAfter = cursors.tags > 0 ? ServerTimestamp.isoString(milliseconds: cursors.tags) : nil
-            var tags = try await fetchAll(shouldStop) { [server] offset, limit in
-                try await server.tagsPage(updatedAfter: tagsAfter, offset: offset, limit: limit)
+            var tags = try await fetchAll(shouldStop) { [server] (last: ServerTagVersion?, limit) in
+                try await server.tagsPage(updatedAfter: tagsAfter, afterId: last?.id, limit: limit)
             }
             // The web's fallback: no `updated_at` column on tags yet, so read them all.
             if tagsAfter != nil, case .failed(let failure, _) = tags, failure.code == "42703" {
-                tags = try await fetchAll(shouldStop) { [server] offset, limit in
-                    try await server.tagsPage(updatedAfter: nil, offset: offset, limit: limit)
+                tags = try await fetchAll(shouldStop) { [server] (last: ServerTagVersion?, limit) in
+                    try await server.tagsPage(updatedAfter: nil, afterId: last?.id, limit: limit)
                 }
             }
-            let tagIds = try await fetchAll(shouldStop) { [server] offset, limit in
-                try await server.tagIdsPage(offset: offset, limit: limit)
+            let tagIds = try await fetchAll(shouldStop) { [server] (last: String?, limit) in
+                try await server.tagIdsPage(afterId: last, limit: limit)
             }
-            let links = try await fetchAll(shouldStop) { [server] offset, limit in
-                try await server.noteTagsPage(offset: offset, limit: limit)
+            let links = try await fetchAll(shouldStop) { [server] (last: ServerNoteTagRow?, limit) in
+                try await server.noteTagsPage(after: last, limit: limit)
             }
 
             // Fail closed on any plaintext or foreign row in anything read, a partial
@@ -154,7 +154,11 @@ public final class SyncPuller: @unchecked Sendable {
             var batch = PullBatch()
             switch notes {
             case .complete(let rows):
-                do { batch.notes = try rows.map(Self.checkedNote) } catch let failure as SyncFailure {
+                do {
+                    let checked = try rows.map(Self.checkedNote)
+                    batch.notes = checked
+                    batch.notesCursor = checked.map(\.stamp.milliseconds).max()
+                } catch let failure as SyncFailure {
                     result.errors.append(PullError(entity: .notes, operation: .data, failure: failure))
                 }
             case .failed(let failure, _):
@@ -163,7 +167,11 @@ public final class SyncPuller: @unchecked Sendable {
             batch.noteIds = membership(noteIds, entity: .notes, into: &result)
             switch tags {
             case .complete(let rows):
-                do { batch.tags = try rows.map(Self.checkedTag) } catch let failure as SyncFailure {
+                do {
+                    let checked = try rows.map(Self.checkedTag)
+                    batch.tags = checked
+                    batch.tagsCursor = checked.map(\.serverTime).max()
+                } catch let failure as SyncFailure {
                     result.errors.append(PullError(entity: .tags, operation: .data, failure: failure))
                 }
             case .failed(let failure, _):
@@ -220,22 +228,20 @@ public final class SyncPuller: @unchecked Sendable {
         }
     }
 
-    /// Reads pages until a short page. A failed page ends the read as failed. A stop,
+    /// Reads keyset pages, each after the last row of the one before, until a short page. A failed page ends the read as failed. A stop,
     /// or a failure that is a cancellation (another account, a refused session, a write
     /// refusal), ends the whole pull.
     private func fetchAll<Row>(
         _ shouldStop: @Sendable () -> Bool,
-        _ page: (Int, Int) async throws -> [Row]
+        _ page: (Row?, Int) async throws -> [Row]
     ) async throws -> Fetch<Row> {
         var rows: [Row] = []
-        var offset = 0
         while true {
             if shouldStop() { throw Stopped() }
             do {
-                let next = try await page(offset, pageSize)
+                let next = try await page(rows.last, pageSize)
                 rows += next
                 if next.count < pageSize { return .complete(rows) }
-                offset += pageSize
             } catch let failure as SyncFailure {
                 if shouldStop() { throw Stopped() }
                 if failure.isCancellation { throw failure }

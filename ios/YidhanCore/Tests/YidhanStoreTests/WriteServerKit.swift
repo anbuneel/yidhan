@@ -547,10 +547,24 @@ final class FakeWriteServer: @unchecked Sendable {
         default:
             return .pgError(404, code: "PGRST205", message: "unknown table")
         }
-        // 168-3: list reads. `order`, `offset` and `limit` as supabase-js sends them,
-        // and `gt.` on a timestamp, compared as a time to the microsecond.
+        // 168-3: list reads. `order`, `offset` and `limit` as supabase-js sends them;
+        // `gt.` on `id` compared as text and on a timestamp as a time to the
+        // microsecond; and the link scan's keyset `or=(note_id.gt.A,and(note_id.eq.A,tag_id.gt.B))`.
         for (column, value) in request.query where !["select", "order", "offset", "limit"].contains(column) {
-            if value.hasPrefix("eq.") {
+            if column == "or" {
+                let parts = value.trimmingCharacters(in: CharacterSet(charactersIn: "()")).replacingOccurrences(of: "and(", with: "").split(separator: ",").map(String.init)
+                guard parts.count == 3, parts[0].hasPrefix("note_id.gt."), parts[1].hasPrefix("note_id.eq."), parts[2].hasPrefix("tag_id.gt.") else {
+                    return .pgError(400, code: "PGRST100", message: "unsupported or")
+                }
+                let note = String(parts[0].dropFirst("note_id.gt.".count)), tag = String(parts[2].dropFirst("tag_id.gt.".count))
+                rows = rows.filter {
+                    let n = $0["note_id"] as? String ?? "", t = $0["tag_id"] as? String ?? ""
+                    return n > note || (n == note && t > tag)
+                }
+            } else if column == "id", value.hasPrefix("gt.") {
+                let after = String(value.dropFirst(3))
+                rows = rows.filter { ($0["id"] as? String ?? "") > after }
+            } else if value.hasPrefix("eq.") {
                 let wanted = String(value.dropFirst(3))
                 rows = rows.filter { "\($0[column] ?? "")" == wanted }
             } else if value.hasPrefix("gt.") {

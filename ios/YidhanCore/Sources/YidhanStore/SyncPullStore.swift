@@ -43,6 +43,11 @@ struct PullBatch: Sendable {
     var tags: [PulledTag]?
     var tagIds: Set<String>?
     var links: Set<PulledLink>?
+    /// The newest `updated_at`, in milliseconds, of a notes read that finished. Set only
+    /// with `notes`.
+    var notesCursor: Int64?
+    /// The same for the tags read.
+    var tagsCursor: Int64?
 
     /// Deletions run only when all three membership scans read every page. One failed
     /// page anywhere and nothing is deleted, on any scan.
@@ -83,27 +88,41 @@ extension LocalNoteDatabase {
 
     // MARK: Cursors
 
-    /// The pull cursors, from synced rows only. A pending or conflict row may carry a
-    /// local time, which would skew the cursor. When a synced note has no confirmed
-    /// content hash, the notes cursor is zero: read the server again before trusting a
-    /// local "synced".
+    /// The pull cursors. Each is the newest server `updated_at` a finished read of its
+    /// table returned (`pullCursors` table, migration 3), or zero before the first one.
+    /// iOS differs from the web, which takes the newest synced row's `lastSyncedAt`: a
+    /// push moves that too. A pending or conflict row never moves a cursor either way.
+    ///
+    /// When a synced note has no confirmed content hash, the notes cursor is zero: read
+    /// the server again before trusting a local "synced".
     public func pullCursors() throws -> PullCursors {
         try queue.read { db in
             let unconfirmed = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM notes WHERE syncStatus = 'synced' AND confirmedContentHash IS NULL") ?? 0
-            let latestNote = try Int64.fetchOne(db, sql: "SELECT COALESCE(MAX(lastSyncedAt), 0) FROM notes WHERE syncStatus = 'synced'") ?? 0
-            let latestTag = try Int64.fetchOne(db, sql: "SELECT COALESCE(MAX(lastSyncedAt), 0) FROM tags WHERE syncStatus = 'synced'") ?? 0
-            return PullCursors(notes: unconfirmed > 0 ? 0 : latestNote, tags: latestTag, notesNeedConfirmation: unconfirmed > 0)
+            let notes = try Int64.fetchOne(db, sql: "SELECT cursor FROM pullCursors WHERE entity = 'notes'") ?? 0
+            let tags = try Int64.fetchOne(db, sql: "SELECT cursor FROM pullCursors WHERE entity = 'tags'") ?? 0
+            return PullCursors(notes: unconfirmed > 0 ? 0 : notes, tags: tags, notesNeedConfirmation: unconfirmed > 0)
         }
     }
 
     /// `invalidateSyncPullCursors`: every synced note and tag gets the sentinel cursor,
-    /// so the next pull reads every row.
+    /// and so do both pull cursors, so the next pull reads every row.
     public func invalidatePullCursors() throws {
         try checkWritable(userId)
         try queue.write { db in
             try db.execute(sql: "UPDATE notes SET lastSyncedAt = ? WHERE syncStatus = 'synced'", arguments: [Self.migrationSyncSentinel])
             try db.execute(sql: "UPDATE tags SET lastSyncedAt = ? WHERE syncStatus = 'synced'", arguments: [Self.migrationSyncSentinel])
+            for entity in ["notes", "tags"] {
+                try db.execute(sql: "INSERT OR REPLACE INTO pullCursors (entity, cursor) VALUES (?, ?)", arguments: [entity, Self.migrationSyncSentinel])
+            }
         }
+    }
+
+    /// Moves a pull cursor forward, never back.
+    private static func advanceCursor(_ db: Database, _ entity: String, to value: Int64) throws {
+        try db.execute(
+            sql: "INSERT INTO pullCursors (entity, cursor) VALUES (?, ?) ON CONFLICT(entity) DO UPDATE SET cursor = max(cursor, excluded.cursor)",
+            arguments: [entity, value]
+        )
     }
 
     // MARK: The apply rule
@@ -171,6 +190,8 @@ extension LocalNoteDatabase {
                 }
             }
 
+            if batch.notes != nil, let cursor = batch.notesCursor { try Self.advanceCursor(db, "notes", to: cursor) }
+
             if batch.deletionsAllowed, let serverIds = batch.noteIds {
                 let synced = try String.fetchAll(db, sql: "SELECT id FROM notes WHERE syncStatus = 'synced' ORDER BY id")
                 for id in synced where !serverIds.contains(id) && !queuedNotes.contains(id) && !conflicted.contains(id) {
@@ -213,6 +234,8 @@ extension LocalNoteDatabase {
                     applied.pulledTags += 1
                 }
             }
+
+            if batch.tags != nil, let cursor = batch.tagsCursor { try Self.advanceCursor(db, "tags", to: cursor) }
 
             if batch.deletionsAllowed, let serverIds = batch.tagIds {
                 let synced = try String.fetchAll(db, sql: "SELECT id FROM tags WHERE syncStatus = 'synced' ORDER BY id")

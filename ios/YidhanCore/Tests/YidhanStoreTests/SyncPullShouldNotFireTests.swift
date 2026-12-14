@@ -168,8 +168,8 @@ struct SyncPullShouldNotFireTests {
 
     /// One failed page on any of the three scans, first page or a later one, deletes
     /// nothing on any scan. A clean pull afterwards deletes all three.
-    @Test(arguments: Scan.allCases, [0, 2])
-    func aFailedMembershipPageDeletesNothingOnAnyScan(scan: Scan, offset: Int) async throws {
+    @Test(arguments: Scan.allCases, [false, true])
+    func aFailedMembershipPageDeletesNothingOnAnyScan(scan: Scan, laterPage: Bool) async throws {
         let h = try await WriteHarness.make()
         // Enough rows that each scan reads more than one page of two.
         let notes = [try await h.syncedLocalNote(), try await h.syncedLocalNote(), try await h.syncedLocalNote()]
@@ -184,7 +184,7 @@ struct SyncPullShouldNotFireTests {
         h.fake.otherDeviceDeletesTag(tags[1])
         h.fake.removeLink(FakeWriteServer.Link(userId: Kit.testUser.value, noteId: notes[0], tagId: tags[0]))
         let before = try h.storeSnapshot()
-        h.fake.script(.pgError(500, code: "XX000", message: "page failed")) { scan.matches($0) && $0.value("offset") == String(offset) }
+        h.fake.script(.pgError(500, code: "XX000", message: "page failed")) { scan.matches($0) && ($0.value("id") != nil || $0.value("or") != nil) == laterPage }
 
         let result = try await h.pull(pageSize: 2)
 
@@ -202,7 +202,7 @@ struct SyncPullShouldNotFireTests {
     @Test func aNoteDataPageThatFailsAppliesNoneOfItsPages() async throws {
         let h = try await WriteHarness.make()
         for _ in 0..<5 { h.serverNote() }
-        h.fake.script(.pgError(500, code: "XX000", message: "page failed")) { $0.table == "notes" && $0.value("select") == "*" && $0.value("offset") == "4" }
+        h.fake.script(.pgError(500, code: "XX000", message: "page failed")) { $0.table == "notes" && $0.value("select") == "*" && $0.value("id") != nil }
 
         let result = try await h.pull(pageSize: 2)
 
@@ -293,15 +293,75 @@ struct SyncPullShouldNotFireTests {
         #expect(stored.updatedAt == ServerTimestamp.milliseconds("2019-03-02T08:00:00Z"))
     }
 
-    /// The cursor comes from synced rows only: a pending note's times do not move it.
-    @Test func theCursorIgnoresPendingAndConflictRows() async throws {
+    /// The cursor moves only with a finished pull read. A pending note's times, a
+    /// synced row's `lastSyncedAt` and a push acknowledgement do not move it.
+    @Test func theCursorIgnoresRowTimesAndPushes() async throws {
         let h = try await WriteHarness.make()
-        let synced = try await h.syncedLocalNote()
+        h.serverNote()
+        try await h.pull()
+        let cursor = try h.store.pullCursors().notes
         let pending = try h.createNote()
         try h.setLocal(pending, "lastSyncedAt = ?", [Int64.max / 2])
-        try h.setLocal(synced, "lastSyncedAt = 1000")
+        let synced = try await h.syncedLocalNote()
+        try h.setLocal(synced, "lastSyncedAt = ?", [Int64.max / 4])
 
-        #expect(try h.store.pullCursors().notes == 1000)
+        #expect(try h.store.pullCursors().notes == cursor)
+    }
+
+    /// Codex finding on #348: another device writes after this device's pull and
+    /// before its push. The push's newer server time must not move the pull cursor
+    /// past that write.
+    @Test func aPushDoesNotMoveThePullCursorPastAnotherDevicesWrite() async throws {
+        let h = try await WriteHarness.make()
+        h.serverNote()
+        try await h.pull()
+        let between = h.serverNote()
+        _ = try await h.syncedLocalNote()
+
+        let result = try await h.pull()
+
+        #expect(result.pulledNotes == 1)
+        #expect(try h.store.note(id: LowercaseUUID(between)!) != nil)
+    }
+
+    /// The same after a failed notes read: the push in between leaves the cursor where
+    /// the last finished read put it.
+    @Test func aFailedNotesReadThenAPushStillPullsTheMissedNote() async throws {
+        let h = try await WriteHarness.make()
+        h.serverNote()
+        try await h.pull()
+        let missed = h.serverNote()
+        h.fake.script(.pgError(500, code: "XX000", message: "notes failed")) { $0.table == "notes" && $0.value("select") == "*" }
+        _ = try h.createNote()
+        let failed = try await h.engine().fullSync()
+        #expect(failed.pull?.errors.first?.entity == .notes)
+        #expect(failed.push?.processed == 1)
+
+        try await h.pull()
+
+        #expect(try h.store.note(id: LowercaseUUID(missed)!) != nil)
+    }
+
+    /// Codex finding on #348: a row deleted on another device between two pages must
+    /// not shift a surviving row out of the scan, or the scan deletes it here.
+    @Test func aDeleteBetweenPagesDoesNotDropASurvivingNote() async throws {
+        let h = try await WriteHarness.make()
+        let ids = ["01", "02", "03"].map { "\($0)000000-0000-4000-8000-000000000000" }
+        for id in ids { h.serverNote(id: id) }
+        try await h.pull(pageSize: 2)
+        // After the first id page, another device deletes the first note.
+        let deleted = StopFlag()
+        h.fake.beforeHandling = { request in
+            if request.table == "notes", request.value("select") == "id", request.value("id") != nil, !deleted.isSet {
+                deleted.set()
+                h.fake.otherDeviceDeletes(ids[0])
+            }
+        }
+
+        try await h.pull(pageSize: 2)
+
+        #expect(try h.store.note(id: LowercaseUUID(ids[2])!) != nil)
+        #expect(try h.store.note(id: LowercaseUUID(ids[1])!) != nil)
     }
 
     // MARK: Plaintext and formats
@@ -356,7 +416,7 @@ struct SyncPullShouldNotFireTests {
         let other = SupabaseNoteWriteServer(unchecked: h.gateway.client, configuration: h.fake.configuration, urlSession: h.urlSession, userId: Kit.otherUser, testAccount: Kit.testAccount)
         #expect(throws: LocalNoteDatabase.Failure.transportForAnotherUser) { try SyncPuller(store: h.store, server: other, testAccount: Kit.testAccount) }
         // Built around the check, every read still refuses before it is sent.
-        await #expect(throws: SyncFailure.writesNotAllowed) { try await unchecked.notesPage(updatedAfter: nil, offset: 0, limit: 10) }
+        await #expect(throws: SyncFailure.writesNotAllowed) { try await unchecked.notesPage(updatedAfter: nil, afterId: nil, limit: 10) }
         #expect(h.fake.restRequests.isEmpty)
     }
 

@@ -6,43 +6,52 @@ import YidhanCore
 /// request, the stored session's user checked before anything is sent, and the 166-1
 /// refresh rule. Every request is a GET.
 ///
-/// Request shapes follow supabase-js: `select`, then the filter, then `order`, then
-/// `offset` and `limit` from `.range(from, to)`, in that order in the query string.
+/// Request shapes follow supabase-js: `select`, then the filters, then `order`, then
+/// `limit`, in that order in the query string. Pages are keyset pages (`id=gt.<last>`),
+/// where the web uses `.range()` offsets; see `NotePullServer`.
 extension SupabaseNoteWriteServer: NotePullServer {
-    public func notesPage(updatedAfter: String?, offset: Int, limit: Int) async throws -> [ServerNoteRow] {
-        try await readPage(table: "notes", select: "*", updatedAfter: updatedAfter, order: "id.asc", offset: offset, limit: limit)
+    public func notesPage(updatedAfter: String?, afterId: String?, limit: Int) async throws -> [ServerNoteRow] {
+        try await readPage(table: "notes", select: "*", filters: Self.filters(updatedAfter, afterId), order: "id.asc", limit: limit)
     }
 
-    public func noteIdsPage(offset: Int, limit: Int) async throws -> [String] {
-        let rows: [ServerIdRow] = try await readPage(table: "notes", select: "id", updatedAfter: nil, order: "id.asc", offset: offset, limit: limit)
+    public func noteIdsPage(afterId: String?, limit: Int) async throws -> [String] {
+        let rows: [ServerIdRow] = try await readPage(table: "notes", select: "id", filters: Self.filters(nil, afterId), order: "id.asc", limit: limit)
         return rows.map(\.id)
     }
 
-    public func tagsPage(updatedAfter: String?, offset: Int, limit: Int) async throws -> [ServerTagVersion] {
-        try await readPage(table: "tags", select: "*", updatedAfter: updatedAfter, order: "id.asc", offset: offset, limit: limit)
+    public func tagsPage(updatedAfter: String?, afterId: String?, limit: Int) async throws -> [ServerTagVersion] {
+        try await readPage(table: "tags", select: "*", filters: Self.filters(updatedAfter, afterId), order: "id.asc", limit: limit)
     }
 
-    public func tagIdsPage(offset: Int, limit: Int) async throws -> [String] {
-        let rows: [ServerIdRow] = try await readPage(table: "tags", select: "id", updatedAfter: nil, order: "id.asc", offset: offset, limit: limit)
+    public func tagIdsPage(afterId: String?, limit: Int) async throws -> [String] {
+        let rows: [ServerIdRow] = try await readPage(table: "tags", select: "id", filters: Self.filters(nil, afterId), order: "id.asc", limit: limit)
         return rows.map(\.id)
     }
 
-    public func noteTagsPage(offset: Int, limit: Int) async throws -> [ServerNoteTagRow] {
-        try await readPage(table: "note_tags", select: "note_id, tag_id", updatedAfter: nil, order: "note_id.asc,tag_id.asc", offset: offset, limit: limit)
+    public func noteTagsPage(after: ServerNoteTagRow?, limit: Int) async throws -> [ServerNoteTagRow] {
+        var filters: [(String, String)] = []
+        if let after {
+            filters.append(("or", "(note_id.gt.\(after.noteId),and(note_id.eq.\(after.noteId),tag_id.gt.\(after.tagId)))"))
+        }
+        return try await readPage(table: "note_tags", select: "note_id, tag_id", filters: filters, order: "note_id.asc,tag_id.asc", limit: limit)
+    }
+
+    private static func filters(_ updatedAfter: String?, _ afterId: String?) -> [(String, String)] {
+        var filters: [(String, String)] = []
+        if let updatedAfter { filters.append(("updated_at", "gt.\(updatedAfter)")) }
+        if let afterId { filters.append(("id", "gt.\(afterId)")) }
+        return filters
     }
 
     /// One page of a list read. A reply that does not decode is a failed page.
     private func readPage<Row: Decodable>(
         table: String,
         select: String,
-        updatedAfter: String?,
+        filters: [(String, String)],
         order: String,
-        offset: Int,
         limit: Int
     ) async throws -> [Row] {
-        var query = [("select", Self.cleanColumns(select))]
-        if let updatedAfter { query.append(("updated_at", "gt.\(updatedAfter)")) }
-        query += [("order", order), ("offset", String(offset)), ("limit", String(limit))]
+        let query = [("select", Self.cleanColumns(select))] + filters + [("order", order), ("limit", String(limit))]
         let reply = try await send(Request(method: "GET", table: table, query: query, headers: [
             "Accept": "application/json",
             "Accept-Profile": "public",
