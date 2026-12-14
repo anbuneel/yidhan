@@ -5,8 +5,8 @@ import Testing
 @testable import YidhanSupabase
 
 // Milestone 166, "Done when": a test with a recording Supabase client shows no insert,
-// update, delete, RPC that writes, or updateUser call across sign-in, unlock and lock.
-// Pull joins this in 166-2.
+// update, delete, RPC that writes, or updateUser call across sign-in, unlock, pull,
+// refresh, lock and sign-out.
 //
 // From 169-1 a passphrase unlock may write: the migration of an account with no vault
 // and the upgrade of a v1 key check. Those accounts moved to `FollowUpWriteTests`, which
@@ -34,6 +34,9 @@ struct RecordingClientTests {
         let account = VectorAccounts.named(name)
         let recorder = Recorder()
         recorder.server.add(account)
+        // Three notes, one in the trash past the web's 30 days: the web would delete it.
+        let expired = PulledFixtures.noteRow(index: 3, account: account, keys: PulledFixtures.keys(account), deletedAt: "2020-01-01T00:00:00+00:00")
+        PulledFixtures.seed(recorder.server, account: account, count: 2, extra: [expired])
         let session = AppSession(gateway: recorder.gateway())
 
         await session.start()
@@ -45,24 +48,38 @@ struct RecordingClientTests {
         await session.unlock(passphrase: account.rightPassphrase)
         #expect(session.screen == .unlocked)
         #expect(session.keyHolder.keys.map(hex) == account.masterKeyHex)
+        await session.loadLibrary()
+        #expect(session.library.notes.count == 2)
+        await session.loadLibrary()
+        #expect(session.library.notes.count == 2)
         session.lock()
         #expect(session.keyHolder.isEmpty)
+        #expect(session.library.notes.isEmpty)
         await session.unlock(passphrase: account.rightPassphrase)
         #expect(session.screen == .unlocked)
         await session.followUpsFinished()
+        await session.loadLibrary()
+        #expect(session.library.notes.count == 2)
         await session.signOut()
         #expect(session.keyHolder.isEmpty)
+        #expect(session.library.notes.isEmpty)
 
         #expect(recorder.violations.isEmpty, "\(recorder.violations)")
-        // Sign-in, the setup check, three unlock reads, logout. Nothing else.
+        // Sign-in, the setup check, two unlock reads, a pull and a refresh, the third
+        // unlock read, a pull, logout. Nothing else.
+        let pull = PulledFixtures.pull()
         #expect(recorder.requests.map(\.description) == [
             "POST /auth/v1/token?grant_type=password",
             "GET /auth/v1/user",
             "GET /auth/v1/user",
             "GET /auth/v1/user",
+        ] + pull + pull + [
             "GET /auth/v1/user",
+        ] + pull + [
             "POST /auth/v1/logout?scope=global",
         ])
+        #expect(recorder.requests.allSatisfy { ["GET", "POST"].contains($0.method) })
+        #expect(recorder.requests.filter { $0.method == "POST" }.map(\.path) == ["/auth/v1/token", "/auth/v1/logout"])
     }
 
     @Test func theWebWritesNothingForTheseAccountsEither() {

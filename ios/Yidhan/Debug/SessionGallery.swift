@@ -8,11 +8,11 @@ import YidhanCore
 ///     xcrun simctl launch booted com.yidhan.app -SessionGallery wrong-passphrase
 ///
 /// States: not-configured, sign-in, sign-in-error, unlock, unlock-with-recovery-key,
-/// wrong-passphrase, lockout, needs-web-setup, unlocked, recovery-key,
-/// recovery-key-invalid, recovery-key-wrong, recovery-key-none, recovery-key-failed,
-/// new-passphrase, new-passphrase-too-short, new-passphrase-few-classes,
-/// new-passphrase-mismatch, new-passphrase-offline, new-passphrase-changed,
-/// new-passphrase-not-saved, new-passphrase-saving.
+/// wrong-passphrase, lockout, needs-web-setup, recovery-key, recovery-key-invalid,
+/// recovery-key-wrong, recovery-key-none, recovery-key-failed, new-passphrase,
+/// new-passphrase-too-short, new-passphrase-few-classes, new-passphrase-mismatch,
+/// new-passphrase-offline, new-passphrase-changed, new-passphrase-not-saved,
+/// new-passphrase-saving. The library has its own gallery (`LibraryGallery`).
 struct SessionGallery: View {
     let state: String
 
@@ -66,8 +66,6 @@ struct SessionGallery: View {
             UnlockScreen(notice: UnlockCopy.lockedOut(seconds: 60), lockoutSeconds: 60, isWorking: false, onUnlock: { _ in }, onSignOut: {})
         case "needs-web-setup":
             NeedsWebSetupScreen(onSignOut: {})
-        case "unlocked":
-            UnlockedPlaceholderScreen(onLock: {}, onSignOut: {})
         default:
             Text("Unknown gallery state: \(state)")
         }
