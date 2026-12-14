@@ -202,7 +202,7 @@ struct NoteActionsShouldNotFireTests {
         Kit.typeAtEnd("Fake words", editor)
         #expect(saver.flush(.debounce))
         let noteId = saver.note.noteId
-        guard case .success(let tag) = actions.createTag(named: "Fake") else { return }
+        let tag = try actions.createTag(named: "Fake").get()
         #expect(actions.toggleTag(tag.id, onNote: noteId))
         #expect(actions.moveToTrash(noteId: noteId))
         actions.loadFaded()
@@ -302,7 +302,7 @@ struct NoteActionsShouldNotFireTests {
         #expect(faded.map(\.id.value) == [recent])
         #expect(try harness.libraryNotes().isEmpty, "neither shows in the library")
         // "Delete all" deletes what it showed, and only that.
-        #expect(actions.deleteAllFaded() == 1)
+        #expect(actions.deleteAllFaded(actions.deleteAllCandidates) == 1)
         await harness.session.syncAndWait()
         await harness.session.settle()
 
@@ -327,7 +327,7 @@ struct NoteActionsShouldNotFireTests {
         harness.fake.otherDeviceDeletes(id)
 
         actions.loadFaded()
-        guard case .loaded(let faded) = actions.faded, let note = faded.first else { return }
+        let note = try #require(try actions.loadedFaded().first)
         #expect(actions.restore(note))
         await harness.session.settle()
         let server = try #require(harness.fake.note(id))
@@ -349,7 +349,7 @@ struct NoteActionsShouldNotFireTests {
         harness.fake.put(row)
 
         actions.loadFaded()
-        guard case .loaded(let faded) = actions.faded, let note = faded.first else { return }
+        let note = try #require(try actions.loadedFaded().first)
         #expect(actions.deletePermanently(note))
         await harness.session.settle()
         #expect(harness.fake.note(id) == nil)
@@ -359,7 +359,7 @@ struct NoteActionsShouldNotFireTests {
         let harness = try await HostHarness()
         await harness.unlockAndSettle()
         let actions = harness.actions()
-        guard case .success(let tag) = actions.createTag(named: "Fake gone") else { return }
+        let tag = try actions.createTag(named: "Fake gone").get()
         await harness.session.settle()
         harness.fake.otherDeviceDeletesTag(tag.id)
         let mark = harness.writeRequests.count
@@ -374,7 +374,7 @@ struct NoteActionsShouldNotFireTests {
         let harness = try await HostHarness()
         await harness.unlockAndSettle()
         let actions = harness.actions()
-        guard case .success(let tag) = actions.createTag(named: "Fake mine") else { return }
+        let tag = try actions.createTag(named: "Fake mine").get()
         await harness.session.settle()
         // Another device made "Fake theirs"; this device has not pulled it.
         let stamp = harness.fake.nextStamp()
@@ -398,7 +398,7 @@ struct NoteActionsShouldNotFireTests {
         await harness.unlockAndSettle()
         let noteId = LowercaseUUID(try await harness.syncedNote())!
         let actions = harness.actions()
-        guard case .success(let old) = actions.createTag(named: "Fake work") else { return }
+        let old = try actions.createTag(named: "Fake work").get()
         await harness.session.settle()
         #expect(harness.fake.tagsById[old.id] != nil)
 

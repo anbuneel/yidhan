@@ -293,9 +293,20 @@ extension LocalNoteDatabase {
 
     /// Whether a tag delete is waiting to be sent. A tag create or rename that clashes
     /// on its name may be clashing with that tag, which is about to go.
-    func hasQueuedTagDelete() throws -> Bool {
+    /// What this device still has queued for a tag's name: a rename or a delete, which
+    /// may free the name another tag wants. `.pending` will be sent; `.blocked` waits
+    /// for "Retry blocked changes"; nil, nothing.
+    enum QueuedTagWrite: Equatable { case pending, blocked }
+
+    func queuedTagWrite(tagId: String) throws -> QueuedTagWrite? {
         try queue.read { db in
-            try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM syncQueue WHERE entityType = 'tag' AND operation = 'delete' AND status = 'pending'") ?? 0 > 0
+            let statuses = try String.fetchAll(
+                db,
+                sql: "SELECT status FROM syncQueue WHERE entityType = 'tag' AND entityId = ? AND operation IN ('update', 'delete')",
+                arguments: [tagId.lowercased()]
+            )
+            if statuses.contains("pending") { return .pending }
+            return statuses.isEmpty ? nil : .blocked
         }
     }
 

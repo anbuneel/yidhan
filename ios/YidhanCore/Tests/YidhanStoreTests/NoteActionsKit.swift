@@ -68,3 +68,19 @@ extension HostHarness {
         await until { session.isOffline }
     }
 }
+
+extension NoteActions {
+    /// The faded view's notes; throws when it did not load, so a test cannot pass
+    /// without asserting.
+    func loadedFaded() throws -> [FadedNote] {
+        guard case .loaded(let notes) = faded else { throw FadedNotLoaded(state: faded) }
+        return notes
+    }
+
+    struct FadedNotLoaded: Error { let state: FadedState }
+}
+
+extension NoteActions.TagActionError: CustomStringConvertible {
+    public var description: String { message }
+}
+

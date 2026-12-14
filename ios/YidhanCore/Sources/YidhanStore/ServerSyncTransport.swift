@@ -422,7 +422,7 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
             // words on the server. The version this device last saw stays as it was:
             // moving it here would let a content update queued after this one skip its
             // conflict check and overwrite another device's edit.
-            try store.markNoteMetadataSynced(noteId: noteId)
+            try store.markNoteMetadataSynced(noteId: noteId, clientMutationId: entry.clientMutationId)
         } else if let rebuilt = try await reinsert(noteId, overrides: body) {
             // The rebuild wrote this device's own ciphertext, so its version is one
             // this device has seen, holding the hash it sent.
@@ -471,13 +471,6 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
 
     /// The plan's name clash repair. The web blocks here.
     private func repairNameClash(localTagId: String, name: String, failure: SyncFailure) async throws -> SyncSendOutcome {
-        // 172-1: the clash may be with a tag this device deleted, whose delete has not
-        // gone yet (a create sorts before it, and they share a batch). Adopting that tag
-        // would move the new tag's links onto a tag about to be deleted, and lose them.
-        // Wait for the delete instead; a clash still there after it is a real one.
-        if try store.hasQueuedTagDelete() {
-            throw SyncFailure.retryable("Tag \(localTagId) clashed on its name while a tag delete is queued")
-        }
         guard let serverTag = try await server.tag(named: name) else {
             // A 23505 with no tag of that name: the clash was on the id, or the other tag
             // is gone. Retry; the existence check settles it next time.
@@ -487,11 +480,32 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
             try store.markTagSynced(tagId: localTagId, stamp: try Self.tagStamp(serverTag, localTagId))
             return .processed
         }
+        // 172-1: the tag holding the name may be one this device has renamed or deleted,
+        // with that write not sent yet (a create sorts before it). Adopting it would move
+        // the new tag's links onto a tag about to lose the name, or about to go.
+        try waitForOwnWrite(holding: name, holder: serverTag.id, waiting: localTagId)
         guard LowercaseUUID(serverTag.id) != nil else { throw SyncFailure.refused("Server tag id is not a UUID") }
         var adopted = serverTag
         adopted.id = serverTag.id.lowercased()
         try store.repairTagNameClash(localTagId: localTagId, server: adopted, at: now())
         return .processed
+    }
+
+    /// Throws when a rename or delete this device has queued for `holder` may free the
+    /// name. Pending: a retry, which the drain counts, so after five tries the waiting
+    /// entry blocks and cannot hold the queue for ever. Blocked: that write will not go
+    /// by itself, so the waiting entry blocks now. Both then wait for "Retry blocked
+    /// changes", which sends them in queue order: the create waits again, the rename or
+    /// delete goes, then the create lands. Until then the tag lives on this device only.
+    private func waitForOwnWrite(holding name: String, holder: String, waiting tagId: String) throws {
+        switch try store.queuedTagWrite(tagId: holder) {
+        case .pending:
+            throw SyncFailure.retryable("Tag \(tagId) waits: this device's queued write for tag \(holder.lowercased()) may free the name")
+        case .blocked:
+            throw SyncFailure.refused("Tag \(tagId) waits: this device's write for tag \(holder.lowercased()) is blocked and may free the name")
+        case nil:
+            return
+        }
     }
 
     private func updateTag(_ entry: QueueEntryRow) async throws -> SyncSendOutcome {
@@ -501,10 +515,10 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
         do {
             returned = try await server.updateTag(id: tagId, WriteBody(["name": .string(name), "color": .string(color)]))
         } catch let failure as SyncFailure where failure.code == "23505" {
-            // 172-1: a rename to the name of a tag this device deleted clashes until that
-            // delete has gone. Retry after it, rather than block.
-            if try store.hasQueuedTagDelete() {
-                throw SyncFailure.retryable("Tag \(tagId) clashed on its new name while a tag delete is queued")
+            // 172-1: the name may be held by a tag this device renamed or deleted, with
+            // that write not sent yet. Wait for it, rather than block.
+            if let holder = try await server.tag(named: name), holder.id.lowercased() != tagId {
+                try waitForOwnWrite(holding: name, holder: holder.id, waiting: tagId)
             }
             throw failure
         }

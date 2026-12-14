@@ -87,6 +87,12 @@ public enum NoteActionCopy {
     /// can be pinned, tagged, deleted or restored. The web has no such state on a card.
     public static let resolveFirst = "This note changed on two devices. Choose a version first."
     /// iOS only: the action could not be saved on this device.
+    /// iOS only: the open note was trashed on another device while this screen held
+    /// unsaved words. The screen stays; its saves go to the note in Faded notes.
+    public static let movedElsewhere = "This note was moved to Faded notes on another device. What you write here is saved there."
+    /// iOS only: the open note was deleted on another device while this screen held
+    /// unsaved words.
+    public static let deletedElsewhere = "This note was deleted on another device."
     public static let notSaved = "That change was not saved. Try again."
 
     /// `getDeletionCountdown`.

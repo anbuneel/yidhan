@@ -45,7 +45,7 @@ final class SyncedNotes {
             holdsUnsavedWords: { model in model.holdsUnsavedOrComposingWords }
         ))
         self.registry = registry
-        actions = NoteActions(session: session, keys: { keyHolder.keys })
+        actions = NoteActions(session: session, keys: { keyHolder.keys }, keyHolder: keyHolder)
         // A trash made here saves and closes the note's screen first.
         actions.closeOpenNote = { [weak registry] noteId in registry?.closeBeforeLocalChange(noteId) ?? true }
     }
@@ -53,7 +53,16 @@ final class SyncedNotes {
     /// True once the key cleared: every model is gone and nothing opens.
     var isRetired: Bool { registry.isRetired }
 
-    func retire() { registry.retire() }
+    func retire() {
+        registry.retire()
+        actions.retire()
+    }
+
+    /// The open note was trashed or deleted on another device while its screen held
+    /// unsaved words; the screen stays open (`OpenNoteRegistry.removedWhileOpen`).
+    func removedElsewhere(_ noteId: LowercaseUUID) -> Bool {
+        registry.removedWhileOpen.contains(noteId)
+    }
 
     /// Saves every open note now. Called before the app goes to the background, so the
     /// background push carries the newest words.
@@ -172,7 +181,7 @@ private struct SyncedNoteView: View {
                             .labelStyle(.titleAndIcon)
                             .accessibilityIdentifier("note-close")
                     }
-                    if notes.session.databaseBehind == nil {
+                    if notes.session.databaseBehind == nil, notes.actions.offersActions(noteId: noteId) {
                         ToolbarItem(placement: .topBarTrailing) {
                             NoteActionsMenu(
                                 actions: notes.actions,
@@ -185,7 +194,12 @@ private struct SyncedNoteView: View {
                 }
             }
             .safeAreaInset(edge: .top, spacing: 0) {
-                if editable, notes.session.databaseBehind == nil {
+                if editable, notes.removedElsewhere(noteId) {
+                    RemovedElsewhereBanner(
+                        inTrash: notes.session.storedNote(noteId)?.deletedAt != nil,
+                        onRestore: { notes.actions.restore(noteId: noteId) }
+                    )
+                } else if editable, notes.session.databaseBehind == nil, notes.actions.offersActions(noteId: noteId) {
                     NoteTagLine(tags: notes.actions.tags(ofNote: noteId)) { pickingTags = true }
                 }
             }

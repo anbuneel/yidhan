@@ -49,8 +49,6 @@ public final class NoteActions {
     }
 
     public let session: NoteSyncSession
-    /// Every tag here, by name.
-    public private(set) var tags: [LibraryTag] = []
     public private(set) var faded: FadedState = .idle
     public private(set) var notice: Notice?
     /// Moves on every store change. `tags(ofNote:)` reads it, so a view that shows a
@@ -65,28 +63,57 @@ public final class NoteActions {
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var noticeCount = 0
     @ObservationIgnored private var fadedShown = false
+    @ObservationIgnored private var tagCache: (revision: Int, changes: Int, tags: [LibraryTag])?
+    @ObservationIgnored private var keyObservation: KeyClearObservation?
+    /// True once the key cleared: everything decrypted is gone and nothing changes.
+    public private(set) var isRetired = false
 
-    public init(session: NoteSyncSession, keys: @escaping () -> MasterKey?, now: @escaping () -> Date = Date.init) {
+    /// `keyHolder`: when its key clears (lock, auto-lock, sign-out), the trashed notes,
+    /// the tags and the notice leave memory, as the open screens do (168-5).
+    public init(session: NoteSyncSession, keys: @escaping () -> MasterKey?, keyHolder: VaultKeyHolder? = nil, now: @escaping () -> Date = Date.init) {
         self.session = session
         self.keys = keys
         self.now = now
-        reloadTags()
+        keyObservation = keyHolder?.observeWillClear { [weak self] in
+            MainActor.assumeIsolated { self?.retire() }
+        }
+    }
+
+    /// Drops the trashed notes, the tags and the notice, and refuses every change after.
+    public func retire() {
+        keyObservation?.cancel()
+        keyObservation = nil
+        isRetired = true
+        fadedShown = false
+        faded = .idle
+        notice = nil
+        tagCache = nil
+        changes += 1
+    }
+
+    /// Every tag here, by name. Read again after every store change, here or from a pull
+    /// or realtime: it reads the session's revision, so a view showing it redraws.
+    public var tags: [LibraryTag] {
+        let revision = session.revision
+        let count = changes
+        guard !isRetired, !session.isClosed else { return [] }
+        if let cache = tagCache, cache.revision == revision, cache.changes == count { return cache.tags }
+        let fresh = (try? session.store.tagList()) ?? tagCache?.tags ?? []
+        tagCache = (revision, count, fresh)
+        return fresh
     }
 
     /// After the store changed, here or from a pull or realtime: the tags again, and the
     /// faded view if it is open.
     public func storeChanged() {
+        guard !isRetired else { return }
         changes += 1
-        reloadTags()
         if fadedShown { loadFaded() }
     }
 
     public func reloadTags() {
-        guard !session.isClosed else {
-            tags = []
-            return
-        }
-        tags = (try? session.store.tagList()) ?? tags
+        guard !isRetired else { return }
+        changes += 1
     }
 
     public func dismissNotice(_ id: Int? = nil) {
@@ -99,6 +126,15 @@ public final class NoteActions {
     /// Whether the library row of `note` offers pin, tags and delete: not locked.
     public static func offersActions(for note: LibraryNote) -> Bool {
         !note.decryptionFailed
+    }
+
+    /// Whether the note screen offers pin, tags and delete: only once the note has a row.
+    /// A new note gets one at its first save; before that there is nothing to change.
+    public func offersActions(noteId: LowercaseUUID) -> Bool {
+        _ = session.revision
+        _ = changes
+        guard !isRetired, !session.isClosed, let row = session.storedNote(noteId) else { return false }
+        return row.deletedAt == nil
     }
 
     @discardableResult
@@ -143,6 +179,7 @@ public final class NoteActions {
 
     /// Reads the trash. Call when the faded view opens; it then follows every change.
     public func loadFaded() {
+        guard !isRetired else { return }
         fadedShown = true
         guard !session.isClosed, let keys = keys() else {
             faded = .failed
@@ -164,7 +201,13 @@ public final class NoteActions {
     @discardableResult
     public func restore(_ note: FadedNote) -> Bool {
         guard !refusedForConflict(note.note) else { return false }
-        let restored = change { try $0.restoreFromTrash(noteId: note.id, at: self.now()) }
+        return restore(noteId: note.id)
+    }
+
+    /// From the note screen of a note moved to Faded notes on another device.
+    @discardableResult
+    public func restore(noteId: LowercaseUUID) -> Bool {
+        let restored = change { try $0.restoreFromTrash(noteId: noteId, at: self.now()) }
         if restored { show(NoteActionCopy.restored) }
         return restored
     }
@@ -178,12 +221,19 @@ public final class NoteActions {
         return deleted
     }
 
-    /// "Delete all", for the notes the faded view shows. Notes in conflict stay.
+    /// What "Delete all" would delete now: the notes the faded view shows, not in
+    /// conflict. The view takes this when "Delete all" is tapped, shows its count in the
+    /// question, and passes the same ids to `deleteAllFaded`.
+    public var deleteAllCandidates: [LowercaseUUID] {
+        guard case .loaded(let notes) = faded else { return [] }
+        return notes.filter { $0.note.syncState != .conflict }.map(\.id)
+    }
+
+    /// "Delete all", for exactly the notes the reader was asked about. A note trashed
+    /// since then stays; one restored or in conflict since then is skipped by the store.
     @discardableResult
-    public func deleteAllFaded() -> Int {
-        guard case .loaded(let notes) = faded else { return 0 }
-        let ids = notes.filter { $0.note.syncState != .conflict }.map(\.id)
-        guard !ids.isEmpty else { return 0 }
+    public func deleteAllFaded(_ ids: [LowercaseUUID]) -> Int {
+        guard !isRetired, !ids.isEmpty else { return 0 }
         do {
             let deleted = try session.applyLocalChange({ try $0.deletePermanently(noteIds: ids, at: self.now()) }, changed: { $0 > 0 })
             storeChanged()
@@ -199,7 +249,8 @@ public final class NoteActions {
 
     public func tags(ofNote noteId: LowercaseUUID) -> [LibraryTag] {
         _ = changes
-        guard !session.isClosed else { return [] }
+        _ = session.revision
+        guard !isRetired, !session.isClosed else { return [] }
         return (try? session.store.tags(ofNote: noteId)) ?? []
     }
 
@@ -216,6 +267,7 @@ public final class NoteActions {
 
     /// The name is checked before anything is written.
     public func createTag(named name: String) -> Result<LibraryTag, TagActionError> {
+        guard !isRetired else { return .failure(.notSaved) }
         if case .failure(let problem) = TagNameRule.validate(name, existing: tags) { return .failure(.name(problem)) }
         do {
             let tag = try session.applyLocalChange({ try $0.createTag(name: name, at: self.now()) }, changed: { _ in true })
@@ -230,7 +282,7 @@ public final class NoteActions {
 
     /// A new name; the colour stays.
     public func renameTag(_ tag: LibraryTag, to name: String) -> Result<Void, TagActionError> {
-        guard let id = LowercaseUUID(tag.id) else { return .failure(.notSaved) }
+        guard !isRetired, let id = LowercaseUUID(tag.id) else { return .failure(.notSaved) }
         if case .failure(let problem) = TagNameRule.validate(name, existing: tags, excluding: tag.id) { return .failure(.name(problem)) }
         do {
             try session.applyLocalChange({ try $0.renameTag(tagId: id, to: name, at: self.now()) }, changed: { $0 })
@@ -261,6 +313,7 @@ public final class NoteActions {
     /// One change through the session. False when nothing changed or it was refused; a
     /// refusal shows why, unless `quiet`.
     private func change(quiet: Bool = false, _ body: (LocalNoteDatabase) throws -> Bool) -> Bool {
+        guard !isRetired else { return false }
         do {
             let changed = try session.applyLocalChange(body, changed: { $0 })
             if changed { storeChanged() }
@@ -275,6 +328,7 @@ public final class NoteActions {
     }
 
     private func show(_ text: String, undo: LowercaseUUID? = nil) {
+        guard !isRetired else { return }
         noticeCount += 1
         notice = Notice(id: noticeCount, text: text, undo: undo)
     }

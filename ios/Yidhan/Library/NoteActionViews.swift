@@ -176,6 +176,35 @@ struct NoteActionsMenu: View {
     }
 }
 
+/// Over a note trashed or deleted on another device while this screen held unsaved
+/// words. The screen stays; a trashed note can be restored from here.
+struct RemovedElsewhereBanner: View {
+    let inTrash: Bool
+    let onRestore: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(verbatim: inTrash ? NoteActionCopy.movedElsewhere : NoteActionCopy.deletedElsewhere)
+                .font(LibraryFonts.preview)
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            if inTrash {
+                Button(NoteActionCopy.restore, action: onRestore)
+                    .font(LibraryFonts.preview)
+                    .foregroundStyle(Theme.accentText)
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("removed-elsewhere-restore")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 10)
+        .background(Theme.bgSecondary)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("removed-elsewhere")
+    }
+}
+
 /// The note's tags, under the toolbar. Tapping it opens the tag picker.
 struct NoteTagLine: View {
     let tags: [LibraryTag]
@@ -357,7 +386,8 @@ struct FadedNotesScreen: View {
     /// The gallery's delete question, for a screenshot.
     var asksToDeleteFirst = false
     @State private var deleting: FadedNote?
-    @State private var deletingAll = false
+    /// The notes "Delete all" asked about, taken when it was tapped. Only these go.
+    @State private var deletingAll: [LowercaseUUID]?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -371,7 +401,8 @@ struct FadedNotesScreen: View {
                     ToolbarItem(placement: .cancellationAction) { Button(TagCopy.done) { dismiss() } }
                     if case .loaded(let notes) = actions.faded, !notes.isEmpty {
                         ToolbarItem(placement: .primaryAction) {
-                            Button(NoteActionCopy.deleteAll, role: .destructive) { deletingAll = true }
+                            Button(NoteActionCopy.deleteAll, role: .destructive) { deletingAll = actions.deleteAllCandidates }
+                                .disabled(actions.deleteAllCandidates.isEmpty)
                                 .foregroundStyle(Theme.destructive)
                                 .accessibilityIdentifier("faded-delete-all")
                         }
@@ -391,17 +422,12 @@ struct FadedNotesScreen: View {
         } message: { _ in
             Text(NoteActionCopy.cannotBeUndone)
         }
-        .alert(NoteActionCopy.deleteAllQuestion, isPresented: $deletingAll) {
-            Button(NoteActionCopy.deleteAll, role: .destructive) { actions.deleteAllFaded() }
+        .alert(NoteActionCopy.deleteAllQuestion, isPresented: Binding(get: { deletingAll != nil }, set: { if !$0 { deletingAll = nil } }), presenting: deletingAll) { ids in
+            Button(NoteActionCopy.deleteAll, role: .destructive) { actions.deleteAllFaded(ids) }
             Button(NoteActionCopy.cancel, role: .cancel) {}
-        } message: {
-            Text(NoteActionCopy.deleteAllMessage(count: fadedCount))
+        } message: { ids in
+            Text(NoteActionCopy.deleteAllMessage(count: ids.count))
         }
-    }
-
-    private var fadedCount: Int {
-        if case .loaded(let notes) = actions.faded { return notes.filter { $0.note.syncState != .conflict }.count }
-        return 0
     }
 
     @ViewBuilder private var content: some View {

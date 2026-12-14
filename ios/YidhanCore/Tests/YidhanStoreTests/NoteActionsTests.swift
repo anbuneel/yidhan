@@ -64,7 +64,7 @@ struct NoteActionsTests {
         }
         #expect(note.note.title == "Fake title", "decrypted for the faded view")
         #expect(actions.restore(note))
-        if case .loaded(let after) = actions.faded { #expect(after.isEmpty, "the faded view follows") }
+        #expect(try actions.loadedFaded().isEmpty, "the faded view follows")
         await harness.session.settle()
         (local, server) = try await pullAndRead(harness, id)
         #expect(server?.deletedAt == nil && local?.deletedAt == nil)
@@ -73,7 +73,7 @@ struct NoteActionsTests {
         #expect(actions.moveToTrash(noteId: LowercaseUUID(id)!))
         await harness.session.settle()
         actions.loadFaded()
-        guard case .loaded(let again) = actions.faded, let trashed = again.first else { return }
+        let trashed = try #require(try actions.loadedFaded().first)
         #expect(actions.deletePermanently(trashed))
         await harness.session.settle()
         (local, server) = try await pullAndRead(harness, id)
@@ -114,7 +114,7 @@ struct NoteActionsTests {
         #expect(harness.session.pushRuns == pushes + 1)
         // While that push is held, three more changes: each reloads once and asks once;
         // the asks wait for the running push and then run as one.
-        guard case .success(let tag) = actions.createTag(named: "Fake held") else { return }
+        let tag = try actions.createTag(named: "Fake held").get()
         #expect(actions.toggleTag(tag.id, onNote: LowercaseUUID(id)!))
         #expect(actions.moveToTrash(noteId: LowercaseUUID(id)!))
         #expect(harness.localChanges == reloads + 4)
@@ -132,7 +132,7 @@ struct NoteActionsTests {
         let id = try await harness.syncedNote()
         await harness.goOffline()
         let actions = harness.actions()
-        guard case .success(let tag) = actions.createTag(named: "  Fake journal ") else { return }
+        let tag = try actions.createTag(named: "  Fake journal ").get()
         #expect(tag.name == "Fake journal")
         #expect(tag.color == TagDefaults.color)
         #expect(actions.tags.map(\.name) == ["Fake journal"])
@@ -155,7 +155,7 @@ struct NoteActionsTests {
         let id = try await harness.syncedNote()
         let noteId = LowercaseUUID(id)!
         let actions = harness.actions()
-        guard case .success(let tag) = actions.createTag(named: "Fake") else { return }
+        let tag = try actions.createTag(named: "Fake").get()
         #expect(actions.toggleTag(tag.id, onNote: noteId))
         await harness.session.settle()
         #expect(harness.fake.links.count == 1)
@@ -316,7 +316,7 @@ struct NoteActionsTests {
         let kept = try await harness.syncedNote(title: "Fake sundial kept")
         let trashed = try await harness.syncedNote(title: "Fake sundial trashed")
         let actions = harness.actions(now: Date())
-        guard case .success(let tag) = actions.createTag(named: "Fake journal") else { return }
+        let tag = try actions.createTag(named: "Fake journal").get()
         #expect(actions.toggleTag(tag.id, onNote: LowercaseUUID(kept)!))
         #expect(actions.toggleTag(tag.id, onNote: LowercaseUUID(trashed)!))
         #expect(actions.moveToTrash(try harness.libraryNote(trashed)))
@@ -343,7 +343,7 @@ struct NoteActionsObservationTests {
         await harness.unlockAndSettle()
         let noteId = LowercaseUUID(try await harness.syncedNote())!
         let actions = harness.actions()
-        guard case .success(let tag) = actions.createTag(named: "Fake") else { return }
+        let tag = try actions.createTag(named: "Fake").get()
         let told = Told()
         withObservationTracking {
             _ = actions.tags(ofNote: noteId)

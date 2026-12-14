@@ -47,6 +47,10 @@ public final class OpenNoteRegistry<Model: AnyObject> {
     private var entries: [LowercaseUUID: (model: Model, store: EditorNoteStore)] = [:]
     private var observation: KeyClearObservation?
     public private(set) var isRetired = false
+    /// Open notes trashed or deleted on another device while their screen held unsaved
+    /// words. They stay open for the rest of the visit, saves and all, and the screen
+    /// says where the note went. A restore takes a note off this list.
+    public private(set) var removedWhileOpen: Set<LowercaseUUID> = []
 
     public init(session: NoteSyncSession, keyHolder: VaultKeyHolder, hooks: Hooks) {
         self.session = session
@@ -72,6 +76,7 @@ public final class OpenNoteRegistry<Model: AnyObject> {
 
     public func remove(_ noteId: LowercaseUUID) {
         entries[noteId] = nil
+        removedWhileOpen.remove(noteId)
     }
 
     /// Saves every open screen. Before the app goes to the background, and at a lock.
@@ -85,6 +90,7 @@ public final class OpenNoteRegistry<Model: AnyObject> {
         observation?.cancel()
         observation = nil
         entries = [:]
+        removedWhileOpen = []
         isRetired = true
     }
 
@@ -103,9 +109,12 @@ public final class OpenNoteRegistry<Model: AnyObject> {
         return closed
     }
 
-    /// After the store changed: each open note now in the trash, or gone, whose screen
-    /// holds no unsaved words, is closed and dropped. A note never saved has no row yet
-    /// (`basedOn` nil) and stays. Returns the ids it closed.
+    /// After the store changed: each open note now in the trash, or gone, is closed and
+    /// dropped, as the web leaves an open note removed elsewhere. A screen that holds
+    /// unsaved words at that moment stays, and stays for the rest of its visit: a later
+    /// save does not let it snap shut under the reader (`removedWhileOpen`). The web
+    /// also decides once, at the event. A note never saved has no row yet (`basedOn`
+    /// nil) and stays. Returns the ids it closed.
     @discardableResult
     public func settleRemoved() -> [LowercaseUUID] {
         guard !isRetired else { return [] }
@@ -113,7 +122,15 @@ public final class OpenNoteRegistry<Model: AnyObject> {
         for (noteId, entry) in entries {
             let row = session.storedNote(noteId)
             let removed = row.map { $0.deletedAt != nil } ?? (entry.store.basedOn != nil)
-            guard removed, !hooks.holdsUnsavedWords(entry.model) else { continue }
+            guard removed else {
+                removedWhileOpen.remove(noteId)
+                continue
+            }
+            if removedWhileOpen.contains(noteId) { continue }
+            if hooks.holdsUnsavedWords(entry.model) {
+                removedWhileOpen.insert(noteId)
+                continue
+            }
             entries[noteId] = nil
             hooks.close(entry.model)
             closed.append(noteId)
