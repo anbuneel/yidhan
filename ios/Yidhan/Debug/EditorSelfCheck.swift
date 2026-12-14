@@ -88,6 +88,7 @@ struct EditorSelfCheck {
         await check("the three note screens: only an editable note takes input or saves", noteScreenStates)
         await check("title Return moves to the body, a pasted newline stays", titleField)
         await check("a failed save keeps the words, Retry saves the newer text, close asks", failedSaveScreen)
+        await check("a title still composing is saved on close", titleComposingOnClose)
         log("EDITOR-SELF-CHECK DONE passed=\(tally.passed) failed=\(tally.failed)")
         return tally.failed
     }
@@ -891,6 +892,16 @@ extension EditorSelfCheck {
         try expect(c.textView.text == "“Hi” it’s a—b..", "second backspace: \(c.textView.text ?? "")")
         c.textView.removeFromSuperview()
 
+        // Forward delete straight after a rule deletes forward; it does not undo the rule
+        // (review finding, PR 346).
+        c = try await editor("<p>ab</p>")
+        c.textView.selectedRange = NSRange(location: 1, length: 0)
+        type("--", in: c)
+        try expect(c.textView.text == "a—b", "dash before b: \(c.textView.text ?? "")")
+        forwardDelete(in: c)
+        try expect(c.textView.text == "a—", "forward delete after a rule: \(c.textView.text ?? "")")
+        c.textView.removeFromSuperview()
+
         // A rule and the typed character are one undo step, apart from the typing before.
         c = try await editor("<p></p>")
         let undo = try requireUndo(c.textView)
@@ -1086,6 +1097,28 @@ extension EditorSelfCheck {
         let opened = try NoteCipher.read(Self.fields(write.encrypted), noteId: Self.noteId, userId: Self.user, keys: key)
         try expect(Array(opened.title.utf8) == Array("<b>x</b> &amp; 👩‍💻 cafe\u{301}\nline two".utf8), "stored title: \(opened.title.debugDescription)")
         try expect(opened.content == "<p>body</p>", "body changed: \(opened.content)")
+        return nil
+    }
+
+    /// Review finding (PR 346): Close while the title is composing saves the composed title.
+    fileprivate func titleComposingOnClose() async throws -> String? {
+        let key = try await screenKeys()
+        let store = CountingStore(userId: Self.user)
+        let model = NoteScreenModel(opening: try opening("<p>body</p>", title: "Old", sealedWith: key, openedWith: key)) { note, session in
+            NoteAutosaver(note: note, session: session, store: store, keys: { HeldKeys(keys: key, userId: Self.user) })
+        }
+        let hosting = await host(model)
+        defer { hosting.view.removeFromSuperview() }
+        let title = model.titleView
+        title.becomeFirstResponder()
+        title.selectedRange = NSRange(location: 3, length: 0)
+        title.setMarkedText("\u{304B}", selectedRange: NSRange(location: 1, length: 0))
+        await settle()
+        try expect(title.markedTextRange != nil, "no marked text")
+        model.requestClose()
+        guard let write = store.writes.last else { throw Failure(description: "close wrote nothing") }
+        let opened = try NoteCipher.read(Self.fields(write.encrypted), noteId: Self.noteId, userId: Self.user, keys: key)
+        try expect(opened.title == "Old\u{304B}", "stored title: \(opened.title.debugDescription)")
         return nil
     }
 

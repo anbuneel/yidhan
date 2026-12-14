@@ -611,7 +611,9 @@ extension NoteEditorController: UITextViewDelegate {
         }
         // Backspace straight after a Smart typography rule puts back what was typed, as
         // on the web.
-        if text.isEmpty, engine.canUndoSmartTypography(at: textView.selectedRange) {
+        // Only Backspace: its range ends at the caret. Forward delete's starts there.
+        if text.isEmpty, NSMaxRange(range) == textView.selectedRange.location,
+           engine.canUndoSmartTypography(at: textView.selectedRange) {
             press(.deleteBackward, at: textView.selectedRange)
             return false
         }

@@ -270,3 +270,18 @@ enum PasteFuzz {
         return (0..<Int(1 + random.next() % 5)).map { _ in random.pick(lines) }.joined(separator: random.pick(["\n", "\n\n", "\r\n"]))
     }
 }
+
+extension EditorPasteTests {
+    /// Review finding (PR 346): rich text holding only an attachment pastes nothing, so a
+    /// selection it is pasted over stays.
+    @Test func anAttachmentOnlyRichPasteLeavesTheSelection() throws {
+        #expect(PasteSlice.attributed(NSAttributedString(string: "\u{FFFC}")).isEmpty)
+        #expect(PasteSlice.attributed(NSAttributedString(string: "\u{FFFC}\u{FFFC}")).isEmpty)
+        let session = try EditorKit.session("<p>abcd</p>")
+        let slice = PasteSlice.attributed(NSAttributedString(string: "\u{FFFC}"))
+        if !slice.isEmpty { session.engine.paste(slice, replacing: NSRange(location: 1, length: 2)) }
+        #expect(session.engine.string as String == "abcd")
+        // A line break beside the attachment is still a paste of an empty paragraph.
+        #expect(!PasteSlice.attributed(NSAttributedString(string: "\u{FFFC}\nx")).isEmpty)
+    }
+}

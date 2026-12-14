@@ -94,6 +94,9 @@ final class NoteScreenModel {
             return
         }
         controller?.textView.unmarkText()
+        // A title still composing is not in `saver.title` yet: commit it first.
+        titleView.unmarkText()
+        if !saver.title.utf8.elementsEqual(titleView.text.utf8) { saver.title = titleView.text }
         saver.flush(.close)
         if saver.holdsUnsavedWords, case .failed = saver.state {
             askingToLeave = true

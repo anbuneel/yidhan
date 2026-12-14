@@ -18,7 +18,9 @@ extension PasteSlice {
     /// as an HTML paste does.
     public static func attributed(_ text: NSAttributedString) -> PasteSlice {
         let string = text.string as NSString
-        guard string.length > 0 else { return PasteSlice(blocks: []) }
+        // Nothing but attachments (an image or a file): nothing to paste, so a selection
+        // is left alone.
+        guard string.replacingOccurrences(of: "\u{FFFC}", with: "").count > 0 else { return PasteSlice(blocks: []) }
         var blocks: [Block] = []
         var current: [EditableInline] = []
         var previousWasBreak = false
