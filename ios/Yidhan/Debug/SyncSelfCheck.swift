@@ -21,7 +21,10 @@ import UIKit
 /// pinned note), `filter`, `filter-empty`, `tag-editor`, `tag-picker`, `faded`,
 /// `faded-delete`; for issue 353 `kept-library`, `kept-note`, `kept-sheet`; and the
 /// sync line: `line-blocked`, `line-retrying`, `line-reconnect`, `line-offline`,
-/// `line-pending` (after 30 seconds), `line-behind`.
+/// `line-pending` (after 30 seconds), `line-behind`; and pull to refresh, where each pull
+/// runs a real sync whose notes read waits 3 seconds and the console logs each sync:
+/// `pull-library`, `pull-short`, `pull-empty`, `pull-failed`, `pull-search`,
+/// `pull-filter-empty`, `pull-faded`.
 @MainActor
 final class SyncLab {
     static let user = LowercaseUUID("0a0b0c0d-1111-4222-8333-0000000168f5")!
@@ -46,7 +49,7 @@ final class SyncLab {
 
     /// `keys` is the lab's own copy, never held: the key holder wipes what it held at
     /// each lock, so every unlock holds a fresh copy.
-    init(keys seed: MasterKey, testAccount: LowercaseUUID? = SyncLab.user, retryPolicy: RetryPolicy = .standard) {
+    init(keys seed: MasterKey, testAccount: LowercaseUUID? = SyncLab.user, retryPolicy: RetryPolicy = .standard, liveUpdates: LiveUpdatesPolicy = .standard) {
         keys = Self.copy(seed)
         directory = FileManager.default.temporaryDirectory.appending(path: "sync-self-check-\(UUID().uuidString)", directoryHint: .isDirectory)
         let server = server, realtime = realtime, reachability = reachability, built = built
@@ -58,7 +61,8 @@ final class SyncLab {
                 return NoteSyncParts(server: server, realtime: realtime, readSchema: { await server.readSchemaVersion() })
             },
             makeReachability: { reachability },
-            retryPolicy: retryPolicy
+            retryPolicy: retryPolicy,
+            liveUpdates: liveUpdates
         )
     }
 
@@ -184,12 +188,14 @@ struct SyncSelfCheck {
         await check("a blocked write shows the line; one retry lands it and the line goes", keys, retryBlockedWrite)
         // A short retry delay, so a waiting entry is sent again within the check.
         await check("172-1: a blocked delete and the tag create waiting on it land after one retry", keys, policy: RetryPolicy(baseMilliseconds: 20, maxMilliseconds: 20), retryBlockedTagDelete)
+        // Short timers, so the timed pull and the retry run within the check.
+        await check("live updates off: the timed pull brings the change, the retry clears the flag", keys, liveUpdates: LiveUpdatesSelfCheck.shortTimers, liveUpdatesFallback)
         log("SYNC-SELF-CHECK DONE passed=\(tally.passed) failed=\(tally.failed)")
         return tally.failed
     }
 
-    private func check(_ name: String, _ keys: MasterKey, policy: RetryPolicy = .standard, _ body: (SyncLab) async throws -> String?) async {
-        let lab = SyncLab(keys: keys, retryPolicy: policy)
+    private func check(_ name: String, _ keys: MasterKey, policy: RetryPolicy = .standard, liveUpdates: LiveUpdatesPolicy = .standard, _ body: (SyncLab) async throws -> String?) async {
+        let lab = SyncLab(keys: keys, retryPolicy: policy, liveUpdates: liveUpdates)
         do {
             let note = try await body(lab)
             tally.passed += 1
@@ -621,11 +627,11 @@ struct SyncGallery: View {
         Group {
             if let notes, let search, let session = lab?.session {
                 LibraryScreen(
-                    state: .loaded(notes: list, refreshFailure: nil),
+                    state: state == "pull-failed" ? .failed(.offline) : .loaded(notes: list, refreshFailure: nil),
                     isRefreshing: false,
                     now: Date(),
                     noteForReading: { _ in nil },
-                    onLoad: {},
+                    onLoad: { if Self.pullStates.contains(state) { await pull(session) } },
                     onLock: {},
                     onSignOut: {},
                     search: library?.search ?? search,
@@ -651,6 +657,9 @@ struct SyncGallery: View {
                     initialPath: path
                 )
                 .sheet(isPresented: .constant(sheet != nil)) { gallerySheet(notes.actions) }
+                .onChange(of: session.isSyncing) { _, syncing in
+                    if Self.pullStates.contains(state) { galleryLog("SYNC-GALLERY \(syncing ? "sync started" : "sync ended") full=\(session.fullSyncRuns) finished=\(session.fullSyncsFinished)") }
+                }
             } else {
                 LibraryLoadingView()
             }
@@ -661,6 +670,10 @@ struct SyncGallery: View {
     private func build() async {
         guard let keys = try? await SyncLab.makeKeys() else { return }
         let lab = SyncLab(keys: keys)
+        if Self.pullStates.contains(state) {
+            await buildPull(lab)
+            return
+        }
         if Self.lineStates.contains(state) {
             await buildLine(lab)
             return
@@ -784,10 +797,49 @@ struct SyncGallery: View {
         self.lab = lab
     }
 
+    /// Pull to refresh in each library state.
+    static let pullStates: Set<String> = ["pull-library", "pull-short", "pull-empty", "pull-failed", "pull-search", "pull-filter-empty", "pull-faded"]
+
+    private func buildPull(_ lab: SyncLab) async {
+        let titles = state == "pull-library" ? (1...14).map { "Fake note \($0)" } : state == "pull-empty" ? [] : ["Fake grocery list", "Fake trip plan"]
+        for title in titles {
+            _ = try? lab.server.otherDeviceSaves(UUID().uuidString.lowercased(), title: title, html: "<p>Fake words for \(title).</p>", keys: lab.keys)
+        }
+        guard lab.unlock(), let session = lab.session else { return }
+        await session.settle()
+        let notes = SyncedNotes(session: session, keyHolder: lab.holder)
+        if state == "pull-faded" || state == "pull-filter-empty" {
+            await buildTags(lab, session, notes)
+        }
+        list = await lab.library()
+        search = LibrarySearch.gallery(notes: list, query: state == "pull-search" ? "zebra" : "")
+        if state == "pull-filter-empty" {
+            let library = Library()
+            library.finishLoad(library.beginLoad(), with: .success(list))
+            if let tag = notes.actions.tags.first(where: { $0.name == "Fake work" }) { library.toggleTagFilter(tag.id) }
+            self.library = library
+        }
+        notes.actions.dismissNotice()
+        // From here on each notes read waits, so the spinner can be seen.
+        lab.server.pullDelay = .seconds(3)
+        galleryLog("SYNC-GALLERY ready \(state) notes=\(list.count) full=\(session.fullSyncRuns)")
+        self.notes = notes
+        self.lab = lab
+        if AutoPull.isRequested { Task { await AutoPull.run() } }
+    }
+
+    /// One pull to refresh: a real sync, joined if one runs, then the list again.
+    private func pull(_ session: NoteSyncSession) async {
+        galleryLog("SYNC-GALLERY pull began")
+        await session.syncAndWait()
+        if let lab { list = await lab.library() }
+        galleryLog("SYNC-GALLERY pull ended full=\(session.fullSyncRuns)")
+    }
+
     static let tagStates: Set<String> = ["tags", "filter", "filter-empty", "tag-editor", "tag-picker", "faded", "faded-delete"]
 
     private var sheet: String? {
-        ["tag-editor", "tag-picker", "faded", "faded-delete", "kept-sheet"].contains(state) ? state : nil
+        ["tag-editor", "tag-picker", "faded", "faded-delete", "kept-sheet", "pull-faded"].contains(state) ? state : nil
     }
 
     @ViewBuilder private func gallerySheet(_ actions: NoteActions) -> some View {

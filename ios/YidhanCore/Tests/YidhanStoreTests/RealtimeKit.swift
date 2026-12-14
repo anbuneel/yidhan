@@ -18,7 +18,16 @@ final class FakeRealtimeSource: RealtimeSource, @unchecked Sendable {
     private var lastHandler: (@Sendable (RealtimeEvent) -> Void)?
     private(set) var subscribeCount = 0
     private(set) var cancelCount = 0
+    /// Every subscribe asked for, failed ones too.
+    private(set) var attempts = 0
+    private var onEnded: (@Sendable () -> Void)?
+    /// Every subscribe's `onEnded`, kept after a cancel, as a late status change would.
+    private var allEndings: [@Sendable () -> Void] = []
     var failSubscribe = false
+    /// Thrown by every subscribe while set, in place of the transport failure.
+    var subscribeError: (any Error)?
+    /// How long a subscribe takes before it answers, as joining channels does.
+    var subscribeDelay: Duration?
     /// How long a cancel takes, as removing a channel over the socket does. The fake's
     /// channels are shared by name, as the real source's are: a late cancel of an old
     /// handle closes the stream a newer subscribe opened.
@@ -29,13 +38,44 @@ final class FakeRealtimeSource: RealtimeSource, @unchecked Sendable {
     }
 
     func subscribe(_ handler: @escaping @Sendable (RealtimeEvent) -> Void) async throws -> any RealtimeHandle {
+        try await subscribe(handler, onEnded: {})
+    }
+
+    func subscribe(_ handler: @escaping @Sendable (RealtimeEvent) -> Void, onEnded: @escaping @Sendable () -> Void) async throws -> any RealtimeHandle {
+        let delay: Duration? = lock.withLock {
+            attempts += 1
+            return subscribeDelay
+        }
+        if let delay { try? await Task.sleep(for: delay) }
         try lock.withLock {
+            if let subscribeError { throw subscribeError }
             if failSubscribe { throw SyncFailure.transport(URLError(.cannotConnectToHost)) }
             subscribeCount += 1
             self.handler = handler
             lastHandler = handler
+            self.onEnded = onEnded
+            allEndings.append(onEnded)
         }
         return Handle(source: self)
+    }
+
+    /// The `onEnded` of the `index`th subscribe that worked, called late: after its
+    /// streams were cancelled or replaced.
+    func endLate(_ index: Int) {
+        let ending = lock.withLock { allEndings[index] }
+        ending()
+    }
+
+    /// The server closes the open streams: no more events, and the subscriber is told.
+    func end() {
+        let onEnded: (@Sendable () -> Void)? = lock.withLock {
+            defer {
+                handler = nil
+                self.onEnded = nil
+            }
+            return handler == nil ? nil : self.onEnded
+        }
+        onEnded?()
     }
 
     var isOpen: Bool { lock.withLock { handler != nil } }
@@ -55,6 +95,7 @@ final class FakeRealtimeSource: RealtimeSource, @unchecked Sendable {
     fileprivate func cancel() {
         lock.withLock {
             handler = nil
+            onEnded = nil
             cancelCount += 1
         }
     }

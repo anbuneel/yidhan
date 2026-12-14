@@ -70,9 +70,11 @@ extension SyncEngine {
             await previous?.cancel()
             // A later start or a stop came first: it owns realtime now.
             guard lock.withLock({ realtimeGeneration == generation }) else { return }
-            let subscription = try await source.subscribe { [weak self] event in
+            let subscription = try await source.subscribe({ [weak self] event in
                 self?.receiveRealtime(event, generation: generation)
-            }
+            }, onEnded: { [weak self] in
+                self?.realtimeEnded(generation: generation)
+            })
             let stale: Bool = lock.withLock {
                 guard realtimeGeneration == generation else { return true }
                 realtimeSubscription = subscription
@@ -93,6 +95,29 @@ extension SyncEngine {
             return realtimeSubscription
         }
         _ = serialRealtime { await subscription?.cancel() }
+    }
+
+    /// Called when open streams stop on their own: the server closed a channel, or it
+    /// failed. Not called for a stop or a replacing start. The session tries again.
+    public func observeRealtimeEnded(_ observer: (@Sendable () -> Void)?) {
+        lock.withLock { realtimeEndedObserver = observer }
+    }
+
+    /// The streams of `generation` stopped without a cancel. When they are still the
+    /// current ones, they are dropped as a stop drops them, and the observer is told.
+    /// Streams a later start or a stop replaced are ignored.
+    private func realtimeEnded(generation: Int) {
+        let ended: (subscription: (any RealtimeHandle)?, observer: (@Sendable () -> Void)?)? = lock.withLock {
+            guard realtimeGeneration == generation else { return nil }
+            // A start still opening these streams sees the new generation and cancels them.
+            realtimeGeneration += 1
+            realtimeLinks = nil
+            defer { realtimeSubscription = nil }
+            return (realtimeSubscription, realtimeEndedObserver)
+        }
+        guard let ended else { return }
+        _ = serialRealtime { await ended.subscription?.cancel() }
+        ended.observer?()
     }
 
     /// Waits until every start and stop called so far has finished. For tests.

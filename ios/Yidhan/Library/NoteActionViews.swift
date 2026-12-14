@@ -436,8 +436,10 @@ struct FadedNotesScreen: View {
             LibraryLoadingView()
         case .failed:
             LibraryMessageView(title: NoteActionCopy.fadedTitle, message: NoteActionCopy.loadFailed, isError: true, action: nil)
+                .refreshableScroll(refresh)
         case .loaded(let notes) where notes.isEmpty:
             LibraryMessageView(title: NoteActionCopy.fadedEmptyTitle, message: NoteActionCopy.fadedEmptyBody, isError: false, action: nil)
+                .refreshableScroll(refresh)
         case .loaded(let notes):
             List {
                 Text(NoteActionCopy.fadedIntro)
@@ -452,7 +454,15 @@ struct FadedNotesScreen: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .listRowSeparatorTint(Theme.glassBorder)
+            .refreshable { await refresh() }
         }
+    }
+
+    /// Pull to refresh: one full sync, joined if one runs. The list reloads when the
+    /// store changed (`revision`), and again here in case a failed read left it empty.
+    private func refresh() async {
+        await actions.session.syncAndWait()
+        actions.loadFaded()
     }
 }
 

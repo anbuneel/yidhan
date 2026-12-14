@@ -68,19 +68,29 @@ public final class NoteSyncSession {
     public private(set) var fullSyncsFinished = 0
     /// Whether the first full sync since the unlock has finished.
     public private(set) var firstSyncFinished = false
+    /// Full syncs asked for by the timed pull, and subscribes tried again by the retry
+    /// timer (`LiveUpdatesFallback.swift`).
+    public internal(set) var timedPullRuns = 0
+    public internal(set) var subscribeRetries = 0
+    /// Live updates were wanted and are not running. No reader sees it: as on the web,
+    /// the timed pull covers the gap. For tests and the debug screen.
+    public var liveUpdatesOff: Bool { fallback.liveUpdatesOff }
 
     @ObservationIgnored var onChange: (@MainActor () -> Void)?
     @ObservationIgnored var onSessionRefused: (@MainActor () -> Void)?
 
-    private enum Kind { case full, push }
+    enum Kind { case full, push }
     @ObservationIgnored private var syncTask: Task<Void, Never>?
-    @ObservationIgnored private var running: Kind?
+    @ObservationIgnored private(set) var running: Kind?
     @ObservationIgnored private var fullAgain = false
     @ObservationIgnored private var pushAgain = false
-    @ObservationIgnored private var realtimeWanted = true
-    @ObservationIgnored private var inBackground = false
+    @ObservationIgnored var realtimeWanted = true
+    /// A subscribe is on its way. Another waits for its answer instead.
+    @ObservationIgnored var subscribing = false
+    @ObservationIgnored private(set) var inBackground = false
     @ObservationIgnored private var backgroundToken: Int?
-    @ObservationIgnored private var wasOnline: Bool?
+    @ObservationIgnored private(set) var wasOnline: Bool?
+    @ObservationIgnored let fallback: LiveUpdatesFallback
     @ObservationIgnored private var retryTask: Task<Void, Never>?
     /// `DrainResult.nextAttemptAt` of the last drain that ran to its end: the earliest
     /// time an entry it tried and failed, or held in its retry delay, may go again.
@@ -98,7 +108,9 @@ public final class NoteSyncSession {
         keyHolder: VaultKeyHolder,
         background: (any BackgroundTaskRunner)?,
         reachability: (any NetworkReachability)?,
-        retryPolicy: RetryPolicy = .standard
+        retryPolicy: RetryPolicy = .standard,
+        clock: (any SyncClock)? = nil,
+        liveUpdates: LiveUpdatesPolicy = .standard
     ) throws {
         let transport = try ServerSyncTransport(store: store, server: parts.server, testAccount: testAccount)
         let drain = SyncDrain(store: store, transport: transport, policy: retryPolicy)
@@ -111,6 +123,7 @@ public final class NoteSyncSession {
         self.schemaGate = schemaGate
         self.background = background
         self.reachability = reachability
+        fallback = LiveUpdatesFallback(clock: clock ?? TaskSyncClock(), policy: liveUpdates)
         // A gate shared with an earlier session may already know the database is behind.
         if case .databaseBehind(let applied, let required) = schemaGate.compatibility {
             databaseBehind = (applied, required)
@@ -127,6 +140,7 @@ public final class NoteSyncSession {
             }
             Task { @MainActor [weak self] in self?.storeChanged() }
         }
+        wireLiveUpdatesFallback()
     }
 
     // MARK: Lifecycle
@@ -138,6 +152,7 @@ public final class NoteSyncSession {
             Task { @MainActor [weak self] in self?.networkChanged(online: online) }
         }
         requestFullSync()
+        fallback.update()
     }
 
     /// Stops the engine and every trigger. Nothing new starts; saves still reach the
@@ -148,6 +163,8 @@ public final class NoteSyncSession {
         keyObservation?.cancel()
         keyObservation = nil
         engine.observeRealtime(nil)
+        engine.observeRealtimeEnded(nil)
+        fallback.stopTimers()
         engine.stop()
         reachability?.stop()
         syncTask?.cancel()
@@ -213,6 +230,7 @@ public final class NoteSyncSession {
         guard !syncStopped else { return }
         realtimeWanted = true
         requestFullSync()
+        fallback.update()
     }
 
     /// The app went to the background. The open note was flushed first, by the app. A
@@ -222,6 +240,7 @@ public final class NoteSyncSession {
         // No retry from the background: the next foreground runs a full sync anyway.
         retryTask?.cancel()
         retryTask = nil
+        fallback.update()
         guard !syncStopped else { return }
         if running == nil, (try? store.queueCounts().pending ?? 0) ?? 0 > 0 {
             requestPush()
@@ -234,6 +253,7 @@ public final class NoteSyncSession {
         wasOnline = online
         networkOffline = !online
         if !online { isOffline = true }
+        fallback.update()
         guard !syncStopped, online, previous == false else { return }
         realtimeWanted = true
         // In the background nothing new starts: the return to the foreground syncs.
@@ -290,6 +310,7 @@ public final class NoteSyncSession {
             endBackgroundTask()
             scheduleRetry()
         }
+        fallback.update()
     }
 
     /// The shortest wait before a retry push, when the time an entry may go again has
@@ -360,17 +381,7 @@ public final class NoteSyncSession {
                 lastSyncFailure = .server
             }
         }
-        guard !syncStopped, !inBackground, realtimeWanted else { return }
-        realtimeWanted = false
-        do {
-            try await engine.startRealtime(source: parts.realtime, links: parts.server)
-        } catch {
-            // Treated as offline. The next foreground or network change tries again, and
-            // the pull catches up meanwhile.
-            realtimeWanted = true
-            if !syncStopped, let failure = error as? SyncFailure, failure == .sessionEnded { onSessionRefused?() }
-        }
-        if syncStopped { engine.stopRealtime() }
+        await startRealtimeIfWanted()
     }
 
     private func performPush() async {

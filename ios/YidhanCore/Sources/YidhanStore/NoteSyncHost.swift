@@ -29,6 +29,8 @@ public final class NoteSyncHost: SessionSync {
     @ObservationIgnored private let makeReachability: (@Sendable () -> any NetworkReachability)?
     @ObservationIgnored private let background: (any BackgroundTaskRunner)?
     @ObservationIgnored private let retryPolicy: RetryPolicy
+    @ObservationIgnored private let clock: (any SyncClock)?
+    @ObservationIgnored private let liveUpdates: LiveUpdatesPolicy
     /// The server's schema answer, shared by every store this host opens.
     @ObservationIgnored public let schemaGate = SchemaGate()
 
@@ -44,15 +46,20 @@ public final class NoteSyncHost: SessionSync {
     ///   - makeParts: the server, realtime and schema reader for one user.
     ///   - makeReachability: the network watch. Nil: none (tests).
     ///   - background: `beginBackgroundTask`. Nil: none (tests, macOS).
+    ///   - clock: the timed pull's and the subscribe retry's timers. Nil: `Task.sleep`.
     public init(
         testAccount: TestAccountSetting,
         directory: URL? = nil,
         makeParts: @escaping NoteSyncPartsBuilder,
         makeReachability: (@Sendable () -> any NetworkReachability)? = nil,
         background: (any BackgroundTaskRunner)? = nil,
-        retryPolicy: RetryPolicy = .standard
+        retryPolicy: RetryPolicy = .standard,
+        clock: (any SyncClock)? = nil,
+        liveUpdates: LiveUpdatesPolicy = .standard
     ) {
         self.retryPolicy = retryPolicy
+        self.clock = clock
+        self.liveUpdates = liveUpdates
         self.testAccount = testAccount
         self.directory = directory
         self.makeParts = makeParts
@@ -80,7 +87,7 @@ public final class NoteSyncHost: SessionSync {
                 session = try NoteSyncSession(
                     store: store, parts: parts, testAccount: testAccount, schemaGate: schemaGate,
                     keyHolder: keyHolder, background: background, reachability: makeReachability?(),
-                    retryPolicy: retryPolicy
+                    retryPolicy: retryPolicy, clock: clock, liveUpdates: liveUpdates
                 )
             } catch {
                 try? store.close()

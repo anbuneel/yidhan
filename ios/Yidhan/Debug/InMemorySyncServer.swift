@@ -25,6 +25,12 @@ final class InMemorySyncServer: NoteWriteServer, NotePullServer, NoteLinkReader,
     /// Each note write, by note id: to check that a write lands once.
     private(set) var writtenIds: [String] = []
     var schemaVersion = 1
+    /// Each notes read waits this long first, so a pull-to-refresh spinner can be seen.
+    var pullDelay: Duration? {
+        get { lock.withLock { slowPull } }
+        set { lock.withLock { slowPull = newValue } }
+    }
+    private var slowPull: Duration?
     private var gates: [Gate.Kind: Gate] = [:]
 
     /// Holds the next request of a kind until the check opens it.
@@ -273,6 +279,7 @@ final class InMemorySyncServer: NoteWriteServer, NotePullServer, NoteLinkReader,
 
     func notesPage(updatedAfter: String?, after: PullPageKey?, limit: Int) async throws -> [ServerNoteRow] {
         try enter()
+        if let delay = pullDelay { try? await Task.sleep(for: delay) }
         await pass(.pull)
         return lock.withLock {
             rows.values
@@ -405,6 +412,8 @@ final class InMemoryRealtime: RealtimeSource, @unchecked Sendable {
     private let lock = NSLock()
     private var handler: (@Sendable (RealtimeEvent) -> Void)?
     private(set) var subscribes = 0
+    private var attempts = 0
+    private var failing = false
 
     init(userId: LowercaseUUID) {
         self.userId = userId
@@ -412,9 +421,18 @@ final class InMemoryRealtime: RealtimeSource, @unchecked Sendable {
 
     var isOpen: Bool { lock.withLock { handler != nil } }
     var subscribeCount: Int { lock.withLock { subscribes } }
+    /// Every subscribe asked for, failed ones too.
+    var attemptCount: Int { lock.withLock { attempts } }
+    /// Every subscribe fails as a refused socket does, while set.
+    var failsSubscribe: Bool {
+        get { lock.withLock { failing } }
+        set { lock.withLock { failing = newValue } }
+    }
 
     func subscribe(_ handler: @escaping @Sendable (RealtimeEvent) -> Void) async throws -> any RealtimeHandle {
-        lock.withLock {
+        try lock.withLock {
+            attempts += 1
+            if failing { throw SyncFailure.transport(URLError(.cannotConnectToHost)) }
             subscribes += 1
             self.handler = handler
         }

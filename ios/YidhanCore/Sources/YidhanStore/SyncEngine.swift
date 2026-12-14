@@ -68,6 +68,8 @@ public final class SyncEngine: @unchecked Sendable {
     var realtimeTail: Task<Void, Never>?
     var realtimeLinks: (any NoteLinkReader)?
     var realtimeObserver: (@Sendable (RealtimeEvent, RealtimeOutcome) -> Void)?
+    /// Told when open streams stopped without a cancel (`observeRealtimeEnded`).
+    var realtimeEndedObserver: (@Sendable () -> Void)?
 
     public enum BuildError: Error, Equatable {
         /// The puller and the drain work on different stores.

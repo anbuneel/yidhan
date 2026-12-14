@@ -32,6 +32,18 @@ public final class SupabaseRealtimeSource: RealtimeSource, @unchecked Sendable {
     }
 
     public func subscribe(_ handler: @escaping @Sendable (RealtimeEvent) -> Void) async throws -> any RealtimeHandle {
+        try await subscribe(handler, onEnded: {})
+    }
+
+    /// `onEnded` runs once when a joined channel drops to `unsubscribed` without our
+    /// cancel: the server closed it (`phx_close`) or it failed (`phx_error`). supabase-swift
+    /// rejoins channels after a socket reconnect on its own, but never a channel the
+    /// server closed, and nothing told the app. A socket drop also passes through
+    /// `unsubscribed`, so it ends the streams here too; the session opens new ones.
+    public func subscribe(
+        _ handler: @escaping @Sendable (RealtimeEvent) -> Void,
+        onEnded: @escaping @Sendable () -> Void
+    ) async throws -> any RealtimeHandle {
         guard EditingPermission.allowsEditing(userId: userId, testAccount: testAccount) else { throw SyncFailure.writesNotAllowed }
         guard let session = client.auth.currentSession else { throw SyncFailure.sessionEnded }
         guard LowercaseUUID(session.user.id) == userId else { throw SyncFailure.accountChanged }
@@ -66,6 +78,7 @@ public final class SupabaseRealtimeSource: RealtimeSource, @unchecked Sendable {
             await subscription.cancel()
             throw SyncFailure.transport(URLError(.cannotConnectToHost))
         }
+        subscription.watch(onEnded: onEnded)
         return subscription
     }
 }
@@ -81,6 +94,9 @@ private final class SupabaseRealtimeSubscription: RealtimeHandle, @unchecked Sen
     private let lock = NSLock()
     private var channels: [RealtimeChannelV2]
     private var tokens: [RealtimeSubscriptionToken]
+    private var watchers: [Task<Void, Never>] = []
+    private var cancelled = false
+    private var endReported = false
 
     init(client: SupabaseClient, channels: [RealtimeChannelV2], tokens: [RealtimeSubscriptionToken]) {
         self.client = client
@@ -88,14 +104,45 @@ private final class SupabaseRealtimeSubscription: RealtimeHandle, @unchecked Sen
         self.tokens = tokens
     }
 
+    /// Watches each channel's status after its join. The first drop to `unsubscribed`
+    /// calls `onEnded`, once. Our own cancel stops the watch first.
+    func watch(onEnded: @escaping @Sendable () -> Void) {
+        let channels = lock.withLock { self.channels }
+        let tasks = channels.map { channel in
+            Task { [weak self] in
+                for await status in channel.statusChange where status == .unsubscribed {
+                    guard let self, !Task.isCancelled, self.claimEnd() else { return }
+                    onEnded()
+                    return
+                }
+            }
+        }
+        let late = lock.withLock {
+            watchers += tasks
+            return cancelled
+        }
+        if late { tasks.forEach { $0.cancel() } }
+    }
+
+    private func claimEnd() -> Bool {
+        lock.withLock {
+            guard !cancelled, !endReported else { return false }
+            endReported = true
+            return true
+        }
+    }
+
     func cancel() async {
-        let (channels, tokens): ([RealtimeChannelV2], [RealtimeSubscriptionToken]) = lock.withLock {
+        let (channels, tokens, watchers): ([RealtimeChannelV2], [RealtimeSubscriptionToken], [Task<Void, Never>]) = lock.withLock {
+            cancelled = true
             defer {
                 self.channels = []
                 self.tokens = []
+                self.watchers = []
             }
-            return (self.channels, self.tokens)
+            return (self.channels, self.tokens, self.watchers)
         }
+        watchers.forEach { $0.cancel() }
         tokens.forEach { $0.token.cancel() }
         for channel in channels { await client.removeChannel(channel) }
     }
