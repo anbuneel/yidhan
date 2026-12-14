@@ -10,15 +10,26 @@ import Testing
 
 @Suite("Sync pulls: recorded requests")
 struct SyncPullRecordingTests {
-    static let firstPull = [
-        "GET notes?select=*&order=id.asc&limit=2",
-        "GET notes?select=*&id=gt.<b>&order=id.asc&limit=2",
-        "GET notes?select=id&order=id.asc&limit=2",
-        "GET notes?select=id&id=gt.<b>&order=id.asc&limit=2",
-        "GET tags?select=*&order=id.asc&limit=2",
-        "GET tags?select=id&order=id.asc&limit=2",
-        "GET note_tags?select=note_id%2Ctag_id&order=note_id.asc%2Ctag_id.asc&limit=2",
-    ]
+    /// The data reads page on `(updated_at, id)`, keyed by the last row's raw server
+    /// timestamp; the id scans page on `id`.
+    static func firstPull(_ h: WriteHarness) -> [String] {
+        [
+            "GET notes?select=*&order=updated_at.asc%2Cid.asc&limit=2",
+            "GET notes?select=*&\(key(h, noteB))&order=updated_at.asc%2Cid.asc&limit=2",
+            "GET notes?select=id&order=id.asc&limit=2",
+            "GET notes?select=id&id=gt.<b>&order=id.asc&limit=2",
+            "GET tags?select=*&order=updated_at.asc%2Cid.asc&limit=2",
+            "GET tags?select=id&order=id.asc&limit=2",
+            "GET note_tags?select=note_id%2Ctag_id&order=note_id.asc%2Ctag_id.asc&limit=2",
+        ]
+    }
+
+    /// The `or` page key after `noteId`, form-encoded, with the id shown by name.
+    static func key(_ h: WriteHarness, _ noteId: String) -> String {
+        let raw = h.fake.note(noteId)?.updatedAt ?? ""
+        let value = "(updated_at.gt.\"\(raw)\",and(updated_at.eq.\"\(raw)\",id.gt.\(noteId)))"
+        return "or=" + SupabaseNoteWriteServer.formEncode(value).replacingOccurrences(of: noteId, with: names[noteId] ?? noteId)
+    }
 
     /// Ids sort as `a`, `b`, `c` on the server, so the pages are stable.
     static let noteA = "0a000000-0000-4000-8000-00000000000a"
@@ -44,7 +55,7 @@ struct SyncPullRecordingTests {
 
         #expect(result.fullNotePull)
         #expect(result.pulledNotes == 2 && result.pulledTags == 1 && result.linksAdded == 1)
-        #expect(h.fake.lines(Self.names) == Self.firstPull)
+        #expect(h.fake.lines(Self.names) == Self.firstPull(h))
         #expect(h.fake.restRequests.allSatisfy { $0.method == "GET" })
     }
 
@@ -64,11 +75,11 @@ struct SyncPullRecordingTests {
         #expect(h.fake.lines(Self.names) == [
             // The cursor is in milliseconds and Postgres keeps microseconds, so the
             // newest row comes back too (<b>). It is skipped, not rewritten.
-            "GET notes?select=*&updated_at=gt.\(encode(noteCursor))&order=id.asc&limit=2",
-            "GET notes?select=*&updated_at=gt.\(encode(noteCursor))&id=gt.<c>&order=id.asc&limit=2",
+            "GET notes?select=*&updated_at=gt.\(encode(noteCursor))&order=updated_at.asc%2Cid.asc&limit=2",
+            "GET notes?select=*&updated_at=gt.\(encode(noteCursor))&\(Self.key(h, Self.noteC))&order=updated_at.asc%2Cid.asc&limit=2",
             "GET notes?select=id&order=id.asc&limit=2",
             "GET notes?select=id&id=gt.<b>&order=id.asc&limit=2",
-            "GET tags?select=*&updated_at=gt.\(encode(tagCursor))&order=id.asc&limit=2",
+            "GET tags?select=*&updated_at=gt.\(encode(tagCursor))&order=updated_at.asc%2Cid.asc&limit=2",
             "GET tags?select=id&order=id.asc&limit=2",
             "GET note_tags?select=note_id%2Ctag_id&order=note_id.asc%2Ctag_id.asc&limit=2",
         ])
@@ -88,8 +99,8 @@ struct SyncPullRecordingTests {
         #expect(result.fullNotePull)
         #expect(try h.local(Self.noteA).confirmedContentHash == h.fake.note(Self.noteA)?.contentHash)
         let encode = { (text: String) in SupabaseNoteWriteServer.formEncode(text) }
-        var expected = Self.firstPull
-        expected[4] = "GET tags?select=*&updated_at=gt.\(encode(tagCursor))&order=id.asc&limit=2"
+        var expected = Self.firstPull(h)
+        expected[4] = "GET tags?select=*&updated_at=gt.\(encode(tagCursor))&order=updated_at.asc%2Cid.asc&limit=2"
         #expect(h.fake.lines(Self.names) == expected)
     }
 
@@ -103,7 +114,7 @@ struct SyncPullRecordingTests {
         let result = try await h.engine(pageSize: 2).fullSync()
 
         #expect(result.push?.processed == 1)
-        #expect(h.fake.lines(names) == Self.firstPull + [
+        #expect(h.fake.lines(names) == Self.firstPull(h) + [
             "GET notes?select=id%2Cupdated_at%2Ccontent_hash&id=eq.<new>",
             "POST notes?select=* Prefer:return=representation Accept:object {content,content_hash,created_at,display_updated_at,encrypted_payload,encryption_iv,encryption_version,id,pinned,title}",
         ])

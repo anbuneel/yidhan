@@ -120,19 +120,20 @@ public final class SyncPuller: @unchecked Sendable {
         do {
             let notesAfter = cursors.notes > 0 ? ServerTimestamp.isoString(milliseconds: cursors.notes) : nil
             let notes = try await fetchAll(shouldStop) { [server] (last: ServerNoteRow?, limit) in
-                try await server.notesPage(updatedAfter: notesAfter, afterId: last?.id, limit: limit)
+                try await server.notesPage(updatedAfter: notesAfter, after: try Self.pageKey(last?.id, last?.updatedAt, last != nil), limit: limit)
             }
             let noteIds = try await fetchAll(shouldStop) { [server] (last: String?, limit) in
                 try await server.noteIdsPage(afterId: last, limit: limit)
             }
             let tagsAfter = cursors.tags > 0 ? ServerTimestamp.isoString(milliseconds: cursors.tags) : nil
             var tags = try await fetchAll(shouldStop) { [server] (last: ServerTagVersion?, limit) in
-                try await server.tagsPage(updatedAfter: tagsAfter, afterId: last?.id, limit: limit)
+                try await server.tagsPage(updatedAfter: tagsAfter, after: try Self.pageKey(last?.id, last?.updatedAt, last != nil), limit: limit)
             }
-            // The web's fallback: no `updated_at` column on tags yet, so read them all.
-            if tagsAfter != nil, case .failed(let failure, _) = tags, failure.code == "42703" {
+            // The web's fallback: no `updated_at` column on tags yet, so read them all,
+            // paged by id.
+            if case .failed(let failure, _) = tags, failure.code == "42703" {
                 tags = try await fetchAll(shouldStop) { [server] (last: ServerTagVersion?, limit) in
-                    try await server.tagsPage(updatedAfter: nil, afterId: last?.id, limit: limit)
+                    try await server.tagsPageById(afterId: last?.id, limit: limit)
                 }
             }
             let tagIds = try await fetchAll(shouldStop) { [server] (last: String?, limit) in
@@ -157,7 +158,6 @@ public final class SyncPuller: @unchecked Sendable {
                 do {
                     let checked = try rows.map(Self.checkedNote)
                     batch.notes = checked
-                    batch.notesCursor = checked.map(\.stamp.milliseconds).max()
                 } catch let failure as SyncFailure {
                     result.errors.append(PullError(entity: .notes, operation: .data, failure: failure))
                 }
@@ -170,7 +170,6 @@ public final class SyncPuller: @unchecked Sendable {
                 do {
                     let checked = try rows.map(Self.checkedTag)
                     batch.tags = checked
-                    batch.tagsCursor = checked.map(\.serverTime).max()
                 } catch let failure as SyncFailure {
                     result.errors.append(PullError(entity: .tags, operation: .data, failure: failure))
                 }
@@ -252,6 +251,14 @@ public final class SyncPuller: @unchecked Sendable {
                 return .failed(.refused("Pull read failed: \(error)"), partial: rows)
             }
         }
+    }
+
+    /// The key for the page after `id`. A row with no `updated_at` cannot key a page, so
+    /// the read fails rather than loop or skip.
+    private static func pageKey(_ id: String?, _ updatedAt: String?, _ hasLast: Bool) throws -> PullPageKey? {
+        guard hasLast else { return nil }
+        guard let id, let updatedAt, !updatedAt.isEmpty else { throw SyncFailure.refused("A pulled row has no updated_at") }
+        return PullPageKey(updatedAt: updatedAt, id: id)
     }
 
     private func membership(_ fetch: Fetch<String>, entity: PullError.Entity, into result: inout PullResult) -> Set<String>? {

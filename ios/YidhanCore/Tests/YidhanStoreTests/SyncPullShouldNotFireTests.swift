@@ -202,7 +202,7 @@ struct SyncPullShouldNotFireTests {
     @Test func aNoteDataPageThatFailsAppliesNoneOfItsPages() async throws {
         let h = try await WriteHarness.make()
         for _ in 0..<5 { h.serverNote() }
-        h.fake.script(.pgError(500, code: "XX000", message: "page failed")) { $0.table == "notes" && $0.value("select") == "*" && $0.value("id") != nil }
+        h.fake.script(.pgError(500, code: "XX000", message: "page failed")) { $0.table == "notes" && $0.value("select") == "*" && $0.value("or") != nil }
 
         let result = try await h.pull(pageSize: 2)
 
@@ -211,22 +211,27 @@ struct SyncPullShouldNotFireTests {
         #expect(try h.store.pullCursors().notes == 0)
     }
 
-    /// A tag with link work still queued is not deleted by the scan, and neither is a
-    /// tag with an unsynced link.
-    @Test func aTagWithLinkWorkIsNotDeletedByTheScan() async throws {
+    /// A tag the server deleted goes with its links and its queued link writes, which
+    /// could only fail with 23503 now. Kept, the tag stayed with an entry that could
+    /// only block (review of #348). A tag with its own queued write is still kept.
+    @Test func aTagTheServerDeletedTakesItsLinkWorkWithIt() async throws {
         let h = try await WriteHarness.make()
         let noteId = try await h.syncedLocalNote()
         let queued = SyncKit.id(), unsynced = SyncKit.id(), plain = SyncKit.id()
         for tag in [queued, unsynced, plain] { try h.seedSyncedTag(tag, name: "T \(tag.prefix(4))") }
         try SyncKit.addTag(h.store, noteId: noteId, tagId: queued)
         try h.seedLink(noteId, unsynced, status: "pending")
+        let renamed = SyncKit.id()
+        try h.seedSyncedTag(renamed, name: "Kept")
+        try SyncKit.tagCreate(h.store, tagId: renamed)
 
         let result = try await h.pull()
 
-        #expect(result.deletedTags == 1)
-        #expect(try h.localTag(plain) == nil)
-        #expect(try h.localTag(queued) != nil)
-        #expect(try h.localTag(unsynced) != nil)
+        #expect(result.deletedTags == 3)
+        for tag in [queued, unsynced, plain] { #expect(try h.localTag(tag) == nil) }
+        #expect(try h.localLinks().isEmpty)
+        #expect(try h.queueSnapshot().map(\.entityType) == ["tag"])
+        #expect(try h.localTag(renamed) != nil)
     }
 
     // MARK: Links
@@ -416,7 +421,7 @@ struct SyncPullShouldNotFireTests {
         let other = SupabaseNoteWriteServer(unchecked: h.gateway.client, configuration: h.fake.configuration, urlSession: h.urlSession, userId: Kit.otherUser, testAccount: Kit.testAccount)
         #expect(throws: LocalNoteDatabase.Failure.transportForAnotherUser) { try SyncPuller(store: h.store, server: other, testAccount: Kit.testAccount) }
         // Built around the check, every read still refuses before it is sent.
-        await #expect(throws: SyncFailure.writesNotAllowed) { try await unchecked.notesPage(updatedAfter: nil, afterId: nil, limit: 10) }
+        await #expect(throws: SyncFailure.writesNotAllowed) { try await unchecked.notesPage(updatedAfter: nil, after: nil, limit: 10) }
         #expect(h.fake.restRequests.isEmpty)
     }
 
@@ -618,7 +623,9 @@ struct SyncPullShouldNotFireTests {
         #expect(result.pulledTags == 2)
         #expect(result.deletedTags == 1)
         #expect(result.linksAdded == 1)
-        #expect(result.linksRemoved == 1)
+        // The deleted note's link goes with the note, not through the link reconcile.
+        #expect(result.linksRemoved == 0)
+        #expect(try !h.localLinks().contains("\(deleted):\(oldLinkTag)"))
         #expect(try h.queueSnapshot() == queueBefore)
     }
 }

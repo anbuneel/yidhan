@@ -56,6 +56,8 @@ public final class SyncEngine: @unchecked Sendable {
     private var runs: [ObjectIdentifier: EngineRun] = [:]
     private var paused = false
     private var pauseWaiters: [CheckedContinuation<Void, Never>] = []
+    /// Tests use this to act between a full sync's pull and its push.
+    var afterPull: (@Sendable () -> Void)?
 
     public enum BuildError: Error, Equatable {
         /// The puller and the drain work on different stores.
@@ -124,6 +126,7 @@ public final class SyncEngine: @unchecked Sendable {
         }
         let pull = try await puller.pull(stopped: { run.isStopped })
         result.pull = pull
+        afterPull?()
         if run.isStopped || pull.stopped {
             result.pushSkipped = .stopped
             return result
@@ -155,6 +158,7 @@ public final class SyncEngine: @unchecked Sendable {
             await previous?.value
             return try await operation()
         }
+        run.setCancel { task.cancel() }
         tail = Task { _ = try? await task.value }
         return task
     }
@@ -178,15 +182,21 @@ public final class SyncEngine: @unchecked Sendable {
 
     public var isPaused: Bool { lock.withLock { paused } }
 
-    /// Stops every queued or running operation. Nothing is half-applied.
+    /// Stops every queued or running operation. Nothing is half-applied. Each run's
+    /// task is cancelled, so a request in flight ends now, not when its answer comes,
+    /// and the next call starts a fresh run instead of joining the stopped one.
     public func stop() {
         let (stopped, waiters): ([EngineRun], [CheckedContinuation<Void, Never>]) = lock.withLock {
             let all = Array(runs.values)
             all.forEach { $0.stop() }
+            currentFullSync = nil
             defer { pauseWaiters = [] }
             return (all, pauseWaiters)
         }
-        stopped.forEach { $0.runOnStop() }
+        stopped.forEach {
+            $0.runOnStop()
+            $0.cancel()
+        }
         waiters.forEach { $0.resume() }
         drain.stop()
     }
@@ -220,8 +230,16 @@ private final class EngineRun: @unchecked Sendable {
     private let lock = NSLock()
     private var stopped = false
     private var onStop: (@Sendable () -> Void)?
+    private var cancelTask: (@Sendable () -> Void)?
 
     var isStopped: Bool { lock.withLock { stopped } }
+
+    func setCancel(_ action: @escaping @Sendable () -> Void) { lock.withLock { cancelTask = action } }
+
+    func cancel() {
+        let action = lock.withLock { cancelTask }
+        action?()
+    }
 
     func stop() { lock.withLock { stopped = true } }
 

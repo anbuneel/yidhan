@@ -549,10 +549,26 @@ final class FakeWriteServer: @unchecked Sendable {
         }
         // 168-3: list reads. `order`, `offset` and `limit` as supabase-js sends them;
         // `gt.` on `id` compared as text and on a timestamp as a time to the
-        // microsecond; and the link scan's keyset `or=(note_id.gt.A,and(note_id.eq.A,tag_id.gt.B))`.
+        // microsecond; the link scan's keyset `or=(note_id.gt.A,and(note_id.eq.A,tag_id.gt.B))`;
+        // and the data reads' keyset `or=(updated_at.gt."T",and(updated_at.eq."T",id.gt.I))`,
+        // with `updated_at` compared as a time.
         for (column, value) in request.query where !["select", "order", "offset", "limit"].contains(column) {
             if column == "or" {
-                let parts = value.trimmingCharacters(in: CharacterSet(charactersIn: "()")).replacingOccurrences(of: "and(", with: "").split(separator: ",").map(String.init)
+                let parts = value.trimmingCharacters(in: CharacterSet(charactersIn: "()")).replacingOccurrences(of: "and(", with: "").replacingOccurrences(of: "\"", with: "").split(separator: ",").map(String.init)
+                if parts.count == 3, parts[0].hasPrefix("updated_at.gt."), parts[1].hasPrefix("updated_at.eq."), parts[2].hasPrefix("id.gt.") {
+                    if tagsHaveNoUpdatedAt, request.table == "tags" {
+                        return .pgError(400, code: "42703", message: "column tags.updated_at does not exist")
+                    }
+                    guard let time = Self.microseconds(String(parts[0].dropFirst("updated_at.gt.".count))) else {
+                        return .pgError(400, code: "22007", message: "invalid input syntax for type timestamp with time zone")
+                    }
+                    let id = String(parts[2].dropFirst("id.gt.".count))
+                    rows = rows.filter {
+                        let t = ($0["updated_at"] as? String).flatMap(Self.microseconds) ?? 0
+                        return t > time || (t == time && ($0["id"] as? String ?? "") > id)
+                    }
+                    continue
+                }
                 guard parts.count == 3, parts[0].hasPrefix("note_id.gt."), parts[1].hasPrefix("note_id.eq."), parts[2].hasPrefix("tag_id.gt.") else {
                     return .pgError(400, code: "PGRST100", message: "unsupported or")
                 }
@@ -581,8 +597,17 @@ final class FakeWriteServer: @unchecked Sendable {
         }
         if let order = request.value("order") {
             let columns = order.split(separator: ",").map { String($0.split(separator: ".")[0]) }
+            if tagsHaveNoUpdatedAt, request.table == "tags", columns.contains("updated_at") {
+                return .pgError(400, code: "42703", message: "column tags.updated_at does not exist")
+            }
             rows.sort { a, b in
                 for column in columns {
+                    if column == "updated_at" {
+                        let x = (a[column] as? String).flatMap(Self.microseconds) ?? 0
+                        let y = (b[column] as? String).flatMap(Self.microseconds) ?? 0
+                        if x != y { return x < y }
+                        continue
+                    }
                     let x = "\(a[column] ?? "")", y = "\(b[column] ?? "")"
                     if x != y { return x < y }
                 }

@@ -43,11 +43,6 @@ struct PullBatch: Sendable {
     var tags: [PulledTag]?
     var tagIds: Set<String>?
     var links: Set<PulledLink>?
-    /// The newest `updated_at`, in milliseconds, of a notes read that finished. Set only
-    /// with `notes`.
-    var notesCursor: Int64?
-    /// The same for the tags read.
-    var tagsCursor: Int64?
 
     /// Deletions run only when all three membership scans read every page. One failed
     /// page anywhere and nothing is deleted, on any scan.
@@ -117,12 +112,18 @@ extension LocalNoteDatabase {
         }
     }
 
-    /// Moves a pull cursor forward, never back.
-    private static func advanceCursor(_ db: Database, _ entity: String, to value: Int64) throws {
-        try db.execute(
-            sql: "INSERT INTO pullCursors (entity, cursor) VALUES (?, ?) ON CONFLICT(entity) DO UPDATE SET cursor = max(cursor, excluded.cursor)",
-            arguments: [entity, value]
-        )
+    /// Sets a pull cursor after a finished read. It moves forward to the newest
+    /// `updated_at` read, but never past a row the read returned and the apply rule
+    /// skipped (pending, conflict, queued): that row may settle to `synced` later with
+    /// no new server write, a retried create or a resolved conflict, and must be read
+    /// again until it is applied (review of #348). So with a skipped row the cursor
+    /// stops one millisecond before the oldest one, and may move back.
+    private static func setCursor(_ db: Database, _ entity: String, newestRead: Int64?, oldestSkipped: Int64?) throws {
+        guard newestRead != nil || oldestSkipped != nil else { return }
+        let existing = try Int64.fetchOne(db, sql: "SELECT cursor FROM pullCursors WHERE entity = ?", arguments: [entity]) ?? 0
+        var cursor = max(existing, newestRead ?? 0)
+        if let oldestSkipped { cursor = min(cursor, max(0, oldestSkipped - 1)) }
+        try db.execute(sql: "INSERT OR REPLACE INTO pullCursors (entity, cursor) VALUES (?, ?)", arguments: [entity, cursor])
     }
 
     // MARK: The apply rule
@@ -163,20 +164,28 @@ extension LocalNoteDatabase {
             let conflicted = Set(try String.fetchAll(db, sql: "SELECT noteId FROM noteConflicts"))
 
             if let notes = batch.notes {
+                var oldestSkipped: Int64?
                 for note in notes {
-                    let local = try Row.fetchOne(db, sql: "SELECT syncStatus, localUpdatedAt, lastSyncedAt, serverUpdatedAtRaw, confirmedContentHash FROM notes WHERE id = ?", arguments: [note.id])
+                    let local = try Row.fetchOne(db, sql: "SELECT syncStatus, localUpdatedAt, lastSyncedAt, serverUpdatedAtRaw, confirmedContentHash, pinned, deletedAt, updatedAt FROM notes WHERE id = ?", arguments: [note.id])
                     // iOS addition: the row this device already holds, at the same
                     // server version. The millisecond cursor brings back the newest row
                     // on every pull, because Postgres keeps microseconds; skip the
                     // rewrite. Any server update moves `updated_at`. A cursor reset
                     // (`invalidatePullCursors`) is still rewritten, so the cursor heals.
+                    // So is a row whose metadata differs: a create settled from the
+                    // server's stamp alone took the version but not a pin or trash
+                    // another device made (review of #348).
                     if let local {
                         let status: String = local["syncStatus"]
                         let raw: String? = local["serverUpdatedAtRaw"]
                         let confirmed: String? = local["confirmedContentHash"]
                         let cursor: Int64? = local["lastSyncedAt"]
+                        let pinned: Bool = local["pinned"]
+                        let deletedAt: Int64? = local["deletedAt"]
+                        let display: Int64 = local["updatedAt"]
                         if status == "synced", raw == note.stamp.raw, confirmed == note.contentHash,
-                           cursor == note.stamp.milliseconds { continue }
+                           cursor == note.stamp.milliseconds, pinned == note.pinned,
+                           deletedAt == note.deletedAt, display == note.displayUpdatedAt { continue }
                     }
                     guard Self.shouldApplyServerNote(
                         localStatus: local?["syncStatus"],
@@ -184,31 +193,41 @@ extension LocalNoteDatabase {
                         serverUpdatedAt: note.stamp.milliseconds,
                         hasQueuedWrite: queuedNotes.contains(note.id),
                         hasConflictRecord: conflicted.contains(note.id)
-                    ) else { continue }
+                    ) else {
+                        oldestSkipped = min(oldestSkipped ?? note.stamp.milliseconds, note.stamp.milliseconds)
+                        continue
+                    }
                     try Self.storeServerNote(db, note, userId: userId.value)
                     applied.pulledNotes += 1
                 }
+                try Self.setCursor(db, "notes", newestRead: notes.map(\.stamp.milliseconds).max(), oldestSkipped: oldestSkipped)
             }
-
-            if batch.notes != nil, let cursor = batch.notesCursor { try Self.advanceCursor(db, "notes", to: cursor) }
 
             if batch.deletionsAllowed, let serverIds = batch.noteIds {
                 let synced = try String.fetchAll(db, sql: "SELECT id FROM notes WHERE syncStatus = 'synced' ORDER BY id")
                 for id in synced where !serverIds.contains(id) && !queuedNotes.contains(id) && !conflicted.contains(id) {
+                    // The server's delete cascaded to the note's links. Do the same, and
+                    // drop queued link writes for the note: with the note gone on the
+                    // server they can only fail with 23503 until they block (review of
+                    // #348). The note itself had no unsynced work.
+                    try Self.dropLinks(db, column: "noteId", id: id, entitySuffix: nil, entityPrefix: "\(id):")
                     try db.execute(sql: "DELETE FROM notes WHERE id = ?", arguments: [id])
                     applied.deletedNotes += 1
                 }
             }
 
             let queuedTags = Set(try String.fetchAll(db, sql: "SELECT DISTINCT entityId FROM syncQueue WHERE entityType = 'tag'"))
-            let queuedLinks = Set(try String.fetchAll(db, sql: "SELECT DISTINCT entityId FROM syncQueue WHERE entityType = 'noteTag'"))
 
             if let tags = batch.tags {
-                for tag in tags where !queuedTags.contains(tag.id) {
+                var oldestSkipped: Int64?
+                for tag in tags {
                     let local = try Row.fetchOne(db, sql: "SELECT syncStatus, name, color FROM tags WHERE id = ?", arguments: [tag.id])
+                    let localStatus: String? = local?["syncStatus"]
+                    if queuedTags.contains(tag.id) || (localStatus != nil && localStatus != "synced") {
+                        oldestSkipped = min(oldestSkipped ?? tag.serverTime, tag.serverTime)
+                        continue
+                    }
                     if let local {
-                        let status: String = local["syncStatus"]
-                        guard status == "synced" else { continue }
                         let name: String = local["name"]
                         let color: String = local["color"]
                         if name == tag.name, color == tag.color {
@@ -233,25 +252,22 @@ extension LocalNoteDatabase {
                     )
                     applied.pulledTags += 1
                 }
+                try Self.setCursor(db, "tags", newestRead: tags.map(\.serverTime).max(), oldestSkipped: oldestSkipped)
             }
-
-            if batch.tags != nil, let cursor = batch.tagsCursor { try Self.advanceCursor(db, "tags", to: cursor) }
 
             if batch.deletionsAllowed, let serverIds = batch.tagIds {
                 let synced = try String.fetchAll(db, sql: "SELECT id FROM tags WHERE syncStatus = 'synced' ORDER BY id")
                 for id in synced where !serverIds.contains(id) && !queuedTags.contains(id) {
-                    // iOS addition: a tag with link work still to send is kept, so the
-                    // work stays visible. The web deletes the tag and keeps the links.
-                    if queuedLinks.contains(where: { $0.hasSuffix(":\(id)") }) { continue }
-                    let unsyncedLinks = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM noteTags WHERE tagId = ? AND syncStatus <> 'synced'", arguments: [id]) ?? 0
-                    guard unsyncedLinks == 0 else { continue }
-                    // The server's delete cascaded to its links. Do the same here.
-                    try db.execute(sql: "DELETE FROM noteTags WHERE tagId = ?", arguments: [id])
+                    // The server's delete cascaded to the tag's links. Do the same, and
+                    // drop queued link writes naming the tag, which can only fail with
+                    // 23503 now, as `deleteLocalTag` does (168-2). The web keeps them.
+                    try Self.dropLinks(db, column: "tagId", id: id, entitySuffix: ":\(id)", entityPrefix: nil)
                     try db.execute(sql: "DELETE FROM tags WHERE id = ?", arguments: [id])
                     applied.deletedTags += 1
                 }
             }
 
+            let queuedLinks = Set(try String.fetchAll(db, sql: "SELECT DISTINCT entityId FROM syncQueue WHERE entityType = 'noteTag'"))
             if let links = batch.links {
                 let counts = try Self.reconcileLinks(
                     db, server: links, queuedLinks: queuedLinks, queuedNotes: queuedNotes.union(conflicted),
@@ -262,6 +278,14 @@ extension LocalNoteDatabase {
             }
             return applied
         }
+    }
+
+    /// Deletes every link row of a note or tag the server deleted, and every queued link
+    /// write for it.
+    private static func dropLinks(_ db: Database, column: String, id: String, entitySuffix: String?, entityPrefix: String?) throws {
+        try db.execute(sql: "DELETE FROM noteTags WHERE \(column) = ?", arguments: [id])
+        let pattern = entitySuffix.map { "%\($0)" } ?? "\(entityPrefix ?? "")%"
+        try db.execute(sql: "DELETE FROM syncQueue WHERE entityType = 'noteTag' AND entityId LIKE ?", arguments: [pattern])
     }
 
     /// Writes one pulled note as `synced`, with the server's hash as the confirmed one,
