@@ -13,7 +13,9 @@ struct YidhanApp: App {
             Group {
                 #if DEBUG
                 // The galleries open only on request, and never in a release build.
-                if RendererGallery.isRequested {
+                if StoreFlowGallery.isRequested {
+                    StoreFlowGallery()
+                } else if RendererGallery.isRequested {
                     RendererGallery()
                 } else if let state = SessionGallery.requestedState {
                     SessionGallery(state: state)
@@ -34,7 +36,7 @@ struct YidhanApp: App {
     private static var infoDictionary: [String: Any]? {
         #if DEBUG
         // A gallery run never builds a client.
-        if RendererGallery.isRequested || SessionGallery.requestedState != nil || LibraryGallery.requestedState != nil { return nil }
+        if StoreFlowGallery.isRequested || RendererGallery.isRequested || SessionGallery.requestedState != nil || LibraryGallery.requestedState != nil { return nil }
         #endif
         return Bundle.main.infoDictionary
     }
