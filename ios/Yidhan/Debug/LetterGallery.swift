@@ -12,7 +12,10 @@ import YidhanCore
 /// this phone), revoked, expired, stopped (after Stop sharing), refused (unsynced
 /// changes), refused-live (unsynced changes over a live letter, which can still be
 /// stopped), clock-ahead (a 30-day letter refused by the cap), offline (the row could
-/// not be read).
+/// not be read). For the expiry change: link-changed (a link just made, its expiry then
+/// set to 1 day), changed (a live letter's expiry set to 1 day), offline-live (a live
+/// letter while the device is offline), stale (the letter was stopped on another device
+/// before the change).
 struct LetterGallery: View {
     let state: String
     @State private var model: LetterSheetModel?
@@ -58,7 +61,7 @@ struct LetterGallery: View {
                       revokedAt: revoked ? iso.string(from: now) : nil, encryptedPayload: "ZmFrZQ==", iv: "ZmFrZWZha2VmYWtl", encryptionVersion: 1)
         }
         switch state {
-        case "already-shared", "refused-live": server.row = row()
+        case "already-shared", "refused-live", "changed", "offline-live", "stale": server.row = row()
         case "revoked": server.row = row(revoked: true)
         case "expired": server.row = row(ends: now.addingTimeInterval(-2 * 86_400))
         case "offline": server.failReads = true
@@ -70,14 +73,26 @@ struct LetterGallery: View {
             server: server,
             origin: LetterOrigin(host: "yidhan.vercel.app")!,
             source: { state.hasPrefix("refused") ? .refused(.notSynced) : .ready(source) },
-            keyHolder: nil
+            keyHolder: nil,
+            isOffline: { state == "offline-live" }
         )
         switch state {
-        case "link", "stopped":
+        case "link", "stopped", "link-changed":
             await model.load()
             model.includesTitle = true
             await model.create()
             if state == "stopped" { await model.revoke() }
+            if state == "link-changed" { await model.changeExpiry(to: .oneDay) }
+        case "changed":
+            await model.load()
+            await model.changeExpiry(to: .oneDay)
+        case "stale":
+            await model.load()
+            if let current = server.row {
+                server.row = LetterRow(id: current.id, noteId: current.noteId, token: current.token, expiresAt: current.expiresAt, revokedAt: iso.string(from: now),
+                                       encryptedPayload: current.encryptedPayload, iv: current.iv, encryptionVersion: current.encryptionVersion)
+            }
+            await model.changeExpiry(to: .thirtyDays)
         case "clock-ahead":
             await model.load()
             model.expiry = .thirtyDays
@@ -124,6 +139,17 @@ private final class GalleryLetterServer: LetterServer, @unchecked Sendable {
         guard let current = row, current.token == token, current.revokedAt == nil else { return }
         row = LetterRow(id: current.id, noteId: current.noteId, token: current.token, expiresAt: current.expiresAt, revokedAt: time,
                         encryptedPayload: current.encryptedPayload, iv: current.iv, encryptionVersion: current.encryptionVersion)
+    }
+
+    func changeLetterExpiry(noteId: LowercaseUUID, token: String, _ change: LetterExpiryChange) async throws -> LetterRow {
+        guard let current = row, current.token == token, current.revokedAt == nil,
+              (ServerTimestamp.milliseconds(current.expiresAt) ?? .min) > (ServerTimestamp.milliseconds(change.liveAfter) ?? .max) else {
+            throw LetterFailure.rowChanged
+        }
+        let saved = LetterRow(id: current.id, noteId: current.noteId, token: current.token, expiresAt: change.expiresAt, revokedAt: nil,
+                              encryptedPayload: current.encryptedPayload, iv: current.iv, encryptionVersion: current.encryptionVersion)
+        row = saved
+        return saved
     }
 
     private func save(id: String, noteId: LowercaseUUID, _ write: LetterWrite) throws -> LetterRow {
