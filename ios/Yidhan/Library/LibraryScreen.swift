@@ -79,7 +79,17 @@ struct LibraryScreen: View {
                 action: (LibraryCopy.retry, { Task { await onLoad() } })
             )
         case .loaded(let notes, let refreshFailure):
-            if notes.isEmpty {
+            if notes.isEmpty, let refreshFailure {
+                // An empty list from before, and the refresh failed: say so, or a failed
+                // refresh would read as "nothing written yet".
+                LibraryMessageView(
+                    title: LibraryCopy.failureTitle(refreshFailure),
+                    message: LibraryCopy.failureBody(refreshFailure),
+                    isError: true,
+                    action: (LibraryCopy.retry, { Task { await onLoad() } })
+                )
+                .refreshableScroll(onLoad)
+            } else if notes.isEmpty {
                 LibraryMessageView(title: LibraryCopy.emptyTitle, message: LibraryCopy.emptyBody, isError: false, showsLogo: true, action: nil)
                     .refreshableScroll(onLoad)
             } else {

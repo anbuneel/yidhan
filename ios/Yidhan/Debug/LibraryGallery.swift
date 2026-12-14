@@ -9,7 +9,7 @@ import YidhanCore
 ///     xcrun simctl launch booted com.yidhan.app -LibraryGallery library
 ///
 /// States: library, locked, empty, loading, offline, server-error, unsafe, refresh-failed,
-/// reader, cover.
+/// empty-refresh-failed, reader, cover.
 struct LibraryGallery: View {
     let state: String
 
@@ -29,6 +29,7 @@ struct LibraryGallery: View {
         case "server-error": screen(.failed(.server))
         case "unsafe": screen(.failed(.unsafeData))
         case "refresh-failed": screen(.loaded(notes: LibraryFixtures.notes, refreshFailure: .offline))
+        case "empty-refresh-failed": screen(.loaded(notes: [], refreshFailure: .offline))
         case "reader": screen(.loaded(notes: LibraryFixtures.notes, refreshFailure: nil), path: [LibraryFixtures.readerNoteId])
         case "cover": PrivacyCoverView()
         default: Text(verbatim: "Unknown gallery state: \(state)")
