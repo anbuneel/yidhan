@@ -65,6 +65,11 @@ extension FakeSupabaseServer {
         withLock { deletion.holds[path] = held }
     }
 
+    /// Holds the next read of the deletion status.
+    func holdNextDeletionStatusRead(_ held: HeldReply) {
+        withLock { deletion.holds["GET /rest/v1/account_deletion_requests"] = held }
+    }
+
     /// A pending request, as `request_account_deletion` would write it.
     static func pendingRow(userId: String, releaseAt: Date) -> [String: JSONValue] {
         [
@@ -248,13 +253,13 @@ extension Recorder {
 enum DeletionAccounts {
     nonisolated static let passwordUser = VectorAccounts.named("migrated")
 
-    static func signedInAndUnlocked(recorder: Recorder, provider: String = "email") async -> AppSession {
+    static func signedInAndUnlocked(recorder: Recorder, provider: String = "email", clock: WriteTestClock = WriteTestClock()) async -> AppSession {
         let account = passwordUser
         recorder.server.add(FakeSupabaseServer.Account(
             email: account.email, password: VectorAccounts.password, userId: account.userId,
             metadata: account.metadata, provider: provider
         ))
-        let session = AppSession(gateway: recorder.gateway())
+        let session = AppSession(gateway: recorder.gateway(), now: clock.now)
         await session.start()
         await session.signIn(email: account.email, password: VectorAccounts.password)
         await session.unlock(passphrase: account.rightPassphrase)

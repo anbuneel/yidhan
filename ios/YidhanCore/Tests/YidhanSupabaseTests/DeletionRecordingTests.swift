@@ -212,6 +212,213 @@ struct DeletionRecordingTests {
         #expect(session.screen == .signIn)
     }
 
+    enum LockKind: String, CaseIterable { case manual, autoLock }
+
+    private func lockApp(_ session: AppSession, _ kind: LockKind, clock: WriteTestClock) {
+        switch kind {
+        case .manual:
+            session.lock()
+        case .autoLock:
+            session.didEnterBackground()
+            clock.advance(by: AppSession.defaultAutoLockAfter)
+            session.didBecomeActive()
+        }
+        #expect(session.screen == .locked)
+    }
+
+    /// A lock while the password check is on the wire: the token it brings back goes
+    /// nowhere, the request is never sent, and the sheet is gone after the next unlock.
+    @Test(arguments: LockKind.allCases)
+    func aLockMidConfirmSendsNoRequestAndLeavesNoStep(kind: LockKind) async throws {
+        let recorder = Recorder(policy: DeletionPolicy())
+        let clock = WriteTestClock()
+        let session = await DeletionAccounts.signedInAndUnlocked(recorder: recorder, clock: clock)
+        await session.deletion.begin()
+        session.deletion.continueToConfirm()
+        let held = HeldReply()
+        recorder.server.holdNextPost(to: "/functions/v1/confirm-sensitive-action", held)
+        let confirm = Task { await session.deletion.confirm(secret: VectorAccounts.password) }
+        await held.untilArrived()
+        lockApp(session, kind, clock: clock)
+        #expect(session.deletion.step == nil)
+        #expect(!session.deletion.isWorking)
+        held.open()
+        await confirm.value
+
+        #expect(recorder.deletionCalls == ["status", "confirm password"])
+        #expect(recorder.server.deletionRow(for: account.userId) == nil)
+        #expect(session.deletion.step == nil)
+        #expect(session.deletion.error == nil)
+        #expect(!session.deletion.isWorking)
+        #expect(session.screen == .locked)
+        #expect(session.user?.id.value == account.userId)
+        #expect(!recorder.requests.contains { $0.path == "/auth/v1/logout" })
+        // Unlock again: Settings opens with no stale sheet, and a new flow works.
+        await session.unlock(passphrase: account.rightPassphrase)
+        #expect(session.screen == .unlocked)
+        #expect(session.deletion.step == nil)
+        await session.deletion.begin()
+        #expect(session.deletion.step != nil)
+    }
+
+    /// A lock with "Letting go" or "Confirm it's you" open, or while the status is read
+    /// for it: the flow closes and nothing it was waiting for opens it again.
+    @Test(arguments: LockKind.allCases)
+    func aLockClosesAnOpenSheetAndALateBeginOpensNothing(kind: LockKind) async throws {
+        let recorder = Recorder(policy: DeletionPolicy())
+        let clock = WriteTestClock()
+        let session = await DeletionAccounts.signedInAndUnlocked(recorder: recorder, clock: clock)
+        await session.deletion.begin()
+        session.deletion.continueToConfirm()
+        lockApp(session, kind, clock: clock)
+        #expect(session.deletion.step == nil)
+
+        await session.unlock(passphrase: account.rightPassphrase)
+        let held = HeldReply()
+        recorder.server.holdNextDeletionStatusRead(held)
+        let begin = Task { await session.deletion.begin() }
+        await held.untilArrived()
+        lockApp(session, kind, clock: clock)
+        held.open()
+        await begin.value
+        #expect(session.deletion.step == nil)
+        #expect(!session.deletion.isWorking)
+    }
+
+    /// Welcome back works on the unlock screen: Stay and Continue letting go.
+    @Test func welcomeBackWorksWhileLockedAndALockDoesNotCloseIt() async throws {
+        let recorder = Recorder(policy: DeletionPolicy())
+        let clock = WriteTestClock()
+        recorder.server.add(account)
+        recorder.server.setDeletionRow(FakeSupabaseServer.pendingRow(userId: account.userId, releaseAt: Date().addingTimeInterval(3 * 86_400)), for: account.userId)
+        let session = AppSession(gateway: recorder.gateway(), now: clock.now)
+        await session.start()
+        await session.signIn(email: account.email, password: VectorAccounts.password)
+        #expect(session.screen == .locked)
+        await session.deletion.checkAfterSignIn()
+        #expect(session.deletion.welcomeBack != nil)
+        // A lock on the unlock screen (it moves the epoch) leaves the prompt up.
+        session.lock()
+        #expect(session.deletion.welcomeBack != nil)
+
+        let held = HeldReply()
+        recorder.server.holdNextPost(to: "/rest/v1/rpc/cancel_account_deletion", held)
+        let stay = Task { await session.deletion.stay() }
+        await held.untilArrived()
+        session.lock()
+        held.open()
+        await stay.value
+        #expect(session.deletion.welcomeBack == nil)
+        #expect(session.deletion.banner == DeletionCopy.welcomeHome)
+        #expect(recorder.server.deletionRow(for: account.userId)?["status"] == .string("cancelled"))
+        #expect(session.screen == .locked)
+        #expect(!session.deletion.isWorking)
+    }
+
+    @Test func continueLettingGoWorksWhileLocked() async throws {
+        let recorder = Recorder(policy: DeletionPolicy())
+        recorder.server.add(account)
+        recorder.server.setDeletionRow(FakeSupabaseServer.pendingRow(userId: account.userId, releaseAt: Date().addingTimeInterval(3 * 86_400)), for: account.userId)
+        let session = AppSession(gateway: recorder.gateway())
+        await session.start()
+        await session.signIn(email: account.email, password: VectorAccounts.password)
+        await session.deletion.checkAfterSignIn()
+        session.lock()
+        #expect(session.deletion.welcomeBack != nil)
+        await session.deletion.continueLettingGo()
+        #expect(session.screen == .signIn)
+        #expect(recorder.server.deletionRow(for: account.userId)?["status"] == .string("pending"))
+    }
+
+    /// A status read that started before Stay and answers after it never brings back
+    /// Welcome back or the pending status.
+    @Test func aSlowStatusReadAfterStayChangesNothing() async throws {
+        let recorder = Recorder(policy: DeletionPolicy())
+        recorder.server.add(account)
+        recorder.server.setDeletionRow(FakeSupabaseServer.pendingRow(userId: account.userId, releaseAt: Date().addingTimeInterval(3 * 86_400)), for: account.userId)
+        let session = AppSession(gateway: recorder.gateway())
+        await session.start()
+        await session.signIn(email: account.email, password: VectorAccounts.password)
+        await session.unlock(passphrase: account.rightPassphrase)
+        #expect(session.screen == .unlocked)
+
+        // The sign-in check, slow on the network, still reads "pending".
+        let held = HeldReply()
+        recorder.server.holdNextDeletionStatusRead(held)
+        let slow = Task { await session.deletion.checkAfterSignIn() }
+        await held.untilArrived()
+        // Meanwhile Settings reads it again and Stay cancels it.
+        await session.deletion.refresh()
+        await session.deletion.stay()
+        #expect(session.deletion.status == .none)
+        held.open()
+        await slow.value
+
+        #expect(session.deletion.status == .none)
+        #expect(session.deletion.welcomeBack == nil)
+        #expect(recorder.server.deletionRow(for: account.userId)?["status"] == .string("cancelled"))
+    }
+
+    /// The emailed code is used up once it is accepted. If the request then fails, the
+    /// step offers a new code, as the web starts again at "Send code".
+    @Test func aFailedRequestAfterTheCodeOffersANewCode() async throws {
+        let recorder = Recorder(policy: DeletionPolicy())
+        let session = await DeletionAccounts.signedInAndUnlocked(recorder: recorder, provider: "google")
+        let deletion = session.deletion
+        await deletion.begin()
+        deletion.continueToConfirm()
+        await deletion.sendCode()
+        let identity = DeletionIdentity(method: .emailCode(providerLabel: "Google"), email: account.email)
+        recorder.server.scriptDeletion(path: "/rest/v1/rpc/request_account_deletion", .json(status: 500, ["message": .string("fake failure")]))
+        let code = try #require(recorder.server.emailedCode(for: account.userId))
+        await deletion.confirm(secret: code)
+        #expect(deletion.error == DeletionCopy.generic)
+        #expect(deletion.step == .confirm(identity, codeSent: false))
+        #expect(!deletion.isWorking)
+
+        // A new code, then the request goes through.
+        await deletion.sendCode()
+        #expect(deletion.step == .confirm(identity, codeSent: true))
+        let second = try #require(recorder.server.emailedCode(for: account.userId))
+        await deletion.confirm(secret: second)
+        #expect(recorder.server.deletionRow(for: account.userId)?["status"] == .string("pending"))
+        #expect(session.screen == .signIn)
+    }
+
+    /// A wrong code is not used up: the step keeps the code field.
+    @Test func aWrongCodeKeepsTheCodeField() async throws {
+        let recorder = Recorder(policy: DeletionPolicy())
+        let session = await DeletionAccounts.signedInAndUnlocked(recorder: recorder, provider: "google")
+        let deletion = session.deletion
+        await deletion.begin()
+        deletion.continueToConfirm()
+        await deletion.sendCode()
+        await deletion.confirm(secret: "000000")
+        #expect(deletion.step == .confirm(DeletionIdentity(method: .emailCode(providerLabel: "Google"), email: account.email), codeSent: true))
+    }
+
+    /// A gateway that answers a confirmation for someone else: nothing is requested,
+    /// and the sheet is not left busy.
+    @Test func aConfirmationForAnotherUserRequestsNothingAndIsNotLeftBusy() async throws {
+        let recorder = Recorder(policy: DeletionPolicy())
+        recorder.server.add(account)
+        let gateway = recorder.gateway()
+        let session = AppSession(gateway: gateway)
+        await session.start()
+        await session.signIn(email: account.email, password: VectorAccounts.password)
+        await session.unlock(passphrase: account.rightPassphrase)
+        let real = try #require(gateway.accountDeletion)
+        let model = AccountDeletionModel(gateway: OtherUserConfirmation(base: real))
+        model.session = session
+        await model.begin()
+        model.continueToConfirm()
+        await model.confirm(secret: VectorAccounts.password)
+        #expect(!model.isWorking)
+        #expect(model.error == DeletionCopy.generic)
+        #expect(recorder.deletionCalls == ["status", "confirm password"])
+        #expect(session.screen == .unlocked)
+    }
+
     @Test func noTokenAReusedTokenAndAnotherUsersTokenAreRefused() async throws {
         let recorder = Recorder(policy: DeletionPolicy())
         let other = VectorAccounts.named("migrated-other-user")
@@ -415,4 +622,21 @@ struct DeletionStatusParsingTests {
         #expect(!"\(confirmation)".contains("fake-token"))
         #expect(!String(reflecting: confirmation).contains("fake-token"))
     }
+}
+
+/// Answers every confirmation for a different user id.
+private struct OtherUserConfirmation: AccountDeletionGateway {
+    let base: any AccountDeletionGateway
+    private static let other = LowercaseUUID("0b1e5e75-0000-4000-8000-00000000beef")!
+
+    func identity(for userId: LowercaseUUID) async throws -> DeletionIdentity { try await base.identity(for: userId) }
+    func deletionStatus(for userId: LowercaseUUID) async throws -> AccountDeletionStatus? { try await base.deletionStatus(for: userId) }
+    func confirm(password: String, for userId: LowercaseUUID) async throws -> DeletionConfirmation {
+        let real = try await base.confirm(password: password, for: userId)
+        return DeletionConfirmation(userId: Self.other, token: real.token, expiresAt: real.expiresAt)
+    }
+    func sendCode(for userId: LowercaseUUID) async throws { try await base.sendCode(for: userId) }
+    func confirm(code: String, for userId: LowercaseUUID) async throws -> DeletionConfirmation { try await base.confirm(code: code, for: userId) }
+    func requestDeletion(with confirmation: DeletionConfirmation) async throws -> AccountDeletionStatus { try await base.requestDeletion(with: confirmation) }
+    func cancelDeletion(for userId: LowercaseUUID) async throws -> AccountDeletionStatus? { try await base.cancelDeletion(for: userId) }
 }

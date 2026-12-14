@@ -51,7 +51,11 @@ struct SessionRootView: View {
             }
             .overlay(alignment: .top) {
                 if let banner = session.deletion.banner {
-                    DeletionBanner(text: banner) { session.deletion.clearBanner() }
+                    DeletionBanner(
+                        text: banner,
+                        onDismiss: { session.deletion.clearBanner() },
+                        expire: { await session.deletion.expireBanner(banner, after: .seconds(8)) }
+                    )
                         .transition(.opacity)
                 }
             }

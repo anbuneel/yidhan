@@ -289,10 +289,13 @@ struct WelcomeBackScreen: View {
 }
 
 /// A short line at the top of the screen: the farewell after a request, or "Welcome
-/// home" after Stay. Tap to hide; it hides itself after a few seconds.
+/// home" after Stay. Tap to hide. `expire` hides it after a few seconds; the timing
+/// rule lives in `AccountDeletionModel.expireBanner`, where it is tested: a cancelled
+/// wait or a newer banner hides nothing.
 struct DeletionBanner: View {
     let text: String
     let onDismiss: () -> Void
+    var expire: () async -> Void = {}
 
     var body: some View {
         Text(text)
@@ -309,10 +312,7 @@ struct DeletionBanner: View {
             .padding(.top, 8)
             .onTapGesture(perform: onDismiss)
             .accessibilityAddTraits(.isStaticText)
-            .task(id: text) {
-                try? await Task.sleep(for: .seconds(8))
-                onDismiss()
-            }
+            .task(id: text) { await expire() }
     }
 }
 

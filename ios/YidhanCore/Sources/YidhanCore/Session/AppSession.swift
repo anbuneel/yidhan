@@ -354,7 +354,7 @@ public final class AppSession {
         case .success(.wrongPassphrase):
             recordFailedAttempt(for: user.id)
         case .failure(let error):
-            handleUnlockFailure(error)
+            await handleUnlockFailure(error)
         }
     }
 
@@ -472,6 +472,7 @@ public final class AppSession {
             Task { await pending.discard() }
         }
         dropSetupWork()
+        dropDeletionFlow()
     }
 
     // MARK: Recovery key
@@ -1150,7 +1151,9 @@ public final class AppSession {
             return
         }
         isWorking = false
-        if writeSent { setupWriteSent = true }
+        // The store refuses `changedElsewhere` before it sends: nothing went out.
+        let refusedBeforeSending = if case .failure(VaultProcedureError.changedElsewhere) = result { true } else { false }
+        if writeSent, !refusedBeforeSending { setupWriteSent = true }
 
         switch result {
         case .success(let keys):
@@ -1159,7 +1162,12 @@ public final class AppSession {
             setupKeys = keys
             setupRecoveryKey = nil
             setupStep = .done
-        case .failure(VaultProcedureError.alreadySetUp), .failure(VaultProcedureError.changedElsewhere):
+        case .failure(VaultProcedureError.changedElsewhere):
+            // A setup field changed while this saved, but the account is still not set
+            // up (the store checks that first). Nothing was written: stay, and the next
+            // Save reads again.
+            setupError = SetupCopy.changedWhileSaving
+        case .failure(VaultProcedureError.alreadySetUp):
             // Another device finished first. Nothing here was written over it: unlock
             // with that passphrase.
             epoch += 1
@@ -1194,6 +1202,23 @@ public final class AppSession {
     /// can write it, otherwise "Finish setup on the web".
     private func notSetUpScreen(for userId: LowercaseUUID) -> Screen {
         gateway?.accountSetupStore(for: userId, mayWrite: { false }) == nil ? .needsWebSetup : .setUp
+    }
+
+    /// An unlock found no salt. Route as `checkSetUp` does: an account with a vault but
+    /// no salt cannot be set up here. The unlock just read the account; this reads it
+    /// once more for the vault, and stays on the unlock screen if that read fails.
+    private func routeNotSetUp() async {
+        guard let user else {
+            screen = .needsWebSetup
+            return
+        }
+        await checkSetUp(for: user)
+    }
+
+    /// Part of every epoch bump: the Settings deletion flow closes, and its late results
+    /// go nowhere. Welcome back and its status are kept (`AccountDeletionModel`).
+    private func dropDeletionFlow() {
+        deletion.vaultLocked()
     }
 
     /// Auto-lock on the setup screen. Before the write is confirmed, setup starts again
@@ -1269,10 +1294,10 @@ public final class AppSession {
         }
     }
 
-    private func handleUnlockFailure(_ error: any Error) {
+    private func handleUnlockFailure(_ error: any Error) async {
         switch error {
         case PassphraseUnlock.Failure.notSetUp:
-            screen = user.map { notSetUpScreen(for: $0.id) } ?? .needsWebSetup
+            await routeNotSetUp()
         case PassphraseUnlock.Failure.invalidSalt:
             unlockNotice = .message(UnlockCopy.invalidSalt)
         case PassphraseUnlock.Failure.incompleteKeyCheck:

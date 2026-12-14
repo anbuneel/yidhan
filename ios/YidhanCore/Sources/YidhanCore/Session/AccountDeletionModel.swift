@@ -14,6 +14,10 @@ import Observation
 ///
 /// Every result is dropped when the signed-in account changed while it ran (a sign-out,
 /// or a sign-in as someone else), so a late answer changes nothing for the next user.
+/// The Settings flow ("Letting go", "Confirm it's you") also closes on every lock, and
+/// its late results are dropped: a token minted before a lock is never sent. Welcome
+/// back, Stay and the status work on the unlock screen, so a lock leaves them alone.
+/// Status reads carry a sequence: an older read never replaces a newer result.
 /// The password and the code are passed through once and never kept.
 @MainActor
 @Observable
@@ -53,6 +57,12 @@ public final class AccountDeletionModel {
     @ObservationIgnored private let now: @MainActor () -> Date
     /// The identity read when the flow began, kept until it closes.
     @ObservationIgnored private var identity: DeletionIdentity?
+    /// Moves on every lock: the Settings flow's results check it.
+    @ObservationIgnored private var flowGeneration = 0
+    /// Whether a Settings-flow call (begin, send code, confirm) is running.
+    @ObservationIgnored private var flowRunning = false
+    /// Moves with every status read and every result that sets the status.
+    @ObservationIgnored private var statusSequence = 0
 
     init(gateway: (any AccountDeletionGateway)?, now: @escaping @MainActor () -> Date = { Date() }) {
         self.gateway = gateway
@@ -72,8 +82,35 @@ public final class AccountDeletionModel {
         error = nil
         welcomeBack = nil
         identity = nil
+        flowRunning = false
+        statusSequence += 1
         // The farewell stays on the sign-in screen until someone signs in.
         if signedIn { banner = nil }
+    }
+
+    /// The vault locked (any lock, auto-lock or sign-out). The Settings flow closes and
+    /// whatever it was waiting for goes nowhere. Welcome back and the status stay.
+    func vaultLocked() {
+        flowGeneration += 1
+        guard step != nil || flowRunning else { return }
+        step = nil
+        identity = nil
+        error = nil
+        if flowRunning {
+            flowRunning = false
+            isWorking = false
+        }
+    }
+
+    /// Hides `text` after `delay`, unless the banner changed meanwhile or the wait was
+    /// cancelled (the view went away, or showed a new banner).
+    public func expireBanner(_ text: String, after delay: Duration) async {
+        do {
+            try await Task.sleep(for: delay)
+        } catch {
+            return
+        }
+        if banner == text { banner = nil }
     }
 
     /// After a sign-in or a restored session: read the status, and show "Welcome back"
@@ -97,6 +134,7 @@ public final class AccountDeletionModel {
         guard let gateway, let context = currentContext(), step == nil, !isWorking else { return }
         error = nil
         isWorking = true
+        flowRunning = true
         let result: Result<(AccountDeletionStatus?, DeletionIdentity), any Error>
         do {
             let found = try await gateway.deletionStatus(for: context.userId)
@@ -108,8 +146,10 @@ public final class AccountDeletionModel {
         } catch {
             result = .failure(error)
         }
-        guard isCurrent(context) else { return }
+        guard isCurrentFlow(context) else { return }
         isWorking = false
+        flowRunning = false
+        if case .success = result { statusSequence += 1 }
         switch result {
         case .success((let found, let identity)):
             if let found, found.isActive {
@@ -149,6 +189,7 @@ public final class AccountDeletionModel {
         else { return }
         error = nil
         isWorking = true
+        flowRunning = true
         let result: Result<Void, any Error>
         do {
             try await gateway.sendCode(for: context.userId)
@@ -156,8 +197,9 @@ public final class AccountDeletionModel {
         } catch {
             result = .failure(error)
         }
-        guard isCurrent(context), case .confirm(identity, false) = step else { return }
+        guard isCurrentFlow(context), case .confirm(identity, false) = step else { return }
         isWorking = false
+        flowRunning = false
         switch result {
         case .success:
             step = .confirm(identity, codeSent: true)
@@ -187,23 +229,35 @@ public final class AccountDeletionModel {
             return
         }
         isWorking = true
+        flowRunning = true
 
         let result: Result<AccountDeletionStatus, any Error>
+        // Whether the password or the code was accepted. An emailed code is used up then.
+        var verified = false
         do {
             let confirmation = usesCode
                 ? try await gateway.confirm(code: value, for: context.userId)
                 : try await gateway.confirm(password: value, for: context.userId)
-            // Signed out or switched while the check ran: the token goes nowhere.
-            guard isCurrent(context), confirmation.userId == context.userId else { return }
+            // Locked, signed out or switched while the check ran: the token goes nowhere.
+            guard isCurrentFlow(context) else { return }
+            verified = true
+            guard confirmation.userId == context.userId else {
+                isWorking = false
+                flowRunning = false
+                error = DeletionCopy.generic
+                return
+            }
             result = .success(try await gateway.requestDeletion(with: confirmation))
         } catch {
             result = .failure(error)
         }
-        guard isCurrent(context) else { return }
+        guard isCurrentFlow(context) else { return }
         isWorking = false
+        flowRunning = false
 
         switch result {
         case .success(let request):
+            statusSequence += 1
             step = nil
             self.identity = nil
             status = request.isActive ? .pending(request) : .none
@@ -214,6 +268,9 @@ public final class AccountDeletionModel {
             await session?.signOut()
         case .failure(let failure):
             error = DeletionCopy.text(for: failure)
+            // The code was used up by the check. As on the web, where the re-auth closes
+            // and the next try starts at "Send code": offer a new code.
+            if usesCode, verified { step = .confirm(identity, codeSent: false) }
         }
     }
 
@@ -234,6 +291,7 @@ public final class AccountDeletionModel {
         isWorking = false
         switch result {
         case .success:
+            statusSequence += 1
             status = .none
             welcomeBack = nil
             banner = DeletionCopy.welcomeHome
@@ -260,11 +318,17 @@ public final class AccountDeletionModel {
     private struct Context {
         let userId: LowercaseUUID
         let generation: Int
+        let flow: Int
     }
 
     private func currentContext() -> Context? {
         guard let session, let user = session.user else { return nil }
-        return Context(userId: user.id, generation: session.accountGeneration)
+        return Context(userId: user.id, generation: session.accountGeneration, flow: flowGeneration)
+    }
+
+    /// The account is the same and the vault has not locked since the flow call began.
+    private func isCurrentFlow(_ context: Context) -> Bool {
+        isCurrent(context) && flowGeneration == context.flow
     }
 
     private func isCurrent(_ context: Context) -> Bool {
@@ -274,6 +338,8 @@ public final class AccountDeletionModel {
 
     private func loadStatus(_ context: Context, showWelcomeBack: Bool) async {
         guard let gateway else { return }
+        statusSequence += 1
+        let sequence = statusSequence
         status = .loading
         let result: Result<AccountDeletionStatus?, any Error>
         do {
@@ -281,7 +347,8 @@ public final class AccountDeletionModel {
         } catch {
             result = .failure(error)
         }
-        guard isCurrent(context) else { return }
+        // Signed out or switched, or a newer read, a Stay or a request finished first.
+        guard isCurrent(context), sequence == statusSequence else { return }
         switch result {
         case .success(let found):
             if let found, found.isActive {

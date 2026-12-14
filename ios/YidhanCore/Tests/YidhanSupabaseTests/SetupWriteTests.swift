@@ -208,6 +208,30 @@ struct SetupWriteTests {
         #expect(session.screen == .setUp)
     }
 
+    /// A setup field changed while saving, but the account is still not set up (here a
+    /// stray key check, with no salt and no vault). Not "set up on another device": the
+    /// screen stays, nothing is written, and Save again writes once.
+    @Test func aChangedSetupFieldOnAnAccountStillNotSetUpStaysAndRetries() async throws {
+        let recorder = SetupSession.recorder()
+        let session = await SetupSession.onSetUp(recorder)
+        let key = try await SetupSession.toConfirm(session)
+        // Lands between the procedure's read and the store's fresh read.
+        recorder.server.changeMetadata(afterSkippingReads: 1, userId: newUserId) { metadata in
+            metadata["encryption_key_check"] = .string("ZmFrZSBzdHJheSBrZXkgY2hlY2s=")
+        }
+        await session.saveSetup(typedRecoveryKey: key)
+        #expect(session.screen == .setUp)
+        #expect(session.setupStep == .confirmRecoveryKey)
+        #expect(session.setupError == SetupCopy.changedWhileSaving)
+        #expect(!session.setupWriteSent)
+        #expect(recorder.writes.isEmpty)
+        #expect(session.keyHolder.isEmpty)
+
+        await session.saveSetup(typedRecoveryKey: key)
+        #expect(session.setupStep == .done)
+        #expect(recorder.writes.count == 1)
+    }
+
     @Test func noKeyIsHeldWhileTheReadBackIsOnTheWire() async throws {
         let recorder = SetupSession.recorder()
         let session = await SetupSession.onSetUp(recorder)

@@ -116,16 +116,10 @@ actor SupabaseMetadataStore: AccountMetadataStore {
 
         // Rule 1 again, at the wire: read fresh immediately before the write.
         let fresh = try await freshRead()
-        // Rule 2: every field the patch replaces is still what the procedure saw. If
-        // another device changed one, stop.
-        for key in patch.keys where !Self.storedEqual(fresh.metadata[key], expected.metadata[key]) {
-            throw VaultProcedureError.changedElsewhere
-        }
-        // Rule 5: nothing this build cannot read is replaced, and nothing it does not
-        // know is dropped.
-        try Self.checkKeepsWhatItCannotRead(patch: patch, stored: fresh.metadata)
-        // Setup writes only into an account that has never been set up. Rule 2 already
-        // compared these with the procedure's read; this holds even if that read saw one.
+        // Setup writes only into an account that has never been set up. Checked before
+        // rule 2, so a salt or a vault from another device always reads as "set up
+        // elsewhere"; `changedElsewhere` from setup then means a setup field changed on
+        // an account that is still not set up, and a retry reads again.
         if purpose == .setup {
             guard
                 fresh.metadata["encryption_salt"]?.isTruthy != true,
@@ -134,6 +128,14 @@ actor SupabaseMetadataStore: AccountMetadataStore {
                 throw VaultProcedureError.alreadySetUp
             }
         }
+        // Rule 2: every field the patch replaces is still what the procedure saw. If
+        // another device changed one, stop.
+        for key in patch.keys where !Self.storedEqual(fresh.metadata[key], expected.metadata[key]) {
+            throw VaultProcedureError.changedElsewhere
+        }
+        // Rule 5: nothing this build cannot read is replaced, and nothing it does not
+        // know is dropped.
+        try Self.checkKeepsWhatItCannotRead(patch: patch, stored: fresh.metadata)
 
         let session = try await writingSession()
         // A lock, an auto-lock or a sign-out since the procedure started: stop. Nothing

@@ -26,7 +26,7 @@ beforeAll(() => {
   }
 });
 
-import { fromBase64, verifyKeyCheck, KEY_CHECK_VERSION } from '../encryption';
+import { deriveKeys, fromBase64, verifyKeyCheck, KEY_CHECK_VERSION } from '../encryption';
 import { copyMasterKey } from '../vaultKey';
 import { parseKeyCheckVersion, readRecoveryWrap, readVaultMetadata, selectKeyCheck } from '../vaultMetadata';
 import { passphraseUnlock } from '../../services/vaultUnlock';
@@ -161,9 +161,26 @@ describe('swift-store-vectors.json, read by the web code', () => {
     expect(vault.keyCheckVersion).toBe(1);
     expect(readRecoveryWrap(vault.recoveryWrap).status).toBe('valid');
 
-    // A wrong passphrase opens nothing, and the legacy check is retired: the passphrase
-    // opens only through the vault.
+    // A wrong passphrase opens nothing.
     expect(await unlock(account, `${account.passphrase} `)).toBeNull();
+
+    // The legacy key check is retired, as the web's setup writes it: neither the legacy
+    // derivation of the right passphrase nor K opens it, so the passphrase opens only
+    // through the vault.
+    const legacyCheck = {
+      keyCheck: account.metadata.encryption_key_check as string,
+      keyCheckIv: account.metadata.encryption_key_check_iv as string,
+      version: parseKeyCheckVersion(account.metadata.encryption_key_check_version) ?? KEY_CHECK_VERSION,
+    };
+    const legacyKeys = await deriveKeys(account.passphrase, fromBase64(account.metadata.encryption_salt as string));
+    expect(
+      await verifyKeyCheck(legacyKeys.encryptionKey, legacyCheck.keyCheck, legacyCheck.keyCheckIv, account.userId, legacyCheck.version)
+    ).toBe(false);
+    const opened = await unlock(account, account.passphrase);
+    if (!opened) throw new Error('did not unlock');
+    expect(
+      await verifyKeyCheck(opened.keys.encryptionKey, legacyCheck.keyCheck, legacyCheck.keyCheckIv, account.userId, legacyCheck.version)
+    ).toBe(false);
 
     const recovered = await recoveryUnlock({
       recoveryKey: account.recoveryKeyText,

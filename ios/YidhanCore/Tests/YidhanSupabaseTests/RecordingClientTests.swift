@@ -123,6 +123,25 @@ struct RecordingClientTests {
         #expect(recorder.requests.map(\.description) == ["POST /auth/v1/token?grant_type=password", "GET /auth/v1/user"])
     }
 
+    /// The setup check at sign-in failed, so the unlock screen shows. An unlock then
+    /// finds no salt: it routes as the setup check does. A vault with no salt is never
+    /// sent through setup; no vault is.
+    @Test(arguments: [("no-salt", AppSession.Screen.setUp), ("no-salt-with-vault", .needsWebSetup)])
+    func anUnlockThatFindsNoSaltRoutesAsTheSetupCheck(name: String, screen: AppSession.Screen) async {
+        let account = VectorAccounts.named(name)
+        let recorder = Recorder()
+        recorder.server.add(account)
+        recorder.server.failUserRead(afterSkipping: 0, with: URLError(.notConnectedToInternet))
+        let session = AppSession(gateway: recorder.gateway())
+        await session.start()
+        await session.signIn(email: account.email, password: VectorAccounts.password)
+        #expect(session.screen == .locked)
+        await session.unlock(passphrase: "Fake unlock passphrase 169")
+        #expect(session.screen == screen)
+        #expect(recorder.writes.isEmpty)
+        #expect(recorder.violations.isEmpty, "\(recorder.violations)")
+    }
+
     @Test func thePassphraseNeverLeavesTheDevice() async {
         let account = VectorAccounts.named("migrated")
         let recorder = Recorder()

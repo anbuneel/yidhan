@@ -86,3 +86,30 @@ struct SetupAndDeletionCopyTests {
         #expect(!(try String(contentsOf: app.appending(path: "Yidhan/Settings/DeletionViews.swift"), encoding: .utf8)).contains("UIPasteboard"))
     }
 }
+
+/// The banner's timing rule (`DeletionBanner` calls it): a cancelled wait, or a wait for
+/// a banner that was replaced, hides nothing.
+@MainActor
+@Suite("Deletion banner")
+struct DeletionBannerTests {
+    @Test func theBannerHidesItselfAfterTheWait() async {
+        let model = AccountDeletionModel.forGallery(banner: "Welcome home")
+        await model.expireBanner("Welcome home", after: .milliseconds(1))
+        #expect(model.banner == nil)
+    }
+
+    @Test func aCancelledWaitHidesNothing() async {
+        let model = AccountDeletionModel.forGallery(banner: "Welcome home")
+        let wait = Task { await model.expireBanner("Welcome home", after: .seconds(60)) }
+        wait.cancel()
+        await wait.value
+        #expect(model.banner == "Welcome home")
+    }
+
+    @Test func theWaitForAnOldBannerLeavesTheNewOne() async {
+        let model = AccountDeletionModel.forGallery(banner: "Your account will be deleted on 28 December 2026. Sign in before then to cancel.")
+        await model.expireBanner("Welcome home", after: .milliseconds(1))
+        #expect(model.banner?.hasPrefix("Your account will be deleted") == true)
+    }
+}
+

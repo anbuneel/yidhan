@@ -208,8 +208,12 @@ final class RecordingURLProtocol: URLProtocol, @unchecked Sendable {
         if let held = recorder.server.takeHold(for: recorded) {
             // Answer later, on this loading thread's run loop, once the test releases it.
             nonisolated(unsafe) let runLoop = CFRunLoopGetCurrent()
+            // A held deletion-status read is answered from the server as it stood when
+            // the read arrived, as a slow network delivers an old answer late.
+            let early = recorded.method == "GET" && recorded.path.hasPrefix("/rest/v1/account_deletion_requests")
+                ? recorder.handle(recorded) : nil
             held.hold { [self] in
-                let reply = recorder.handle(recorded)
+                let reply = early ?? recorder.handle(recorded)
                 CFRunLoopPerformBlock(runLoop, CFRunLoopMode.commonModes.rawValue) { self.deliver(reply, for: url) }
                 CFRunLoopWakeUp(runLoop)
             }
@@ -473,6 +477,9 @@ final class FakeSupabaseServer: @unchecked Sendable {
     func takeHold(for request: RecordedRequest) -> HeldReply? {
         lock.withLock {
             if request.method == "POST", let held = deletion.holds.removeValue(forKey: request.path) {
+                return held
+            }
+            if request.method == "GET", let held = deletion.holds.removeValue(forKey: "GET \(request.path)") {
                 return held
             }
             if request.path == "/auth/v1/token", request.query["grant_type"] == "pkce", let held = heldCodeExchange {

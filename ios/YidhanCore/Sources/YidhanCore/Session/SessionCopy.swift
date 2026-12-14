@@ -205,6 +205,7 @@ public enum SetupCopy {
     public static let setUpElsewhere = "This account was set up on another device. Unlock it with that passphrase."
     public static let failed = "Setup didn\u{2019}t finish. Try again."
     /// The write went out and was not confirmed. iOS only: the web shows `failed`.
+    public static let changedWhileSaving = "Your account changed while this was saving. Nothing was saved. Try again."
     public static let notSavedYet = "Your setup is not saved yet. Try again. Your recovery key stays the same."
 
     /// The text for a failed save. Never the error's own text.
