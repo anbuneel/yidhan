@@ -7,7 +7,9 @@ import YidhanCore
 ///
 ///     xcrun simctl launch booted com.yidhan.app -SessionGallery wrong-passphrase
 ///
-/// States: not-configured, sign-in, sign-in-error, unlock, unlock-with-recovery-key,
+/// States: not-configured, sign-in, sign-in-error, sign-in-oauth-working,
+/// sign-in-oauth-error, check-web-session (the sheet's completion handler driven from
+/// background threads, no sheet; writes `Documents/web-session-self-check.txt`), unlock, unlock-with-recovery-key,
 /// wrong-passphrase, lockout, needs-web-setup, recovery-key, recovery-key-invalid,
 /// recovery-key-wrong, recovery-key-none, recovery-key-failed, new-passphrase,
 /// new-passphrase-too-short, new-passphrase-few-classes, new-passphrase-mismatch,
@@ -30,6 +32,14 @@ struct SessionGallery: View {
             SignInScreen(error: nil, isWorking: false, onSignIn: { _, _ in })
         case "sign-in-error":
             SignInScreen(error: SignInErrorText.invalidCredentials, isWorking: false, onSignIn: { _, _ in }, initialEmail: "reader@example.com")
+        case "sign-in-oauth-working":
+            // The Google sheet is up: its button reads "Redirecting...", the rest wait.
+            SignInScreen(error: nil, isWorking: true, onSignIn: { _, _ in }, oauthProvider: .google)
+        case "check-web-session":
+            WebSessionSelfCheckView()
+        case "sign-in-oauth-error":
+            // A GitHub sign-in that came back with an error from the provider.
+            SignInScreen(error: SignInErrorText.generic, isWorking: false, onSignIn: { _, _ in })
         case "unlock":
             UnlockScreen(notice: nil, lockoutSeconds: nil, isWorking: false, onUnlock: { _ in }, onSignOut: {})
         case "unlock-with-recovery-key":
@@ -78,6 +88,27 @@ struct SessionGallery: View {
 
     private func newPassphrase(error: String?) -> some View {
         NewPassphraseScreen(error: error, isWorking: false, onSave: { _, _ in }, onCancel: {})
+    }
+}
+#endif
+
+#if DEBUG
+/// Runs `SystemWebAuthenticationSession.selfCheckCompletionOffTheMainThread()` and shows
+/// and saves the lines. No sheet opens and nothing reaches the network.
+struct WebSessionSelfCheckView: View {
+    @State private var lines: [String] = ["running"]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(lines, id: \.self) { Text($0).font(.footnote.monospaced()) }
+        }
+        .padding()
+        .task {
+            let result = await SystemWebAuthenticationSession().selfCheckCompletionOffTheMainThread()
+            lines = result
+            let file = URL.documentsDirectory.appending(path: "web-session-self-check.txt")
+            try? result.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
+        }
     }
 }
 #endif

@@ -15,6 +15,11 @@ public enum SessionFactory {
         guard let configuration = SupabaseConfiguration(infoDictionary: infoDictionary) else {
             return AppSession(gateway: nil)
         }
-        return AppSession(gateway: SupabaseAuthGateway(configuration: configuration, urlSession: urlSession(), storage: storage()))
+        #if os(iOS)
+        let webSession: (any WebAuthenticationSession)? = SystemWebAuthenticationSession()
+        #else
+        let webSession: (any WebAuthenticationSession)? = nil
+        #endif
+        return AppSession(gateway: SupabaseAuthGateway(configuration: configuration, urlSession: urlSession(), storage: storage(), webSession: webSession))
     }
 }

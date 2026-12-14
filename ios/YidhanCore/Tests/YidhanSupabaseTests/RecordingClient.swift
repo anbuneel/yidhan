@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Supabase
 import Testing
@@ -51,9 +52,10 @@ struct ReadOnlyPolicy: RequestPolicy {
         let path = request.path
         switch (method, path) {
         case ("POST", "/auth/v1/token"):
-            // Password sign-in and token refresh. Neither changes account data.
+            // Password sign-in, token refresh and the PKCE code exchange (169-2). None
+            // changes account data.
             let grant = request.query["grant_type"]
-            return grant == "password" || grant == "refresh_token" ? nil : "token grant \(grant ?? "none")"
+            return ["password", "refresh_token", "pkce"].contains(grant) ? nil : "token grant \(grant ?? "none")"
         case ("GET", "/auth/v1/user"):
             return nil
         case ("POST", "/auth/v1/logout"):
@@ -142,8 +144,12 @@ final class Recorder: @unchecked Sendable {
         return URLSession(configuration: configuration)
     }
 
-    func gateway(storage: InMemoryAuthStorage = InMemoryAuthStorage(), notePageSize: Int = SupabaseNotePuller.defaultPageSize) -> SupabaseAuthGateway {
-        SupabaseAuthGateway(configuration: configuration, urlSession: urlSession(), storage: storage, notePageSize: notePageSize)
+    func gateway(
+        storage: InMemoryAuthStorage = InMemoryAuthStorage(),
+        notePageSize: Int = SupabaseNotePuller.defaultPageSize,
+        webSession: (any WebAuthenticationSession)? = nil
+    ) -> SupabaseAuthGateway {
+        SupabaseAuthGateway(configuration: configuration, urlSession: urlSession(), storage: storage, notePageSize: notePageSize, webSession: webSession)
     }
 
     func handle(_ request: RecordedRequest) -> FakeSupabaseServer.Reply {
@@ -331,6 +337,10 @@ final class FakeSupabaseServer: @unchecked Sendable {
     private var failingRead: (skip: Int, error: URLError)?
     private var writeScript: [WriteReply] = []
     private var readChanges: [(skip: Int, userId: String, change: @Sendable (inout [String: JSONValue]) -> Void)] = []
+    /// OAuth codes the fake provider issued, each bound to the PKCE challenge of the
+    /// authorize URL it answered. Used once.
+    private var oauthCodes: [String: (email: String, challenge: String)] = [:]
+    private var heldCodeExchange: HeldReply?
 
     /// How the next `PUT /auth/v1/user` is answered.
     enum WriteReply {
@@ -438,8 +448,25 @@ final class FakeSupabaseServer: @unchecked Sendable {
         lock.withLock { heldRestRead = ("\(table)@\(offset)", held) }
     }
 
+    /// What the provider and the auth server do between the authorize URL and the
+    /// redirect: a new single-use code for `email`, bound to `challenge`.
+    func issueOAuthCode(for email: String, challenge: String) -> String {
+        let code = UUID().uuidString.lowercased()
+        lock.withLock { oauthCodes[code] = (email, challenge) }
+        return code
+    }
+
+    /// The next PKCE code exchange waits until the test opens `held`.
+    func holdNextCodeExchange(_ held: HeldReply) {
+        lock.withLock { heldCodeExchange = held }
+    }
+
     func takeHold(for request: RecordedRequest) -> HeldReply? {
         lock.withLock {
+            if request.path == "/auth/v1/token", request.query["grant_type"] == "pkce", let held = heldCodeExchange {
+                heldCodeExchange = nil
+                return held
+            }
             if request.method == "PUT", request.path == "/auth/v1/user", let held = heldWrite {
                 heldWrite = nil
                 return held
@@ -503,6 +530,22 @@ final class FakeSupabaseServer: @unchecked Sendable {
                     account.password == body?["password"] as? String
                 else {
                     return .json(status: 400, ["code": .string("invalid_credentials"), "message": .string("Invalid login credentials")])
+                }
+                return issueSession(for: account)
+            case ("POST", "/auth/v1/token") where request.query["grant_type"] == "pkce":
+                // GoTrue's PKCE grant: the code, once, with the verifier whose S256 hash
+                // is the challenge the authorize URL carried.
+                let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any]
+                guard
+                    let code = body?["auth_code"] as? String,
+                    let verifier = body?["code_verifier"] as? String,
+                    let issued = oauthCodes.removeValue(forKey: code),
+                    let account = accounts[issued.email]
+                else {
+                    return .json(status: 404, ["code": .string("flow_state_not_found"), "message": .string("invalid flow state, no valid flow state found")])
+                }
+                guard Self.s256(verifier) == issued.challenge else {
+                    return .json(status: 400, ["code": .string("bad_code_verifier"), "message": .string("code challenge does not match previously saved code verifier")])
                 }
                 return issueSession(for: account)
             case ("POST", "/auth/v1/token") where request.query["grant_type"] == "refresh_token":
@@ -619,6 +662,14 @@ final class FakeSupabaseServer: @unchecked Sendable {
             "app_metadata": .object(["provider": .string("email")]),
             "user_metadata": .object(account.metadata),
         ])
+    }
+
+    /// PKCE S256: base64url of SHA-256, no padding.
+    static func s256(_ verifier: String) -> String {
+        Data(SHA256.hash(data: Data(verifier.utf8))).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
     }
 
     private static func fakeJWT(sub: String, lifetime: Int) -> String {

@@ -23,6 +23,9 @@ struct SignInScreen: View {
     let isWorking: Bool
     let onSignIn: (_ email: String, _ password: String) -> Void
     var initialEmail = ""
+    /// The provider whose sheet is running: its button reads "Redirecting...".
+    var oauthProvider: OAuthProvider? = nil
+    var onOAuth: (OAuthProvider) -> Void = { _ in }
 
     @State private var email = ""
     @State private var password = ""
@@ -37,6 +40,15 @@ struct SignInScreen: View {
                 .padding(.bottom, 16)
             SessionTitle(text: "Welcome back")
                 .padding(.bottom, 24)
+
+            // As on the web: Google and GitHub first, then email.
+            OAuthButtonRow(working: oauthProvider, isEnabled: !isWorking) { provider in
+                focus = nil
+                onOAuth(provider)
+            }
+            .padding(.bottom, 20)
+            OrContinueWithEmail()
+                .padding(.bottom, 20)
 
             SessionField(label: "Email") {
                 TextField("", text: $email)
@@ -66,7 +78,7 @@ struct SignInScreen: View {
                     .padding(.bottom, 16)
             }
 
-            SessionPrimaryButton(title: "Sign in", isBusy: isWorking, isEnabled: canSubmit, action: submit)
+            SessionPrimaryButton(title: "Sign in", isBusy: isWorking && oauthProvider == nil, isEnabled: canSubmit && !isWorking, action: submit)
         }
         .onAppear { if email.isEmpty { email = initialEmail } }
     }
