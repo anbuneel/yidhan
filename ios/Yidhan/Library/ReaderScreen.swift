@@ -6,6 +6,7 @@ import YidhanCore
 /// (the library was cleared while this screen was on its way in), nothing is shown.
 struct ReaderScreen: View {
     let note: LibraryNote?
+    @Environment(\.readingScale) private var readingScale
 
     var body: some View {
         Group {
@@ -30,7 +31,8 @@ struct ReaderScreen: View {
     @ViewBuilder private func title(for note: LibraryNote) -> some View {
         if !note.title.isEmpty {
             Text(verbatim: note.title)
-                .font(LibraryFonts.readerTitle)
+                // `LibraryFonts.readerTitle` at the reading text size.
+                .font(.custom("Newsreader16pt-Regular", size: 30 * readingScale, relativeTo: .title))
                 .foregroundStyle(Theme.textPrimary)
                 .accessibilityAddTraits(.isHeader)
                 .fixedSize(horizontal: false, vertical: true)

@@ -108,11 +108,12 @@ enum ReadingFonts {
         }
     }
 
-    static func font(_ role: Role) -> Font {
+    /// `scale` is the reading text size (`readingScale`), applied before Dynamic Type.
+    static func font(_ role: Role, scale: CGFloat = 1) -> Font {
         let family: Family = role == .codeBlock ? .mono : .serif
         return resolvedFont(
             family: family,
-            size: role.baseSize,
+            size: role.baseSize * scale,
             textStyle: role.textStyle,
             bold: role.isBold,
             italic: role.isItalic
@@ -121,10 +122,10 @@ enum ReadingFonts {
 
     /// The font of a marked run in a block of this role. Bold is semibold in Newsreader
     /// (bold in Courier Prime), and inline code is Courier Prime at 0.9em of its block.
-    static func font(_ role: Role, style: InlineStyle) -> Font {
+    static func font(_ role: Role, style: InlineStyle, scale: CGFloat = 1) -> Font {
         let isCode = style.isCode || role == .codeBlock
         let family: Family = isCode ? .mono : .serif
-        let size = style.isCode ? role.inlineCodeSize : role.baseSize
+        let size = (style.isCode ? role.inlineCodeSize : role.baseSize) * scale
         let textStyle = style.isCode ? role.inlineCodeTextStyle : role.textStyle
         return resolvedFont(
             family: family,
@@ -158,8 +159,8 @@ enum ReadingFonts {
 
     /// A list marker: the block's own face, with digits of one width so "10." and
     /// "1000." line up with the numbers above them.
-    static func marker(_ role: Role) -> Font {
-        font(role).monospacedDigit()
+    static func marker(_ role: Role, scale: CGFloat = 1) -> Font {
+        font(role, scale: scale).monospacedDigit()
     }
 
     private static func resolvedFont(
