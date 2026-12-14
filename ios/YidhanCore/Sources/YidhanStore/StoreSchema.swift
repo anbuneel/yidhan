@@ -128,6 +128,19 @@ enum StoreSchema {
                 ) STRICT;
                 """)
         }
+        // 168-3: the pull cursors, kept apart from the rows. The web takes its cursor
+        // from the newest synced row's `lastSyncedAt`, which a push acknowledgement also
+        // moves: another device's write that lands between a pull and a push is then
+        // behind the cursor and never pulled (Codex finding on #348). Here a cursor moves
+        // only when a pull has read its table whole, to the newest `updated_at` read.
+        migrator.registerMigration("3-pull-cursors") { db in
+            try db.execute(sql: """
+                CREATE TABLE pullCursors (
+                  entity TEXT NOT NULL PRIMARY KEY CHECK (entity IN ('notes', 'tags')),
+                  cursor INTEGER NOT NULL
+                ) STRICT;
+                """)
+        }
         return migrator
     }
 }

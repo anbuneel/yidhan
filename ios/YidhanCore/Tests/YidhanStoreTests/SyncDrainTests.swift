@@ -548,6 +548,34 @@ struct SyncDrainShouldNotFireTests {
         #expect(try store.queueEntries().map(\.operation) == ["soft_delete"])
     }
 
+    /// `drain(stopWhen:)`, the hook the sync engine stops a push through: true before
+    /// the start sends nothing; true after the first batch stops before the next.
+    @Test func drainStopWhenStopsBeforeTheFirstOrTheNextBatch() async throws {
+        let directory = Kit.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try Kit.open(directory)
+        let note = SyncKit.id()
+        try SyncKit.pin(store, noteId: note)
+        try store.enqueue(.softDelete, entityType: .note, entityId: note, payload: "{}", at: SyncKit.now)
+        let transport = FakeTransport()
+        let drain = SyncKit.drain(store, transport)
+
+        let before = try await drain.drain(stopWhen: { true })
+        #expect(before.stopped)
+        #expect(before.processed == 0)
+        #expect(transport.sent.isEmpty)
+
+        let afterOne = try await drain.drain(stopWhen: { transport.sent.count >= 1 })
+        #expect(afterOne.stopped)
+        #expect(afterOne.processed == 1)
+        #expect(transport.sent.count == 1)
+        #expect(try store.queueEntries().map(\.operation) == ["soft_delete"])
+
+        let unstopped = try await drain.drain(stopWhen: { false })
+        #expect(!unstopped.stopped)
+        #expect(try store.queueEntries().isEmpty)
+    }
+
     // MARK: Users
 
     @Test func aSecondUsersDrainNeverSeesTheFirstUsersQueue() async throws {

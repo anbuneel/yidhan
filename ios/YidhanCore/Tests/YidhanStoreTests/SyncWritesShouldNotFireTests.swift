@@ -409,7 +409,7 @@ struct StoreMigrationTwoTests {
         #expect(tables.contains("noteConflicts"))
         // Migration 1 is as it shipped: its identifier is unchanged.
         let applied = try store.queue.read { try StoreSchema.migrator.appliedIdentifiers($0) }
-        #expect(applied == ["1-notes-and-sync-queue", "2-server-writes"])
+        #expect(applied == ["1-notes-and-sync-queue", "2-server-writes", "3-pull-cursors"])
     }
 
     @Test func aTagColourMustBeAKnownKey() throws {
