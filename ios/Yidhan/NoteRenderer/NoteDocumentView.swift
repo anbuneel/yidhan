@@ -12,12 +12,26 @@ import YidhanCore
 /// path can open anything.
 struct NoteDocumentView: View {
     let document: NoteDocument
+    /// Drawn above the body, inside the scroll view, so it scrolls away with the text.
+    /// The library's reader passes the note's title here (166-2).
+    var header: AnyView?
 
     var body: some View {
         ScrollView {
-            NoteBlocksView(blocks: document.blocks, isTopLevel: true)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 24)
+            Group {
+                if let header {
+                    // The blocks stay lazy: a lazy stack inside a plain stack still builds
+                    // only what the scroll view shows.
+                    VStack(alignment: .leading, spacing: 0) {
+                        header.padding(.bottom, 20)
+                        NoteBlocksView(blocks: document.blocks, isTopLevel: true)
+                    }
+                } else {
+                    NoteBlocksView(blocks: document.blocks, isTopLevel: true)
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 24)
         }
         .environment(\.openURL, OpenURLAction { url in
             LinkPolicy.isOpenable(url) ? .systemAction(url) : .discarded

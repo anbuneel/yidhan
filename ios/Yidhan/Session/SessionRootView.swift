@@ -2,7 +2,7 @@ import SwiftUI
 import YidhanCore
 
 /// Shows the screen `AppSession` is on, and tells it when the app goes to the background
-/// and comes back, for auto-lock.
+/// and comes back, for auto-lock. The privacy cover is applied above this, in `YidhanApp`.
 struct SessionRootView: View {
     let session: AppSession
 
@@ -12,11 +12,7 @@ struct SessionRootView: View {
         content
             .task { await session.start() }
             .onChange(of: scenePhase) { _, phase in
-                switch phase {
-                case .background: session.didEnterBackground()
-                case .active: session.didBecomeActive()
-                default: break
-                }
+                session.sceneDidChange(to: AppPhase(phase))
             }
     }
 
@@ -44,10 +40,46 @@ struct SessionRootView: View {
                 )
             }
         case .unlocked:
-            UnlockedPlaceholderScreen(
-                onLock: { session.lock() },
-                onSignOut: { Task { await session.signOut() } }
-            )
+            TimelineView(.everyMinute) { context in
+                LibraryScreen(
+                    state: session.library.state,
+                    isRefreshing: session.library.isRefreshing,
+                    now: context.date,
+                    noteForReading: { session.library.noteForReading($0) },
+                    onLoad: { await session.loadLibrary() },
+                    onLock: { session.lock() },
+                    onSignOut: { Task { await session.signOut() } }
+                )
+            }
+            // Runs once each time the library appears: after every unlock.
+            .task { await session.loadLibrary() }
         }
     }
+}
+
+extension AppPhase {
+    init(_ phase: ScenePhase) {
+        switch phase {
+        case .active: self = .active
+        case .background: self = .background
+        default: self = .inactive
+        }
+    }
+}
+
+/// Covers the window whenever the scene is not active (`PrivacyCover`).
+struct PrivacyCoverModifier: ViewModifier {
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if PrivacyCover.isShown(in: AppPhase(scenePhase)) {
+                PrivacyCoverView()
+            }
+        }
+    }
+}
+
+extension View {
+    func privacyCover() -> some View { modifier(PrivacyCoverModifier()) }
 }
