@@ -30,6 +30,9 @@
 //             edit; iOS adds it only on save).
 //             Places are [textblock index, offset in it]; see `EditPoint` in
 //             src/test/noteHtmlPipeline.ts.
+//             The paste cases (167-5) paste HTML or plain text through the editor's own
+//             paste handling; the typing cases type one character at a time with
+//             SmartTypography on, its default. iOS replays them in the same test.
 //
 // `expect` is "editable", or the reason the iOS gate gives for opening the note
 // read-only (`ReadOnlyReason` in ios/YidhanCore/Sources/YidhanCore/NoteHTML/).
@@ -529,6 +532,167 @@ function listEdits() {
   ];
 }
 
+/** Paste and drop (167-5): what the web stores after a paste, from HTML or plain text. */
+function pasteEdits() {
+  const at = (block, offset) => ({ at: [block, offset] });
+  const select = (from, to) => ({ select: [from, to] });
+  const html = (text) => ({ pasteHTML: text });
+  const text = (value) => ({ pasteText: value });
+  const ul = (...items) => `<ul>${items.map((item) => `<li><p>${item}</p></li>`).join('')}</ul>`;
+  const ol = (...items) => `<ol>${items.map((item) => `<li><p>${item}</p></li>`).join('')}</ol>`;
+  const outsideSubset = (stored, why, caret) => ({ stored, ...(caret ? { caret } : {}), why, reason: 'outsideSubset' });
+  const itemParagraphs = 'The web puts the pasted paragraphs inside the list item, as a second paragraph, which v1 cannot hold. iOS makes each one an item of the same list.';
+  const markText = (what) => `The web keeps the ${what}. v1 has none, so iOS keeps the text and drops the ${what}.`;
+  return [
+    // HTML: what v1 keeps
+    edit('paste/htmlBoldAndItalic', '<p>ab</p>', [at(0, 1), html('<b>x</b> and <i>y</i>')]),
+    edit('paste/htmlStrongAndEm', '<p>ab</p>', [at(0, 2), html('<p><strong>x</strong> <em>y</em> <strong><em>z</em></strong></p>')]),
+    edit('paste/htmlParagraphsIntoTheMiddle', '<p>ab</p>', [at(0, 1), html('<p>one</p><p>two</p>')]),
+    edit('paste/htmlThreeParagraphsAtTheEnd', '<p>ab</p>', [at(0, 2), html('<p>one</p><p>two</p><p>three</p>')]),
+    edit('paste/htmlHeadingIntoAParagraph', '<p>ab</p>', [at(0, 1), html('<h2>Title</h2><p>body</p>')]),
+    edit('paste/htmlParagraphsIntoAHeading', '<h1>ab</h1><p></p>', [at(0, 1), html('<p>one</p><p>two</p>')]),
+    edit('paste/htmlInlineIntoAHeading', '<h2>ab</h2><p></p>', [at(0, 1), html('<b>x</b>')]),
+    edit('paste/htmlListIntoAParagraph', '<p>ab</p>', [at(0, 1), html('<ul><li>x</li><li>y</li></ul>')]),
+    edit('paste/htmlListIntoAnEmptyParagraph', '<p>q</p><p></p>', [at(1, 0), html('<ol><li>x</li><li>y</li></ol>')]),
+    edit('paste/htmlListIntoAListItem', `${ul('ab', 'cd')}<p></p>`, [at(0, 1), html('<ul><li>x</li><li>y</li></ul>')]),
+    edit('paste/htmlOrderedListIntoABulletItem', `${ul('ab')}<p></p>`, [at(0, 2), html('<ol><li>x</li><li>y</li></ol>')]),
+    edit('paste/htmlParagraphsIntoAListItem', `${ul('ab')}<p></p>`, [at(0, 1), html('<p>one</p><p>two</p>')],
+      outsideSubset(`${ul('aone', 'twob')}<p></p>`, itemParagraphs)),
+    edit('paste/htmlInlineIntoAListItem', `${ol('ab')}<p></p>`, [at(0, 1), html('<i>x</i>')]),
+    edit('paste/htmlOverASelectionInAParagraph', '<p>abcd</p>', [select([0, 1], [0, 3]), html('<b>x</b>')]),
+    edit('paste/htmlOverASelectionAcrossParagraphs', '<p>abcd</p><p>efgh</p>', [select([0, 2], [1, 2]), html('<p>one</p><p>two</p>')]),
+    edit('paste/htmlOverASelectionAcrossItems', `${ul('abcd', 'efgh')}<p></p>`, [select([0, 2], [1, 2]), html('x')]),
+    edit('paste/htmlOverEverything', '<h1>ab</h1><p>cd</p>', [select([0, 0], [1, 2]), html('<p>x</p>')]),
+    // Where the first pasted block keeps its own kind: at the start of a paragraph, or
+    // into an empty one. A heading or list item the caret is in keeps its kind.
+    edit('paste/htmlHeadingAtTheStartOfAParagraph', '<p>ab</p>', [at(0, 0), html('<h2>T</h2><p>x</p>')]),
+    edit('paste/htmlHeadingIntoAnEmptyParagraph', '<p>q</p><p></p>', [at(1, 0), html('<h2>T</h2><p>x</p>')]),
+    edit('paste/htmlOnlyAHeadingIntoAnEmptyParagraph', '<p>q</p><p></p>', [at(1, 0), html('<h2>T</h2>')]),
+    edit('paste/htmlOnlyAHeadingAtTheStartOfAParagraph', '<p>ab</p>', [at(0, 0), html('<h3>T</h3>')]),
+    edit('paste/htmlListAtTheStartOfAParagraph', '<p>ab</p>', [at(0, 0), html('<ul><li>x</li><li>y</li></ul>')]),
+    edit('paste/htmlListAtTheEndOfAParagraph', '<p>ab</p>', [at(0, 2), html('<ul><li>x</li><li>y</li></ul>')]),
+    edit('paste/htmlParagraphsIntoAnEmptyHeading', '<h1></h1><p>z</p>', [at(0, 0), html('<p>one</p><p>two</p>')]),
+    edit('paste/htmlParagraphsAtTheStartOfAHeading', '<h1>ab</h1><p></p>', [at(0, 0), html('<p>one</p><p>two</p>')]),
+    edit('paste/htmlHeadingIntoAHeading', '<h1>ab</h1><p></p>', [at(0, 1), html('<h2>T</h2><p>x</p>')]),
+    edit('paste/htmlListIntoAnEmptyListItem', `${ul('a', '')}<p></p>`, [at(1, 0), html('<ul><li>x</li><li>y</li></ul>')]),
+    edit('paste/htmlListAtTheStartOfAListItem', `${ul('ab')}<p></p>`, [at(0, 0), html('<ol><li>x</li><li>y</li></ol>')]),
+    edit('paste/htmlParagraphsAtTheStartOfAListItem', `${ul('ab')}<p></p>`, [at(0, 0), html('<p>one</p><p>two</p>')],
+      outsideSubset(`${ul('one', 'twoab')}<p></p>`, itemParagraphs)),
+    edit('paste/htmlHeadingIntoAListItem', `${ul('ab')}<p></p>`, [at(0, 1), html('<h2>T</h2><p>x</p>')],
+      outsideSubset(`${ul('aT', 'xb')}<p></p>`, itemParagraphs)),
+    edit('paste/htmlEmptyParagraphsInside', '<p>ab</p>', [at(0, 1), html('<p>one</p><p></p><p>two</p>')]),
+    edit('paste/htmlOverEverythingWithAList', '<p>ab</p><p>cd</p>', [select([0, 0], [1, 2]), html('<ul><li>x</li><li>y</li></ul>')]),
+    edit('paste/htmlStarsInHtml', '<p>ab</p>', [at(0, 1), html('<p>an *em* word</p>')]),
+    edit('paste/htmlHardBreak', '<p>ab</p>', [at(0, 1), html('<p>x<br>y</p>')]),
+    edit('paste/htmlHardBreakWithoutAParagraph', '<p>ab</p>', [at(0, 1), html('x<br>y')]),
+    edit('paste/htmlTrailingHardBreakIsDropped', '<p>ab</p>', [at(0, 1), html('<p>x<br></p>')]),
+    edit('paste/htmlWhitespaceCollapses', '<p>ab</p>', [at(0, 1), html('<p>  x \n   y  </p>')]),
+    edit('paste/htmlHeadingFourIsAParagraph', '<p>ab</p>', [at(0, 2), html('<h4>deep</h4><h5>deeper</h5>')]),
+    edit('paste/htmlDivsFromAWebPage', '<p>ab</p>', [at(0, 2), html('<div>one</div><div>two <span>three</span></div>')]),
+    edit('paste/htmlPlainSpanIntoBold', '<p><strong>abcd</strong></p>', [at(0, 2), html('<span>x</span>')]),
+    edit('paste/htmlWithMetaAndBodyFromSafari', '<p>ab</p>', [at(0, 1), html('<meta charset="utf-8"><span style="color: rgb(0, 0, 0);">x</span>')]),
+    // HTML: styles that mean bold or italic, as Google Docs and Word write them
+    edit('paste/htmlGoogleDocsWrapper', '<p>ab</p>', [at(0, 1), html('<b style="font-weight:normal;" id="docs-internal-guid-00000000"><span style="font-weight:700;">bold</span><span style="font-weight:400;"> plain</span></b>')]),
+    edit('paste/htmlStyleItalic', '<p>ab</p>', [at(0, 1), html('<p class="MsoNormal"><span style="font-style:italic">it</span> <i style="font-style:normal">not</i></p>')]),
+    edit('paste/htmlWeight400ClearsBold', '<p>ab</p>', [at(0, 1), html('<b>x<span style="font-weight:400">y</span></b>')]),
+    edit('paste/htmlBoldStyleOnAParagraph', '<p>ab</p>', [at(0, 2), html('<p style="font-weight:bold">x</p><p>y</p>')]),
+    edit('paste/htmlNonBreakingSpaces', '<p>ab</p>', [at(0, 1), html('<p>x&nbsp;&nbsp;y</p>')]),
+    edit('paste/htmlInlineTrailingSpace', '<p>ab</p>', [at(0, 1), html('<span>x </span>')]),
+    edit('paste/htmlListItemsWithoutAList', '<p>ab</p>', [at(0, 2), html('<li>x</li><li>y</li>')]),
+    edit('paste/htmlListItemWithTwoParagraphs', '<p>ab</p>', [at(0, 2), html('<ul><li><p>x</p><p>y</p></li><li><p>z</p></li></ul>')]),
+    edit('paste/htmlStyleBoldNumbers','<p>ab</p>', [at(0, 1), html('<span style="font-weight:600">six</span><span style="font-weight:bolder">er</span><span style="font-weight:300">light</span>')]),
+    // HTML: what v1 leaves as text
+    edit('paste/htmlFontsColoursAndSizes', '<p>ab</p>', [at(0, 1), html('<span style="font-family:Arial;color:red;font-size:20px;background:yellow">styled</span>')]),
+    edit('paste/htmlScriptAndStyleLeaveNothing', '<p>ab</p>', [at(0, 1), html('<style>p { color: red }</style><script>alert(1)</script><p>ok</p>')]),
+    edit('paste/htmlJavascriptLinkIsText', '<p>ab</p>', [at(0, 1), html('<a href="javascript:alert(1)">x</a>')]),
+    edit('paste/htmlImageIsDropped', '<p>ab</p>', [at(0, 1), html('<p>x<img src="https://example.com/a.png" alt="pic">y</p>')]),
+    edit('paste/htmlOnlyAnImage', '<p>ab</p>', [at(0, 1), html('<img src="https://example.com/a.png">')]),
+    edit('paste/htmlTableBecomesParagraphs', '<p>ab</p>', [at(0, 2), html('<table><tr><td>c1</td><td>c2</td></tr><tr><td>c3</td><td>c4</td></tr></table>')]),
+    edit('paste/htmlLink', '<p>ab</p>', [at(0, 1), html('<a href="https://example.com/">site</a>')],
+      outsideSubset('<p>asiteb</p>', markText('link'))),
+    edit('paste/htmlUnderlineStrikeCode', '<p>ab</p>', [at(0, 1), html('<u>u</u> <s>s</s> <code>c</code> <mark>m</mark>')],
+      outsideSubset('<p>au s c mb</p>', markText('underline, strike, code and highlight'))),
+    edit('paste/htmlBlockquote', '<p>ab</p>', [at(0, 2), html('<blockquote><p>quoted</p></blockquote>')]),
+    edit('paste/htmlCodeBlock', '<p>ab</p>', [at(0, 2), html('<pre><code>let x = 1</code></pre>')]),
+    edit('paste/htmlHorizontalRule', '<p>ab</p>', [at(0, 2), html('<p>x</p><hr><p>y</p>')],
+      outsideSubset('<p>abx</p><p>y</p>', 'The web keeps the divider line. v1 has none, so iOS drops it.')),
+    edit('paste/htmlNestedList', '<p>ab</p>', [at(0, 2), html('<ul><li>x<ul><li>y</li></ul></li></ul>')]),
+    edit('paste/htmlTaskList', '<p>ab</p>', [at(0, 2), html('<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>done</p></li></ul>')]),
+    edit('paste/htmlAlignedParagraph', '<p>ab</p>', [at(0, 2), html('<p style="text-align:center">x</p><p>y</p>')]),
+    edit('paste/htmlOrderedListStart', '<p>ab</p>', [at(0, 2), html('<ol start="3"><li>x</li></ol>')]),
+    // Plain text
+    edit('paste/textOneLine', '<p>ab</p>', [at(0, 1), text('xyz')]),
+    edit('paste/textLines', '<p>ab</p>', [at(0, 1), text('one\ntwo\n\nthree')]),
+    edit('paste/textWindowsLineEnds', '<p>ab</p>', [at(0, 1), text('one\r\ntwo\rthree')]),
+    edit('paste/textTrailingNewline', '<p>ab</p>', [at(0, 1), text('one\n')]),
+    edit('paste/textIntoBold', '<p><strong>abcd</strong></p>', [at(0, 2), text('x\ny')]),
+    edit('paste/textIntoAHeading', '<h2>ab</h2><p></p>', [at(0, 1), text('one\ntwo')]),
+    edit('paste/textIntoAListItem', `${ul('ab')}<p></p>`, [at(0, 1), text('one\ntwo')],
+      outsideSubset(`${ul('aone', 'twob')}<p></p>`, itemParagraphs)),
+    edit('paste/textOneLineIntoAListItem', `${ol('ab', 'cd')}<p></p>`, [at(1, 2), text('xy')]),
+    edit('paste/textOverASelectionAcrossLists', `${ul('abcd')}${ol('efgh')}<p></p>`, [select([0, 2], [1, 2]), text('x')]),
+    edit('paste/textUrl', '<p>ab</p>', [at(0, 1), text('https://example.com/page')],
+      outsideSubset('<p>ahttps://example.com/pageb</p>', 'The web makes a pasted address a link. v1 has no links, so iOS pastes the address as text.')),
+    edit('paste/textUrlOverASelection', '<p>abcd</p>', [select([0, 1], [0, 3]), text('https://example.com/')],
+      outsideSubset('<p>ahttps://example.com/d</p>', 'The web keeps the selected words and links them to the address. v1 has no links, so iOS pastes the address over the selection, as any other paste.', [0, 21])),
+    edit('paste/textSmartCharactersStayAsPasted', '<p>ab</p>', [at(0, 1), text('"quoted" -- it\'s ...')]),
+    edit('paste/textTabsAndSpaces', '<p>ab</p>', [at(0, 1), text('a\tb  c')],
+      outsideSubset('<p>aa b &nbsp;cb</p>', 'The web stores the tab and the two spaces as pasted, and collapses them to one space the next time the note opens. iOS stores a tab as a space and keeps both spaces, as it stores typed spaces.')),
+    edit('paste/textSingleStarsAreItalic', '<p>ab</p>', [at(0, 1), text('an *em* word')]),
+    edit('paste/textStarsAtTheStart', '<p>ab</p>', [at(0, 1), text('*x* y')]),
+    edit('paste/textUnderscores', '<p>ab</p>', [at(0, 2), text(' a _b_ __c__ d')]),
+    edit('paste/textStarsOnTwoLines', '<p>ab</p>', [at(0, 2), text(' *x*\n*y* z')]),
+    edit('paste/textLinesIntoAnEmptyParagraph', '<p></p>', [at(0, 0), text('one\ntwo')]),
+    edit('paste/textLinesAtTheStartOfAParagraph', '<p>ab</p>', [at(0, 0), text('one\ntwo')]),
+    edit('paste/textLinesIntoAnEmptyHeading', '<h2></h2><p>z</p>', [at(0, 0), text('one\ntwo')]),
+    edit('paste/textEntities', '<p>ab</p>', [at(0, 1), text('a < b & c > d')]),
+    edit('paste/textUnicode', '<p>ab</p>', [at(0, 1), text('café café \u{1F469}‍\u{1F4BB}')]),
+    // Plain text the web reads as Markdown
+    edit('paste/markdownHeadingsListsAndMarks', '<p>ab</p>', [at(0, 2), text('# Title\n\n- one\n- two\n\n**bold** and *it*')]),
+    edit('paste/markdownOrderedList', '<p></p>', [at(0, 0), text('1. one\n2. two')]),
+    edit('paste/markdownHeadingThree', '<p>ab</p>', [at(0, 1), text('### Small')]),
+    edit('paste/markdownLinkAndCode', '<p>ab</p>', [at(0, 1), text('see [site](https://example.com/) and `code`')],
+      outsideSubset('<p>asee site and codeb</p>', markText('link and the code'))),
+    edit('paste/markdownQuoteAndRule', '<p>ab</p>', [at(0, 2), text('> quoted\n\n---\n\nafter')],
+      outsideSubset('<p>abquoted</p><p>after</p>', 'The web keeps the divider line. v1 has none, so iOS drops it.')),
+    edit('paste/markdownTaskList', '<p>ab</p>', [at(0, 2), text('- [ ] todo\n- [x] done')],
+      outsideSubset(`<p>abtodo</p>${ul('done')}<p></p>`, 'The web keeps the task list. v1 has none, so iOS makes the item a bullet item.')),
+    edit('paste/markdownBoldIntoAListItem', `${ul('ab')}<p></p>`, [at(0, 1), text('**x**')]),
+  ];
+}
+
+/** Typing with SmartTypography on, its default (167-5): quotes, dashes and the ellipsis. */
+function typingEdits() {
+  const at = (block, offset) => ({ at: [block, offset] });
+  const select = (from, to) => ({ select: [from, to] });
+  const keys = (value) => ({ typeKeys: value });
+  const key = (name) => ({ key: name });
+  return [
+    edit('typing/doubleQuotes', '<p></p>', [at(0, 0), keys('say "hi" now')]),
+    edit('typing/singleQuotes', '<p></p>', [at(0, 0), keys("say 'hi' now")]),
+    edit('typing/apostrophe', '<p></p>', [at(0, 0), keys("don't")]),
+    edit('typing/quotesAfterBrackets', '<p></p>', [at(0, 0), keys('("a") [\'b\'] {"c"}')]),
+    edit('typing/quoteAtTheStartOfAParagraph', '<p>x</p><p></p>', [at(1, 0), keys('"y"')]),
+    edit('typing/quoteAfterAHardBreak', '<p>a<br>b</p>', [at(0, 2), keys('"')]),
+    edit('typing/quoteAfterADigit', '<p></p>', [at(0, 0), keys('5\'10" tall')]),
+    edit('typing/emDash', '<p></p>', [at(0, 0), keys('a--b')]),
+    edit('typing/threeHyphens', '<p></p>', [at(0, 0), keys('a---b')]),
+    edit('typing/ellipsis', '<p></p>', [at(0, 0), keys('wait...')]),
+    edit('typing/fourDots', '<p></p>', [at(0, 0), keys('wait....')]),
+    edit('typing/dotsAfterAnEllipsis', '<p></p>', [at(0, 0), keys('a......')]),
+    edit('typing/backspaceUndoesAnEmDash', '<p></p>', [at(0, 0), keys('a--'), key('Backspace')]),
+    edit('typing/backspaceUndoesAQuote', '<p></p>', [at(0, 0), keys('x "'), key('Backspace')]),
+    edit('typing/backspaceTwiceAfterAnEllipsis', '<p></p>', [at(0, 0), keys('a...'), key('Backspace'), key('Backspace')]),
+    edit('typing/backspaceAfterMoreTyping', '<p></p>', [at(0, 0), keys('a--b'), key('Backspace')]),
+    edit('typing/inBold', '<p><strong>ab</strong></p>', [at(0, 2), keys(' "x"--')]),
+    edit('typing/inAHeading', '<h2>ab</h2><p></p>', [at(0, 2), keys(' "x"')]),
+    edit('typing/inAListItem', '<ul><li><p>ab</p></li></ul><p></p>', [at(0, 2), keys(" 'x'...")]),
+    edit('typing/quoteOverASelection', '<p>abc</p>', [select([0, 1], [0, 2]), keys('"')]),
+    edit('typing/dashesAcrossExistingText', '<p>a-</p>', [at(0, 2), keys('-')]),
+    edit('typing/quoteAfterExistingSpace', '<p>a&nbsp;</p>', [at(0, 2), keys('"')]),
+  ];
+}
+
 export function corpusCases() {
   return [
     ...spikeEditable(),
@@ -541,6 +705,8 @@ export function corpusCases() {
     ...whitespace(),
     ...refusals(),
     ...listEdits(),
+    ...pasteEdits(),
+    ...typingEdits(),
   ];
 }
 

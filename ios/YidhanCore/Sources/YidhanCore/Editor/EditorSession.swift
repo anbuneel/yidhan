@@ -61,4 +61,16 @@ public final class EditorSession {
     public func takeSave() -> String? {
         tracker.takeSave(document)
     }
+
+    /// Replaces the whole document with another version of the note, from outside the
+    /// editor (a change pulled from another device, 168-4). The new version is the
+    /// baseline: it reads as unchanged, so it is not saved back. Marked text is dropped.
+    /// The app clears its undo history at the same time, so Undo cannot bring the
+    /// replaced text back.
+    public func replaceDocument(with note: EditableNote) {
+        markedRange = nil
+        engine.load(note)
+        tracker = EditorChangeTracker(note: note, serializeForSave: tracker.serializeForSaveFunction)
+        contentDidChange()
+    }
 }

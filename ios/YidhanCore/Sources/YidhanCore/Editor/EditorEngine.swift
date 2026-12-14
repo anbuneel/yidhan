@@ -11,17 +11,21 @@ import Foundation
 /// never uses it for its own edits.
 ///
 /// List editing (Return, Backspace and Delete at item edges, the list commands) is in
-/// `EditorLists.swift`. What this engine does not do, and who does: paste is 167-5,
-/// saving is 167-6. Numbers are drawn by the app; the storage holds none.
+/// `EditorLists.swift`, paste in `EditorPaste.swift`, Smart typography in
+/// `EditorSmartTypography.swift`. Saving is the autosaver's (167-6). Numbers are drawn by
+/// the app; the storage holds none.
 public final class EditorEngine {
     public let storage: NSMutableAttributedString
     /// The kind of the last paragraph, which has no `\n` to carry it.
     public internal(set) var lastBlock: EditorBlockKind
-    public let emptyIsNoBlocks: Bool
+    public private(set) var emptyIsNoBlocks: Bool
     var lastListNumber: Int
     /// Marks chosen with a caret and nothing typed yet (ProseMirror's stored marks).
     /// They hold only while the caret stays where they were chosen.
     var pending: (location: Int, marks: EditableMarks)?
+    /// The Smart typography rule that just ran, for Backspace to undo. Any later change
+    /// to the storage forgets it (`normalize` runs on every change).
+    var smartRuleUndo: SmartRuleUndo?
 
     /// Loads the note into `storage`, replacing whatever it held. Opening changes no
     /// byte: no trailing paragraph is added here, only by `serializeForSave` on save.
@@ -31,6 +35,18 @@ public final class EditorEngine {
         lastBlock = content.lastBlock
         emptyIsNoBlocks = content.emptyIsNoBlocks
         lastListNumber = content.lastListNumber
+        storage.setAttributedString(content.text)
+    }
+
+    /// Replaces the whole note with another stored version of it, as opening it would.
+    /// For a change made elsewhere (168-4). `lastBlock` is set first, as in `restore`.
+    func load(_ note: EditableNote) {
+        let content = EditorText.content(for: note.document)
+        lastBlock = content.lastBlock
+        emptyIsNoBlocks = content.emptyIsNoBlocks
+        lastListNumber = max(lastListNumber, content.lastListNumber)
+        pending = nil
+        smartRuleUndo = nil
         storage.setAttributedString(content.text)
     }
 
@@ -56,6 +72,7 @@ public final class EditorEngine {
     /// running it twice changes nothing. Returns the range of the paragraphs touched.
     @discardableResult
     public func normalize(_ range: NSRange) -> NSRange {
+        smartRuleUndo = nil
         let string = self.string
         let clamped = NSRange(location: min(range.location, string.length), length: min(range.length, string.length - min(range.location, string.length)))
         let touched = EditorText.paragraphs(touching: clamped, in: string)
@@ -306,6 +323,7 @@ public final class EditorEngine {
     public func restore(_ snapshot: Snapshot) {
         lastBlock = snapshot.lastBlock
         pending = nil
+        smartRuleUndo = nil
         storage.setAttributedString(snapshot.text)
     }
 

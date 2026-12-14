@@ -39,8 +39,11 @@ struct WebNoteCorpus: Decodable {
         case key(String)
         case type(String)
         case command(String)
+        case pasteHTML(String)
+        case pasteText(String)
+        case typeKeys(String)
 
-        private enum Keys: String, CodingKey { case at, select, key, type, command }
+        private enum Keys: String, CodingKey { case at, select, key, type, command, pasteHTML, pasteText, typeKeys }
 
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: Keys.self)
@@ -52,6 +55,12 @@ struct WebNoteCorpus: Decodable {
                 self = .key(key)
             } else if let text = try container.decodeIfPresent(String.self, forKey: .type) {
                 self = .type(text)
+            } else if let html = try container.decodeIfPresent(String.self, forKey: .pasteHTML) {
+                self = .pasteHTML(html)
+            } else if let text = try container.decodeIfPresent(String.self, forKey: .pasteText) {
+                self = .pasteText(text)
+            } else if let text = try container.decodeIfPresent(String.self, forKey: .typeKeys) {
+                self = .typeKeys(text)
             } else {
                 self = .command(try container.decode(String.self, forKey: .command))
             }
