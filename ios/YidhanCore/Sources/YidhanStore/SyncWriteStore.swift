@@ -10,21 +10,27 @@ public enum NoteMetadataField: String, CaseIterable, Sendable {
     case displayUpdatedAt = "display_updated_at"
 }
 
-/// A server version a write found in conflict, kept for 168-4. Ciphertext only.
+/// The server version a write or a realtime delete found in conflict. Ciphertext only.
+///
+/// A delete conflict (168-4) has `serverDeleted` set and no server fields: the other
+/// device deleted the note while this device had unsynced work in it. Every other row
+/// has all of them (the table's checks hold both rules).
 public struct StoredNoteConflict: Equatable, Sendable {
     public let noteId: String
-    public let serverUpdatedAtRaw: String
+    public let serverDeleted: Bool
+    public let serverUpdatedAtRaw: String?
     public let serverPinned: Bool
     public let serverDeletedAt: String?
     public let serverDisplayUpdatedAt: String?
-    public let serverEncryptedPayload: String
-    public let serverEncryptionIv: String
-    public let serverEncryptionVersion: Int
-    public let serverContentHash: String
+    public let serverEncryptedPayload: String?
+    public let serverEncryptionIv: String?
+    public let serverEncryptionVersion: Int?
+    public let serverContentHash: String?
     public let detectedAt: Int64
 
     init(row: Row) {
         noteId = row["noteId"]
+        serverDeleted = row["serverDeleted"]
         serverUpdatedAtRaw = row["serverUpdatedAtRaw"]
         serverPinned = row["serverPinned"]
         serverDeletedAt = row["serverDeletedAt"]

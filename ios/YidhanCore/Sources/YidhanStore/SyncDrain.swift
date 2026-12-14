@@ -34,6 +34,9 @@ public struct DrainResult: Equatable, Sendable {
     public var conflicts = 0
     /// Waiting out a retry delay, or behind an entry that is.
     public var held = 0
+    /// Not sent because the note's conflict is open (`drainableQueue`). Each is as it
+    /// was: no request, no retry, no error.
+    public var heldForConflict = 0
     /// Not sent or not recorded because the drain stopped. Each is as it was.
     public var untouched = 0
     /// True when a stop (lock, auto-lock, sign-out) ended the drain early.
@@ -142,7 +145,9 @@ public final class SyncDrain: @unchecked Sendable {
 
         result.blocked += try store.blockStaleEntries(at: now())
 
-        let pending = try store.pendingQueue()
+        let drainable = try store.drainableQueue()
+        let pending = drainable.ready
+        result.heldForConflict = drainable.heldForConflict
         let split = QueueBatches.splitForRetryDelay(pending, now: LocalNoteDatabase.milliseconds(now()), policy: policy)
         result.held = split.held.count
         result.nextAttemptAt = split.nextAttemptAt

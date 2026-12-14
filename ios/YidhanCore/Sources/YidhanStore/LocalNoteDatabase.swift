@@ -62,6 +62,9 @@ public final class LocalNoteDatabase: NoteWriteStore, @unchecked Sendable {
     /// Tests use this to add a link inside a tag repair's transaction, just before the
     /// local duplicate would be deleted.
     var beforeDeletingRepairedTag: ((Database) throws -> Void)?
+    /// Tests use this to fail a conflict resolve between its copy and its choice, as a
+    /// crash there would (168-4).
+    var afterSavingConflictCopy: (() throws -> Void)?
 
     // MARK: Opening
 

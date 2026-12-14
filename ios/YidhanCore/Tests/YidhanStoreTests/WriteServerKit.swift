@@ -577,9 +577,10 @@ final class FakeWriteServer: @unchecked Sendable {
                     let n = $0["note_id"] as? String ?? "", t = $0["tag_id"] as? String ?? ""
                     return n > note || (n == note && t > tag)
                 }
-            } else if column == "id", value.hasPrefix("gt.") {
+            } else if column == "id" || column == "tag_id", value.hasPrefix("gt.") {
+                // 168-4: the per-note link read pages on `tag_id`, compared as text.
                 let after = String(value.dropFirst(3))
-                rows = rows.filter { ($0["id"] as? String ?? "") > after }
+                rows = rows.filter { ($0[column] as? String ?? "") > after }
             } else if value.hasPrefix("eq.") {
                 let wanted = String(value.dropFirst(3))
                 rows = rows.filter { "\($0[column] ?? "")" == wanted }
