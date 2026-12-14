@@ -91,6 +91,9 @@ struct SetupPassphraseStep: View {
     @State private var confirmation: String
     @State private var typesOwn: Bool
     @State private var copied = false
+    /// Puts "Copied" back to "Copy" after two seconds. One at a time: a new Copy cancels
+    /// the last one's.
+    @State private var copiedReset: Task<Void, Never>?
     @FocusState private var focus: Field?
 
     private enum Field { case passphrase, confirmation }
@@ -214,13 +217,16 @@ struct SetupPassphraseStep: View {
             copyOnThisDeviceOnly(text)
             copied = true
             // The web shows "Copied" for two seconds.
-            Task {
+            copiedReset?.cancel()
+            copiedReset = Task {
                 try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled else { return }
                 copied = false
             }
         }
         SetupSecondaryButton(title: SetupCopy.anotherSuggestion) {
             guard !isWorking else { return }
+            copiedReset?.cancel()
             copied = false
             suggestion.onAnother()
         }
