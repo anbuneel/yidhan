@@ -39,10 +39,9 @@ struct RetryBlockedTests {
     /// tag keeps its link.
     @Test(arguments: [false, true])
     func aBlockedRenameOrDeleteAndTheCreateWaitingOnItBothLandAfterOneRetry(rename: Bool) async throws {
-        // Half a second between tries. The retry timer only waits for a time still ahead;
-        // on a slow runner a 20 ms delay has passed before the timer is set, and the link
-        // would never be tried again.
-        let harness = try await HostHarness(retryPolicy: RetryPolicy(baseMilliseconds: 500, maxMilliseconds: 500))
+        // A short delay, which can run out while the push is still sending: the retry
+        // timer must still send what failed (`scheduleRetry`).
+        let harness = try await HostHarness(retryPolicy: RetryPolicy(baseMilliseconds: 20, maxMilliseconds: 20))
         await harness.unlockAndSettle()
         let noteId = LowercaseUUID(try await harness.syncedNote())!
         let actions = harness.actions()

@@ -61,7 +61,7 @@ public final class SyncStatusModel {
     /// while one runs does nothing (the session refuses it too).
     @discardableResult
     public func retry() async -> RetryBlockedOutcome {
-        guard !retired, let session else { return .notStarted(.stopped) }
+        guard !retired, let session, !session.isClosed, !session.syncStopped else { return .notStarted(.stopped) }
         guard line.offersRetry else {
             if case .blocked(_, _, .retrying) = line { return .notStarted(.alreadyRunning) }
             if case .blocked(_, _, .offline) = line { return .notStarted(.offline) }

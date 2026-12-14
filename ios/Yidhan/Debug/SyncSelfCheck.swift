@@ -176,7 +176,7 @@ struct SyncSelfCheck {
         await check("a note trashed on another device closes its idle screen", keys, trashedElsewhere)
         await check("a blocked write shows the line; one retry lands it and the line goes", keys, retryBlockedWrite)
         // A short retry delay, so a waiting entry is sent again within the check.
-        await check("172-1: a blocked delete and the tag create waiting on it land after one retry", keys, policy: RetryPolicy(baseMilliseconds: 500, maxMilliseconds: 500), retryBlockedTagDelete)
+        await check("172-1: a blocked delete and the tag create waiting on it land after one retry", keys, policy: RetryPolicy(baseMilliseconds: 20, maxMilliseconds: 20), retryBlockedTagDelete)
         log("SYNC-SELF-CHECK DONE passed=\(tally.passed) failed=\(tally.failed)")
         return tally.failed
     }

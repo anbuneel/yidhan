@@ -109,8 +109,12 @@ struct RetryBlockedShouldNotFireTests {
         #expect(harness.session.isSyncing)
 
         let retry = Task { await model.retry() }
-        // The retry flips the entry at once and asks for a push, which waits.
-        await harness.eventually { harness.queue.first { $0.entityId == tagId }?.status == "pending" }
+        // The retry waits for the running drain before it resets anything: no entry goes
+        // back to pending while another write is in flight.
+        await harness.eventually { harness.session.isRetryingBlocked }
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(harness.queue.first { $0.entityId == tagId }?.status == "blocked", "nothing reset while the pin is in flight")
+        #expect(model.line == .blocked(count: 1, reason: BlockedReason.serverRefused, retry: .retrying))
         #expect(harness.count("POST", "tags", since: mark) == 0, "nothing sent beside the running drain")
         held.open()
         #expect(await retry.value == .sent(retried: 1, blockedAgain: 0))
@@ -291,23 +295,34 @@ struct RetryBlockedShouldNotFireTests {
         let harness = try await HostHarness()
         await harness.unlockAndSettle()
         let noteId = try await harness.syncedNote()
-        let model = SyncStatusModel(session: harness.session)
-        var seen: [SyncStatusLine] = []
-        func look() {
+        var clock = Date()
+        let model = SyncStatusModel(session: harness.session, now: { clock })
+        func look(_ expected: SyncStatusLine, _ counts: (pending: Int, blocked: Int, held: Int)) {
             model.refresh()
-            seen.append(model.line)
+            #expect(model.line == expected)
+            #expect(model.queue.pending == counts.pending && model.queue.blocked == counts.blocked && model.queue.heldForConflict == counts.held, "\(model.queue)")
             for shown in [model.line.text, model.line.accessibilityLabel].compactMap({ $0 }) {
                 #expect(!shown.lowercased().contains("synced"), "\(shown)")
             }
         }
+
+        // Blocked only.
         try await harness.blockedTag()
-        look()
-        await harness.goOffline()
-        try harness.insertEntry("pin", "note", noteId)
-        look()
+        look(.blocked(count: 1, reason: BlockedReason.serverRefused, retry: .available), (0, 1, 0))
+        try await harness.store.queue.write { db in try db.execute(sql: "DELETE FROM syncQueue") }
+
+        // Pending only: a pin the server answers 503, in its retry delay, then stuck.
+        harness.fake.script(.pgError(503, code: "XX000", message: "Fake unavailable")) { $0.method == "PATCH" && $0.table == "notes" }
+        #expect(harness.actions().setPinned(noteId: LowercaseUUID(noteId)!, pinned: true))
+        await harness.session.settle()
+        look(.hidden, (1, 0, 0))
+        clock = clock.addingTimeInterval(30)
+        look(.pending(count: 1), (1, 0, 0))
+
+        // Held only: the same pin, now behind an open conflict. The note carries the
+        // marker; the line shows nothing, and never "synced".
         try harness.putInConflict(noteId)
-        look()
-        #expect(seen.allSatisfy { $0 != .hidden }, "something was queued each time: \(seen)")
+        look(.hidden, (0, 0, 1))
     }
 
     // MARK: The database is behind

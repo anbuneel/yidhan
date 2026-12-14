@@ -484,6 +484,9 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
         // with that write not sent yet (a create sorts before it). Adopting it would move
         // the new tag's links onto a tag about to lose the name, or about to go.
         try waitForOwnWrite(holding: name, holder: serverTag.id, waiting: localTagId)
+        if try await ownWriteFreed(name, holder: serverTag.id) {
+            throw SyncFailure.retryable("Tag \(localTagId) waits: this device's write for tag \(serverTag.id.lowercased()) freed the name; the create goes again")
+        }
         guard LowercaseUUID(serverTag.id) != nil else { throw SyncFailure.refused("Server tag id is not a UUID") }
         var adopted = serverTag
         adopted.id = serverTag.id.lowercased()
@@ -508,6 +511,21 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
         }
     }
 
+    /// Called when the queue holds no write of this device's for `holder`. The queue
+    /// alone is the wrong witness: a rename or delete sent in the same batch removes its
+    /// entry when it lands, which can fall between the read of the holder and the look
+    /// at the queue. So ask the tag table too. It still holds the name: the holder keeps
+    /// it (false). It holds another name: this device renamed it, and the name is free
+    /// (true). It does not know the tag: another device's tag, or one this device
+    /// deleted, so read the server again, after any such delete has landed.
+    private func ownWriteFreed(_ name: String, holder: String) async throws -> Bool {
+        if let local = try store.localTagName(tagId: holder) {
+            return local != name
+        }
+        guard let current = try await server.tag(named: name) else { return true }
+        return current.id.lowercased() != holder.lowercased()
+    }
+
     private func updateTag(_ entry: QueueEntryRow) async throws -> SyncSendOutcome {
         let tagId = try Self.tagId(entry)
         let (name, color) = try Self.tagFields(entry)
@@ -517,8 +535,16 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
         } catch let failure as SyncFailure where failure.code == "23505" {
             // 172-1: the name may be held by a tag this device renamed or deleted, with
             // that write not sent yet. Wait for it, rather than block.
-            if let holder = try await server.tag(named: name), holder.id.lowercased() != tagId {
+            guard let holder = try await server.tag(named: name) else {
+                // No tag holds the name now: the holder was renamed or deleted after the
+                // write was refused. Try again rather than block.
+                throw SyncFailure.retryable("Tag \(tagId) waits: this device's rename clashed but no tag holds the name now")
+            }
+            if holder.id.lowercased() != tagId {
                 try waitForOwnWrite(holding: name, holder: holder.id, waiting: tagId)
+                if try await ownWriteFreed(name, holder: holder.id) {
+                    throw SyncFailure.retryable("Tag \(tagId) waits: this device's write for tag \(holder.id.lowercased()) freed the name; the rename goes again")
+                }
             }
             throw failure
         }

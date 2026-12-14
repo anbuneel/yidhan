@@ -310,6 +310,13 @@ extension LocalNoteDatabase {
         }
     }
 
+    /// The name this device's tag table holds for a tag, or nil when it has no such tag.
+    func localTagName(tagId: String) throws -> String? {
+        try queue.read { db in
+            try String.fetchOne(db, sql: "SELECT name FROM tags WHERE id = ?", arguments: [tagId.lowercased()])
+        }
+    }
+
     private static func tagExists(_ db: Database, _ tagId: String) throws -> Bool {
         try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM tags WHERE id = ?", arguments: [tagId]) ?? 0 > 0
     }

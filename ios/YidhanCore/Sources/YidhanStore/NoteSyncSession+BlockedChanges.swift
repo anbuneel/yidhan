@@ -32,8 +32,11 @@ public enum RetryBlockedRefusal: Equatable, Sendable {
 ///
 /// Every blocked entry not held for a conflict goes back to pending with no retries
 /// (`retryBlockedEntries`), then one push sends the queue in its order, with its batch
-/// barriers. A push already running is not doubled: the request waits for it, once, as
-/// after a save. Nothing is discarded and no payload is edited. An entry that fails
+/// barriers. Nothing is reset while a sync runs: the retry waits for it first, so no
+/// entry goes back to pending while another write for the same note or tag is in
+/// flight, and no blocked entry is sent beside a drain that already read the queue.
+/// A blocked entry a newer write superseded is already gone (`compact`). Nothing is
+/// discarded and no payload is edited. An entry that fails
 /// again is recorded again, by the drain's usual rules, and the line shows the new
 /// count and reason.
 ///
@@ -51,6 +54,12 @@ extension NoteSyncSession {
             isRetryingBlocked = false
             queueChanged()
         }
+        // Wait out a running sync. Then ask again: a lock, the network or the schema
+        // answer may have changed while it ran.
+        await settle()
+        guard !isClosed, !syncStopped else { return .notStarted(.stopped) }
+        guard !networkOffline else { return .notStarted(.offline) }
+        guard databaseBehind == nil, !schemaGate.blocksWrites else { return .notStarted(.databaseBehind) }
         let retried: Int
         do {
             retried = try store.retryBlockedEntries(at: date)
