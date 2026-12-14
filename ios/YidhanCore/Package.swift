@@ -66,9 +66,17 @@ let package = Package(
                 .product(name: "GRDB", package: "GRDB.swift"),
             ]
         ),
+        // The store tests also run the sync writes end to end: the store, the
+        // transport and `SupabaseNoteWriteServer` over a fake PostgREST (168-2).
         .testTarget(
             name: "YidhanStoreTests",
-            dependencies: ["YidhanStore", "YidhanCore", .product(name: "GRDB", package: "GRDB.swift")]
+            dependencies: [
+                "YidhanStore",
+                "YidhanCore",
+                "YidhanSupabase",
+                .product(name: "GRDB", package: "GRDB.swift"),
+                .product(name: "Supabase", package: "supabase-swift"),
+            ]
         ),
     ]
 )

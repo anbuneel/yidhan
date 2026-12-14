@@ -7,9 +7,9 @@ import YidhanCore
 ///
 /// Ciphertext only. The notes table has no title or content column, and nothing
 /// decrypted is ever handed to SQLite, so its journal and temp files cannot hold any
-/// either. Queue operations are in `SyncQueue.swift` and the drain in
-/// `SyncDrain.swift` (168-1); the real transport, pulls and realtime are later 168
-/// sessions.
+/// either. Queue operations are in `SyncQueue.swift`, the drain in `SyncDrain.swift`
+/// (168-1), and the server writes in `ServerSyncTransport.swift` and
+/// `SyncWriteStore.swift` (168-2). Pulls and realtime are later 168 sessions.
 ///
 /// One file per user: `<directory>/<userId>/notes.sqlite`. Signing in as another user
 /// opens another file, so the second user sees none of the first user's rows, and the
@@ -42,6 +42,9 @@ public final class LocalNoteDatabase: NoteWriteStore, @unchecked Sendable {
         case invalidEntry
         /// The drain's transport is for another user.
         case transportForAnotherUser
+        /// A tag name clash repair found a link it did not re-point, so it kept the
+        /// local tag (168-2).
+        case tagStillLinked
     }
 
     public let userId: LowercaseUUID
@@ -56,6 +59,9 @@ public final class LocalNoteDatabase: NoteWriteStore, @unchecked Sendable {
     /// Tests use this to fail the write that records a send's outcome, inside its
     /// transaction, as a crash after the send would.
     var beforeRecordingOutcome: ((QueueEntryRow) throws -> Void)?
+    /// Tests use this to add a link inside a tag repair's transaction, just before the
+    /// local duplicate would be deleted.
+    var beforeDeletingRepairedTag: ((Database) throws -> Void)?
 
     // MARK: Opening
 
@@ -317,6 +323,9 @@ public struct StoredNoteRow: Equatable, Sendable {
     public let encryptionVersion: Int
     public let contentHash: String
     public let confirmedContentHash: String?
+    /// The server's `updated_at` as it was sent, from the last confirmed write (168-2).
+    /// Null until then. Never parsed for a comparison or a filter.
+    public let serverUpdatedAtRaw: String?
 
     init(row: Row) {
         id = row["id"]
@@ -334,6 +343,7 @@ public struct StoredNoteRow: Equatable, Sendable {
         encryptionVersion = row["encryptionVersion"]
         contentHash = row["contentHash"]
         confirmedContentHash = row["confirmedContentHash"]
+        serverUpdatedAtRaw = row["serverUpdatedAtRaw"]
     }
 
     /// The fields `NoteCipher.read` and `NoteForEditing.open` take. The plaintext
