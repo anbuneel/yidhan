@@ -72,6 +72,8 @@ struct SyncPullShouldNotFireTests {
         try h.edit(noteId, html: "<p>Local words</p>")
         h.fake.otherDeviceEdits(noteId)
         try await h.runDrain()
+        // The server copy is newer than the local edit, so only the conflict keeps it off.
+        try h.setLocal(noteId, "localUpdatedAt = 1")
         let conflicted = try h.local(noteId)
         let record = try #require(try h.store.noteConflict(noteId: noteId))
         #expect(conflicted.syncStatus == "conflict")
@@ -100,6 +102,23 @@ struct SyncPullShouldNotFireTests {
         #expect(result.deletedNotes == 0)
         #expect(try h.local(noteId) == before)
         #expect(try h.store.noteConflict(noteId: noteId) != nil)
+    }
+
+    /// A pending note whose queue entry is gone (a conflict dropped it, say), with a
+    /// local edit time older than the server copy, is still left alone.
+    @Test func aPendingNoteWithNoQueuedEntryIsStillLeftAlone() async throws {
+        let h = try await WriteHarness.make()
+        let noteId = try await h.syncedLocalNote()
+        try h.edit(noteId, html: "<p>Unsynced words</p>")
+        try h.writeDirectly { db in try db.execute(sql: "DELETE FROM syncQueue") }
+        try h.setLocal(noteId, "localUpdatedAt = 1")
+        let before = try h.local(noteId)
+        h.fake.otherDeviceEdits(noteId)
+
+        let result = try await h.pull()
+
+        #expect(result.pulledNotes == 0)
+        #expect(try h.local(noteId) == before)
     }
 
     @Test func aNoteDeletedOnTheServerWithAnUnsyncedEditHereIsNotDeleted() async throws {
