@@ -32,6 +32,8 @@ struct YidhanApp: App {
                     ConflictGallery(state: state)
                 } else if ProcessInfo.processInfo.arguments.contains("-SyncSelfCheck") {
                     SyncSelfCheckScreen()
+                } else if ProcessInfo.processInfo.arguments.contains("-SetupSelfCheck") {
+                    SetupSelfCheckScreen()
                 } else if let state = SyncGallery.requestedState {
                     SyncGallery(state: state)
                 } else if let state = LetterGallery.requestedState {
@@ -52,7 +54,7 @@ struct YidhanApp: App {
     private static var infoDictionary: [String: Any]? {
         #if DEBUG
         // A gallery run never builds a client.
-        if StoreFlowGallery.isRequested || RendererGallery.isRequested || SessionGallery.requestedState != nil || LibraryGallery.requestedState != nil || SettingsGallery.requestedState != nil || BiometricGallery.requestedState != nil || ConflictGallery.requestedState != nil || SyncGallery.requestedState != nil || LetterGallery.requestedState != nil || ProcessInfo.processInfo.arguments.contains("-SyncSelfCheck") { return nil }
+        if StoreFlowGallery.isRequested || RendererGallery.isRequested || SessionGallery.requestedState != nil || LibraryGallery.requestedState != nil || SettingsGallery.requestedState != nil || BiometricGallery.requestedState != nil || ConflictGallery.requestedState != nil || SyncGallery.requestedState != nil || LetterGallery.requestedState != nil || ProcessInfo.processInfo.arguments.contains("-SyncSelfCheck") || ProcessInfo.processInfo.arguments.contains("-SetupSelfCheck") { return nil }
         #endif
         return Bundle.main.infoDictionary
     }

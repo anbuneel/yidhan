@@ -9,10 +9,21 @@ import YidhanCore
 //
 // The passphrase and the typed key live only in each view's @State, are taken out once
 // on submit and cleared at that moment. The recovery key on screen comes from
-// `AppSession.setupRecoveryKey`, which is cleared once the write is confirmed. Nothing
-// here logs or stores either. Copy puts the key on this device's pasteboard only, for
-// two minutes; Share hands the kit text to the share sheet, where the reader picks a
+// `AppSession.setupRecoveryKey`, which is cleared once the write is confirmed. The
+// suggested passphrase comes from `AppSession.setupSuggestion`, which Continue takes out
+// and every lock, sign-out and exit from setup clears. Nothing here logs or stores any
+// of them. Copy puts the key or the suggestion on this device's pasteboard only, for two
+// minutes; Share hands the kit text to the share sheet, where the reader picks a
 // password manager, Notes, Files or a printer.
+
+/// Step 1's suggested passphrase and what it can do. `AppSession` holds the words.
+struct SetupSuggestion {
+    var text: String?
+    var onShow: () -> Void = {}
+    var onAnother: () -> Void = {}
+    var onUse: () -> Void = {}
+    var onClear: () -> Void = {}
+}
 
 /// The setup screen for the step the session is on.
 struct SetupScreen: View {
@@ -21,6 +32,9 @@ struct SetupScreen: View {
     let error: String?
     let isWorking: Bool
     let writeSent: Bool
+    var suggestion = SetupSuggestion()
+    /// The last step says starter notes are waiting.
+    var startersWaiting = false
     let onContinue: (_ passphrase: String, _ confirmation: String) -> Void
     let onSaved: () -> Void
     let onBack: () -> Void
@@ -33,7 +47,7 @@ struct SetupScreen: View {
         SessionSheet {
             switch step {
             case .passphrase:
-                SetupPassphraseStep(error: error, isWorking: isWorking, onContinue: onContinue, onSignOut: onSignOut)
+                SetupPassphraseStep(error: error, isWorking: isWorking, suggestion: suggestion, onContinue: onContinue, onSignOut: onSignOut)
             case .recoveryKey:
                 SetupKeyStep(recoveryKey: recoveryKey ?? "", error: error, canGoBack: !writeSent && !isWorking, onSaved: onSaved, onBack: onBack)
             case .confirmRecoveryKey:
@@ -47,7 +61,7 @@ struct SetupScreen: View {
                     onBack: onBack
                 )
             case .done:
-                SetupDoneStep(isWorking: isWorking, onOpen: onOpen)
+                SetupDoneStep(isWorking: isWorking, startersWaiting: startersWaiting, onOpen: onOpen)
             }
         }
     }
@@ -64,44 +78,162 @@ private struct StepLabel: View {
     }
 }
 
-/// Step 1. The web also offers a generated six-word passphrase; the phone asks for the
-/// reader's own (see the PR for why).
+/// Step 1, as on the web: a suggested six-word passphrase first, with Copy and Another
+/// one, or the reader's own, typed twice.
 struct SetupPassphraseStep: View {
     let error: String?
     let isWorking: Bool
+    let suggestion: SetupSuggestion
     let onContinue: (_ passphrase: String, _ confirmation: String) -> Void
     let onSignOut: () -> Void
 
     @State private var passphrase: String
     @State private var confirmation: String
+    @State private var typesOwn: Bool
+    @State private var copied = false
+    /// Puts "Copied" back to "Copy" after two seconds. One at a time: a new Copy cancels
+    /// the last one's.
+    @State private var copiedReset: Task<Void, Never>?
     @FocusState private var focus: Field?
 
     private enum Field { case passphrase, confirmation }
 
-    /// The initial texts are for the debug gallery only.
+    /// The initial texts and mode are for the debug gallery only.
     init(
         error: String?,
         isWorking: Bool,
+        suggestion: SetupSuggestion = SetupSuggestion(),
         onContinue: @escaping (_ passphrase: String, _ confirmation: String) -> Void,
         onSignOut: @escaping () -> Void,
         initialPassphrase: String = "",
-        initialConfirmation: String = ""
+        initialConfirmation: String = "",
+        typesOwn: Bool = false
     ) {
         self.error = error
         self.isWorking = isWorking
+        self.suggestion = suggestion
         self.onContinue = onContinue
         self.onSignOut = onSignOut
         _passphrase = State(initialValue: initialPassphrase)
         _confirmation = State(initialValue: initialConfirmation)
+        // With no word list (a broken build) there is nothing to suggest.
+        _typesOwn = State(initialValue: typesOwn || PassphraseSuggestion.words.isEmpty)
     }
 
     var body: some View {
-        StepLabel(step: 1)
-        SessionTitle(text: SetupCopy.passphraseTitle)
-            .padding(.bottom, 8)
-        SessionBody(text: SetupCopy.passphraseBody)
-            .padding(.bottom, 24)
+        VStack(alignment: .leading, spacing: 0) {
+            StepLabel(step: 1)
+            SessionTitle(text: SetupCopy.passphraseTitle)
+                .padding(.bottom, 8)
+            SessionBody(text: SetupCopy.passphraseBody)
+                .padding(.bottom, 24)
 
+            if typesOwn {
+                ownFields
+            } else {
+                suggested
+            }
+
+            Text(SetupCopy.tagsNotice)
+                .font(SessionFonts.notice)
+                .foregroundStyle(Theme.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 10)
+
+            if let error {
+                SessionNotice(text: error)
+                    .padding(.bottom, 16)
+            }
+
+            SessionPrimaryButton(
+                title: isWorking ? SetupCopy.preparing : SetupCopy.continueButton,
+                isBusy: isWorking,
+                isEnabled: canSubmit,
+                action: submit
+            )
+            .padding(.bottom, 8)
+            SessionQuietButton(title: "Sign out") {
+                guard !isWorking else { return }
+                passphrase = ""
+                confirmation = ""
+                onSignOut()
+            }
+        }
+        // A suggestion whenever step 1 shows one and has none: on arrival, after an
+        // auto-lock cleared it, and after a failed Continue. Leaving the step puts it
+        // away; switching to "Type my own" keeps it, as on the web.
+        .onChange(of: needsSuggestion, initial: true) { _, needs in
+            if needs { suggestion.onShow() }
+        }
+        .onDisappear { suggestion.onClear() }
+    }
+
+    private var needsSuggestion: Bool { !typesOwn && suggestion.text == nil && !isWorking }
+
+    /// "A passphrase made for you".
+    @ViewBuilder private var suggested: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(SetupCopy.suggestionLabel)
+                .font(SessionFonts.label)
+                .foregroundStyle(Theme.textSecondary)
+            Text(suggestion.text ?? " ")
+                .font(.system(.body, design: .monospaced))
+                .lineSpacing(6)
+                .foregroundStyle(Theme.textPrimary)
+                // No text selection: the system's Copy would put it on the general
+                // pasteboard with no expiry. The Copy button is the only way out.
+                .privacySensitive()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+                .background(Theme.bgPrimary, in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.glassBorder))
+                .accessibilityLabel(SetupCopy.suggestionLabel)
+                .accessibilityValue(suggestion.text.map { $0.replacingOccurrences(of: "-", with: " ") } ?? "")
+        }
+        .padding(.bottom, 6)
+        Text(SetupCopy.suggestionNote)
+            .font(SessionFonts.notice)
+            .foregroundStyle(Theme.textTertiary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.bottom, 12)
+
+        // Side by side, or one above the other when the text is too large to fit.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { suggestionButtons }
+            VStack(spacing: 8) { suggestionButtons }
+        }
+        .disabled(isWorking)
+        .padding(.bottom, 4)
+        SessionQuietButton(title: SetupCopy.typeOwn) {
+            guard !isWorking else { return }
+            typesOwn = true
+        }
+    }
+
+    /// Copy and Another one.
+    @ViewBuilder private var suggestionButtons: some View {
+        SetupSecondaryButton(title: copied ? SetupCopy.copied : SetupCopy.copy) {
+            guard !isWorking, let text = suggestion.text else { return }
+            copyOnThisDeviceOnly(text)
+            copied = true
+            // The web shows "Copied" for two seconds.
+            copiedReset?.cancel()
+            copiedReset = Task {
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled else { return }
+                copied = false
+            }
+        }
+        SetupSecondaryButton(title: SetupCopy.anotherSuggestion) {
+            guard !isWorking else { return }
+            copiedReset?.cancel()
+            copied = false
+            suggestion.onAnother()
+        }
+    }
+
+    /// "Type my own instead": the passphrase and its confirmation.
+    @ViewBuilder private var ownFields: some View {
         SessionField(label: SetupCopy.passphraseLabel) {
             SecureField(
                 SetupCopy.passphrasePlaceholder,
@@ -141,40 +273,32 @@ struct SetupPassphraseStep: View {
                 .foregroundStyle(Theme.textTertiary)
                 .padding(.bottom, 6)
         }
-
-        Text(SetupCopy.tagsNotice)
-            .font(SessionFonts.notice)
-            .foregroundStyle(Theme.textTertiary)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.vertical, 10)
-
-        if let error {
-            SessionNotice(text: error)
-                .padding(.bottom, 16)
-        }
-
-        SessionPrimaryButton(
-            title: isWorking ? SetupCopy.preparing : SetupCopy.continueButton,
-            isBusy: isWorking,
-            isEnabled: canSubmit,
-            action: submit
-        )
-        .padding(.bottom, 8)
-        SessionQuietButton(title: "Sign out") {
-            guard !isWorking else { return }
-            passphrase = ""
-            confirmation = ""
-            onSignOut()
+        if !PassphraseSuggestion.words.isEmpty {
+            SessionQuietButton(title: SetupCopy.useSuggestion) {
+                guard !isWorking else { return }
+                passphrase = ""
+                confirmation = ""
+                focus = nil
+                typesOwn = false
+            }
         }
     }
 
-    /// As on the web: Continue only once the passphrase passes and the two match.
+    /// As on the web: with the suggestion, Continue whenever there is one; with the
+    /// reader's own, once it passes and the two match.
     private var canSubmit: Bool {
-        !isWorking && PassphrasePolicy.validate(passphrase) == nil && passphrase.utf16.elementsEqual(confirmation.utf16)
+        guard !isWorking else { return false }
+        if !typesOwn { return suggestion.text != nil }
+        return PassphrasePolicy.validate(passphrase) == nil && passphrase.utf16.elementsEqual(confirmation.utf16)
     }
 
     private func submit() {
         guard canSubmit else { return }
+        if !typesOwn {
+            copied = false
+            suggestion.onUse()
+            return
+        }
         let typed = passphrase
         let confirmed = confirmation
         passphrase = ""
@@ -250,11 +374,7 @@ struct SetupKeyStep: View {
 
         HStack(spacing: 8) {
             SetupSecondaryButton(title: copied ? SetupCopy.copied : SetupCopy.copy) {
-                // This device only, and gone after two minutes.
-                UIPasteboard.general.setItems(
-                    [[UTType.plainText.identifier: recoveryKey]],
-                    options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)]
-                )
+                copyOnThisDeviceOnly(recoveryKey)
                 copied = true
             }
             ShareLink(item: SetupCopy.kitText(recoveryKey: recoveryKey)) {
@@ -362,16 +482,26 @@ struct SetupConfirmKeyStep: View {
 /// Step 3.
 struct SetupDoneStep: View {
     let isWorking: Bool
+    let startersWaiting: Bool
     let onOpen: () -> Void
 
     var body: some View {
         StepLabel(step: 3)
         SessionTitle(text: SetupCopy.doneTitle)
             .padding(.bottom, 8)
-        SessionBody(text: SetupCopy.doneBody)
+        SessionBody(text: SetupCopy.doneBody(withStarterNotes: startersWaiting))
             .padding(.bottom, 24)
         SessionPrimaryButton(title: SetupCopy.open, isEnabled: !isWorking, action: onOpen)
     }
+}
+
+/// The one pasteboard write in setup, for the recovery key and the suggested passphrase:
+/// this device only (no Universal Clipboard), and gone after two minutes.
+private func copyOnThisDeviceOnly(_ secret: String) {
+    UIPasteboard.general.setItems(
+        [[UTType.plainText.identifier: secret]],
+        options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)]
+    )
 }
 
 /// The outlined button beside another, as the web's Copy and Print.
