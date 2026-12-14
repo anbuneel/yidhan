@@ -42,7 +42,7 @@ public final class LibrarySearch {
     }
 
     init(calendar: Calendar, builder: @escaping Builder = { NoteSearchIndex.build($0) }) {
-        self.calendar = calendar
+        self.calendar = SearchQueryFilters.gregorian(in: calendar)
         self.builder = builder
     }
 

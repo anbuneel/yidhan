@@ -47,6 +47,7 @@ public enum NoteSearch {
     /// Runs a parsed query with free text over the index and the current notes. Notes
     /// the library no longer holds, and locked notes, never come back.
     public static func ranked(_ query: ParsedSearchQuery, notes: [LibraryNote], index: NoteSearchIndex, calendar: Calendar = .current) -> SearchOutcome {
+        let calendar = SearchQueryFilters.gregorian(in: calendar)
         let notesById = Dictionary(notes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var shown: [LibraryNote] = []
         var highlights: [LowercaseUUID: [String]] = [:]
@@ -61,7 +62,8 @@ public enum NoteSearch {
 
     /// An operator-only query. The text index is not touched.
     public static func filtered(_ query: ParsedSearchQuery, notes: [LibraryNote], calendar: Calendar = .current) -> SearchOutcome {
-        .filtered(notes.filter { query.filters.matches($0, calendar: calendar) })
+        let calendar = SearchQueryFilters.gregorian(in: calendar)
+        return .filtered(notes.filter { query.filters.matches($0, calendar: calendar) })
     }
 
     struct RankedMatch: Equatable {

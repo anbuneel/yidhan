@@ -166,8 +166,9 @@ public struct ParsedSearchQuery: Equatable, Sendable {
 }
 
 extension SearchQueryFilters {
-    /// `matchesFilters` in `useNoteSearch.ts`. Dates compare the note's last edit in the
-    /// reader's local calendar; both bounds are inclusive.
+    /// `matchesFilters` in `useNoteSearch.ts`. Dates compare the note's last edit as a
+    /// Gregorian date in the reader's time zone; both bounds are inclusive. Pass a
+    /// calendar from `gregorian(in:)`.
     func matches(_ note: LibraryNote, calendar: Calendar) -> Bool {
         if !tags.isEmpty {
             let noteTags = Set(note.tags.map { SearchText.lowercased($0.name) })
@@ -180,6 +181,16 @@ extension SearchQueryFilters {
             for filter in after where Self.calendarKey(date, filter.precision, calendar) < filter.value { return false }
         }
         return true
+    }
+
+    /// A Gregorian calendar in the given calendar's time zone. The query's dates are
+    /// Gregorian, as the web's `Date` is, so a phone set to the Buddhist or Japanese
+    /// calendar must still compare 2026 with 2026.
+    public static func gregorian(in calendar: Calendar) -> Calendar {
+        if calendar.identifier == .gregorian { return calendar }
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        return gregorian
     }
 
     /// `calendarKey`: `YYYY-MM` or `YYYY-MM-DD` in the given calendar. Compared as

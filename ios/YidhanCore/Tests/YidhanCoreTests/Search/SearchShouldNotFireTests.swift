@@ -324,6 +324,22 @@ struct SearchShouldNotFireTests {
         await search.waitUntilSettled()
     }
 
+    // MARK: Calendars
+
+    @Test(arguments: [Calendar.Identifier.buddhist, .japanese, .persian, .hebrew])
+    func aNonGregorianCalendarDoesNotShiftDateFilters(identifier: Calendar.Identifier) async {
+        var calendar = Calendar(identifier: identifier)
+        calendar.timeZone = SearchNotes.calendar.timeZone
+        let march = SearchNotes.note(1, title: "Fake march", updatedAt: SearchNotes.date(2026, 3, 15))
+        let april = SearchNotes.note(2, title: "Fake april", updatedAt: SearchNotes.date(2026, 4, 2))
+        let ids = { (query: String) async -> [LowercaseUUID] in
+            (await runSearch([march, april], query, calendar: calendar)).notes?.map(\.id) ?? []
+        }
+        #expect(await ids("before:2026-03-15") == [march.id])
+        #expect(await ids("after:2026-04") == [april.id])
+        #expect(await ids("before:2026-03 fake") == [march.id])
+    }
+
     // MARK: Nothing leaves memory
 
     @Test func theSearchCodeHasNoWayToDiskLogsThePasteboardOrAURL() throws {
