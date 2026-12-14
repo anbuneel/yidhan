@@ -181,6 +181,7 @@ extension SessionRootView {
             databaseBehind: syncSession.databaseBehind,
             onCheckAgain: { syncSession.requestFullSync() },
             actions: syncSession.databaseBehind == nil ? notes?.actions : nil,
+            status: notes?.status,
             keptDrafts: notes?.keptDrafts
         )
     }

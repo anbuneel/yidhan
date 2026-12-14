@@ -89,17 +89,34 @@ struct SyncQueueTests {
         #expect(try store.queueEntries().filter { $0.entityType == "noteTag" }.map(\.operation) == ["remove_tag"])
     }
 
-    @Test func aBlockedEntryIsNeverCompactedAway() throws {
+    /// Not the web, which keeps blocked entries: a newer write replaces the blocked
+    /// entries it supersedes, so "Retry blocked changes" cannot send a state the reader
+    /// has since replaced. Entries outside the new write's set stay.
+    @Test func aNewerWriteReplacesTheBlockedEntriesItSupersedes() throws {
         let directory = Kit.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try Kit.open(directory)
         let note = SyncKit.id()
-        let blocked = try SyncKit.pin(store, noteId: note)
-        try SyncKit.setEntry(store, blocked, status: "blocked")
+        let blockedPin = try SyncKit.pin(store, noteId: note)
+        try SyncKit.setEntry(store, blockedPin, status: "blocked")
+        let blockedTrash = try store.enqueue(.softDelete, entityType: .note, entityId: note, payload: "{}", at: SyncKit.now)
+        try SyncKit.setEntry(store, blockedTrash, status: "blocked")
+
+        // A newer pin replaces the blocked pin and leaves the blocked trash.
         try SyncKit.pin(store, noteId: note)
-        try store.enqueue(.delete, entityType: .note, entityId: note, payload: "{}", at: SyncKit.now)
-        #expect(try store.queueEntries().map(\.operation) == ["pin", "delete"])
-        #expect(try SyncKit.entry(store, blocked)?.status == "blocked")
+        #expect(try SyncKit.entry(store, blockedPin) == nil)
+        #expect(try store.queueEntries().map { "\($0.operation) \($0.status)" } == ["soft_delete blocked", "pin pending"])
+        // A restore replaces the blocked trash.
+        try store.enqueue(.restore, entityType: .note, entityId: note, payload: "{}", at: SyncKit.now)
+        #expect(try store.queueEntries().map { "\($0.operation) \($0.status)" } == ["pin pending", "restore pending"])
+
+        // A blocked create is never superseded, not even by a delete.
+        let tag = try SyncKit.tagCreate(store)
+        let create = try #require(try store.queueEntries().first { $0.entityId == tag })
+        try SyncKit.setEntry(store, create.clientMutationId, status: "blocked")
+        try store.enqueue(.update, entityType: .tag, entityId: tag, payload: #"{"name":"A"}"#, at: SyncKit.now)
+        try store.enqueue(.delete, entityType: .tag, entityId: tag, payload: "{}", at: SyncKit.now)
+        #expect(try store.queueEntries().filter { $0.entityId == tag }.map { "\($0.operation) \($0.status)" } == ["create blocked", "delete pending"])
     }
 
     @Test func theQueueSurvivesClosingAndReopeningTheStore() throws {

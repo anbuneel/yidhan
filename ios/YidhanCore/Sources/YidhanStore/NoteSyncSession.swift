@@ -48,6 +48,13 @@ public final class NoteSyncSession {
     /// Bumped each time the store changed under the library: a pull, a realtime event,
     /// a local save, a resolve.
     public private(set) var revision = 0
+    /// Bumped whenever the queue may have changed: a sync or push finished, a local
+    /// change, a resolve, a retry. The library's sync line reads the queue again on it.
+    public private(set) var queueRevision = 0
+    /// The network watch last said offline. Before its first answer: false.
+    public private(set) var networkOffline = false
+    /// A "Retry blocked changes" runs (`NoteSyncSession+BlockedChanges.swift`).
+    public internal(set) var isRetryingBlocked = false
     /// No sync, push or realtime runs any more.
     public private(set) var syncStopped = false
     /// The database is closed.
@@ -75,6 +82,10 @@ public final class NoteSyncSession {
     @ObservationIgnored private var backgroundToken: Int?
     @ObservationIgnored private var wasOnline: Bool?
     @ObservationIgnored private var retryTask: Task<Void, Never>?
+    /// `DrainResult.nextAttemptAt` of the last drain that ran to its end: the earliest
+    /// time an entry it tried and failed, or held in its retry delay, may go again.
+    /// Nil when no drain ran, or it stopped or the session ended.
+    @ObservationIgnored private var drainNextAttempt: Int64?
     @ObservationIgnored private let retryPolicy: RetryPolicy
 
     /// Builds the engine over `parts`. Every part refuses an account the test-account
@@ -221,6 +232,7 @@ public final class NoteSyncSession {
     private func networkChanged(online: Bool) {
         let previous = wasOnline
         wasOnline = online
+        networkOffline = !online
         if !online { isOffline = true }
         guard !syncStopped, online, previous == false else { return }
         realtimeWanted = true
@@ -243,6 +255,7 @@ public final class NoteSyncSession {
         }
         retryTask?.cancel()
         retryTask = nil
+        drainNextAttempt = nil
         running = kind
         isSyncing = true
         if inBackground { beginBackgroundTask() }
@@ -260,6 +273,7 @@ public final class NoteSyncSession {
         syncTask = nil
         running = nil
         isSyncing = false
+        queueChanged()
         if kind == .full {
             fullSyncsFinished += 1
             firstSyncFinished = true
@@ -278,18 +292,36 @@ public final class NoteSyncSession {
         }
     }
 
+    /// The shortest wait before a retry push, when the time an entry may go again has
+    /// already passed.
+    static let retryFloorMilliseconds: Int64 = 250
+
     /// The web retries on a 60-second timer. iOS instead asks for one push when the
     /// first entry that failed may be sent again, in the foreground only. Each failure
     /// lengthens the wait (`RetryPolicy`), and a blocked entry is never retried.
+    ///
+    /// Two sources, told apart by who left the entry:
+    /// - The drain that just ran. Every entry it tried and failed, or held only for its
+    ///   retry delay, is in `DrainResult.nextAttemptAt`. That entry always gets a timer.
+    ///   Its time may already be past: a later batch was slow, or another entry was
+    ///   sent meanwhile. Past means soon, after `retryFloorMilliseconds`. This cannot
+    ///   loop: the next push sends that entry, and a new failure sets a new delay, up to
+    ///   the five tries before a block. A drain that stopped (a refusal, a lock) or whose
+    ///   session ended gives no time: the next push would be refused the same way.
+    /// - The queue. Any other entry gets a timer only for a time still ahead. An entry
+    ///   already due that no drain tried was left alone for another reason, and asking
+    ///   again at once would loop.
     private func scheduleRetry() {
         retryTask?.cancel()
         retryTask = nil
         guard !syncStopped, !inBackground, wasOnline != false, let entries = try? store.drainableQueue().ready else { return }
         let now = Int64(Date().timeIntervalSince1970 * 1000)
-        // Only entries the drain would send (not held for a conflict), and only a time
-        // still ahead: an entry due now that the push just left alone is held by
-        // something else, and asking again at once would loop.
-        let due = entries.compactMap { retryPolicy.earliestNextAttempt(for: $0, now: now) }.filter { $0 > now }.min()
+        var due = entries.compactMap { retryPolicy.earliestNextAttempt(for: $0, now: now) }.filter { $0 > now }.min()
+        if let next = drainNextAttempt, !entries.isEmpty {
+            let soon = max(next, now + Self.retryFloorMilliseconds)
+            due = min(due ?? soon, soon)
+        }
+        drainNextAttempt = nil
         guard let due else { return }
         let wait = max(due - now, 0) + 20
         retryTask = Task { [weak self] in
@@ -310,6 +342,7 @@ public final class NoteSyncSession {
                 handle(SyncFailure.sessionEnded)
                 return
             }
+            if let push = outcome.sync?.push { drainNextAttempt = Self.nextAttempt(of: push) }
             pullRefused = false
             lastSyncFailure = Self.failure(of: outcome)
             isOffline = lastSyncFailure == .offline
@@ -350,11 +383,19 @@ public final class NoteSyncSession {
                 handle(SyncFailure.sessionEnded)
                 return
             }
+            drainNextAttempt = Self.nextAttempt(of: result)
             if result.processed > 0 || result.conflicts > 0 { storeChanged() }
         } catch {
             guard !syncStopped else { return }
             handle(error)
         }
+    }
+
+    /// When a drain's failed or delay-held entries may go again, or nil when the drain
+    /// stopped early: its entries were left alone for a reason a retry would hit again.
+    private static func nextAttempt(of result: DrainResult) -> Int64? {
+        guard !result.stopped, !result.sessionEnded else { return nil }
+        return result.nextAttemptAt
     }
 
     /// Reads `schema_version` until it has a definite answer. A database known to be
@@ -423,7 +464,13 @@ public final class NoteSyncSession {
     func storeChanged() {
         guard !isClosed else { return }
         revision += 1
+        queueChanged()
         onChange?()
+    }
+
+    func queueChanged() {
+        guard !isClosed else { return }
+        queueRevision += 1
     }
 
     // MARK: Background task

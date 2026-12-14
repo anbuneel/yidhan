@@ -19,6 +19,7 @@ final class InMemorySyncServer: NoteWriteServer, NotePullServer, NoteLinkReader,
     private(set) var tagWrites: [String] = []
     private var tick = 0
     private var offline = false
+    private var refusing = false
     private(set) var writes = 0
     private(set) var requests = 0
     /// Each note write, by note id: to check that a write lands once.
@@ -47,6 +48,13 @@ final class InMemorySyncServer: NoteWriteServer, NotePullServer, NoteLinkReader,
     var isOffline: Bool {
         get { lock.withLock { offline } }
         set { lock.withLock { offline = newValue } }
+    }
+
+    /// Every write is refused as row-level security refuses it (`42501`): the entry
+    /// blocks at once. For "Retry blocked changes".
+    var refusesWrites: Bool {
+        get { lock.withLock { refusing } }
+        set { lock.withLock { refusing = newValue } }
     }
 
     var requestCount: Int { lock.withLock { requests } }
@@ -95,6 +103,9 @@ final class InMemorySyncServer: NoteWriteServer, NotePullServer, NoteLinkReader,
         try lock.withLock {
             requests += 1
             if offline { throw SyncFailure.transport(URLError(.notConnectedToInternet)) }
+            if write, refusing {
+                throw SyncFailure.server(status: 403, code: "42501", message: "new row violates row-level security policy")
+            }
             if write { writes += 1 }
         }
     }
