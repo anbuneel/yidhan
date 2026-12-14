@@ -1,0 +1,161 @@
+import Foundation
+import Observation
+
+/// The words of the export. The action, the warning and the omitted-notes sentence are
+/// the web's (`Header.tsx`, `describeOmittedNotes` in `exportImport.ts`).
+public enum ExportCopy {
+    public static let action = "Export (JSON)"
+    public static let notEncrypted = "Exported files are not encrypted."
+    public static let preparing = "Preparing your export"
+    public static let share = "Share"
+    public static let cancel = "Cancel"
+    public static let nothingToExport = "There are no notes to export."
+
+    /// "12 notes, in 1 file."
+    public static func summary(_ export: LibraryExport) -> String {
+        let notes = export.noteCount == 1 ? "1 note" : "\(export.noteCount.formatted()) notes"
+        let files = export.files.count == 1 ? "1 file" : "\(export.files.count) files"
+        return "\(notes), in \(files)."
+    }
+
+    /// Why a library is split, said once when it is.
+    public static let split = "The web imports up to 1,000 notes or 10 MB per file, so the export is split. Import each file."
+
+    /// `describeOmittedNotes`, word for word. Empty when nothing was left out.
+    public static func omitted(_ count: Int) -> String {
+        if count <= 0 { return "" }
+        return count == 1
+            ? "1 note could not be included — it could not be opened on this device."
+            : "\(count.formatted()) notes could not be included — they could not be opened on this device."
+    }
+
+    public static func oversized(_ count: Int) -> String {
+        count == 1
+            ? "1 note is larger than 10 MB. The web cannot import the file that holds it."
+            : "\(count.formatted()) notes are larger than 10 MB. The web cannot import the files that hold them."
+    }
+
+    /// Every sentence the summary shows, in order.
+    public static func lines(_ export: LibraryExport) -> [String] {
+        guard !export.isEmpty else {
+            return [nothingToExport] + (export.lockedCount > 0 ? [omitted(export.lockedCount)] : [])
+        }
+        var lines = [summary(export)]
+        if export.files.count > 1 { lines.append(split) }
+        if export.lockedCount > 0 { lines.append(omitted(export.lockedCount)) }
+        if export.oversizedCount > 0 { lines.append(oversized(export.oversizedCount)) }
+        lines.append(notEncrypted)
+        return lines
+    }
+}
+
+/// Runs one export of the library that is open, in memory, and holds its files until
+/// they are shared or dropped.
+///
+/// The export stops, and its files are dropped, as soon as the library leaves `.loaded`:
+/// lock, auto-lock, sign-out, a new sign-in, or a read that failed closed. A result that
+/// arrives after the library changed is thrown away. Nothing is written to disk here: the
+/// files go to the share sheet as data.
+@MainActor
+@Observable
+public final class ExportController {
+    public enum State: Equatable, Sendable {
+        case idle
+        case preparing
+        /// The files, and the counts the summary shows. `files` may be empty: only locked
+        /// notes, or none at all.
+        case ready(LibraryExport)
+    }
+
+    public private(set) var state: State = .idle
+
+    /// Builds the export. Off the main actor; checks the closure it is given for
+    /// cancellation.
+    typealias Build = @Sendable (_ notes: [LibraryNote], _ exportedAt: Date, _ isCancelled: () -> Bool) throws -> LibraryExport
+
+    @ObservationIgnored private let library: Library
+    @ObservationIgnored private let now: @MainActor () -> Date
+    @ObservationIgnored private let build: Build
+    @ObservationIgnored private var task: Task<Void, Never>?
+    /// The last run, kept after `stop()` so a test can wait for its work to end.
+    @ObservationIgnored private var lastTask: Task<Void, Never>?
+    @ObservationIgnored private var run = 0
+
+    public convenience init(library: Library, now: @escaping @MainActor () -> Date = { Date() }, timeZone: TimeZone = .current) {
+        self.init(library: library, now: now) { notes, exportedAt, isCancelled in
+            try LibraryExporter.export(notes, exportedAt: exportedAt, timeZone: timeZone, isCancelled: isCancelled)
+        }
+    }
+
+    init(library: Library, now: @escaping @MainActor () -> Date, build: @escaping Build) {
+        self.library = library
+        self.now = now
+        self.build = build
+        watchLibrary()
+    }
+
+    /// The files to share. Empty unless ready.
+    public var files: [ExportFile] {
+        if case .ready(let export) = state { return export.files }
+        return []
+    }
+
+    /// Starts an export of the notes on screen. Does nothing unless the library is loaded.
+    public func prepare() {
+        stop()
+        guard case .loaded(let notes, _) = library.state else { return }
+        run += 1
+        let started = run
+        let generation = library.generation
+        let exportedAt = now()
+        let build = self.build
+        state = .preparing
+        task = Task { [weak self] in
+            let work = Task.detached(priority: .userInitiated) { () -> LibraryExport? in
+                try? build(notes, exportedAt) { Task.isCancelled }
+            }
+            let result = await withTaskCancellationHandler {
+                await work.value
+            } onCancel: {
+                work.cancel()
+            }
+            guard let self, self.run == started, !Task.isCancelled else { return }
+            // The library changed while it ran: drop the result.
+            guard let result, self.library.generation == generation, case .loaded = self.library.state else {
+                self.stop()
+                return
+            }
+            self.state = .ready(result)
+            self.task = nil
+        }
+        lastTask = task
+    }
+
+    /// Drops the export: a running one stops, finished files are let go.
+    public func stop() {
+        run += 1
+        task?.cancel()
+        task = nil
+        state = .idle
+    }
+
+    /// Waits until the last export's work has ended, stopped or not. For tests.
+    func waitForRun() async {
+        await lastTask?.value
+    }
+
+    /// Stops the export whenever the library leaves `.loaded`. Re-arms after each change.
+    private func watchLibrary() {
+        withObservationTracking {
+            _ = library.state
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if case .loaded = self.library.state {} else if self.state != .idle {
+                    self.stop()
+                }
+                self.watchLibrary()
+            }
+        }
+    }
+}

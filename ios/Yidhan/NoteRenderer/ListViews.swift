@@ -65,6 +65,7 @@ struct MarkedListView: View {
 
     @Environment(\.noteTextStyle) private var style
     @Environment(\.insideTaskList) private var insideTaskList
+    @Environment(\.readingScale) private var readingScale
     @ScaledMetric(relativeTo: .body) private var em: CGFloat = 17
 
     var body: some View {
@@ -101,7 +102,7 @@ struct MarkedListView: View {
                 .accessibilityLabel(Text(verbatim: kind == .ordered ? "\(index + 1)" : ""))
                 .accessibilityHidden(kind == .bullet)
         }
-        .font(ReadingFonts.marker(style.role))
+        .font(ReadingFonts.marker(style.role, scale: readingScale))
         .foregroundStyle(Theme.accent)
         .fixedSize()
         .padding(.trailing, ListMetrics.markerGap(em: em))
@@ -148,6 +149,7 @@ struct TaskListView: View {
 struct TaskCheckbox: View {
     let isChecked: Bool
     let role: ReadingFonts.Role
+    @Environment(\.readingScale) private var readingScale
 
     var body: some View {
         Group {
@@ -160,7 +162,7 @@ struct TaskCheckbox: View {
                     .foregroundStyle(Theme.textTertiary)
             }
         }
-        .font(ReadingFonts.font(role))
+        .font(ReadingFonts.font(role, scale: readingScale))
         .fontWeight(.semibold)
         .fixedSize()
         .accessibilityElement(children: .ignore)

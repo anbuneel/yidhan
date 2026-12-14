@@ -10,24 +10,24 @@ import YidhanCore
 /// target; any other link is plain text. Runs with no marks carry no attributes, so they
 /// take the block's font and colour exactly as before marks were rendered.
 enum InlineText {
-    static func attributed(_ runs: [InlineRun], style: NoteTextStyle, struck: Bool) -> AttributedString {
+    static func attributed(_ runs: [InlineRun], style: NoteTextStyle, struck: Bool, scale: CGFloat = 1) -> AttributedString {
         var result = AttributedString()
         for run in runs {
             var piece = AttributedString(run.text)
             if !run.isHardBreak {
-                apply(run.style, to: &piece, block: style, struck: struck)
+                apply(run.style, to: &piece, block: style, struck: struck, scale: scale)
             }
             result += piece
         }
         return result
     }
 
-    private static func apply(_ marks: InlineStyle, to piece: inout AttributedString, block: NoteTextStyle, struck: Bool) {
+    private static func apply(_ marks: InlineStyle, to piece: inout AttributedString, block: NoteTextStyle, struck: Bool, scale: CGFloat) {
         if struck || marks.isStruck { piece.strikethroughStyle = .single }
         guard marks != InlineStyle() else { return }
 
         if marks.isBold || marks.isItalic || marks.isCode {
-            piece.font = ReadingFonts.font(block.role, style: marks)
+            piece.font = ReadingFonts.font(block.role, style: marks, scale: scale)
         }
         var color = block.color
         if let url = marks.link {
