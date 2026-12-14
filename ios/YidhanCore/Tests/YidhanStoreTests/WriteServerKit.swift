@@ -265,6 +265,8 @@ final class FakeWriteServer: @unchecked Sendable {
     private(set) var notesById: [String: NoteRow] = [:]
     private(set) var tagsById: [String: TagRow] = [:]
     private(set) var links: Set<Link> = []
+    /// `note_shares` (172-3).
+    let shares = FakeShareTable()
 
     private var tick = 0
     /// The zone the fake's timestamps carry. Postgres sends the session's zone.
@@ -461,6 +463,9 @@ final class FakeWriteServer: @unchecked Sendable {
         guard request.isRest else { return .json(404, ["msg": "not found"]) }
         guard let token = request.token, let userId = accessTokens[token] else {
             return .pgError(401, code: "PGRST301", message: "JWT expired")
+        }
+        if request.table == "note_shares" {
+            return shares.handle(request, userId: userId, noteOwner: { notesById[$0]?.userId })
         }
         switch (request.method, request.table) {
         case ("GET", _): return read(request, userId: userId)
@@ -828,6 +833,10 @@ final class WriteHarness: @unchecked Sendable {
 
     func server(user: LowercaseUUID = StoreTestKit.testUser, testAccount: TestAccountSetting = StoreTestKit.testAccount) throws -> SupabaseNoteWriteServer {
         try SupabaseNoteWriteServer(client: gateway.client, configuration: fake.configuration, urlSession: urlSession, userId: user, testAccount: testAccount)
+    }
+
+    func letters(user: LowercaseUUID = StoreTestKit.testUser, testAccount: TestAccountSetting = StoreTestKit.testAccount) throws -> SupabaseLetterServer {
+        try SupabaseLetterServer(client: gateway.client, configuration: fake.configuration, urlSession: urlSession, userId: user, testAccount: testAccount)
     }
 
     func transport() throws -> ServerSyncTransport {

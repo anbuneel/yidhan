@@ -43,5 +43,8 @@
 	     means editing is off for everyone. -->
 	<key>YidhanTestAccountUserId</key>
 	<string>$(YIDHAN_TEST_ACCOUNT_USER_ID)</string>
+	<!-- The host a letter's link opens on (LetterOrigin, 172-3). -->
+	<key>YidhanLetterHost</key>
+	<string>$(YIDHAN_LETTER_HOST)</string>
 </dict>
 </plist>

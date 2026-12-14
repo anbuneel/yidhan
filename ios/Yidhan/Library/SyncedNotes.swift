@@ -72,6 +72,16 @@ final class SyncedNotes {
 
     func closed(_ noteId: LowercaseUUID) { registry.remove(noteId) }
 
+    /// The "Share as letter" sheet for a note (172-3). Nil when this session has no
+    /// letter gateway or the build has no letter host.
+    func letterSheet(for noteId: LowercaseUUID, origin: LetterOrigin? = LetterOrigin(infoDictionary: Bundle.main.infoDictionary)) -> LetterSheetModel? {
+        guard !registry.isRetired, let server = session.letterServer, let origin else { return nil }
+        let session = session, keyHolder = keyHolder
+        return LetterSheetModel(noteId: noteId, server: server, origin: origin, source: {
+            session.letterSource(noteId, keys: keyHolder.keys, keysUserId: keyHolder.userId)
+        }, keyHolder: keyHolder)
+    }
+
     func isConflict(_ noteId: LowercaseUUID) -> Bool {
         session.storedNote(noteId)?.syncStatus == "conflict"
     }
@@ -135,6 +145,7 @@ private struct SyncedNoteView: View {
     let noteId: LowercaseUUID
     @Bindable var model: NoteScreenModel
     @Environment(\.dismiss) private var dismiss
+    @State private var letter: LetterSheetModel?
 
     var body: some View {
         NoteScreen(model: model)
@@ -147,8 +158,22 @@ private struct SyncedNoteView: View {
                             .labelStyle(.titleAndIcon)
                             .accessibilityIdentifier("note-close")
                     }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        // 172-3. Saves the words on screen first; the sheet waits for them
+                        // to sync before it shares.
+                        Button(LetterCopy.menuItem, systemImage: "square.and.arrow.up") {
+                            model.flush(.checkpoint)
+                            letter = notes.letterSheet(for: noteId)
+                        }
+                        .accessibilityIdentifier("note-share-letter")
+                    }
                 }
             }
+            .sheet(item: $letter) { sheet in
+                LetterSheet(model: sheet, revision: notes.session.revision) { letter = nil }
+            }
+            // Lock, auto-lock and sign-out close the model: the sheet goes with it.
+            .onChange(of: letter?.isClosed) { _, closed in if closed == true { letter = nil } }
             .onAppear {
                 model.onClose = { [notes, noteId] in
                     notes.closed(noteId)

@@ -34,6 +34,8 @@ struct YidhanApp: App {
                     SyncSelfCheckScreen()
                 } else if let state = SyncGallery.requestedState {
                     SyncGallery(state: state)
+                } else if let state = LetterGallery.requestedState {
+                    LetterGallery(state: state)
                 } else {
                     SessionRootView(session: session, settings: settings)
                 }
@@ -50,7 +52,7 @@ struct YidhanApp: App {
     private static var infoDictionary: [String: Any]? {
         #if DEBUG
         // A gallery run never builds a client.
-        if StoreFlowGallery.isRequested || RendererGallery.isRequested || SessionGallery.requestedState != nil || LibraryGallery.requestedState != nil || SettingsGallery.requestedState != nil || BiometricGallery.requestedState != nil || ConflictGallery.requestedState != nil || SyncGallery.requestedState != nil || ProcessInfo.processInfo.arguments.contains("-SyncSelfCheck") { return nil }
+        if StoreFlowGallery.isRequested || RendererGallery.isRequested || SessionGallery.requestedState != nil || LibraryGallery.requestedState != nil || SettingsGallery.requestedState != nil || BiometricGallery.requestedState != nil || ConflictGallery.requestedState != nil || SyncGallery.requestedState != nil || LetterGallery.requestedState != nil || ProcessInfo.processInfo.arguments.contains("-SyncSelfCheck") { return nil }
         #endif
         return Bundle.main.infoDictionary
     }
