@@ -47,7 +47,7 @@ struct VaultPublicSurfaceTests {
         // The re-wrap is stored and read back. Only now are there keys.
         let keys = try await pending.setPassphrase("Fake swift passphrase 09", store: store)
         #expect(store.writes.count == 1)
-        let read = try NoteCipher.read(fields, noteId: noteId, userId: userId, key: keys.encryptionKey)
+        let read = try NoteCipher.read(fields, noteId: noteId, userId: userId, key: try keys.encryptionKey)
         #expect(!read.decryptionFailed)
         #expect(read.title == "A fake note")
     }

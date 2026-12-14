@@ -14,11 +14,12 @@ public actor AccountSetup {
     static let firstRecoveryVersion = 1
 
     private let userId: LowercaseUUID
-    private let built: VaultBuilder.NewVault
+    // Internal, not private, so the key-memory tests can show `discard()` wipes them.
+    let built: VaultBuilder.NewVault
     private let random: VaultRandom
     private let now: Date
 
-    private var recoveryKey: RecoveryKey
+    private(set) var recoveryKey: RecoveryKey
     /// The recovery wrap the last commit sent, so a write that landed and was reported
     /// as an error is recognised on the retry.
     private var written: RecoveryWrapMetadata?
@@ -34,9 +35,11 @@ public actor AccountSetup {
 
     static func prepare(passphrase: String, userId: LowercaseUUID, now: Date, random: VaultRandom) throws -> AccountSetup {
         if let violation = PassphrasePolicy.validate(passphrase) { throw violation }
+        let bytes = PassphraseBytes(passphrase)
+        defer { bytes.wipe() }
         // The web draws K, the salts and the IVs first, and the recovery key when the
         // writer reaches step 2.
-        let built = try VaultBuilder.newVault(passphrase: passphrase, userId: userId, now: now, random: random)
+        let built = try VaultBuilder.newVault(passphrase: bytes, userId: userId, now: now, random: random)
         return AccountSetup(userId: userId, built: built, recoveryKey: RecoveryKey(randomBytes: random), now: now, random: random)
     }
 
@@ -48,7 +51,8 @@ public actor AccountSetup {
         self.random = random
     }
 
-    /// The recovery key, grouped, to show once. Nothing else keeps it.
+    /// The recovery key, grouped, to show once. Nothing else keeps it. Empty after
+    /// `discard()`.
     public var recoveryKeyText: String { recoveryKey.text }
 
     /// Replaces the recovery key with a new one and returns its text. Refused once a
@@ -70,12 +74,15 @@ public actor AccountSetup {
     /// account was set up elsewhere meanwhile, or holds a vault of any kind.
     public func commit(store: some AccountMetadataStore) async throws -> MasterKey {
         guard !discarded else { throw VaultProcedureError.discarded }
-        if committed { return built.master }
+        // Each caller gets its own copy, so wiping it on lock does not wipe this one.
+        if committed { return try built.master.copy() }
         // Taken before the first await: the actor can run `newRecoveryKey` or `discard`
         // while this is suspended.
         let recoveryKey = self.recoveryKey
 
         let before = try await readOwnAccount(store)
+        // `discard` wipes the keys, so check before using them.
+        guard !discarded else { throw VaultProcedureError.discarded }
         if let written, holdsSetup(before.metadata, recoveryWrap: written) {
             // The last attempt landed and only its confirmation was lost.
         } else {
@@ -104,13 +111,13 @@ public actor AccountSetup {
             // Self-check before writing: the wrap must open with this key to these bytes.
             guard
                 let reopened = RecoveryWrap.unwrap(recoveryWrap, recoveryKey: recoveryKey, userId: userId),
-                constantTimeEqual(reopened.bytes, built.master.bytes)
+                reopened.sameKey(as: built.master)
             else {
                 throw VaultProcedureError.selfCheckFailed
             }
             // `newRecoveryKey` or `discard` may have run while this was suspended. The
             // key on screen must be the key whose wrap is written.
-            guard !discarded, constantTimeEqual(self.recoveryKey.bytes, recoveryKey.bytes) else {
+            guard !discarded, self.recoveryKey.storage.constantTimeEquals(recoveryKey.storage) else {
                 throw VaultProcedureError.discarded
             }
 
@@ -128,13 +135,16 @@ public actor AccountSetup {
         guard !discarded else { throw VaultProcedureError.discarded }
 
         committed = true
-        return built.master
+        return try built.master.copy()
     }
 
-    /// Stops this setup. A later `commit` throws. A write already in flight may still
-    /// land.
+    /// Stops this setup and wipes its copy of `K` and the recovery key. A later
+    /// `commit` throws. A write already in flight may still land. Keys a `commit`
+    /// already returned are the caller's own copies and are not touched.
     public func discard() {
         discarded = true
+        built.master.wipe()
+        recoveryKey.wipe()
     }
 
     /// True once a commit has sent its write, landed or not. From then on the server may

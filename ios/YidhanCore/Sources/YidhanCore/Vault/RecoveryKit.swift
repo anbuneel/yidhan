@@ -11,8 +11,9 @@ public actor RecoveryKit {
     public nonisolated let recoveryKeyText: String
 
     private let userId: LowercaseUUID
-    private let master: MasterKey
-    private let recoveryKey: RecoveryKey
+    // Internal, not private, so the key-memory tests can show `discard()` wipes them.
+    let master: MasterKey
+    let recoveryKey: RecoveryKey
     /// The stored wrap this kit replaces, or nil. Checked again at commit.
     private let expected: String?
     private let random: VaultRandom
@@ -46,7 +47,11 @@ public actor RecoveryKit {
         now: Date,
         random: VaultRandom
     ) async throws -> RecoveryKit {
+        guard !keys.isWiped else { throw KeyMemoryError.wiped }
         let fresh = try await FreshVault.read(from: reader, userId: userId)
+        // The caller's keys may have been wiped while the read was in flight. That is a
+        // lock, not keys that do not match the vault.
+        guard !keys.isWiped else { throw KeyMemoryError.wiped }
         guard VaultBuilder.masterVerifiesVault(keys, vault: fresh.vault, userId: userId) else {
             throw VaultProcedureError.keysDoNotVerify
         }
@@ -61,7 +66,8 @@ public actor RecoveryKit {
             // Do not write over what this build cannot read.
             throw VaultProcedureError.unreadableStoredValue
         }
-        return RecoveryKit(userId: userId, master: keys, recoveryKey: RecoveryKey(randomBytes: random), expected: expected, now: now, random: random)
+        // Its own copy: `discard()` wipes it, and must not wipe the caller's key.
+        return RecoveryKit(userId: userId, master: try keys.copy(), recoveryKey: RecoveryKey(randomBytes: random), expected: expected, now: now, random: random)
     }
 
     private init(userId: LowercaseUUID, master: MasterKey, recoveryKey: RecoveryKey, expected: String?, now: Date, random: VaultRandom) {
@@ -81,10 +87,12 @@ public actor RecoveryKit {
         guard !done else { throw VaultProcedureError.discarded }
 
         let fresh = try await FreshVault.read(from: store, userId: userId)
+        // `discard` wipes the keys, so check before using them.
+        guard !done else { throw VaultProcedureError.discarded }
         let current = fresh.vault.recoveryWrap?.wrappedKey
         if let written, let current, sameStoredString(current, written) {
             // The last attempt landed and only its confirmation was lost.
-            done = true
+            finish()
             return
         }
         switch RecoveryWrapMetadata.read(fresh.raw["recoveryWrap"]) {
@@ -107,7 +115,7 @@ public actor RecoveryKit {
         // Self-check before writing: the wrap must open with this key to these bytes.
         guard
             let reopened = RecoveryWrap.unwrap(recoveryWrap, recoveryKey: recoveryKey, userId: userId),
-            constantTimeEqual(reopened.bytes, master.bytes)
+            reopened.sameKey(as: master)
         else {
             throw VaultProcedureError.selfCheckFailed
         }
@@ -123,12 +131,20 @@ public actor RecoveryKit {
         guard let stored = after.vault.recoveryWrap?.wrappedKey, sameStoredString(stored, recoveryWrap.wrappedKey) else {
             throw VaultProcedureError.notPersisted
         }
-        done = true
+        finish()
     }
 
-    /// Stops this kit. A later `commit` throws.
+    /// Stops this kit and wipes its copy of `K` and the recovery key. A later `commit`
+    /// throws. `recoveryKeyText` is a `String` and keeps its text.
     public func discard() {
+        finish()
+    }
+
+    /// Done or discarded: nothing uses the keys again, so they are wiped.
+    private func finish() {
         done = true
+        master.wipe()
+        recoveryKey.wipe()
     }
 
     private static func sameWrap(_ lhs: String?, _ rhs: String?) -> Bool {
@@ -204,7 +220,8 @@ public enum RecoveryUnlock {
 /// The keys are private to this type. Nothing outside it can read a note with them
 /// until `setPassphrase` returns them.
 public actor PendingRecovery {
-    private let master: MasterKey
+    // Internal, not private, so the key-memory tests can show `discard()` wipes it.
+    let master: MasterKey
     private let userId: LowercaseUUID
     private let legacySalt: Data
     private let random: VaultRandom
@@ -224,7 +241,7 @@ public actor PendingRecovery {
     }
 
     /// Re-wraps `K` under a new passphrase (design §2.1) and returns the account's keys
-    /// once the server holds the new wrap.
+    /// once the server holds the new wrap. The keys returned are the caller's own copy.
     ///
     /// One write: the new wrap, `wrapVersion` and `keyCheckVersion` each up by one, the
     /// stored recovery wrap carried over untouched, and the legacy key check retired.
@@ -236,25 +253,29 @@ public actor PendingRecovery {
     public func setPassphrase(_ passphrase: String, store: some AccountMetadataStore) async throws -> MasterKey {
         guard !discarded else { throw VaultProcedureError.discarded }
         if let violation = PassphrasePolicy.validate(passphrase) { throw violation }
+        let bytes = PassphraseBytes(passphrase)
+        defer { bytes.wipe() }
 
         // Read before deriving, so another device's change is caught before Argon2id.
         var fresh = try await FreshVault.read(from: store, userId: userId)
+        // `discard` wipes the keys, so check before using them.
+        guard !discarded else { throw VaultProcedureError.discarded }
         if !sameStoredString(fresh.vault.wrappedKey, base.wrappedKey) {
             guard ownWraps.contains(fresh.vault.wrappedKey) else { throw VaultProcedureError.changedElsewhere }
             base = fresh.vault
             // An earlier write of ours landed and only its confirmation was lost. If
             // this passphrase opens it, the work is done: do not wrap a second time.
             if
-                let opened = try VaultBuilder.unlockVault(passphrase: passphrase, vault: fresh.vault, userId: userId),
-                constantTimeEqual(opened.bytes, master.bytes)
+                let opened = try VaultBuilder.unlockVault(passphrase: bytes, vault: fresh.vault, userId: userId),
+                opened.sameKey(as: master)
             {
                 guard !discarded else { throw VaultProcedureError.discarded }
-                return master
+                return try master.copy()
             }
         }
 
         let rewrapped = try VaultBuilder.rewrappedVault(
-            passphrase: passphrase,
+            passphrase: bytes,
             master: master,
             vault: base,
             legacySalt: legacySalt,
@@ -278,12 +299,14 @@ public actor PendingRecovery {
         // Closed while the write was in flight. The new passphrase is saved; unlock
         // with it.
         guard !discarded else { throw VaultProcedureError.discarded }
-        return master
+        return try master.copy()
     }
 
-    /// Closes this recovery. A later `setPassphrase` throws and returns no keys.
+    /// Closes this recovery and wipes its copy of `K`. A later `setPassphrase` throws
+    /// and returns no keys.
     public func discard() {
         discarded = true
+        master.wipe()
     }
 
     /// The re-wrap write: `{ vault: { ...raw, ...next }, ...retiredLegacyKeyCheck }`.

@@ -27,7 +27,7 @@ enum VaultBuilder {
 
     /// Unlock through the vault: derive the KEK, unwrap `K`, verify the vault key check
     /// under `K`. Nil when the passphrase does not open this vault.
-    static func unlockVault(passphrase: String, vault: VaultMetadata, userId: LowercaseUUID) throws -> MasterKey? {
+    static func unlockVault(passphrase: PassphraseBytes, vault: VaultMetadata, userId: LowercaseUUID) throws -> MasterKey? {
         // `VaultMetadata.read` has checked that kekSalt is 16 bytes.
         guard let kekSalt = Base64.decode(vault.kekSalt) else { return nil }
         let kek = try KeyDerivation.keyEncryptionKey(passphrase: passphrase, kekSalt: kekSalt)
@@ -53,7 +53,7 @@ enum VaultBuilder {
     /// key included. The format is always v2, whatever `keyCheckVersion` says.
     static func masterVerifiesVault(_ master: MasterKey, vault: VaultMetadata, userId: LowercaseUUID) -> Bool {
         KeyCheck.verify(
-            key: master.encryptionKey,
+            keys: master,
             keyCheck: vault.keyCheck,
             keyCheckIv: vault.keyCheckIv,
             userId: userId,
@@ -78,7 +78,7 @@ enum VaultBuilder {
     /// The vault for a first migration (`buildMigratedVault`). Refuses unless `K` opens
     /// the legacy key check: zeroed or foreign bytes are never wrapped.
     static func migratedVault(
-        passphrase: String,
+        passphrase: PassphraseBytes,
         master: MasterKey,
         legacySalt: Data,
         userId: LowercaseUUID,
@@ -87,7 +87,7 @@ enum VaultBuilder {
         random: VaultRandom
     ) throws -> VaultMetadata {
         let legacyOk = KeyCheck.verify(
-            key: master.encryptionKey,
+            keys: master,
             keyCheck: legacyKeyCheck.keyCheck,
             keyCheckIv: legacyKeyCheck.keyCheckIv,
             userId: userId,
@@ -109,8 +109,10 @@ enum VaultBuilder {
     }
 
     /// The vault for an account being set up (`buildNewVault`).
-    static func newVault(passphrase: String, userId: LowercaseUUID, now: Date, random: VaultRandom) throws -> NewVault {
-        let master = try MasterKey(bytes: random.bytes(MasterKey.byteCount))
+    static func newVault(passphrase: PassphraseBytes, userId: LowercaseUUID, now: Date, random: VaultRandom) throws -> NewVault {
+        var masterBytes = random.bytes(MasterKey.byteCount)
+        defer { masterBytes.wipeInPlace() }
+        let master = try MasterKey(bytes: masterBytes)
         let legacySalt = random.bytes(legacySaltByteCount)
         let vault = try sealVault(passphrase: passphrase, master: master, legacySalt: legacySalt, userId: userId, now: now, random: random)
         return NewVault(
@@ -132,7 +134,7 @@ enum VaultBuilder {
     /// The vault for a new passphrase (`rewrapVault`). `K` does not change. `wrapVersion`
     /// and `keyCheckVersion` each rise by one; `migratedAt` stays.
     static func rewrappedVault(
-        passphrase: String,
+        passphrase: PassphraseBytes,
         master: MasterKey,
         vault: VaultMetadata,
         legacySalt: Data,
@@ -152,7 +154,7 @@ enum VaultBuilder {
         let kek = try KeyDerivation.keyEncryptionKey(passphrase: passphrase, kekSalt: kekSalt)
         let wrapVersion = vault.wrapVersion + 1
         let wrapped = try VaultWrap.wrap(master, kek: kek, userId: userId, wrapVersion: wrapVersion, iv: random.bytes(AESGCM.ivByteCount))
-        let keyCheck = try KeyCheck.create(key: master.encryptionKey, userId: userId, iv: random.bytes(AESGCM.ivByteCount))
+        let keyCheck = try KeyCheck.create(key: try master.encryptionKey, userId: userId, iv: random.bytes(AESGCM.ivByteCount))
 
         let next = VaultMetadata(
             wrapVersion: wrapVersion,
@@ -173,7 +175,9 @@ enum VaultBuilder {
     /// Written over `encryption_key_check` so the legacy derivation stops verifying for
     /// every passphrase, the retired one included.
     static func retiredLegacyKeyCheck(userId: LowercaseUUID, random: VaultRandom) throws -> LegacyKeyCheckFields {
-        let throwaway = SymmetricKey(data: random.bytes(AESGCM.keyByteCount))
+        var throwawayBytes = random.bytes(AESGCM.keyByteCount)
+        defer { throwawayBytes.wipeInPlace() }
+        let throwaway = SymmetricKey(data: throwawayBytes)
         let sealed = try KeyCheck.create(key: throwaway, userId: userId, iv: random.bytes(AESGCM.ivByteCount))
         return LegacyKeyCheckFields(keyCheck: sealed.keyCheck, keyCheckIv: sealed.keyCheckIv, format: sealed.format)
     }
@@ -182,7 +186,7 @@ enum VaultBuilder {
     /// under `K`, at the first wrap version (`sealVault`). The migration and a new
     /// account share it, so the two always write the same vault.
     private static func sealVault(
-        passphrase: String,
+        passphrase: PassphraseBytes,
         master: MasterKey,
         legacySalt: Data,
         userId: LowercaseUUID,
@@ -192,7 +196,7 @@ enum VaultBuilder {
         let kekSalt = freshKekSalt(legacySalt: legacySalt, random: random)
         let kek = try KeyDerivation.keyEncryptionKey(passphrase: passphrase, kekSalt: kekSalt)
         let wrapped = try VaultWrap.wrap(master, kek: kek, userId: userId, wrapVersion: initialWrapVersion, iv: random.bytes(AESGCM.ivByteCount))
-        let keyCheck = try KeyCheck.create(key: master.encryptionKey, userId: userId, iv: random.bytes(AESGCM.ivByteCount))
+        let keyCheck = try KeyCheck.create(key: try master.encryptionKey, userId: userId, iv: random.bytes(AESGCM.ivByteCount))
 
         let vault = VaultMetadata(
             wrapVersion: initialWrapVersion,
@@ -214,7 +218,7 @@ enum VaultBuilder {
     private static func confirmReopens(_ vault: VaultMetadata, kek: SymmetricKey, master: MasterKey, userId: LowercaseUUID) throws {
         guard
             let reopened = openVault(kek: kek, vault: vault, userId: userId),
-            constantTimeEqual(reopened.bytes, master.bytes)
+            reopened.sameKey(as: master)
         else {
             throw Failure.builtVaultDidNotReopen
         }

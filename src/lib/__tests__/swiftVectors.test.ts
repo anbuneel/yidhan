@@ -32,6 +32,8 @@ beforeAll(() => {
 import {
   computeContentHash,
   decryptNote,
+  decryptSharePayload,
+  fromBase64Url,
   deriveKeys,
   fromBase64,
   importAesKey,
@@ -45,6 +47,8 @@ import { formatRecoveryKey, parseRecoveryKey, recoveryKeysMatch } from '../recov
 import { passphraseUnlock } from '../../services/vaultUnlock';
 import { evaluatePassphraseStrength, validatePassphrasePolicy, MIN_PASSPHRASE_LENGTH } from '../../utils/passphrasePolicy';
 import { validateNoteTitle } from '../../utils/validation';
+import { parseShareRoute } from '../../utils/shareRoute';
+import { BackupPassphraseError, openEncryptedBackup, parseBackupEnvelope } from '../../utils/encryptedBackup';
 
 // The unlock service imports the Supabase client. Nothing here may reach it: an unlock
 // of these accounts writes nothing, and the stub records a call if one happens.
@@ -135,6 +139,33 @@ interface SwiftVectors {
       recoveryWrap: Array<{ name: string; present: boolean; raw?: unknown; status: string }>;
     };
   };
+  letters: {
+    origin: string;
+    letters: Array<{
+      name: string;
+      title: string;
+      content: string;
+      tags: Array<{ name: string; color: string }>;
+      sharedAt: string;
+      token: string;
+      keyHex: string;
+      keyFragment: string;
+      encryptedPayload: string;
+      iv: string;
+      encryptionVersion: number;
+      linkWithSlug: string;
+      linkWithoutSlug: string;
+    }>;
+  };
+  backups: {
+    files: Array<{
+      name: string;
+      passphrase: string;
+      passphraseUtf8Hex: string;
+      payloadUtf8Hex: string;
+      fileText: string;
+    }>;
+  };
 }
 
 const vectors = JSON.parse(
@@ -179,6 +210,8 @@ describe('swift-vectors.json, read by the web code', () => {
     expect(vectors.vault.passphrasePolicy.cases.length).toBeGreaterThanOrEqual(74);
     expect(vectors.vault.metadataClasses.vault.length).toBeGreaterThanOrEqual(83);
     expect(vectors.vault.metadataClasses.recoveryWrap.length).toBeGreaterThanOrEqual(33);
+    expect(vectors.letters.letters.length).toBeGreaterThanOrEqual(4);
+    expect(vectors.backups.files.length).toBeGreaterThanOrEqual(2);
   });
 
   describe('wire format', () => {
@@ -546,6 +579,94 @@ describe('swift-vectors.json, read by the web code', () => {
       }
       const statuses = new Set(vectors.vault.metadataClasses.recoveryWrap.map((vector) => vector.status));
       expect([...statuses].sort()).toEqual(['absent', 'malformed', 'unsupported', 'valid']);
+    });
+  });
+
+  describe('letters', () => {
+    const sealed = (letter: SwiftVectors['letters']['letters'][number]) => ({
+      ciphertext: letter.encryptedPayload,
+      iv: letter.iv,
+      version: letter.encryptionVersion,
+    });
+
+    it('decrypts every Swift letter to the same payload', async () => {
+      for (const letter of vectors.letters.letters) {
+        const payload = await decryptSharePayload(letter.token, unhex(letter.keyHex), sealed(letter));
+        expect(payload, letter.name).toEqual({
+          version: 1,
+          title: letter.title,
+          content: letter.content,
+          tags: letter.tags,
+          sharedAt: letter.sharedAt,
+        });
+      }
+    });
+
+    it('sealed exactly the bytes JSON.stringify writes for the payload', async () => {
+      for (const letter of vectors.letters.letters) {
+        const key = await importAesKey(unhex(letter.keyHex));
+        const plaintext = await crypto.subtle.decrypt(
+          { name: 'AES-GCM', iv: fromBase64(letter.iv), additionalData: new TextEncoder().encode(`share:${letter.token}:v1`) },
+          key,
+          fromBase64(letter.encryptedPayload)
+        );
+        const expected = JSON.stringify({
+          version: 1,
+          title: letter.title,
+          content: letter.content,
+          tags: letter.tags.map((tag) => ({ name: tag.name, color: tag.color })),
+          sharedAt: letter.sharedAt,
+        });
+        expect(hex(new Uint8Array(plaintext)), letter.name).toBe(utf8Hex(expected));
+      }
+    });
+
+    it('opens each Swift link to the same token and key', () => {
+      for (const letter of vectors.letters.letters) {
+        expect(letter.token).toMatch(/^[A-Za-z0-9_-]{22}$/);
+        expect(hex(fromBase64Url(letter.keyFragment))).toBe(letter.keyHex);
+        for (const link of [letter.linkWithSlug, letter.linkWithoutSlug]) {
+          expect(link.startsWith(`${vectors.letters.origin}/s/${letter.token}`), link).toBe(true);
+          const url = new URL(link);
+          const parsed = parseShareRoute(url.pathname, url.hash);
+          expect(parsed?.token, link).toBe(letter.token);
+          expect(hex(parsed?.shareKey ?? new Uint8Array()), link).toBe(letter.keyHex);
+        }
+      }
+    });
+
+    it('does not decrypt a Swift letter under another token or another key', async () => {
+      const [first, second] = vectors.letters.letters;
+      await expect(decryptSharePayload(second.token, unhex(first.keyHex), sealed(first))).rejects.toThrow();
+      const offByOne = unhex(first.keyHex);
+      offByOne[0] ^= 1;
+      await expect(decryptSharePayload(first.token, offByOne, sealed(first))).rejects.toThrow();
+    });
+  });
+
+  describe('encrypted backups', () => {
+    it('opens every Swift backup to the same payload', async () => {
+      for (const file of vectors.backups.files) {
+        expect(utf8Hex(file.passphrase), file.name).toBe(file.passphraseUtf8Hex);
+        const payload = await openEncryptedBackup(file.fileText, file.passphrase);
+        expect(utf8Hex(payload), file.name).toBe(file.payloadUtf8Hex);
+        expect(JSON.parse(payload).version, file.name).toBe(2);
+      }
+    });
+
+    it('reads each Swift file as the envelope the web writes, in the same layout', () => {
+      for (const file of vectors.backups.files) {
+        const envelope = parseBackupEnvelope(file.fileText);
+        expect(envelope.format).toBe('yidhan-backup');
+        expect(envelope.formatVersion).toBe(1);
+        expect(envelope.kdf).toMatchObject({ name: 'argon2id', iterations: 3, memorySize: 65536, parallelism: 1 });
+        expect(JSON.stringify(JSON.parse(file.fileText), null, 2), file.name).toBe(file.fileText);
+      }
+    });
+
+    it('does not open a Swift backup with a wrong passphrase', async () => {
+      const [file] = vectors.backups.files;
+      await expect(openEncryptedBackup(file.fileText, `${file.passphrase} wrong`)).rejects.toBeInstanceOf(BackupPassphraseError);
     });
   });
 });

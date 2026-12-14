@@ -4,6 +4,24 @@
     "Rewrite with: YIDHAN_WRITE_SWIFT_VECTORS=1 swift test --filter swiftVectorsFileIsCurrent",
     "Every passphrase, key, salt, IV and id in this file is fake."
   ],
+  "backups" : {
+    "files" : [
+      {
+        "fileText" : "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T12:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"+05UnGdc48Bu/xeHdoVR+A==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"rceZ1W9qfqecA4c7\"\n  },\n  \"ciphertext\": \"d4qD4lSELT7qEKvPpFBgSfeMpXX+3oc1kj9/subOryw6L7RTJuoGMOtpC28lqXJCmSw315jHA+AcI06pwNTuL8DNWpbd7pLvqB5tC0B8Uho697Aqk7nefOlDtyG7VdeXYfnaDYYW9Gkg5D2Q0vCc32smXcomt3JyHYjaqI0lSbmk0cvdByqfHNpsb0tRtPOyDK1jLXJJxc6VQUJO1s68YN2pOVdswpBuzO8nIHMHb3k6evqZSjB4uXLZCV7UVzqRyDBu15AGCKSxiXF52wyUzm1uHAN6PFMVZCK8nwNLD0tDThKOPFuRepcUEYSqB5wI+RJTAQ1ONy1c3bNl18Fl9bCrsyBVtVxycW3hxOK4JOXIWASj6PdUlWgs7I9uT/bAh+ad2wyGK73SZ6FRjtBmUHng+lhg49yoS0z6bycFI7hAuf71x8hyRV37RU34BnT9yt1hwE4icBdYvgER6/cMZNix3pVSCqQ0S3DsQMzNNQcb9n1YaFvKZLEnVVY4LeSH4Dd9A2pcDyUN4avCMxtUpdFGaS/gwdG6zuNTYxxEHd282D8zXYlFQWt+RVIQkfIXrBQ3upqg/g3DqJ3f9aFvlvRWgEYKm2XuUzagvK3Tvv3VYZ5hH61zAgQjWRDQY3YE6R4knA/FYmDff6XhDK0zDKIpdEPXcfsnAkyrZLPdWFt0DLiXYiXfTFh+SRv0Ep8Cjdgmkbjzk7MgArp+UPMCnviEHaEP9ZoVEpQ1QNcPqP5wDVkw0gSsujjKJp1w60YHqf8dqNBskTGqA/tMDQ5E3DIHIHCeFx7tXvaWyuKFUOkjgepT4AgflX0N7d51sVYaltzy6tiuNZaq9znuyCSKg5/TdL3hSLOaV0FCbNSIL2tSg1PO3MRsKshHD4mkvWeVNxXa/patdzCA/UZpyMZVDAwjuqolCiO8Od1fTx9u3zYh+AqD20yYqYnPugqlq7j8uO6vuU+n7ACsOzB7GwqjpmxzgmglmiIIKRZZ+scvC2nHjQGRLpIMdsWYj1miOWdTFGcMuHSsrvRH4zajvIj9lCEGODpt9+R2i4vDHDHGetMUbLE0auVPAM3NyAdVqEwgcAYvy763Vt2BOHa6t6A+tVApH+NlNMqZ19ABDq/gHQxZkeJzlpK4Q2+OFu7BwPDxzx1AXbf9LBd6qaXDRlSA/o6UUsEBgagmwEEh9LYVOjIdWHlsVSgNeX0NmXZjNGHHIzhTYg5bRlOfgUJbQO+IUhahdD1EcwadydR6IuFxnguq0vr1kmBTEQPjBtpwISIeRVOOE8mpsLML75BTfEU8mo+8GnsC6Ko3uLcT5O8afwcbEfs4\"\n}",
+        "name" : "ascii",
+        "passphrase" : "fake swift backup passphrase 01",
+        "passphraseUtf8Hex" : "66616b65207377696674206261636b75702070617373706872617365203031",
+        "payloadUtf8Hex" : "7b0a20202276657273696f6e223a20322c0a2020226578706f727465644174223a2022323032362d31322d31335431303a30303a30302e3030305a222c0a20202270726f66696c65223a207b0a2020202022646973706c61794e616d65223a202246616b6520506572736f6e222c0a2020202022656d61696c223a202266616b65406578616d706c652e696e76616c6964220a20207d2c0a2020226e6f746573223a205b0a202020207b0a202020202020227469746c65223a2022412066616b65206261636b65642d7570206e6f7465222c0a20202020202022636f6e74656e74223a20223c703e4f6e6c792066616b6520776f7264732e3c2f703e222c0a2020202020202274616773223a205b0a20202020202020202266616b65220a2020202020205d2c0a2020202020202270696e6e6564223a20747275652c0a20202020202022637265617465644174223a2022323032362d31322d30315430383a30303a30302e3030305a222c0a20202020202022757064617465644174223a2022323032362d31322d30325430383a30303a30302e3030305a220a202020207d2c0a202020207b0a202020202020227469746c65223a20224e6f6e2d4c6174696e20e0aeaee0af8ae0aeb4e0aebf20f09f9491222c0a20202020202022636f6e74656e74223a20223c703e636166c3a9202f205c2271756f7465735c223c2f703e222c0a2020202020202274616773223a205b5d2c0a2020202020202270696e6e6564223a2066616c73652c0a20202020202022637265617465644174223a2022323032362d31322d30335430383a30303a30302e3030305a222c0a20202020202022757064617465644174223a2022323032362d31322d30335430393a30303a30302e3030305a220a202020207d0a20205d2c0a20202274616773223a205b0a202020207b0a202020202020226e616d65223a202266616b65222c0a20202020202022636f6c6f72223a202273616765220a202020207d0a20205d2c0a20202273686172654c696e6b73223a205b0a202020207b0a202020202020226e6f74655469746c65223a2022412066616b65206261636b65642d7570206e6f7465222c0a202020202020226e6f74654964223a202266306531643263332d616161612d346262622d386363632d646464646565656530303031222c0a20202020202022746f6b656e223a20225a6d46725a53317a614746795a5331306232746c6267222c0a20202020202022657870697265734174223a206e756c6c2c0a20202020202022637265617465644174223a2022323032362d31322d30345430303a30303a30302e3030305a220a202020207d0a20205d0a7d"
+      },
+      {
+        "fileText" : "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-13T12:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"RP+7ySHAtA0jgdp6GtcdFg==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"ehk8KHXPHVwKGYfE\"\n  },\n  \"ciphertext\": \"ACOYprplk2FraG8meBcKIHFWfQc2kKu/9jzHZuhP3Ph9NNTnCiyqmQ0sRtFk0wQnPKcII4IDiHICVo8+0M0FvP/QsTCXyeIhwsWT86YGfxDw7u7kLc3ponhdYaTlI8HqzkhrHRDsRsozs2+viEyS+YDBBHm6UHtysLbuhz3XBmPhaq7GgDPv6AM+W+ADCDg+HCjxRdq10kxWcfulPQRTi8eaOl+L11g+6NcBSdA6R/oRz3k+zYrw3T6t9fsMe2GF2FvBxfUPiiOBMimkZ2cRaKub2vnqOsZFP1zDHN4VVXeNol1bpwyUgjjudfVhmT0ew1r0aoiCAH6D6ucX7O5jquSkaPOpTMsSX/PlQtvYfcJhjMioQWZPGDMA5z5ayTaZw93NTax+hRw8+hP7gzkHtvj9gOHx00WVziEnegZakTL4hYN/ny9AbNpsi8sJPmQfQ7vmh9iQoP0AMH14vGmI+KTrDIMH53Thx9qMmBEy2IHwu5Aadej9LYRJWvaoGqPozFe8met7pA83g2LRhJfQ5JWqKoPXXy9sQcVD8+p6jEFHV+dJePV9Xe9X02t9pHnl1hFlKtMrTc/2IjgNGD3Op7MobMCVQK/h15cWjXNEnXPZTvHWTef1B9APDBXTRdmOQOoCh0fdKDli6CXTXd56jxBaw6I614oPUmkTZ6xWkN2T5szY6Y5XaFSZkw/L9h2c/Zoqzz4Hntabuc5kZbstrjTR6X/V2MJPXiQgx47URBopiUSRWwqhck+ikb9W2+mm+weiDq3eC1K///8z44XwVK0hWWaC6NXZSZ/SpfouDd8jhHqf7mQFJGFPcYUh8DIHDZqZP7xel2RV2M6g9dxLTDfDi9m7bAYrZbNIOJ9+qEhyeacO86GQwgOqfgzHS5MtVF220gx4E+h7FSnIkwMqsXEtzDhiZZDFiQW3DR0IOxOGJvn/MhTMWco1rKK7dG5wLAvV++A9cmgFuqfVlnLvuXAIQd1qtPA5bmzVPMQqfuUp6+29v9XB869PHnvY8KjG8luIA+vD5I9LNgsFig470n3HuHF/eUt50fRbyOeX5e8iaSTHy0ogDpK1z+dikllnjPoQ3phYWd7/TuHXirdE5wMHnfG83ZK4Dy547imwBEl1ZhtAhfrwPdzLYpCbrOcwRrafWIyeFAXsmns2Mpr2UDGxk8yzfjA+zz0eDvdt5jUs5e1xT5Rv6zq1lszwmFTMd+Mc6BJ0eewpUgB9K2GYG2+O7FU3ZOJG564KPFcCX75NwkM7D3hIoni0thx6NzZFcJW2IxXeMHH7yOOkapp/o6zCC3aiwiJEcl5ep+dEoMKNUQTO\"\n}",
+        "name" : "non-latin-and-emoji",
+        "passphrase" : "\u0bae\u0bca\u0bb4\u0bbf \ud83d\udd11 fake swift backup",
+        "passphraseUtf8Hex" : "e0aeaee0af8ae0aeb4e0aebf20f09f94912066616b65207377696674206261636b7570",
+        "payloadUtf8Hex" : "7b0a20202276657273696f6e223a20322c0a2020226578706f727465644174223a2022323032362d31322d31335431303a30303a30302e3030305a222c0a20202270726f66696c65223a207b0a2020202022646973706c61794e616d65223a202246616b6520506572736f6e222c0a2020202022656d61696c223a202266616b65406578616d706c652e696e76616c6964220a20207d2c0a2020226e6f746573223a205b0a202020207b0a202020202020227469746c65223a2022412066616b65206261636b65642d7570206e6f7465222c0a20202020202022636f6e74656e74223a20223c703e4f6e6c792066616b6520776f7264732e3c2f703e222c0a2020202020202274616773223a205b0a20202020202020202266616b65220a2020202020205d2c0a2020202020202270696e6e6564223a20747275652c0a20202020202022637265617465644174223a2022323032362d31322d30315430383a30303a30302e3030305a222c0a20202020202022757064617465644174223a2022323032362d31322d30325430383a30303a30302e3030305a220a202020207d2c0a202020207b0a202020202020227469746c65223a20224e6f6e2d4c6174696e20e0aeaee0af8ae0aeb4e0aebf20f09f9491222c0a20202020202022636f6e74656e74223a20223c703e636166c3a9202f205c2271756f7465735c223c2f703e222c0a2020202020202274616773223a205b5d2c0a2020202020202270696e6e6564223a2066616c73652c0a20202020202022637265617465644174223a2022323032362d31322d30335430383a30303a30302e3030305a222c0a20202020202022757064617465644174223a2022323032362d31322d30335430393a30303a30302e3030305a220a202020207d0a20205d2c0a20202274616773223a205b0a202020207b0a202020202020226e616d65223a202266616b65222c0a20202020202022636f6c6f72223a202273616765220a202020207d0a20205d2c0a20202273686172654c696e6b73223a205b0a202020207b0a202020202020226e6f74655469746c65223a2022412066616b65206261636b65642d7570206e6f7465222c0a202020202020226e6f74654964223a202266306531643263332d616161612d346262622d386363632d646464646565656530303031222c0a20202020202022746f6b656e223a20225a6d46725a53317a614746795a5331306232746c6267222c0a20202020202022657870697265734174223a206e756c6c2c0a20202020202022637265617465644174223a2022323032362d31322d30345430303a30303a30302e3030305a220a202020207d0a20205d0a7d"
+      }
+    ]
+  },
   "keyChecks" : {
     "legacyVersions" : [
       {
@@ -235,6 +253,92 @@
         "wrapVersion" : 1
       }
     ]
+  },
+  "letters" : {
+    "letters" : [
+      {
+        "content" : "<p>Hello from a fake note.</p>",
+        "encryptedPayload" : "Gedf83dLEN8wIqvXyTqsuQRHVI5qUJRpqs4dWKBmDiBjtihnu8VIJkxV5CNNPwjJC6OEGirbQVV4WsvUHl0vrzLse8RxoJwzx6W/WqnuC9L2qqXvTEsoXg3Z/IaEdn6Yg5bJes26H4LIbJcMRYSlCf0ptFKCjo8KIYyADFvJklH/EIqTUnyjTiJcopRNLXN0N6ub6e4vO0zw2Ulo72U/EG/Fw4pZjRpNCaVbEDwd",
+        "encryptionVersion" : 1,
+        "iv" : "umeI1zblAE8c87Jp",
+        "keyFragment" : "g0Fe4X-q_sx4S9L1RrRXXhJ--bCNPTXKeM2YvJi7MeI",
+        "keyHex" : "83415ee17faafecc784bd2f546b4575e127ef9b08d3d35ca78cd98bc98bb31e2",
+        "linkWithoutSlug" : "https://fake-swift-letters.example/s/yvAf-TEoEFvv4J_JsQ3VnA#k=g0Fe4X-q_sx4S9L1RrRXXhJ--bCNPTXKeM2YvJi7MeI",
+        "linkWithSlug" : "https://fake-swift-letters.example/s/yvAf-TEoEFvv4J_JsQ3VnA/a-fake-letter#k=g0Fe4X-q_sx4S9L1RrRXXhJ--bCNPTXKeM2YvJi7MeI",
+        "name" : "plain",
+        "sharedAt" : "2026-12-13T11:45:30.125Z",
+        "tags" : [
+          {
+            "color" : "sage",
+            "name" : "fake"
+          }
+        ],
+        "title" : "A fake letter",
+        "token" : "yvAf-TEoEFvv4J_JsQ3VnA"
+      },
+      {
+        "content" : "",
+        "encryptedPayload" : "Fkcm/vIVimiNTwZGbyDnfnC98dS3tUIiMeCnq6OEBSnL36Ppw1Lws8/rSw5iGt7Js91jK8RvYubsQaX934dZTuwRdX731tR9m+639Oewqs3jTn1hi6AiWYVHihOUSCrU/DEje10=",
+        "encryptionVersion" : 1,
+        "iv" : "4sdcAwACcXCnotNb",
+        "keyFragment" : "LJhTNHncKaxD0wwN4zoTFAGWe86Bpl64ZjcS6tPSRVY",
+        "keyHex" : "2c98533479dc29ac43d30c0de33a131401967bce81a65eb8663712ead3d24556",
+        "linkWithoutSlug" : "https://fake-swift-letters.example/s/2hVc9-KLcKg3rh7LhwHAJQ#k=LJhTNHncKaxD0wwN4zoTFAGWe86Bpl64ZjcS6tPSRVY",
+        "linkWithSlug" : "https://fake-swift-letters.example/s/2hVc9-KLcKg3rh7LhwHAJQ/#k=LJhTNHncKaxD0wwN4zoTFAGWe86Bpl64ZjcS6tPSRVY",
+        "name" : "empty",
+        "sharedAt" : "2026-12-13T11:45:30.125Z",
+        "tags" : [
+
+        ],
+        "title" : "",
+        "token" : "2hVc9-KLcKg3rh7LhwHAJQ"
+      },
+      {
+        "content" : "<p>\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f\u007f\u2028\u2029</p><a href=\"https://example.com/a/b\">/</a>",
+        "encryptedPayload" : "d220WfNx77/TC+ekTaA1FKqSVYo91IMo1ugNERcIOaO34drwMsaF6+y1lBRr66TXvYCmI6xJyCNvVTy0JIVJ390CSSdMi7aNatyGw2yv4uFexu2hjurB4oAkwrSnoR1i1aeRfsPZHmQtG/R3IgtxzXDP8Tgic8bYVq7noJBkCRFMVZGTGyE6pWXM3abgESOm3nu/0oePpwR7q6QjNzZD1tZID6E4wI9+nCDLuWhZqxR8SwuUFtFKcuHY/nlfuoObk5OnVHwm/lfhx1Q0pwfSinf1lZAfePtAIwkSxYCPxNbvOGFtPyNGwDTMs1BEC+L/Y4lOletSc4ywWyVs6mLw7HywFcy0TVNtGTByy/rNw8cSi752KsNvRIV52hr54VnvFNBleGNV44SLnCKKfp023e8qdayt5S54rLfVOdiET6FaZtNgF56cl/9daIKj248HfyPR/M+Mg10tDmHqshNZYGGfI4PNla3ZhMizJMgmTlsr+ktMK9IKLwy5e66pzSnC4a9zMiBfxNswouQ7He/AXNs32gliI3SWdErpZTwrpxT3ANJslQ1ugAE=",
+        "encryptionVersion" : 1,
+        "iv" : "poET/a/b0RP6z8Ow",
+        "keyFragment" : "RDqobpwHEaGsrrmu_qeyzsGabk1rGDkpjlAwGTP8Pc8",
+        "keyHex" : "443aa86e9c0711a1acaeb9aefea7b2cec19a6e4d6b1839298e50301933fc3dcf",
+        "linkWithoutSlug" : "https://fake-swift-letters.example/s/VTlOYEEvGVWjVb0s18AHzg#k=RDqobpwHEaGsrrmu_qeyzsGabk1rGDkpjlAwGTP8Pc8",
+        "linkWithSlug" : "https://fake-swift-letters.example/s/VTlOYEEvGVWjVb0s18AHzg/slashes-quotes-and-a-tab#k=RDqobpwHEaGsrrmu_qeyzsGabk1rGDkpjlAwGTP8Pc8",
+        "name" : "escapes",
+        "sharedAt" : "2026-12-13T11:45:30.125Z",
+        "tags" : [
+          {
+            "color" : "\"ink\"",
+            "name" : "a/b"
+          },
+          {
+            "color" : "rose",
+            "name" : "two"
+          }
+        ],
+        "title" : "Slashes / \"quotes\" \\ and a tab\t",
+        "token" : "VTlOYEEvGVWjVb0s18AHzg"
+      },
+      {
+        "content" : "<p>\u65e5\u672c\u8a9e \ud83d\ude00</p>",
+        "encryptedPayload" : "YvGsRpK511pmgiPOO4efxS+OyMi2BfdB2xEYEvhG1weT7Z0gs1cFwAoTWRvWcq4osBhFr9wOdaMCNFt7NcygbujV8vDqnd4dVNYxluSrypNqDGQrIP/XD33vKtYP5RuajPeUoIDKrRD0a/FgesmhIn4GAwMFMQf3WS/EC6Q1YsHlzrwYhj1WX1nE/6C/Il87rMJyACmDR7XxTeAppWj0oI4uJJQ5w/BPylsH3fPK2sSXK5ISuz8tYxkGbDVOUw==",
+        "encryptionVersion" : 1,
+        "iv" : "XgtnEyP4DJqQx2PP",
+        "keyFragment" : "_33qHDW79qndcaTIqrPNMKbNPAet79RCcz14DpvOqWI",
+        "keyHex" : "ff7dea1c35bbf6a9dd71a4c8aab3cd30a6cd3c07adefd442733d780e9bcea962",
+        "linkWithoutSlug" : "https://fake-swift-letters.example/s/7CyfRLptnS4CcUUFnDR3-w#k=_33qHDW79qndcaTIqrPNMKbNPAet79RCcz14DpvOqWI",
+        "linkWithSlug" : "https://fake-swift-letters.example/s/7CyfRLptnS4CcUUFnDR3-w/caf-cafe#k=_33qHDW79qndcaTIqrPNMKbNPAet79RCcz14DpvOqWI",
+        "name" : "non-latin-and-emoji",
+        "sharedAt" : "2026-12-13T11:45:30.125Z",
+        "tags" : [
+          {
+            "color" : "sage",
+            "name" : "\u0bae\u0bca\u0bb4\u0bbf"
+          }
+        ],
+        "title" : "\u0bae\u0bca\u0bb4\u0bbf \ud83d\udd11 caf\u00e9 cafe\u0301",
+        "token" : "7CyfRLptnS4CcUUFnDR3-w"
+      }
+    ],
+    "origin" : "https://fake-swift-letters.example"
   },
   "notes" : {
     "encrypted" : [

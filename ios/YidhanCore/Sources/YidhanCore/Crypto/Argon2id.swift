@@ -45,25 +45,29 @@ enum Argon2id {
     /// Argon2id version 1.3 over the passphrase's UTF-8 bytes, exactly as typed: no trim
     /// and no Unicode normalisation, because hash-wasm does neither. A composed and a
     /// decomposed spelling of the same text are different passphrases.
+    ///
+    /// The output is written straight into key memory this library zeroes; there is no
+    /// `Data` copy of it.
     static func derive(
-        passphrase: String,
+        passphrase: PassphraseBytes,
         salt: Data,
         outputByteCount: Int,
         parameters: Argon2Parameters = .account
-    ) throws(Argon2Error) -> Data {
-        var bytes = Array(passphrase.utf8)
-        defer { bytes.withUnsafeMutableBytes { _ = memset_s($0.baseAddress, $0.count, 0, $0.count) } }
-        return try derive(passphraseUTF8: bytes, salt: salt, outputByteCount: outputByteCount, parameters: parameters)
+    ) throws -> SecureBytes {
+        guard let storage = passphrase.storage else { throw Argon2Error.emptyPassphrase }
+        return try storage.withBytes { (bytes: UnsafeRawBufferPointer) throws(Argon2Error) -> SecureBytes in
+            try derive(passphraseUTF8: bytes, salt: salt, outputByteCount: outputByteCount, parameters: parameters)
+        }
     }
 
     static func derive(
-        passphraseUTF8: [UInt8],
+        passphraseUTF8: UnsafeRawBufferPointer,
         salt: Data,
         outputByteCount: Int,
         parameters: Argon2Parameters = .account
-    ) throws(Argon2Error) -> Data {
+    ) throws(Argon2Error) -> SecureBytes {
         guard sodiumReady else { throw .derivationFailed }
-        guard !passphraseUTF8.isEmpty else { throw .emptyPassphrase }
+        guard passphraseUTF8.count > 0, let passphraseStart = passphraseUTF8.baseAddress else { throw .emptyPassphrase }
         guard salt.count == saltByteCount, saltByteCount == Int(crypto_pwhash_saltbytes()) else {
             throw .invalidSaltLength
         }
@@ -80,26 +84,19 @@ enum Argon2id {
             throw .invalidParameters
         }
 
-        var output = [UInt8](repeating: 0, count: outputByteCount)
         let saltBytes = [UInt8](salt)
-        let status = passphraseUTF8.withUnsafeBufferPointer { passphrase in
-            passphrase.withMemoryRebound(to: CChar.self) { passphraseChars -> Int32 in
-                // Not empty, checked above, so there is a base address.
-                guard let passphraseStart = passphraseChars.baseAddress else { return -1 }
-                return crypto_pwhash(
-                    &output,
-                    UInt64(outputByteCount),
-                    passphraseStart,
-                    UInt64(passphraseChars.count),
-                    saltBytes,
-                    UInt64(parameters.iterations),
-                    memoryBytes,
-                    crypto_pwhash_alg_argon2id13()
-                )
-            }
+        return try SecureBytes(count: outputByteCount) { (output: UnsafeMutableRawBufferPointer) throws(Argon2Error) in
+            let status = crypto_pwhash(
+                output.baseAddress!.assumingMemoryBound(to: UInt8.self),
+                UInt64(outputByteCount),
+                passphraseStart.assumingMemoryBound(to: CChar.self),
+                UInt64(passphraseUTF8.count),
+                saltBytes,
+                UInt64(parameters.iterations),
+                memoryBytes,
+                crypto_pwhash_alg_argon2id13()
+            )
+            guard status == 0 else { throw .derivationFailed }
         }
-        defer { output.withUnsafeMutableBytes { _ = memset_s($0.baseAddress, $0.count, 0, $0.count) } }
-        guard status == 0 else { throw .derivationFailed }
-        return Data(output)
     }
 }

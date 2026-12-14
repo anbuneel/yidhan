@@ -51,7 +51,7 @@ struct VaultShouldNotFireTests {
         let vault = try #require(VaultMetadata.read(migrated.metadata["vault"]).vault)
         #expect(vault.keyCheckVersion == 1)
         #expect(try PassphraseUnlock.unlock(passphrase: migrated.rightPassphrase, account: migrated.account).unlocked?.path == .vault)
-        #expect(!KeyCheck.verify(key: migrated.masterKey.encryptionKey, keyCheck: vault.keyCheck, keyCheckIv: vault.keyCheckIv, userId: uuid(migrated.userId), format: .v1))
+        #expect(!KeyCheck.verify(key: try migrated.masterKey.encryptionKey, keyCheck: vault.keyCheck, keyCheckIv: vault.keyCheckIv, userId: uuid(migrated.userId), format: .v1))
 
         let rewrapped = vectors.account("rewrapped")
         #expect(VaultMetadata.read(rewrapped.metadata["vault"]).vault?.keyCheckVersion == 2)
@@ -406,7 +406,7 @@ struct VaultShouldNotFireTests {
         let migrated = vectors.account("migrated")
         let userId = uuid(migrated.userId)
         let foreignMaster = try MasterKey(bytes: SwiftVectors.fakeBytes("foreign-master", 64))
-        let foreignCheck = try KeyCheck.create(key: foreignMaster.encryptionKey, userId: userId)
+        let foreignCheck = try KeyCheck.create(key: try foreignMaster.encryptionKey, userId: userId)
         var planted = settingVaultField(migrated.metadata, "keyCheck", to: .string(foreignCheck.keyCheck))
         planted = settingVaultField(planted, "keyCheckIv", to: .string(foreignCheck.keyCheckIv))
         let vault = try #require(VaultMetadata.read(planted["vault"]).vault)
@@ -421,7 +421,7 @@ struct VaultShouldNotFireTests {
         // With the legacy key check retired there is nothing left to verify against.
         var retired = vectors.account("rewrapped").metadata
         let rewrappedUser = uuid(vectors.account("rewrapped").userId)
-        let otherCheck = try KeyCheck.create(key: foreignMaster.encryptionKey, userId: rewrappedUser)
+        let otherCheck = try KeyCheck.create(key: try foreignMaster.encryptionKey, userId: rewrappedUser)
         retired = settingVaultField(retired, "keyCheck", to: .string(otherCheck.keyCheck))
         retired = settingVaultField(retired, "keyCheckIv", to: .string(otherCheck.keyCheckIv))
         #expect(VaultMetadata.read(retired["vault"]).vault != nil)
