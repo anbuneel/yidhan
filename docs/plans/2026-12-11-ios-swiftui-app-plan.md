@@ -1,5 +1,5 @@
 Status: ACTIVE
-Last verified: 2026-12-13
+Last verified: 2026-12-14
 
 # iOS app in SwiftUI
 
@@ -353,6 +353,12 @@ one stops and says so.
 - The Apple Services ID and `.p8` key.
 - Open questions 1 and 4.
 - Merging a PR. An agent merges only when asked.
+
+**2026-12-14:** the owner put off the Apple Developer Program until they have
+test-driven the app (`DECISIONS.md`, 2026-12-14). 169-3, 169-4 and the submission part
+of 105 wait on it. The parts of 105 that need no account have landed: the privacy
+manifest and the label answers (`docs/setup/ios-app-store.md`) and the device
+checklist (`docs/setup/ios-device-checklist.md`).
 
 ## Milestones
 

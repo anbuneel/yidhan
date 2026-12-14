@@ -19,6 +19,26 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-14 — The Apple Developer Program waits until the owner has test-driven the app
+
+**Status:** Active
+
+**Why:** The owner wants to use the iOS app themselves before joining the program
+($99 a year, per the iOS plan). Until then a build reaches their phone through a free
+Personal Team install from Xcode, as decided on 2026-12-13. Most of the plan can be
+built and checked without the membership.
+
+**Decision:** Do not apply yet. Sign in with Apple (169-3), the Apple token exchange and
+revocation (169-4), TestFlight, and the App Store submission (105) wait. The parts of
+105 that need no account are done now: the privacy manifest, checked in CI, the privacy
+label answers, the export compliance facts for the owner to decide on, a review-notes
+template, and the iOS device checklist (`docs/setup/ios-app-store.md`,
+`docs/setup/ios-device-checklist.md`).
+
+**Rejected:** Applying now, before the owner has used the app. Leaving all of 105 until
+the membership, which would leave the manifest and labels to be found and fixed on the
+day of the first upload.
+
 ## 2026-12-13 — Not every change needs a PR; the route is chosen by area
 
 **Status:** Active
