@@ -48,8 +48,9 @@ struct KeptDraftShouldNotFireTests {
 
     // MARK: Another account
 
-    @Test func aNonTestAccountNeverGetsADraftFile() async throws {
-        let harness = try await HostHarness(testAccount: TestAccountSetting(userId: Kit.otherUser))
+    /// With the editing switch read as off. Switch on: `RealAccountEditingTests`.
+    @Test func switchOffANonTestAccountNeverGetsADraftFile() async throws {
+        let harness = try await HostHarness(testAccount: TestAccountSetting(userId: Kit.otherUser).withSwitchOff)
         #expect(!harness.unlock(), "the switch let another account open")
         harness.holder.clear()
         #expect(harness.files().isEmpty)
@@ -58,7 +59,7 @@ struct KeptDraftShouldNotFireTests {
         let drafts = KeptDrafts(
             userDirectory: harness.directory.appendingPathComponent(Kit.testUser.value),
             userId: Kit.testUser,
-            mayWrite: EditingPermission.allowsEditing(userId: Kit.testUser, testAccount: TestAccountSetting(userId: Kit.otherUser))
+            mayWrite: EditingPermission.allowsEditing(userId: Kit.testUser, testAccount: TestAccountSetting(userId: Kit.otherUser).withSwitchOff)
         )
         let draft = KeptDraft(noteId: LowercaseUUID(UUID()), title: DraftKit.canaryTitle, html: "<p>\(DraftKit.canaryBody)</p>", basedOn: nil, keptAt: 1)
         #expect(throws: KeptDrafts.Failure.notAllowed) { try drafts.write(draft, keys: HeldKeys(keys: Kit.key(), userId: Kit.testUser)) }

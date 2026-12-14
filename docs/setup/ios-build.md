@@ -227,14 +227,24 @@ held in memory only. They are cleared by Lock now, by Sign out, and when the app
 back after an hour or more in the background, the web's default auto-lock time. Sign
 out ends every session of the account, as it does on the web.
 
-## Turn on editing for a test account
+## Editing and the test-account setting
 
-Editing and sync (168-5) are on for one test account only. Every other account gets
-the read-only library: no local database, no queue, no sync, no realtime and no server
-write. With no test account set, editing is off for everyone. CI builds it that way.
+Editing and sync (168-5) are on for every signed-in account:
+`EditingPermission.realAccountsMayEdit` is `true`. The pull request that turned it on
+waits on the two-device test below and is not merged until that test passes. Until it
+merges, `main` still has the switch off, and only the configured test account edits.
 
-1. Make a test account on the web. Never use your real account: nothing here has run
-   against the real server yet, and the two-device test below is what checks it.
+With the switch on, the test-account setting changes nothing: every account edits,
+whether a test account is set or not. It stays so the switch can be turned off again
+(see "The editing switch" below). With the switch off, only the account it names edits
+and syncs; every other account gets the read-only library: no local database, no queue,
+no sync, no realtime and no server write. With the switch off and no test account set,
+editing is off for everyone.
+
+To set a test account, for a build with the switch off:
+
+1. Make a test account on the web. Never use your real account for the two-device
+   test.
 2. Copy its user id: Supabase dashboard, Authentication, Users, the account's UID.
 3. In `ios/Config/Local.xcconfig` (gitignored), set:
 
@@ -259,11 +269,12 @@ xcrun simctl launch booted com.yidhan.app -EditorStoreFlow -EditorFixture editab
 
 It opens the fixture from a fresh database in the app's temporary folder, under a fake
 key, and shows the save state and the row and queue counts. Add `-StoreFlowAccount other`
-to see the reader and no database.
+to see what an account gets with the switch off: the reader and no database.
 
-### What runs for the test account
+### What runs for a signed-in account
 
-After an unlock that holds the key, the app opens the local database, runs a full sync
+This is what every account gets with the switch on, and only the test account with it
+off. After an unlock that holds the key, the app opens the local database, runs a full sync
 (hydrating on first launch), then starts realtime. It syncs again when the app comes back
 to the foreground and when the network comes back, and pushes after each save. Only one
 sync runs at a time. Nothing new starts in the background: a retry or a returning
@@ -297,8 +308,10 @@ same fake.
 
 ### The two-device test
 
-Run this before editing is turned on for real accounts. Use the test account on the
-phone and on the web in a desktop browser. Use made-up text only.
+Run this before the pull request that turns editing on for real accounts is merged. Use a
+test account on the phone and on the web in a desktop browser, never your real account.
+Use made-up text only. Install the build from that pull request's branch: with the
+switch on, any account edits, so no test account needs to be set.
 
 Offline edit:
 
@@ -344,11 +357,14 @@ On a device only (the simulator does not enforce file protection): with the phon
 since a restart and not yet unlocked, the database file must not be readable. The
 backup exclusion is checked by `swift test`.
 
-### Turning editing on for real accounts
+### The editing switch
 
-After the two-device test passes, set `EditingPermission.realAccountsMayEdit` to `true`
-(`ios/YidhanCore/Sources/YidhanCore/Store/EditingPermission.swift`) and update
-`EditingSwitchTests` in the same commit. Those tests fail until both change, on purpose.
+`EditingPermission.realAccountsMayEdit`
+(`ios/YidhanCore/Sources/YidhanCore/Store/EditingPermission.swift`) is `true`.
+`EditingSwitchTests.theSwitchIsOn` pins the value. To turn editing off again, set it to
+`false` and change that test in the same commit. The guards behind the switch keep their
+switch-off tests (the `switchOff…` tests, which read the switch as off through a
+test-only setting), so a flip back is already tested.
 
 ## Run on your own iPhone with a free Apple ID
 
@@ -385,12 +401,24 @@ on the same phone. Apple's docs say Xcode refuses a bundle id that is not unique
    ```
 
    In Xcode > Settings > Apple Accounts, sign in with your Apple ID. The team appears as
-   "(Personal Team)". Put its team id in `DEVELOPMENT_TEAM` in `Local.xcconfig`. The id
-   is shown in Xcode's account settings, or in the Signing & Capabilities pane after you
-   pick the team; if you pick it there to read the id, run
-   `git checkout ios/Yidhan.xcodeproj/project.pbxproj` afterwards. Where Xcode shows the
-   id is unconfirmed.
-2. Pair the phone. Open Device Hub in Xcode. Connect the phone by cable, tap Trust on
+   "(Personal Team)". Put its team id in `DEVELOPMENT_TEAM` in `Local.xcconfig`.
+
+   Xcode's Settings > Apple Accounts does not show a Personal Team's id, and in Xcode 27
+   `defaults read com.apple.dt.Xcode IDEProvisioningTeams` has no such key (both
+   confirmed with Xcode 27.2). Once Xcode has made an Apple Development certificate for
+   the team, this prints the id:
+
+   ```bash
+   security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject -nameopt multiline | grep organizationalUnitName
+   ```
+
+   The `organizationalUnitName` value is the team id. The code in brackets after the
+   name in the certificate's common name is not. The Signing & Capabilities pane also
+   shows the id after you pick the team there; if you do, run
+   `git checkout ios/Yidhan.xcodeproj/project.pbxproj` afterwards.
+2. Pair the phone. A phone already paired with this Mac and in Developer Mode for
+   another app needs neither step 2 nor step 3 again (confirmed 2026-12-14). Open Device
+   Hub in Xcode. Connect the phone by cable, tap Trust on
    the phone, and click Pair if it appears. On iOS 27 or later you can pair over Wi-Fi
    instead: same network, then Add Device (+) > Pair Nearby Device.
 3. Turn on Developer Mode on the phone: Settings > Privacy & Security > Developer Mode.
@@ -399,6 +427,12 @@ on the same phone. Apple's docs say Xcode refuses a bundle id that is not unique
 4. In Xcode, pick the phone as the run destination and press Run. With automatic
    signing, Xcode registers the device and makes the provisioning profile. Click
    Register if it appears under Signing.
+
+   If you edited `Local.xcconfig` with the project open, close and reopen the project
+   before Run. With Xcode 27.2, the build used the new bundle id but Run tried to launch
+   the old one and failed with CoreDevice error 10002 ("the requested application
+   com.yidhan.app is not installed"), though the app was installed. After reopening the
+   project, Run used the new id.
 5. If the phone refuses to open the app as an untrusted developer, go to Settings >
    General > VPN & Device Management, select your Apple ID's developer profile and trust
    it (unconfirmed: no readable Apple page states this step).

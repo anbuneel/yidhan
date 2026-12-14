@@ -12,8 +12,9 @@ import Testing
 struct LetterExpiryShouldNotFireTests {
     // MARK: Another account
 
-    @Test(arguments: [TestAccountSetting.none, TestAccountSetting(userId: Kit.otherUser)])
-    func anotherAccountHasNoControlAndSendsNothing(setting: TestAccountSetting) async throws {
+    /// With the editing switch read as off. Switch on: `RealAccountEditingTests`.
+    @Test(arguments: [TestAccountSetting.none.withSwitchOff, TestAccountSetting(userId: Kit.otherUser).withSwitchOff])
+    func switchOffAnotherAccountHasNoControlAndSendsNothing(setting: TestAccountSetting) async throws {
         let harness = try await HostHarness(testAccount: setting)
         harness.fake.clearLog()
         #expect(!harness.unlock())
@@ -21,9 +22,10 @@ struct LetterExpiryShouldNotFireTests {
         #expect(harness.shareRequests.isEmpty)
     }
 
-    @Test func aGatewayBuiltWithoutTheCheckRefusesTheChangeBeforeAnyRequest() async throws {
+    /// With the editing switch read as off.
+    @Test func switchOffAGatewayBuiltWithoutTheCheckRefusesTheChangeBeforeAnyRequest() async throws {
         let write = try await WriteHarness.make()
-        let base = SupabaseNoteWriteServer(unchecked: write.gateway.client, configuration: write.fake.configuration, urlSession: write.urlSession, userId: Kit.testUser, testAccount: .none)
+        let base = SupabaseNoteWriteServer(unchecked: write.gateway.client, configuration: write.fake.configuration, urlSession: write.urlSession, userId: Kit.testUser, testAccount: TestAccountSetting.none.withSwitchOff)
         let server = SupabaseLetterServer(unchecked: base)
         write.fake.clearLog()
         await #expect(throws: LetterFailure.notAllowed) {

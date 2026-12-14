@@ -18,7 +18,8 @@ import Foundation
 ///   for the user, the session uses the read-only pull, as before.
 /// - `seedStarterNotes`: once, when a setup on this device opens the notes.
 ///
-/// Only the configured test account ever gets a sync. For any other account
+/// Only an account `EditingPermission` allows gets a sync: every signed-in account with
+/// the editing switch on, the configured test account with it off. For any other account
 /// `vaultOpened` returns false and nothing is built, opened or sent.
 @MainActor
 public protocol SessionSync: AnyObject {

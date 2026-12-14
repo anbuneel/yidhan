@@ -2,20 +2,31 @@ import Foundation
 import Testing
 @testable import YidhanCore
 
-@Suite("Editing permission: the test-account switch")
+@Suite("Editing permission: the test-account setting")
 struct EditingPermissionTests {
     let test = StoreKit.userId
 
-    @Test func onlyTheConfiguredTestAccountMayEdit() {
-        let setting = TestAccountSetting(userId: test)
+    /// With the switch off, only the configured test account edits.
+    @Test func switchOffOnlyTheConfiguredTestAccountMayEdit() {
+        let setting = TestAccountSetting(userId: test).withSwitchOff
         #expect(EditingPermission.allowsEditing(userId: test, testAccount: setting))
         #expect(!EditingPermission.allowsEditing(userId: StoreKit.otherUserId, testAccount: setting))
         #expect(!EditingPermission.allowsEditing(userId: nil, testAccount: setting))
     }
 
-    @Test func withNoTestAccountNobodyMayEdit() {
-        #expect(!EditingPermission.allowsEditing(userId: test, testAccount: .none))
-        #expect(!EditingPermission.allowsEditing(userId: nil, testAccount: .none))
+    /// With the switch on, the setting no longer decides: every signed-in account edits,
+    /// and no user still means no editing.
+    @Test func switchOnEverySignedInAccountMayEditAndNobodyElse() {
+        for setting in [TestAccountSetting(userId: test), .none] {
+            #expect(EditingPermission.allowsEditing(userId: test, testAccount: setting))
+            #expect(EditingPermission.allowsEditing(userId: StoreKit.otherUserId, testAccount: setting))
+            #expect(!EditingPermission.allowsEditing(userId: nil, testAccount: setting))
+        }
+    }
+
+    @Test func switchOffWithNoTestAccountNobodyMayEdit() {
+        #expect(!EditingPermission.allowsEditing(userId: test, testAccount: TestAccountSetting.none.withSwitchOff))
+        #expect(!EditingPermission.allowsEditing(userId: nil, testAccount: TestAccountSetting.none.withSwitchOff))
     }
 
     @Test func theSettingIsReadFromTheInfoDictionary() {
@@ -30,7 +41,7 @@ struct EditingPermissionTests {
         // Any letter case reads as the lowercase id, as the server writes it.
         let upper = TestAccountSetting(infoDictionary: [key: test.value.uppercased()])
         #expect(upper.userId == test)
-        #expect(EditingPermission.allowsEditing(userId: test, testAccount: upper))
+        #expect(EditingPermission.allowsEditing(userId: test, testAccount: upper.withSwitchOff))
     }
 }
 

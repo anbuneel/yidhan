@@ -146,10 +146,11 @@ struct SyncHydrationTests {
         #expect(try h.queueSnapshot().isEmpty)
     }
 
-    @Test func hydrationForAnAccountThatMayNotEditWritesNothing() async throws {
+    /// With the editing switch read as off. Switch on: `RealAccountEditingTests`.
+    @Test func switchOffHydrationForAnAccountThatMayNotEditWritesNothing() async throws {
         let directory = StoreTestKit.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let store = try LocalNoteDatabase.openWithoutPermissionCheck(userId: Kit.otherUser, testAccount: Kit.testAccount, directory: directory)
+        let store = try LocalNoteDatabase.openWithoutPermissionCheck(userId: Kit.otherUser, testAccount: Kit.testAccount.withSwitchOff, directory: directory)
         #expect(throws: LocalNoteDatabase.Failure.editingNotAllowed) { try store.setHydration(.complete, at: Date()) }
         #expect(try store.hydrationStatus() == nil)
     }

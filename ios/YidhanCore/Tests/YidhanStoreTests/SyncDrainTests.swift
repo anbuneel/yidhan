@@ -297,10 +297,13 @@ struct SyncDrainTests {
 struct SyncDrainShouldNotFireTests {
     // MARK: Permission
 
-    @Test func aNonTestAccountsDrainSendsRetriesAndBlocksNothing() async throws {
+    // The editing switch is on. These two read it as off (`withSwitchOff`), so a flip
+    // back finds the drain's guard tested. Switch on: `RealAccountEditingTests`.
+
+    @Test func switchOffANonTestAccountsDrainSendsRetriesAndBlocksNothing() async throws {
         let directory = Kit.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        for setting in [TestAccountSetting.none, Kit.testAccount] {
+        for setting in [TestAccountSetting.none.withSwitchOff, Kit.testAccount.withSwitchOff] {
             let store = try LocalNoteDatabase.openWithoutPermissionCheck(userId: Kit.otherUser, testAccount: setting, directory: directory)
             // Entries that got there somehow: written straight into the table.
             try await store.queue.write { db in
@@ -328,11 +331,11 @@ struct SyncDrainShouldNotFireTests {
         }
     }
 
-    @Test func withNoTestAccountNoStoreAndSoNoQueueFileIsMade() throws {
+    @Test func switchOffWithNoTestAccountNoStoreAndSoNoQueueFileIsMade() throws {
         let directory = Kit.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         // The drain needs a store, and a store cannot be opened without permission.
-        for (user, setting) in [(Kit.testUser, TestAccountSetting.none), (Kit.otherUser, Kit.testAccount)] {
+        for (user, setting) in [(Kit.testUser, TestAccountSetting.none.withSwitchOff), (Kit.otherUser, Kit.testAccount.withSwitchOff)] {
             #expect(throws: LocalNoteDatabase.Failure.editingNotAllowed) {
                 try LocalNoteDatabase.open(userId: user, testAccount: setting, directory: directory)
             }

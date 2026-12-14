@@ -5,12 +5,12 @@ import YidhanCore
 /// The sync engine's owner across sessions (milestone 168, session 5): what `AppSession`
 /// talks to through `SessionSync`. `SessionFactory` builds it next to the session.
 ///
-/// **The editing switch.** Everything here runs for the configured test account only
-/// (`EditingPermission`). For any other account `vaultOpened` returns false before
-/// anything is built: no database file, no queue, no engine, no socket, no request.
-/// The library stays the read-only pull of 166-2. Turning editing on for real accounts
-/// is one change, `EditingPermission.allowsEditing`, made by the owner after the
-/// two-device test passes; `EditingSwitchTests` fails until it is updated on purpose.
+/// **The editing switch.** Everything here runs only for an account
+/// `EditingPermission` allows. With the switch on, that is every signed-in account.
+/// With it off, only the configured test account; for any other account `vaultOpened`
+/// returns false before anything is built: no database file, no queue, no engine, no
+/// socket, no request, and the library stays the read-only pull of 166-2.
+/// `EditingSwitchTests` pins the switch's value.
 ///
 /// **Sign-out.** The web clears its sync state, then deletes the offline database
 /// (`AuthContext.signOut`: `clearSyncState`, then `clearOfflineData`), and both run.

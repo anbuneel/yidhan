@@ -17,10 +17,11 @@ they are from the code on that date.
 - **Light and dark**: run the library, a note, the editor, Settings and the conflict
   screen in each. Settings > Appearance sets it; until one is chosen the device's
   appearance applies.
-- Editing, sync, tags, trash, letters and kept words are on only for the configured
-  test account until `EditingPermission.realAccountsMayEdit` is turned on
-  (`docs/setup/ios-build.md`, "Turn on editing for a test account"). Lines marked
-  **Test account** need it.
+- Editing, sync, tags, trash, letters and kept words are on for every account in a
+  build with `EditingPermission.realAccountsMayEdit` on, and only for the configured
+  test account in a build with it off (`docs/setup/ios-build.md`, "Editing and the
+  test-account setting"). Lines marked **Test account** need editing on: run them on a
+  test account, never the owner's real one.
 - The web side is a desktop browser on the same account.
 
 Where a line can run:

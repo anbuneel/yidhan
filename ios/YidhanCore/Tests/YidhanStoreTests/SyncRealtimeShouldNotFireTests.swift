@@ -279,14 +279,15 @@ struct SyncRealtimeShouldNotFireTests {
         observation.cancel()
     }
 
-    @Test func eventsForAnAccountThatMayNotEditWriteNothing() async throws {
+    /// With the editing switch read as off. Switch on: `RealAccountEditingTests`.
+    @Test func switchOffEventsForAnAccountThatMayNotEditWriteNothing() async throws {
         let h = try await WriteHarness.make()
         let id = h.serverNote()
         let tag = h.serverTag()
         let directory = StoreTestKit.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        // A store for a user the test-account switch does not name.
-        let store = try LocalNoteDatabase.openWithoutPermissionCheck(userId: Kit.otherUser, testAccount: Kit.testAccount, directory: directory)
+        // A store for a user the test-account setting does not name.
+        let store = try LocalNoteDatabase.openWithoutPermissionCheck(userId: Kit.otherUser, testAccount: Kit.testAccount.withSwitchOff, directory: directory)
         var row = try h.serverRow(id)
         row.userId = Kit.otherUser.value
         #expect(throws: LocalNoteDatabase.Failure.editingNotAllowed) { try store.applyRealtimeNote(row) }

@@ -86,18 +86,31 @@ struct RealtimeRowsTests {
         #expect(RealtimeRows.event(table: .noteTags, record: [:], oldRecord: link, deleted: true) == .noteTagsChanged(noteId: Self.note))
     }
 
-    @Test func aSourceIsNotBuiltForAnAccountThatMayNotEdit() throws {
+    /// With the editing switch read as off.
+    @Test func switchOffASourceIsNotBuiltForAnAccountThatMayNotEdit() throws {
         // A client whose every request goes to the recorder; none is sent here.
         let recorder = Recorder()
         let client = recorder.gateway().client
         let user = LowercaseUUID(Self.user)!
         #expect(throws: SyncFailure.writesNotAllowed) {
-            try SupabaseRealtimeSource(client: client, userId: user, testAccount: .none)
+            try SupabaseRealtimeSource(client: client, userId: user, testAccount: TestAccountSetting.none.withSwitchOff)
         }
         #expect(throws: SyncFailure.writesNotAllowed) {
-            try SupabaseRealtimeSource(client: client, userId: user, testAccount: TestAccountSetting(userId: LowercaseUUID(Self.note)))
+            try SupabaseRealtimeSource(client: client, userId: user, testAccount: TestAccountSetting(userId: LowercaseUUID(Self.note)).withSwitchOff)
         }
-        #expect(try SupabaseRealtimeSource(client: client, userId: user, testAccount: TestAccountSetting(userId: user)).userId == user)
+        #expect(try SupabaseRealtimeSource(client: client, userId: user, testAccount: TestAccountSetting(userId: user).withSwitchOff).userId == user)
+        #expect(recorder.requests.isEmpty)
+    }
+
+    /// With the switch on, a real account gets a source, whatever the test-account
+    /// setting says. Building it sends nothing.
+    @Test func switchOnASourceIsBuiltForARealAccount() throws {
+        let recorder = Recorder()
+        let client = recorder.gateway().client
+        let user = LowercaseUUID(Self.user)!
+        for setting in [TestAccountSetting.none, TestAccountSetting(userId: LowercaseUUID(Self.note))] {
+            #expect(try SupabaseRealtimeSource(client: client, userId: user, testAccount: setting).userId == user)
+        }
         #expect(recorder.requests.isEmpty)
     }
 }

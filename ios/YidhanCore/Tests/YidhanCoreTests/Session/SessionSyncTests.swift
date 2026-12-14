@@ -65,6 +65,25 @@ struct SessionSyncShouldNotFireTests {
         return (harness, sync)
     }
 
+    /// No signed-in user: the owner is never asked to open anything, so no database and
+    /// no engine, whatever the editing switch says. Then a sign-out asks for nothing more.
+    @Test func nobodySignedInStartsNothing() async {
+        let (harness, sync) = harness()
+        await harness.session.start()
+        #expect(harness.session.screen == .signIn)
+        harness.session.sceneDidChange(to: .background)
+        harness.session.sceneDidChange(to: .active)
+        await harness.session.loadLibrary()
+        #expect(sync.opens == 0)
+        await harness.signInAndUnlock("migrated")
+        let opens = sync.opens
+        await harness.session.signOut()
+        harness.session.sceneDidChange(to: .background)
+        harness.session.sceneDidChange(to: .active)
+        await harness.session.loadLibrary()
+        #expect(sync.opens == opens)
+    }
+
     @Test func nothingStartsBeforeUnlockOrWhileLocked() async {
         let (harness, sync) = harness()
         await harness.signIn("migrated")

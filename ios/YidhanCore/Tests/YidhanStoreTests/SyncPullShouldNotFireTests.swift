@@ -414,10 +414,13 @@ struct SyncPullShouldNotFireTests {
 
     // MARK: Accounts and gates
 
-    @Test func aPullForANonTestAccountIsNotBuilt() async throws {
+    /// The first two checks read the editing switch as off. Switch on:
+    /// `RealAccountEditingTests`.
+    @Test func switchOffAPullForANonTestAccountIsNotBuilt() async throws {
         let h = try await WriteHarness.make()
-        let unchecked = SupabaseNoteWriteServer(unchecked: h.gateway.client, configuration: h.fake.configuration, urlSession: h.urlSession, userId: Kit.testUser, testAccount: .none)
-        #expect(throws: LocalNoteDatabase.Failure.editingNotAllowed) { try SyncPuller(store: h.store, server: unchecked, testAccount: .none) }
+        let off = TestAccountSetting.none.withSwitchOff
+        let unchecked = SupabaseNoteWriteServer(unchecked: h.gateway.client, configuration: h.fake.configuration, urlSession: h.urlSession, userId: Kit.testUser, testAccount: off)
+        #expect(throws: LocalNoteDatabase.Failure.editingNotAllowed) { try SyncPuller(store: h.store, server: unchecked, testAccount: off) }
         let other = SupabaseNoteWriteServer(unchecked: h.gateway.client, configuration: h.fake.configuration, urlSession: h.urlSession, userId: Kit.otherUser, testAccount: Kit.testAccount)
         #expect(throws: LocalNoteDatabase.Failure.transportForAnotherUser) { try SyncPuller(store: h.store, server: other, testAccount: Kit.testAccount) }
         // Built around the check, every read still refuses before it is sent.

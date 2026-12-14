@@ -20,10 +20,11 @@ YIDHAN_SUPABASE_ANON_KEY =
 
 // ios/Info.plist reads both into the app's Info.plist.
 
-// The one account that may edit notes until milestone 168 adds the uploader: a Supabase
-// user id (a UUID). Empty here and in CI, so editing is off for everyone. Set it in
+// The one account that may edit notes when the editing switch
+// (EditingPermission.realAccountsMayEdit) is off: a Supabase user id (a UUID). With the
+// switch on it changes nothing: every account edits. Empty here and in CI. Set it in
 // Local.xcconfig to a test account you own, never your real one. See
-// docs/setup/ios-build.md, "Turn on editing for a test account".
+// docs/setup/ios-build.md, "Editing and the test-account setting".
 YIDHAN_TEST_ACCOUNT_USER_ID =
 
 // The site a letter ("Share as letter") opens on: a bare host name, as above. Letters
