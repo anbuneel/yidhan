@@ -47,7 +47,7 @@ struct SyncRealtimeRecordingTests {
         let engine = try h.engine()
         h.fake.clearLog()
 
-        try await engine.resolveConflict(noteId: LowercaseUUID(id)!, choice: .local, keys: Kit.key(), keysUserId: Kit.testUser)
+        try await engine.resolveConflict(noteId: LowercaseUUID(id)!, choice: .local, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser)
         #expect(h.fake.restRequests.isEmpty)
 
         let raw = try #require(h.fake.note(id)).updatedAt

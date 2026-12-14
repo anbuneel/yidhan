@@ -38,6 +38,29 @@ public enum NoteConflictVersion: Equatable, Sendable {
     }
 }
 
+/// What a conflict preview showed: the kind of conflict, the other version kept, and
+/// this device's version. A resolve takes it back and refuses with `conflictChanged`
+/// when the stored conflict or the local note no longer matches, before anything is
+/// written. So a choice is never applied to a conflict the reader did not see: a
+/// realtime delete that replaces an open content conflict, or an edit made since.
+public struct NoteConflictToken: Hashable, Sendable {
+    public let serverDeleted: Bool
+    public let serverUpdatedAtRaw: String?
+    public let serverContentHash: String?
+    public let localContentHash: String
+    public let localUpdatedAt: Int64
+    public let localSyncStatus: String
+
+    public init(serverDeleted: Bool, serverUpdatedAtRaw: String?, serverContentHash: String?, localContentHash: String, localUpdatedAt: Int64, localSyncStatus: String) {
+        self.serverDeleted = serverDeleted
+        self.serverUpdatedAtRaw = serverUpdatedAtRaw
+        self.serverContentHash = serverContentHash
+        self.localContentHash = localContentHash
+        self.localUpdatedAt = localUpdatedAt
+        self.localSyncStatus = localSyncStatus
+    }
+}
+
 /// Both versions of a note in conflict, decrypted in memory for the conflict screen.
 public struct NoteConflictPreview: Equatable, Sendable {
     public let noteId: LowercaseUUID
@@ -47,6 +70,8 @@ public struct NoteConflictPreview: Equatable, Sendable {
     public let localEditedAt: Int64
     /// The other version's `updated_at`, in milliseconds. Nil on a delete conflict.
     public let serverUpdatedAt: Int64?
+    /// What this preview showed. The store sets it; pass it to the resolve.
+    public internal(set) var token: NoteConflictToken?
 
     public init(noteId: LowercaseUUID, local: NoteConflictVersion, server: NoteConflictVersion, localEditedAt: Int64, serverUpdatedAt: Int64?) {
         self.noteId = noteId
@@ -75,6 +100,13 @@ public struct NoteConflictPreview: Equatable, Sendable {
         let localVersion = try version(local)
         let serverVersion: NoteConflictVersion = try server.map { fields throws(PlaintextNoteError) in try version(fields) } ?? .deleted
         return NoteConflictPreview(noteId: noteId, local: localVersion, server: serverVersion, localEditedAt: localEditedAt, serverUpdatedAt: serverUpdatedAt)
+    }
+
+    /// The same preview, carrying what it showed.
+    public func showing(_ token: NoteConflictToken) -> NoteConflictPreview {
+        var copy = self
+        copy.token = token
+        return copy
     }
 
     public var isDeleteConflict: Bool { server == .deleted }

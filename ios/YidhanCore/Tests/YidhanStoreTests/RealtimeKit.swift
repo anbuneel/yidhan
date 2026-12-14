@@ -19,6 +19,10 @@ final class FakeRealtimeSource: RealtimeSource, @unchecked Sendable {
     private(set) var subscribeCount = 0
     private(set) var cancelCount = 0
     var failSubscribe = false
+    /// How long a cancel takes, as removing a channel over the socket does. The fake's
+    /// channels are shared by name, as the real source's are: a late cancel of an old
+    /// handle closes the stream a newer subscribe opened.
+    var cancelDelay: Duration?
 
     init(userId: LowercaseUUID = StoreTestKit.testUser) {
         self.userId = userId
@@ -57,7 +61,10 @@ final class FakeRealtimeSource: RealtimeSource, @unchecked Sendable {
 
     private struct Handle: RealtimeHandle {
         let source: FakeRealtimeSource
-        func cancel() async { source.cancel() }
+        func cancel() async {
+            if let delay = source.cancelDelay { try? await Task.sleep(for: delay) }
+            source.cancel()
+        }
     }
 }
 
@@ -144,6 +151,12 @@ extension WriteHarness {
         fake.otherDeviceDeletes(id)
         #expect(try store.applyRealtimeNoteDelete(id: id, at: clock) == .conflictRecorded)
         return id
+    }
+
+    /// The token of the conflict stored now for `id`, as a fresh preview would carry it.
+    /// A made-up one when there is none, so a resolve reaches its own `noConflict`.
+    func token(_ id: String) throws -> NoteConflictToken {
+        try store.currentConflictToken(id) ?? NoteConflictToken(serverDeleted: false, serverUpdatedAtRaw: nil, serverContentHash: nil, localContentHash: "", localUpdatedAt: 0, localSyncStatus: "")
     }
 
     func decrypted(_ id: String, key: MasterKey = StoreTestKit.key()) throws -> (title: String, content: String) {

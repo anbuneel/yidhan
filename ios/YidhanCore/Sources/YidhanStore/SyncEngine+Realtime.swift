@@ -35,10 +35,10 @@ public enum HydrationOutcome: Equatable, Sendable {
 /// membership scan, read before the note existed, cannot delete it.
 ///
 /// Nothing in the app calls these yet. 168-5 does, next to where it builds the engine:
-/// - On launch, after the store opens: `needsHydration()` true → `hydrate()`, else
-///   `fullSync()`. Then `startRealtime(source:links:)`.
+/// - On launch, after the store opens: `syncHydratingWhenDue()`, then
+///   `startRealtime(source:links:)`.
 /// - On return to the foreground: `startRealtime` again (a stop or the system may have
-///   ended it), then `fullSync()`.
+///   ended it), then `syncHydratingWhenDue()`.
 /// - Lock, auto-lock and sign-out already end realtime through `stopOnKeyClear`.
 /// - `observeRealtime` tells the library to reload, and to offer the conflict screen when
 ///   an outcome is `.applied(.conflictRecorded)`.
@@ -48,32 +48,43 @@ extension SyncEngine {
     /// Subscribes to the three streams and applies each event on the engine's queue.
     /// Replaces a subscription already open. Throws when the source or the link reader
     /// is for another user, or the streams could not be opened.
+    ///
+    /// Starts and stops run one at a time, in the order called: a start waits until the
+    /// cancel before it has finished, so a lock and a quick unlock cannot lose the new
+    /// subscription. Of two overlapping starts, the later one wins.
     public func startRealtime(source: any RealtimeSource, links: any NoteLinkReader) async throws {
         guard source.userId == store.userId, links.userId == store.userId else {
             throw LocalNoteDatabase.Failure.transportForAnotherUser
         }
         try store.checkWritable(store.userId)
-        let (generation, previous): (Int, (any RealtimeHandle)?) = lock.withLock {
+        let generation: Int = lock.withLock {
             realtimeGeneration += 1
             realtimeLinks = links
-            defer { realtimeSubscription = nil }
-            return (realtimeGeneration, realtimeSubscription)
+            return realtimeGeneration
         }
-        await previous?.cancel()
-        let subscription = try await source.subscribe { [weak self] event in
-            self?.receiveRealtime(event, generation: generation)
-        }
-        let stale: Bool = lock.withLock {
-            guard realtimeGeneration == generation else { return true }
-            realtimeSubscription = subscription
-            return false
-        }
-        // A stop came while the streams were opening.
-        if stale { await subscription.cancel() }
+        try await serialRealtime { [self] in
+            let previous: (any RealtimeHandle)? = lock.withLock {
+                defer { realtimeSubscription = nil }
+                return realtimeSubscription
+            }
+            await previous?.cancel()
+            // A later start or a stop came first: it owns realtime now.
+            guard lock.withLock({ realtimeGeneration == generation }) else { return }
+            let subscription = try await source.subscribe { [weak self] event in
+                self?.receiveRealtime(event, generation: generation)
+            }
+            let stale: Bool = lock.withLock {
+                guard realtimeGeneration == generation else { return true }
+                realtimeSubscription = subscription
+                return false
+            }
+            // A stop came while the streams were opening.
+            if stale { await subscription.cancel() }
+        }.value
     }
 
     /// Ends realtime. Events already queued are dropped, and so is any event that
-    /// arrives later. `stop()` calls this.
+    /// arrives later. `stop()` calls this. The streams close in order with any start.
     public func stopRealtime() {
         let subscription: (any RealtimeHandle)? = lock.withLock {
             realtimeGeneration += 1
@@ -81,7 +92,28 @@ extension SyncEngine {
             defer { realtimeSubscription = nil }
             return realtimeSubscription
         }
-        if let subscription { Task { await subscription.cancel() } }
+        _ = serialRealtime { await subscription?.cancel() }
+    }
+
+    /// Waits until every start and stop called so far has finished. For tests.
+    func realtimeSettled() async {
+        while true {
+            let tail = lock.withLock { realtimeTail }
+            await tail?.value
+            if lock.withLock({ realtimeTail == tail }) { return }
+        }
+    }
+
+    private func serialRealtime(_ body: @escaping @Sendable () async throws -> Void) -> Task<Void, Error> {
+        lock.withLock {
+            let prior = realtimeTail
+            let operation = Task {
+                await prior?.value
+                try await body()
+            }
+            realtimeTail = Task { _ = await operation.result }
+            return operation
+        }
     }
 
     /// Whether streams are open.
@@ -170,6 +202,7 @@ extension SyncEngine {
     public func resolveConflict(
         noteId: LowercaseUUID,
         choice: NoteConflictChoice,
+        expected: NoteConflictToken,
         keys: MasterKey,
         keysUserId: LowercaseUUID
     ) async throws -> ConflictResolution {
@@ -178,7 +211,7 @@ extension SyncEngine {
             return enqueueLocked(run) { [self] in
                 await waitForUnpause(run)
                 if run.isStopped || Task.isCancelled { throw ConflictResolveError.stopped }
-                return try store.resolveNoteConflict(noteId: noteId, choice: choice, keys: keys, keysUserId: keysUserId, at: Date())
+                return try store.resolveNoteConflict(noteId: noteId, choice: choice, expected: expected, keys: keys, keysUserId: keysUserId, at: Date())
             }
         }
         return try await task.value
@@ -221,6 +254,32 @@ extension SyncEngine {
             }
         }
         return try await task.value
+    }
+
+    /// What `syncHydratingWhenDue` ran.
+    public struct DueSyncOutcome: Equatable, Sendable {
+        /// Set when hydration was due and tried, before or after the sync.
+        public var hydration: HydrationOutcome?
+        public var sync: FullSyncResult?
+    }
+
+    /// The call for launch and for every return to the foreground. Hydration is skipped
+    /// while any write is queued, pending or blocked, as on the web (`hasQueuedSyncWork`
+    /// counts both, and the web tries again on the next load). So this runs a full sync,
+    /// which drains the queue, and hydrates as soon as hydration is due and the queue is
+    /// empty: before the sync when it already is, otherwise right after the sync that
+    /// emptied it. A store that was skipped is hydrated on the next call that finds the
+    /// queue empty, not only on a cold launch.
+    public func syncHydratingWhenDue() async throws -> DueSyncOutcome {
+        var outcome = DueSyncOutcome()
+        if try store.needsHydration() {
+            outcome.hydration = try await hydrate()
+        }
+        outcome.sync = try await fullSync()
+        if outcome.hydration == nil, try store.needsHydration() {
+            outcome.hydration = try await hydrate()
+        }
+        return outcome
     }
 
     // MARK: Waiting

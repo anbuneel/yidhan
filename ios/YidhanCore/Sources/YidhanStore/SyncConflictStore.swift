@@ -56,7 +56,8 @@ extension LocalNoteDatabase {
     /// Both versions of a note in conflict, decrypted in memory. Nil when no conflict is
     /// kept for the note. A plaintext version throws, as every read does.
     public func conflictPreview(noteId: LowercaseUUID, keys: MasterKey, keysUserId: LowercaseUUID) throws -> NoteConflictPreview? {
-        guard keysUserId == userId else { throw ConflictResolveError.locked }
+        // A wiped key would show this device's own version as unreadable.
+        guard keysUserId == userId, !keys.isWiped else { throw ConflictResolveError.locked }
         guard let (local, conflict) = try conflictState(noteId.value) else { return nil }
         return try Self.preview(local: local, conflict: conflict, userId: userId, keys: keys)
     }
@@ -74,10 +75,16 @@ extension LocalNoteDatabase {
     ///   links; `.server` accepts the deletion and removes the note here, its links and
     ///   every queued write for them, with no copy, as on the web; `.both` keeps a copy
     ///   of this device's version and then accepts the deletion.
+    ///
+    /// `expected` is the token of the preview the reader chose from
+    /// (`NoteConflictPreview.token`). When the stored conflict or the local note no
+    /// longer matches it, nothing is written and the resolve throws `conflictChanged`:
+    /// show the screen again with a fresh preview.
     @discardableResult
     public func resolveNoteConflict(
         noteId: LowercaseUUID,
         choice: NoteConflictChoice,
+        expected: NoteConflictToken,
         keys: MasterKey,
         keysUserId: LowercaseUUID,
         at date: Date
@@ -85,6 +92,7 @@ extension LocalNoteDatabase {
         try checkWritable(userId)
         guard keysUserId == userId, !keys.isWiped else { throw ConflictResolveError.locked }
         guard let (local, conflict) = try conflictState(noteId.value) else { throw ConflictResolveError.noConflict }
+        guard Self.token(local: local, conflict: conflict) == expected else { throw ConflictResolveError.conflictChanged }
         let preview = try Self.preview(local: local, conflict: conflict, userId: userId, keys: keys)
         guard preview.allows(choice) else { throw ConflictResolveError.versionLocked }
 
@@ -265,7 +273,23 @@ extension LocalNoteDatabase {
         return try NoteConflictPreview.open(
             noteId: noteId, userId: userId, local: local.fields, server: server,
             localEditedAt: local.localUpdatedAt, serverUpdatedAt: serverAt, keys: keys
+        ).showing(token(local: local, conflict: conflict))
+    }
+
+    static func token(local: StoredNoteRow, conflict: StoredNoteConflict) -> NoteConflictToken {
+        NoteConflictToken(
+            serverDeleted: conflict.serverDeleted,
+            serverUpdatedAtRaw: conflict.serverUpdatedAtRaw,
+            serverContentHash: conflict.serverContentHash,
+            localContentHash: local.contentHash,
+            localUpdatedAt: local.localUpdatedAt,
+            localSyncStatus: local.syncStatus
         )
+    }
+
+    /// The token of the conflict stored now, for tests.
+    func currentConflictToken(_ noteId: String) throws -> NoteConflictToken? {
+        try conflictState(noteId).map { Self.token(local: $0.0, conflict: $0.1) }
     }
 
     /// The version to copy, its ciphertext (for the copy's id) and the copy's suffix.

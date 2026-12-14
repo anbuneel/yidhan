@@ -63,6 +63,9 @@ public final class SyncEngine: @unchecked Sendable {
     /// Bumped by every start and stop. An event from an older generation is dropped.
     var realtimeGeneration = 0
     var realtimeSubscription: (any RealtimeHandle)?
+    /// The last realtime start or stop. Each waits for the one before, so a cancel never
+    /// removes channels a later subscribe opened (the channel names are fixed).
+    var realtimeTail: Task<Void, Never>?
     var realtimeLinks: (any NoteLinkReader)?
     var realtimeObserver: (@Sendable (RealtimeEvent, RealtimeOutcome) -> Void)?
 

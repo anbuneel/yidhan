@@ -171,8 +171,19 @@ extension LocalNoteDatabase {
                 let name: String = local["name"]
                 let color: String = local["color"]
                 let serverAt: Int64? = local["serverUpdatedAt"]
-                if name == tag.name, color == tag.color { return .unchanged }
+                // An older event never applies, even when it matches what is stored.
                 if let serverAt, serverAt > tag.serverTime { return .stale }
+                if name == tag.name, color == tag.color {
+                    // No rewrite, but the stamp moves to this newer version, so a
+                    // delayed older rename that arrives next is seen as stale.
+                    if serverAt == nil || serverAt! < tag.serverTime {
+                        try db.execute(
+                            sql: "UPDATE tags SET serverUpdatedAt = ?, lastSyncedAt = ? WHERE id = ?",
+                            arguments: [tag.serverTime, tag.serverTime, tag.id]
+                        )
+                    }
+                    return .unchanged
+                }
             }
             try db.execute(
                 sql: """

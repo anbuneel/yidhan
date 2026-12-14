@@ -142,6 +142,33 @@ extension LocalNoteDatabase {
         }
     }
 
+    /// Entries held while their note's conflict is open (168-4), as a SQL condition on
+    /// `syncQueue`: every write for a note with a kept conflict, and every link write for
+    /// a note another device deleted. No such write may go out before the user chooses:
+    /// a pin or trash would change the other device's row, and a create, or the rebuild
+    /// after a zero-row patch, would put back a note another device deleted. A held entry
+    /// is not sent, not retried and not blocked; it stays exactly as it is. Resolving
+    /// the conflict replaces or removes it.
+    static let heldForConflictCondition = """
+        ((entityType = 'note' AND entityId IN (SELECT noteId FROM noteConflicts))
+          OR (entityType = 'noteTag' AND substr(entityId, 1, 36) IN (SELECT noteId FROM noteConflicts WHERE serverDeleted = 1)))
+        """
+
+    /// The pending entries a drain may send, in `pendingQueue` order, and how many are
+    /// held for an open conflict.
+    public func drainableQueue() throws -> (ready: [QueueEntryRow], heldForConflict: Int) {
+        try queue.read { db in
+            let ready = try Row.fetchAll(db, sql: """
+                SELECT * FROM syncQueue WHERE status = 'pending' AND NOT \(Self.heldForConflictCondition)
+                ORDER BY
+                  CASE WHEN operation = 'create' THEN 0 WHEN entityType <> 'noteTag' THEN 1 ELSE 2 END,
+                  createdAt, id
+                """).map(QueueEntryRow.init(row:))
+            let held = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM syncQueue WHERE status = 'pending' AND \(Self.heldForConflictCondition)") ?? 0
+            return (ready, held)
+        }
+    }
+
     /// `getSyncQueueCounts`.
     public func queueCounts() throws -> (pending: Int, blocked: Int) {
         try queue.read { db in
@@ -168,6 +195,7 @@ extension LocalNoteDatabase {
                 UPDATE syncQueue SET
                   status = 'blocked', lastError = ?, lastAttemptAt = ?, blockedAt = ?, updatedAt = ?
                 WHERE status = 'pending' AND createdAt < ? AND retryCount >= ? AND operation <> 'create'
+                  AND NOT \(Self.heldForConflictCondition)
                 """,
                 arguments: [Self.staleEntryMessage, now, now, now, cutoff, Self.staleEntryMinRetries]
             )

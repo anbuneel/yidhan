@@ -153,4 +153,44 @@ struct SyncHydrationTests {
         #expect(throws: LocalNoteDatabase.Failure.editingNotAllowed) { try store.setHydration(.complete, at: Date()) }
         #expect(try store.hydrationStatus() == nil)
     }
+
+    // Review finding 5 on #350. As on the web, hydration waits while any write is
+    // queued, pending or blocked. It must not then wait for a cold launch: the call for
+    // launch and foreground hydrates once a sync has emptied the queue.
+    @Test func aStoreSkippedForAPendingWriteIsHydratedRightAfterTheSyncThatSendsIt() async throws {
+        let h = try await WriteHarness.make()
+        let engine = try h.engine()
+        _ = try await engine.hydrate()
+        try h.writeDirectly { db in try db.execute(sql: "UPDATE hydration SET cacheVersion = 0") }
+        let id = try h.createNote()
+        #expect(try !h.store.needsHydration())
+
+        let outcome = try await engine.syncHydratingWhenDue()
+        guard case .complete? = outcome.hydration else {
+            Issue.record("Expected hydration after the sync, got \(outcome)")
+            return
+        }
+        #expect(try h.local(id).syncStatus == "synced")
+        #expect(try h.store.hydrationStatus()?.status == .complete)
+        #expect(try !h.store.needsHydration())
+    }
+
+    @Test func aStoreSkippedForABlockedWriteIsHydratedOnceThatWriteIsGone() async throws {
+        let h = try await WriteHarness.make()
+        let engine = try h.engine()
+        let id = try h.createNote()
+        try SyncKit.setEntry(h.store, try SyncKit.mutationId(ofOnlyEntryFor: id, in: h.store), status: "blocked")
+        var outcome = try await engine.syncHydratingWhenDue()
+        #expect(outcome.hydration == nil)
+        #expect(try h.store.hydrationStatus() == nil)
+
+        // Retry blocked changes, as the reader would: the next call sends it and hydrates.
+        try h.store.retryBlockedEntries(at: h.clock)
+        outcome = try await engine.syncHydratingWhenDue()
+        guard case .complete? = outcome.hydration else {
+            Issue.record("Expected hydration once the queue emptied, got \(outcome)")
+            return
+        }
+        #expect(try h.store.hydrationStatus()?.status == .complete)
+    }
 }

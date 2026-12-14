@@ -129,6 +129,47 @@ struct SyncRealtimeTests {
         #expect(try h.store.applyRealtimeTagDelete(id: tag) == .notHeld)
     }
 
+    // Review finding 7 on #350: an echo returned `.unchanged` before the time check and
+    // left the stamp where it was, so a delayed older rename then replaced the newer name.
+    @Test func aNewerEchoMovesTheStampSoADelayedOlderRenameIsStale() async throws {
+        let h = try await WriteHarness.make()
+        let tag = h.serverTag(name: "Fake first")
+        func version(_ name: String, _ at: String) -> ServerTagVersion {
+            ServerTagVersion(id: tag, name: name, color: "gold", createdAt: "2026-12-14T03:00:00Z", updatedAt: at)
+        }
+        #expect(try h.store.applyRealtimeTag(version("Fake first", "2026-12-14T03:00:00Z"), owner: Kit.testUser.value) == .applied)
+        // Renamed away and back on another device; the rename back arrives first.
+        #expect(try h.store.applyRealtimeTag(version("Fake first", "2026-12-14T03:30:00Z"), owner: Kit.testUser.value) == .unchanged)
+        #expect(try h.store.applyRealtimeTag(version("Fake second", "2026-12-14T03:20:00Z"), owner: Kit.testUser.value) == .stale)
+        #expect(try h.localTag(tag)?.name == "Fake first")
+    }
+
+    // Review finding 8 on #350: the schema gate, on each new path.
+    @Test func aDatabaseBehindTheAppStopsRealtimeStartApplyAndHydration() async throws {
+        let h = try await WriteHarness.make()
+        let (engine, source, log) = try await h.realtimeEngine()
+        h.store.schemaGate.update(.databaseBehind(appliedVersion: 0, requiredVersion: 1))
+
+        source.send(try h.upsertEvent(h.serverNote()))
+        await engine.settle()
+        #expect(log.outcomes.count == 1)
+        #expect(log.outcomes.first != .applied(.applied))
+        #expect(try h.storeSnapshot().isEmpty)
+
+        let fresh = FakeRealtimeSource()
+        await #expect(throws: LocalNoteDatabase.Failure.databaseBehind(appliedVersion: 0, requiredVersion: 1)) {
+            try await engine.startRealtime(source: fresh, links: try h.server())
+        }
+        #expect(fresh.subscribeCount == 0)
+
+        h.fake.clearLog()
+        await #expect(throws: LocalNoteDatabase.Failure.databaseBehind(appliedVersion: 0, requiredVersion: 1)) {
+            try await engine.hydrate()
+        }
+        #expect(h.fake.restRequests.isEmpty)
+        #expect(try h.store.hydrationStatus() == nil)
+    }
+
     // noteTagSync: 'makes an added tag visible in two isolated client stores ...'
     @Test func aLinkEventReconcilesThatNotesLinksAddingAndRemoving() async throws {
         let h = try await WriteHarness.make()
@@ -170,12 +211,48 @@ struct SyncRealtimeTests {
         #expect(source.isOpen)
         #expect(engine.isRealtimeActive)
         engine.stop()
-        try await Task.sleep(for: .milliseconds(20))
+        await engine.realtimeSettled()
         #expect(!source.isOpen)
         try await engine.startRealtime(source: source, links: try h.server())
         #expect(source.subscribeCount == 2)
         let id = h.serverNote()
         source.send(try h.upsertEvent(id))
+        await engine.settle()
+        #expect(log.outcomes == [.applied(.applied)])
+    }
+
+    // Review finding 4 on #350: the stop's cancel ran in a task nobody waited for, so a
+    // start right after it (lock, then unlock) lost its new subscription to the old
+    // cancel while `isRealtimeActive` stayed true.
+    @Test func aStopFollowedAtOnceByAStartKeepsTheNewSubscription() async throws {
+        let h = try await WriteHarness.make()
+        let (engine, source, log) = try await h.realtimeEngine()
+        source.cancelDelay = .milliseconds(80)
+        engine.stopRealtime()
+        try await engine.startRealtime(source: source, links: try h.server())
+        await engine.realtimeSettled()
+        try await Task.sleep(for: .milliseconds(120))
+        #expect(source.isOpen)
+        #expect(engine.isRealtimeActive)
+        let id = h.serverNote()
+        source.send(try h.upsertEvent(id))
+        await engine.settle()
+        #expect(log.outcomes == [.applied(.applied)])
+    }
+
+    @Test func twoOverlappingStartsLeaveOneOpenSubscription() async throws {
+        let h = try await WriteHarness.make()
+        let (engine, source, log) = try await h.realtimeEngine()
+        source.cancelDelay = .milliseconds(30)
+        let server = try h.server()
+        async let first: Void = engine.startRealtime(source: source, links: server)
+        async let second: Void = engine.startRealtime(source: source, links: server)
+        _ = try await (first, second)
+        await engine.realtimeSettled()
+        try await Task.sleep(for: .milliseconds(60))
+        #expect(source.isOpen)
+        #expect(engine.isRealtimeActive)
+        source.send(try h.upsertEvent(h.serverNote()))
         await engine.settle()
         #expect(log.outcomes == [.applied(.applied)])
     }

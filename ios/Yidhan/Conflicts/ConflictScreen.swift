@@ -13,10 +13,12 @@ import YidhanCore
 ///
 /// 168-4 shows it in the debug gallery only. 168-5 or 172 presents it as a sheet when
 /// a note in the library reads `conflict`, and passes `onResolve` as a call to
-/// `SyncEngine.resolveConflict` with the held keys.
+/// `SyncEngine.resolveConflict(noteId:choice:expected:keys:keysUserId:)` with the held
+/// keys. `expected` is the token of the preview shown here: when the conflict changed
+/// since (`ConflictResolveError.conflictChanged`), the caller opens a fresh preview.
 struct ConflictScreen: View {
     let preview: NoteConflictPreview
-    let onResolve: (NoteConflictChoice) async throws -> Void
+    let onResolve: (NoteConflictChoice, NoteConflictToken) async throws -> Void
     let onDismiss: () -> Void
 
     @State private var resolving: NoteConflictChoice?
@@ -249,11 +251,15 @@ struct ConflictScreen: View {
 
     private func resolve(_ choice: NoteConflictChoice) {
         guard resolving == nil, preview.allows(choice) else { return }
+        guard let token = preview.token else {
+            failed = true
+            return
+        }
         resolving = choice
         failed = false
         Task {
             do {
-                try await onResolve(choice)
+                try await onResolve(choice, token)
                 onDismiss()
             } catch {
                 resolving = nil

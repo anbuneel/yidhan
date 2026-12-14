@@ -55,7 +55,9 @@ struct RealtimeRowsTests {
         #expect(RealtimeRows.event(table: .notes, record: [:], oldRecord: [:], deleted: true) == nil)
         #expect(RealtimeRows.event(table: .tags, record: [:], oldRecord: ["name": .string("x")], deleted: true) == nil)
         #expect(RealtimeRows.event(table: .noteTags, record: [:], oldRecord: ["tag_id": .string(Self.tag)], deleted: true) == nil)
-        #expect(RealtimeRows.event(table: .notes, record: ["id": .integer(4)], oldRecord: [:], deleted: true) == nil)
+        // A delete reads the old record's id: one that is not a string names nothing.
+        #expect(RealtimeRows.event(table: .notes, record: [:], oldRecord: ["id": .integer(4)], deleted: true) == nil)
+        #expect(RealtimeRows.event(table: .tags, record: [:], oldRecord: ["id": .integer(4)], deleted: true) == nil)
     }
 
     @Test func deletesUseTheOldRecordsId() {

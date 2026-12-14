@@ -12,13 +12,64 @@ import Testing
 
 @Suite("Conflicts: where a resolve should not fire")
 struct SyncConflictShouldNotFireTests {
+    // Review finding 1 on #350: a resolve acted on whatever conflict was stored, not the
+    // one the reader saw. A realtime delete replaced an open content conflict; "Keep
+    // this" on the other device's card then accepted the deletion with no copy, and
+    // both versions were gone.
+    @Test(arguments: [NoteConflictChoice.server, .local])
+    func aResolveRefusesWhenARealtimeDeleteReplacedTheConflictShown(choice: NoteConflictChoice) async throws {
+        let h = try await WriteHarness.make()
+        let id = try await h.contentConflict()
+        let shown = try #require(try h.store.conflictPreview(noteId: LowercaseUUID(id)!, keys: Kit.key(), keysUserId: Kit.testUser))
+        let token = try #require(shown.token)
+        #expect(!shown.isDeleteConflict)
+
+        h.fake.otherDeviceDeletes(id)
+        #expect(try h.store.applyRealtimeNoteDelete(id: id, at: h.clock) == .conflictRecorded)
+        let before = try h.storeSnapshot()
+
+        #expect(throws: ConflictResolveError.conflictChanged) {
+            try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: choice, expected: token, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        }
+        #expect(try h.storeSnapshot() == before)
+        #expect(try h.decrypted(id).content == "<p>Fake local words</p>")
+        #expect(try h.otherNotes(than: [id]).isEmpty)
+        // A fresh preview shows the deletion, and a resolve with its token goes ahead.
+        let fresh = try #require(try h.store.conflictPreview(noteId: LowercaseUUID(id)!, keys: Kit.key(), keysUserId: Kit.testUser))
+        #expect(fresh.isDeleteConflict)
+        try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .both, expected: try #require(fresh.token), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+    }
+
+    @Test func aResolveRefusesWhenThisDevicesVersionChangedSinceThePreview() async throws {
+        let h = try await WriteHarness.make()
+        let id = try await h.contentConflict()
+        let token = try #require(try h.store.conflictPreview(noteId: LowercaseUUID(id)!, keys: Kit.key(), keysUserId: Kit.testUser)?.token)
+        try h.edit(id, title: "Fake local title", html: "<p>Fake newer local words</p>")
+        #expect(throws: ConflictResolveError.conflictChanged) {
+            try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .server, expected: token, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        }
+        #expect(try h.decrypted(id).content == "<p>Fake newer local words</p>")
+        #expect(try h.otherNotes(than: [id]).isEmpty)
+    }
+
+    // Review finding 6 on #350.
+    @Test func aPreviewWithAWipedKeyIsRefused() async throws {
+        let h = try await WriteHarness.make()
+        let id = try await h.deleteConflict()
+        let wiped = Kit.key()
+        wiped.wipe()
+        #expect(throws: ConflictResolveError.locked) {
+            try h.store.conflictPreview(noteId: LowercaseUUID(id)!, keys: wiped, keysUserId: Kit.testUser)
+        }
+    }
+
     @Test func resolvingTwiceMakesOneCopy() async throws {
         let h = try await WriteHarness.make()
         let id = try await h.contentConflict()
-        let first = try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        let first = try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
         #expect(first.copyCreated)
         #expect(throws: ConflictResolveError.noConflict) {
-            try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+            try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
         }
         #expect(try h.otherNotes(than: [id]).count == 1)
     }
@@ -30,7 +81,7 @@ struct SyncConflictShouldNotFireTests {
         struct Crash: Error {}
         h.store.afterSavingConflictCopy = { throw Crash() }
         #expect(throws: Crash.self) {
-            try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+            try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
         }
         #expect(try h.store.noteConflict(noteId: id) != nil)
         #expect(try h.local(id).syncStatus == "conflict")
@@ -40,7 +91,7 @@ struct SyncConflictShouldNotFireTests {
         #expect(try StoreTestKit.decrypt(copy, key: Kit.key()).content == "<p>Fake other words</p>")
 
         h.store.afterSavingConflictCopy = nil
-        let retry = try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        let retry = try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
         #expect(!retry.copyCreated)
         #expect(retry.copyId == copy.id)
         #expect(try h.otherNotes(than: [id]).map(\.id) == [copy.id])
@@ -53,18 +104,18 @@ struct SyncConflictShouldNotFireTests {
         let id = try await h.contentConflict()
         struct Crash: Error {}
         h.store.afterSavingConflictCopy = { throw Crash() }
-        _ = try? h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .server, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        _ = try? h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .server, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
         let copy = try #require(try h.otherNotes(than: [id]).first)
         try h.edit(copy.id, title: "Fake edited copy", html: "<p>Fake edited copy words</p>")
         h.store.afterSavingConflictCopy = nil
-        try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .server, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .server, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
         #expect(try h.decrypted(copy.id).content == "<p>Fake edited copy words</p>")
     }
 
     @Test func choosingThisDevicesVersionDoesNotConflictAgainOnTheNextPush() async throws {
         let h = try await WriteHarness.make()
         let id = try await h.contentConflict()
-        try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
         let result = try await h.runDrain()
         #expect(result.conflicts == 0)
         #expect(result.processed == 2) // The update and the copy's create.
@@ -78,7 +129,7 @@ struct SyncConflictShouldNotFireTests {
     @Test func choosingThisDevicesVersionStillConflictsWhenTheServerMovedAgain() async throws {
         let h = try await WriteHarness.make()
         let id = try await h.contentConflict()
-        try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
         try h.otherDeviceWrites(id, html: "<p>Fake third device words</p>")
         let result = try await h.runDrain()
         #expect(result.conflicts == 1)
@@ -88,7 +139,7 @@ struct SyncConflictShouldNotFireTests {
     @Test func choosingTheOtherVersionLosesNoLocalWordsTheyAreTheCopy() async throws {
         let h = try await WriteHarness.make()
         let id = try await h.contentConflict()
-        let resolution = try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .server, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        let resolution = try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .server, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
         let copyId = try #require(resolution.copyId)
         #expect(try h.decrypted(copyId).title == "Fake local title (conflict copy)")
         #expect(try h.decrypted(copyId).content == "<p>Fake local words</p>")
@@ -109,13 +160,13 @@ struct SyncConflictShouldNotFireTests {
         #expect(!preview.allows(.local))
         let before = try h.storeSnapshot()
         #expect(throws: ConflictResolveError.versionLocked) {
-            try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+            try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
         }
         #expect(try h.storeSnapshot() == before)
 
         // Keeping the locked version stores it as the server holds it; this device's
         // words are the copy.
-        let resolution = try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .server, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        let resolution = try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .server, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
         #expect(try h.local(id).encryptedPayload == h.fake.note(id)?.encryptedPayload)
         let copyId = try #require(resolution.copyId)
         #expect(try h.decrypted(copyId).content == "<p>Fake local words</p>")
@@ -128,7 +179,7 @@ struct SyncConflictShouldNotFireTests {
         let before = try h.storeSnapshot()
         for choice in NoteConflictChoice.allCases {
             #expect(throws: ConflictResolveError.versionLocked) {
-                try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: choice, keys: Kit.key(42), keysUserId: Kit.testUser, at: h.clock)
+                try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: choice, expected: try h.token(id), keys: Kit.key(42), keysUserId: Kit.testUser, at: h.clock)
             }
         }
         #expect(try h.storeSnapshot() == before)
@@ -142,7 +193,7 @@ struct SyncConflictShouldNotFireTests {
         let serverRow = try #require(h.fake.note(id))
         let serverAt = try #require(ServerTimestamp.milliseconds(serverRow.updatedAt))
         #expect(cursor < serverAt)
-        try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .server, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .server, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
         #expect(try h.cursorRow("notes") == cursor)
 
         // Another device writes again after the resolve: the next pull reads the note
@@ -161,14 +212,14 @@ struct SyncConflictShouldNotFireTests {
         let wiped = Kit.key()
         wiped.wipe()
         #expect(throws: ConflictResolveError.locked) {
-            try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .server, keys: wiped, keysUserId: Kit.testUser, at: h.clock)
+            try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .server, expected: try h.token(id), keys: wiped, keysUserId: Kit.testUser, at: h.clock)
         }
         #expect(throws: ConflictResolveError.locked) {
-            try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .server, keys: Kit.key(), keysUserId: Kit.otherUser, at: h.clock)
+            try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .server, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.otherUser, at: h.clock)
         }
         h.store.schemaGate.update(.databaseBehind(appliedVersion: 0, requiredVersion: 1))
         #expect(throws: LocalNoteDatabase.Failure.databaseBehind(appliedVersion: 0, requiredVersion: 1)) {
-            try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .server, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+            try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .server, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
         }
         #expect(try h.storeSnapshot() == before)
     }
@@ -181,7 +232,7 @@ struct SyncConflictShouldNotFireTests {
         let held = h.fake.hold { $0.method == "POST" && $0.table == "notes" }
         let push = Task { try await engine.processQueue() }
         await held.untilArrived()
-        let resolve = Task { try await engine.resolveConflict(noteId: LowercaseUUID(id)!, choice: .server, keys: Kit.key(), keysUserId: Kit.testUser) }
+        let resolve = Task { try await engine.resolveConflict(noteId: LowercaseUUID(id)!, choice: .server, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser) }
         try await Task.sleep(for: .milliseconds(50))
         #expect(try h.store.noteConflict(noteId: id) != nil)
         held.open()
@@ -199,7 +250,7 @@ struct SyncConflictShouldNotFireTests {
         let held = h.fake.hold { $0.method == "POST" && $0.table == "notes" }
         let push = Task { try await engine.processQueue() }
         await held.untilArrived()
-        let resolve = Task { try await engine.resolveConflict(noteId: LowercaseUUID(id)!, choice: .server, keys: Kit.key(), keysUserId: Kit.testUser) }
+        let resolve = Task { try await engine.resolveConflict(noteId: LowercaseUUID(id)!, choice: .server, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser) }
         try await Task.sleep(for: .milliseconds(20))
         engine.stop()
         held.open()
@@ -230,7 +281,7 @@ struct SyncDeleteConflictDrainTests {
         #expect(try h.store.noteConflict(noteId: id)?.serverDeleted == true)
 
         // Accepting the deletion removes the held write; the note stays gone.
-        try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .server, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .server, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
         #expect(try h.queueSnapshot().isEmpty)
         try await h.runDrain()
         #expect(h.fake.note(id) == nil)
@@ -248,10 +299,71 @@ struct SyncDeleteConflictDrainTests {
         #expect(try h.queueSnapshot().map(\.operation) == ["create"])
 
         // Restoring sends it.
-        try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
         try await h.runDrain()
         #expect(h.fake.note(id) != nil)
         #expect(try h.local(id).syncStatus == "synced")
+    }
+}
+
+@Suite("Conflicts: no write goes out while a conflict is open")
+struct SyncConflictHoldTests {
+    // Review finding 2 on #350: a queued pin ran against a note with an open content
+    // conflict. It changed the other device's row, and once that row was gone it rebuilt
+    // the note and marked it synced, leaving the conflict record on a synced note.
+    @Test func aPinQueuedDuringAContentConflictIsHeldThroughAnEditAndADeleteOnTheOtherDevice() async throws {
+        let h = try await WriteHarness.make()
+        let id = try await h.contentConflict()
+        let pin = try SyncKit.pin(h.store, noteId: id)
+        let serverBefore = try #require(h.fake.note(id))
+
+        // The other device's row is not touched while the conflict is open.
+        h.fake.clearLog()
+        try await h.runDrain()
+        #expect(h.fake.note(id)?.pinned == serverBefore.pinned)
+        #expect(h.fake.note(id)?.updatedAt == serverBefore.updatedAt)
+        #expect(!h.fake.restRequests.contains { $0.rawQuery.contains(id) })
+
+        // Then the other device edits again and deletes it. Nothing puts it back.
+        try h.otherDeviceWrites(id, html: "<p>Fake third words</p>")
+        h.fake.otherDeviceDeletes(id)
+        try await h.runDrain()
+        #expect(h.fake.note(id) == nil)
+        #expect(try h.local(id).syncStatus == "conflict")
+        #expect(try h.store.noteConflict(noteId: id) != nil)
+        let entry = try #require(try SyncKit.entry(h.store, pin))
+        #expect(entry.retryCount == 0)
+        #expect(entry.status == "pending")
+    }
+
+    // Review finding 3 on #350: the hold failed as retryable after its requests, so five
+    // drains blocked the entry and each reported an error.
+    @Test func aHeldWriteStaysAsItWasThroughFiveDrainsAndLaterWorkStillGoesOut() async throws {
+        let h = try await WriteHarness.make()
+        let id = try await h.deleteConflict()
+        let pin = try SyncKit.pin(h.store, noteId: id)
+        let before = try #require(try SyncKit.entry(h.store, pin))
+        h.fake.clearLog()
+        for round in 1...5 {
+            let other = try h.createNote(title: "Fake other \(round)", html: "<p>Fake other words</p>")
+            let result = try await h.runDrain()
+            #expect(result.errors.isEmpty)
+            #expect(result.failed == 0 && result.blocked == 0)
+            #expect(result.heldForConflict >= 1)
+            #expect(try h.local(other).syncStatus == "synced")
+        }
+        #expect(try SyncKit.entry(h.store, pin) == before)
+        #expect(!h.fake.restRequests.contains { $0.rawQuery.contains(id) || (($0.bodyObject?["id"] as? String) == id) })
+        #expect(try h.store.queueCounts().blocked == 0)
+    }
+
+    @Test func aHeldWriteIsNeverBlockedAsStale() async throws {
+        let h = try await WriteHarness.make()
+        let id = try await h.contentConflict()
+        let pin = try SyncKit.pin(h.store, noteId: id)
+        try SyncKit.setEntry(h.store, pin, retryCount: 3, createdAt: h.clock.addingTimeInterval(-3 * 86_400))
+        try await h.runDrain()
+        #expect(try SyncKit.entry(h.store, pin)?.status == "pending")
     }
 }
 
@@ -276,7 +388,7 @@ struct SyncConflictTests {
         let h = try await WriteHarness.make()
         let long = String(repeating: "L", count: 200), other = String(repeating: "R", count: 200)
         let id = try await h.contentConflict(mine: (long, "<p>Fake local words</p>"), other: (other, "<p>Fake other words</p>"))
-        let resolution = try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: choice, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        let resolution = try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: choice, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
         let copyId = try #require(resolution.copyId)
         let copy = try h.decrypted(copyId)
         let original = try h.decrypted(id)
@@ -292,7 +404,7 @@ struct SyncConflictTests {
         let id = try await h.contentConflict()
         try h.edit(id, title: "Fake local title", html: "<p>Fake newest local words</p>")
         let pin = try SyncKit.pin(h.store, noteId: id)
-        try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
         let entries = try h.queueSnapshot().filter { $0.entityId == id }
         #expect(entries.map(\.operation).sorted() == ["pin", "update"])
         #expect(entries.contains { $0.clientMutationId == pin })
@@ -312,7 +424,7 @@ struct SyncConflictTests {
         let tag = h.serverTag()
         try h.seedSyncedTag(tag)
         let link = try SyncKit.addTag(h.store, noteId: id, tagId: tag)
-        let resolution = try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .server, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        let resolution = try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .server, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
         let entries = try h.queueSnapshot()
         let copyId = try #require(resolution.copyId)
         #expect(entries.filter { $0.entityType == "note" }.map(\.entityId) == [copyId])
@@ -330,7 +442,7 @@ struct SyncConflictTests {
     @Test func keepingBothCopiesThisDevicesVersionAsCopyAndKeepsTheOther() async throws {
         let h = try await WriteHarness.make()
         let id = try await h.contentConflict()
-        let resolution = try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .both, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        let resolution = try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .both, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
         let copyId = try #require(resolution.copyId)
         #expect(try h.decrypted(copyId).title == "Fake local title (copy)")
         #expect(try h.decrypted(copyId).content == "<p>Fake local words</p>")
@@ -344,7 +456,7 @@ struct SyncConflictTests {
         let h = try await WriteHarness.make()
         let tag = SyncKit.id()
         let id = try await h.deleteConflict(withTag: tag)
-        let resolution = try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        let resolution = try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
         #expect(resolution.copyId == nil)
         let entries = try h.queueSnapshot()
         #expect(entries.map(\.operation) == ["create", "add_tag"])
@@ -364,7 +476,7 @@ struct SyncConflictTests {
         let tag = SyncKit.id()
         let id = try await h.deleteConflict(withTag: tag)
         try SyncKit.addTag(h.store, noteId: id, tagId: SyncKit.id())
-        let resolution = try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .server, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        let resolution = try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .server, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
         #expect(resolution.copyId == nil)
         #expect(try h.store.note(id: LowercaseUUID(id)!) == nil)
         #expect(try h.localLinks().isEmpty)
@@ -377,7 +489,7 @@ struct SyncConflictTests {
     @Test func keepingACopyAfterADeletionCopiesThenRemovesTheOriginal() async throws {
         let h = try await WriteHarness.make()
         let id = try await h.deleteConflict()
-        let resolution = try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .both, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        let resolution = try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .both, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
         let copyId = try #require(resolution.copyId)
         #expect(try h.decrypted(copyId).content == "<p>Fake local words</p>")
         #expect(try h.store.note(id: LowercaseUUID(id)!) == nil)

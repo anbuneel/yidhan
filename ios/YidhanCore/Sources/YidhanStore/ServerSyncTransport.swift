@@ -404,12 +404,11 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
 
     /// Soft delete, restore and pin: write the one column; a zero-row write rebuilds the
     /// row from the local record with that column applied.
-    /// A note another device deleted while this one had unsynced work is a delete
-    /// conflict (168-4). Until the user restores it or accepts the deletion, no write
-    /// may put the row back: the entry fails as retryable and stays queued. Resolving
-    /// replaces it (restore queues a create) or removes it (accept).
+    /// A second line behind the drain, which never sends a write for a note with an
+    /// open conflict (`drainableQueue`): no write may put back a row while its conflict
+    /// is open. Resolving replaces the entry (restore queues a create) or removes it.
     private func holdWhileDeletedOnAnotherDevice(_ noteId: String) throws {
-        if try store.noteConflict(noteId: noteId)?.serverDeleted == true {
+        if try store.noteConflict(noteId: noteId) != nil {
             throw SyncFailure.retryable("Note \(noteId) was deleted on another device; held until its conflict is resolved")
         }
     }

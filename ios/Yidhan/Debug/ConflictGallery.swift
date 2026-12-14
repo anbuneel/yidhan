@@ -49,8 +49,11 @@ struct ConflictGallery: View {
             preview: NoteConflictPreview(
                 noteId: Self.noteId, local: local, server: server,
                 localEditedAt: Self.editedAt, serverUpdatedAt: server == .deleted ? nil : Self.serverAt
-            ),
-            onResolve: { _ in
+            ).showing(NoteConflictToken(
+                serverDeleted: server == .deleted, serverUpdatedAtRaw: nil, serverContentHash: nil,
+                localContentHash: "fake", localUpdatedAt: Self.editedAt, localSyncStatus: "conflict"
+            )),
+            onResolve: { _, _ in
                 try await Task.sleep(for: .milliseconds(400))
                 if fails { throw CancellationError() }
             },
