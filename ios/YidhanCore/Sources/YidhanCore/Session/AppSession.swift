@@ -46,9 +46,12 @@ public final class AppSession {
 
     /// The open vault's keys. Tests assert on this, not on the screen.
     public let keyHolder = VaultKeyHolder()
+    /// The decrypted notes, for `.unlocked` only. Cleared on every way out of it.
+    public let library = Library()
     public let autoLockAfter: Duration
 
     @ObservationIgnored private let gateway: (any AuthGateway)?
+    @ObservationIgnored private let puller: (any NotePuller)?
     @ObservationIgnored private let unlocker: Unlocker
     @ObservationIgnored private let now: @MainActor () -> ContinuousClock.Instant
     @ObservationIgnored private var epoch = 0
@@ -88,6 +91,7 @@ public final class AppSession {
         unlocker: @escaping Unlocker
     ) {
         self.gateway = gateway
+        puller = gateway?.notePuller
         self.autoLockAfter = autoLockAfter
         self.now = now
         self.unlocker = unlocker
@@ -226,9 +230,56 @@ public final class AppSession {
         guard screen == .unlocked || screen == .locked else { return }
         epoch += 1
         keyHolder.clear()
+        library.clear()
         isWorking = false
         unlockNotice = nil
         screen = .locked
+    }
+
+    // MARK: Library
+
+    /// Pulls and decrypts the library for the open vault. Pull to refresh calls it again.
+    ///
+    /// Read-only: the puller has no write path. The result is dropped when the epoch,
+    /// the screen or the user changed while it ran, so a pull that returns after a lock,
+    /// a sign-out or a sign-in as someone else shows and keeps nothing.
+    public func loadLibrary() async {
+        guard screen == .unlocked, let puller, let keys = keyHolder.keys, let userId = keyHolder.userId else { return }
+        let started = epoch
+        let generation = library.beginLoad()
+        // Decrypting and previewing every note is CPU work; keep it off the main actor.
+        let result: Result<[LibraryNote], any Error> = await Task.detached(priority: .userInitiated) {
+            do {
+                let rows = try await puller.pull(for: userId)
+                return .success(try LibraryBuilder.build(rows, keys: keys, userId: userId))
+            } catch {
+                return .failure(error)
+            }
+        }.value
+        guard epoch == started, screen == .unlocked, keyHolder.userId == userId else { return }
+
+        switch result {
+        case .success(let notes):
+            library.finishLoad(generation, with: .success(notes))
+        case .failure(AuthGatewayError.sessionRejected):
+            showSignIn()
+        case .failure(AuthGatewayError.network):
+            library.finishLoad(generation, with: .failure(.offline))
+        case .failure(is LibraryBuilder.Failure):
+            library.finishLoad(generation, with: .failure(.unsafeData))
+        case .failure:
+            library.finishLoad(generation, with: .failure(.server))
+        }
+    }
+
+    /// The scene changed phase. Only the background counts toward auto-lock; inactive
+    /// changes nothing here. The privacy cover is the view's (`PrivacyCover`).
+    public func sceneDidChange(to phase: AppPhase) {
+        switch phase {
+        case .background: didEnterBackground()
+        case .active: didBecomeActive()
+        case .inactive: break
+        }
     }
 
     // MARK: Auto-lock
@@ -274,6 +325,7 @@ public final class AppSession {
 
     private func enterLocked(_ signedIn: SignedInUser) async {
         keyHolder.clear()
+        library.clear()
         user = signedIn
         unlockNotice = nil
         signInError = nil
@@ -343,6 +395,7 @@ public final class AppSession {
     private func showSignIn() {
         epoch += 1
         keyHolder.clear()
+        library.clear()
         user = nil
         signInError = nil
         unlockNotice = nil

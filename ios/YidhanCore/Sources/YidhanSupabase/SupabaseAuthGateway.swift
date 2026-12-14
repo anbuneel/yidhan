@@ -3,8 +3,8 @@ import Supabase
 import YidhanCore
 
 /// `AuthGateway` over supabase-swift: email and password sign-in, sign-out, session
-/// restore, and a fresh read of the user's metadata. Nothing here can write: there is no
-/// `update(user:)`, no table write and no RPC call.
+/// restore, a fresh read of the user's metadata, and the library pull. Nothing here can
+/// write: there is no `update(user:)`, no table write and no RPC call.
 ///
 /// The auth session (access and refresh token) is kept by supabase-swift in its storage,
 /// the Keychain by default, so a launch can restore it. That is the sign-in, not the
@@ -12,6 +12,8 @@ import YidhanCore
 public final class SupabaseAuthGateway: AuthGateway {
     public let client: SupabaseClient
     public let metadataReader: any AccountMetadataReader
+    /// Reads notes, tags and note-tag links (166-2). Read-only.
+    public let notePuller: (any NotePuller)?
 
     private let configuration: SupabaseConfiguration
 
@@ -19,10 +21,20 @@ public final class SupabaseAuthGateway: AuthGateway {
     ///   - urlSession: every request goes through it. The default is ephemeral, so no
     ///     response (the user's metadata included) lands in a disk cache.
     ///   - storage: where supabase-swift keeps the auth session.
-    public init(
+    public convenience init(
         configuration: SupabaseConfiguration,
         urlSession: URLSession = URLSession(configuration: .ephemeral),
         storage: any AuthLocalStorage = KeychainLocalStorage(service: "com.yidhan.app.auth")
+    ) {
+        self.init(configuration: configuration, urlSession: urlSession, storage: storage, notePageSize: SupabaseNotePuller.defaultPageSize)
+    }
+
+    /// Tests pass a small page size, so a few rows make several pages.
+    init(
+        configuration: SupabaseConfiguration,
+        urlSession: URLSession,
+        storage: any AuthLocalStorage,
+        notePageSize: Int
     ) {
         self.configuration = configuration
         let client = SupabaseClient(
@@ -39,6 +51,13 @@ public final class SupabaseAuthGateway: AuthGateway {
             userURL: configuration.url.appending(path: "auth/v1/user"),
             anonKey: configuration.anonKey,
             urlSession: urlSession
+        )
+        notePuller = SupabaseNotePuller(
+            client: client,
+            restURL: configuration.url.appending(path: "rest/v1"),
+            anonKey: configuration.anonKey,
+            urlSession: urlSession,
+            pageSize: notePageSize
         )
     }
 

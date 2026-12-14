@@ -81,6 +81,10 @@ final class FakeAuthGateway: AuthGateway, @unchecked Sendable {
     /// When set, every account read takes the account, then waits here before it
     /// returns it. The account in hand is the one signed in when the read began.
     var gateAfterRead: Gate?
+    /// The library pull (166-2). Set before the session is built.
+    var puller: (any NotePuller)?
+
+    var notePuller: (any NotePuller)? { puller }
 
     func add(email: String, password: String, store: FakeAccountStore) {
         lock.withLock { accounts[email] = Account(password: password, store: store) }
@@ -180,6 +184,8 @@ struct SessionHarness {
     /// Every unlock result the real procedure returned, kept so a test can check that a
     /// key the session dropped was wiped.
     let unlocks = UnlockRecorder()
+    /// Answers the session's library pulls. Empty until a test gives it rows.
+    let puller = FakeNotePuller()
     let session: AppSession
     let accounts: [String: VaultVectors.Account]
     let stores: [String: FakeAccountStore]
@@ -196,6 +202,7 @@ struct SessionHarness {
         }
         self.accounts = accounts
         self.stores = stores
+        gateway.puller = puller
         let unlocks = unlocks
         session = AppSession(gateway: gateway, now: clock.now) { passphrase, reader in
             let outcome = try await PassphraseUnlock.unlock(passphrase: passphrase, reader: reader)

@@ -157,24 +157,6 @@ struct NeedsWebSetupScreen: View {
     }
 }
 
-/// Stands in for the library until 166-2.
-struct UnlockedPlaceholderScreen: View {
-    let onLock: () -> Void
-    let onSignOut: () -> Void
-
-    var body: some View {
-        SessionSheet {
-            SessionTitle(text: "Your notes are unlocked")
-                .padding(.bottom, 8)
-            SessionBody(text: "The vault is open on this iPhone. Your library comes in the next build.")
-                .padding(.bottom, 24)
-            SessionPrimaryButton(title: "Lock now", action: onLock)
-                .padding(.bottom, 8)
-            SessionQuietButton(title: "Sign out", action: onSignOut)
-        }
-    }
-}
-
 #Preview("Sign in, light") {
     SignInScreen(error: SignInErrorText.invalidCredentials, isWorking: false, onSignIn: { _, _ in })
         .preferredColorScheme(.light)

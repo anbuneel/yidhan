@@ -109,8 +109,8 @@ final class Recorder: @unchecked Sendable {
         return URLSession(configuration: configuration)
     }
 
-    func gateway(storage: InMemoryAuthStorage = InMemoryAuthStorage()) -> SupabaseAuthGateway {
-        SupabaseAuthGateway(configuration: configuration, urlSession: urlSession(), storage: storage)
+    func gateway(storage: InMemoryAuthStorage = InMemoryAuthStorage(), notePageSize: Int = SupabaseNotePuller.defaultPageSize) -> SupabaseAuthGateway {
+        SupabaseAuthGateway(configuration: configuration, urlSession: urlSession(), storage: storage, notePageSize: notePageSize)
     }
 
     func handle(_ request: RecordedRequest) -> FakeSupabaseServer.Reply {
@@ -293,6 +293,12 @@ final class FakeSupabaseServer: @unchecked Sendable {
     private var userReadScript: [Reply] = []
     private var refreshScript: [Reply] = []
     private var heldUserRead: HeldReply?
+    /// Table rows by user id, then table name, in the order a query ordered by id reads
+    /// them. Row-level security in miniature: a token reads only its own user's rows.
+    private var tableRows: [String: [String: [JSONValue]]] = [:]
+    /// Replies for single table reads, by "table@offset", used once each.
+    private var restScript: [String: [Reply]] = [:]
+    private var heldRestRead: (key: String, held: HeldReply)?
     /// Lifetime of issued access tokens. Below about 30 seconds supabase-swift treats a
     /// session as expired at once.
     var tokenLifetime: Int {
@@ -335,8 +341,28 @@ final class FakeSupabaseServer: @unchecked Sendable {
         lock.withLock { heldUserRead = held }
     }
 
+    /// Sets the rows `GET /rest/v1/<table>` returns to this user.
+    func setRows(_ rows: [JSONValue], table: String, userId: String) {
+        lock.withLock { tableRows[userId, default: [:]][table] = rows }
+    }
+
+    /// The next read of `table` at `offset` gets this reply instead.
+    func scriptRest(table: String, offset: Int, _ replies: Reply...) {
+        lock.withLock { restScript["\(table)@\(offset)", default: []].append(contentsOf: replies) }
+    }
+
+    /// The next read of `table` at `offset` waits until the test opens `held`.
+    func holdRestRead(table: String, offset: Int, _ held: HeldReply) {
+        lock.withLock { heldRestRead = ("\(table)@\(offset)", held) }
+    }
+
     func takeHold(for request: RecordedRequest) -> HeldReply? {
         lock.withLock {
+            if request.method == "GET", request.path.hasPrefix("/rest/v1/"), let hold = heldRestRead,
+               hold.key == "\(request.path.dropFirst("/rest/v1/".count))@\(request.query["offset"] ?? "0")" {
+                heldRestRead = nil
+                return hold.held
+            }
             guard request.method == "GET", request.path == "/auth/v1/user", let held = heldUserRead else { return nil }
             heldUserRead = nil
             return held
@@ -350,6 +376,9 @@ final class FakeSupabaseServer: @unchecked Sendable {
             }
             if request.path == "/auth/v1/token", request.query["grant_type"] == "refresh_token", !refreshScript.isEmpty {
                 return refreshScript.removeFirst()
+            }
+            if request.method == "GET", request.path.hasPrefix("/rest/v1/"), !request.path.hasPrefix("/rest/v1/rpc/") {
+                return restRead(request)
             }
             switch (request.method, request.path) {
             case ("POST", "/auth/v1/token") where request.query["grant_type"] == "password":
@@ -396,6 +425,28 @@ final class FakeSupabaseServer: @unchecked Sendable {
                 return .json(status: 404, ["msg": .string("not found")])
             }
         }
+    }
+
+    /// A PostgREST read: `offset` and `limit` as supabase-swift's `range` sends them.
+    /// Called with the lock held.
+    private func restRead(_ request: RecordedRequest) -> Reply {
+        let table = String(request.path.dropFirst("/rest/v1/".count))
+        let offset = Int(request.query["offset"] ?? "0") ?? 0
+        if var script = restScript["\(table)@\(offset)"], !script.isEmpty {
+            let reply = script.removeFirst()
+            restScript["\(table)@\(offset)"] = script
+            return reply
+        }
+        guard
+            let token = request.headers.first(where: { $0.key.lowercased() == "authorization" })?.value.replacingOccurrences(of: "Bearer ", with: ""),
+            let userId = accessTokens[token]
+        else {
+            return .json(status: 401, ["code": .string("PGRST301"), "message": .string("JWT expired"), "details": .null, "hint": .null])
+        }
+        let rows = tableRows[userId]?[table] ?? []
+        let limit = Int(request.query["limit"] ?? "") ?? rows.count
+        let page = Array(rows.dropFirst(offset).prefix(limit))
+        return .response(status: 200, data: try! JSONEncoder().encode(JSONValue.array(page)))
     }
 
     private func issueSession(for account: Account) -> Reply {
