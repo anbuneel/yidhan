@@ -204,7 +204,12 @@ extension LocalNoteDatabase {
     }
 
     /// `retryBlockedSyncEntries`: every blocked entry back to pending with no retries,
-    /// for the "Retry blocked changes" action. Returns how many.
+    /// for the "Retry blocked changes" action. Returns how many. Only the status, the
+    /// retry count and the error columns change; the payload never does.
+    ///
+    /// Stricter than the web, which has no held entries: an entry of a note whose
+    /// conflict is open stays exactly as it is, blocked or not. Resolving the conflict
+    /// replaces or removes it.
     @discardableResult
     public func retryBlockedEntries(at date: Date) throws -> Int {
         try checkWritable(userId)
@@ -215,7 +220,7 @@ extension LocalNoteDatabase {
                 UPDATE syncQueue SET
                   status = 'pending', retryCount = 0, lastError = NULL, lastAttemptAt = NULL,
                   blockedAt = NULL, updatedAt = ?
-                WHERE status = 'blocked'
+                WHERE status = 'blocked' AND NOT \(Self.heldForConflictCondition)
                 """,
                 arguments: [now]
             )

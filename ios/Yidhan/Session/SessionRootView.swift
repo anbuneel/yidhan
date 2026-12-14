@@ -180,7 +180,8 @@ extension SessionRootView {
             },
             databaseBehind: syncSession.databaseBehind,
             onCheckAgain: { syncSession.requestFullSync() },
-            actions: syncSession.databaseBehind == nil ? notes?.actions : nil
+            actions: syncSession.databaseBehind == nil ? notes?.actions : nil,
+            status: notes?.status
         )
     }
 

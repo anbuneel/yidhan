@@ -19,7 +19,8 @@ import UIKit
 /// `-SyncGallery <state>` shows the real library and note screen over the same fake, for
 /// screenshots: `library`, `note`, `conflict`, `behind`; and for 172-1 `tags` (tags and a
 /// pinned note), `filter`, `filter-empty`, `tag-editor`, `tag-picker`, `faded`,
-/// `faded-delete`.
+/// `faded-delete`; and the sync line: `line-blocked`, `line-retrying`, `line-reconnect`,
+/// `line-offline`, `line-pending` (after 30 seconds), `line-behind`.
 @MainActor
 final class SyncLab {
     static let user = LowercaseUUID("0a0b0c0d-1111-4222-8333-0000000168f5")!
@@ -44,7 +45,7 @@ final class SyncLab {
 
     /// `keys` is the lab's own copy, never held: the key holder wipes what it held at
     /// each lock, so every unlock holds a fresh copy.
-    init(keys seed: MasterKey, testAccount: LowercaseUUID? = SyncLab.user) {
+    init(keys seed: MasterKey, testAccount: LowercaseUUID? = SyncLab.user, retryPolicy: RetryPolicy = .standard) {
         keys = Self.copy(seed)
         directory = FileManager.default.temporaryDirectory.appending(path: "sync-self-check-\(UUID().uuidString)", directoryHint: .isDirectory)
         let server = server, realtime = realtime, reachability = reachability, built = built
@@ -55,7 +56,8 @@ final class SyncLab {
                 built.add()
                 return NoteSyncParts(server: server, realtime: realtime, readSchema: { await server.readSchemaVersion() })
             },
-            makeReachability: { reachability }
+            makeReachability: { reachability },
+            retryPolicy: retryPolicy
         )
     }
 
@@ -164,12 +166,15 @@ struct SyncSelfCheck {
         await check("a tag made offline with its link syncs in order and survives a pull", keys, offlineTag)
         await check("a trash from the note screen saves and closes it first", keys, trashFromNoteScreen)
         await check("a note trashed on another device closes its idle screen", keys, trashedElsewhere)
+        await check("a blocked write shows the line; one retry lands it and the line goes", keys, retryBlockedWrite)
+        // A short retry delay, so a waiting entry is sent again within the check.
+        await check("172-1: a blocked delete and the tag create waiting on it land after one retry", keys, policy: RetryPolicy(baseMilliseconds: 20, maxMilliseconds: 20), retryBlockedTagDelete)
         log("SYNC-SELF-CHECK DONE passed=\(tally.passed) failed=\(tally.failed)")
         return tally.failed
     }
 
-    private func check(_ name: String, _ keys: MasterKey, _ body: (SyncLab) async throws -> String?) async {
-        let lab = SyncLab(keys: keys)
+    private func check(_ name: String, _ keys: MasterKey, policy: RetryPolicy = .standard, _ body: (SyncLab) async throws -> String?) async {
+        let lab = SyncLab(keys: keys, retryPolicy: policy)
         do {
             let note = try await body(lab)
             tally.passed += 1
@@ -515,6 +520,76 @@ extension SyncSelfCheck {
     }
 }
 
+extension SyncSelfCheck {
+    /// "Retry blocked changes": the server refuses a new note's create, so it blocks;
+    /// the line says so; the server takes writes again; one retry lands it.
+    func retryBlockedWrite(_ lab: SyncLab) async throws -> String? {
+        let (session, notes) = try await open(lab)
+        let status = notes.status
+        try expect(status.line == .hidden, "a line before anything was queued: \(status.line)")
+        lab.server.refusesWrites = true
+        guard let id = notes.newNote(), let model = notes.model(for: id), let controller = model.controller else {
+            throw Failure(description: "no new note")
+        }
+        SyncLab.type("Fake words the server refused", in: controller)
+        try expect(model.flush(.debounce), "the save failed")
+        await session.settle()
+        await SyncLab.until { status.line.offersRetry }
+        let shown = status.line.text ?? ""
+        try expect(shown == "1 change blocked: The server refused this change. It needs attention from the app owner.", "line: \(shown)")
+        try expect(lab.server.row(id.value) == nil, "the refused note is on the server")
+
+        lab.server.refusesWrites = false
+        let outcome = await status.retry()
+        try expect(outcome == .sent(retried: 1, blockedAgain: 0), "outcome \(outcome)")
+        try expect(lab.server.row(id.value) != nil, "the note did not land")
+        try expect(lab.server.noteWrites.filter { $0 == id.value }.count == 1, "writes: \(lab.server.noteWrites)")
+        try expect(status.line == .hidden, "the line stayed: \(status.line)")
+        return "line: \(shown)"
+    }
+
+    /// 172-1: a tag delete on this device has run out of retries, and a new tag with the
+    /// same name waits on it. One retry lands both, the delete first; the link stays.
+    func retryBlockedTagDelete(_ lab: SyncLab) async throws -> String? {
+        let (session, notes) = try await open(lab)
+        let status = notes.status
+        let noteId = LowercaseUUID(UUID().uuidString.lowercased())!
+        try lab.server.otherDeviceSaves(noteId.value, title: "Fake tagged", html: "<p>Fake words</p>", keys: lab.keys)
+        await session.syncAndWait()
+        guard case .success(let old) = notes.actions.createTag(named: "Fake work") else { throw Failure(description: "no tag") }
+        await session.settle()
+        try expect(lab.server.tagRow(old.id) != nil, "the first tag did not land")
+
+        lab.reachability.report(false)
+        await SyncLab.until { session.networkOffline }
+        try expect(notes.actions.deleteTag(old), "the delete was refused")
+        try await session.store.queue.write { db in
+            try db.execute(sql: "UPDATE syncQueue SET status = 'blocked', retryCount = 5, lastError = '[42501] Fake refusal', blockedAt = ? WHERE entityType = 'tag' AND operation = 'delete'", arguments: [LocalNoteDatabase.milliseconds(Date())])
+        }
+        guard case .success(let new) = notes.actions.createTag(named: "Fake work") else { throw Failure(description: "no second tag") }
+        try expect(notes.actions.toggleTag(new.id, onNote: noteId), "the link was not made")
+        lab.reachability.report(true)
+        await SyncLab.until { status.queue.blocked == 3 && status.queue.pending == 0 && !session.isSyncing }
+        try expect(status.queue.blocked == 3, "blocked \(status.queue)")
+        let before = status.line.text ?? ""
+        let writesBefore = lab.server.tagAndLinkWrites.count
+
+        let outcome = await status.retry()
+        try expect(outcome == .sent(retried: 3, blockedAgain: 0), "outcome \(outcome)")
+        // The create may wait once more for the delete; the retry timer sends it.
+        await SyncLab.until { ((try? session.store.queueEntries().isEmpty) ?? false) && !session.isSyncing }
+        let order = Array(lab.server.tagAndLinkWrites.dropFirst(writesBefore))
+        try expect(lab.server.tagRow(old.id) == nil, "the old tag is still on the server")
+        try expect(lab.server.tagRow(new.id)?.name == "Fake work", "the new tag did not land")
+        try expect(lab.server.hasLink(noteId: noteId.value, tagId: new.id), "the link was lost")
+        guard let deleteAt = order.firstIndex(of: "DELETE tags"), let createAt = order.lastIndex(of: "POST tags"), deleteAt < createAt else {
+            throw Failure(description: "order: \(order)")
+        }
+        try expect(status.line == .hidden, "line \(status.line)")
+        return "before: \(before); then \(order.joined(separator: ", "))"
+    }
+}
+
 /// The real library and note screen over the in-memory server, for screenshots.
 struct SyncGallery: View {
     let state: String
@@ -544,7 +619,8 @@ struct SyncGallery: View {
                         destination: { id in AnyView(SyncedNoteDestination(notes: notes, noteId: id, keys: { [lab] in lab?.keys })) },
                         databaseBehind: session.databaseBehind,
                         onCheckAgain: {},
-                        actions: library == nil ? nil : notes.actions
+                        actions: library == nil ? nil : notes.actions,
+                        status: notes.status
                     ),
                     tagFilter: library.map { library in
                         LibraryTagFilter(
@@ -569,6 +645,10 @@ struct SyncGallery: View {
     private func build() async {
         guard let keys = try? await SyncLab.makeKeys() else { return }
         let lab = SyncLab(keys: keys)
+        if Self.lineStates.contains(state) {
+            await buildLine(lab)
+            return
+        }
         if state == "behind" { lab.server.schemaVersion = 0 }
         let other = try? await Task.detached {
             try KeyDerivation.legacyMasterKey(passphrase: "another fake gallery passphrase", salt: Data(repeating: 0x69, count: 16))
@@ -620,6 +700,65 @@ struct SyncGallery: View {
         case "conflict": path = LowercaseUUID(conflicted).map { [$0] } ?? []
         default: break
         }
+        self.notes = notes
+        self.lab = lab
+    }
+
+    /// The sync line ("Retry blocked changes"), one state each.
+    static let lineStates: Set<String> = ["line-blocked", "line-retrying", "line-reconnect", "line-offline", "line-pending", "line-behind"]
+
+    private func buildLine(_ lab: SyncLab) async {
+        for (title, html) in [("Fake grocery list", "<p>Fake lentils, fake rice, fake lemons.</p>"), ("Fake trip plan", "<p>Fake first day by the sea.</p>")] {
+            _ = try? lab.server.otherDeviceSaves(UUID().uuidString.lowercased(), title: title, html: html, keys: lab.keys)
+        }
+        if state == "line-behind" { lab.server.schemaVersion = 0 }
+        guard lab.unlock(), let session = lab.session else { return }
+        await session.settle()
+        let notes = SyncedNotes(session: session, keyHolder: lab.holder)
+        let write = { (title: String, words: String) in
+            guard let id = notes.newNote(), let model = notes.model(for: id), let controller = model.controller else { return }
+            SyncLab.type(words, in: controller)
+            model.titleView.text = title
+            model.commitComposition()
+            model.flush(.debounce)
+            notes.closed(id)
+        }
+        switch state {
+        case "line-blocked", "line-retrying", "line-reconnect":
+            lab.server.refusesWrites = true
+            write("Fake refused note", "Fake words the server refused.")
+            _ = notes.actions.createTag(named: "Fake refused tag")
+            await session.settle()
+            if state == "line-reconnect" { lab.reachability.report(false) }
+            if state == "line-retrying" {
+                lab.server.refusesWrites = false
+                _ = lab.server.hold(.write)
+                Task { await notes.status.retry() }
+            }
+        case "line-offline":
+            lab.reachability.report(false)
+        case "line-pending":
+            // The server cannot be reached, but the network watch says online: the note
+            // waits in its retry delay. The line shows it after 30 seconds.
+            lab.server.isOffline = true
+            write("Fake waiting note", "Fake words waiting to send.")
+            await session.settle()
+        case "line-behind":
+            // Blocked before the server fell behind, as a past drain left it.
+            try? await session.store.queue.write { db in
+                try LocalNoteDatabase.insertQueueEntry(
+                    db, operation: "create", entityType: "tag", entityId: UUID().uuidString.lowercased(),
+                    payload: "{\"name\":\"Fake\",\"color\":\"stone\"}", at: LocalNoteDatabase.milliseconds(Date())
+                )
+                try db.execute(sql: "UPDATE syncQueue SET status = 'blocked', retryCount = 5, lastError = '[42501] Fake refusal', blockedAt = ?", arguments: [LocalNoteDatabase.milliseconds(Date())])
+            }
+            notes.status.refresh()
+        default:
+            break
+        }
+        notes.actions.dismissNotice()
+        list = await lab.library()
+        search = LibrarySearch.gallery(notes: list, query: "")
         self.notes = notes
         self.lab = lab
     }

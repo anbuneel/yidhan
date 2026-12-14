@@ -88,8 +88,11 @@ struct LibraryScreen: View {
                     }
                 }
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    if let behind = sync?.databaseBehind {
-                        DatabaseBehindBanner(applied: behind.applied, required: behind.required, onCheckAgain: sync?.onCheckAgain ?? {})
+                    VStack(spacing: 0) {
+                        if let behind = sync?.databaseBehind {
+                            DatabaseBehindBanner(applied: behind.applied, required: behind.required, onCheckAgain: sync?.onCheckAgain ?? {})
+                        }
+                        if let status = sync?.status { SyncStatusLineView(model: status) }
                     }
                 }
                 .overlay(alignment: .bottom) {

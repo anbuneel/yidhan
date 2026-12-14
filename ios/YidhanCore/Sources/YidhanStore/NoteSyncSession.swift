@@ -48,6 +48,13 @@ public final class NoteSyncSession {
     /// Bumped each time the store changed under the library: a pull, a realtime event,
     /// a local save, a resolve.
     public private(set) var revision = 0
+    /// Bumped whenever the queue may have changed: a sync or push finished, a local
+    /// change, a resolve, a retry. The library's sync line reads the queue again on it.
+    public private(set) var queueRevision = 0
+    /// The network watch last said offline. Before its first answer: false.
+    public private(set) var networkOffline = false
+    /// A "Retry blocked changes" runs (`NoteSyncSession+BlockedChanges.swift`).
+    public internal(set) var isRetryingBlocked = false
     /// No sync, push or realtime runs any more.
     public private(set) var syncStopped = false
     /// The database is closed.
@@ -221,6 +228,7 @@ public final class NoteSyncSession {
     private func networkChanged(online: Bool) {
         let previous = wasOnline
         wasOnline = online
+        networkOffline = !online
         if !online { isOffline = true }
         guard !syncStopped, online, previous == false else { return }
         realtimeWanted = true
@@ -260,6 +268,7 @@ public final class NoteSyncSession {
         syncTask = nil
         running = nil
         isSyncing = false
+        queueChanged()
         if kind == .full {
             fullSyncsFinished += 1
             firstSyncFinished = true
@@ -423,7 +432,13 @@ public final class NoteSyncSession {
     func storeChanged() {
         guard !isClosed else { return }
         revision += 1
+        queueChanged()
         onChange?()
+    }
+
+    func queueChanged() {
+        guard !isClosed else { return }
+        queueRevision += 1
     }
 
     // MARK: Background task
