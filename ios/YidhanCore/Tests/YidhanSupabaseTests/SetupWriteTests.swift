@@ -191,12 +191,14 @@ struct SetupWriteTests {
         #expect(unlockPath(passphrase, after) == .vault)
     }
 
-    @Test func aFailedReadBackSaysNotSavedYetAndHoldsNoKey() async throws {
+    /// 2: the store's read-back, the third read of the save. 3: the procedure's own
+    /// read-back, the fourth.
+    @Test(arguments: [2, 3])
+    func aFailedReadBackSaysNotSavedYetAndHoldsNoKey(readsBefore: Int) async throws {
         let recorder = SetupSession.recorder()
         let session = await SetupSession.onSetUp(recorder)
         let key = try await SetupSession.toConfirm(session)
-        // The store's read-back, the third read of the save.
-        recorder.server.failUserRead(afterSkipping: 2, with: URLError(.timedOut))
+        recorder.server.failUserRead(afterSkipping: readsBefore, with: URLError(.timedOut))
 
         await session.saveSetup(typedRecoveryKey: key)
         #expect(session.setupStep == .confirmRecoveryKey)
@@ -257,8 +259,11 @@ struct SetupWriteTests {
 
     enum Exit: String, CaseIterable { case signOut, switchAccount, autoLock }
 
-    @Test(arguments: Exit.allCases)
-    func aSignOutSwitchOrLockMidSaveWritesNothingAndHoldsNoKey(exit: Exit) async throws {
+    /// 1: the store's fresh read, just before the write; nothing is written. 3: the
+    /// procedure's read-back, after the write landed; the vault is on the server, and
+    /// the next sign-in unlocks it, but this session keeps no key and shows nothing.
+    @Test(arguments: Exit.allCases, [1, 3])
+    func aSignOutSwitchOrLockMidSaveHoldsNoKeyAndShowsNothing(exit: Exit, heldRead: Int) async throws {
         let recorder = SetupSession.recorder()
         let clock = WriteTestClock()
         let session = await SetupSession.onSetUp(recorder, now: clock.now)
@@ -266,9 +271,8 @@ struct SetupWriteTests {
         recorder.server.add(other)
         let key = try await SetupSession.toConfirm(session)
 
-        // Hold the store's fresh read, just before the write.
         let held = HeldReply()
-        recorder.server.holdUserRead(afterSkipping: 1, held)
+        recorder.server.holdUserRead(afterSkipping: heldRead, held)
         let save = Task { await session.saveSetup(typedRecoveryKey: key) }
         await held.untilArrived()
         switch exit {
@@ -285,16 +289,22 @@ struct SetupWriteTests {
             #expect(session.screen == .setUp)
             #expect(session.setupStep == .passphrase)
         }
+        let screenAfterExit = session.screen
         held.open()
         await save.value
 
-        #expect(recorder.writes.isEmpty)
+        #expect(recorder.writes.count == (heldRead == 1 ? 0 : 1))
+        #expect(session.screen == screenAfterExit)
         #expect(session.keyHolder.isEmpty)
         #expect(session.setupKeys == nil)
+        #expect(session.setupError == nil)
+        #expect(session.setupStep == .passphrase)
         #expect(session.accountSetup == nil)
         #expect(session.setupRecoveryKey == nil)
-        #expect(recorder.server.metadata(userId: newUserId)?["encryption_salt"] == nil)
-        #expect(recorder.server.metadata(userId: newUserId)?["vault"] == nil)
+        if heldRead == 1 {
+            #expect(recorder.server.metadata(userId: newUserId)?["encryption_salt"] == nil)
+            #expect(recorder.server.metadata(userId: newUserId)?["vault"] == nil)
+        }
     }
 
     @Test func aLockOnStepThreeGoesToUnlockAndKeepsNothing() async throws {

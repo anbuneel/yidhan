@@ -193,6 +193,25 @@ struct DeletionRecordingTests {
         #expect(!recorder.requests.contains { $0.path == "/auth/v1/logout" })
     }
 
+    @Test func afterARefusedTokenTheNextConfirmAsksTheServerAgain() async throws {
+        let recorder = Recorder(policy: DeletionPolicy())
+        let session = await DeletionAccounts.signedInAndUnlocked(recorder: recorder)
+        await session.deletion.begin()
+        session.deletion.continueToConfirm()
+        recorder.server.scriptDeletion(path: "/rest/v1/rpc/request_account_deletion", .json(status: 403, ["code": .string("42501"), "message": .string("Fresh confirmation is required to request account deletion.")]))
+        await session.deletion.confirm(secret: VectorAccounts.password)
+        #expect(session.deletion.error == DeletionCopy.confirmationRefused)
+        await session.deletion.confirm(secret: VectorAccounts.password)
+        // A new check of the password, a new token, and that token in the request.
+        #expect(recorder.deletionCalls == ["status", "confirm password", "request", "confirm password", "request"])
+        let tokens = recorder.server.issuedTokens
+        let sent = recorder.requests.filter { $0.path == "/rest/v1/rpc/request_account_deletion" }.map(\.bodyText)
+        try #require(tokens.count == 2 && sent.count == 2)
+        #expect(tokens[0] != tokens[1])
+        #expect(sent[1].contains(tokens[1]) && !sent[1].contains(tokens[0]))
+        #expect(session.screen == .signIn)
+    }
+
     @Test func noTokenAReusedTokenAndAnotherUsersTokenAreRefused() async throws {
         let recorder = Recorder(policy: DeletionPolicy())
         let other = VectorAccounts.named("migrated-other-user")
