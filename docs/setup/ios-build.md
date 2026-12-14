@@ -32,7 +32,7 @@ No simulator is needed. Tests use Swift Testing (`import Testing`).
 
 ## Dependencies
 
-The package has three, each pinned exactly in `Package.swift`.
+The package has four, each pinned exactly in `Package.swift`.
 
 - libsodium, for Argon2id, through
   [`jedisct1/swift-sodium`](https://github.com/jedisct1/swift-sodium) (ISC licence, by
@@ -47,6 +47,9 @@ The package has three, each pinned exactly in `Package.swift`.
   pin files list them. `YidhanSupabase` builds every client with an injected URL session,
   and its tests answer every request from a recorder, so `swift test` makes no network
   call. Resolving the packages the first time needs the network, as for the other two.
+- [GRDB](https://github.com/groue/GRDB.swift) 7.12.1 (MIT licence), SQLite for the local
+  notes table and sync queue. Linked only by the `YidhanStore` target, which ships in the
+  `YidhanCore` library product. The crypto, note HTML and editor code never imports it.
 
 To move a pin, change it in `Package.swift`, run `swift package resolve` in
 `ios/YidhanCore`, build the app once so Xcode rewrites its own pin file, and commit both
@@ -222,6 +225,41 @@ Keychain, so the app opens on the unlock screen after a relaunch. The vault keys
 held in memory only. They are cleared by Lock now, by Sign out, and when the app comes
 back after an hour or more in the background, the web's default auto-lock time. Sign
 out ends every session of the account, as it does on the web.
+
+## Turn on editing for a test account
+
+Until milestone 168 adds the uploader, nothing sends queued edits to the server. So
+editing is on for one test account only. Every other account gets the reader and no
+database writes. With no test account set, editing is off for everyone. CI builds it
+that way.
+
+1. Make a test account on the web. Never use your real account: its edits would sit in
+   the phone's queue with nothing to send them.
+2. Copy its user id: Supabase dashboard, Authentication, Users, the account's UID.
+3. In `ios/Config/Local.xcconfig` (gitignored), set:
+
+   ```
+   YIDHAN_TEST_ACCOUNT_USER_ID = 00000000-0000-0000-0000-000000000000
+   ```
+
+   with the UID in place of the zeros. The app reads it through `ios/Info.plist`
+   (`YidhanTestAccountUserId`). A value that is not a UUID counts as not set.
+
+The check is `EditingPermission.allowsEditing` in `YidhanCore`. The local store makes it
+again before every write, so a screen that offered editing by mistake still writes
+nothing. Edits are encrypted and stored in
+`Application Support/Yidhan/LocalNotes/<user id>/notes.sqlite`, excluded from iCloud
+backup, with `completeUntilFirstUserAuthentication` file protection.
+
+A debug build can show the save path with no account and no network:
+
+```bash
+xcrun simctl launch booted com.yidhan.app -EditorStoreFlow -EditorFixture editable-subset
+```
+
+It opens the fixture from a fresh database in the app's temporary folder, under a fake
+key, and shows the save state and the row and queue counts. Add `-StoreFlowAccount other`
+to see the reader and no database.
 
 ## Run on your own iPhone with a free Apple ID
 

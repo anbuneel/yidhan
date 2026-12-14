@@ -1,0 +1,118 @@
+{
+  "about" : [
+    "Written by ios/YidhanCore/Tests/YidhanStoreTests/SwiftStoredRowsTests.swift through the iOS save pipeline and GRDB store.",
+    "Read by src/lib/__tests__/swiftStoredRows.test.ts with the web's encryptedNotes.ts.",
+    "Rewrite with: YIDHAN_WRITE_SWIFT_STORED_ROWS=1 swift test --filter swiftStoredRowsFileIsCurrent",
+    "Every key, IV, id and note text in this file is fake."
+  ],
+  "masterKeyHex" : "0a9b698b773cb9c9bc232edc8a8c9382b2a677106e6684afdf4555d7088335af6442d2c8d90c3db3166924d20af234d0c2851dc9a15d20abedafb0b0a92bbf6d",
+  "notes" : [
+    {
+      "confirmedContentHash" : null,
+      "contentHash" : "036tJRDo+n7rCiPfrZOvX2rXZx1N7MioMcYGPWpwlLM=",
+      "createdAt" : 1800000000000,
+      "deletedAt" : null,
+      "encryptedPayload" : "YbCqHiqSwkE4RthyQgVSNo1sSxiXgh7eLYcSy2oME4cb9Qyk/DCtKoMQrD1WB5iRoDN0t9g+IdzslhKcE7o0OytOujP3olL0xM4rdwUvuOBFVGv1CBE8toQKvMZ5UvoKHk24LmHRbW1LxOPOXXLfV7/D/382HFVtQHUhjwNl9C74RWvmth5qptghmmhunAnb/8V04tjmqvPDb7DEWvA=",
+      "encryptionIv" : "Ril2iwwhXSD48xwk",
+      "encryptionVersion" : 1,
+      "expect" : {
+        "content" : "<h1>Fake</h1><p>café &amp; <strong>bold</strong> <em>it</em> 😀<br>line</p><p></p>",
+        "title" : "Fake title / \"quotes\" \\ café"
+      },
+      "id" : "f0e1d2c3-aaaa-4bbb-8ccc-000000167601",
+      "lastSyncedAt" : null,
+      "localUpdatedAt" : 1800000000000,
+      "pinned" : false,
+      "serverUpdatedAt" : null,
+      "syncStatus" : "pending",
+      "updatedAt" : 1800000000000,
+      "userId" : "0a0b0c0d-1111-4222-8333-0000000167a6"
+    },
+    {
+      "confirmedContentHash" : null,
+      "contentHash" : "9N5LzpmvEO6KQmhYqgNJ6DB4nsQ3QQWx+7d6ZDyKPL4=",
+      "createdAt" : 1800000001000,
+      "deletedAt" : null,
+      "encryptedPayload" : "L+vuQKnk18aowApkv0yFCHb+jg+RuRtreIi5UEpMNXjEgsE+J2byaoHYN7Eytlsl300feB8LnBC7wzoRhkuzEgsvtYERcHZ5efLz0bGdxWYbn62uPKc0Foq3P9PxRXzBt9VVR0AdVkn4L4xBzbE/5ZYXxfKrx3DFXQTDS0mRqCSpFM6FzMu5Zp9Nk5XERQZFgQJY9JmVBO8=",
+      "encryptionIv" : "BLdPVskpErT9chxp",
+      "encryptionVersion" : 1,
+      "expect" : {
+        "content" : "<ul><li><p>third தமிழ்</p></li></ul><ol><li><p>two</p></li></ol><h2>h&nbsp;two</h2><p></p>",
+        "title" : "Fake edited"
+      },
+      "id" : "f0e1d2c3-aaaa-4bbb-8ccc-000000167602",
+      "lastSyncedAt" : null,
+      "localUpdatedAt" : 1800000003000,
+      "pinned" : false,
+      "serverUpdatedAt" : null,
+      "syncStatus" : "pending",
+      "updatedAt" : 1800000003000,
+      "userId" : "0a0b0c0d-1111-4222-8333-0000000167a6"
+    }
+  ],
+  "syncQueue" : [
+    {
+      "createdAt" : 1800000000000,
+      "entityId" : "f0e1d2c3-aaaa-4bbb-8ccc-000000167601",
+      "entityType" : "note",
+      "expect" : {
+        "content" : "<h1>Fake</h1><p>café &amp; <strong>bold</strong> <em>it</em> 😀<br>line</p><p></p>",
+        "title" : "Fake title / \"quotes\" \\ café"
+      },
+      "operation" : "create",
+      "payload" : {
+        "content" : "",
+        "content_hash" : "036tJRDo+n7rCiPfrZOvX2rXZx1N7MioMcYGPWpwlLM=",
+        "encrypted_payload" : "YbCqHiqSwkE4RthyQgVSNo1sSxiXgh7eLYcSy2oME4cb9Qyk/DCtKoMQrD1WB5iRoDN0t9g+IdzslhKcE7o0OytOujP3olL0xM4rdwUvuOBFVGv1CBE8toQKvMZ5UvoKHk24LmHRbW1LxOPOXXLfV7/D/382HFVtQHUhjwNl9C74RWvmth5qptghmmhunAnb/8V04tjmqvPDb7DEWvA=",
+        "encryption_iv" : "Ril2iwwhXSD48xwk",
+        "encryption_version" : 1,
+        "pinned" : false,
+        "title" : ""
+      },
+      "retryCount" : 0,
+      "status" : "pending"
+    },
+    {
+      "createdAt" : 1800000001000,
+      "entityId" : "f0e1d2c3-aaaa-4bbb-8ccc-000000167602",
+      "entityType" : "note",
+      "expect" : {
+        "content" : "<p>first</p>",
+        "title" : ""
+      },
+      "operation" : "create",
+      "payload" : {
+        "content" : "",
+        "content_hash" : "a0L3Z7gI4n9IrIe/Q3693VMTvqrYwaGvfPX/K6B3Fog=",
+        "encrypted_payload" : "FeEDQUUA1y8DFa8MUcOtbWkyebSuh6B1c990aKfiKqyqDTm2FNxz5Bg8TFGsrej5yZVE1Vc=",
+        "encryption_iv" : "WcehtpH//2dAO+el",
+        "encryption_version" : 1,
+        "pinned" : false,
+        "title" : ""
+      },
+      "retryCount" : 0,
+      "status" : "pending"
+    },
+    {
+      "createdAt" : 1800000003000,
+      "entityId" : "f0e1d2c3-aaaa-4bbb-8ccc-000000167602",
+      "entityType" : "note",
+      "expect" : {
+        "content" : "<ul><li><p>third தமிழ்</p></li></ul><ol><li><p>two</p></li></ol><h2>h&nbsp;two</h2><p></p>",
+        "title" : "Fake edited"
+      },
+      "operation" : "update",
+      "payload" : {
+        "content" : "",
+        "content_hash" : "9N5LzpmvEO6KQmhYqgNJ6DB4nsQ3QQWx+7d6ZDyKPL4=",
+        "encrypted_payload" : "L+vuQKnk18aowApkv0yFCHb+jg+RuRtreIi5UEpMNXjEgsE+J2byaoHYN7Eytlsl300feB8LnBC7wzoRhkuzEgsvtYERcHZ5efLz0bGdxWYbn62uPKc0Foq3P9PxRXzBt9VVR0AdVkn4L4xBzbE/5ZYXxfKrx3DFXQTDS0mRqCSpFM6FzMu5Zp9Nk5XERQZFgQJY9JmVBO8=",
+        "encryption_iv" : "BLdPVskpErT9chxp",
+        "encryption_version" : 1,
+        "title" : ""
+      },
+      "retryCount" : 0,
+      "status" : "pending"
+    }
+  ],
+  "userId" : "0a0b0c0d-1111-4222-8333-0000000167a6"
+}
