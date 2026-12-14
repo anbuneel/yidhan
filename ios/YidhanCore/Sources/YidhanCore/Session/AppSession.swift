@@ -58,6 +58,9 @@ public final class AppSession {
     public private(set) var unlockNotice: UnlockNotice?
     /// A sign-in, an unlock or a new-passphrase save is running.
     public private(set) var isWorking = false
+    /// The provider whose OAuth sign-in is running, for its button's "Redirecting...".
+    /// `isWorking` is true too. Nil when none runs.
+    public private(set) var oauthProvider: OAuthProvider?
     public private(set) var unlockMethod: UnlockMethod = .passphrase
     /// The account holds a recovery wrap, as of the read on reaching the unlock screen.
     /// Only for the wording: the recovery-key form is always offered, as on the web.
@@ -109,6 +112,9 @@ public final class AppSession {
     /// The server sign-out still running. A sign-in waits for it, so a late global
     /// logout cannot end the session that sign-in creates.
     @ObservationIgnored private var pendingSignOut: Task<Void, Never>?
+    /// The epoch the running OAuth sign-in started under. A bump past it ends the flow in
+    /// the gateway, so a late result is dropped there too.
+    @ObservationIgnored private var oauthEpoch: Int?
 
     private struct Lockout {
         var failedAttempts = 0
@@ -198,6 +204,56 @@ public final class AppSession {
             signInError = SignInErrorText.text(for: error)
         }
     }
+
+    /// Google or GitHub sign-in, in a browser sheet. The same rules as `signIn(email:password:)`:
+    /// only from the sign-in screen, one at a time, a result that arrives after the epoch
+    /// moved is dropped, and a finished sign-in lands on the unlock screen (or "Finish
+    /// setup on the web") like a password sign-in. It never unlocks anything.
+    ///
+    /// Closing the sheet returns to the sign-in screen with nothing said and counts toward
+    /// nothing. A lock, an auto-lock, a sign-out or anything else that moves the epoch
+    /// while the sheet is up ends the flow in the gateway (`cancelOAuthSignIn`).
+    public func signIn(with provider: OAuthProvider) async {
+        guard let gateway, screen == .signIn, !isWorking else { return }
+        signInError = nil
+
+        epoch += 1
+        let started = epoch
+        isWorking = true
+        oauthProvider = provider
+        oauthEpoch = started
+        if let pendingSignOut {
+            await pendingSignOut.value
+            guard epoch == started else { return }
+        }
+        let result: Result<SignedInUser, any Error>
+        do {
+            result = .success(try await gateway.signIn(with: provider))
+        } catch {
+            result = .failure(error)
+        }
+        guard epoch == started else { return }
+        oauthEpoch = nil
+        oauthProvider = nil
+        isWorking = false
+
+        switch result {
+        case .success(let signedIn):
+            await enterLocked(signedIn)
+        case .failure(OAuthSignInError.cancelled):
+            break
+        case .failure(let error):
+            signInError = SignInErrorText.text(for: error)
+        }
+    }
+
+    /// A URL the system opened the app with. Ignored, always.
+    ///
+    /// The OAuth callback reaches the sign-in only through the browser sheet that asked
+    /// for it (`WebAuthenticationSession`), never through here. So a callback that comes
+    /// this way, from another app, a link, or a sheet the app no longer waits for, is
+    /// never exchanged: it changes no screen, no session and no key, and sends nothing.
+    public func handleOpenURL(_ url: URL) {}
 
     /// Clears the keys and the screen first, then ends the session on the server. A
     /// sign-in started meanwhile waits until the server sign-out has finished.
@@ -360,6 +416,11 @@ public final class AppSession {
     /// the pending recovery keys. No bump happens while the vault should stay open, so
     /// every way out of `.unlocked` and every new sign-in or unlock attempt starts clean.
     private func dropEpochWork() {
+        if let oauthEpoch, oauthEpoch != epoch {
+            self.oauthEpoch = nil
+            oauthProvider = nil
+            gateway?.cancelOAuthSignIn()
+        }
         keyHolder.clear()
         library.clear()
         if let followUp {

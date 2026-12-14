@@ -56,6 +56,36 @@ In Supabase Dashboard → **Authentication** → **URL Configuration**:
    - `https://yidhan.vercel.app` (production)
    - `http://localhost:5173` (local development)
 
+## Step 3b: The iPhone app's redirect URL
+
+The iPhone app (`ios/`, session 169-2) signs in with Google and GitHub through
+`ASWebAuthenticationSession` with PKCE. Supabase sends the browser sheet back to
+`com.yidhan.app://auth-callback`. Supabase refuses a `redirect_to` that is not on its list,
+so add it once, by hand, before the first build that offers the buttons:
+
+1. Supabase Dashboard → **Authentication** → **URL Configuration** → **Redirect URLs**.
+2. Add exactly `com.yidhan.app://auth-callback`. No trailing slash, no wildcard.
+3. Save. The Site URL and the web entries stay as they are.
+
+This one entry covers both Google and GitHub. Nothing changes in the GitHub OAuth app or the
+Google client: their callback stays `https://<project>.supabase.co/auth/v1/callback`. No
+client ID or secret goes into the app.
+
+**Check the live flow on a phone** (owner only; it needs a signed build):
+
+1. Install a build that has `Local.xcconfig` set (`docs/setup/ios-build.md`).
+2. On the sign-in screen, tap **Google**. A sheet opens on Google's account page. It does
+   not show Safari's saved Google sign-in: the sheet is ephemeral on purpose.
+3. Sign in with a test account that already has a passphrase. The sheet closes and the
+   app shows "Unlock your notes". It must not unlock by itself.
+4. Unlock with the passphrase. Lock, sign out, then do the same with **GitHub**.
+5. Tap **Google**, then close the sheet with **Cancel**. The app stays on sign-in and
+   shows no message.
+6. Sign in with an account that has no passphrase: the app shows "Finish setup on the web".
+7. If the sheet stays open on the Yidhan website instead of closing, Supabase did not
+   accept the redirect URL and fell back to the Site URL: step 2 above is missing or
+   misspelled.
+
 ## Step 4: Test the Integration
 
 1. Start the dev server: `npm run dev`

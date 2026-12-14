@@ -22,6 +22,10 @@ struct SessionRootView: View {
             .onChange(of: scenePhase) { _, phase in
                 session.sceneDidChange(to: AppPhase(phase))
             }
+            // The app registers `com.yidhan.app` for the OAuth callback, so iOS may open it
+            // with such a URL from anywhere. The session ignores every one: the callback
+            // counts only when the browser sheet that asked for it returns it.
+            .onOpenURL { session.handleOpenURL($0) }
     }
 
     @ViewBuilder private var content: some View {
@@ -31,9 +35,15 @@ struct SessionRootView: View {
         case .starting:
             LogoScreen()
         case .signIn:
-            SignInScreen(error: session.signInError, isWorking: session.isWorking) { email, password in
-                Task { await session.signIn(email: email, password: password) }
-            }
+            SignInScreen(
+                error: session.signInError,
+                isWorking: session.isWorking,
+                onSignIn: { email, password in
+                    Task { await session.signIn(email: email, password: password) }
+                },
+                oauthProvider: session.oauthProvider,
+                onOAuth: { provider in Task { await session.signIn(with: provider) } }
+            )
         case .needsWebSetup:
             NeedsWebSetupScreen { Task { await session.signOut() } }
         case .locked:

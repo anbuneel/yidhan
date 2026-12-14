@@ -37,6 +37,18 @@ public protocol AuthGateway: Sendable {
     /// Email and password sign-in (`signInWithPassword` on the web).
     func signIn(email: String, password: String) async throws -> SignedInUser
 
+    /// Google or GitHub sign-in (`signInWithOAuth` on the web), with PKCE, in a browser
+    /// sheet. One flow at a time: a second call while one runs throws
+    /// `OAuthSignInError.alreadyRunning` and opens nothing. Only the auth callback, for
+    /// the flow this call started, is exchanged, and only once. Like password sign-in it
+    /// signs in; it never unlocks anything and never writes to the account.
+    func signIn(with provider: OAuthProvider) async throws -> SignedInUser
+
+    /// Ends the running OAuth flow, if any: closes the sheet, and a result that arrives
+    /// afterwards is dropped, with any session it made removed. Safe to call any time.
+    /// On the main actor, so the sheet it closes is the one running now.
+    @MainActor func cancelOAuthSignIn()
+
     /// Clears the stored session, then asks the server to end it. Never throws: a failed
     /// request still leaves this device signed out.
     func signOut() async
@@ -67,4 +79,11 @@ extension AuthGateway {
     }
 
     public var notePuller: (any NotePuller)? { nil }
+
+    /// A gateway that does not say otherwise has no OAuth sign-in.
+    public func signIn(with provider: OAuthProvider) async throws -> SignedInUser {
+        throw OAuthSignInError.notOffered
+    }
+
+    @MainActor public func cancelOAuthSignIn() {}
 }

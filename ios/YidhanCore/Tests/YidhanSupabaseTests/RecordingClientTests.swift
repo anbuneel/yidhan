@@ -352,7 +352,11 @@ struct RecorderSelfTests {
         #expect(policy.violation(request("HEAD", "/rest/v1/notes")) == nil)
         #expect(policy.violation(request("POST", "/rest/v1/rpc/fetch_shared_note")) != nil)
         #expect(ReadOnlyPolicy(readOnlyRPCs: ["fetch_shared_note"]).violation(request("POST", "/rest/v1/rpc/fetch_shared_note")) == nil)
-        #expect(policy.violation(request("POST", "/auth/v1/token", ["grant_type": "pkce"])) != nil)
+        // 169-2 allows the PKCE code exchange (Google and GitHub sign-in). Other grants
+        // stay refused until a session adds them.
+        #expect(policy.violation(request("POST", "/auth/v1/token", ["grant_type": "pkce"])) == nil)
+        #expect(policy.violation(request("POST", "/auth/v1/token", ["grant_type": "id_token"])) != nil)
+        #expect(policy.violation(request("POST", "/auth/v1/token", [:])) != nil)
         #expect(policy.violation(request("POST", "/auth/v1/signup")) != nil)
         #expect(policy.violation(request("POST", "/auth/v1/recover")) != nil)
         #expect(policy.violation(request("POST", "/functions/v1/delete-account")) != nil)
