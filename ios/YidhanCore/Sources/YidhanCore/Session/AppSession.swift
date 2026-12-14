@@ -139,7 +139,12 @@ public final class AppSession {
     // MARK: Account setup and deletion state (169-5)
 
     /// The step the setup screen shows.
-    public private(set) var setupStep: SetupStep = .passphrase
+    public private(set) var setupStep: SetupStep = .passphrase {
+        didSet {
+            // Leaving step 1 puts the suggested passphrase away, with or without a view.
+            if setupStep != .passphrase { setupSuggestion = nil }
+        }
+    }
     /// The recovery key, grouped, while steps 2 shows it and checks it. Nil otherwise.
     /// Only on screen: never stored, logged or put in an error.
     public private(set) var setupRecoveryKey: String?
@@ -1155,16 +1160,20 @@ public final class AppSession {
             if case .success(let setup) = result { await setup.discard() }
             return
         }
-        isWorking = false
         switch result {
         case .success(let setup):
             accountSetup = setup
+            // Still busy while the key is read: step 1 is not open to a new suggestion or
+            // a second Continue until step 2 shows.
             let text = await setup.recoveryKeyText
-            // Put away while the key was read.
+            // Put away while the key was read. The epoch bump that did it cleared
+            // `isWorking` (`lock`, `autoLockSetup`, sign-out).
             guard epoch == started, accountSetup === setup else { return }
             setupRecoveryKey = text
             setupStep = .recoveryKey
+            isWorking = false
         case .failure(let error):
+            isWorking = false
             setupError = (error as? PassphrasePolicy.Violation)?.message ?? SetupCopy.failed
         }
     }

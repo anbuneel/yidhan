@@ -406,3 +406,72 @@ struct SetupExtrasTests {
         #expect(session.setupSuggestion == nil)
     }
 }
+
+/// Review round on PR 362: the gap between Continue and step 2.
+@MainActor
+@Suite("Suggested passphrase: the gap between step 1 and step 2", .serialized)
+struct SetupSuggestionGapTests {
+    /// Runs a Continue with the suggestion, and at every turn of the main actor until it
+    /// ends, asks for a suggestion and a second Continue, as the view could.
+    /// Run several times: whether the main actor gets a turn inside the gap depends on
+    /// timing, so one run can miss it.
+    @Test(arguments: 0..<8)
+    func noSuggestionIsDrawnAndNoSecondContinueStartsInTheGap(run: Int) async throws {
+        let recorder = SetupSession.recorder()
+        let session = await Extras.onSetUp(recorder)
+        session.showSetupSuggestion()
+        #expect(session.setupSuggestion != nil)
+        var draws = 0
+        session.makeSuggestion = {
+            draws += 1
+            return "fake-drawn-in-the-gap-one-two"
+        }
+        let own = "Fake own passphrase gap 362"
+        var setups: [ObjectIdentifier] = []
+        var seen: [String?] = []
+        var finished = false
+        let first = Task {
+            await session.prepareSetupWithSuggestion()
+            finished = true
+        }
+        // From the moment Continue has started.
+        while !session.isWorking, !finished { await Task.yield() }
+        #expect(session.setupSuggestion == nil)
+        var seconds: [Task<Void, Never>] = []
+        var openForASecondContinue = 0
+        while !finished {
+            seen.append(session.setupSuggestion)
+            // What the session's own guards would let a second Continue through.
+            if session.setupStep == .passphrase, !session.isWorking { openForASecondContinue += 1 }
+            if let setup = session.accountSetup, !setups.contains(ObjectIdentifier(setup)) {
+                setups.append(ObjectIdentifier(setup))
+            }
+            session.showSetupSuggestion()
+            seconds.append(Task { await session.prepareSetup(passphrase: own, confirmation: own) })
+            await Task.yield()
+        }
+        await first.value
+        for task in seconds { await task.value }
+        if let setup = session.accountSetup, !setups.contains(ObjectIdentifier(setup)) {
+            setups.append(ObjectIdentifier(setup))
+        }
+        #expect(draws == 0, "a suggestion was drawn after Continue")
+        #expect(seen.allSatisfy { $0 == nil }, "a suggestion was held after Continue")
+        #expect(openForASecondContinue == 0, "step 1 was open to a second Continue while the first ran")
+        #expect(setups.count == 1, "a second Continue started another setup")
+        #expect(session.setupStep == .recoveryKey)
+        #expect(session.setupSuggestion == nil)
+        #expect(!session.isWorking)
+    }
+
+    /// Leaving step 1 clears it in the session, with no view to do it.
+    @Test func reachingStepTwoClearsAnySuggestionWithoutAView() async throws {
+        let recorder = SetupSession.recorder()
+        let session = await Extras.onSetUp(recorder)
+        let own = "Fake own passphrase gap 362"
+        session.showSetupSuggestion()
+        await session.prepareSetup(passphrase: own, confirmation: own)
+        #expect(session.setupStep == .recoveryKey)
+        #expect(session.setupSuggestion == nil)
+    }
+}
