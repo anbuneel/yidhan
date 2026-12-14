@@ -49,6 +49,10 @@ public final class AppSession {
     /// The decrypted notes, for `.unlocked` only. Cleared on every way out of it.
     public let library = Library()
     public let autoLockAfter: Duration
+    /// The auto-lock setting for an account (`AppSettings.autoLock(for:)`), nil for Off.
+    /// Read each time the app goes to the background, so a change applies from the next
+    /// time and never locks now. Unset, `autoLockAfter` applies.
+    @ObservationIgnored public var autoLockSetting: (@MainActor (LowercaseUUID?) -> Duration?)?
 
     @ObservationIgnored private let gateway: (any AuthGateway)?
     @ObservationIgnored private let puller: (any NotePuller)?
@@ -56,6 +60,7 @@ public final class AppSession {
     @ObservationIgnored private let now: @MainActor () -> ContinuousClock.Instant
     @ObservationIgnored private var epoch = 0
     @ObservationIgnored private var backgroundedAt: ContinuousClock.Instant?
+    @ObservationIgnored private var lockAfterThisBackground: Duration?
     @ObservationIgnored private var lockouts: [LowercaseUUID: Lockout] = [:]
     @ObservationIgnored private var hasStarted = false
     /// The server sign-out still running. A sign-in waits for it, so a late global
@@ -288,13 +293,18 @@ public final class AppSession {
     public func didEnterBackground() {
         guard backgroundedAt == nil else { return }
         backgroundedAt = now()
+        if let autoLockSetting {
+            lockAfterThisBackground = autoLockSetting(user?.id)
+        } else {
+            lockAfterThisBackground = autoLockAfter
+        }
     }
 
-    /// The app is in front again. Locks when it was away for `autoLockAfter` or longer.
+    /// The app is in front again. Locks when it was away for the auto-lock time or longer.
     public func didBecomeActive() {
         guard let since = backgroundedAt else { return }
         backgroundedAt = nil
-        guard since.duration(to: now()) >= autoLockAfter else { return }
+        guard let limit = lockAfterThisBackground, since.duration(to: now()) >= limit else { return }
         if screen == .unlocked || (screen == .locked && isWorking) {
             lock()
         }

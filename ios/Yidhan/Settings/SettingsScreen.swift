@@ -1,0 +1,250 @@
+import SwiftUI
+import YidhanCore
+
+/// Settings, opened from the library's menu: theme, reading text size, auto-lock, the
+/// export and the app version. Lock now and Sign out stay in the library's menu.
+///
+/// Every setting is stored by `AppSettings` and holds no secret and no note content.
+/// Changing one never reloads or clears the library. The export runs in memory
+/// (`ExportController`) and its files go to the share sheet as data; locking removes
+/// this screen, which stops the export and dismisses the share sheet.
+struct SettingsScreen: View {
+    /// What the screen does as it opens. Only the debug gallery asks for more than nothing.
+    enum Start { case nothing, export, share }
+
+    let settings: AppSettings
+    /// The account whose auto-lock this sets. Nil: no auto-lock row.
+    let userId: LowercaseUUID?
+    let onDone: () -> Void
+    let start: Start
+
+    @State private var exporter: ExportController
+    @State private var isSharing = false
+    @Environment(\.colorScheme) private var colorScheme
+
+    init(settings: AppSettings, library: Library, userId: LowercaseUUID?, start: Start = .nothing, onDone: @escaping () -> Void) {
+        self.settings = settings
+        self.userId = userId
+        self.start = start
+        self.onDone = onDone
+        _exporter = State(initialValue: ExportController(library: library))
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                appearance
+                if let userId { autoLock(for: userId) }
+                export
+                about
+            }
+            .scrollContentBackground(.hidden)
+            .background(Theme.bgPrimary)
+            .navigationTitle(SettingsCopy.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Theme.bgPrimary, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(SettingsCopy.done, action: onDone)
+                        .font(SessionFonts.button)
+                }
+            }
+        }
+        .tint(Theme.accent)
+        .background(
+            ExportShareSheet(files: isSharing ? exporter.files : nil) {
+                // The sheet closed: let the files go. Sharing again builds them again.
+                isSharing = false
+                exporter.stop()
+            }
+        )
+        .task {
+            guard start != .nothing else { return }
+            exporter.prepare()
+            guard start == .share else { return }
+            while exporter.state == .preparing { try? await Task.sleep(for: .milliseconds(50)) }
+            isSharing = !exporter.files.isEmpty
+        }
+        .onChange(of: exporter.files.isEmpty) { _, isEmpty in
+            // Stopped under the sheet (a lock): close it.
+            if isEmpty { isSharing = false }
+        }
+        .onDisappear {
+            isSharing = false
+            exporter.stop()
+        }
+        // The App Switcher snapshot must not show this sheet either.
+        .privacyCover()
+    }
+
+    // MARK: Sections
+
+    private var appearance: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 10) {
+                rowLabel(SettingsCopy.theme)
+                Picker(SettingsCopy.theme, selection: Binding(
+                    get: { settings.theme ?? (colorScheme == .dark ? .dark : .light) },
+                    set: { settings.setTheme($0) }
+                )) {
+                    ForEach(ThemeChoice.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
+            }
+            .padding(.vertical, 4)
+            .listRowBackground(Theme.cardBg)
+
+            VStack(alignment: .leading, spacing: 10) {
+                rowLabel(SettingsCopy.textSize)
+                Picker(SettingsCopy.textSize, selection: Binding(
+                    get: { settings.textSize },
+                    set: { settings.setTextSize($0) }
+                )) {
+                    ForEach(TextSizeChoice.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                hint(SettingsCopy.textSizeHint)
+            }
+            .padding(.vertical, 4)
+            .listRowBackground(Theme.cardBg)
+        } header: {
+            header(SettingsCopy.appearance)
+        } footer: {
+            hint(SettingsCopy.deviceHint)
+        }
+    }
+
+    private func autoLock(for userId: LowercaseUUID) -> some View {
+        Section {
+            Picker(selection: Binding(
+                get: { settings.autoLock(for: userId) },
+                set: { settings.setAutoLock($0, for: userId) }
+            )) {
+                ForEach(AutoLockChoice.allCases, id: \.self) { Text($0.label).tag($0) }
+            } label: {
+                rowLabel(SettingsCopy.autoLock)
+            }
+            .pickerStyle(.menu)
+            .listRowBackground(Theme.cardBg)
+        } header: {
+            header(SettingsCopy.onThisDevice)
+        } footer: {
+            hint(SettingsCopy.autoLockHint)
+        }
+    }
+
+    private var export: some View {
+        Section {
+            switch exporter.state {
+            case .idle:
+                Button {
+                    exporter.prepare()
+                } label: {
+                    Label(ExportCopy.action, systemImage: "square.and.arrow.up")
+                        .font(SessionFonts.field)
+                        .foregroundStyle(Theme.accentText)
+                }
+                .listRowBackground(Theme.cardBg)
+            case .preparing:
+                HStack(spacing: 12) {
+                    ProgressView()
+                    Text(ExportCopy.preparing)
+                        .font(SessionFonts.body)
+                        .foregroundStyle(Theme.textSecondary)
+                    Spacer()
+                    Button(ExportCopy.cancel) { exporter.stop() }
+                        .font(SessionFonts.quietButton)
+                }
+                .listRowBackground(Theme.cardBg)
+            case .ready(let result):
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(ExportCopy.lines(result).enumerated()), id: \.offset) { index, line in
+                        Text(line)
+                            .font(index == 0 ? SessionFonts.field : SessionFonts.notice)
+                            .foregroundStyle(index == 0 ? Theme.textPrimary : Theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.vertical, 4)
+                .listRowBackground(Theme.cardBg)
+                if !result.isEmpty {
+                    Button {
+                        isSharing = true
+                    } label: {
+                        Label(ExportCopy.share, systemImage: "square.and.arrow.up")
+                            .font(SessionFonts.button)
+                            .foregroundStyle(Theme.accentText)
+                    }
+                    .listRowBackground(Theme.cardBg)
+                }
+                Button(ExportCopy.cancel) { exporter.stop() }
+                    .font(SessionFonts.field)
+                    .foregroundStyle(Theme.textSecondary)
+                    .listRowBackground(Theme.cardBg)
+            }
+        } header: {
+            header(SettingsCopy.yourNotes)
+        } footer: {
+            if exporter.state == .idle { hint(ExportCopy.notEncrypted) }
+        }
+    }
+
+    private var about: some View {
+        Section {
+            LabeledContent {
+                Text(SettingsCopy.versionText(
+                    short: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+                    build: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+                ))
+                .font(SessionFonts.body)
+                .foregroundStyle(Theme.textSecondary)
+            } label: {
+                rowLabel(SettingsCopy.version)
+            }
+            .listRowBackground(Theme.cardBg)
+        } header: {
+            header(SettingsCopy.about)
+        }
+    }
+
+    // MARK: Pieces
+
+    private func header(_ text: String) -> some View {
+        Text(text)
+            .font(LibraryFonts.chapter)
+            .foregroundStyle(Theme.textSecondary)
+            .textCase(nil)
+    }
+
+    private func rowLabel(_ text: String) -> some View {
+        Text(text)
+            .font(SessionFonts.field)
+            .foregroundStyle(Theme.textPrimary)
+    }
+
+    private func hint(_ text: String) -> some View {
+        Text(text)
+            .font(SessionFonts.notice)
+            .foregroundStyle(Theme.textTertiary)
+    }
+}
+
+/// Owns whether the settings sheet is open, for the library it wraps. It lives inside the
+/// `.unlocked` branch, so a lock, auto-lock or sign-out removes it with the sheet, and
+/// the next unlock starts with settings closed.
+struct SettingsSheetHost<Content: View>: View {
+    let settings: AppSettings
+    let library: Library
+    let userId: LowercaseUUID?
+    @ViewBuilder let content: (_ openSettings: @escaping () -> Void) -> Content
+
+    @State private var isOpen = false
+
+    var body: some View {
+        content { isOpen = true }
+            .sheet(isPresented: $isOpen) {
+                SettingsScreen(settings: settings, library: library, userId: userId) { isOpen = false }
+                    .appearance(settings)
+            }
+    }
+}
