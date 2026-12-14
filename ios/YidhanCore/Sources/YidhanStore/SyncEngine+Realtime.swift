@@ -66,38 +66,41 @@ extension SyncEngine {
             throw LocalNoteDatabase.Failure.transportForAnotherUser
         }
         try store.checkWritable(store.userId)
-        let generation: Int = lock.withLock {
+        // The generation and the place on the chain are taken in one lock hold. Taken
+        // apart, an earlier start could queue behind a later one and cancel its streams.
+        let (generation, work): (Int, Task<Void, Error>) = lock.withLock {
             realtimeGeneration += 1
             realtimeLinks = links
-            return realtimeGeneration
+            let generation = realtimeGeneration
+            return (generation, serialRealtimeLocked { [self] in
+                let previous: (any RealtimeHandle)? = lock.withLock {
+                    defer { realtimeSubscription = nil }
+                    return realtimeSubscription
+                }
+                await previous?.cancel()
+                // A later start or a stop came first: it owns realtime now.
+                guard lock.withLock({ realtimeGeneration == generation }) else { return }
+                let subscription = try await source.subscribe({ [weak self] event in
+                    self?.receiveRealtime(event, generation: generation)
+                }, onEnded: { [weak self] in
+                    self?.realtimeEnded(generation: generation)
+                })
+                let stale: Bool = lock.withLock {
+                    guard realtimeGeneration == generation else { return true }
+                    realtimeSubscription = subscription
+                    return false
+                }
+                // A stop came while the streams were opening.
+                if stale {
+                    await subscription.cancel()
+                } else {
+                    let hook = lock.withLock { afterRealtimeStored }
+                    hook?()
+                }
+            })
         }
         realtimeNumbered(.start)
-        try await serialRealtime { [self] in
-            let previous: (any RealtimeHandle)? = lock.withLock {
-                defer { realtimeSubscription = nil }
-                return realtimeSubscription
-            }
-            await previous?.cancel()
-            // A later start or a stop came first: it owns realtime now.
-            guard lock.withLock({ realtimeGeneration == generation }) else { return }
-            let subscription = try await source.subscribe({ [weak self] event in
-                self?.receiveRealtime(event, generation: generation)
-            }, onEnded: { [weak self] in
-                self?.realtimeEnded(generation: generation)
-            })
-            let stale: Bool = lock.withLock {
-                guard realtimeGeneration == generation else { return true }
-                realtimeSubscription = subscription
-                return false
-            }
-            // A stop came while the streams were opening.
-            if stale {
-                await subscription.cancel()
-            } else {
-                let hook = lock.withLock { afterRealtimeStored }
-                hook?()
-            }
-        }.value
+        try await work.value
         return generation
     }
 
@@ -109,14 +112,17 @@ extension SyncEngine {
     /// Ends realtime. Events already queued are dropped, and so is any event that
     /// arrives later. `stop()` calls this. The streams close in order with any start.
     public func stopRealtime() {
-        let subscription: (any RealtimeHandle)? = lock.withLock {
+        // One lock hold, as in `startRealtime`: a start called after this stop queues
+        // after its cancel. The channel names are fixed, so a cancel that ran after a
+        // later subscribe would close the new streams.
+        lock.withLock {
             realtimeGeneration += 1
             realtimeLinks = nil
-            defer { realtimeSubscription = nil }
-            return realtimeSubscription
+            let subscription = realtimeSubscription
+            realtimeSubscription = nil
+            _ = serialRealtimeLocked { await subscription?.cancel() }
         }
         realtimeNumbered(.stop)
-        _ = serialRealtime { await subscription?.cancel() }
     }
 
     /// Called when open streams stop on their own: the server closed a channel, or it
@@ -131,18 +137,20 @@ extension SyncEngine {
     /// current ones, they are dropped as a stop drops them, and the observer is told.
     /// Streams a later start or a stop replaced are ignored.
     private func realtimeEnded(generation: Int) {
-        let ended: (subscription: (any RealtimeHandle)?, observer: (@Sendable (Int) -> Void)?)? = lock.withLock {
+        let observer: (@Sendable (Int) -> Void)?? = lock.withLock {
             guard realtimeGeneration == generation else { return nil }
             // A start still opening these streams sees the new generation and cancels them.
             realtimeGeneration += 1
             realtimeLinks = nil
-            defer { realtimeSubscription = nil }
-            return (realtimeSubscription, realtimeEndedObserver)
+            let subscription = realtimeSubscription
+            realtimeSubscription = nil
+            // Queued in the same hold, as a stop is, so a later start runs after it.
+            _ = serialRealtimeLocked { await subscription?.cancel() }
+            return .some(realtimeEndedObserver)
         }
-        guard let ended else { return }
+        guard let observer else { return }
         realtimeNumbered(.ended)
-        _ = serialRealtime { await ended.subscription?.cancel() }
-        ended.observer?(generation)
+        observer?(generation)
     }
 
     private func realtimeNumbered(_ step: RealtimeStep) {
@@ -159,16 +167,16 @@ extension SyncEngine {
         }
     }
 
-    private func serialRealtime(_ body: @escaping @Sendable () async throws -> Void) -> Task<Void, Error> {
-        lock.withLock {
-            let prior = realtimeTail
-            let operation = Task {
-                await prior?.value
-                try await body()
-            }
-            realtimeTail = Task { _ = await operation.result }
-            return operation
+    /// Puts `body` on the realtime chain, after every start and stop queued before it.
+    /// The caller holds `lock`, and takes its generation in the same hold.
+    private func serialRealtimeLocked(_ body: @escaping @Sendable () async throws -> Void) -> Task<Void, Error> {
+        let prior = realtimeTail
+        let operation = Task {
+            await prior?.value
+            try await body()
         }
+        realtimeTail = Task { _ = await operation.result }
+        return operation
     }
 
     /// Whether streams are open.
