@@ -536,6 +536,74 @@ struct OAuthRecordingTests {
         #expect(harness.gateway.client.auth.currentSession?.user.id.uuidString.lowercased() == second.userId)
     }
 
+    @Test func aCancelWhileAFlowWaitsToBeginEndsItBeforeAnySheet() async {
+        // Flow A is cancelled mid-exchange. Flow B starts and waits for A to unwind. A
+        // second cancel must end B too: it never opens a sheet or stores a session.
+        let second = VectorAccounts.named("migrated-other-user")
+        let harness = OAuthHarness(accounts: ["migrated", "migrated-other-user"], signIn: "migrated")
+        let held = HeldReply()
+        harness.recorder.server.holdNextCodeExchange(held)
+        await harness.session.start()
+        let flowA = Task { await harness.session.signIn(with: .google) }
+        await held.untilArrived()
+        await harness.session.signOut()
+
+        harness.web.behaviour = .signIn(email: second.email)
+        let flowB = Task { await harness.session.signIn(with: .github) }
+        // B is waiting in the gateway: A still runs.
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(harness.web.authorizeURLs.count == 1)
+        await harness.session.signOut()
+
+        held.open()
+        await flowA.value
+        await flowB.value
+
+        #expect(harness.web.authorizeURLs.count == 1, "B opened no sheet")
+        #expect(harness.session.screen == .signIn)
+        #expect(harness.session.user == nil)
+        #expect(!harness.hasStoredSession)
+        #expect(harness.gateway.client.auth.currentSession == nil)
+        #expect(harness.recorder.requests.filter { $0.query["grant_type"] == "pkce" }.count == 1, "only A's exchange")
+    }
+
+    @Test func aCancelBetweenTheAuthorizeURLAndTheSheetOpensNoSheet() async throws {
+        let account = VectorAccounts.named("migrated")
+        let harness = OAuthHarness(accounts: ["migrated"], signIn: "migrated")
+        let gateway = harness.gateway
+        gateway.beforeSheet = { await gateway.cancelOAuthSignIn() }
+
+        await #expect(throws: OAuthSignInError.interrupted) {
+            _ = try await gateway.signIn(with: .google)
+        }
+        #expect(harness.web.authorizeURLs.isEmpty, "no sheet for a cancelled flow")
+        #expect(!harness.hasVerifier)
+        #expect(harness.recorder.requests.isEmpty)
+
+        // Nothing is left running: a password sign-in goes straight through.
+        gateway.beforeSheet = nil
+        let user = try await gateway.signIn(email: account.email, password: VectorAccounts.password)
+        #expect(user.id.value == account.userId)
+    }
+
+    @Test func aVerifierLeftByAnUnfinishedFlowIsRemovedAtLaunch() async throws {
+        let harness = OAuthHarness(accounts: ["migrated"], signIn: "migrated")
+        try harness.storage.store(key: harness.gateway.codeVerifierKey, value: Data("left-by-a-crash".utf8))
+        #expect(try await harness.gateway.restoreSession() == nil)
+        #expect(!harness.hasVerifier)
+        #expect(harness.recorder.requests.isEmpty)
+    }
+
+    @Test func aVerifierLeftByAnUnfinishedFlowIsRemovedAtSignOut() async throws {
+        let account = VectorAccounts.named("migrated")
+        let harness = OAuthHarness(accounts: ["migrated"], signIn: "migrated")
+        _ = try await harness.gateway.signIn(email: account.email, password: VectorAccounts.password)
+        try harness.storage.store(key: harness.gateway.codeVerifierKey, value: Data("left-by-a-crash".utf8))
+        await harness.gateway.signOut()
+        #expect(!harness.hasVerifier)
+        #expect(harness.storage.isEmpty)
+    }
+
     // MARK: Signed in already
 
     @Test func aCallbackWhileUnlockedAsAnotherUserReplacesNothing() async throws {

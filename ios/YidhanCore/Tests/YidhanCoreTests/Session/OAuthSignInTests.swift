@@ -232,33 +232,65 @@ struct OAuthSignInShouldNotFireTests {
         #expect(harness.session.oauthProvider == .google)
         #expect(harness.session.isWorking)
 
-        await harness.session.signIn(with: .google)
-        await harness.session.signIn(with: .github)
-        await harness.session.signIn(email: harness.account("migrated").email, password: VaultVectors.Account.password)
+        // In tasks, so a regression that lets a tap through waits at the same gate and
+        // fails the count below instead of hanging the test.
+        let taps = Task {
+            await harness.session.signIn(with: .google)
+            await harness.session.signIn(with: .github)
+            await harness.session.signIn(email: harness.account("migrated").email, password: VaultVectors.Account.password)
+        }
+        try? await Task.sleep(for: .milliseconds(50))
         #expect(harness.gateway.oauthCount == 1)
         #expect(harness.gateway.signInCount == 0)
         #expect(harness.session.oauthProvider == .google)
 
         await gate.open()
+        await taps.value
         await first.value
         #expect(harness.session.screen == .locked)
         #expect(harness.gateway.oauthCount == 1)
     }
 
-    @Test func aPasswordSignInRunningBlocksOAuth() async {
+    @Test func aPasswordSignInRunningOnTheSignInScreenBlocksOAuth() async {
+        // The password sign-in is held on the wire, so the screen is still sign-in and
+        // only `isWorking` stands in the way.
         let harness = harness(["migrated"], oauth: "migrated")
         let gate = Gate()
-        harness.gateway.gateInSignOut = nil
+        harness.gateway.gateInSignIn = gate
         await harness.session.start()
-        harness.gateway.gateForRead[1] = gate
         let signIn = Task { await harness.session.signIn(email: harness.account("migrated").email, password: VaultVectors.Account.password) }
         await gate.untilArrived()
-        // The password sign-in is done and the setup read is out: the screen is locked,
-        // so OAuth is refused for that reason too.
+        #expect(harness.session.screen == .signIn)
+        #expect(harness.session.isWorking)
+
         await harness.session.signIn(with: .google)
+        await harness.session.signIn(with: .github)
         #expect(harness.gateway.oauthCount == 0)
+        #expect(harness.session.oauthProvider == nil)
+
         await gate.open()
         await signIn.value
+        #expect(harness.session.screen == .locked)
+        #expect(harness.gateway.oauthCount == 0)
+    }
+
+    @Test func anOAuthFlowRunningOnTheSignInScreenBlocksAPasswordSignIn() async {
+        let harness = harness(["migrated"], oauth: "migrated")
+        let gate = Gate()
+        harness.gateway.gateInOAuth = gate
+        await harness.session.start()
+        let flow = Task { await harness.session.signIn(with: .github) }
+        await gate.untilArrived()
+        #expect(harness.session.screen == .signIn)
+
+        await harness.session.signIn(email: harness.account("migrated").email, password: VaultVectors.Account.password)
+        #expect(harness.gateway.signInCount == 0)
+        #expect(harness.session.oauthProvider == .github)
+
+        await gate.open()
+        await flow.value
+        #expect(harness.session.screen == .locked)
+        #expect(harness.gateway.signInCount == 0)
     }
 
     // MARK: Not from other screens

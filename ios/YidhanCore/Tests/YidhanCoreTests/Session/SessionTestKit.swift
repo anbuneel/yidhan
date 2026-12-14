@@ -89,6 +89,8 @@ final class FakeAuthGateway: AuthGateway, @unchecked Sendable {
     var oauthError: (any Error)?
     /// When set, an OAuth sign-in waits here, as if the sheet were up.
     var gateInOAuth: Gate?
+    /// When set, a password sign-in waits here before it answers.
+    var gateInSignIn: Gate?
     private(set) var oauthCount = 0
     private(set) var oauthCancelCount = 0
 
@@ -126,7 +128,8 @@ final class FakeAuthGateway: AuthGateway, @unchecked Sendable {
     }
 
     func signIn(email: String, password: String) async throws -> SignedInUser {
-        try lock.withLock {
+        if let gateInSignIn { await gateInSignIn.pass() }
+        return try lock.withLock {
             signInCount += 1
             if let signInError { throw signInError }
             guard let account = accounts[email], account.password == password else {

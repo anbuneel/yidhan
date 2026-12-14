@@ -24,6 +24,9 @@ public final class SupabaseAuthGateway: AuthGateway {
     /// The browser sheet for Google and GitHub. Nil: no OAuth sign-in.
     private let webSession: (any WebAuthenticationSession)?
     private let oauthFlows = OAuthFlows()
+    /// Tests only: runs after the authorize URL is built and before the sheet step, so a
+    /// test can cancel in that gap.
+    nonisolated(unsafe) var beforeSheet: (@Sendable () async -> Void)?
 
     /// Where supabase-swift keeps the PKCE verifier between the authorize URL and the
     /// exchange: its auth storage key plus `-code-verifier` (`CodeVerifierStorage.live`).
@@ -100,6 +103,9 @@ public final class SupabaseAuthGateway: AuthGateway {
     }
 
     public func restoreSession() async throws -> SignedInUser? {
+        // A verifier left by a flow the app never finished (a crash or a force-quit with
+        // the sheet up) has no use. No flow runs at launch.
+        clearCodeVerifier()
         guard let stored = client.auth.currentSession else { return nil }
         do {
             // Refreshes when the access token has expired.
@@ -139,7 +145,7 @@ public final class SupabaseAuthGateway: AuthGateway {
     /// Every way out except a finished exchange removes the verifier.
     public func signIn(with provider: OAuthProvider) async throws -> SignedInUser {
         guard let webSession else { throw OAuthSignInError.notOffered }
-        guard let flow = await oauthFlows.begin() else { throw OAuthSignInError.alreadyRunning }
+        let flow = try await oauthFlows.begin()
         defer { oauthFlows.end(flow) }
 
         let authorizeURL: URL
@@ -150,9 +156,10 @@ public final class SupabaseAuthGateway: AuthGateway {
             throw OAuthSignInError.webSessionFailed
         }
 
+        await beforeSheet?()
         let callbackURL: URL
         do {
-            callbackURL = try await webSession.authenticate(url: authorizeURL, callbackScheme: OAuthCallback.scheme)
+            callbackURL = try await Self.openSheet(webSession, url: authorizeURL, flow: flow, flows: oauthFlows)
         } catch {
             clearCodeVerifier()
             guard oauthFlows.isActive(flow) else { throw OAuthSignInError.interrupted }
@@ -200,6 +207,15 @@ public final class SupabaseAuthGateway: AuthGateway {
         return SignedInUser(id: LowercaseUUID(session.user.id))
     }
 
+    /// Checks the flow and opens the sheet in one main-actor step. `cancelOAuthSignIn`
+    /// runs on the main actor too, so a cancel lands either before the check (no sheet
+    /// opens) or after the sheet started (the cancel closes it). It cannot fall between.
+    @MainActor
+    private static func openSheet(_ webSession: any WebAuthenticationSession, url: URL, flow: UUID, flows: OAuthFlows) async throws -> URL {
+        guard flows.isActive(flow) else { throw OAuthSignInError.interrupted }
+        return try await webSession.authenticate(url: url, callbackScheme: OAuthCallback.scheme)
+    }
+
     @MainActor public func cancelOAuthSignIn() {
         guard oauthFlows.cancel() else { return }
         webSession?.cancel()
@@ -220,6 +236,9 @@ public final class SupabaseAuthGateway: AuthGateway {
     /// session before it sends the request, so a failed request still signs this device
     /// out.
     public func signOut() async {
+        // `AppSession` ends any running flow before it signs out, so a verifier still
+        // stored belongs to no one.
+        clearCodeVerifier()
         try? await client.auth.signOut()
     }
 
@@ -379,19 +398,26 @@ final class OAuthFlows: @unchecked Sendable {
     private var active: UUID?
     private var running: Set<UUID> = []
     private var idleWaiters: [CheckedContinuation<Void, Never>] = []
+    /// Bumped by every cancel. A flow waiting in `begin` that sees it move was cancelled
+    /// before it could start.
+    private var cancelGeneration = 0
     /// SHA-256 of each code sent for exchange, so the code itself is not kept.
     private var claimedCodes: Set<Data> = []
 
     private enum BeginState {
         case started(UUID)
         case busy
+        case cancelled
         case unwinding
     }
 
-    /// Starts a flow. Nil when one is active. Waits while a cancelled one still runs.
-    func begin() async -> UUID? {
+    /// Starts a flow. Throws `.alreadyRunning` when one is active. Waits while a
+    /// cancelled one still runs, and throws `.interrupted` if a cancel comes meanwhile.
+    func begin() async throws -> UUID {
+        let generation = lock.withLock { cancelGeneration }
         while true {
             let state: BeginState = lock.withLock {
+                if cancelGeneration != generation { return .cancelled }
                 if active != nil { return .busy }
                 guard running.isEmpty else { return .unwinding }
                 let id = UUID()
@@ -401,7 +427,8 @@ final class OAuthFlows: @unchecked Sendable {
             }
             switch state {
             case .started(let id): return id
-            case .busy: return nil
+            case .busy: throw OAuthSignInError.alreadyRunning
+            case .cancelled: throw OAuthSignInError.interrupted
             case .unwinding: await untilIdle()
             }
         }
@@ -435,9 +462,11 @@ final class OAuthFlows: @unchecked Sendable {
         waiters.forEach { $0.resume() }
     }
 
-    /// Ends whatever flow is active. True if one was.
+    /// Ends whatever flow is active, and any flow still waiting to begin. True if one
+    /// was active.
     func cancel() -> Bool {
         lock.withLock {
+            cancelGeneration += 1
             defer { active = nil }
             return active != nil
         }
