@@ -184,7 +184,8 @@ There is no app icon yet. It is needed before the first TestFlight upload.
 - `generated-files` (Ubuntu): `npm run theme:generate -- --check` and
   `npm run vectors:generate -- --check`.
 - `build` (`xcode-27`, Xcode 27.2 selected): `swift test` in `ios/YidhanCore`, then the
-  simulator build above, with no signing. Swift packages are cached.
+  simulator build above, with no signing, then the privacy manifest check on the built
+  app (`docs/setup/ios-app-store.md`). Swift packages are cached.
 
 It runs only on PRs to `main` and pushes to `main` that touch `ios/`, the web paths the
 shared contract depends on, the Swift theme generator's inputs, or the workflow
