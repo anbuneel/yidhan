@@ -5,7 +5,7 @@ import Testing
 // Item 106, written first: where Face ID must not unlock, store or prompt.
 
 @MainActor
-@Suite("Face ID: where it should not fire")
+@Suite("Face ID: where it should not fire", .serialized)
 struct BiometricShouldNotFireTests {
     // MARK: Stale and wrong keys
 

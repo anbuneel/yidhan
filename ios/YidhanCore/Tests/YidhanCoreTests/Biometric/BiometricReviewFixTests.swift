@@ -7,7 +7,7 @@ import Testing
 // code's wipe and status mapping.
 
 @MainActor
-@Suite("Face ID: an offline unlock is checked when the network returns")
+@Suite("Face ID: an offline unlock is checked when the network returns", .serialized)
 struct BiometricOfflineRecheckTests {
     /// Enrolled, auto-locked, then the passphrase changes elsewhere (same K, version 2),
     /// and Face ID unlocks offline.
@@ -91,7 +91,7 @@ struct BiometricOfflineRecheckTests {
 }
 
 @MainActor
-@Suite("Face ID: a failed delete is retried and never offered")
+@Suite("Face ID: a failed delete is retried and never offered", .serialized)
 struct BiometricFailedDeleteTests {
     @Test func aFailedInstallSweepRunsAgainAtTheNextLaunch() {
         let keychain = FakeBiometricKeychain()
@@ -188,7 +188,7 @@ struct BiometricFailedDeleteTests {
 }
 
 @MainActor
-@Suite("Face ID: the face set is checked with no item")
+@Suite("Face ID: the face set is checked with no item", .serialized)
 struct BiometricNoItemFaceSetTests {
     @Test func removingEveryFaceAfterAManualLockTurnsTheSettingOffAtThePassphraseUnlock() async {
         let harness = BiometricHarness(accounts: ["migrated"])
@@ -235,7 +235,7 @@ struct BiometricNoItemFaceSetTests {
     }
 }
 
-@Suite("Face ID: the real Keychain code, by reading it")
+@Suite("Face ID: the real Keychain code, by reading it", .serialized)
 struct BiometricKeychainSourceTests {
     private static let source: String = {
         let file = URL(fileURLWithPath: #filePath)

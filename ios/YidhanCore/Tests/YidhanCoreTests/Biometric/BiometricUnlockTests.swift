@@ -5,7 +5,7 @@ import Testing
 // Item 106: turning Face ID on, unlocking with it, and each way it falls back.
 
 @MainActor
-@Suite("Face ID: turning it on")
+@Suite("Face ID: turning it on", .serialized)
 struct BiometricEnrolmentTests {
     @Test func turningItOnStoresKWithTheVaultsVersionAndKeyCheck() async throws {
         let harness = BiometricHarness(accounts: ["rewrapped"])
@@ -122,7 +122,7 @@ struct BiometricEnrolmentTests {
 }
 
 @MainActor
-@Suite("Face ID: unlocking")
+@Suite("Face ID: unlocking", .serialized)
 struct BiometricUnlockTests {
     @Test func faceIDUnlocksWithTheStoredKeyAfterAFreshReadAndWritesNothing() async throws {
         let harness = BiometricHarness(accounts: ["migrated"])
@@ -301,7 +301,7 @@ struct BiometricUnlockTests {
     }
 }
 
-@Suite("Face ID: the restore decision")
+@Suite("Face ID: the restore decision", .serialized)
 struct BiometricDecisionTests {
     private let account = Fixtures.web.vault.account("migrated")
     private var userId: LowercaseUUID { LowercaseUUID(account.userId)! }
@@ -376,7 +376,7 @@ struct BiometricDecisionTests {
     }
 }
 
-@Suite("Face ID: the real Keychain stays out of tests")
+@Suite("Face ID: the real Keychain stays out of tests", .serialized)
 struct BiometricSourceTests {
     private static let biometricFolder = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent() // …/Tests/YidhanCoreTests/Biometric
