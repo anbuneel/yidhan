@@ -1,0 +1,335 @@
+import Foundation
+import GRDB
+import YidhanCore
+
+/// A server note a pull checked and will store: ciphertext and times only.
+struct PulledNote: Equatable, Sendable {
+    let id: String
+    let pinned: Bool
+    let deletedAt: Int64?
+    let createdAt: Int64
+    /// `display_updated_at`, or `updated_at` when the row has none. The library's date.
+    let displayUpdatedAt: Int64
+    /// The server's `updated_at`: the sync clock, kept apart from the display date.
+    let stamp: ServerStamp
+    let encryptedPayload: String
+    let encryptionIv: String
+    let encryptionVersion: Int
+    let contentHash: String
+}
+
+/// A server tag a pull checked and will store.
+struct PulledTag: Equatable, Sendable {
+    let id: String
+    let name: String
+    let color: String
+    let createdAt: Int64
+    /// `updated_at`, or `created_at` when the row has none: the tag cursor's clock.
+    let serverTime: Int64
+}
+
+/// One note-tag link, as the server lists it.
+struct PulledLink: Hashable, Sendable {
+    let noteId: String
+    let tagId: String
+    var key: String { "\(noteId):\(tagId)" }
+}
+
+/// Everything one pull read and checked. A nil part was not read whole, and is not
+/// applied.
+struct PullBatch: Sendable {
+    var notes: [PulledNote]?
+    var noteIds: Set<String>?
+    var tags: [PulledTag]?
+    var tagIds: Set<String>?
+    var links: Set<PulledLink>?
+
+    /// Deletions run only when all three membership scans read every page. One failed
+    /// page anywhere and nothing is deleted, on any scan.
+    var deletionsAllowed: Bool { noteIds != nil && tagIds != nil && links != nil }
+}
+
+/// What one pull changed in the store.
+struct PullApplied: Equatable, Sendable {
+    var pulledNotes = 0
+    var deletedNotes = 0
+    var pulledTags = 0
+    var deletedTags = 0
+    var linksAdded = 0
+    var linksRemoved = 0
+}
+
+/// Where the next pull starts.
+public struct PullCursors: Equatable, Sendable {
+    /// The latest `lastSyncedAt` of a synced note, in milliseconds. Zero means a full pull.
+    public let notes: Int64
+    /// The latest `lastSyncedAt` of a synced tag. Zero means a full pull.
+    public let tags: Int64
+    /// A synced note has no confirmed content hash, so the notes pull reads every row.
+    public let notesNeedConfirmation: Bool
+}
+
+/// The local side of a sync pull (milestone 168, session 3).
+///
+/// Web reference: the apply half of `doPullRemoteChanges` and `invalidateSyncPullCursors`
+/// in `src/services/syncEngine.ts`, `upsertNoteFromServer` in `offlineNotes.ts`, and
+/// `reconcileNoteTags` in `noteTagSync.ts`. Where iOS differs, the comment says so.
+///
+/// Each runs `checkWritable` first. `applyPull` is one transaction, so a lock, a crash or
+/// an error leaves the whole pull applied or none of it. It never queues a write.
+extension LocalNoteDatabase {
+    /// `MIGRATION_SYNC_SENTINEL` in `offlineDb.ts`: a cursor that forces a full pull.
+    public static let migrationSyncSentinel: Int64 = 1
+
+    // MARK: Cursors
+
+    /// The pull cursors, from synced rows only. A pending or conflict row may carry a
+    /// local time, which would skew the cursor. When a synced note has no confirmed
+    /// content hash, the notes cursor is zero: read the server again before trusting a
+    /// local "synced".
+    public func pullCursors() throws -> PullCursors {
+        try queue.read { db in
+            let unconfirmed = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM notes WHERE syncStatus = 'synced' AND confirmedContentHash IS NULL") ?? 0
+            let latestNote = try Int64.fetchOne(db, sql: "SELECT COALESCE(MAX(lastSyncedAt), 0) FROM notes WHERE syncStatus = 'synced'") ?? 0
+            let latestTag = try Int64.fetchOne(db, sql: "SELECT COALESCE(MAX(lastSyncedAt), 0) FROM tags WHERE syncStatus = 'synced'") ?? 0
+            return PullCursors(notes: unconfirmed > 0 ? 0 : latestNote, tags: latestTag, notesNeedConfirmation: unconfirmed > 0)
+        }
+    }
+
+    /// `invalidateSyncPullCursors`: every synced note and tag gets the sentinel cursor,
+    /// so the next pull reads every row.
+    public func invalidatePullCursors() throws {
+        try checkWritable(userId)
+        try queue.write { db in
+            try db.execute(sql: "UPDATE notes SET lastSyncedAt = ? WHERE syncStatus = 'synced'", arguments: [Self.migrationSyncSentinel])
+            try db.execute(sql: "UPDATE tags SET lastSyncedAt = ? WHERE syncStatus = 'synced'", arguments: [Self.migrationSyncSentinel])
+        }
+    }
+
+    // MARK: The apply rule
+
+    /// Whether a pulled server note may replace the local one.
+    ///
+    /// Never over unsynced work: a `pending` or `conflict` note, a note with any queued
+    /// write (blocked ones too), or a note with a kept conflict version is left alone.
+    /// Then `upsertNoteFromServer`'s rule: apply when the local note is synced, has no
+    /// local edit time, or the server copy is newer. iOS differs from the web here: the
+    /// web applies a newer server copy over a `pending` note and keeps it `pending`,
+    /// which replaces unsynced words. iOS never does.
+    static func shouldApplyServerNote(
+        localStatus: String?,
+        localUpdatedAt: Int64?,
+        serverUpdatedAt: Int64,
+        hasQueuedWrite: Bool,
+        hasConflictRecord: Bool
+    ) -> Bool {
+        if hasQueuedWrite || hasConflictRecord { return false }
+        guard let localStatus else { return true }
+        if localStatus == "pending" || localStatus == "conflict" { return false }
+        guard let localUpdatedAt else { return true }
+        return localStatus == "synced" || serverUpdatedAt > localUpdatedAt
+    }
+
+    // MARK: Applying
+
+    /// Stores one pull in one transaction: notes, note deletions, tags, tag deletions,
+    /// then the link reconcile. Local state is read again inside the transaction, so an
+    /// edit saved while the pull was on the network is seen and kept.
+    func applyPull(_ batch: PullBatch, at date: Date) throws -> PullApplied {
+        try checkWritable(userId)
+        let now = Self.milliseconds(date)
+        return try queue.write { db in
+            var applied = PullApplied()
+            let queuedNotes = Set(try String.fetchAll(db, sql: "SELECT DISTINCT entityId FROM syncQueue WHERE entityType = 'note'"))
+            let conflicted = Set(try String.fetchAll(db, sql: "SELECT noteId FROM noteConflicts"))
+
+            if let notes = batch.notes {
+                for note in notes {
+                    let local = try Row.fetchOne(db, sql: "SELECT syncStatus, localUpdatedAt, lastSyncedAt, serverUpdatedAtRaw, confirmedContentHash FROM notes WHERE id = ?", arguments: [note.id])
+                    // iOS addition: the row this device already holds, at the same
+                    // server version. The millisecond cursor brings back the newest row
+                    // on every pull, because Postgres keeps microseconds; skip the
+                    // rewrite. Any server update moves `updated_at`. A cursor reset
+                    // (`invalidatePullCursors`) is still rewritten, so the cursor heals.
+                    if let local {
+                        let status: String = local["syncStatus"]
+                        let raw: String? = local["serverUpdatedAtRaw"]
+                        let confirmed: String? = local["confirmedContentHash"]
+                        let cursor: Int64? = local["lastSyncedAt"]
+                        if status == "synced", raw == note.stamp.raw, confirmed == note.contentHash,
+                           cursor == note.stamp.milliseconds { continue }
+                    }
+                    guard Self.shouldApplyServerNote(
+                        localStatus: local?["syncStatus"],
+                        localUpdatedAt: local?["localUpdatedAt"],
+                        serverUpdatedAt: note.stamp.milliseconds,
+                        hasQueuedWrite: queuedNotes.contains(note.id),
+                        hasConflictRecord: conflicted.contains(note.id)
+                    ) else { continue }
+                    try Self.storeServerNote(db, note, userId: userId.value)
+                    applied.pulledNotes += 1
+                }
+            }
+
+            if batch.deletionsAllowed, let serverIds = batch.noteIds {
+                let synced = try String.fetchAll(db, sql: "SELECT id FROM notes WHERE syncStatus = 'synced' ORDER BY id")
+                for id in synced where !serverIds.contains(id) && !queuedNotes.contains(id) && !conflicted.contains(id) {
+                    try db.execute(sql: "DELETE FROM notes WHERE id = ?", arguments: [id])
+                    applied.deletedNotes += 1
+                }
+            }
+
+            let queuedTags = Set(try String.fetchAll(db, sql: "SELECT DISTINCT entityId FROM syncQueue WHERE entityType = 'tag'"))
+            let queuedLinks = Set(try String.fetchAll(db, sql: "SELECT DISTINCT entityId FROM syncQueue WHERE entityType = 'noteTag'"))
+
+            if let tags = batch.tags {
+                for tag in tags where !queuedTags.contains(tag.id) {
+                    let local = try Row.fetchOne(db, sql: "SELECT syncStatus, name, color FROM tags WHERE id = ?", arguments: [tag.id])
+                    if let local {
+                        let status: String = local["syncStatus"]
+                        guard status == "synced" else { continue }
+                        let name: String = local["name"]
+                        let color: String = local["color"]
+                        if name == tag.name, color == tag.color {
+                            // No change: move the cursor only, as the web does.
+                            try db.execute(
+                                sql: "UPDATE tags SET lastSyncedAt = ?, serverUpdatedAt = ? WHERE id = ?",
+                                arguments: [tag.serverTime, tag.serverTime, tag.id]
+                            )
+                            continue
+                        }
+                    }
+                    try db.execute(
+                        sql: """
+                        INSERT INTO tags (id, userId, name, color, createdAt, syncStatus, lastSyncedAt, serverUpdatedAt, localUpdatedAt)
+                        VALUES (?, ?, ?, ?, ?, 'synced', ?, ?, ?)
+                        ON CONFLICT(id) DO UPDATE SET
+                          name = excluded.name, color = excluded.color, createdAt = excluded.createdAt,
+                          syncStatus = 'synced', lastSyncedAt = excluded.lastSyncedAt,
+                          serverUpdatedAt = excluded.serverUpdatedAt, localUpdatedAt = excluded.localUpdatedAt
+                        """,
+                        arguments: [tag.id, userId.value, tag.name, tag.color, tag.createdAt, tag.serverTime, tag.serverTime, tag.serverTime]
+                    )
+                    applied.pulledTags += 1
+                }
+            }
+
+            if batch.deletionsAllowed, let serverIds = batch.tagIds {
+                let synced = try String.fetchAll(db, sql: "SELECT id FROM tags WHERE syncStatus = 'synced' ORDER BY id")
+                for id in synced where !serverIds.contains(id) && !queuedTags.contains(id) {
+                    // iOS addition: a tag with link work still to send is kept, so the
+                    // work stays visible. The web deletes the tag and keeps the links.
+                    if queuedLinks.contains(where: { $0.hasSuffix(":\(id)") }) { continue }
+                    let unsyncedLinks = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM noteTags WHERE tagId = ? AND syncStatus <> 'synced'", arguments: [id]) ?? 0
+                    guard unsyncedLinks == 0 else { continue }
+                    // The server's delete cascaded to its links. Do the same here.
+                    try db.execute(sql: "DELETE FROM noteTags WHERE tagId = ?", arguments: [id])
+                    try db.execute(sql: "DELETE FROM tags WHERE id = ?", arguments: [id])
+                    applied.deletedTags += 1
+                }
+            }
+
+            if let links = batch.links {
+                let counts = try Self.reconcileLinks(
+                    db, server: links, queuedLinks: queuedLinks, queuedNotes: queuedNotes.union(conflicted),
+                    queuedTags: queuedTags, removals: batch.deletionsAllowed, at: now
+                )
+                applied.linksAdded = counts.added
+                applied.linksRemoved = counts.removed
+            }
+            return applied
+        }
+    }
+
+    /// Writes one pulled note as `synced`, with the server's hash as the confirmed one,
+    /// so "synced" always means the local hash is the server's.
+    private static func storeServerNote(_ db: Database, _ note: PulledNote, userId: String) throws {
+        try db.execute(
+            sql: """
+            INSERT INTO notes (
+              id, userId, pinned, deletedAt, createdAt, updatedAt, syncStatus,
+              lastSyncedAt, serverUpdatedAt, serverUpdatedAtRaw, localUpdatedAt,
+              encryptedPayload, encryptionIv, encryptionVersion, contentHash, confirmedContentHash
+            ) VALUES (?, ?, ?, ?, ?, ?, 'synced', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+              pinned = excluded.pinned, deletedAt = excluded.deletedAt, createdAt = excluded.createdAt,
+              updatedAt = excluded.updatedAt, syncStatus = 'synced',
+              lastSyncedAt = excluded.lastSyncedAt, serverUpdatedAt = excluded.serverUpdatedAt,
+              serverUpdatedAtRaw = excluded.serverUpdatedAtRaw, localUpdatedAt = excluded.localUpdatedAt,
+              encryptedPayload = excluded.encryptedPayload, encryptionIv = excluded.encryptionIv,
+              encryptionVersion = excluded.encryptionVersion, contentHash = excluded.contentHash,
+              confirmedContentHash = excluded.confirmedContentHash
+            """,
+            arguments: [
+                note.id, userId, note.pinned, note.deletedAt, note.createdAt, note.displayUpdatedAt,
+                note.stamp.milliseconds, note.stamp.milliseconds, note.stamp.raw, note.stamp.milliseconds,
+                note.encryptedPayload, note.encryptionIv, note.encryptionVersion, note.contentHash, note.contentHash,
+            ]
+        )
+    }
+
+    /// `reconcileNoteTags` over the full link list.
+    ///
+    /// A link is left alone, both ways, while it has local work: a queued link write, a
+    /// local link that is not synced, or a note or tag with unsynced work (not synced,
+    /// a queued write, or a kept conflict). Otherwise a server link is added when its
+    /// note is stored here, and a local link the server no longer lists is removed when
+    /// removals are allowed (every scan read whole). iOS differs from the web, which
+    /// checks the link alone: a pull never changes the tags of a note or tag that has
+    /// unsynced work.
+    private static func reconcileLinks(
+        _ db: Database,
+        server: Set<PulledLink>,
+        queuedLinks: Set<String>,
+        queuedNotes: Set<String>,
+        queuedTags: Set<String>,
+        removals: Bool,
+        at now: Int64
+    ) throws -> (added: Int, removed: Int) {
+        let local = try Row.fetchAll(db, sql: "SELECT noteId, tagId, syncStatus FROM noteTags ORDER BY noteId, tagId")
+        var linkWork = queuedLinks
+        var held = Set<String>()
+        for row in local {
+            let link = PulledLink(noteId: row["noteId"], tagId: row["tagId"])
+            held.insert(link.key)
+            let status: String = row["syncStatus"]
+            if status != "synced" { linkWork.insert(link.key) }
+        }
+        var storedNotes = Set<String>()
+        var busyNotes = queuedNotes
+        for row in try Row.fetchAll(db, sql: "SELECT id, syncStatus FROM notes") {
+            let id: String = row["id"]
+            let status: String = row["syncStatus"]
+            storedNotes.insert(id)
+            if status != "synced" { busyNotes.insert(id) }
+        }
+        var busyTags = queuedTags
+        for row in try Row.fetchAll(db, sql: "SELECT id, syncStatus FROM tags WHERE syncStatus <> 'synced'") {
+            busyTags.insert(row["id"])
+        }
+        func hasLocalWork(_ link: PulledLink) -> Bool {
+            linkWork.contains(link.key) || busyNotes.contains(link.noteId) || busyTags.contains(link.tagId)
+        }
+
+        var added = 0
+        for link in server.sorted(by: { $0.key < $1.key }) {
+            guard storedNotes.contains(link.noteId), !held.contains(link.key), !hasLocalWork(link) else { continue }
+            try db.execute(
+                sql: "INSERT INTO noteTags (noteId, tagId, syncStatus, lastSyncedAt) VALUES (?, ?, 'synced', ?)",
+                arguments: [link.noteId, link.tagId, now]
+            )
+            added += 1
+        }
+
+        var removed = 0
+        if removals {
+            for row in local {
+                let link = PulledLink(noteId: row["noteId"], tagId: row["tagId"])
+                guard !server.contains(link), !hasLocalWork(link) else { continue }
+                try db.execute(sql: "DELETE FROM noteTags WHERE noteId = ? AND tagId = ?", arguments: [link.noteId, link.tagId])
+                removed += 1
+            }
+        }
+        return (added, removed)
+    }
+}

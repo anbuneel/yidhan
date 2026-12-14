@@ -278,6 +278,8 @@ final class FakeWriteServer: @unchecked Sendable {
     var updatesMatchNothing = false
     /// Run before each request is handled, with the lock free.
     var beforeHandling: ((WriteRequest) -> Void)?
+    /// A `gt.` filter on `tags.updated_at` answers `42703`, as before that column existed.
+    var tagsHaveNoUpdatedAt = false
     /// One-shot replies for the first request each matcher accepts.
     private var scripted: [(matches: (WriteRequest) -> Bool, reply: Reply)] = []
     /// One-shot holds.
@@ -395,6 +397,8 @@ final class FakeWriteServer: @unchecked Sendable {
 
     func putLink(_ link: Link) { lock.withLock { _ = links.insert(link) } }
 
+    func removeLink(_ link: Link) { lock.withLock { _ = links.remove(link) } }
+
     // MARK: Handling
 
     func handle(_ request: WriteRequest) -> (Reply, HeldWriteReply?) {
@@ -488,6 +492,18 @@ final class FakeWriteServer: @unchecked Sendable {
         }
     }
 
+    /// Microseconds since 1970 for a timestamp with a zone, as Postgres compares them.
+    static func microseconds(_ text: String) -> Int64? {
+        guard let ms = ServerTimestamp.milliseconds(text) else { return nil }
+        var extra: Int64 = 0
+        if let dot = text.firstIndex(of: ".") {
+            let digits = text[text.index(after: dot)...].prefix { $0.isNumber }
+            let micro = Array(digits.dropFirst(3).prefix(3))
+            extra = Int64(String(micro + Array(repeating: "0", count: 3 - micro.count))) ?? 0
+        }
+        return ms * 1000 + extra
+    }
+
     private func filter(_ request: WriteRequest, _ column: String) -> String? {
         guard let value = request.value(column), value.hasPrefix("eq.") else { return nil }
         return String(value.dropFirst(3))
@@ -525,14 +541,42 @@ final class FakeWriteServer: @unchecked Sendable {
             rows = notesById.values.filter { $0.userId == userId }.sorted { $0.id < $1.id }.map(\.json)
         case "tags":
             rows = tagsById.values.filter { $0.userId == userId }.sorted { $0.id < $1.id }.map(\.json)
+        case "note_tags":
+            // Row-level security joins through the note and the tag (note_tags_select_own).
+            rows = links.filter { $0.userId == userId }.map { ["note_id": $0.noteId, "tag_id": $0.tagId] }
         default:
             return .pgError(404, code: "PGRST205", message: "unknown table")
         }
-        for (column, value) in request.query where column != "select" {
-            guard value.hasPrefix("eq.") else { return .pgError(400, code: "PGRST100", message: "unsupported filter") }
-            let wanted = String(value.dropFirst(3))
-            rows = rows.filter { "\($0[column] ?? "")" == wanted }
+        // 168-3: list reads. `order`, `offset` and `limit` as supabase-js sends them,
+        // and `gt.` on a timestamp, compared as a time to the microsecond.
+        for (column, value) in request.query where !["select", "order", "offset", "limit"].contains(column) {
+            if value.hasPrefix("eq.") {
+                let wanted = String(value.dropFirst(3))
+                rows = rows.filter { "\($0[column] ?? "")" == wanted }
+            } else if value.hasPrefix("gt.") {
+                if tagsHaveNoUpdatedAt, request.table == "tags", column == "updated_at" {
+                    return .pgError(400, code: "42703", message: "column tags.updated_at does not exist")
+                }
+                guard let after = Self.microseconds(String(value.dropFirst(3))) else {
+                    return .pgError(400, code: "22007", message: "invalid input syntax for type timestamp with time zone")
+                }
+                rows = rows.filter { ($0[column] as? String).flatMap(Self.microseconds).map { $0 > after } ?? false }
+            } else {
+                return .pgError(400, code: "PGRST100", message: "unsupported filter")
+            }
         }
+        if let order = request.value("order") {
+            let columns = order.split(separator: ",").map { String($0.split(separator: ".")[0]) }
+            rows.sort { a, b in
+                for column in columns {
+                    let x = "\(a[column] ?? "")", y = "\(b[column] ?? "")"
+                    if x != y { return x < y }
+                }
+                return false
+            }
+        }
+        if let offset = request.value("offset").flatMap(Int.init) { rows = Array(rows.dropFirst(offset)) }
+        if let limit = request.value("limit").flatMap(Int.init) { rows = Array(rows.prefix(limit)) }
         let projected = rows.map { project($0, request.value("select")) }
         if wantsObject(request) {
             return projected.count == 1 ? .json(200, projected[0]) : .zeroRows
