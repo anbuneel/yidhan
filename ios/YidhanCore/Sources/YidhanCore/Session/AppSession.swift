@@ -85,6 +85,10 @@ public final class AppSession {
     @ObservationIgnored private(set) var biometric: BiometricUnlock?
     /// Replacing the stored key after a passphrase unlock. Cancelled on the next epoch bump.
     @ObservationIgnored private var biometricTask: Task<Void, Never>?
+    /// Set when a Face ID unlock was decided offline, by the key check stored with the
+    /// item alone. The first account read that succeeds afterwards checks it against the
+    /// server. Cleared on the next epoch bump.
+    @ObservationIgnored private(set) var unverifiedBiometricUnlock: BiometricItemInfo?
     @ObservationIgnored private let puller: (any NotePuller)?
     @ObservationIgnored private let unlocker: Unlocker
     @ObservationIgnored private let now: @MainActor () -> ContinuousClock.Instant
@@ -365,6 +369,7 @@ public final class AppSession {
         followUpTask?.cancel()
         biometricTask?.cancel()
         biometricTask = nil
+        unverifiedBiometricUnlock = nil
         if biometricSetting?.isWorking == true { biometricSetting?.isWorking = false }
         if let pending = pendingRecovery {
             pendingRecovery = nil
@@ -463,6 +468,13 @@ public final class AppSession {
             return
         }
         let store = WriteTrackingStore(base: base)
+        // The re-wrap raises `keyCheckVersion`. Delete the stored Face ID key before the
+        // write can go out, so no outcome (a lost read-back, a lock meanwhile) leaves an
+        // out-of-date key that would still unlock offline. It is not replaced; the next
+        // passphrase unlock stores it again. A failed delete is retried, and nothing is
+        // offered until it succeeds.
+        biometric?.deleteItem(for: user.id)
+        biometricOffer = nil
         isWorking = true
         let result: Result<MasterKey, any Error> = await Task.detached(priority: .userInitiated) {
             do {
@@ -485,9 +497,6 @@ public final class AppSession {
             pendingRecovery = nil
             Task { await pending.discard() }
             lockouts[user.id] = nil
-            // This device just raised `keyCheckVersion`. A stored key from before is out of
-            // date: delete it. It is not replaced; the next passphrase unlock stores it.
-            biometric?.deleteItem(for: user.id)
             keyHolder.hold(keys, for: user.id)
             unlockMethod = .passphrase
             screen = .unlocked
@@ -512,6 +521,7 @@ public final class AppSession {
         unlockNotice = nil
         unlockMethod = .passphrase
         screen = .locked
+        refreshBiometricOffer()
     }
 
     /// `resetErrorMessage` in `RecoveryPassphraseReset.tsx`.
@@ -602,6 +612,9 @@ public final class AppSession {
             keyHolder.hold(keys, for: user.id)
             biometricOffer = nil
             screen = .unlocked
+            // Offline: the server's keyCheckVersion was not seen. Check it on the first
+            // read that succeeds, before the library pulls or the key is stored again.
+            if fresh == nil { unverifiedBiometricUnlock = info }
         case .stale, .keyCheckFailed:
             keys.wipe()
             biometric.deleteItem(for: user.id)
@@ -670,6 +683,12 @@ public final class AppSession {
             return failBiometricSetting(BiometricCopy.notAvailable)
         }
 
+        // After an offline Face ID unlock, the server must confirm the key first, or a
+        // stale key would be stored again under the new version.
+        guard await verifyOfflineBiometricUnlock() else {
+            if screen == .unlocked { failBiometricSetting(BiometricCopy.offline(kind)) }
+            return
+        }
         let started = epoch
         biometricSetting?.isWorking = true
         let prompt = await biometric.confirmUser()
@@ -736,7 +755,7 @@ public final class AppSession {
             guard let account = try? await reader.readAccount() else { return }
             // No await between this check and the store.
             guard
-                self.isCurrent(started), self.screen == .unlocked,
+                self.isCurrent(started), self.screen == .unlocked, self.unverifiedBiometricUnlock == nil,
                 let keys = self.keyHolder.keys, self.keyHolder.userId == userId
             else { return }
             if biometric.refresh(keys, for: userId, account: account) == .biometricSetChanged {
@@ -748,6 +767,41 @@ public final class AppSession {
     /// Waits for the stored-key refresh, if any. For tests.
     func biometricWorkFinished() async {
         await biometricTask?.value
+    }
+
+    /// After a Face ID unlock decided offline: reads the account and runs the online
+    /// decision (key check, then `keyCheckVersion`). True when the session may go on:
+    /// nothing to check, or the server confirmed the key. A stale key locks, deletes the
+    /// item and asks for the passphrase. No connection keeps it unverified: the library
+    /// shows it is offline and pulls nothing, and nothing is stored.
+    private func verifyOfflineBiometricUnlock() async -> Bool {
+        guard let info = unverifiedBiometricUnlock else { return true }
+        guard let gateway, screen == .unlocked, let user, let keys = keyHolder.keys, keyHolder.userId == user.id else { return false }
+        let started = epoch
+        let account: AccountMetadata
+        do {
+            account = try await ExpectedUserReader(base: gateway.metadataReader, userId: user.id).readAccount()
+        } catch AuthGatewayError.sessionRejected {
+            if epoch == started { showSignIn() }
+            return false
+        } catch {
+            if epoch == started, screen == .unlocked {
+                library.finishLoad(library.beginLoad(), with: .failure(.offline))
+            }
+            return false
+        }
+        guard epoch == started, screen == .unlocked, keyHolder.keys === keys, unverifiedBiometricUnlock == info else { return false }
+        switch BiometricUnlock.decide(keys: keys, userId: user.id, info: info, fresh: account) {
+        case .unlock:
+            unverifiedBiometricUnlock = nil
+            return true
+        case .stale, .keyCheckFailed:
+            let kind = biometric?.kind ?? .faceID
+            // A manual lock: it wipes the key and deletes the item.
+            lock(reason: .manual)
+            unlockNotice = .message(BiometricCopy.needsPassphrase(kind))
+            return false
+        }
     }
 
     /// Sets the unlock screen's offer for the signed-in user. A changed biometric set
@@ -792,6 +846,8 @@ public final class AppSession {
     /// a sign-out or a sign-in as someone else shows and keeps nothing.
     public func loadLibrary() async {
         guard screen == .unlocked, let puller, let keys = keyHolder.keys, let userId = keyHolder.userId else { return }
+        // A Face ID unlock decided offline is checked against the server before any pull.
+        guard await verifyOfflineBiometricUnlock() else { return }
         let started = epoch
         let generation = library.beginLoad()
         // Decrypting and previewing every note is CPU work; keep it off the main actor.

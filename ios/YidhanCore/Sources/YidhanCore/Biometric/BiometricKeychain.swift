@@ -80,7 +80,8 @@ enum BiometricKeyRead: Sendable {
     /// The prompt passed, but the item is gone or no longer opens: the biometric set
     /// changed, or the passcode was removed.
     case invalidated
-    /// Any other Keychain failure.
+    /// Any other Keychain failure, the device locking between the prompt and the read
+    /// included. The item and the setting are kept.
     case failure(Int32)
 }
 
@@ -108,7 +109,10 @@ protocol BiometricKeychain: Sendable {
     /// Shows the prompt, then reads `K`. Runs the blocking Keychain call off the caller's
     /// thread.
     func readKey(for userId: LowercaseUUID, reason: String) async -> BiometricKeyRead
-    func delete(for userId: LowercaseUUID)
-    /// Every item this app stored, for every user.
-    func deleteAll()
+    /// True when no item is left for this user (deleted, or none was there).
+    @discardableResult
+    func delete(for userId: LowercaseUUID) -> Bool
+    /// Every item this app stored, for every user. True when none is left.
+    @discardableResult
+    func deleteAll() -> Bool
 }

@@ -35,8 +35,8 @@ private final class MemoryKeychain: BiometricKeychain, @unchecked Sendable {
         }
     }
 
-    func delete(for userId: LowercaseUUID) { lock.withLock { items[userId.value] = nil } }
-    func deleteAll() { lock.withLock { items = [:] } }
+    func delete(for userId: LowercaseUUID) -> Bool { lock.withLock { items[userId.value] = nil }; return true }
+    func deleteAll() -> Bool { lock.withLock { items = [:] }; return true }
 
     var storedKeys: [Data] { lock.withLock { stored.map(\.key) } }
     var storedInfos: [BiometricItemInfo] { lock.withLock { stored.map(\.info) } }
@@ -170,6 +170,39 @@ struct BiometricRecordingTests {
         #expect(recorder.violations.isEmpty, "\(recorder.violations)")
         // The one write is the re-wrap. Face ID added none.
         #expect(recorder.writes.count == 1)
+    }
+
+    @Test func aReWrapWhoseAnswerIsLostStillLeavesNoItemAndCancelOffersNothing() async throws {
+        let reset = VectorProcedures.named("recovery-reset")
+        let newPassphrase = "Fake ios passphrase 05"
+        let recorder = Recorder(policy: MetadataWritePolicy())
+        let keychain = MemoryKeychain()
+        let defaults = SuiteDefaults()
+        recorder.server.add(VectorProcedures.recoveryAccount)
+        let session = AppSession(gateway: recorder.gateway())
+        session.attachBiometric(BiometricUnlock(keychain: keychain, defaults: defaults.defaults))
+        await session.start()
+        await session.signIn(email: VectorProcedures.recoveryAccount.email, password: VectorAccounts.password)
+        await session.unlock(passphrase: try #require(reset.oldPassphrase))
+        await session.followUpsFinished()
+        await session.biometricWorkFinished()
+        await session.setBiometricUnlock(true)
+        session.lock(reason: .autoLock)
+        #expect(session.biometricOffer == .faceID)
+
+        session.useRecoveryKey()
+        await session.unlock(recoveryKey: try #require(reset.recoveryKeyText))
+        // The write lands on the server; its answer is lost.
+        recorder.server.scriptWrites(.applyThenLose(URLError(.networkConnectionLost)))
+        await session.saveNewPassphrase(newPassphrase, confirmation: newPassphrase)
+        #expect(session.screen == .newPassphrase)
+        #expect(session.newPassphraseError == RecoveryCopy.mayNotHaveSaved)
+        // The old key, version 1, is gone although the save did not finish.
+        #expect(keychain.item(reset.userId) == nil)
+
+        session.cancelRecovery()
+        #expect(session.screen == .locked)
+        #expect(session.biometricOffer == nil)
     }
 
     @Test func aMigrationThisUnlockRanGivesTheItemItsVersion() async throws {

@@ -27,13 +27,23 @@ final class FakeBiometricKeychain: BiometricKeychain, @unchecked Sendable {
     private var deletes: [String] = []
     private var deleteAlls = 0
 
-    var availabilityValue: BiometricAvailability = .available(.faceID)
+    /// Setting `.notEnrolled` drops every item, as iOS does for a `.biometryCurrentSet`
+    /// item when the last face or finger is removed.
+    var availabilityValue: BiometricAvailability = .available(.faceID) {
+        didSet {
+            if case .notEnrolled = availabilityValue { lock.withLock { items = [:] } }
+        }
+    }
+    /// Deletes fail while set, and leave the items in place.
+    var deleteFails = false
     var state: Data? = Data([1, 2, 3])
     /// How the next prompts end. `.success` lets the read go ahead.
     var promptResult: BiometricPromptResult = .success
     var confirmResult: BiometricPromptResult = .success
     /// After the prompt passes, the item no longer opens.
     var invalidated = false
+    /// After the prompt passes, the read fails with this status (the device locked).
+    var readFailure: Int32?
     /// Every store fails with this status.
     var storeFailure: Int32?
     /// When set, `readKey` waits here after the prompt, before it reads.
@@ -67,26 +77,34 @@ final class FakeBiometricKeychain: BiometricKeychain, @unchecked Sendable {
         lock.withLock { reads += 1 }
         let prompt = lock.withLock { promptResult }
         guard prompt == .success else { return .prompt(prompt) }
-        if let gateInRead { await gateInRead.pass() }
-        return lock.withLock {
+        // The key is read before the gate, so a lock or sign-out that lands at the gate
+        // meets a key already in hand, as with a real read that is under way.
+        let read: BiometricKeyRead = lock.withLock {
+            if let readFailure { return .failure(readFailure) }
             guard !invalidated, let item = items[userId.value] else { return .invalidated }
             guard let keys = try? MasterKey(bytes: item.key) else { return .failure(-1) }
             keysReturned.append(keys)
             return .key(keys, item.info)
         }
+        if let gateInRead { await gateInRead.pass() }
+        return read
     }
 
-    func delete(for userId: LowercaseUUID) {
+    func delete(for userId: LowercaseUUID) -> Bool {
         lock.withLock {
             deletes.append(userId.value)
+            if deleteFails { return false }
             items[userId.value] = nil
+            return true
         }
     }
 
-    func deleteAll() {
+    func deleteAll() -> Bool {
         lock.withLock {
             deleteAlls += 1
+            if deleteFails { return false }
             items = [:]
+            return true
         }
     }
 

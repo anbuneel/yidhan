@@ -25,6 +25,16 @@ public final class BiometricUnlock {
         "yidhan-\(userId.value)-biometric-unlock"
     }
 
+    /// Set when a delete of every item failed (sign-out, the install sweep). While set,
+    /// nothing is offered, and the delete is tried again at each attach and offer.
+    nonisolated static let pendingSweepKey = "yidhan-biometric-pending-sweep"
+
+    /// Set when deleting one user's item failed (manual lock, a stale item, a re-wrap).
+    /// While set, that user is offered nothing, and the delete is tried again.
+    nonisolated static func pendingDeleteKey(for userId: LowercaseUUID) -> String {
+        "yidhan-\(userId.value)-biometric-pending-delete"
+    }
+
     init(keychain: any BiometricKeychain, defaults: UserDefaults) {
         self.keychain = keychain
         self.defaults = defaults
@@ -40,11 +50,33 @@ public final class BiometricUnlock {
     // MARK: Install
 
     /// On the first launch after an install, deletes every item. Runs before anything
-    /// else reads the Keychain.
+    /// else reads the Keychain. The marker is set only after the delete succeeded, so a
+    /// failed sweep runs again at the next launch. Also retries a failed sign-out delete.
     func sweepAfterInstall() {
-        guard !defaults.bool(forKey: Self.installMarkerKey) else { return }
-        keychain.deleteAll()
-        defaults.set(true, forKey: Self.installMarkerKey)
+        if !defaults.bool(forKey: Self.installMarkerKey) {
+            guard keychain.deleteAll() else { return }
+            defaults.set(true, forKey: Self.installMarkerKey)
+            defaults.removeObject(forKey: Self.pendingSweepKey)
+        }
+        retryPendingSweep()
+    }
+
+    /// Tries a failed delete-all again. True when nothing is pending.
+    @discardableResult
+    private func retryPendingSweep() -> Bool {
+        guard defaults.bool(forKey: Self.pendingSweepKey) else { return true }
+        guard keychain.deleteAll() else { return false }
+        defaults.removeObject(forKey: Self.pendingSweepKey)
+        return true
+    }
+
+    /// Tries a failed delete of one user's item again. True when nothing is pending.
+    @discardableResult
+    private func retryPendingDelete(for userId: LowercaseUUID) -> Bool {
+        guard defaults.bool(forKey: Self.pendingDeleteKey(for: userId)) else { return true }
+        guard keychain.delete(for: userId) else { return false }
+        defaults.removeObject(forKey: Self.pendingDeleteKey(for: userId))
+        return true
     }
 
     // MARK: The setting
@@ -62,10 +94,11 @@ public final class BiometricUnlock {
         defaults.set(state ?? Data(), forKey: Self.settingKey(for: userId))
     }
 
-    /// Turns the setting off and deletes the item.
+    /// Turns the setting off and deletes the item. A failed delete is tried again at
+    /// the next offer: with the setting off, any item left is deleted there.
     func turnOff(for userId: LowercaseUUID) {
-        keychain.delete(for: userId)
         defaults.removeObject(forKey: Self.settingKey(for: userId))
+        deleteItem(for: userId)
     }
 
     /// True when the faces or fingers differ from those set up when the setting was
@@ -88,28 +121,35 @@ public final class BiometricUnlock {
     }
 
     /// What the unlock screen offers this user. Reads attributes only: no prompt.
+    /// Retries any delete that failed before, and offers nothing until it succeeds.
     func offer(for userId: LowercaseUUID) -> Offer {
-        // Off: the Keychain is not even read.
-        guard isOn(for: userId) else { return .none }
-        guard let info = keychain.info(for: userId) else { return .none }
-        guard info.userId == userId.value else {
-            keychain.delete(for: userId)
+        guard retryPendingSweep(), retryPendingDelete(for: userId) else { return .none }
+        guard isOn(for: userId) else {
+            // Off: an item left by a failed delete is deleted now. Nothing is written.
+            if keychain.info(for: userId) != nil { deleteItem(for: userId) }
             return .none
         }
+        // The face set first, so a changed or empty set turns the setting off even when
+        // there is no item (after a manual lock, or one iOS removed).
         let availability = keychain.availability()
-        if biometricSetChanged(for: userId) {
-            let kind = availability.kind ?? .faceID
+        if case .notEnrolled(let kind) = availability {
+            // Every face or finger was removed: a `.biometryCurrentSet` item no longer opens.
             turnOff(for: userId)
             return .changed(kind)
+        }
+        if biometricSetChanged(for: userId) {
+            turnOff(for: userId)
+            return .changed(availability.kind ?? .faceID)
+        }
+        guard let info = keychain.info(for: userId) else { return .none }
+        guard info.userId == userId.value else {
+            deleteItem(for: userId)
+            return .none
         }
         switch availability {
         case .available(let kind):
             return .offer(kind)
-        case .notEnrolled(let kind):
-            // Every face or finger was removed: a `.biometryCurrentSet` item no longer opens.
-            turnOff(for: userId)
-            return .changed(kind)
-        case .lockedOut, .noPasscode, .notAvailable:
+        case .notEnrolled, .lockedOut, .noPasscode, .notAvailable:
             return .none
         }
     }
@@ -154,9 +194,10 @@ public final class BiometricUnlock {
         let state = keychain.biometricState()
         let outcome = store(keys, for: userId, account: account)
         if outcome == .stored {
+            defaults.removeObject(forKey: Self.pendingDeleteKey(for: userId))
             turnOn(for: userId, state: state)
         } else {
-            keychain.delete(for: userId)
+            deleteItem(for: userId)
         }
         return outcome
     }
@@ -165,12 +206,20 @@ public final class BiometricUnlock {
     /// verified. A changed biometric set turns the setting off instead.
     func refresh(_ keys: MasterKey, for userId: LowercaseUUID, account: AccountMetadata) -> StoreOutcome {
         guard isOn(for: userId) else { return .keychainFailed }
+        if case .notEnrolled = keychain.availability() {
+            turnOff(for: userId)
+            return .biometricSetChanged
+        }
         if biometricSetChanged(for: userId) {
             turnOff(for: userId)
             return .biometricSetChanged
         }
         let outcome = store(keys, for: userId, account: account)
-        if outcome != .stored { keychain.delete(for: userId) }
+        if outcome == .stored {
+            defaults.removeObject(forKey: Self.pendingDeleteKey(for: userId))
+        } else {
+            deleteItem(for: userId)
+        }
         return outcome
     }
 
@@ -182,12 +231,28 @@ public final class BiometricUnlock {
         await keychain.readKey(for: userId, reason: BiometricCopy.promptReason)
     }
 
-    func deleteItem(for userId: LowercaseUUID) {
-        keychain.delete(for: userId)
+    /// Deletes one user's item. A failure is remembered: that user is offered nothing
+    /// until a later try succeeds.
+    @discardableResult
+    func deleteItem(for userId: LowercaseUUID) -> Bool {
+        if keychain.delete(for: userId) {
+            defaults.removeObject(forKey: Self.pendingDeleteKey(for: userId))
+            return true
+        }
+        defaults.set(true, forKey: Self.pendingDeleteKey(for: userId))
+        return false
     }
 
-    func deleteAll() {
-        keychain.deleteAll()
+    /// Deletes every item. A failure is remembered: nothing is offered to anyone until a
+    /// later try succeeds.
+    @discardableResult
+    func deleteAll() -> Bool {
+        if keychain.deleteAll() {
+            defaults.removeObject(forKey: Self.pendingSweepKey)
+            return true
+        }
+        defaults.set(true, forKey: Self.pendingSweepKey)
+        return false
     }
 
     // MARK: Restoring

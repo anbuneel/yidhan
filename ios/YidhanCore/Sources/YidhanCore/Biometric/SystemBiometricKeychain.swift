@@ -84,16 +84,22 @@ final class SystemBiometricKeychain: BiometricKeychain, @unchecked Sendable {
             throw BiometricKeychainError.status(errSecParam)
         }
         let generic = try JSONEncoder().encode(info)
-        // A `Data` copy for the Keychain call, zeroed straight after. The Keychain's own
-        // bridged copy is out of reach.
-        var secret = try keys.withBytes { Data($0) }
-        defer { secret.wipeInPlace() }
+        // `K` goes to the Keychain in an `NSMutableData`: a reference type, so the query
+        // holds this same buffer, not a copy, and `resetBytes` below zeroes the bytes the
+        // query held. (A Swift `Data` would be copied on write, and wiping it would zero
+        // only the copy.) What Security copies inside `SecItemAdd` is out of reach.
+        let secret = NSMutableData(length: MasterKey.byteCount)!
+        defer { secret.resetBytes(in: NSRange(location: 0, length: secret.length)) }
+        try keys.withBytes { bytes in
+            secret.replaceBytes(in: NSRange(location: 0, length: bytes.count), withBytes: bytes.baseAddress!)
+        }
         var query = Self.query(for: userId)
         query[kSecValueData as String] = secret
         query[kSecAttrAccessControl as String] = access
         query[kSecAttrGeneric as String] = generic
         query[kSecAttrSynchronizable as String] = kCFBooleanFalse
         let status = SecItemAdd(query as CFDictionary, nil)
+        query = [:]
         guard status == errSecSuccess else { throw BiometricKeychainError.status(status) }
     }
 
@@ -112,16 +118,23 @@ final class SystemBiometricKeychain: BiometricKeychain, @unchecked Sendable {
         }.value
     }
 
-    func delete(for userId: LowercaseUUID) {
-        SecItemDelete(Self.query(for: userId) as CFDictionary)
+    @discardableResult
+    func delete(for userId: LowercaseUUID) -> Bool {
+        Self.deleted(SecItemDelete(Self.query(for: userId) as CFDictionary))
     }
 
-    func deleteAll() {
+    @discardableResult
+    func deleteAll() -> Bool {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: Self.service,
         ]
-        SecItemDelete(query as CFDictionary)
+        return Self.deleted(SecItemDelete(query as CFDictionary))
+    }
+
+    /// A delete succeeded when nothing is left: deleted now, or nothing was there.
+    private static func deleted(_ status: OSStatus) -> Bool {
+        status == errSecSuccess || status == errSecItemNotFound
     }
 
     // MARK: Private
@@ -139,6 +152,9 @@ final class SystemBiometricKeychain: BiometricKeychain, @unchecked Sendable {
     }
 
     private static func copyKey(for userId: LowercaseUUID, context: LAContext) -> BiometricKeyRead {
+        // The prompt has passed on this context. No second prompt: if the item needs
+        // one now, the read fails instead.
+        context.interactionNotAllowed = true
         var query = query(for: userId)
         query[kSecReturnData as String] = true
         query[kSecReturnAttributes as String] = true
@@ -148,22 +164,30 @@ final class SystemBiometricKeychain: BiometricKeychain, @unchecked Sendable {
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         switch status {
         case errSecSuccess:
+            // `K` arrives in an immutable `CFData` that Security allocated. It cannot be
+            // zeroed from here. It is copied once into a `MasterKey` (memory this library
+            // zeroes) and the result is released straight after, on every path.
+            defer { result = nil }
+            guard let attributes = result as? [String: Any] else { return .failure(errSecDecode) }
             guard
-                let attributes = result as? [String: Any],
-                var secret = attributes[kSecValueData as String] as? Data,
                 let generic = attributes[kSecAttrGeneric as String] as? Data,
                 let info = try? JSONDecoder().decode(BiometricItemInfo.self, from: generic)
             else { return .failure(errSecDecode) }
-            defer { secret.wipeInPlace() }
-            guard let keys = try? MasterKey(bytes: secret) else { return .failure(errSecDecode) }
+            guard
+                let secret = attributes[kSecValueData as String] as? NSData,
+                secret.length == MasterKey.byteCount,
+                let keys = try? MasterKey(bytes: UnsafeRawBufferPointer(start: secret.bytes, count: secret.length))
+            else { return .failure(errSecDecode) }
             return .key(keys, info)
-        case errSecItemNotFound, errSecAuthFailed, errSecInteractionNotAllowed:
+        case errSecItemNotFound, errSecAuthFailed:
             // The prompt passed, so the item is gone or no longer opens for this
             // biometric set.
             return .invalidated
         case errSecUserCanceled:
             return .prompt(.cancelled)
         default:
+            // errSecInteractionNotAllowed among them: the device locked between the
+            // prompt and the read. The item is fine; keep it and the setting.
             return .failure(status)
         }
     }

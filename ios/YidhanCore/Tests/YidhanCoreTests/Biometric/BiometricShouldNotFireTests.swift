@@ -204,8 +204,10 @@ struct BiometricShouldNotFireTests {
 
         #expect(harness.session.keyHolder.isEmpty)
         #expect(harness.session.screen != .unlocked)
-        // The read happened after the gate, so the key it returned is the last one.
-        let allWiped = harness.keychain.returnedKeys.allSatisfy { $0.isWiped }
+        let returned = harness.keychain.returnedKeys
+        // The key was read before the lock landed: a late result, not an empty read.
+        #expect(returned.count == 1)
+        let allWiped = returned.allSatisfy { $0.isWiped }
         #expect(allWiped)
     }
 
