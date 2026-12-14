@@ -10,25 +10,31 @@ struct YidhanApp: App {
 
     var body: some Scene {
         WindowGroup {
-            #if DEBUG
-            // The galleries open only on request, and never in a release build.
-            if RendererGallery.isRequested {
-                RendererGallery()
-            } else if let state = SessionGallery.requestedState {
-                SessionGallery(state: state)
-            } else {
+            Group {
+                #if DEBUG
+                // The galleries open only on request, and never in a release build.
+                if RendererGallery.isRequested {
+                    RendererGallery()
+                } else if let state = SessionGallery.requestedState {
+                    SessionGallery(state: state)
+                } else if let state = LibraryGallery.requestedState {
+                    LibraryGallery(state: state)
+                } else {
+                    SessionRootView(session: session)
+                }
+                #else
                 SessionRootView(session: session)
+                #endif
             }
-            #else
-            SessionRootView(session: session)
-            #endif
+            // Over everything, so the App Switcher snapshot never shows a note or a title.
+            .privacyCover()
         }
     }
 
     private static var infoDictionary: [String: Any]? {
         #if DEBUG
         // A gallery run never builds a client.
-        if RendererGallery.isRequested || SessionGallery.requestedState != nil { return nil }
+        if RendererGallery.isRequested || SessionGallery.requestedState != nil || LibraryGallery.requestedState != nil { return nil }
         #endif
         return Bundle.main.infoDictionary
     }

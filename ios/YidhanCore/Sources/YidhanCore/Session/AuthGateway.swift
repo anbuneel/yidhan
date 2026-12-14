@@ -43,4 +43,12 @@ public protocol AuthGateway: Sendable {
 
     /// Reads the signed-in account fresh from the server on every call.
     var metadataReader: any AccountMetadataReader { get }
+
+    /// Reads the library (166-2). Read-only, like the rest of this protocol. Nil when
+    /// the backend cannot pull, as in tests that do not need notes.
+    var notePuller: (any NotePuller)? { get }
+}
+
+extension AuthGateway {
+    public var notePuller: (any NotePuller)? { nil }
 }
