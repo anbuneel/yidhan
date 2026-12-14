@@ -113,9 +113,10 @@ public final class NoteAutosaver {
     /// How many saves reached the store. For the debug screen and tests.
     public private(set) var writeCount = 0
 
-    /// The title to save with the body. 167-5 adds the field that sets it.
+    /// The title to save with the body, as typed in the title field (167-5).
+    /// Compared by bytes: a composed and a decomposed é are different titles.
     public var title: String {
-        didSet { if title != oldValue { editorDidChange() } }
+        didSet { if !Self.sameBytes(title, oldValue) { editorDidChange() } }
     }
 
     public let note: NoteForEditing
@@ -160,7 +161,11 @@ public final class NoteAutosaver {
 
     /// True while the screen holds words the store does not.
     public var holdsUnsavedWords: Bool {
-        pending != nil || session.isChanged || title != committedTitle
+        pending != nil || session.isChanged || !Self.sameBytes(title, committedTitle)
+    }
+
+    private static func sameBytes(_ left: String, _ right: String) -> Bool {
+        left.utf8.elementsEqual(right.utf8)
     }
 
     /// Call after every committed edit (`NoteEditorController.onEdit`).
@@ -207,7 +212,7 @@ public final class NoteAutosaver {
     @discardableResult
     private func save(_ reason: Reason) -> Bool {
         let bodyChanged = session.isChanged
-        guard bodyChanged || pending != nil || title != committedTitle else {
+        guard bodyChanged || pending != nil || !Self.sameBytes(title, committedTitle) else {
             // Nothing to write, so nothing is unsaved. A failure shown earlier is now
             // untrue (the web's `nothingToSave`).
             if case .failed = state { state = .idle }

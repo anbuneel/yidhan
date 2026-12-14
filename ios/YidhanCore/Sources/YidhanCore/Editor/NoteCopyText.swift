@@ -1,0 +1,47 @@
+import Foundation
+
+/// What Copy puts on the pasteboard when a save fails: the note's words as plain text,
+/// so nothing is lost if the save never succeeds.
+///
+/// The layout follows the web's `formatNoteForClipboard` (`src/utils/noteClipboard.ts`):
+/// the title, or "Untitled", then a blank line, then the body. In the body, one line per
+/// paragraph, heading and list item; a hard break starts a new line; a bullet item starts
+/// with "• " and a numbered item with its number, "1. ", counted within its list.
+///
+/// Where it differs from the web, on purpose: the web reads the body with `textContent`,
+/// which runs paragraphs together with no line break between them, and counts numbered
+/// items across every list in the note. iOS keeps one line per block and numbers each
+/// list from 1, so the copy reads as the note does. Tags are not included: the iOS editor
+/// has none yet (172-1). Text is copied as it is in the editor, marks dropped.
+public enum NoteCopyText {
+    public static func text(title: String, document: EditableDocument) -> String {
+        let shownTitle = title.isEmpty ? NoteTitleRule.placeholder : title
+        return shownTitle + "\n\n" + body(document)
+    }
+
+    static func body(_ document: EditableDocument) -> String {
+        var lines: [String] = []
+        for block in document.blocks {
+            switch block {
+            case .paragraph(let content), .heading(_, let content):
+                lines.append(line(content))
+            case .bulletList(let items):
+                lines += items.map { "• " + line($0.content) }
+            case .orderedList(let items):
+                lines += items.enumerated().map { "\($0.offset + 1). " + line($0.element.content) }
+            }
+        }
+        return NoteValidation.ecmaScriptTrim(lines.joined(separator: "\n"))
+    }
+
+    private static func line(_ content: [EditableInline]) -> String {
+        var result = String.UnicodeScalarView()
+        for inline in content {
+            switch inline {
+            case .text(let text, _): result.append(contentsOf: text.unicodeScalars)
+            case .hardBreak: result.append("\n")
+            }
+        }
+        return String(result)
+    }
+}

@@ -5619,6 +5619,2922 @@
         0
       ],
       "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e4974656d20313c2f703e3c2f6c693e3c6c693e3c703e4974656d20323c2f703e3c2f6c693e3c6c693e3c703e4974656d20333c2f703e3c2f6c693e3c6c693e3c703e4974656d20343c2f703e3c2f6c693e3c6c693e3c703e4974656d20353c2f703e3c2f6c693e3c6c693e3c703e4974656d20363c2f703e3c2f6c693e3c6c693e3c703e4974656d20373c2f703e3c2f6c693e3c6c693e3c703e4974656d20383c2f703e3c2f6c693e3c6c693e3c703e4974656d20393c2f703e3c2f6c693e3c6c693e3c703e4974656d2031303c2f703e3c2f6c693e3c6c693e3c703e4974656d2031313c2f703e3c2f6c693e3c6c693e3c703e4974656d2031323c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "paste/htmlBoldAndItalic",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<b>x</b> and <i>y</i>"
+        }
+      ],
+      "storedAfterEdit": "<p>a<strong>x</strong> and <em>y</em>b</p>",
+      "caretAfterEdit": [
+        0,
+        8
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlStrongAndEm",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<p><strong>x</strong> <em>y</em> <strong><em>z</em></strong></p>"
+        }
+      ],
+      "storedAfterEdit": "<p>ab<strong>x</strong> <em>y</em> <strong><em>z</em></strong></p>",
+      "caretAfterEdit": [
+        0,
+        7
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlParagraphsIntoTheMiddle",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p>one</p><p>two</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>aone</p><p>twob</p>",
+      "caretAfterEdit": [
+        1,
+        3
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlThreeParagraphsAtTheEnd",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<p>one</p><p>two</p><p>three</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>abone</p><p>two</p><p>three</p>",
+      "caretAfterEdit": [
+        2,
+        5
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlHeadingIntoAParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<h2>Title</h2><p>body</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>aTitle</p><p>bodyb</p>",
+      "caretAfterEdit": [
+        1,
+        4
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlParagraphsIntoAHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h1>ab</h1><p></p>",
+      "stored": "<h1>ab</h1><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p>one</p><p>two</p>"
+        }
+      ],
+      "storedAfterEdit": "<h1>aone</h1><p>twob</p><p></p>",
+      "caretAfterEdit": [
+        1,
+        3
+      ],
+      "storedUtf8Hex": "3c68313e61623c2f68313e3c703e3c2f703e"
+    },
+    {
+      "name": "paste/htmlInlineIntoAHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h2>ab</h2><p></p>",
+      "stored": "<h2>ab</h2><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<b>x</b>"
+        }
+      ],
+      "storedAfterEdit": "<h2>a<strong>x</strong>b</h2><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c68323e61623c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "paste/htmlListIntoAParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<ul><li>x</li><li>y</li></ul>"
+        }
+      ],
+      "storedAfterEdit": "<p>ax</p><ul><li><p>yb</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlListIntoAnEmptyParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>q</p><p></p>",
+      "stored": "<p>q</p><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "pasteHTML": "<ol><li>x</li><li>y</li></ol>"
+        }
+      ],
+      "storedAfterEdit": "<p>q</p><ol><li><p>x</p></li><li><p>y</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        2,
+        1
+      ],
+      "storedUtf8Hex": "3c703e713c2f703e3c703e3c2f703e"
+    },
+    {
+      "name": "paste/htmlListIntoAListItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li><li><p>cd</p></li></ul><p></p>",
+      "stored": "<ul><li><p>ab</p></li><li><p>cd</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<ul><li>x</li><li>y</li></ul>"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>ax</p></li><li><p>yb</p></li><li><p>cd</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "paste/htmlOrderedListIntoABulletItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li></ul><p></p>",
+      "stored": "<ul><li><p>ab</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<ol><li>x</li><li>y</li></ol>"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>abx</p></li><li><p>y</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "paste/htmlParagraphsIntoAListItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li></ul><p></p>",
+      "stored": "<ul><li><p>ab</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p>one</p><p>two</p>"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>aone</p><p>twob</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        3
+      ],
+      "ios": {
+        "stored": "<ul><li><p>aone</p></li><li><p>twob</p></li></ul><p></p>",
+        "why": "The web puts the pasted paragraphs inside the list item, as a second paragraph, which v1 cannot hold. iOS makes each one an item of the same list.",
+        "reason": "outsideSubset"
+      },
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "paste/htmlInlineIntoAListItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>ab</p></li></ol><p></p>",
+      "stored": "<ol><li><p>ab</p></li></ol><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<i>x</i>"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>a<em>x</em>b</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "paste/htmlOverASelectionInAParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abcd</p>",
+      "stored": "<p>abcd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "pasteHTML": "<b>x</b>"
+        }
+      ],
+      "storedAfterEdit": "<p>a<strong>x</strong>d</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "paste/htmlOverASelectionAcrossParagraphs",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abcd</p><p>efgh</p>",
+      "stored": "<p>abcd</p><p>efgh</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "pasteHTML": "<p>one</p><p>two</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>abone</p><p>twogh</p>",
+      "caretAfterEdit": [
+        1,
+        3
+      ],
+      "storedUtf8Hex": "3c703e616263643c2f703e3c703e656667683c2f703e"
+    },
+    {
+      "name": "paste/htmlOverASelectionAcrossItems",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>abcd</p></li><li><p>efgh</p></li></ul><p></p>",
+      "stored": "<ul><li><p>abcd</p></li><li><p>efgh</p></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "pasteHTML": "x"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>abxgh</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e616263643c2f703e3c2f6c693e3c6c693e3c703e656667683c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "paste/htmlOverEverything",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h1>ab</h1><p>cd</p>",
+      "stored": "<h1>ab</h1><p>cd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "pasteHTML": "<p>x</p>"
+        }
+      ],
+      "storedAfterEdit": "<h1>x</h1><p></p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c68313e61623c2f68313e3c703e63643c2f703e"
+    },
+    {
+      "name": "paste/htmlHeadingAtTheStartOfAParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "pasteHTML": "<h2>T</h2><p>x</p>"
+        }
+      ],
+      "storedAfterEdit": "<h2>T</h2><p>xab</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlHeadingIntoAnEmptyParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>q</p><p></p>",
+      "stored": "<p>q</p><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "pasteHTML": "<h2>T</h2><p>x</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>q</p><h2>T</h2><p>x</p>",
+      "caretAfterEdit": [
+        2,
+        1
+      ],
+      "storedUtf8Hex": "3c703e713c2f703e3c703e3c2f703e"
+    },
+    {
+      "name": "paste/htmlOnlyAHeadingIntoAnEmptyParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>q</p><p></p>",
+      "stored": "<p>q</p><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "pasteHTML": "<h2>T</h2>"
+        }
+      ],
+      "storedAfterEdit": "<p>q</p><h2>T</h2><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e713c2f703e3c703e3c2f703e"
+    },
+    {
+      "name": "paste/htmlOnlyAHeadingAtTheStartOfAParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "pasteHTML": "<h3>T</h3>"
+        }
+      ],
+      "storedAfterEdit": "<h3>Tab</h3><p></p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlListAtTheStartOfAParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "pasteHTML": "<ul><li>x</li><li>y</li></ul>"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>x</p></li><li><p>yab</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlListAtTheEndOfAParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<ul><li>x</li><li>y</li></ul>"
+        }
+      ],
+      "storedAfterEdit": "<p>abx</p><ul><li><p>y</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlParagraphsIntoAnEmptyHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h1></h1><p>z</p>",
+      "stored": "<h1></h1><p>z</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "pasteHTML": "<p>one</p><p>two</p>"
+        }
+      ],
+      "storedAfterEdit": "<h1>one</h1><p>two</p><p>z</p>",
+      "caretAfterEdit": [
+        1,
+        3
+      ],
+      "storedUtf8Hex": "3c68313e3c2f68313e3c703e7a3c2f703e"
+    },
+    {
+      "name": "paste/htmlParagraphsAtTheStartOfAHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h1>ab</h1><p></p>",
+      "stored": "<h1>ab</h1><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "pasteHTML": "<p>one</p><p>two</p>"
+        }
+      ],
+      "storedAfterEdit": "<h1>one</h1><p>twoab</p><p></p>",
+      "caretAfterEdit": [
+        1,
+        3
+      ],
+      "storedUtf8Hex": "3c68313e61623c2f68313e3c703e3c2f703e"
+    },
+    {
+      "name": "paste/htmlHeadingIntoAHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h1>ab</h1><p></p>",
+      "stored": "<h1>ab</h1><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<h2>T</h2><p>x</p>"
+        }
+      ],
+      "storedAfterEdit": "<h1>aT</h1><p>xb</p><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c68313e61623c2f68313e3c703e3c2f703e"
+    },
+    {
+      "name": "paste/htmlListIntoAnEmptyListItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li><li><p></p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p></li><li><p></p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "pasteHTML": "<ul><li>x</li><li>y</li></ul>"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li><li><p>x</p></li><li><p>y</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        2,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "paste/htmlListAtTheStartOfAListItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li></ul><p></p>",
+      "stored": "<ul><li><p>ab</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "pasteHTML": "<ol><li>x</li><li>y</li></ol>"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>x</p></li><li><p>yab</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "paste/htmlParagraphsAtTheStartOfAListItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li></ul><p></p>",
+      "stored": "<ul><li><p>ab</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "pasteHTML": "<p>one</p><p>two</p>"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>one</p><p>twoab</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        3
+      ],
+      "ios": {
+        "stored": "<ul><li><p>one</p></li><li><p>twoab</p></li></ul><p></p>",
+        "why": "The web puts the pasted paragraphs inside the list item, as a second paragraph, which v1 cannot hold. iOS makes each one an item of the same list.",
+        "reason": "outsideSubset"
+      },
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "paste/htmlHeadingIntoAListItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li></ul><p></p>",
+      "stored": "<ul><li><p>ab</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<h2>T</h2><p>x</p>"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>aT</p><p>xb</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "ios": {
+        "stored": "<ul><li><p>aT</p></li><li><p>xb</p></li></ul><p></p>",
+        "why": "The web puts the pasted paragraphs inside the list item, as a second paragraph, which v1 cannot hold. iOS makes each one an item of the same list.",
+        "reason": "outsideSubset"
+      },
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "paste/htmlEmptyParagraphsInside",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p>one</p><p></p><p>two</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>aone</p><p></p><p>twob</p>",
+      "caretAfterEdit": [
+        2,
+        3
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlOverEverythingWithAList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p><p>cd</p>",
+      "stored": "<p>ab</p><p>cd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "pasteHTML": "<ul><li>x</li><li>y</li></ul>"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>x</p></li><li><p>y</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e3c703e63643c2f703e"
+    },
+    {
+      "name": "paste/htmlStarsInHtml",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p>an *em* word</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>aan <em>em</em> wordb</p>",
+      "caretAfterEdit": [
+        0,
+        11
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlHardBreak",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p>x<br>y</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>ax<br>yb</p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlHardBreakWithoutAParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "x<br>y"
+        }
+      ],
+      "storedAfterEdit": "<p>ax<br>yb</p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlTrailingHardBreakIsDropped",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p>x<br></p>"
+        }
+      ],
+      "storedAfterEdit": "<p>axb</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlWhitespaceCollapses",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p>  x \n   y  </p>"
+        }
+      ],
+      "storedAfterEdit": "<p>ax yb</p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlHeadingFourIsAParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<h4>deep</h4><h5>deeper</h5>"
+        }
+      ],
+      "storedAfterEdit": "<p>abdeep</p><p>deeper</p>",
+      "caretAfterEdit": [
+        1,
+        6
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlDivsFromAWebPage",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<div>one</div><div>two <span>three</span></div>"
+        }
+      ],
+      "storedAfterEdit": "<p>abone</p><p>two three</p>",
+      "caretAfterEdit": [
+        1,
+        9
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlPlainSpanIntoBold",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><strong>abcd</strong></p>",
+      "stored": "<p><strong>abcd</strong></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<span>x</span>"
+        }
+      ],
+      "storedAfterEdit": "<p><strong>ab</strong>x<strong>cd</strong></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e3c7374726f6e673e616263643c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "paste/htmlWithMetaAndBodyFromSafari",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<meta charset=\"utf-8\"><span style=\"color: rgb(0, 0, 0);\">x</span>"
+        }
+      ],
+      "storedAfterEdit": "<p>axb</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlGoogleDocsWrapper",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<b style=\"font-weight:normal;\" id=\"docs-internal-guid-00000000\"><span style=\"font-weight:700;\">bold</span><span style=\"font-weight:400;\"> plain</span></b>"
+        }
+      ],
+      "storedAfterEdit": "<p>a<strong>bold</strong> plainb</p>",
+      "caretAfterEdit": [
+        0,
+        11
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlStyleItalic",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p class=\"MsoNormal\"><span style=\"font-style:italic\">it</span> <i style=\"font-style:normal\">not</i></p>"
+        }
+      ],
+      "storedAfterEdit": "<p>a<em>it</em> notb</p>",
+      "caretAfterEdit": [
+        0,
+        7
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlWeight400ClearsBold",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<b>x<span style=\"font-weight:400\">y</span></b>"
+        }
+      ],
+      "storedAfterEdit": "<p>a<strong>x</strong>yb</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlBoldStyleOnAParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<p style=\"font-weight:bold\">x</p><p>y</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>ab<strong>x</strong></p><p>y</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlNonBreakingSpaces",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p>x&nbsp;&nbsp;y</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>ax&nbsp;&nbsp;yb</p>",
+      "caretAfterEdit": [
+        0,
+        5
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlInlineTrailingSpace",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<span>x </span>"
+        }
+      ],
+      "storedAfterEdit": "<p>axb</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlListItemsWithoutAList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<li>x</li><li>y</li>"
+        }
+      ],
+      "storedAfterEdit": "<p>abx</p><ul><li><p>y</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlListItemWithTwoParagraphs",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<ul><li><p>x</p><p>y</p></li><li><p>z</p></li></ul>"
+        }
+      ],
+      "storedAfterEdit": "<p>abx</p><p>y</p><ul><li><p>z</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        2,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlStyleBoldNumbers",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<span style=\"font-weight:600\">six</span><span style=\"font-weight:bolder\">er</span><span style=\"font-weight:300\">light</span>"
+        }
+      ],
+      "storedAfterEdit": "<p>a<strong>sixer</strong>lightb</p>",
+      "caretAfterEdit": [
+        0,
+        11
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlFontsColoursAndSizes",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<span style=\"font-family:Arial;color:red;font-size:20px;background:yellow\">styled</span>"
+        }
+      ],
+      "storedAfterEdit": "<p>astyledb</p>",
+      "caretAfterEdit": [
+        0,
+        7
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlScriptAndStyleLeaveNothing",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<style>p { color: red }</style><script>alert(1)</script><p>ok</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>aokb</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlJavascriptLinkIsText",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<a href=\"javascript:alert(1)\">x</a>"
+        }
+      ],
+      "storedAfterEdit": "<p>axb</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlImageIsDropped",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p>x<img src=\"https://example.com/a.png\" alt=\"pic\">y</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>axyb</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlOnlyAnImage",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<img src=\"https://example.com/a.png\">"
+        }
+      ],
+      "storedAfterEdit": "<p>ab</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlTableBecomesParagraphs",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<table><tr><td>c1</td><td>c2</td></tr><tr><td>c3</td><td>c4</td></tr></table>"
+        }
+      ],
+      "storedAfterEdit": "<p>abc1c2c3c4</p>",
+      "caretAfterEdit": [
+        0,
+        10
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlLink",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<a href=\"https://example.com/\">site</a>"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">site</a>b</p>",
+      "caretAfterEdit": [
+        0,
+        5
+      ],
+      "ios": {
+        "stored": "<p>asiteb</p>",
+        "why": "The web keeps the link. v1 has none, so iOS keeps the text and drops the link.",
+        "reason": "outsideSubset"
+      },
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlUnderlineStrikeCode",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<u>u</u> <s>s</s> <code>c</code> <mark>m</mark>"
+        }
+      ],
+      "storedAfterEdit": "<p>a<u>u</u> <s>s</s> <code>c</code> <mark>m</mark>b</p>",
+      "caretAfterEdit": [
+        0,
+        8
+      ],
+      "ios": {
+        "stored": "<p>au s c mb</p>",
+        "why": "The web keeps the underline, strike, code and highlight. v1 has none, so iOS keeps the text and drops the underline, strike, code and highlight.",
+        "reason": "outsideSubset"
+      },
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlBlockquote",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<blockquote><p>quoted</p></blockquote>"
+        }
+      ],
+      "storedAfterEdit": "<p>abquoted</p>",
+      "caretAfterEdit": [
+        0,
+        8
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlCodeBlock",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<pre><code>let x = 1</code></pre>"
+        }
+      ],
+      "storedAfterEdit": "<p>ablet x = 1</p>",
+      "caretAfterEdit": [
+        0,
+        11
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlHorizontalRule",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<p>x</p><hr><p>y</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>abx</p><hr><p>y</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "ios": {
+        "stored": "<p>abx</p><p>y</p>",
+        "why": "The web keeps the divider line. v1 has none, so iOS drops it.",
+        "reason": "outsideSubset"
+      },
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlNestedList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<ul><li>x<ul><li>y</li></ul></li></ul>"
+        }
+      ],
+      "storedAfterEdit": "<p>abx</p><ul><li><p>y</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlTaskList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<ul data-type=\"taskList\"><li data-type=\"taskItem\" data-checked=\"true\"><p>done</p></li></ul>"
+        }
+      ],
+      "storedAfterEdit": "<p>abdone</p>",
+      "caretAfterEdit": [
+        0,
+        6
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlAlignedParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<p style=\"text-align:center\">x</p><p>y</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>abx</p><p>y</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlOrderedListStart",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<ol start=\"3\"><li>x</li></ol>"
+        }
+      ],
+      "storedAfterEdit": "<p>abx</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/textOneLine",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "xyz"
+        }
+      ],
+      "storedAfterEdit": "<p>axyzb</p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/textLines",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "one\ntwo\n\nthree"
+        }
+      ],
+      "storedAfterEdit": "<p>aone</p><p>two</p><p>threeb</p>",
+      "caretAfterEdit": [
+        2,
+        5
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/textWindowsLineEnds",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "one\r\ntwo\rthree"
+        }
+      ],
+      "storedAfterEdit": "<p>aone</p><p>two</p><p>threeb</p>",
+      "caretAfterEdit": [
+        2,
+        5
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/textTrailingNewline",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "one\n"
+        }
+      ],
+      "storedAfterEdit": "<p>aone</p><p>b</p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/textIntoBold",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><strong>abcd</strong></p>",
+      "stored": "<p><strong>abcd</strong></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteText": "x\ny"
+        }
+      ],
+      "storedAfterEdit": "<p><strong>abx</strong></p><p><strong>ycd</strong></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e3c7374726f6e673e616263643c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "paste/textIntoAHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h2>ab</h2><p></p>",
+      "stored": "<h2>ab</h2><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "one\ntwo"
+        }
+      ],
+      "storedAfterEdit": "<h2>aone</h2><p>twob</p><p></p>",
+      "caretAfterEdit": [
+        1,
+        3
+      ],
+      "storedUtf8Hex": "3c68323e61623c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "paste/textIntoAListItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li></ul><p></p>",
+      "stored": "<ul><li><p>ab</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "one\ntwo"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>aone</p><p>twob</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        3
+      ],
+      "ios": {
+        "stored": "<ul><li><p>aone</p></li><li><p>twob</p></li></ul><p></p>",
+        "why": "The web puts the pasted paragraphs inside the list item, as a second paragraph, which v1 cannot hold. iOS makes each one an item of the same list.",
+        "reason": "outsideSubset"
+      },
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "paste/textOneLineIntoAListItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>ab</p></li><li><p>cd</p></li></ol><p></p>",
+      "stored": "<ol><li><p>ab</p></li><li><p>cd</p></li></ol><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            2
+          ]
+        },
+        {
+          "pasteText": "xy"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>ab</p></li><li><p>cdxy</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        1,
+        4
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "paste/textOverASelectionAcrossLists",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>abcd</p></li></ul><ol><li><p>efgh</p></li></ol><p></p>",
+      "stored": "<ul><li><p>abcd</p></li></ul><ol><li><p>efgh</p></li></ol><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "pasteText": "x"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>abxgh</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e616263643c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e656667683c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "paste/textUrl",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "https://example.com/page"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/page\">https://example.com/page</a>b</p>",
+      "caretAfterEdit": [
+        0,
+        25
+      ],
+      "ios": {
+        "stored": "<p>ahttps://example.com/pageb</p>",
+        "why": "The web makes a pasted address a link. v1 has no links, so iOS pastes the address as text.",
+        "reason": "outsideSubset"
+      },
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/textUrlOverASelection",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abcd</p>",
+      "stored": "<p>abcd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "pasteText": "https://example.com/"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">bc</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "ios": {
+        "stored": "<p>ahttps://example.com/d</p>",
+        "caret": [
+          0,
+          21
+        ],
+        "why": "The web keeps the selected words and links them to the address. v1 has no links, so iOS pastes the address over the selection, as any other paste.",
+        "reason": "outsideSubset"
+      },
+      "storedUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "paste/textSmartCharactersStayAsPasted",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "\"quoted\" -- it's ..."
+        }
+      ],
+      "storedAfterEdit": "<p>a\"quoted\" -- it's ...b</p>",
+      "caretAfterEdit": [
+        0,
+        21
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/textTabsAndSpaces",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "a\tb  c"
+        }
+      ],
+      "storedAfterEdit": "<p>aa\tb  cb</p>",
+      "caretAfterEdit": [
+        0,
+        7
+      ],
+      "ios": {
+        "stored": "<p>aa b &nbsp;cb</p>",
+        "why": "The web stores the tab and the two spaces as pasted, and collapses them to one space the next time the note opens. iOS stores a tab as a space and keeps both spaces, as it stores typed spaces.",
+        "reason": "outsideSubset"
+      },
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/textSingleStarsAreItalic",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "an *em* word"
+        }
+      ],
+      "storedAfterEdit": "<p>aan <em>em</em> wordb</p>",
+      "caretAfterEdit": [
+        0,
+        11
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/textStarsAtTheStart",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "*x* y"
+        }
+      ],
+      "storedAfterEdit": "<p>a<em>x</em> yb</p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/textUnderscores",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteText": " a _b_ __c__ d"
+        }
+      ],
+      "storedAfterEdit": "<p>ab a _b_ <strong>c</strong> d</p>",
+      "caretAfterEdit": [
+        0,
+        12
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/textStarsOnTwoLines",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteText": " *x*\n*y* z"
+        }
+      ],
+      "storedAfterEdit": "<p>ab <em>x</em></p><p><em>y</em> z</p>",
+      "caretAfterEdit": [
+        1,
+        3
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/textLinesIntoAnEmptyParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "pasteText": "one\ntwo"
+        }
+      ],
+      "storedAfterEdit": "<p>one</p><p>two</p>",
+      "caretAfterEdit": [
+        1,
+        3
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "paste/textLinesAtTheStartOfAParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "pasteText": "one\ntwo"
+        }
+      ],
+      "storedAfterEdit": "<p>one</p><p>twoab</p>",
+      "caretAfterEdit": [
+        1,
+        3
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/textLinesIntoAnEmptyHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h2></h2><p>z</p>",
+      "stored": "<h2></h2><p>z</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "pasteText": "one\ntwo"
+        }
+      ],
+      "storedAfterEdit": "<h2>one</h2><p>two</p><p>z</p>",
+      "caretAfterEdit": [
+        1,
+        3
+      ],
+      "storedUtf8Hex": "3c68323e3c2f68323e3c703e7a3c2f703e"
+    },
+    {
+      "name": "paste/textEntities",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "a < b & c > d"
+        }
+      ],
+      "storedAfterEdit": "<p>aa &lt; b &amp; c &gt; db</p>",
+      "caretAfterEdit": [
+        0,
+        14
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/textUnicode",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "caf\u00e9 cafe\u0301 \ud83d\udc69\u200d\ud83d\udcbb"
+        }
+      ],
+      "storedAfterEdit": "<p>acaf\u00e9 cafe\u0301 \ud83d\udc69\u200d\ud83d\udcbbb</p>",
+      "caretAfterEdit": [
+        0,
+        17
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/markdownHeadingsListsAndMarks",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteText": "# Title\n\n- one\n- two\n\n**bold** and *it*"
+        }
+      ],
+      "storedAfterEdit": "<p>abTitle</p><ul><li><p>one</p></li><li><p>two</p></li></ul><p><strong>bold</strong> and <em>it</em></p>",
+      "caretAfterEdit": [
+        3,
+        11
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/markdownOrderedList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "pasteText": "1. one\n2. two"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>one</p></li><li><p>two</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        1,
+        3
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "paste/markdownHeadingThree",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "### Small"
+        }
+      ],
+      "storedAfterEdit": "<p>aSmallb</p>",
+      "caretAfterEdit": [
+        0,
+        6
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/markdownLinkAndCode",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "see [site](https://example.com/) and `code`"
+        }
+      ],
+      "storedAfterEdit": "<p>asee <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">site</a> and <code>code</code>b</p>",
+      "caretAfterEdit": [
+        0,
+        18
+      ],
+      "ios": {
+        "stored": "<p>asee site and codeb</p>",
+        "why": "The web keeps the link and the code. v1 has none, so iOS keeps the text and drops the link and the code.",
+        "reason": "outsideSubset"
+      },
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/markdownQuoteAndRule",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteText": "> quoted\n\n---\n\nafter"
+        }
+      ],
+      "storedAfterEdit": "<p>abquoted</p><hr><p>after</p>",
+      "caretAfterEdit": [
+        1,
+        5
+      ],
+      "ios": {
+        "stored": "<p>abquoted</p><p>after</p>",
+        "why": "The web keeps the divider line. v1 has none, so iOS drops it.",
+        "reason": "outsideSubset"
+      },
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/markdownTaskList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteText": "- [ ] todo\n- [x] done"
+        }
+      ],
+      "storedAfterEdit": "<p>abtodo</p><ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>done</p></div></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        4
+      ],
+      "ios": {
+        "stored": "<p>abtodo</p><ul><li><p>done</p></li></ul><p></p>",
+        "why": "The web keeps the task list. v1 has none, so iOS makes the item a bullet item.",
+        "reason": "outsideSubset"
+      },
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/markdownBoldIntoAListItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li></ul><p></p>",
+      "stored": "<ul><li><p>ab</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "**x**"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a<strong>x</strong>b</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "typing/doubleQuotes",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "say \"hi\" now"
+        }
+      ],
+      "storedAfterEdit": "<p>say \u201chi\u201d now</p>",
+      "caretAfterEdit": [
+        0,
+        12
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "typing/singleQuotes",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "say 'hi' now"
+        }
+      ],
+      "storedAfterEdit": "<p>say \u2018hi\u2019 now</p>",
+      "caretAfterEdit": [
+        0,
+        12
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "typing/apostrophe",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "don't"
+        }
+      ],
+      "storedAfterEdit": "<p>don\u2019t</p>",
+      "caretAfterEdit": [
+        0,
+        5
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "typing/quotesAfterBrackets",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "(\"a\") ['b'] {\"c\"}"
+        }
+      ],
+      "storedAfterEdit": "<p>(\u201ca\u201d) [\u2018b\u2019] {\u201cc\u201d}</p>",
+      "caretAfterEdit": [
+        0,
+        17
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "typing/quoteAtTheStartOfAParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>x</p><p></p>",
+      "stored": "<p>x</p><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "typeKeys": "\"y\""
+        }
+      ],
+      "storedAfterEdit": "<p>x</p><p>\u201cy\u201d</p>",
+      "caretAfterEdit": [
+        1,
+        3
+      ],
+      "storedUtf8Hex": "3c703e783c2f703e3c703e3c2f703e"
+    },
+    {
+      "name": "typing/quoteAfterAHardBreak",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<br>b</p>",
+      "stored": "<p>a<br>b</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "typeKeys": "\""
+        }
+      ],
+      "storedAfterEdit": "<p>a<br>\u201db</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c62723e623c2f703e"
+    },
+    {
+      "name": "typing/quoteAfterADigit",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "5'10\" tall"
+        }
+      ],
+      "storedAfterEdit": "<p>5\u201910\u201d tall</p>",
+      "caretAfterEdit": [
+        0,
+        10
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "typing/emDash",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "a--b"
+        }
+      ],
+      "storedAfterEdit": "<p>a\u2014b</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "typing/threeHyphens",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "a---b"
+        }
+      ],
+      "storedAfterEdit": "<p>a\u2014-b</p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "typing/ellipsis",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "wait..."
+        }
+      ],
+      "storedAfterEdit": "<p>wait\u2026</p>",
+      "caretAfterEdit": [
+        0,
+        5
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "typing/fourDots",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "wait...."
+        }
+      ],
+      "storedAfterEdit": "<p>wait\u2026.</p>",
+      "caretAfterEdit": [
+        0,
+        6
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "typing/dotsAfterAnEllipsis",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "a......"
+        }
+      ],
+      "storedAfterEdit": "<p>a\u2026\u2026</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "typing/backspaceUndoesAnEmDash",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "a--"
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p>a--</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "typing/backspaceUndoesAQuote",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "x \""
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p>x \"</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "typing/backspaceTwiceAfterAnEllipsis",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "a..."
+        },
+        {
+          "key": "Backspace"
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p>a..</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "typing/backspaceAfterMoreTyping",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "a--b"
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p>a\u2014</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "typing/inBold",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><strong>ab</strong></p>",
+      "stored": "<p><strong>ab</strong></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "typeKeys": " \"x\"--"
+        }
+      ],
+      "storedAfterEdit": "<p><strong>ab \u201cx\u201d\u2014</strong></p>",
+      "caretAfterEdit": [
+        0,
+        7
+      ],
+      "storedUtf8Hex": "3c703e3c7374726f6e673e61623c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "typing/inAHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h2>ab</h2><p></p>",
+      "stored": "<h2>ab</h2><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "typeKeys": " \"x\""
+        }
+      ],
+      "storedAfterEdit": "<h2>ab \u201cx\u201d</h2><p></p>",
+      "caretAfterEdit": [
+        0,
+        6
+      ],
+      "storedUtf8Hex": "3c68323e61623c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "typing/inAListItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li></ul><p></p>",
+      "stored": "<ul><li><p>ab</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "typeKeys": " 'x'..."
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>ab \u2018x\u2019\u2026</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        7
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "typing/quoteOverASelection",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abc</p>",
+      "stored": "<p>abc</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "typeKeys": "\""
+        }
+      ],
+      "storedAfterEdit": "<p>a\u201dc</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e6162633c2f703e"
+    },
+    {
+      "name": "typing/dashesAcrossExistingText",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a-</p>",
+      "stored": "<p>a-</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "typeKeys": "-"
+        }
+      ],
+      "storedAfterEdit": "<p>a\u2014</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e612d3c2f703e"
+    },
+    {
+      "name": "typing/quoteAfterExistingSpace",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a&nbsp;</p>",
+      "stored": "<p>a&nbsp;</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "typeKeys": "\""
+        }
+      ],
+      "storedAfterEdit": "<p>a&nbsp;\u201c</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e61266e6273703b3c2f703e"
     }
   ]
 }
