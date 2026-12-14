@@ -305,6 +305,32 @@ struct SetupWriteTests {
             #expect(recorder.server.metadata(userId: newUserId)?["encryption_salt"] == nil)
             #expect(recorder.server.metadata(userId: newUserId)?["vault"] == nil)
         }
+        // Nothing is left busy: the screen after the exit works.
+        #expect(!session.isWorking)
+        if exit == .autoLock, heldRead == 1 {
+            await session.prepareSetup(passphrase: passphrase, confirmation: passphrase)
+            #expect(session.setupStep == .recoveryKey)
+            #expect(session.setupRecoveryKey != nil)
+        }
+    }
+
+    /// An auto-lock while the passphrase step's Argon2id runs: back to step 1, not busy.
+    @Test func anAutoLockWhilePreparingLeavesStepOneUsable() async throws {
+        let recorder = SetupSession.recorder()
+        let clock = WriteTestClock()
+        let session = await SetupSession.onSetUp(recorder, now: clock.now)
+        let prepare = Task { await session.prepareSetup(passphrase: passphrase, confirmation: passphrase) }
+        while !session.isWorking { await Task.yield() }
+        session.didEnterBackground()
+        clock.advance(by: AppSession.defaultAutoLockAfter)
+        session.didBecomeActive()
+        #expect(!session.isWorking)
+        await prepare.value
+        #expect(!session.isWorking)
+        #expect(session.setupStep == .passphrase)
+        #expect(session.setupRecoveryKey == nil)
+        #expect(session.accountSetup == nil)
+        #expect(recorder.requests.map(\.description) == signInAndCheck)
     }
 
     @Test func aLockOnStepThreeGoesToUnlockAndKeepsNothing() async throws {

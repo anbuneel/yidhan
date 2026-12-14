@@ -1201,6 +1201,9 @@ public final class AppSession {
     private func autoLockSetup() {
         let wasDone = setupStep == .done
         epoch += 1
+        // A prepare or save still running fails its epoch check and returns without
+        // touching this, as on `lock(reason:)`: clear it here, or step 1 stays disabled.
+        isWorking = false
         if wasDone {
             unlockNotice = nil
             unlockMethod = .passphrase
