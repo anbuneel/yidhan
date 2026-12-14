@@ -17,11 +17,13 @@ Xcode 27.2, the iOS 17.5 runtime (21F79) and iOS 27.2, an iPhone 15 simulator on
 | `YidhanCore-Package` tests on the simulator, 1,633 tests | 1 fail | the same 1 fail |
 | The 9 editor suites in those tests | pass | pass |
 | App build, the CI command | succeeds | succeeds (one build, minimum 17.0) |
-| `-EditorSelfCheck` | 34 pass, 0 fail | 34 pass, 0 fail |
+| `-EditorSelfCheck` | 39 pass, 0 fail | 39 pass, 0 fail |
 | `-SyncSelfCheck` | 21 pass, 0 fail | 21 pass, 0 fail |
 | `-SetupSelfCheck` | 8 pass, 0 fail | 8 pass, 0 fail |
 | Launch with no `Local.xcconfig` | — | "Not configured", no crash |
 | Screens by eye: editor lists, task lists, headings, library, privacy cover, light and dark | baseline | same; only system chrome differs |
+
+Five select-all checks were added to `-EditorSelfCheck` on 2026-12-14 (PR 366).
 
 No "Symbol not found", availability error or crash on launch on 17.5.
 
@@ -36,14 +38,18 @@ document while the storage still holds unprocessed edits. 27.2 tolerates this.
 
 The shipped editor sets its selection outside any editing session
 (`NoteEditorController.setSelection`). Its self-check "selection across items deleted",
-the same edit as the second spike test, passes on 17.5. "Select all, then type" has no
-shipped check, so it is unverified on 17.5.
+the same edit as the second spike test, passes on 17.5. The shipped editor also passes
+select all then type, delete and paste, a selection across numbered items typed over,
+and select all in an empty note, each with undo, on the 17.5 and 27.2 simulators. Wrapping
+the editor's `perform` in an editing session on purpose brings the spike's crash back on
+17.5 only. That is why the selection must stay outside an editing session.
 
 **Package, one test, both runtimes:**
 `KeptDraftShouldNotFireTests.aSlotThatIsMalformedOrLeavesTheFolderIsRefusedAndSkipped`.
 The test writes a file whose name differs from an existing one only in case. The
 simulator's disk is case-insensitive and iOS refuses the write ("file exists"). It passes
-under `swift test` on macOS. Not an iOS 17 issue.
+under `swift test` on macOS. Not an iOS 17 issue. The test was fixed in PR 366, and the
+package tests now pass on both simulators.
 
 ## The spike's nine behaviours on 17.5
 
@@ -67,8 +73,9 @@ From `ios/Spikes/TextKit2Spike/RESULTS.md` on the spike branch.
 
 - iOS 17.0 to 17.4.
 - Any device. Behaviours 4 (RTL item placement, caret after a hard break by eye) and 7.
-- "Select all, then type" in the shipped editor on 17.5.
 - The iOS 17 branch of `SystemBiometricKeychain.biometricState()` (Face ID did not run).
 - Anything that needs touch: typing on screen, menus, swipes, sheets.
+- The on-screen keyboard's own select-all, and touch selection handles.
+- Paste from another app.
 
 Whether the minimum stays at 17.0 is the owner's decision.
