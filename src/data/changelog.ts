@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.30.1', date: '2026-12-14', changes: [
+    { type: 'fix', text: 'A change made on another device now shows up here without a reload. The browser had been blocking the live connection' },
+  ] },
   { version: '3.30.0', date: '2026-12-12', changes: [
     { type: 'improvement', text: 'Focus mode now fills the window, and the paragraph you are writing stays at full strength while the others fade' },
     { type: 'feature', text: 'Select some text to see how many words, sentences and characters it holds. Writing details, beside the date, now counts sentences too' },
