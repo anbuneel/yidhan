@@ -78,6 +78,8 @@ public final class Library {
     public private(set) var state: State = .idle
     /// A pull to refresh is running over a loaded list.
     public private(set) var isRefreshing = false
+    /// Search over these notes. Cleared with them.
+    public let search = LibrarySearch()
 
     @ObservationIgnored private(set) var generation = 0
 
@@ -101,6 +103,7 @@ public final class Library {
         generation += 1
         state = .idle
         isRefreshing = false
+        search.clear()
     }
 
     /// Marks the start of a load and returns its generation.
@@ -121,9 +124,11 @@ public final class Library {
         switch result {
         case .success(let notes):
             state = .loaded(notes: notes, refreshFailure: nil)
+            search.libraryDidLoad(notes)
         case .failure(.unsafeData):
             // Fails closed: a list loaded earlier goes too.
             state = .failed(.unsafeData)
+            search.clear()
         case .failure(let failure):
             if case .loaded(let notes, _) = state {
                 state = .loaded(notes: notes, refreshFailure: failure)
