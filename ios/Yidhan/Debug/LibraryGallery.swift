@@ -66,6 +66,8 @@ struct LibraryGallery: View {
             onLock: {},
             onSignOut: {},
             search: Self.search(for: self.state, notes: notes, query: query),
+            // Shows the Settings item, so search and the menu are seen together.
+            onSettings: {},
             initialPath: path
         )
     }

@@ -5,12 +5,17 @@ import YidhanCore
 /// and comes back, for auto-lock. The privacy cover is applied above this, in `YidhanApp`.
 struct SessionRootView: View {
     let session: AppSession
+    let settings: AppSettings
 
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         content
-            .task { await session.start() }
+            .task {
+                // The auto-lock time is read from settings at each move to the background.
+                session.autoLockSetting = { [settings] in settings.autoLock(for: $0).duration }
+                await session.start()
+            }
             .onChange(of: scenePhase) { _, phase in
                 session.sceneDidChange(to: AppPhase(phase))
             }
@@ -40,17 +45,20 @@ struct SessionRootView: View {
                 )
             }
         case .unlocked:
-            TimelineView(.everyMinute) { context in
-                LibraryScreen(
-                    state: session.library.state,
-                    isRefreshing: session.library.isRefreshing,
-                    now: context.date,
-                    noteForReading: { session.library.noteForReading($0) },
-                    onLoad: { await session.loadLibrary() },
-                    onLock: { session.lock() },
-                    onSignOut: { Task { await session.signOut() } },
-                    search: session.library.search
-                )
+            SettingsSheetHost(settings: settings, library: session.library, userId: session.user?.id) { openSettings in
+                TimelineView(.everyMinute) { context in
+                    LibraryScreen(
+                        state: session.library.state,
+                        isRefreshing: session.library.isRefreshing,
+                        now: context.date,
+                        noteForReading: { session.library.noteForReading($0) },
+                        onLoad: { await session.loadLibrary() },
+                        onLock: { session.lock() },
+                        onSignOut: { Task { await session.signOut() } },
+                        search: session.library.search,
+                        onSettings: openSettings
+                    )
+                }
             }
             // Runs once each time the library appears: after every unlock.
             .task { await session.loadLibrary() }

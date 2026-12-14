@@ -30,6 +30,8 @@ struct LibraryScreen: View {
     let onSignOut: () -> Void
     /// Search over the loaded notes (172-2).
     let search: LibrarySearch
+    /// Opens settings. Nil: no Settings item.
+    let onSettings: (() -> Void)?
 
     @State private var path: [LowercaseUUID] = []
 
@@ -42,6 +44,7 @@ struct LibraryScreen: View {
         onLock: @escaping () -> Void,
         onSignOut: @escaping () -> Void,
         search: LibrarySearch,
+        onSettings: (() -> Void)? = nil,
         initialPath: [LowercaseUUID] = []
     ) {
         self.state = state
@@ -52,6 +55,7 @@ struct LibraryScreen: View {
         self.onLock = onLock
         self.onSignOut = onSignOut
         self.search = search
+        self.onSettings = onSettings
         _path = State(initialValue: initialPath)
     }
 
@@ -105,12 +109,16 @@ struct LibraryScreen: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
+                if let onSettings {
+                    Button(SettingsCopy.title, systemImage: "gearshape", action: onSettings)
+                    Divider()
+                }
                 Button(LibraryCopy.lockNow, systemImage: "lock", action: onLock)
                 Button(LibraryCopy.signOut, systemImage: "rectangle.portrait.and.arrow.right", action: onSignOut)
             } label: {
                 Label("Account", systemImage: "lock")
             }
-            .accessibilityLabel("Lock or sign out")
+            .accessibilityLabel(onSettings == nil ? "Lock or sign out" : "Settings, lock or sign out")
         }
     }
 }
