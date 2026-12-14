@@ -41,6 +41,9 @@ public struct DrainResult: Equatable, Sendable {
     public var untouched = 0
     /// True when a stop (lock, auto-lock, sign-out) ended the drain early.
     public var stopped = false
+    /// True when the server refused the session (`SyncFailure.sessionEnded`). The drain
+    /// stops there; the entry is as it was. The caller goes back to sign-in (168-5).
+    public var sessionEnded = false
     /// Earliest time, in milliseconds since 1970, a held or retrying entry is due.
     public var nextAttemptAt: Int64?
     /// `lastError` of each failure, in the order recorded.
@@ -165,6 +168,7 @@ public final class SyncDrain: @unchecked Sendable {
             }
             if run.isStopped || Task.isCancelled { result.stopped = true }
         }
+        result.sessionEnded = run.sessionEnded
         return result
     }
 
@@ -212,6 +216,9 @@ public final class SyncDrain: @unchecked Sendable {
         }
         if run.isStopped || Task.isCancelled { return .notStarted }
         let outcome = await transport.send(entry)
+        if case .failed(let failure) = outcome, failure == .sessionEnded {
+            run.endSession()
+        }
         let errorText: String?
         if case .failed(let failure) = outcome { errorText = failure.lastErrorText } else { errorText = nil }
         do {
@@ -263,6 +270,16 @@ private final class DrainRun: @unchecked Sendable {
         self.external = external
     }
 
+    private var ended = false
+
     var isStopped: Bool { lock.withLock { stopped } || external?() == true }
+    var sessionEnded: Bool { lock.withLock { ended } }
     func stop() { lock.withLock { stopped = true } }
+    /// The server refused the session: nothing more can be sent.
+    func endSession() {
+        lock.withLock {
+            ended = true
+            stopped = true
+        }
+    }
 }

@@ -1,5 +1,6 @@
 import SwiftUI
 import YidhanCore
+import YidhanStore
 
 /// Shows the screen `AppSession` is on, and tells it when the app goes to the background
 /// and comes back, for auto-lock. The privacy cover is applied above this, in `YidhanApp`.
@@ -8,6 +9,9 @@ struct SessionRootView: View {
     let settings: AppSettings
 
     @Environment(\.scenePhase) private var scenePhase
+    /// The open notes of the test account's sync session (168-5). Nil for every other
+    /// account.
+    @State private var synced = SyncedNotesHolder()
 
     var body: some View {
         content
@@ -20,6 +24,8 @@ struct SessionRootView: View {
                 await session.start()
             }
             .onChange(of: scenePhase) { _, phase in
+                // The open note is saved before the sync's background push starts.
+                if phase == .background { synced.current?.flushAll(.background) }
                 session.sceneDidChange(to: AppPhase(phase))
             }
             // The app registers `com.yidhan.app` for the OAuth callback, so iOS may open it
@@ -135,7 +141,8 @@ struct SessionRootView: View {
                         onLock: { session.lock() },
                         onSignOut: { Task { await session.signOut() } },
                         search: session.library.search,
-                        onSettings: openSettings
+                        onSettings: openSettings,
+                        sync: syncActions
                     )
                 }
             }
@@ -146,6 +153,53 @@ struct SessionRootView: View {
                 BiometricSettingModel(state: state) { on in Task { await session.setBiometricUnlock(on) } }
             })
         }
+    }
+}
+
+extension SessionRootView {
+    /// The library's editing and sync, when the sync host holds an open session for the
+    /// signed-in user. Only the test account ever has one.
+    private var syncActions: LibrarySyncActions? {
+        guard let host = session.sync as? NoteSyncHost, let user = session.user?.id, host.isOpen(for: user),
+              let syncSession = host.session else {
+            synced.update(nil, keyHolder: session.keyHolder)
+            return nil
+        }
+        let notes = synced.update(syncSession, keyHolder: session.keyHolder)
+        let keyHolder = session.keyHolder
+        return LibrarySyncActions(
+            onNewNote: { notes?.newNote() },
+            destination: { id in
+                AnyView(Group {
+                    if let notes {
+                        SyncedNoteDestination(notes: notes, noteId: id, keys: { keyHolder.keys })
+                    }
+                })
+            },
+            databaseBehind: syncSession.databaseBehind,
+            onCheckAgain: { syncSession.requestFullSync() }
+        )
+    }
+}
+
+/// Holds the `SyncedNotes` of the current sync session, and retires the old one when the
+/// session changes, so a closed session's notes are never flushed or shown again.
+@MainActor
+final class SyncedNotesHolder {
+    private(set) var current: SyncedNotes?
+
+    @discardableResult
+    func update(_ session: NoteSyncSession?, keyHolder: VaultKeyHolder) -> SyncedNotes? {
+        guard let session, !session.isClosed else {
+            current?.retire()
+            current = nil
+            return nil
+        }
+        if current?.session !== session || current?.isRetired == true {
+            current?.retire()
+            current = SyncedNotes(session: session, keyHolder: keyHolder)
+        }
+        return current
     }
 }
 

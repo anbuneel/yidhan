@@ -160,7 +160,8 @@ public final class AccountDeletionModel {
             self.identity = identity
             step = .explain(releaseDate: DeletionCopy.releaseDate(from: now()))
         case .failure(AuthGatewayError.sessionRejected):
-            await session?.signOut()
+            // Refused, not the reader's sign-out: the local database stays (168-5).
+            session?.sessionWasRefused()
         case .failure(let failure):
             error = DeletionCopy.text(for: failure)
         }
@@ -204,7 +205,8 @@ public final class AccountDeletionModel {
         case .success:
             step = .confirm(identity, codeSent: true)
         case .failure(AuthGatewayError.sessionRejected):
-            await session?.signOut()
+            // Refused, not the reader's sign-out: the local database stays (168-5).
+            session?.sessionWasRefused()
         case .failure(let failure):
             error = (failure as? AuthGatewayError) == .network ? DeletionCopy.offline : DeletionCopy.codeNotSent
         }
@@ -265,7 +267,8 @@ public final class AccountDeletionModel {
             banner = DeletionCopy.farewell(date: DeletionCopy.date(request.releaseAt))
             await session?.signOut()
         case .failure(AuthGatewayError.sessionRejected):
-            await session?.signOut()
+            // Refused, not the reader's sign-out: the local database stays (168-5).
+            session?.sessionWasRefused()
         case .failure(let failure):
             error = DeletionCopy.text(for: failure)
             // The code was used up by the check. As on the web, where the re-auth closes
@@ -296,7 +299,8 @@ public final class AccountDeletionModel {
             welcomeBack = nil
             banner = DeletionCopy.welcomeHome
         case .failure(AuthGatewayError.sessionRejected):
-            await session?.signOut()
+            // Refused, not the reader's sign-out: the local database stays (168-5).
+            session?.sessionWasRefused()
         case .failure(let failure):
             error = (failure as? AuthGatewayError) == .network ? DeletionCopy.offline : DeletionCopy.generic
         }

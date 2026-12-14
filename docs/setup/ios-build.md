@@ -228,13 +228,12 @@ out ends every session of the account, as it does on the web.
 
 ## Turn on editing for a test account
 
-Until milestone 168 adds the uploader, nothing sends queued edits to the server. So
-editing is on for one test account only. Every other account gets the reader and no
-database writes. With no test account set, editing is off for everyone. CI builds it
-that way.
+Editing and sync (168-5) are on for one test account only. Every other account gets
+the read-only library: no local database, no queue, no sync, no realtime and no server
+write. With no test account set, editing is off for everyone. CI builds it that way.
 
-1. Make a test account on the web. Never use your real account: its edits would sit in
-   the phone's queue with nothing to send them.
+1. Make a test account on the web. Never use your real account: nothing here has run
+   against the real server yet, and the two-device test below is what checks it.
 2. Copy its user id: Supabase dashboard, Authentication, Users, the account's UID.
 3. In `ios/Config/Local.xcconfig` (gitignored), set:
 
@@ -260,6 +259,95 @@ xcrun simctl launch booted com.yidhan.app -EditorStoreFlow -EditorFixture editab
 It opens the fixture from a fresh database in the app's temporary folder, under a fake
 key, and shows the save state and the row and queue counts. Add `-StoreFlowAccount other`
 to see the reader and no database.
+
+### What runs for the test account
+
+After an unlock that holds the key, the app opens the local database, runs a full sync
+(hydrating on first launch), then starts realtime. It syncs again when the app comes back
+to the foreground and when the network comes back, and pushes after each save. Only one
+sync runs at a time. Nothing new starts in the background: a retry or a returning
+network waits for the foreground. A lock or auto-lock stops the sync before the key is
+wiped, then saves the open note to the local database and drops every open note screen,
+so no decrypted text stays in memory. Sign-out does the same, then deletes the
+whole local database folder, as the web's sign-out deletes IndexedDB. Like the web, it
+does not warn about unsynced work first: an edit not yet sent is lost at sign-out. A
+session the server refuses goes back to sign-in but keeps the local database, so words
+not yet sent survive until the account signs in again. That includes a refusal inside
+the account deletion flow.
+
+A note another device deleted while this one holds unsaved words is not lost: the save
+brings the row back with those words as a conflict, and the conflict screen offers to
+restore it or accept the deletion. A note that goes into conflict while open is saved
+once, then its screen closes.
+
+When the server's `schema_version` is behind the app, the app writes nothing, pulls
+nothing, and says so above the library.
+
+A debug build checks the wiring against a server held in memory, with no account and no
+network:
+
+```bash
+xcrun simctl launch --console-pty booted com.yidhan.app -SyncSelfCheck
+```
+
+It prints `SYNC-SELF-CHECK PASS` or `FAIL` per check and exits 1 on any failure.
+`-SyncGallery library` (or `note`, `conflict`, `behind`) shows the real screens over the
+same fake.
+
+### The two-device test
+
+Run this before editing is turned on for real accounts. Use the test account on the
+phone and on the web in a desktop browser. Use made-up text only.
+
+Offline edit:
+
+1. On the phone, open a note and wait for "Synced" under the title.
+2. Turn on airplane mode. Edit the note. The status says "Saved here" and the library
+   row says "Not synced yet".
+3. Turn airplane mode off. Within a few seconds the row loses "Not synced yet" and the
+   note says "Synced".
+4. On the web, reload. The note shows the phone's words, unchanged: same paragraphs,
+   lists, headings, bold and italic. Open and close it on the web without editing; the
+   phone must not show a change afterwards.
+
+Both sides offline:
+
+1. Open the same note on both. Turn the phone's airplane mode on, and take the web
+   offline (browser dev tools, Network, Offline).
+2. Edit the note on both, with different words.
+3. Bring the web online first and let it sync. Then the phone.
+4. The phone's library row says "Changed on two devices". Open it: the conflict screen
+   shows both versions. Choose "Keep this" on the phone's version. The other version must
+   remain as a separate note, on the phone and, after a reload, on the web.
+5. Repeat and choose "Keep both as separate notes". Both notes must exist on both sides.
+
+Realtime:
+
+1. With the phone's library open, create, edit and trash a note on the web. Each change
+   shows on the phone within a few seconds, without pulling to refresh.
+2. With the note open on the phone and no unsaved words, edit it on the web. The phone's
+   editor shows the web's words. With unsaved words on the phone, the phone's words stay
+   on screen and the next save records a conflict.
+
+First real server:
+
+1. An account with more than 1,000 notes loads every note on first unlock (the pull
+   pages; nothing stops at 1,000).
+2. After the first sync, edit one note on the web and pull to refresh on the phone. Only
+   that note changes (the cursor filter works on the real server).
+3. Lock the phone mid-sync (pull to refresh, then lock at once). Unlock. Nothing is
+   duplicated and the queue empties.
+4. Sign out on the phone, sign in as another account. No note of the test account shows.
+
+On a device only (the simulator does not enforce file protection): with the phone locked
+since a restart and not yet unlocked, the database file must not be readable. The
+backup exclusion is checked by `swift test`.
+
+### Turning editing on for real accounts
+
+After the two-device test passes, set `EditingPermission.realAccountsMayEdit` to `true`
+(`ios/YidhanCore/Sources/YidhanCore/Store/EditingPermission.swift`) and update
+`EditingSwitchTests` in the same commit. Those tests fail until both change, on purpose.
 
 ## Run on your own iPhone with a free Apple ID
 

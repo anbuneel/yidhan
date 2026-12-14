@@ -116,7 +116,7 @@ public final class NoteAutosaver {
     /// The title to save with the body, as typed in the title field (167-5).
     /// Compared by bytes: a composed and a decomposed é are different titles.
     public var title: String {
-        didSet { if !Self.sameBytes(title, oldValue) { editorDidChange() } }
+        didSet { if !isAdopting, !Self.sameBytes(title, oldValue) { editorDidChange() } }
     }
 
     public let note: NoteForEditing
@@ -138,6 +138,7 @@ public final class NoteAutosaver {
     @ObservationIgnored private var debounceTimer: (any AutosaveTimer)?
     @ObservationIgnored private var checkpointTimer: (any AutosaveTimer)?
     @ObservationIgnored private var isClosed = false
+    @ObservationIgnored private var isAdopting = false
 
     public init(
         note: NoteForEditing,
@@ -205,6 +206,27 @@ public final class NoteAutosaver {
         let saved = flush(.close)
         isClosed = true
         return saved
+    }
+
+    /// Another device's newer copy of this note arrived by sync, and the screen held no
+    /// unsaved words, so the editor showed it (`NoteEditorController.replaceDocument`).
+    /// This moves the save baseline to that copy, so the next save compares against it
+    /// and not the old words (168-5).
+    ///
+    /// Refused, changing nothing, while the screen holds words the store does not: those
+    /// are never replaced. Check `holdsUnsavedWords` before replacing the document; this
+    /// checks the title and any held save again.
+    @discardableResult
+    public func adoptOutsideVersion(title newTitle: String, html: String) -> Bool {
+        guard !isClosed, pending == nil, !session.isChanged, Self.sameBytes(title, committedTitle) else { return false }
+        cancelTimers()
+        committedTitle = newTitle
+        committedHTML = html
+        isAdopting = true
+        title = newTitle
+        isAdopting = false
+        if case .failed = state { state = .idle }
+        return true
     }
 
     // MARK: Saving

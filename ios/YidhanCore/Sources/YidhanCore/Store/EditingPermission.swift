@@ -34,11 +34,23 @@ public struct TestAccountSetting: Equatable, Sendable {
 /// Whether a signed-in user may edit notes in this build.
 ///
 /// This is the one check. The UI calls it to choose between the editor and the reader,
-/// and the local store calls it again before every write, so a UI bug cannot write.
+/// and the local store calls it again before every write, so a UI bug cannot write. The
+/// sync wiring (168-5) asks it before it builds anything: with it off, an account gets
+/// no local database, no queue, no sync engine, no realtime and no server write, and
+/// its library is the read-only pull.
 public enum EditingPermission {
-    /// True only when a test account is configured and `userId` is that account.
+    /// **The editing switch.** Off: only the configured test account edits and syncs.
+    /// The owner turns it on, in its own commit, after the two-device test in
+    /// `docs/setup/ios-build.md` passes. `EditingSwitchTests` fails until it is updated
+    /// in the same change, on purpose.
+    public static let realAccountsMayEdit = false
+
+    /// True only when a test account is configured and `userId` is that account, or, once
+    /// the switch is on, for any signed-in user.
     public static func allowsEditing(userId: LowercaseUUID?, testAccount: TestAccountSetting) -> Bool {
-        guard let userId, let testUserId = testAccount.userId else { return false }
+        guard let userId else { return false }
+        if realAccountsMayEdit { return true }
+        guard let testUserId = testAccount.userId else { return false }
         return userId == testUserId
     }
 }

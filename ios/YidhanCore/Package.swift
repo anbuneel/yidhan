@@ -55,6 +55,9 @@ let package = Package(
             name: "YidhanSupabase",
             dependencies: [
                 "YidhanCore",
+                // 168-5: `SessionFactory` builds the sync engine's owner (`NoteSyncHost`)
+                // next to the session.
+                "YidhanStore",
                 .product(name: "Supabase", package: "supabase-swift"),
             ]
         ),

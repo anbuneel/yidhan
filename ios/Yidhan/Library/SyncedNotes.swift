@@ -1,0 +1,242 @@
+import SwiftUI
+import UIKit
+import YidhanCore
+import YidhanStore
+
+// The editing half of the library (168-5). It exists only while `NoteSyncHost` holds an
+// open sync session, which it opens only for the configured test account
+// (`EditingPermission`). Every other account sees the read-only library of 166, with
+// the reader and no New note button, exactly as before.
+
+/// `beginBackgroundTask`, for the sync's flush when the app leaves the foreground.
+@MainActor
+final class UIKitBackgroundTasks: BackgroundTaskRunner {
+    func begin(expiration: @escaping @MainActor () -> Void) -> Int? {
+        let identifier = UIApplication.shared.beginBackgroundTask(withName: "Yidhan sync") {
+            MainActor.assumeIsolated { expiration() }
+        }
+        return identifier == .invalid ? nil : identifier.rawValue
+    }
+
+    func end(_ token: Int) {
+        UIApplication.shared.endBackgroundTask(UIBackgroundTaskIdentifier(rawValue: token))
+    }
+}
+
+/// The open notes of one sync session. The rules (save then drop everything when the
+/// key clears; save once then close a note that goes into conflict) are in
+/// `OpenNoteRegistry`, where `swift test` reaches them. This adds the note screen's
+/// models, and shows another device's newer copy where a screen holds no unsaved words.
+@MainActor
+@Observable
+final class SyncedNotes {
+    let session: NoteSyncSession
+    @ObservationIgnored private let keyHolder: VaultKeyHolder
+    @ObservationIgnored private let registry: OpenNoteRegistry<NoteScreenModel>
+
+    init(session: NoteSyncSession, keyHolder: VaultKeyHolder) {
+        self.session = session
+        self.keyHolder = keyHolder
+        registry = OpenNoteRegistry(session: session, keyHolder: keyHolder, hooks: .init(
+            flush: { model, reason in model.flush(reason) },
+            close: { model in model.leaveWithoutSaving() }
+        ))
+    }
+
+    /// True once the key cleared: every model is gone and nothing opens.
+    var isRetired: Bool { registry.isRetired }
+
+    func retire() { registry.retire() }
+
+    /// Saves every open note now. Called before the app goes to the background, so the
+    /// background push carries the newest words.
+    func flushAll(_ reason: NoteAutosaver.Reason) { registry.flushAll(reason) }
+
+    /// A new note, opened at once. Nil when editing is off (database behind).
+    func newNote() -> LowercaseUUID? {
+        guard !registry.isRetired, keyHolder.keys != nil, let made = session.newNote() else { return nil }
+        guard case .editable(let note) = made.opening else { return nil }
+        registry.add(note.noteId, model: makeModel(made.opening, store: made.store), store: made.store)
+        return note.noteId
+    }
+
+    /// The model for a note: the one already open, or a fresh one from the store. Nil
+    /// when the note is gone, no key is held, or the key cleared.
+    func model(for noteId: LowercaseUUID) -> NoteScreenModel? {
+        if let model = registry.model(noteId) { return model }
+        guard !registry.isRetired, let keys = keyHolder.keys, let opened = session.openNote(noteId, keys: keys) else { return nil }
+        let model = makeModel(opened.opening, store: opened.store)
+        registry.add(noteId, model: model, store: opened.store)
+        return model
+    }
+
+    func closed(_ noteId: LowercaseUUID) { registry.remove(noteId) }
+
+    func isConflict(_ noteId: LowercaseUUID) -> Bool {
+        session.storedNote(noteId)?.syncStatus == "conflict"
+    }
+
+    /// After the store changed: close notes that went into conflict, show another
+    /// device's newer copy where the screen holds no unsaved words, and move each status
+    /// line to "Synced" once the server confirmed.
+    func storeChanged() {
+        registry.settleConflicts()
+        guard let keys = keyHolder.keys else { return }
+        for noteId in registry.openIds {
+            guard let model = registry.model(noteId), let store = registry.store(noteId) else { continue }
+            if let controller = model.controller, let saver = model.autosaver, !saver.holdsUnsavedWords,
+               let newer = session.newerCopy(of: noteId, basedOn: store.basedOn, keys: keys) {
+                model.commitComposition()
+                // Checked again after the composition commit: a word being composed is
+                // an unsaved word.
+                if !saver.holdsUnsavedWords {
+                    controller.replaceDocument(with: newer.note.note)
+                    if saver.adoptOutsideVersion(title: newer.note.title, html: newer.note.note.storedHTML) {
+                        model.titleView.text = newer.note.title
+                        // Undo must not bring back the replaced title.
+                        model.titleView.undoManager?.removeAllActions()
+                        store.adopt(contentHash: newer.contentHash)
+                    }
+                }
+            }
+            model.serverConfirmed = session.isConfirmed(noteId, contentHash: store.basedOn)
+        }
+    }
+
+    private func makeModel(_ opening: NoteScreenOpening, store: EditorNoteStore) -> NoteScreenModel {
+        let keyHolder = keyHolder
+        return NoteScreenModel(opening: opening) { note, session in
+            NoteAutosaver(note: note, session: session, store: store, keys: { keyHolder.heldKeys })
+        }
+    }
+}
+
+/// Where a library row leads for the test account: the conflict screen when the note
+/// has two versions, otherwise the note screen. A locked note never gets here: its row
+/// is not a link, and the store opens it `.locked` if it ever did.
+struct SyncedNoteDestination: View {
+    let notes: SyncedNotes
+    let noteId: LowercaseUUID
+    let keys: () -> MasterKey?
+
+    var body: some View {
+        if notes.isConflict(noteId) {
+            SyncedConflictView(notes: notes, noteId: noteId, keys: keys)
+        } else if let model = notes.model(for: noteId) {
+            SyncedNoteView(notes: notes, noteId: noteId, model: model)
+        } else {
+            ReaderScreen(note: nil)
+        }
+    }
+}
+
+private struct SyncedNoteView: View {
+    let notes: SyncedNotes
+    let noteId: LowercaseUUID
+    @Bindable var model: NoteScreenModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NoteScreen(model: model)
+            .navigationBarBackButtonHidden(model.autosaver != nil)
+            .toolbar {
+                if model.autosaver != nil {
+                    ToolbarItem(placement: .topBarLeading) {
+                        // Closing saves first; a failed save asks before it leaves.
+                        Button(LibraryCopy.title, systemImage: "chevron.backward") { model.requestClose() }
+                            .labelStyle(.titleAndIcon)
+                            .accessibilityIdentifier("note-close")
+                    }
+                }
+            }
+            .onAppear {
+                model.onClose = { [notes, noteId] in
+                    notes.closed(noteId)
+                    dismiss()
+                }
+                notes.storeChanged()
+            }
+            .onChange(of: notes.session.revision) { notes.storeChanged() }
+            // A read-only or locked note leaves by the system Back, which calls no close:
+            // drop its model here, so a later open reads the stored copy again.
+            .onDisappear { if model.autosaver == nil { notes.closed(noteId) } }
+    }
+}
+
+/// The conflict screen for one note, with the 168-4 token rule: when the conflict
+/// changed since the preview was shown, a fresh preview replaces it.
+private struct SyncedConflictView: View {
+    let notes: SyncedNotes
+    let noteId: LowercaseUUID
+    let keys: () -> MasterKey?
+    @State private var preview: NoteConflictPreview?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Group {
+            if let preview {
+                ConflictScreen(preview: preview, onResolve: resolve, onDismiss: { dismiss() })
+            } else {
+                LibraryLoadingView()
+            }
+        }
+        .task { reload() }
+    }
+
+    private func reload() {
+        guard let keys = keys() else { return }
+        preview = try? notes.session.conflictPreview(noteId: noteId, keys: keys)
+        if preview == nil { dismiss() }
+    }
+
+    private func resolve(_ choice: NoteConflictChoice, _ token: NoteConflictToken) async throws {
+        guard let keys = keys() else { throw ConflictResolveError.stopped }
+        do {
+            try await notes.session.resolveConflict(noteId: noteId, choice: choice, expected: token, keys: keys)
+        } catch ConflictResolveError.conflictChanged {
+            reload()
+            throw ConflictResolveError.conflictChanged
+        }
+    }
+}
+
+/// The web's database-pending notice, as a banner over the library.
+struct DatabaseBehindBanner: View {
+    let applied: Int
+    let required: Int
+    let onCheckAgain: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(verbatim: SyncCopy.databaseBehindTitle)
+                .font(LibraryFonts.rowTitle)
+                .foregroundStyle(Theme.textPrimary)
+            Text(verbatim: SyncCopy.databaseBehindBody)
+                .font(LibraryFonts.preview)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button(SyncCopy.checkAgain, action: onCheckAgain)
+                    .font(LibraryFonts.preview)
+                    .foregroundStyle(Theme.accentText)
+                    .underline()
+                Spacer()
+                Text(verbatim: SyncCopy.databaseVersions(applied: applied, required: required))
+                    .font(LibraryFonts.tag)
+                    .foregroundStyle(Theme.textTertiary)
+            }
+        }
+        .padding(16)
+        .background(Theme.bgSecondary)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("database-behind")
+    }
+}
+
+/// What the library needs for the test account. Nil for every other account.
+struct LibrarySyncActions {
+    let onNewNote: () -> LowercaseUUID?
+    let destination: (LowercaseUUID) -> AnyView
+    let databaseBehind: (applied: Int, required: Int)?
+    let onCheckAgain: () -> Void
+}

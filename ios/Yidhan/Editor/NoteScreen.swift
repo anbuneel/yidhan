@@ -12,8 +12,8 @@ import YidhanCore
 /// - Locked: the library's locked-note words. No note text at all.
 ///
 /// Only `NoteScreenOpening.editable` holds a `NoteForEditing`, so only that state can
-/// make an editor or an autosaver. The model is built by the caller: the debug gallery
-/// now, the library from 168.
+/// make an editor or an autosaver. The model is built by the caller: the debug gallery,
+/// and the library for the test account (`SyncedNotes`, 168-5).
 @MainActor
 @Observable
 final class NoteScreenModel {
@@ -32,6 +32,9 @@ final class NoteScreenModel {
     private(set) var copyFailed = false
     var askingToLeave = false
     private(set) var isClosed = false
+    /// The server confirmed the content the editor's words are based on (168-5). Only
+    /// then may the status line say "Synced". Set by the sync wiring; false otherwise.
+    var serverConfirmed = false
     @ObservationIgnored let titleView = NoteTitleTextView()
     /// Called once the screen may go away.
     @ObservationIgnored var onClose: (() -> Void)?
@@ -87,7 +90,7 @@ final class NoteScreenModel {
     }
 
     /// The flush the app calls when the scene goes to the background or the vault
-    /// locks (168 wires these). Returns false when words are left unsaved.
+    /// locks (`SyncedNotes`, 168-5). Returns false when words are left unsaved.
     @discardableResult
     func flush(_ reason: NoteAutosaver.Reason) -> Bool {
         guard let saver = autosaver else { return true }
@@ -187,7 +190,7 @@ private struct EditableNoteView: View {
             NoteTitleField(textView: model.titleView)
             HStack {
                 Spacer()
-                if let status = NoteSaveCopy.status(saver.state, holdsUnsavedWords: saver.holdsUnsavedWords) {
+                if let status = NoteSaveCopy.status(saver.state, holdsUnsavedWords: saver.holdsUnsavedWords, serverConfirmed: model.serverConfirmed) {
                     Text(verbatim: status)
                         .accessibilityIdentifier("note-save-status")
                 }

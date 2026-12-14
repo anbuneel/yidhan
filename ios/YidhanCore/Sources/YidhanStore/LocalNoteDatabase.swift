@@ -140,62 +140,65 @@ public final class LocalNoteDatabase: NoteWriteStore, @unchecked Sendable {
     /// - No row and not a new note: refused with `noteMissing`.
     public func apply(_ write: NoteWrite) throws {
         try checkWritable(write.userId)
+        try queue.write { db in try applyRow(db, write) }
+    }
+
+    /// The row and its queue entry, inside the caller's transaction.
+    func applyRow(_ db: Database, _ write: NoteWrite) throws {
         let now = Self.milliseconds(write.savedAt)
         let encrypted = write.encrypted
-        try queue.write { db in
-            let existing = try String.fetchOne(db, sql: "SELECT syncStatus FROM notes WHERE id = ?", arguments: [write.noteId.value])
-            let operation: String
-            if let existing {
-                try db.execute(
-                    sql: """
-                    UPDATE notes SET
-                      updatedAt = ?, localUpdatedAt = ?, syncStatus = ?,
-                      encryptedPayload = ?, encryptionIv = ?, encryptionVersion = ?, contentHash = ?
-                    WHERE id = ?
-                    """,
-                    arguments: [
-                        now, now, existing == "synced" ? "pending" : existing,
-                        encrypted.ciphertext, encrypted.iv, encrypted.version, encrypted.contentHash,
-                        write.noteId.value,
-                    ]
-                )
-                operation = "update"
-            } else if write.isNewNote {
-                try db.execute(
-                    sql: """
-                    INSERT INTO notes (
-                      id, userId, pinned, deletedAt, createdAt, updatedAt, syncStatus,
-                      lastSyncedAt, serverUpdatedAt, localUpdatedAt,
-                      encryptedPayload, encryptionIv, encryptionVersion, contentHash, confirmedContentHash
-                    ) VALUES (?, ?, 0, NULL, ?, ?, 'pending', NULL, NULL, ?, ?, ?, ?, ?, NULL)
-                    """,
-                    arguments: [
-                        write.noteId.value, write.userId.value, now, now, now,
-                        encrypted.ciphertext, encrypted.iv, encrypted.version, encrypted.contentHash,
-                    ]
-                )
-                operation = "create"
-            } else {
-                throw Failure.noteMissing
-            }
+        let existing = try String.fetchOne(db, sql: "SELECT syncStatus FROM notes WHERE id = ?", arguments: [write.noteId.value])
+        let operation: String
+        if let existing {
+            try db.execute(
+                sql: """
+                UPDATE notes SET
+                  updatedAt = ?, localUpdatedAt = ?, syncStatus = ?,
+                  encryptedPayload = ?, encryptionIv = ?, encryptionVersion = ?, contentHash = ?
+                WHERE id = ?
+                """,
+                arguments: [
+                    now, now, existing == "synced" ? "pending" : existing,
+                    encrypted.ciphertext, encrypted.iv, encrypted.version, encrypted.contentHash,
+                    write.noteId.value,
+                ]
+            )
+            operation = "update"
+        } else if write.isNewNote {
+            try db.execute(
+                sql: """
+                INSERT INTO notes (
+                  id, userId, pinned, deletedAt, createdAt, updatedAt, syncStatus,
+                  lastSyncedAt, serverUpdatedAt, localUpdatedAt,
+                  encryptedPayload, encryptionIv, encryptionVersion, contentHash, confirmedContentHash
+                ) VALUES (?, ?, 0, NULL, ?, ?, 'pending', NULL, NULL, ?, ?, ?, ?, ?, NULL)
+                """,
+                arguments: [
+                    write.noteId.value, write.userId.value, now, now, now,
+                    encrypted.ciphertext, encrypted.iv, encrypted.version, encrypted.contentHash,
+                ]
+            )
+            operation = "create"
+        } else {
+            throw Failure.noteMissing
+        }
 
-            try betweenRowAndQueue?(db)
+        try betweenRowAndQueue?(db)
 
-            if operation == "update" {
-                try db.execute(
-                    sql: "DELETE FROM syncQueue WHERE entityType = 'note' AND entityId = ? AND operation = 'update'",
-                    arguments: [write.noteId.value]
-                )
-            }
-            try Self.insertQueueEntry(
-                db,
-                operation: operation,
-                entityType: "note",
-                entityId: write.noteId.value,
-                payload: Self.notePayload(encrypted, includePinned: operation == "create"),
-                at: now
+        if operation == "update" {
+            try db.execute(
+                sql: "DELETE FROM syncQueue WHERE entityType = 'note' AND entityId = ? AND operation = 'update'",
+                arguments: [write.noteId.value]
             )
         }
+        try Self.insertQueueEntry(
+            db,
+            operation: operation,
+            entityType: "note",
+            entityId: write.noteId.value,
+            payload: Self.notePayload(encrypted, includePinned: operation == "create"),
+            at: now
+        )
     }
 
     #if DEBUG

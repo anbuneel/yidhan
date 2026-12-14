@@ -105,6 +105,9 @@ public final class AppSession {
     /// server. Cleared on the next epoch bump.
     @ObservationIgnored private(set) var unverifiedBiometricUnlock: BiometricItemInfo?
     @ObservationIgnored private let puller: (any NotePuller)?
+    /// The sync engine's owner (168-5). Nil until `attachSync`, and in tests that do not
+    /// need it. It syncs the configured test account only.
+    @ObservationIgnored public private(set) var sync: (any SessionSync)?
     @ObservationIgnored private let unlocker: Unlocker
     @ObservationIgnored private let now: @MainActor () -> ContinuousClock.Instant
     @ObservationIgnored private var epoch = 0 {
@@ -201,7 +204,9 @@ public final class AppSession {
             if let restored {
                 await enterLocked(restored)
             } else {
-                // Nobody is signed in, so no stored key has a use.
+                // Nobody is signed in, so no stored key has a use. The local database
+                // stays: a session the server refused may have left unsent words in it,
+                // and only an explicit sign-out deletes them (168-5 review).
                 biometric?.deleteAll()
                 screen = .signIn
             }
@@ -294,7 +299,7 @@ public final class AppSession {
     /// sign-in started meanwhile waits until the server sign-out has finished.
     public func signOut() async {
         guard let gateway, screen != .notConfigured else { return }
-        showSignIn()
+        showSignIn(clearingLocalData: true)
         let previous = pendingSignOut
         let task = Task {
             await previous?.value
@@ -349,6 +354,7 @@ public final class AppSession {
             keyHolder.hold(unlocked.keys, for: user.id)
             biometricOffer = nil
             screen = .unlocked
+            startSyncIfAllowed()
             runFollowUps(unlocked.followUp, passphrase: passphrase, userId: user.id, epoch: started)
             refreshBiometricKey(for: user.id, epoch: started)
         case .success(.wrongPassphrase):
@@ -456,7 +462,13 @@ public final class AppSession {
             oauthProvider = nil
             gateway?.cancelOAuthSignIn()
         }
+        // Clearing a held key first runs its will-clear observers, in order: the sync
+        // session's stop (it registered at unlock, so it runs first: no request, pull or
+        // push of the closing vault starts after it), then the open note's flush, while
+        // the key still encrypts. Then the sync closes its database, whether or not a key
+        // was held (168-5).
         keyHolder.clear()
+        sync?.vaultClosing()
         library.clear()
         if let followUp {
             self.followUp = nil
@@ -598,6 +610,7 @@ public final class AppSession {
             keyHolder.hold(keys, for: user.id)
             unlockMethod = .passphrase
             screen = .unlocked
+            startSyncIfAllowed()
         case .failure(AuthGatewayError.sessionRejected):
             showSignIn()
         case .failure(let error):
@@ -711,8 +724,10 @@ public final class AppSession {
             biometricOffer = nil
             screen = .unlocked
             // Offline: the server's keyCheckVersion was not seen. Check it on the first
-            // read that succeeds, before the library pulls or the key is stored again.
+            // read that succeeds, before the library pulls, sync starts or the key is
+            // stored again.
             if fresh == nil { unverifiedBiometricUnlock = info }
+            startSyncIfAllowed()
         case .stale, .keyCheckFailed:
             keys.wipe()
             biometric.deleteItem(for: user.id)
@@ -892,6 +907,7 @@ public final class AppSession {
         switch BiometricUnlock.decide(keys: keys, userId: user.id, info: info, fresh: account) {
         case .unlock:
             unverifiedBiometricUnlock = nil
+            startSyncIfAllowed()
             return true
         case .stale, .keyCheckFailed:
             let kind = biometric?.kind ?? .faceID
@@ -943,9 +959,21 @@ public final class AppSession {
     /// the screen or the user changed while it ran, so a pull that returns after a lock,
     /// a sign-out or a sign-in as someone else shows and keeps nothing.
     public func loadLibrary() async {
-        guard screen == .unlocked, let puller, let keys = keyHolder.keys, let userId = keyHolder.userId else { return }
+        var refresh = false
+        if case .loaded = library.state { refresh = true }
+        await loadLibrary(refresh: refresh)
+    }
+
+    private func loadLibrary(refresh: Bool) async {
+        guard screen == .unlocked, let keys = keyHolder.keys, let userId = keyHolder.userId else { return }
         // A Face ID unlock decided offline is checked against the server before any pull.
         guard await verifyOfflineBiometricUnlock() else { return }
+        guard screen == .unlocked, keyHolder.keys === keys else { return }
+        if let sync, sync.isOpen(for: userId) {
+            await loadLocalLibrary(sync, keys: keys, userId: userId, refresh: refresh)
+            return
+        }
+        guard let puller else { return }
         let started = epoch
         let generation = library.beginLoad()
         // Decrypting and previewing every note is CPU work; keep it off the main actor.
@@ -977,10 +1005,50 @@ public final class AppSession {
     /// changes nothing here. The privacy cover is the view's (`PrivacyCover`).
     public func sceneDidChange(to phase: AppPhase) {
         switch phase {
-        case .background: didEnterBackground()
-        case .active: didBecomeActive()
+        case .background:
+            didEnterBackground()
+            sync?.appEnteredBackground()
+        case .active:
+            // Auto-lock first: a vault that locks here starts no sync.
+            didBecomeActive()
+            sync?.appBecameActive()
         case .inactive: break
         }
+    }
+
+    // MARK: Sync (168-5)
+
+    /// Attaches the sync engine's owner. Call once, before `start()`.
+    public func attachSync(_ sync: any SessionSync) {
+        guard self.sync == nil else { return }
+        self.sync = sync
+        sync.onLocalChange = { [weak self] in
+            guard let self, self.screen == .unlocked else { return }
+            Task { await self.loadLibrary(refresh: false) }
+        }
+        sync.onSessionRefused = { [weak self] in
+            guard let self, self.screen == .unlocked else { return }
+            self.showSignIn()
+        }
+    }
+
+    /// Starts sync for the open vault, if this account gets one. Only from `.unlocked`
+    /// with keys held, and never while a Face ID unlock decided offline is unverified.
+    private func startSyncIfAllowed() {
+        guard
+            let sync, screen == .unlocked, unverifiedBiometricUnlock == nil,
+            let user, keyHolder.keys != nil, keyHolder.userId == user.id
+        else { return }
+        sync.vaultOpened(userId: user.id, keyHolder: keyHolder)
+    }
+
+    /// The library from the local store, for an account with a sync open.
+    private func loadLocalLibrary(_ sync: any SessionSync, keys: MasterKey, userId: LowercaseUUID, refresh: Bool) async {
+        let started = epoch
+        let generation = library.beginLoad()
+        let result = await sync.localLibrary(keys: keys, userId: userId, refresh: refresh)
+        guard epoch == started, screen == .unlocked, keyHolder.userId == userId else { return }
+        library.finishLoad(generation, with: result)
     }
 
     // MARK: Auto-lock
@@ -1196,6 +1264,8 @@ public final class AppSession {
         keyHolder.hold(keys, for: user.id)
         unlockMethod = .passphrase
         screen = .unlocked
+        // The setup's keys are an unlock too (168-5). Never while `.setUp`.
+        startSyncIfAllowed()
     }
 
     /// The screen for an account with no `encryption_salt`: setup here when this gateway
@@ -1331,12 +1401,27 @@ public final class AppSession {
         }
     }
 
+    /// The server refused the session somewhere outside `AppSession` (the deletion
+    /// flow). Back to sign-in like every other refusal: keys and screen cleared, sync
+    /// stopped, and the local database kept, since it may hold words not yet sent. Only
+    /// the reader's own sign-out deletes it (168-5).
+    public func sessionWasRefused() {
+        guard screen != .notConfigured, screen != .signIn else { return }
+        showSignIn()
+    }
+
     /// Back to sign-in with nothing of the last user left on screen or in memory.
-    private func showSignIn() {
+    ///
+    /// `clearingLocalData`: the explicit sign-out only. It deletes the local database,
+    /// as the web's `signOut` deletes IndexedDB (sync state, then the offline database).
+    /// A session the server refused keeps it: that is not the reader's choice, and the
+    /// queue may hold words not yet sent. The web clears only in-memory sync state then.
+    private func showSignIn(clearingLocalData: Bool = false) {
         epoch += 1
-        // Sign-out, or a session the server refused: no stored key outlives it, for any
-        // user.
+        // No stored key outlives it, for any user. The epoch bump above already stopped
+        // sync and closed the database.
         biometric?.deleteAll()
+        if clearingLocalData { sync?.clearLocalData() }
         biometricOffer = nil
         keyHolder.clear()
         library.clear()

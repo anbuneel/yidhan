@@ -1,0 +1,547 @@
+import Foundation
+import Observation
+import YidhanCore
+
+/// The sync engine for one user and one unlock (milestone 168, session 5).
+///
+/// `NoteSyncHost` builds one after an unlock that holds keys, for the configured test
+/// account only, and closes it on every way out of the unlocked vault. It owns the
+/// engine (store, transport, drain, puller), realtime, the schema check, the triggers
+/// and the background task.
+///
+/// Triggers (`useSyncEngine.ts` on the web): a full sync on unlock, on return to the
+/// foreground and when the network comes back; a push after each local save. One sync
+/// at a time. A full sync asked for while one runs joins it. A push asked for while a
+/// sync runs waits for it, once, however many saves asked. A full sync asked for while
+/// a push runs follows it, once.
+///
+/// Two stops:
+/// - `stopSync()`, from the key holder's will-clear observer (lock, auto-lock, sign-out)
+///   and from a background task that ran out of time: the engine stops, nothing new
+///   starts. Saves still reach the store, so the editor's lock flush keeps its words.
+/// - `close()`, right after the key is wiped: also closes the database. Nothing of this
+///   session reads or writes after it.
+@MainActor
+@Observable
+public final class NoteSyncSession {
+    public let userId: LowercaseUUID
+    @ObservationIgnored public let store: LocalNoteDatabase
+    @ObservationIgnored public let engine: SyncEngine
+    @ObservationIgnored let parts: NoteSyncParts
+    @ObservationIgnored let schemaGate: SchemaGate
+    @ObservationIgnored private let background: (any BackgroundTaskRunner)?
+    @ObservationIgnored private let reachability: (any NetworkReachability)?
+    @ObservationIgnored private var keyObservation: KeyClearObservation?
+
+    /// A sync or push is running.
+    public private(set) var isSyncing = false
+    /// The server database is behind this build. No write, local or remote, runs.
+    public private(set) var databaseBehind: (applied: Int, required: Int)?
+    /// The last sync could not reach the server.
+    public private(set) var isOffline = false
+    /// What went wrong in the last full sync, for the library: `.offline` when a pull
+    /// could not reach the server, `.server` for any other failure. Nil after a clean one.
+    public private(set) var lastSyncFailure: LibraryFailure?
+    /// A pull refused a plaintext row or another user's row (`PullRefusal`). A data
+    /// incident: the library fails closed (`.unsafeData`) until a pull finishes clean.
+    public private(set) var pullRefused = false
+    /// Bumped each time the store changed under the library: a pull, a realtime event,
+    /// a local save, a resolve.
+    public private(set) var revision = 0
+    /// No sync, push or realtime runs any more.
+    public private(set) var syncStopped = false
+    /// The database is closed.
+    public private(set) var isClosed = false
+
+    /// Counts, for tests and the debug self-check.
+    public private(set) var fullSyncRuns = 0
+    public private(set) var pushRuns = 0
+    /// Pushes asked for by the retry timer.
+    public private(set) var retryRuns = 0
+    public private(set) var fullSyncsFinished = 0
+    /// Whether the first full sync since the unlock has finished.
+    public private(set) var firstSyncFinished = false
+
+    @ObservationIgnored var onChange: (@MainActor () -> Void)?
+    @ObservationIgnored var onSessionRefused: (@MainActor () -> Void)?
+
+    private enum Kind { case full, push }
+    @ObservationIgnored private var syncTask: Task<Void, Never>?
+    @ObservationIgnored private var running: Kind?
+    @ObservationIgnored private var fullAgain = false
+    @ObservationIgnored private var pushAgain = false
+    @ObservationIgnored private var realtimeWanted = true
+    @ObservationIgnored private var inBackground = false
+    @ObservationIgnored private var backgroundToken: Int?
+    @ObservationIgnored private var wasOnline: Bool?
+    @ObservationIgnored private var retryTask: Task<Void, Never>?
+    @ObservationIgnored private let retryPolicy: RetryPolicy
+
+    /// Builds the engine over `parts`. Every part refuses an account the test-account
+    /// switch does not name, and so does the store, before any request.
+    init(
+        store: LocalNoteDatabase,
+        parts: NoteSyncParts,
+        testAccount: TestAccountSetting,
+        schemaGate: SchemaGate,
+        keyHolder: VaultKeyHolder,
+        background: (any BackgroundTaskRunner)?,
+        reachability: (any NetworkReachability)?,
+        retryPolicy: RetryPolicy = .standard
+    ) throws {
+        let transport = try ServerSyncTransport(store: store, server: parts.server, testAccount: testAccount)
+        let drain = SyncDrain(store: store, transport: transport, policy: retryPolicy)
+        self.retryPolicy = retryPolicy
+        let puller = try SyncPuller(store: store, server: parts.server, testAccount: testAccount)
+        engine = try SyncEngine(puller: puller, drain: drain)
+        userId = store.userId
+        self.store = store
+        self.parts = parts
+        self.schemaGate = schemaGate
+        self.background = background
+        self.reachability = reachability
+        // A gate shared with an earlier session may already know the database is behind.
+        if case .databaseBehind(let applied, let required) = schemaGate.compatibility {
+            databaseBehind = (applied, required)
+        }
+        // Runs before the key is wiped, and before any note screen's flush, which
+        // registers later: the engine stops first. A drain started earlier is stopped
+        // here too; `close()` stops it again in case no key was held.
+        keyObservation = keyHolder.observeWillClear { [weak self] in self?.stopSync() }
+        engine.observeRealtime { [weak self] _, outcome in
+            guard case .applied(let applied) = outcome else { return }
+            switch applied {
+            case .unchanged, .stale, .skippedLocalWork, .notHeld, .links(added: 0, removed: 0): return
+            default: break
+            }
+            Task { @MainActor [weak self] in self?.storeChanged() }
+        }
+    }
+
+    // MARK: Lifecycle
+
+    /// The first full sync, then realtime, and the network watch.
+    func start() {
+        guard !syncStopped else { return }
+        reachability?.start { [weak self] online in
+            Task { @MainActor [weak self] in self?.networkChanged(online: online) }
+        }
+        requestFullSync()
+    }
+
+    /// Stops the engine and every trigger. Nothing new starts; saves still reach the
+    /// store until `close()`.
+    public func stopSync() {
+        guard !syncStopped else { return }
+        syncStopped = true
+        keyObservation?.cancel()
+        keyObservation = nil
+        engine.observeRealtime(nil)
+        engine.stop()
+        reachability?.stop()
+        syncTask?.cancel()
+        retryTask?.cancel()
+        retryTask = nil
+        fullAgain = false
+        pushAgain = false
+        endBackgroundTask()
+    }
+
+    /// Stops, then closes the database.
+    public func close() {
+        stopSync()
+        guard !isClosed else { return }
+        isClosed = true
+        onChange = nil
+        onSessionRefused = nil
+        try? store.close()
+    }
+
+    // MARK: Triggers
+
+    /// A full sync: pull, then push, hydrating when due. Joins one already running.
+    public func requestFullSync() {
+        guard !syncStopped else { return }
+        switch running {
+        case .full: return
+        case .push:
+            fullAgain = true
+            return
+        case nil:
+            run(.full)
+        }
+    }
+
+    /// A push, after a local save. Waits for a running sync, once.
+    public func requestPush() {
+        guard !syncStopped else { return }
+        if running != nil {
+            pushAgain = true
+            return
+        }
+        run(.push)
+    }
+
+    /// Runs a full sync and waits for one to finish. Pull to refresh.
+    public func syncAndWait() async {
+        let before = fullSyncsFinished
+        requestFullSync()
+        while !syncStopped, fullSyncsFinished == before, let task = syncTask {
+            await task.value
+        }
+    }
+
+    /// Waits until no sync runs. For tests and the debug self-check.
+    public func settle() async {
+        while let task = syncTask { await task.value }
+    }
+
+    func enterForeground() {
+        inBackground = false
+        endBackgroundTask()
+        guard !syncStopped else { return }
+        realtimeWanted = true
+        requestFullSync()
+    }
+
+    /// The app went to the background. The open note was flushed first, by the app. A
+    /// sync running now, or the push of queued work, runs inside a background task.
+    func enterBackground() {
+        inBackground = true
+        // No retry from the background: the next foreground runs a full sync anyway.
+        retryTask?.cancel()
+        retryTask = nil
+        guard !syncStopped else { return }
+        if running == nil, (try? store.queueCounts().pending ?? 0) ?? 0 > 0 {
+            requestPush()
+        }
+        if running != nil { beginBackgroundTask() }
+    }
+
+    private func networkChanged(online: Bool) {
+        let previous = wasOnline
+        wasOnline = online
+        if !online { isOffline = true }
+        guard !syncStopped, online, previous == false else { return }
+        realtimeWanted = true
+        // In the background nothing new starts: the return to the foreground syncs.
+        guard !inBackground else { return }
+        requestFullSync()
+    }
+
+    // MARK: Running
+
+    private func run(_ kind: Kind) {
+        // As the web, which sends nothing while `navigator.onLine` is false: no attempt
+        // while the network watch says offline, so a queued write gains no retry and no
+        // back-off delay. The watch coming back runs a full sync.
+        guard wasOnline != false else {
+            // Nothing runs, so a background task begun for it must end here (a
+            // follow-up latched by `finished` lands here too).
+            if running == nil { endBackgroundTask() }
+            return
+        }
+        retryTask?.cancel()
+        retryTask = nil
+        running = kind
+        isSyncing = true
+        if inBackground { beginBackgroundTask() }
+        syncTask = Task { [weak self] in
+            guard let self else { return }
+            switch kind {
+            case .full: await self.performFullSync()
+            case .push: await self.performPush()
+            }
+            self.finished(kind)
+        }
+    }
+
+    private func finished(_ kind: Kind) {
+        syncTask = nil
+        running = nil
+        isSyncing = false
+        if kind == .full {
+            fullSyncsFinished += 1
+            firstSyncFinished = true
+        }
+        guard !syncStopped else { return }
+        if fullAgain {
+            fullAgain = false
+            pushAgain = false
+            run(.full)
+        } else if pushAgain {
+            pushAgain = false
+            run(.push)
+        } else {
+            endBackgroundTask()
+            scheduleRetry()
+        }
+    }
+
+    /// The web retries on a 60-second timer. iOS instead asks for one push when the
+    /// first entry that failed may be sent again, in the foreground only. Each failure
+    /// lengthens the wait (`RetryPolicy`), and a blocked entry is never retried.
+    private func scheduleRetry() {
+        retryTask?.cancel()
+        retryTask = nil
+        guard !syncStopped, !inBackground, wasOnline != false, let entries = try? store.drainableQueue().ready else { return }
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        // Only entries the drain would send (not held for a conflict), and only a time
+        // still ahead: an entry due now that the push just left alone is held by
+        // something else, and asking again at once would loop.
+        let due = entries.compactMap { retryPolicy.earliestNextAttempt(for: $0, now: now) }.filter { $0 > now }.min()
+        guard let due else { return }
+        let wait = max(due - now, 0) + 20
+        retryTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(wait))
+            guard !Task.isCancelled, self?.inBackground == false else { return }
+            self?.retryRuns += 1
+            self?.requestPush()
+        }
+    }
+
+    private func performFullSync() async {
+        fullSyncRuns += 1
+        guard await schemaAllowsWrites() else { return }
+        do {
+            let outcome = try await engine.syncHydratingWhenDue()
+            guard !syncStopped else { return }
+            if outcome.sync?.push?.sessionEnded == true {
+                handle(SyncFailure.sessionEnded)
+                return
+            }
+            pullRefused = false
+            lastSyncFailure = Self.failure(of: outcome)
+            isOffline = lastSyncFailure == .offline
+            if Self.changedStore(outcome) { storeChanged() }
+        } catch {
+            guard !syncStopped else { return }
+            handle(error)
+            if error is PullRefusal {
+                pullRefused = true
+                lastSyncFailure = .unsafeData
+                storeChanged()
+            } else if let failure = error as? SyncFailure, failure != .sessionEnded {
+                lastSyncFailure = failure.isRetryable && failure.urlError != nil ? .offline : .server
+            } else if !(error is SyncFailure) {
+                lastSyncFailure = .server
+            }
+        }
+        guard !syncStopped, !inBackground, realtimeWanted else { return }
+        realtimeWanted = false
+        do {
+            try await engine.startRealtime(source: parts.realtime, links: parts.server)
+        } catch {
+            // Treated as offline. The next foreground or network change tries again, and
+            // the pull catches up meanwhile.
+            realtimeWanted = true
+            if !syncStopped, let failure = error as? SyncFailure, failure == .sessionEnded { onSessionRefused?() }
+        }
+        if syncStopped { engine.stopRealtime() }
+    }
+
+    private func performPush() async {
+        pushRuns += 1
+        guard await schemaAllowsWrites() else { return }
+        do {
+            let result = try await engine.processQueue()
+            guard !syncStopped else { return }
+            if result.sessionEnded {
+                handle(SyncFailure.sessionEnded)
+                return
+            }
+            if result.processed > 0 || result.conflicts > 0 { storeChanged() }
+        } catch {
+            guard !syncStopped else { return }
+            handle(error)
+        }
+    }
+
+    /// Reads `schema_version` until it has a definite answer. A database known to be
+    /// behind stops every write, and the app says so.
+    private func schemaAllowsWrites() async -> Bool {
+        if case .ok = schemaGate.compatibility { return true }
+        let read = await parts.readSchema()
+        guard !syncStopped else { return false }
+        let answer = SchemaGuard.classify(read)
+        if case .databaseBehind(let applied, let required) = answer {
+            schemaGate.update(answer)
+            databaseBehind = (applied, required)
+            return false
+        }
+        // Only a definite "ok" clears a database known to be behind. A re-read that is
+        // offline or fails proves nothing: the block stays, and so does the notice.
+        if case .databaseBehind = schemaGate.compatibility, !Self.isOK(answer) { return false }
+        schemaGate.update(answer)
+        databaseBehind = nil
+        return true
+    }
+
+    private static func isOK(_ compatibility: SchemaCompatibility) -> Bool {
+        if case .ok = compatibility { return true }
+        return false
+    }
+
+    private func handle(_ error: any Error) {
+        if let failure = error as? SyncFailure {
+            if failure == .sessionEnded {
+                onSessionRefused?()
+                return
+            }
+            if failure.isRetryable { isOffline = true }
+        }
+    }
+
+    /// The library's word for a sync's recorded pull errors. Thrown failures are
+    /// handled where they are caught.
+    private static func failure(of outcome: SyncEngine.DueSyncOutcome) -> LibraryFailure? {
+        var errors: [PullError] = outcome.sync?.pull?.errors ?? []
+        if let hydration = outcome.hydration {
+            switch hydration {
+            case .complete(let pull), .incomplete(let pull): errors += pull.errors
+            default: break
+            }
+        }
+        guard !errors.isEmpty else { return nil }
+        return errors.contains { $0.failure.urlError != nil && $0.failure.isRetryable } ? .offline : .server
+    }
+
+    private static func changedStore(_ outcome: SyncEngine.DueSyncOutcome) -> Bool {
+        if let hydration = outcome.hydration, case .complete(let pull) = hydration, changed(pull) { return true }
+        if let hydration = outcome.hydration, case .incomplete(let pull) = hydration, changed(pull) { return true }
+        guard let sync = outcome.sync else { return false }
+        if let pull = sync.pull, changed(pull) { return true }
+        if let push = sync.push, push.processed > 0 || push.conflicts > 0 { return true }
+        return false
+    }
+
+    private static func changed(_ pull: PullResult) -> Bool {
+        pull.pulledNotes > 0 || pull.pulledTags > 0 || pull.deletedNotes > 0 || pull.deletedTags > 0
+            || pull.linksAdded > 0 || pull.linksRemoved > 0
+    }
+
+    func storeChanged() {
+        guard !isClosed else { return }
+        revision += 1
+        onChange?()
+    }
+
+    // MARK: Background task
+
+    private func beginBackgroundTask() {
+        guard backgroundToken == nil, let background else { return }
+        backgroundToken = background.begin { [weak self] in self?.backgroundTimeRanOut() }
+    }
+
+    /// The system's time ran out mid-sync. The engine stops cleanly: a batch already
+    /// sent records what came back, and every entry not sent stays queued, as it was.
+    /// The next foreground starts a fresh sync.
+    private func backgroundTimeRanOut() {
+        engine.stop()
+        syncTask?.cancel()
+        fullAgain = false
+        pushAgain = false
+        realtimeWanted = true
+        endBackgroundTask()
+    }
+
+    private func endBackgroundTask() {
+        guard let token = backgroundToken else { return }
+        backgroundToken = nil
+        background?.end(token)
+    }
+
+    // MARK: Notes
+
+    /// Whether a note may be edited now: the test account (the store checks again) and
+    /// a database that is not known to be behind.
+    public var mayEdit: Bool { !isClosed && !schemaGate.blocksWrites }
+
+    /// Opens a stored note for the note screen, with the store its autosaver writes to.
+    /// Nil when the note is gone. A row that will not open is `.locked`: never edited,
+    /// never saved over. A plaintext row (which this table cannot hold) opens locked too.
+    public func openNote(_ noteId: LowercaseUUID, keys: MasterKey) -> (opening: NoteScreenOpening, store: EditorNoteStore)? {
+        guard !isClosed, let row = try? store.note(id: noteId) else { return nil }
+        let opening = (try? NoteScreenOpening.open(row.fields, noteId: noteId, userId: userId, keys: keys, mayEdit: mayEdit)) ?? .locked
+        return (opening, EditorNoteStore(session: self, basedOn: row.contentHash))
+    }
+
+    /// A new, empty note. Nil when editing is off.
+    public func newNote() -> (opening: NoteScreenOpening, store: EditorNoteStore)? {
+        guard mayEdit else { return nil }
+        return (.editable(.newNote(userId: userId)), EditorNoteStore(session: self, basedOn: nil))
+    }
+
+    /// The stored row of a note, for the note screen's status line and for another
+    /// device's newer copy.
+    public func storedNote(_ noteId: LowercaseUUID) -> StoredNoteRow? {
+        guard !isClosed else { return nil }
+        return try? store.note(id: noteId)
+    }
+
+    /// Another device's newer copy of the open note, for the note screen to show: the
+    /// stored row is synced, not trashed, opens, and is not the version the editor's
+    /// words are based on. Nil otherwise, and always for a new note (nothing to compare).
+    /// The caller shows it only when the screen holds no unsaved words; with unsaved
+    /// words the next save records a conflict instead (`applyEditorSave`).
+    public func newerCopy(of noteId: LowercaseUUID, basedOn: String?, keys: MasterKey) -> (note: NoteForEditing, contentHash: String)? {
+        guard let basedOn, let row = storedNote(noteId), row.syncStatus == "synced", row.deletedAt == nil, row.contentHash != basedOn else { return nil }
+        guard case .editable(let note)? = try? NoteScreenOpening.open(row.fields, noteId: noteId, userId: userId, keys: keys, mayEdit: mayEdit) else { return nil }
+        return (note, row.contentHash)
+    }
+
+    /// Whether the server confirmed this content of the note: the status line's "Synced".
+    public func isConfirmed(_ noteId: LowercaseUUID, contentHash: String?) -> Bool {
+        guard !isClosed, let contentHash else { return false }
+        return (try? store.isServerConfirmed(noteId: noteId, contentHash: contentHash)) ?? false
+    }
+
+    fileprivate func didSave(_ outcome: EditorSaveOutcome) {
+        storeChanged()
+        requestPush()
+    }
+
+    // MARK: Conflicts
+
+    public func conflictPreview(noteId: LowercaseUUID, keys: MasterKey) throws -> NoteConflictPreview? {
+        try store.conflictPreview(noteId: noteId, keys: keys, keysUserId: userId)
+    }
+
+    public func resolveConflict(noteId: LowercaseUUID, choice: NoteConflictChoice, expected: NoteConflictToken, keys: MasterKey) async throws {
+        guard !syncStopped else { throw ConflictResolveError.stopped }
+        _ = try await engine.resolveConflict(noteId: noteId, choice: choice, expected: expected, keys: keys, keysUserId: userId)
+        storeChanged()
+        requestPush()
+    }
+}
+
+/// The store the open note's autosaver writes to (168-5). It saves through
+/// `applyEditorSave`, so a version another device sent while the editor held older
+/// words is kept as a conflict, never written over. After each save it asks for a push.
+public final class EditorNoteStore: NoteWriteStore {
+    public let userId: LowercaseUUID
+    private weak var session: NoteSyncSession?
+    private let store: LocalNoteDatabase
+    /// The content hash the editor's words are based on. Nil for a new note.
+    public private(set) var basedOn: String?
+
+    @MainActor
+    init(session: NoteSyncSession, basedOn: String?) {
+        self.session = session
+        store = session.store
+        userId = session.userId
+        self.basedOn = basedOn
+    }
+
+    public func apply(_ write: NoteWrite) throws {
+        let outcome = try store.applyEditorSave(write, basedOn: basedOn)
+        basedOn = write.encrypted.contentHash
+        let session = self.session
+        MainActor.assumeIsolated { session?.didSave(outcome) }
+    }
+
+    /// The editor now shows another device's copy, whose hash this is.
+    public func adopt(contentHash: String) {
+        basedOn = contentHash
+    }
+}
