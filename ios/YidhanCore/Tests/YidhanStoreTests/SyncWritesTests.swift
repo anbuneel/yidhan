@@ -878,6 +878,30 @@ struct SyncWriteTagTests {
         #expect(result.failed == 1)
         #expect(try h.store.tag(id: tag.value) != nil)
     }
+
+    /// iOS (PR 345 Claude review): a rename of a tag another device deleted removes
+    /// the local tag with its links and queued links, so no link is left to retry
+    /// against a missing tag until it is stale-blocked.
+    @Test func aRenameOfATagDeletedElsewhereDropsItsLinksToo() async throws {
+        let h = try await WriteHarness.make()
+        let tag = LowercaseUUID(UUID())
+        let linked = try h.createNote()
+        let queuedOnly = try h.createNote()
+        try h.store.createTag(id: tag, name: "Fake", color: "gold", at: h.clock)
+        try h.store.addTagToNote(noteId: LowercaseUUID(linked)!, tagId: tag, at: h.clock)
+        try await h.runDrain()
+        h.fake.otherDeviceDeletesTag(tag.value)
+        try h.store.enqueue(.update, entityType: .tag, entityId: tag.value, payload: #"{"name":"Renamed","color":"sage"}"#, at: h.clock)
+        try h.store.addTagToNote(noteId: LowercaseUUID(queuedOnly)!, tagId: tag, at: h.clock)
+
+        let result = try await h.runDrain(concurrency: 1)
+
+        #expect(result.failed == 0)
+        #expect(try h.store.tag(id: tag.value) == nil)
+        #expect(try h.store.noteTagLinks().filter { $0.tagId == tag.value }.isEmpty)
+        #expect(try h.store.queueEntries().isEmpty)
+        #expect(h.fake.tags.isEmpty)
+    }
 }
 
 /// A flag set once, safe to read from any thread.

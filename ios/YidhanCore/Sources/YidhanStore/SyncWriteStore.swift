@@ -248,6 +248,12 @@ extension LocalNoteDatabase {
     func deleteLocalTag(tagId: String) throws {
         try checkWritable(userId)
         try queue.write { db in
+            // The server's delete cascaded to its links. Do the same here, and drop
+            // queued links and writes for the tag: a link to a missing tag fails with
+            // 23503 on every drain until it is stale-blocked. The web keeps them.
+            try db.execute(sql: "DELETE FROM noteTags WHERE tagId = ?", arguments: [tagId])
+            try db.execute(sql: "DELETE FROM syncQueue WHERE entityType = 'noteTag' AND entityId LIKE ?", arguments: ["%:\(tagId)"])
+            try db.execute(sql: "DELETE FROM syncQueue WHERE entityType = 'tag' AND entityId = ?", arguments: [tagId])
             try db.execute(sql: "DELETE FROM tags WHERE id = ?", arguments: [tagId])
         }
     }

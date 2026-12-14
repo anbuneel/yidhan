@@ -383,6 +383,14 @@ final class FakeWriteServer: @unchecked Sendable {
         }
     }
 
+    /// A tag deleted on another device, with the cascade to its links.
+    func otherDeviceDeletesTag(_ id: String) {
+        lock.withLock {
+            tagsById[id] = nil
+            links = links.filter { $0.tagId != id }
+        }
+    }
+
     func putTag(_ row: TagRow) { lock.withLock { tagsById[row.id] = row } }
 
     func putLink(_ link: Link) { lock.withLock { _ = links.insert(link) } }
