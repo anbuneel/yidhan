@@ -26,8 +26,9 @@ struct UnlockTimingTests {
             #expect(value >= 1, "an Argon2id run over 64 MiB cannot take under a millisecond")
             #expect(value < 30_000)
         }
-        // The wrong-passphrase path derives twice.
-        #expect(report.wrongPassphraseMilliseconds > report.oneDerivationMilliseconds)
+        // No comparison between the figures: medians taken at different moments swap
+        // order on a busy machine. That a wrong passphrase also tries the legacy path is
+        // covered by the unlock tests.
     }
 }
 #endif
