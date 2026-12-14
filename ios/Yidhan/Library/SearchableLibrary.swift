@@ -1,0 +1,221 @@
+import SwiftUI
+import YidhanCore
+
+// Search in the library (172-2), after the web's search box and results
+// (`docs/ui-layout.md`, "Search Operators" and "Empty search").
+//
+// - No query: the library in its chapters.
+// - Operators only: the notes that pass, still in their chapters.
+// - Free text: one ranked section, every result at once, the matched words marked.
+// - Nothing found: "No matching notes" and "Clear search". This is not the empty
+//   library ("Your notes await"), which `LibraryScreen` shows before search is offered.
+//
+// The query lives in `LibrarySearch`, in memory. Nothing here writes it anywhere: no
+// scene storage, no state restoration, no pasteboard, no logging.
+
+/// The library list with a search field above it.
+struct SearchableLibrary: View {
+    let notes: [LibraryNote]
+    let refreshFailure: LibraryFailure?
+    let now: Date
+    let search: LibrarySearch
+    let onLoad: () async -> Void
+
+    @State private var isSearchPresented = false
+
+    var body: some View {
+        results
+            .searchable(
+                text: Binding(get: { search.query }, set: { search.setQuery($0) }),
+                isPresented: $isSearchPresented,
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: Text(SearchCopy.prompt)
+            )
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .task(id: announcement) {
+                // Once typing stops, as on the web.
+                guard let announcement else { return }
+                try? await Task.sleep(for: .milliseconds(900))
+                guard !Task.isCancelled else { return }
+                AccessibilityNotification.Announcement(announcement).post()
+            }
+    }
+
+    @ViewBuilder private var results: some View {
+        let outcome = search.outcome
+        if outcome.isEmptyResult {
+            SearchEmptyView {
+                search.clearQuery()
+                isSearchPresented = true
+            }
+        } else {
+            switch outcome {
+            case .all:
+                LibraryList(notes: notes, refreshFailure: refreshFailure, now: now, onLoad: onLoad)
+            case .filtered(let shown):
+                LibraryList(notes: shown, refreshFailure: refreshFailure, now: now, onLoad: onLoad)
+            case .ranked(let shown, let highlights):
+                SearchResultsList(notes: shown, highlights: highlights, refreshFailure: refreshFailure, now: now, onLoad: onLoad)
+            case .pending:
+                SearchPendingView()
+            }
+        }
+    }
+
+    private var announcement: String? {
+        guard let shown = search.outcome.notes else { return nil }
+        return SearchCopy.announcement(count: shown.count)
+    }
+}
+
+/// Free-text results: one ranked section, in the order the search gave.
+struct SearchResultsList: View {
+    let notes: [LibraryNote]
+    let highlights: [LowercaseUUID: [String]]
+    let refreshFailure: LibraryFailure?
+    let now: Date
+    let onLoad: () async -> Void
+
+    var body: some View {
+        List {
+            if let refreshFailure {
+                Text(LibraryCopy.refreshFailed(refreshFailure))
+                    .font(LibraryFonts.preview)
+                    .foregroundStyle(Theme.textSecondary)
+                    .listRowBackground(Theme.bgSecondary)
+            }
+            // A locked note never reaches here: it has no text to match.
+            ForEach(notes) { note in
+                NavigationLink(value: note.id) {
+                    SearchResultRow(note: note, terms: highlights[note.id] ?? [], now: now)
+                }
+                .listRowBackground(Theme.bgPrimary)
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Theme.bgPrimary)
+        .listRowSeparatorTint(Theme.glassBorder)
+        .scrollDismissesKeyboard(.immediately)
+        .refreshable { await onLoad() }
+    }
+}
+
+/// A result: the title with its matches marked, then a snippet around the matches in
+/// the body, or the usual preview when the body has none.
+struct SearchResultRow: View {
+    let note: LibraryNote
+    let terms: [String]
+    let now: Date
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var titleLine: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+    }
+
+    var body: some View {
+        let title = note.preview?.title ?? NotePreview.untitled
+        let snippet = SearchText.snippet(SearchText.snippetSource(title: note.title, content: note.content), terms: terms)
+        VStack(alignment: .leading, spacing: 4) {
+            titleLine {
+                if note.pinned {
+                    Image(systemName: "bookmark.fill")
+                        .font(.caption)
+                        .foregroundStyle(Theme.brandMarigold)
+                        .accessibilityLabel("Pinned")
+                }
+                Text(SearchHighlight.attributed(SearchText.highlight(title, terms: terms)))
+                    .font(LibraryFonts.rowTitle)
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+                if !typeSize.isAccessibilitySize {
+                    Spacer(minLength: 8)
+                }
+                if let date = note.shownDate {
+                    Text(verbatim: LibraryTime.relative(date, now: now))
+                        .font(LibraryFonts.date)
+                        .foregroundStyle(Theme.textTertiary)
+                        .lineLimit(1)
+                        .layoutPriority(1)
+                }
+            }
+            if let snippet {
+                Text(SearchHighlight.attributed(snippet))
+                    .font(LibraryFonts.preview)
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+            } else if let preview = note.preview?.preview, !preview.isEmpty {
+                Text(verbatim: preview)
+                    .font(LibraryFonts.preview)
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+            }
+            if let first = note.tags.first {
+                Text(verbatim: note.tags.count > 1 ? "\(first.name) +\(note.tags.count - 1)" : first.name)
+                    .font(LibraryFonts.tag)
+                    .foregroundStyle(Theme.textTertiary)
+                    .lineLimit(1)
+            }
+        }
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Marked text, after the web's `<mark>`: the accent glow behind the primary text.
+enum SearchHighlight {
+    static func attributed(_ runs: [SearchTextRun]) -> AttributedString {
+        var result = AttributedString()
+        for run in runs {
+            // Plain text: a note's words are never read as markup.
+            var piece = AttributedString(run.text)
+            if run.isMatch {
+                piece.backgroundColor = Theme.accentGlow
+                piece.foregroundColor = Theme.textPrimary
+            }
+            result += piece
+        }
+        return result
+    }
+}
+
+/// "No matching notes", with a way back to the whole library.
+struct SearchEmptyView: View {
+    let onClear: () -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Text(SearchCopy.noMatches)
+                .font(SessionFonts.title)
+                .foregroundStyle(Theme.textPrimary)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            // Accent text, not a filled button, as on the web.
+            Button(SearchCopy.clear, action: onClear)
+                .font(SessionFonts.body)
+                .foregroundStyle(Theme.accentText)
+                .buttonStyle(.borderless)
+        }
+        .padding(32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.bgPrimary)
+    }
+}
+
+/// Shown for a free-text query until the index of a fresh load is ready.
+struct SearchPendingView: View {
+    var body: some View {
+        VStack(spacing: 16) {
+            ProgressView().tint(Theme.accent)
+            Text(SearchCopy.searching)
+                .font(LibraryFonts.preview)
+                .foregroundStyle(Theme.textSecondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+}

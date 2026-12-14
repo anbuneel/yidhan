@@ -74,6 +74,7 @@ struct SessionRootView: View {
                         onLoad: { await session.loadLibrary() },
                         onLock: { session.lock() },
                         onSignOut: { Task { await session.signOut() } },
+                        search: session.library.search,
                         onSettings: openSettings
                     )
                 }
