@@ -151,27 +151,45 @@ public final class OpenNoteRegistry<Model: AnyObject> {
     }
 
     /// Puts a kept draft into its note's open screen, as unsaved words: only on the
-    /// reader's tap. `apply` loads the body and sets the title. The screen's save base
-    /// becomes the version the draft was based on, so the normal save records a
-    /// conflict rather than write over a newer copy from another device. The draft file
-    /// stays until those words are saved. Returns why it did nothing, or nil.
+    /// reader's tap. `slot` is the draft the reader is looking at; nil takes the one the
+    /// screen offers. `apply` loads the body and sets the title, and says whether it
+    /// did. The screen's save base becomes the version the draft was based on, so the
+    /// normal save records a conflict rather than write over a newer copy from another
+    /// device. The draft file stays until those words are saved; if the store already
+    /// holds them, it goes at once and the base is left alone. Returns why it did
+    /// nothing, or nil.
     @discardableResult
-    public func restoreDraft(_ noteId: LowercaseUUID, apply: (Model, KeptDraft, EditableNote) -> Void) -> KeptDraftOffers.RestoreRefusal? {
+    public func restoreDraft(_ noteId: LowercaseUUID, slot: String? = nil, apply: (Model, KeptDraft, EditableNote) -> Bool) -> KeptDraftOffers.RestoreRefusal? {
         guard !isRetired, let entry = entries[noteId] else { return .notOffered }
-        let decision = keptDrafts.restorable(noteId, screenHoldsUnsavedWords: hooks.holdsUnsavedWords(entry.model))
+        let decision = keptDrafts.restorable(noteId, slot: slot, screenHoldsUnsavedWords: hooks.holdsUnsavedWords(entry.model))
         switch decision {
         case .failure(let refusal):
             return refusal
         case .success(let restore):
+            let previousBase = entry.store.basedOn
             // A never-saved note's screen has no base: its first save creates the row.
-            if let base = restore.draft.basedOn { entry.store.adopt(contentHash: base) }
-            apply(entry.model, restore.draft, restore.note)
+            // A screen with no base never takes a draft that has one.
+            if let base = restore.draft.basedOn {
+                guard previousBase != nil else { return .notApplied }
+                entry.store.adopt(contentHash: base)
+            }
+            guard apply(entry.model, restore.draft, restore.note) else {
+                if let previousBase { entry.store.adopt(contentHash: previousBase) }
+                return .notApplied
+            }
             // A draft the screen held before (its own failed background save) stays a
             // file of its own, offered again; the screen now holds the restored one.
             leftScreen(noteId)
             ownedDrafts[noteId] = restore.slot
             keptDrafts.markOnScreen(slot: restore.slot)
-            _ = hooks.flush(entry.model, .checkpoint)
+            let saved = hooks.flush(entry.model, .checkpoint)
+            // Saved with nothing to write: the store already holds these words. The
+            // draft is needless, and the screen's base is the stored version again.
+            if saved, ownedDrafts[noteId] == restore.slot, !hooks.holdsUnsavedWords(entry.model) {
+                if let previousBase { entry.store.adopt(contentHash: previousBase) }
+                ownedDrafts[noteId] = nil
+                keptDrafts.deleted(slot: restore.slot)
+            }
             return nil
         }
     }

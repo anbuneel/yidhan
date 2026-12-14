@@ -168,6 +168,8 @@ struct SyncSelfCheck {
         await check("a save that fails at an auto-lock is kept, offered and restored", keys, keptAtAutoLock)
         await check("a save that fails in the background is kept through a kill", keys, keptAtBackgroundThenKill)
         await check("a draft that cannot be written never stops the lock", keys, lockWithADraftThatCannotBeWritten)
+        await check("of two drafts, the one chosen is the one restored", keys, twoDraftsRestoreTheChosenOne)
+        await check("a draft with no base is never restored over a later save", keys, aDraftWithNoBaseIsNotRestoredOverALaterSave)
         log("SYNC-SELF-CHECK DONE passed=\(tally.passed) failed=\(tally.failed)")
         return tally.failed
     }

@@ -64,7 +64,56 @@ struct KeptDraftShouldNotFireTests {
         #expect(throws: KeptDrafts.Failure.notAllowed) { try drafts.write(draft, keys: HeldKeys(keys: Kit.key(), userId: Kit.testUser)) }
         drafts.recordLoss()
         #expect(harness.files().isEmpty, "files: \(harness.files())")
-        drafts.clearLoss()
+        #expect(!drafts.wordsWereLost, "a loss was recorded for an account that keeps no drafts")
+    }
+
+    // MARK: Slot names
+
+    /// A slot is `<noteId>` or `<noteId>.<n>`, n of 2 or more. Any other name, given to a
+    /// write or a delete or found in the folder, is refused or skipped, and nothing
+    /// outside the folder is touched.
+    @Test func aSlotThatIsMalformedOrLeavesTheFolderIsRefusedAndSkipped() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("kept-slots-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let userDir = root.appendingPathComponent(Kit.testUser.value, isDirectory: true)
+        let drafts = KeptDrafts(userDirectory: userDir, userId: Kit.testUser, mayWrite: true)
+        let keys = HeldKeys(keys: Kit.key(), userId: Kit.testUser)
+        let id = LowercaseUUID(UUID())
+        let other = LowercaseUUID(UUID())
+        let draft = KeptDraft(noteId: id, title: "Fake title", html: "<p>Fake words</p>", basedOn: nil, keptAt: 1)
+        let first = try drafts.write(draft, keys: keys)
+        #expect(first == id.value)
+        let folder = userDir.appendingPathComponent("drafts", isDirectory: true)
+        let sealed = try Data(contentsOf: folder.appendingPathComponent("\(first).draft"))
+
+        // A file beside the folder that a bad slot might reach.
+        let outside = userDir.appendingPathComponent("outside.draft")
+        try Data("fake".utf8).write(to: outside)
+
+        let bad = [
+            "../outside", "..", ".", "", "/tmp/fake", "\(id.value)/../../outside",
+            id.value.uppercased(), "\(id.value).1", "\(id.value).0", "\(id.value).02", "\(id.value).-3",
+            "\(id.value).2.3", "\(id.value).x", "\(id.value).", "\(id.value).draft", other.value, "fake",
+        ]
+        for slot in bad {
+            #expect(throws: KeptDrafts.Failure.cannotWrite, "slot \(slot)") { try drafts.write(draft, keys: keys, replacing: slot) }
+            drafts.delete(slot: slot)
+        }
+        #expect(FileManager.default.fileExists(atPath: outside.path))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["\(id.value).draft"])
+
+        // Files with those names in the folder are never read.
+        for name in ["\(id.value.uppercased()).draft", "\(id.value).1.draft", "\(id.value).02.draft", "\(id.value).2.3.draft",
+                     "\(id.value).x.draft", "fake.draft", "\(id.value).2.draft.tmp"] {
+            try sealed.write(to: folder.appendingPathComponent(name))
+        }
+        try sealed.write(to: folder.appendingPathComponent("\(id.value).2.draft"))
+        let slots = drafts.entries(keys: Kit.key()).map(\.slot).sorted()
+        #expect(slots == [id.value, "\(id.value).2"])
+
+        // A valid slot of this note is replaced in place; a free slot comes next.
+        #expect(try drafts.write(draft, keys: keys, replacing: "\(id.value).2") == "\(id.value).2")
+        #expect(try drafts.write(draft, keys: keys) == "\(id.value).3")
     }
 
     // MARK: No plain text on disk

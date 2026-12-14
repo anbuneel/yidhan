@@ -189,8 +189,8 @@ public final class KeptDrafts {
 
     /// A draft could not be kept. Never throws: the lock goes on whatever happens here.
     public func recordLoss() {
-        Self.lossesInMemory.insert(lossMarker.deletingLastPathComponent().path)
         guard mayWrite else { return }
+        Self.lossesInMemory.insert(lossMarker.deletingLastPathComponent().path)
         do {
             try beforeMarkingLoss?()
             try Data().write(to: lossMarker, options: [.atomic])

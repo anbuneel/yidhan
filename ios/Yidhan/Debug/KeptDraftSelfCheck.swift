@@ -125,6 +125,75 @@ extension SyncSelfCheck {
         try expect(again.keptDrafts.wordsWereLost, "the loss was silent")
         return "locked; the next unlock says words could not be kept"
     }
+
+    /// Two drafts of one note: the one chosen in the Review sheet is the one the note
+    /// screen offers and restores; the other is offered after.
+    func twoDraftsRestoreTheChosenOne(_ lab: SyncLab) async throws -> String? {
+        let (session, notes) = try await open(lab)
+        let id = try await serverNote(lab, session, title: "Fake two drafts")
+        guard let model = notes.model(for: id), let controller = model.controller else { throw Failure(description: "did not open") }
+        SyncLab.type(" first", in: controller)
+        lab.host.schemaGate.update(Self.behind)
+        lab.lock()
+        // The reader opens the note and types other words without a restore; that save
+        // fails too.
+        lab.host.schemaGate.update(.ok(appliedVersion: 1))
+        let (_, second) = try await open(lab)
+        guard let next = second.model(for: id), let nextController = next.controller else { throw Failure(description: "did not reopen") }
+        SyncLab.type(" second", in: nextController)
+        lab.host.schemaGate.update(Self.behind)
+        lab.lock()
+        try expect(draftFiles(lab).count == 2, "drafts: \(draftFiles(lab))")
+        lab.host.schemaGate.update(.ok(appliedVersion: 1))
+
+        let (settled, notes3) = try await open(lab)
+        let first = "<p>Fake words first</p>", later = "<p>Fake words second</p>"
+        guard let older = notes3.keptDrafts.offers.first(where: { $0.draft?.html == first }) else { throw Failure(description: "the older draft is not offered") }
+        try expect(notes3.keptDrafts.offer(for: id)?.draft?.html == later, "the newest is not offered first")
+        notes3.keptDrafts.choose(older)
+        guard let screen = notes3.model(for: id), let saver = screen.autosaver else { throw Failure(description: "did not open") }
+        // As the note screen's Restore does: the slot of the draft it shows.
+        guard let shown = notes3.keptDrafts.offer(for: id), shown == older else { throw Failure(description: "the screen does not show the chosen draft") }
+        try expect(notes3.restoreDraft(id, slot: shown.slot) == nil, "refused")
+        try expect(saver.state == .savedLocally, "did not save: \(saver.state)")
+        try expect(notes3.keptDrafts.offer(for: id)?.draft?.html == later, "the other draft is not offered after")
+        try expect(draftFiles(lab).count == 1, "drafts: \(draftFiles(lab))")
+        await settled.settle()
+        guard let row = lab.server.row(id.value), let payload = row.encryptedPayload, let iv = row.encryptionIv else { throw Failure(description: "no server row") }
+        let synced = try NoteCipher.decrypt(ciphertext: payload, iv: iv, noteId: id, userId: SyncLab.user, keys: lab.keys)
+        try expect(synced.content == first, "the server holds \(synced.content)")
+        return "the chosen draft restored and synced; the other still offered"
+    }
+
+    /// A draft kept before a note's first save is never restored over a version saved
+    /// and synced since: Copy and Discard only.
+    func aDraftWithNoBaseIsNotRestoredOverALaterSave(_ lab: SyncLab) async throws -> String? {
+        let (_, notes) = try await open(lab)
+        guard let id = notes.newNote(), let model = notes.model(for: id), let controller = model.controller else {
+            throw Failure(description: "no new note")
+        }
+        SyncLab.type("Fake kept words", in: controller)
+        model.titleView.text = String(repeating: "Fake long title ", count: 14)
+        model.commitComposition()
+        lab.lock()
+        try expect(draftFiles(lab).count == 1, "drafts: \(draftFiles(lab))")
+
+        let (session, again) = try await open(lab)
+        guard let screen = again.model(for: id), let screenController = screen.controller else { throw Failure(description: "the kept new note did not open") }
+        SyncLab.type("Fake later words", in: screenController)
+        screen.titleView.text = "Fake later title"
+        screen.commitComposition()
+        try expect(screen.flush(.debounce), "the later words did not save")
+        await session.settle()
+        try expect(session.storedNote(id)?.syncStatus == "synced", "not synced")
+        try expect(again.keptDrafts.standing(id) == .changedHere, "standing \(again.keptDrafts.standing(id))")
+        try expect(again.restoreDraft(id) == .notRestorable(.changedHere), "restored over the later save")
+        try expect(again.keptDrafts.copyText(id) != nil, "no Copy")
+        guard let row = lab.server.row(id.value), let payload = row.encryptedPayload, let iv = row.encryptionIv else { throw Failure(description: "no server row") }
+        let synced = try NoteCipher.decrypt(ciphertext: payload, iv: iv, noteId: id, userId: SyncLab.user, keys: lab.keys)
+        try expect(synced.content == "<p>Fake later words</p>", "the server holds \(synced.content)")
+        return "refused; Copy and Discard still offered"
+    }
 }
 
 /// Builds the gallery's kept-draft states: one note whose lock-time save failed, and a

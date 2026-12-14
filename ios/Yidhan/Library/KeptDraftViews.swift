@@ -124,7 +124,10 @@ private struct KeptDraftRow: View {
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 20) {
                 if standing.mayRestore {
-                    Button(KeptDraftCopy.open) { onOpen(offer.noteId) }
+                    Button(KeptDraftCopy.open) {
+                        offers.choose(offer)
+                        onOpen(offer.noteId)
+                    }
                         .accessibilityIdentifier("kept-draft-open")
                 }
                 if offer.draft != nil {
@@ -186,21 +189,26 @@ private struct KeptDraftOfferModifier: ViewModifier {
     }
 
     private func banner(_ offer: KeptDraftOffers.Offer) -> some View {
-        let standing = notes.keptDrafts.standing(noteId)
+        let standing = notes.keptDrafts.standing(of: offer)
         return VStack(alignment: .leading, spacing: 6) {
             Text(verbatim: KeptDraftCopy.offerTitle)
                 .foregroundStyle(Theme.textPrimary)
+            if let draft = offer.draft {
+                Text(Date(timeIntervalSince1970: TimeInterval(draft.keptAt) / 1000), format: .dateTime.month().day().hour().minute())
+                    .foregroundStyle(Theme.textTertiary)
+                    .accessibilityIdentifier("kept-draft-offer-time")
+            }
             Text(verbatim: refusal == .unsavedWordsOnScreen ? KeptDraftCopy.unsavedOnScreen : KeptDraftCopy.standing(standing))
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 20) {
                 if standing.mayRestore {
-                    Button(KeptDraftCopy.restore) { refusal = notes.restoreDraft(noteId) }
+                    Button(KeptDraftCopy.restore) { refusal = notes.restoreDraft(noteId, slot: offer.slot) }
                         .accessibilityIdentifier("kept-draft-restore")
                 }
                 if offer.draft != nil {
                     Button(copied ? KeptDraftCopy.copied : KeptDraftCopy.copy) {
-                        if let text = notes.keptDrafts.copyText(noteId) {
+                        if let text = notes.keptDrafts.copyText(of: offer) {
                             UIPasteboard.general.string = text
                             copied = UIPasteboard.general.string == text
                         }
@@ -224,7 +232,7 @@ private struct KeptDraftOfferModifier: ViewModifier {
         .padding(.top, 8)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .confirmationDialog(KeptDraftCopy.discardTitle, isPresented: $askingToDiscard, titleVisibility: .visible) {
-            Button(KeptDraftCopy.discard, role: .destructive) { notes.keptDrafts.discard(noteId) }
+            Button(KeptDraftCopy.discard, role: .destructive) { notes.keptDrafts.discard(offer) }
             Button(KeptDraftCopy.keep, role: .cancel) {}
         } message: {
             Text(verbatim: KeptDraftCopy.discardMessage)
@@ -237,11 +245,13 @@ private struct KeptDraftOfferModifier: ViewModifier {
 extension NoteScreenModel {
     /// Puts a kept draft in the editor as unsaved words: the body, then the title. The
     /// registry has already checked that the screen held no unsaved words.
-    func restoreKept(title: String, note: EditableNote) {
-        guard let controller, let saver = autosaver else { return }
+    /// False when the screen is not ready: nothing changed.
+    func restoreKept(title: String, note: EditableNote) -> Bool {
+        guard let controller, let saver = autosaver else { return false }
         controller.restoreUnsaved(note)
         titleView.text = title
         titleView.undoManager?.removeAllActions()
         saver.title = title
+        return true
     }
 }

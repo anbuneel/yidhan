@@ -99,10 +99,11 @@ extension HostHarness {
     /// Restores a draft into a screen the way the app does: the body as unsaved words,
     /// then the title.
     @discardableResult
-    func restore(_ noteId: LowercaseUUID, in registry: OpenNoteRegistry<FakeScreen>) -> KeptDraftOffers.RestoreRefusal? {
-        registry.restoreDraft(noteId) { screen, draft, note in
+    func restore(_ noteId: LowercaseUUID, slot: String? = nil, in registry: OpenNoteRegistry<FakeScreen>) -> KeptDraftOffers.RestoreRefusal? {
+        registry.restoreDraft(noteId, slot: slot) { screen, draft, note in
             screen.editor.loadUnsaved(note)
             screen.saver.title = draft.title
+            return true
         }
     }
 

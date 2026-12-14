@@ -23,6 +23,8 @@ public final class KeptDraftOffers {
         case unsavedWordsOnScreen
         /// No such draft, or no such screen.
         case notOffered
+        /// The screen could not take the words. Nothing changed.
+        case notApplied
     }
 
     public struct Offer: Identifiable, Equatable, Sendable {
@@ -48,6 +50,9 @@ public final class KeptDraftOffers {
     /// Drafts whose words are on an open screen: written there at a failed background
     /// save, or restored. Not offered again while that screen is open.
     private(set) var onScreen: Set<String> = []
+    /// The draft the reader chose for each note from the Review sheet, by slot. The note
+    /// screen offers that one first.
+    private var chosen: [LowercaseUUID: String] = [:]
 
     init(session: NoteSyncSession, drafts: KeptDrafts, keyHolder: VaultKeyHolder) {
         self.session = session
@@ -68,12 +73,27 @@ public final class KeptDraftOffers {
             case .unreadable(let noteId, let slot): Offer(slot: slot, noteId: noteId, draft: nil)
             }
         }
+        chosen = chosen.filter { noteId, slot in all.contains { $0.slot == slot && $0.noteId == noteId } }
         wordsWereLost = drafts.wordsWereLost
     }
 
-    /// The newest draft of a note that no screen holds.
+    /// The draft of a note to offer on its screen: the one the reader chose in the
+    /// Review sheet, else the newest that no screen holds.
     public func offer(for noteId: LowercaseUUID) -> Offer? {
-        offers.first { $0.noteId == noteId }
+        let open = offers
+        if let slot = chosen[noteId], let offer = open.first(where: { $0.slot == slot }) { return offer }
+        return open.first { $0.noteId == noteId }
+    }
+
+    /// One offered draft, by its file.
+    public func offer(slot: String) -> Offer? {
+        offers.first { $0.slot == slot }
+    }
+
+    /// The reader picked this draft in the Review sheet: its note's screen offers it.
+    public func choose(_ offer: Offer) {
+        guard !isRetired else { return }
+        chosen[offer.noteId] = offer.slot
     }
 
     /// Where the note of a note's newest offered draft stands now.
@@ -91,6 +111,10 @@ public final class KeptDraftOffers {
             guard draft.basedOn == nil else { return .gone }
             return session.mayEdit ? .newNote : .editingOff
         }
+        // Words kept before the note's first save, and the note has a row now: a save
+        // made since. With no base there is nothing to check a restore against, so it
+        // would write over that version. Copy and Discard only.
+        guard let basedOn = draft.basedOn else { return .changedHere }
         if row.deletedAt != nil { return .inTrash }
         if row.syncStatus == "conflict" { return .inConflict }
         let opening = (try? NoteScreenOpening.open(row.fields, noteId: noteId, userId: session.userId, keys: keys, mayEdit: session.mayEdit)) ?? .locked
@@ -100,16 +124,18 @@ public final class KeptDraftOffers {
         case .readOnly(let note):
             return note.why == .editingOff ? .editingOff : .readOnly
         case .editable:
-            // A version saved on this device since the draft was kept: restoring would
-            // write over it, as the conflict check covers only versions from elsewhere.
-            if row.contentHash != draft.basedOn, row.syncStatus != "synced" { return .changedHere }
+            // Restorable only when the row is the version the draft was based on, or the
+            // save will record a conflict: the check covers synced rows only. A version
+            // saved on this device since, not yet synced, would be written over.
+            if row.contentHash != basedOn, row.syncStatus != "synced" { return .changedHere }
             return .restorable
         }
     }
 
     /// Whether a draft may go into a screen now, and what it holds.
-    func restorable(_ noteId: LowercaseUUID, screenHoldsUnsavedWords: Bool) -> Result<(draft: KeptDraft, note: EditableNote, slot: String), RestoreRefusal> {
-        guard !isRetired, let offer = offer(for: noteId), let draft = offer.draft else {
+    func restorable(_ noteId: LowercaseUUID, slot: String?, screenHoldsUnsavedWords: Bool) -> Result<(draft: KeptDraft, note: EditableNote, slot: String), RestoreRefusal> {
+        let offer = slot.map { self.offer(slot: $0) } ?? offer(for: noteId)
+        guard !isRetired, let offer, offer.noteId == noteId, let draft = offer.draft else {
             return .failure(.notOffered)
         }
         let standing = standing(of: offer)
@@ -154,6 +180,7 @@ public final class KeptDraftOffers {
 
     func markOnScreen(slot: String) {
         onScreen.insert(slot)
+        chosen = chosen.filter { $0.value != slot }
     }
 
     /// The screen left. Its draft, if the file is still there, is offered again.
@@ -166,6 +193,7 @@ public final class KeptDraftOffers {
         drafts.delete(slot: slot)
         onScreen.remove(slot)
         all.removeAll { $0.slot == slot }
+        chosen = chosen.filter { $0.value != slot }
     }
 
     /// The key is clearing: drop every decrypted draft.
@@ -173,6 +201,7 @@ public final class KeptDraftOffers {
         isRetired = true
         all = []
         onScreen = []
+        chosen = [:]
     }
 }
 

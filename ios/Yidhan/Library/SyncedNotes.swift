@@ -57,9 +57,9 @@ final class SyncedNotes {
     /// Restore, on the reader's tap: the kept words go into the open screen as unsaved
     /// words (`KeptDraftViews.swift`).
     @discardableResult
-    func restoreDraft(_ noteId: LowercaseUUID) -> KeptDraftOffers.RestoreRefusal? {
+    func restoreDraft(_ noteId: LowercaseUUID, slot: String? = nil) -> KeptDraftOffers.RestoreRefusal? {
         registry.model(noteId)?.commitComposition()
-        return registry.restoreDraft(noteId) { model, draft, note in model.restoreKept(title: draft.title, note: note) }
+        return registry.restoreDraft(noteId, slot: slot) { model, draft, note in model.restoreKept(title: draft.title, note: note) }
     }
 
     /// True once the key cleared: every model is gone and nothing opens.

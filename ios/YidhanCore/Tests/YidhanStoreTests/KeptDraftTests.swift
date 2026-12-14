@@ -118,7 +118,10 @@ struct KeptDraftTests {
         harness.lock()
         let entries = harness.readDrafts()
         #expect(entries.count == 1)
-        guard case .readable(let draft, _)? = entries.first else { return }
+        guard case .readable(let draft, _)? = entries.first else {
+            Issue.record("no readable draft: \(entries)")
+            return
+        }
         #expect(draft.html == "<p>Fake first and second</p>")
     }
 
