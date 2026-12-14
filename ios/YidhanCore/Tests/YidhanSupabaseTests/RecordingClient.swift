@@ -328,6 +328,7 @@ final class FakeSupabaseServer: @unchecked Sendable {
     private var heldUserRead: HeldReply?
     private var heldUserReadSkip = 0
     private var heldWrite: HeldReply?
+    private var failingRead: (skip: Int, error: URLError)?
     private var writeScript: [WriteReply] = []
     private var readChanges: [(skip: Int, userId: String, change: @Sendable (inout [String: JSONValue]) -> Void)] = []
 
@@ -390,6 +391,11 @@ final class FakeSupabaseServer: @unchecked Sendable {
         }
     }
 
+    /// After `skip` more user reads, the next one fails with `error`.
+    func failUserRead(afterSkipping skip: Int, with error: URLError) {
+        lock.withLock { failingRead = (skip, error) }
+    }
+
     /// The next `PUT /auth/v1/user` waits until the test opens `held`.
     func holdNextWrite(_ held: HeldReply) {
         lock.withLock { heldWrite = held }
@@ -444,6 +450,13 @@ final class FakeSupabaseServer: @unchecked Sendable {
         lock.withLock {
             if request.method == "GET", request.path == "/auth/v1/user" {
                 applyReadChanges()
+                if let failing = failingRead {
+                    if failing.skip == 0 {
+                        failingRead = nil
+                        return .failure(failing.error)
+                    }
+                    failingRead = (failing.skip - 1, failing.error)
+                }
             }
             if request.method == "GET", request.path == "/auth/v1/user", !userReadScript.isEmpty {
                 return userReadScript.removeFirst()

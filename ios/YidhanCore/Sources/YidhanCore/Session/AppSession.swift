@@ -415,10 +415,11 @@ public final class AppSession {
         let mayWrite: @Sendable () async -> Bool = { [weak self] in
             await self?.isCurrent(started) ?? false
         }
-        guard let store = gateway.metadataStore(for: user.id, mayWrite: mayWrite) else {
+        guard let base = gateway.metadataStore(for: user.id, mayWrite: mayWrite) else {
             newPassphraseError = RecoveryCopy.mayNotHaveSaved
             return
         }
+        let store = WriteTrackingStore(base: base)
         isWorking = true
         let result: Result<MasterKey, any Error> = await Task.detached(priority: .userInitiated) {
             do {
@@ -447,7 +448,13 @@ public final class AppSession {
         case .failure(AuthGatewayError.sessionRejected):
             showSignIn()
         case .failure(let error):
-            newPassphraseError = Self.newPassphraseText(for: error)
+            // After a write went out, no failure means "nothing changed": the re-wrap
+            // may be on the server, and a later read-back may be what failed.
+            if case AuthGatewayError.network = error, await store.writeAttempted {
+                newPassphraseError = RecoveryCopy.mayNotHaveSaved
+            } else {
+                newPassphraseError = Self.newPassphraseText(for: error)
+            }
         }
     }
 
@@ -614,5 +621,25 @@ struct ExpectedUserReader: AccountMetadataReader {
         let account = try await base.readAccount()
         guard account.userId == userId else { throw VaultProcedureError.accountChanged }
         return account
+    }
+}
+
+/// Remembers whether a write was attempted through it, so the session can tell "nothing
+/// changed" from "may have changed" when a later read fails.
+actor WriteTrackingStore: AccountMetadataStore {
+    let base: any AccountMetadataStore
+    private(set) var writeAttempted = false
+
+    init(base: any AccountMetadataStore) {
+        self.base = base
+    }
+
+    func readAccount() async throws -> AccountMetadata {
+        try await base.readAccount()
+    }
+
+    func writeMetadata(_ patch: [String: JSONValue]) async throws {
+        writeAttempted = true
+        try await base.writeMetadata(patch)
     }
 }

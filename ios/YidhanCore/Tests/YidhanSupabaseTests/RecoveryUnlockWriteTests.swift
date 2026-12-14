@@ -269,6 +269,26 @@ struct RecoveryUnlockWriteTests {
         #expect(sameBytes(recorder.server.metadata(userId: reset.userId), landed.metadata))
     }
 
+    /// The write lands, then a read-back fails: the store's (after skipping the save's
+    /// two reads and the store's fresh read) or the procedure's (one more).
+    @Test(arguments: [3, 4])
+    func aReadBackThatFailsAfterTheWriteLandedNeverSaysNothingChanged(skip: Int) async throws {
+        let recorder = Recorder(policy: MetadataWritePolicy())
+        let session = await WriteSession.inRecovery(recorder: recorder)
+        recorder.server.failUserRead(afterSkipping: skip, with: URLError(.networkConnectionLost))
+
+        await session.saveNewPassphrase(newPassphrase, confirmation: newPassphrase)
+        #expect(recorder.writes.count == 1)
+        #expect(session.newPassphraseError == RecoveryCopy.mayNotHaveSaved)
+        #expect(session.keyHolder.isEmpty)
+        #expect(unlockPath(newPassphrase, recorder.account(reset.userId)) == .vault)
+
+        // A retry finds its own wrap, writes nothing more, and unlocks.
+        await session.saveNewPassphrase(newPassphrase, confirmation: newPassphrase)
+        #expect(session.screen == .unlocked)
+        #expect(recorder.writes.count == 1)
+    }
+
     @Test func noConnectionBeforeTheWriteSaysNothingChanged() async throws {
         let recorder = Recorder(policy: MetadataWritePolicy())
         let session = await WriteSession.inRecovery(recorder: recorder)

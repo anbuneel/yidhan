@@ -103,12 +103,23 @@ actor SupabaseMetadataStore: AccountMetadataStore {
         // know is dropped.
         try Self.checkKeepsWhatItCannotRead(patch: patch, stored: fresh.metadata)
 
-        // A lock, an auto-lock or a sign-out since the procedure started: stop.
+        let session = try await writingSession()
+        // A lock, an auto-lock or a sign-out since the procedure started: stop. Nothing
+        // is awaited between this check and sending the write.
         guard !Task.isCancelled, await mayWrite() else { throw VaultProcedureError.discarded }
-        try await send(patch)
+        try await send(patch, session: session)
 
-        // Rule 4: read back and confirm the server holds exactly what was sent.
-        let after = try await freshRead()
+        // Rule 4: read back and confirm the server holds exactly what was sent. The
+        // write may have landed, so a read that fails here is "not confirmed", never
+        // "nothing changed".
+        let after: AccountMetadata
+        do {
+            after = try await freshRead()
+        } catch AuthGatewayError.sessionRejected {
+            throw AuthGatewayError.sessionRejected
+        } catch {
+            throw VaultProcedureError.notPersisted
+        }
         for (key, value) in patch where !Self.storedEqual(after.metadata[key], value) {
             throw VaultProcedureError.notPersisted
         }
@@ -183,17 +194,22 @@ actor SupabaseMetadataStore: AccountMetadataStore {
         return account
     }
 
-    /// `PUT /auth/v1/user` with `{"data": patch}`. Sent once, never retried here: a
-    /// procedure that retries reads fresh first and recognises a write that landed.
-    private func send(_ patch: [String: JSONValue]) async throws {
+    /// The session whose token the write goes out with. The token decides which
+    /// account the server writes to, so it must be this user's.
+    private func writingSession() async throws -> Session {
         let session: Session
         do {
             session = try await client.auth.session
         } catch {
             throw SupabaseAuthGateway.classify(error)
         }
-        // The token decides which account the server writes to. It must be this user's.
         guard LowercaseUUID(session.user.id) == userId else { throw VaultProcedureError.accountChanged }
+        return session
+    }
+
+    /// `PUT /auth/v1/user` with `{"data": patch}`. Sent once, never retried here: a
+    /// procedure that retries reads fresh first and recognises a write that landed.
+    private func send(_ patch: [String: JSONValue], session: Session) async throws {
 
         var request = URLRequest(url: userURL)
         request.httpMethod = "PUT"
