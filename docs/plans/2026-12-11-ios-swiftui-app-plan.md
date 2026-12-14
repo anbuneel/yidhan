@@ -330,9 +330,11 @@ what it needs has landed; sessions with nothing between them run at the same tim
 - **167:** 167-2 needs the spike's result and the renderer's parser (166-4). Sessions
   3, 4 and 5 share the text view and run in order. 167-6 needs 165-3 and runs beside
   them. The spike ran on 2026-12-13 on the iOS 27.2 simulator only (draft PR #332):
-  go, with five workarounds, listed in its `RESULTS.md`. iOS 17 was not run, because
-  the owner skipped the simulator download, so the minimum iOS stays provisional until
-  the nine behaviours that file lists run on iOS 17.
+  go, with five workarounds, listed in its `RESULTS.md`. On 2026-12-14 the spike, the
+  package tests and the app's three self-checks ran on the iOS 17.5 simulator
+  (`docs/setup/ios-17-simulator-run.md`). The shipped app passed as on 27.2; two spike
+  tests crashed on a pattern the shipped editor does not use. 17.0 to 17.4 and a device
+  are still unverified, so the minimum iOS stays provisional.
 - **168 is serial** and needs 167-6. Its five sessions change the same engine.
 - **Beside 168:** 169-1 (needs 166-1), 169-2, and 169-4, which is server work. 169-3
   needs the Apple membership. 169-5 needs 169-1.
