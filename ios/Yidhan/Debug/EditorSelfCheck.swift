@@ -1,0 +1,446 @@
+#if DEBUG
+import SwiftUI
+import UIKit
+import YidhanCore
+
+/// The editor checks that need a real `UITextView` on TextKit 2, run in the app on the
+/// simulator. `swift test` covers the rules (`YidhanCore/Tests/.../Editor/`); this covers
+/// what UIKit adds: its own selection and scrolling, the input method's marked text,
+/// its undo stack, and layout on a long note.
+///
+///     xcrun simctl launch --console-pty <device> com.yidhan.app -EditorSelfCheck
+///
+/// Each check prints `EDITOR-SELF-CHECK PASS name` or `FAIL name: detail`. The last line
+/// is `EDITOR-SELF-CHECK DONE passed=N failed=M`, and the app exits with 1 if any
+/// failed. Typing goes the way the keyboard sends it: the delegate first, then
+/// `insertText` or `deleteBackward` (167-1 RESULTS.md, finding 3).
+struct EditorSelfCheckScreen: View {
+    @State private var host = SelfCheckHost()
+    @State private var lines: [String] = []
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HostView(host: host).frame(height: 420)
+            List(lines, id: \.self) { Text(verbatim: $0).font(.caption2.monospaced()) }
+        }
+        .task {
+            let runner = EditorSelfCheck(host: host.view) { line in
+                print(line)
+                lines.append(line)
+            }
+            let failed = await runner.run()
+            try? await Task.sleep(for: .milliseconds(300))
+            exit(failed == 0 ? 0 : 1)
+        }
+    }
+}
+
+@MainActor
+final class SelfCheckHost {
+    let view = UIView()
+}
+
+private struct HostView: UIViewRepresentable {
+    let host: SelfCheckHost
+    func makeUIView(context: Context) -> UIView { host.view }
+    func updateUIView(_ view: UIView, context: Context) {}
+}
+
+@MainActor
+struct EditorSelfCheck {
+    let host: UIView
+    let log: (String) -> Void
+
+    private final class Tally { var passed = 0; var failed = 0 }
+    private let tally = Tally()
+
+    // MARK: Running
+
+    func run() async -> Int {
+        try? await Task.sleep(for: .milliseconds(300))
+        await check("open then close with no edit, every editable corpus case", noEditCorpus)
+        await check("caret, selection, scroll and a mark with nothing typed", caretSelectionScrollAndMark)
+        await check("marked text is not a change until committed", markedText)
+        await check("typing then deleting reads unchanged", typeThenDelete)
+        await check("each edit is its own undo step, typing included", undoSteps)
+        await check("undo back to the opened state reads unchanged", undoToOpened)
+        await check("bold at a paragraph end does not reach the next", boldDoesNotLeak)
+        await check("toolbar heading, bold and italic", toolbarCommands)
+        await check("a heading command changes only the caret's block", headingOnlyCaretBlock)
+        await check("unicode keeps its bytes and carets snap", unicode)
+        await check("lists edited only in a paragraph come back byte for byte", listsUntouched)
+        await check("a 5,000-paragraph note keeps the caret visible while typing", longNote)
+        log("EDITOR-SELF-CHECK DONE passed=\(tally.passed) failed=\(tally.failed)")
+        return tally.failed
+    }
+
+    private struct Failure: Error, CustomStringConvertible { let description: String }
+
+    private func check(_ name: String, _ body: () async throws -> String?) async {
+        do {
+            let note = try await body()
+            tally.passed += 1
+            log("EDITOR-SELF-CHECK PASS \(name)" + (note.map { " (\($0))" } ?? ""))
+        } catch {
+            tally.failed += 1
+            log("EDITOR-SELF-CHECK FAIL \(name): \(error)")
+        }
+        for subview in host.subviews { subview.removeFromSuperview() }
+    }
+
+    private func expect(_ condition: Bool, _ message: @autoclosure () -> String) throws {
+        if !condition { throw Failure(description: message()) }
+    }
+
+    // MARK: Helpers
+
+    private func editor(_ html: String, focus: Bool = true) async throws -> NoteEditorController {
+        guard case .editable(let note) = FidelityGate.open(html) else { throw Failure(description: "not editable: \(html)") }
+        let controller = NoteEditorController(note: note)
+        controller.textView.frame = host.bounds.isEmpty ? CGRect(x: 0, y: 0, width: 390, height: 420) : host.bounds
+        host.addSubview(controller.textView)
+        if focus { controller.textView.becomeFirstResponder() }
+        await settle()
+        controller.textView.undoManager?.removeAllActions()
+        return controller
+    }
+
+    private func settle() async {
+        try? await Task.sleep(for: .milliseconds(30))
+    }
+
+    /// One keystroke, the way the keyboard sends it.
+    private func type(_ text: String, in controller: NoteEditorController) {
+        let view = controller.textView
+        for character in text {
+            let string = String(character)
+            if controller.textView(view, shouldChangeTextIn: view.selectedRange, replacementText: string) {
+                view.insertText(string)
+            }
+        }
+    }
+
+    private func backspace(in controller: NoteEditorController) {
+        let view = controller.textView
+        var range = view.selectedRange
+        if range.length == 0 {
+            guard range.location > 0 else { return }
+            range = (view.text as NSString).rangeOfComposedCharacterSequence(at: range.location - 1)
+        }
+        if controller.textView(view, shouldChangeTextIn: range, replacementText: "") {
+            view.deleteBackward()
+        }
+    }
+
+    private func html(_ controller: NoteEditorController) -> String {
+        NoteHTMLSerializer.serialize(controller.session.document)
+    }
+
+    private func location(of text: String, in controller: NoteEditorController) throws -> Int {
+        let range = (controller.textView.text as NSString).range(of: text, options: .literal)
+        try expect(range.location != NSNotFound, "\(text) not found")
+        return range.location
+    }
+
+    private func corpus() throws -> [(name: String, stored: String)] {
+        struct File: Decodable { struct Case: Decodable { let name: String; let stored: String }; let cases: [Case] }
+        let url = RendererFixtures.directory
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent() // NoteHTML, YidhanCoreTests, Tests
+            .appendingPathComponent("Fixtures/web-note-html.json")
+        let file = try JSONDecoder().decode(File.self, from: Data(contentsOf: url))
+        return file.cases.map { ($0.name, $0.stored) }
+    }
+
+    // MARK: Checks
+
+    private func noEditCorpus() async throws -> String? {
+        var opened = 0
+        for entry in try corpus() {
+            guard case .editable(let note) = FidelityGate.open(entry.stored) else { continue }
+            let controller = NoteEditorController(note: note)
+            controller.textView.frame = CGRect(x: 0, y: 0, width: 390, height: 420)
+            host.addSubview(controller.textView)
+            controller.textView.layoutIfNeeded()
+            var edits = 0
+            controller.onEdit = { edits += 1 }
+            // The text view holds exactly what the conversion wrote: UIKit changed no unit.
+            let expected = EditorText.content(for: note.document).text.string
+            try expect(Array(controller.textView.textStorage.string.utf16) == Array(expected.utf16), "\(entry.name): the text view changed the text")
+            try expect(!controller.session.isChanged, "\(entry.name): reads changed")
+            try expect(controller.session.takeSave() == nil, "\(entry.name): asked to save")
+            try expect(Array(html(controller).utf8) == Array(entry.stored.utf8), "\(entry.name): \(html(controller))")
+            try expect(edits == 0, "\(entry.name): onEdit fired")
+            try expect(controller.usesTextKit2, "\(entry.name): fell back to TextKit 1")
+            controller.textView.removeFromSuperview()
+            opened += 1
+        }
+        try expect(opened > 100, "only \(opened) editable cases")
+        return "\(opened) cases"
+    }
+
+    private func caretSelectionScrollAndMark() async throws -> String? {
+        var long = "<h1>Title</h1><p>Some <strong>bold</strong> and <em>italic</em> text.</p><ul><li><p>item</p></li></ul>"
+        long += (1...60).map { "<p>Line \($0)</p>" }.joined()
+        let controller = try await editor(long)
+        var edits = 0
+        controller.onEdit = { edits += 1 }
+        let view = controller.textView
+        for location in stride(from: 0, through: view.textStorage.length, by: 7) {
+            view.selectedRange = NSRange(location: location, length: 0)
+        }
+        if let start = view.position(from: view.beginningOfDocument, offset: 3) {
+            view.selectedTextRange = view.textRange(from: start, to: view.endOfDocument)
+        }
+        view.selectAll(nil)
+        view.selectedRange = NSRange(location: 4, length: 0)
+        view.setContentOffset(CGPoint(x: 0, y: max(0, view.contentSize.height - view.bounds.height)), animated: false)
+        await settle()
+        view.setContentOffset(.zero, animated: false)
+        controller.toggleMark(.bold)
+        controller.toggleMark(.italic)
+        controller.toggleMark(.bold)
+        view.selectedRange = NSRange(location: 9, length: 0)
+        await settle()
+        try expect(!controller.session.isChanged, "reads changed")
+        try expect(edits == 0, "onEdit fired \(edits) times")
+        try expect(controller.session.takeSave() == nil, "asked to save")
+        return nil
+    }
+
+    private func markedText() async throws -> String? {
+        let controller = try await editor("<p>abc</p>")
+        var edits = 0
+        controller.onEdit = { edits += 1 }
+        let view = controller.textView
+        view.selectedRange = NSRange(location: 3, length: 0)
+        view.setMarkedText("\u{304B}", selectedRange: NSRange(location: 1, length: 0))
+        await settle()
+        try expect(view.markedTextRange != nil, "no marked text")
+        try expect(view.textStorage.string == "abc\u{304B}", "storage is \(view.textStorage.string)")
+        try expect(!controller.session.isChanged, "reads changed while composing")
+        try expect(html(controller) == "<p>abc</p>", "model has the marked text: \(html(controller))")
+        try expect(edits == 0, "onEdit fired while composing")
+        view.setMarkedText("\u{304B}\u{306A}", selectedRange: NSRange(location: 2, length: 0))
+        try expect(!controller.session.isChanged, "reads changed after a second composition step")
+        view.unmarkText()
+        await settle()
+        try expect(controller.session.isChanged, "unchanged after commit")
+        try expect(html(controller) == "<p>abc\u{304B}\u{306A}</p>", "after commit: \(html(controller))")
+        try expect(edits >= 1, "onEdit did not fire on commit")
+        return nil
+    }
+
+    private func typeThenDelete() async throws -> String? {
+        let controller = try await editor("<h2>Head</h2><p>body</p>")
+        controller.textView.selectedRange = NSRange(location: 4, length: 0)
+        type("er", in: controller)
+        try expect(html(controller) == "<h2>Header</h2><p>body</p>", html(controller))
+        backspace(in: controller)
+        backspace(in: controller)
+        try expect(!controller.session.isChanged, "reads changed: \(html(controller))")
+        return nil
+    }
+
+    private func undoToOpened() async throws -> String? {
+        let stored = "<h1>Title</h1><p>one <em>two</em> three</p><ol><li><p>x</p></li></ol><p>end</p>"
+        // Every kind of edit, each its own undo group as separate taps are, then undo
+        // all of it.
+        let controller = try await editor(stored)
+        let view = controller.textView
+        let undo = try requireUndo(view)
+        view.selectedRange = NSRange(location: 2, length: 0)
+        controller.insertHardBreak()
+        await settle()
+        type("\n", in: controller)
+        await settle()
+        type("typed", in: controller)
+        await settle()
+        view.selectedRange = NSRange(location: try location(of: "one", in: controller), length: 3)
+        controller.toggleMark(.bold)
+        await settle()
+        view.selectedRange = NSRange(location: try location(of: "end", in: controller), length: 3)
+        controller.toggleMark(.italic)
+        await settle()
+        controller.setBlock(.heading(.three))
+        await settle()
+        try expect(controller.session.isChanged, "nothing changed")
+        let edited = html(controller)
+        var steps = 0
+        while undo.canUndo, steps < 50 {
+            undo.undo()
+            steps += 1
+            await settle()
+        }
+        try expect(!controller.session.isChanged, "after \(steps) undos: \(html(controller))")
+        try expect(html(controller) == stored, "after \(steps) undos: \(html(controller))")
+        while undo.canRedo { undo.redo(); await settle() }
+        try expect(html(controller) == edited, "redo gave \(html(controller))")
+        try expect(controller.usesTextKit2, "fell back to TextKit 1")
+        return "\(steps) undo steps"
+    }
+
+    /// Each pair of edits undoes in two steps, back to the opened text. UIKit's own
+    /// undo stack lost the first of two editor edits (a Return after a hard break);
+    /// this pins that it no longer does.
+    private func undoSteps() async throws -> String? {
+        let stored = "<p>Title</p><p>body</p>"
+        let firsts: [(String, (NoteEditorController) -> Void)] = [
+            ("break", { c in c.insertHardBreak() }),
+            ("return", { c in self.type("\n", in: c) }),
+            ("typing", { c in self.type("ab", in: c) }),
+        ]
+        let seconds: [(String, (NoteEditorController) -> Void)] = [
+            ("bold", { c in c.textView.selectedRange = NSRange(location: 0, length: 3); c.toggleMark(.bold) }),
+            ("return", { c in self.type("\n", in: c) }),
+            ("typing", { c in c.textView.selectedRange = NSRange(location: 1, length: 0); self.type("x", in: c) }),
+            ("break", { c in c.insertHardBreak() }),
+            ("heading", { c in c.setBlock(.heading(.two)) }),
+            ("backspace", { c in self.backspace(in: c) }),
+        ]
+        var pairs = 0
+        for (firstName, first) in firsts {
+            for (secondName, second) in seconds {
+                let c = try await editor(stored)
+                let undo = try requireUndo(c.textView)
+                c.textView.selectedRange = NSRange(location: 2, length: 0)
+                first(c)
+                await settle()
+                second(c)
+                await settle()
+                var names: [String] = []
+                while undo.canUndo, names.count < 10 { names.append(undo.undoActionName); undo.undo(); await settle() }
+                // Typing then Backspace, with no caret move between, is one run, as in UIKit.
+                let expected = firstName == "typing" && secondName == "backspace" ? 1 : 2
+                try expect(names.count == expected, "\(firstName), \(secondName): undo steps \(names)")
+                try expect(html(c) == stored, "\(firstName), \(secondName): left \(html(c))")
+                c.textView.removeFromSuperview()
+                pairs += 1
+            }
+        }
+        // Text an input method commits is one step.
+        let c = try await editor("<p>abc</p>")
+        let undo = try requireUndo(c.textView)
+        c.textView.selectedRange = NSRange(location: 3, length: 0)
+        c.textView.setMarkedText("\u{304B}", selectedRange: NSRange(location: 1, length: 0))
+        c.textView.unmarkText()
+        await settle()
+        while undo.canUndo { undo.undo(); await settle() }
+        try expect(html(c) == "<p>abc</p>", "composed text not undone: \(html(c))")
+        return "\(pairs) pairs"
+    }
+
+    private func requireUndo(_ view: UITextView) throws -> UndoManager {
+        guard let undo = view.undoManager else { throw Failure(description: "no undo manager") }
+        return undo
+    }
+
+    private func boldDoesNotLeak() async throws -> String? {
+        let controller = try await editor("<p>plain <strong>bold</strong></p><p>next</p>")
+        let view = controller.textView
+        let next = try location(of: "next", in: controller)
+        view.selectedRange = NSRange(location: next, length: 0)
+        try expect(view.typingAttributes[.yidhanMarks] == nil, "typing attributes carry a mark")
+        type("x", in: controller)
+        try expect(html(controller) == "<p>plain <strong>bold</strong></p><p>xnext</p>", html(controller))
+        // Tapping into an empty next paragraph after italic.
+        let other = try await editor("<p><em>lean</em></p><p></p>")
+        other.textView.selectedRange = NSRange(location: other.textView.textStorage.length, length: 0)
+        type("y", in: other)
+        try expect(html(other) == "<p><em>lean</em></p><p>y</p>", html(other))
+        return nil
+    }
+
+    private func toolbarCommands() async throws -> String? {
+        let controller = try await editor("<p>Title words</p><p>Some text here</p>")
+        let view = controller.textView
+        view.selectedRange = NSRange(location: 2, length: 0)
+        controller.setBlock(.heading(.one))
+        view.selectedRange = NSRange(location: try location(of: "text", in: controller), length: 4)
+        controller.toggleMark(.bold)
+        view.selectedRange = NSRange(location: try location(of: "here", in: controller), length: 4)
+        controller.toggleMark(.italic)
+        try expect(html(controller) == "<h1>Title words</h1><p>Some <strong>text</strong> <em>here</em></p>", html(controller))
+        try expect(controller.currentBlock == .paragraph && controller.activeMarks == .italic, "toolbar state \(controller.currentBlock) \(controller.activeMarks)")
+        // A mark chosen at a caret, then typed.
+        view.selectedRange = NSRange(location: view.textStorage.length, length: 0)
+        controller.toggleMark(.bold)
+        try expect(controller.activeMarks.contains(.bold), "bold not shown as on")
+        type("!", in: controller)
+        try expect(html(controller) == "<h1>Title words</h1><p>Some <strong>text</strong> <em>here</em><strong><em>!</em></strong></p>", html(controller))
+        return nil
+    }
+
+    private func headingOnlyCaretBlock() async throws -> String? {
+        let controller = try await editor("<p>a</p><p>b</p><p>c</p><p>d</p>")
+        controller.textView.selectedRange = NSRange(location: 2, length: 0)
+        controller.setBlock(.heading(.one))
+        try expect(html(controller) == "<p>a</p><h1>b</h1><p>c</p><p>d</p>", html(controller))
+        controller.textView.selectedRange = NSRange(location: 3, length: 3)
+        controller.setBlock(.heading(.three))
+        try expect(html(controller) == "<p>a</p><h3>b</h3><h3>c</h3><p>d</p>", html(controller))
+        return nil
+    }
+
+    private func unicode() async throws -> String? {
+        let stored = "<p>caf\u{E9} cafe\u{301}</p><p>\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467} \u{1F1EE}\u{1F1F3} \u{1F44D}\u{1F3FD}</p><p>edit here</p>"
+        let controller = try await editor(stored)
+        let view = controller.textView
+        let string = view.textStorage.string as NSString
+        for sequence in ["e\u{301}", "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}", "\u{1F1EE}\u{1F1F3}", "\u{1F44D}\u{1F3FD}"] {
+            let range = string.range(of: sequence, options: .literal)
+            for inside in (range.location + 1)..<NSMaxRange(range) {
+                view.selectedRange = NSRange(location: inside, length: 0)
+                try expect(view.selectedRange.location == range.location || view.selectedRange.location == NSMaxRange(range), "caret left inside \(sequence) at \(view.selectedRange.location)")
+                controller.setSelection(NSRange(location: inside, length: 0))
+                try expect(view.selectedRange.location == range.location, "setSelection left the caret inside \(sequence)")
+            }
+        }
+        view.selectedRange = NSRange(location: try location(of: "here", in: controller), length: 0)
+        type("x", in: controller)
+        let saved = controller.session.takeSave() ?? ""
+        let expected = "<p>caf\u{E9} cafe\u{301}</p><p>\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467} \u{1F1EE}\u{1F1F3} \u{1F44D}\u{1F3FD}</p><p>edit xhere</p>"
+        try expect(Array(saved.utf8) == Array(expected.utf8), "saved \(saved)")
+        // One Backspace after the family emoji deletes it whole.
+        view.selectedRange = NSRange(location: NSMaxRange(string.range(of: "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}", options: .literal)), length: 0)
+        backspace(in: controller)
+        try expect(!(view.textStorage.string as NSString).contains("\u{200D}"), "a joiner was left behind")
+        return nil
+    }
+
+    private func listsUntouched() async throws -> String? {
+        let lists = "<ul><li><p>one</p></li><li><p><strong>two</strong><br>more</p></li><li><p></p></li></ul><ol><li><p>first</p></li><li><p>second</p></li></ol>"
+        let controller = try await editor("<p>intro</p>\(lists)<p>outro</p>")
+        controller.textView.selectedRange = NSRange(location: 5, length: 0)
+        type(" more", in: controller)
+        let saved = controller.session.takeSave() ?? ""
+        try expect(saved == "<p>intro more</p>\(lists)<p>outro</p>", saved)
+        return nil
+    }
+
+    private func longNote() async throws -> String? {
+        let html = try RendererFixtures.html(named: RendererFixtures.longNoteName)
+        let started = CFAbsoluteTimeGetCurrent()
+        let controller = try await editor(html)
+        let load = (CFAbsoluteTimeGetCurrent() - started) * 1000
+        try expect(controller.textView.textStorage.string.components(separatedBy: "\n").count == 5000, "not 5,000 paragraphs")
+        controller.placeCaretAtEnd()
+        await settle()
+        try expect(controller.caretIsVisible, "caret not visible at the end after load")
+        var slowest: Double = 0
+        for character in "typing at the end" {
+            let keystroke = CFAbsoluteTimeGetCurrent()
+            type(String(character), in: controller)
+            slowest = max(slowest, (CFAbsoluteTimeGetCurrent() - keystroke) * 1000)
+            await settle()
+            try expect(controller.caretIsVisible, "caret off screen after typing \(character)")
+        }
+        type("\n", in: controller)
+        type("new paragraph", in: controller)
+        await settle()
+        try expect(controller.caretIsVisible, "caret off screen after Return")
+        try expect(slowest < 250, "a keystroke took \(Int(slowest)) ms")
+        try expect(controller.usesTextKit2, "fell back to TextKit 1")
+        return "load \(Int(load)) ms, slowest keystroke \(Int(slowest)) ms, last layout \(Int(controller.lastLayoutMilliseconds)) ms"
+    }
+}
+#endif

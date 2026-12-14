@@ -168,12 +168,20 @@ public final class EditorEngine {
     /// left alone: the web would put a heading inside the item (`<li><h1>`), which v1
     /// cannot edit, and lifting an item out of its list is 167-4. Returns whether
     /// anything changed.
+    ///
+    /// A selection that ends just after a `\n` does not touch the paragraph after it:
+    /// UIKit's paragraph selection (a triple tap) takes the `\n` with it, and the writer
+    /// chose one paragraph.
     @discardableResult
     public func setTextBlock(_ kind: EditorBlockKind, for selection: NSRange) -> Bool {
         precondition(!kind.isListItem, "list commands are 167-4")
+        var range = selection
+        if range.length > 0, string.character(at: NSMaxRange(range) - 1) == EditorText.paragraphSeparator {
+            range.length -= 1
+        }
         var changed = false
         storage.beginEditing()
-        for paragraph in EditorText.paragraphs(touching: selection, in: string) {
+        for paragraph in EditorText.paragraphs(touching: range, in: string) {
             let current = blockKind(of: paragraph)
             guard !current.isListItem, current != kind else { continue }
             setKind(kind, of: paragraph)
@@ -247,13 +255,25 @@ public final class EditorEngine {
 
     // MARK: Snapshots, for undo of the edits made here
 
-    public struct Snapshot {
+    /// An immutable copy of the storage, for the app's undo stack. `@unchecked
+    /// Sendable` because `NSAttributedString` is not marked, but this copy is never
+    /// mutated: UIKit's undo handler only needs to carry it.
+    public struct Snapshot: @unchecked Sendable {
         public let text: NSAttributedString
         public let lastBlock: EditorBlockKind
     }
 
     public func snapshot() -> Snapshot {
         Snapshot(text: NSAttributedString(attributedString: storage), lastBlock: lastBlock)
+    }
+
+    /// The storage as it was before an input method put marked text in it: the same
+    /// storage without that range. UIKit does not ask the delegate before composing,
+    /// so the app takes its undo snapshot this way.
+    public func snapshot(excluding range: NSRange) -> Snapshot {
+        let text = NSMutableAttributedString(attributedString: storage)
+        if NSMaxRange(range) <= text.length { text.deleteCharacters(in: range) }
+        return Snapshot(text: text, lastBlock: lastBlock)
     }
 
     public func restore(_ snapshot: Snapshot) {

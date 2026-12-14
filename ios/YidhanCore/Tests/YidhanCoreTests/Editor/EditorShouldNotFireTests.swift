@@ -125,12 +125,16 @@ struct EditorShouldNotFireTests {
         #expect(EditorKit.html(session) == "<p>aa</p><h3>bb</h3><h3>cc</h3><p>dd</p>")
     }
 
-    /// A selection that ends right after a `\n` touches the next block too: the caret
-    /// end is in it, as it is in ProseMirror.
-    @Test func aSelectionEndingAtABlockStartTouchesThatBlock() throws {
+    /// A selection that ends right after a `\n`, as UIKit's paragraph selection does,
+    /// does not touch the next block.
+    @Test func aSelectionEndingJustAfterANewlineLeavesTheNextBlockAlone() throws {
         let session = try EditorKit.session("<p>aa</p><p>bb</p><p>cc</p>")
         let bb = EditorKit.location(of: "bb", in: session)
         session.engine.setTextBlock(.heading(.two), for: NSRange(location: 0, length: bb))
+        session.contentDidChange()
+        #expect(EditorKit.html(session) == "<h2>aa</h2><p>bb</p><p>cc</p>")
+        // One character into the next block does touch it.
+        session.engine.setTextBlock(.heading(.two), for: NSRange(location: 0, length: bb + 1))
         session.contentDidChange()
         #expect(EditorKit.html(session) == "<h2>aa</h2><h2>bb</h2><p>cc</p>")
     }
@@ -267,5 +271,19 @@ struct EditorShouldNotFireTests {
         #expect(opened.isChanged)
         #expect(load < .seconds(2), "load took \(load)")
         #expect(typing < .seconds(1), "one keystroke and a change test took \(typing)")
+    }
+}
+
+@Suite("Editor: snapshots")
+struct EditorSnapshotTests {
+    @Test func aSnapshotWithoutMarkedTextIsTheStateBeforeComposing() throws {
+        let session = try EditorKit.session("<h2>ab</h2>")
+        let before = session.engine.snapshot().text
+        EditorKit.type("\u{304B}", at: 1, in: session)
+        let snapshot = session.engine.snapshot(excluding: NSRange(location: 1, length: 1))
+        #expect(snapshot.text.isEqual(to: before))
+        session.engine.restore(snapshot)
+        session.contentDidChange()
+        #expect(!session.isChanged)
     }
 }
