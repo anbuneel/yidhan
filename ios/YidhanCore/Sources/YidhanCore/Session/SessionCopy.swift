@@ -45,11 +45,17 @@ public enum SignInErrorText {
 }
 
 /// The unlock screen's words, from `src/components/PassphraseUnlock.tsx` and
-/// `src/services/vaultUnlock.ts`. The web offers a recovery key and "Remember this
-/// browser" here; milestone 166 offers neither, so their lines are left out.
+/// `src/services/vaultUnlock.ts`. The web also offers "Remember this browser" here; this
+/// app does not (Face ID is item 106), so that line is left out.
 public enum UnlockCopy {
     public static let title = "Unlock your notes"
-    public static let body = "Enter your passphrase to decrypt and access your notes."
+    /// The body when the account holds a recovery wrap.
+    public static let bodyWithRecoveryKey = "Enter your passphrase, or your recovery key if you\u{2019}ve forgotten it."
+    /// The body when it holds none, or the account has not been read yet.
+    public static let bodyWithoutRecoveryKey = "Enter your passphrase to decrypt and access your notes. Without a recovery key, a forgotten passphrase cannot be recovered."
+    /// The body while the recovery-key form shows.
+    public static let bodyForRecoveryKey = "Enter your recovery key. You\u{2019}ll choose a new passphrase next."
+    public static let useRecoveryKey = "Use your recovery key"
     public static let fieldLabel = "Passphrase"
     public static let placeholder = "Enter your passphrase"
     public static let button = "Unlock"
@@ -85,4 +91,38 @@ public enum UnlockCopy {
     /// line (milestone 166). Setup happens on the web; this app does not offer it.
     public static let notSetUpTitle = "Finish setup on the web"
     public static let notSetUpBody = "This account has no passphrase yet. Set one in Yidhan on the web, then unlock here."
+}
+
+/// The recovery-key form and the new-passphrase screen, from
+/// `src/components/RecoveryKeyUnlockForm.tsx` and `RecoveryPassphraseReset.tsx`.
+///
+/// No line here ever includes the recovery key, the passphrase or a server message.
+public enum RecoveryCopy {
+    // The recovery-key form, on the unlock screen.
+    public static let fieldLabel = "Recovery key"
+    public static let placeholder = "XXXX-XXXX-XXXX-\u{2026}"
+    public static let button = "Continue"
+    public static let buttonBusy = "Opening\u{2026}"
+    public static let usePassphrase = "Use your passphrase instead"
+
+    public static let invalidKey = "That doesn\u{2019}t look like a recovery key. It has 52 letters and digits, in groups of four."
+    public static let wrongKey = "That recovery key doesn\u{2019}t open these notes. Check it and try again."
+    public static let noRecoveryKey = "This account doesn\u{2019}t have a recovery key yet."
+    /// Anything else. The web never echoes the error.
+    public static let unlockFailed = "Unlocking didn\u{2019}t work just now. Try again."
+
+    // The new-passphrase screen.
+    public static let resetTitle = "Choose a new passphrase"
+    public static let resetBody = "Your recovery key opened your notes. Choose a new passphrase to finish. Your old passphrase stops working, and your recovery key keeps working. Devices already open keep working; the next time one asks for your passphrase, enter the new one."
+    public static let newPassphraseLabel = "New passphrase"
+    public static let newPassphrasePlaceholder = "At least \(PassphrasePolicy.minimumUTF16Count) characters"
+    public static let confirmLabel = "Confirm new passphrase"
+    public static let saveButton = "Save passphrase"
+    public static let saveButtonBusy = "Saving\u{2026}"
+    public static let cancel = "Cancel"
+
+    public static let mismatch = "The two passphrases don\u{2019}t match."
+    public static let offline = "You\u{2019}re offline. Setting a new passphrase needs a connection. Nothing has changed yet."
+    public static let changedElsewhere = "Your passphrase was changed on another device. Choose Cancel, then unlock with it or use your recovery key again."
+    public static let mayNotHaveSaved = "The new passphrase may not have saved. Try again. Your recovery key still works either way."
 }

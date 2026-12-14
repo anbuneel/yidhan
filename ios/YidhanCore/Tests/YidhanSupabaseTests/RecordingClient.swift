@@ -30,12 +30,18 @@ struct RecordedRequest: Sendable, CustomStringConvertible {
     }
 }
 
+/// Decides whether the recorder lets a request through.
+protocol RequestPolicy: Sendable {
+    /// Nil when the request is allowed; otherwise why not.
+    func violation(_ request: RecordedRequest) -> String?
+}
+
 /// What a read-only client may send. Anything else is a write or something unknown, and
 /// fails the test.
 ///
 /// 166-2 extends this for pulls: `GET` and `HEAD` under `/rest/v1/` are already allowed,
 /// and a read-only RPC goes in `readOnlyRPCs` by name, with the reason it cannot write.
-struct ReadOnlyPolicy: Sendable {
+struct ReadOnlyPolicy: RequestPolicy {
     /// RPCs that only read. Empty in 166-1: sign-in and unlock call none.
     var readOnlyRPCs: Set<String> = []
 
@@ -75,16 +81,43 @@ struct ReadOnlyPolicy: Sendable {
     }
 }
 
+/// The read-only list plus exactly one write: the `user_metadata` update the vault
+/// procedures make (169-1), `PUT /auth/v1/user` whose body is `{"data": {...}}` naming
+/// only the fields a vault procedure writes. No email, password or other attribute
+/// change, no table write, no RPC.
+struct MetadataWritePolicy: RequestPolicy {
+    static let writableFields: Set<String> = [
+        "vault", "encryption_key_check", "encryption_key_check_iv", "encryption_key_check_version",
+    ]
+    var readOnly = ReadOnlyPolicy()
+
+    func violation(_ request: RecordedRequest) -> String? {
+        guard request.method.uppercased() == "PUT", request.path == "/auth/v1/user" else {
+            return readOnly.violation(request)
+        }
+        guard
+            case .object(let body)? = try? JSONDecoder().decode(JSONValue.self, from: request.body),
+            body.count == 1,
+            case .object(let data)? = body["data"],
+            !data.isEmpty,
+            data.keys.allSatisfy(Self.writableFields.contains)
+        else {
+            return "updateUser with more than vault metadata: \(request.bodyText.prefix(80))"
+        }
+        return nil
+    }
+}
+
 /// Records every request for one host and answers it from a fake server.
 final class Recorder: @unchecked Sendable {
     let host: String
     let server: FakeSupabaseServer
-    let policy: ReadOnlyPolicy
+    let policy: any RequestPolicy
     private let lock = NSLock()
     private var recorded: [RecordedRequest] = []
     private var recordedViolations: [String] = []
 
-    init(policy: ReadOnlyPolicy = ReadOnlyPolicy(), server: FakeSupabaseServer = FakeSupabaseServer()) {
+    init(policy: any RequestPolicy = ReadOnlyPolicy(), server: FakeSupabaseServer = FakeSupabaseServer()) {
         host = "rec-\(UUID().uuidString.prefix(8).lowercased()).example.test"
         self.policy = policy
         self.server = server
@@ -293,6 +326,21 @@ final class FakeSupabaseServer: @unchecked Sendable {
     private var userReadScript: [Reply] = []
     private var refreshScript: [Reply] = []
     private var heldUserRead: HeldReply?
+    private var heldUserReadSkip = 0
+    private var heldWrite: HeldReply?
+    private var failingRead: (skip: Int, error: URLError)?
+    private var writeScript: [WriteReply] = []
+    private var readChanges: [(skip: Int, userId: String, change: @Sendable (inout [String: JSONValue]) -> Void)] = []
+
+    /// How the next `PUT /auth/v1/user` is answered.
+    enum WriteReply {
+        /// Not applied; answered with this.
+        case refuse(Reply)
+        /// Applied, then the answer is lost: the client sees this failure.
+        case applyThenLose(URLError)
+        /// Answered 200 with the user as it was, but not applied.
+        case acknowledgeWithoutApplying
+    }
     /// Table rows by user id, then table name, in the order a query ordered by id reads
     /// them. Row-level security in miniature: a token reads only its own user's rows.
     private var tableRows: [String: [String: [JSONValue]]] = [:]
@@ -341,6 +389,40 @@ final class FakeSupabaseServer: @unchecked Sendable {
         lock.withLock { heldUserRead = held }
     }
 
+    /// Skips `skip` user reads, then holds the next one until the test opens `held`.
+    func holdUserRead(afterSkipping skip: Int, _ held: HeldReply) {
+        lock.withLock {
+            heldUserRead = held
+            heldUserReadSkip = skip
+        }
+    }
+
+    /// After `skip` more user reads, the next one fails with `error`.
+    func failUserRead(afterSkipping skip: Int, with error: URLError) {
+        lock.withLock { failingRead = (skip, error) }
+    }
+
+    /// The next `PUT /auth/v1/user` waits until the test opens `held`.
+    func holdNextWrite(_ held: HeldReply) {
+        lock.withLock { heldWrite = held }
+    }
+
+    /// The next writes are answered this way, one each. Then writes apply normally.
+    func scriptWrites(_ replies: WriteReply...) {
+        lock.withLock { writeScript = replies }
+    }
+
+    /// Another device changes the account: after `skip` more user reads, the next read
+    /// sees `change` applied first.
+    func changeMetadata(afterSkippingReads skip: Int, userId: String, _ change: @escaping @Sendable (inout [String: JSONValue]) -> Void) {
+        lock.withLock { readChanges.append((skip, userId, change)) }
+    }
+
+    /// The account's `user_metadata` as the server holds it now.
+    func metadata(userId: String) -> [String: JSONValue]? {
+        lock.withLock { accounts.values.first { $0.userId == userId }?.metadata }
+    }
+
     /// Sets the rows `GET /rest/v1/<table>` returns to this user.
     func setRows(_ rows: [JSONValue], table: String, userId: String) {
         lock.withLock { tableRows[userId, default: [:]][table] = rows }
@@ -358,19 +440,50 @@ final class FakeSupabaseServer: @unchecked Sendable {
 
     func takeHold(for request: RecordedRequest) -> HeldReply? {
         lock.withLock {
+            if request.method == "PUT", request.path == "/auth/v1/user", let held = heldWrite {
+                heldWrite = nil
+                return held
+            }
             if request.method == "GET", request.path.hasPrefix("/rest/v1/"), let hold = heldRestRead,
                hold.key == "\(request.path.dropFirst("/rest/v1/".count))@\(request.query["offset"] ?? "0")" {
                 heldRestRead = nil
                 return hold.held
             }
             guard request.method == "GET", request.path == "/auth/v1/user", let held = heldUserRead else { return nil }
+            if heldUserReadSkip > 0 {
+                heldUserReadSkip -= 1
+                return nil
+            }
             heldUserRead = nil
             return held
         }
     }
 
+    /// Applies the scheduled changes due at this read. Called with the lock held.
+    private func applyReadChanges() {
+        var remaining: [(skip: Int, userId: String, change: @Sendable (inout [String: JSONValue]) -> Void)] = []
+        for item in readChanges {
+            if item.skip > 0 {
+                remaining.append((item.skip - 1, item.userId, item.change))
+            } else if let email = accounts.first(where: { $0.value.userId == item.userId })?.key {
+                item.change(&accounts[email]!.metadata)
+            }
+        }
+        readChanges = remaining
+    }
+
     func reply(to request: RecordedRequest) -> Reply {
         lock.withLock {
+            if request.method == "GET", request.path == "/auth/v1/user" {
+                applyReadChanges()
+                if let failing = failingRead {
+                    if failing.skip == 0 {
+                        failingRead = nil
+                        return .failure(failing.error)
+                    }
+                    failingRead = (failing.skip - 1, failing.error)
+                }
+            }
             if request.method == "GET", request.path == "/auth/v1/user", !userReadScript.isEmpty {
                 return userReadScript.removeFirst()
             }
@@ -411,6 +524,36 @@ final class FakeSupabaseServer: @unchecked Sendable {
                     return .json(status: 401, ["code": .string("bad_jwt"), "message": .string("invalid JWT")])
                 }
                 return .response(status: 200, data: try! JSONEncoder().encode(userObject(account)))
+            case ("PUT", "/auth/v1/user"):
+                // GoTrue merges `data` into `user_metadata` one top-level key at a time:
+                // a key replaces that key whole, null deletes it, every other key stays.
+                guard
+                    let token = request.headers.first(where: { $0.key.lowercased() == "authorization" })?.value.replacingOccurrences(of: "Bearer ", with: ""),
+                    let userId = accessTokens[token],
+                    let email = accounts.first(where: { $0.value.userId == userId })?.key
+                else {
+                    return .json(status: 401, ["code": .string("bad_jwt"), "message": .string("invalid JWT")])
+                }
+                let script = writeScript.isEmpty ? nil : writeScript.removeFirst()
+                if case .refuse(let reply)? = script { return reply }
+                if case .acknowledgeWithoutApplying? = script {
+                    return .response(status: 200, data: try! JSONEncoder().encode(userObject(accounts[email]!)))
+                }
+                guard
+                    case .object(let body)? = try? JSONDecoder().decode(JSONValue.self, from: request.body),
+                    case .object(let data)? = body["data"]
+                else {
+                    return .json(status: 400, ["code": .string("bad_json"), "message": .string("bad body")])
+                }
+                for (key, value) in data {
+                    if value == .null {
+                        accounts[email]!.metadata.removeValue(forKey: key)
+                    } else {
+                        accounts[email]!.metadata[key] = value
+                    }
+                }
+                if case .applyThenLose(let error)? = script { return .failure(error) }
+                return .response(status: 200, data: try! JSONEncoder().encode(userObject(accounts[email]!)))
             case ("POST", "/auth/v1/logout"):
                 if
                     let token = request.headers.first(where: { $0.key.lowercased() == "authorization" })?.value.replacingOccurrences(of: "Bearer ", with: ""),
