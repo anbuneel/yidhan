@@ -105,6 +105,25 @@ extension LocalNoteDatabase {
         }
     }
 
+    /// A pin, trash or restore the server confirmed. The reply has no content hash, so
+    /// the server version this device last saw (`lastSyncedAt`, `serverUpdatedAt`,
+    /// `serverUpdatedAtRaw`) is left alone, and a conflict stays a conflict.
+    func markNoteMetadataSynced(noteId: String) throws {
+        try checkWritable(userId)
+        try queue.write { db in
+            try db.execute(
+                sql: """
+                UPDATE notes SET syncStatus = CASE
+                  WHEN syncStatus = 'conflict' THEN 'conflict'
+                  WHEN confirmedContentHash IS NOT NULL AND confirmedContentHash = contentHash THEN 'synced'
+                  ELSE 'pending' END
+                WHERE id = ?
+                """,
+                arguments: [noteId]
+            )
+        }
+    }
+
     /// The update path's "no actual conflict": the server moved but holds this device's
     /// words, so its version becomes the one this device last saw.
     func noteServerVersionSeen(noteId: String, stamp: ServerStamp) throws {

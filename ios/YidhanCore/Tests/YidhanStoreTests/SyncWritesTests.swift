@@ -545,6 +545,42 @@ struct SyncWriteNoteTests {
         #expect(h.fake.note(noteId)?.encryptedPayload == (try h.local(noteId)).encryptedPayload)
     }
 
+    /// iOS (PR 345 review): a pin sent first must not hide another device's edit from
+    /// the content update queued after it.
+    @Test func aPinBeforeAnEditDoesNotHideAnotherDevicesWords() async throws {
+        let h = try await WriteHarness.make()
+        let noteId = try h.createNote()
+        try await h.runDrain()
+        h.fake.otherDeviceEdits(noteId)
+        try SyncKit.pin(h.store, noteId: noteId, at: h.clock)
+        try h.edit(noteId, html: "<p>Fake edit after the pin</p>")
+
+        let result = try await h.runDrain(concurrency: 1)
+
+        #expect(result.conflicts == 1)
+        #expect(h.fake.note(noteId)?.contentHash == "other-device-hash")
+        #expect(h.fake.note(noteId)?.pinned == true)
+        #expect(try h.local(noteId).syncStatus == "conflict")
+    }
+
+    /// Should not fire: this device's own pin, then its own edit, is no conflict.
+    @Test func ownPinThenOwnEditIsNoConflict() async throws {
+        let h = try await WriteHarness.make()
+        let noteId = try h.createNote()
+        try await h.runDrain()
+        try SyncKit.pin(h.store, noteId: noteId, at: h.clock)
+        try await h.runDrain()
+        try h.edit(noteId, html: "<p>Fake edit after the pin</p>")
+
+        let result = try await h.runDrain()
+
+        #expect(result.conflicts == 0)
+        let local = try h.local(noteId)
+        #expect(local.syncStatus == "synced")
+        #expect(h.fake.note(noteId)?.contentHash == local.contentHash)
+        #expect(h.fake.note(noteId)?.pinned == true)
+    }
+
     /// conflicts: "does not rebuild a row that is still on the server".
     @Test func doesNotRebuildARowThatIsStillOnTheServer() async throws {
         let h = try await WriteHarness.make()
@@ -616,6 +652,7 @@ struct SyncWriteNoteTests {
         let h = try await WriteHarness.make()
         let noteId = try h.createNote()
         try await h.runDrain()
+        let seenBefore = try h.local(noteId).serverUpdatedAtRaw
         try h.store.enqueue(.softDelete, entityType: .note, entityId: noteId, payload: #"{"deletedAt":"2026-12-14T00:00:00.000Z"}"#, at: h.clock)
         h.fake.clearLog()
         _ = try await h.runDrain()
@@ -629,7 +666,9 @@ struct SyncWriteNoteTests {
             "PATCH notes?id=eq.<note>&select=* Prefer:return=representation Accept:object {deleted_at}",
         ])
         #expect(h.fake.note(noteId)?.deletedAt == nil)
-        #expect(try h.local(noteId).serverUpdatedAtRaw == h.fake.note(noteId)?.updatedAt)
+        // A metadata reply has no content hash: the version last seen stays as it was.
+        #expect(try h.local(noteId).serverUpdatedAtRaw == seenBefore)
+        #expect(try h.local(noteId).syncStatus == "synced")
         #expect(h.fake.violations.isEmpty)
     }
 

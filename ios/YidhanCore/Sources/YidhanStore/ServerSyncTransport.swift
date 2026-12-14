@@ -180,9 +180,13 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
         if let serverNote, local.lastSyncedAt != nil {
             let serverRaw = serverNote.updatedAt ?? ""
             if try serverMovedSinceLastSync(serverRaw: serverRaw, local: local) {
-                if serverNote.contentHash == local.contentHash {
-                    // No actual conflict: the same words. Carry on; the write bumps the
-                    // server's timestamp.
+                if serverNote.contentHash == local.contentHash
+                    || (local.confirmedContentHash != nil && serverNote.contentHash == local.confirmedContentHash) {
+                    // No actual conflict: the server holds this device's words, or the
+                    // words this device last confirmed, so only metadata moved (this
+                    // device's own pin or trash, or another device's). Carry on; the
+                    // write bumps the server's timestamp. The web compares with the
+                    // local hash only.
                     try store.noteServerVersionSeen(noteId: noteId, stamp: try Self.stamp(serverRaw))
                 } else {
                     // The web goes on to write when no conflict handler is registered.
@@ -356,15 +360,19 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
     private func patchNoteOrRebuild(_ entry: QueueEntryRow, _ fields: [String: WriteValue], select: String) async throws -> SyncSendOutcome {
         let noteId = try Self.noteId(entry)
         let body = WriteBody(fields)
-        let stamp: ServerStamp
         if let raw = try await server.patchNote(id: noteId, body, select: select) {
-            stamp = try Self.stamp(raw)
+            _ = try Self.stamp(raw)
+            // The reply carries no content hash, so this write says nothing about the
+            // words on the server. The version this device last saw stays as it was:
+            // moving it here would let a content update queued after this one skip its
+            // conflict check and overwrite another device's edit.
+            try store.markNoteMetadataSynced(noteId: noteId)
         } else if let rebuilt = try await reinsert(noteId, overrides: body) {
-            stamp = rebuilt
-        } else {
-            return .processed // No local record: nothing left to send.
+            // The rebuild wrote this device's own ciphertext, so its version is one
+            // this device has seen.
+            try store.markNoteSynced(noteId: noteId, stamp: rebuilt, confirmedHash: .none)
         }
-        try store.markNoteSynced(noteId: noteId, stamp: stamp, confirmedHash: .none)
+        // Neither: no local record, nothing left to send.
         return .processed
     }
 
