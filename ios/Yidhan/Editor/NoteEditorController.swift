@@ -42,6 +42,11 @@ final class NoteTextView: UITextView {
         return [hardBreak, bold, italic, tab, shiftTab] + (super.keyCommands ?? [])
     }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        controller?.updateTrailingMarker()
+    }
+
     @objc func insertLineBreak() { controller?.insertHardBreak() }
     @objc func pressTab() { controller?.press(.tab) }
     @objc func pressShiftTab() { controller?.press(.shiftTab) }
@@ -100,6 +105,15 @@ final class NoteEditorController: NSObject {
     /// Milliseconds the last whole-document layout took, for the debug screen.
     @ObservationIgnored private(set) var lastLayoutMilliseconds: Double = 0
 
+    /// The marker of an empty last list item (see `updateTrailingMarker`).
+    @ObservationIgnored let trailingMarker: UILabel = {
+        let label = UILabel()
+        label.isUserInteractionEnabled = false
+        label.isAccessibilityElement = false
+        label.isHidden = true
+        return label
+    }()
+
     @ObservationIgnored private var adjustingSelection = false
     /// A run of typing is one undo step, as in UIKit: it ends when the caret moves for
     /// another reason or the editor makes an edit of its own.
@@ -123,6 +137,7 @@ final class NoteEditorController: NSObject {
         textView.accessibilityLabel = "Note"
         textView.tintColor = EditorStyle.uiColor(Theme.accent)
         textView.textLayoutManager?.delegate = self
+        textView.addSubview(trailingMarker)
         restyleAll()
         textView.textStorage.delegate = self
         textView.selectedRange = NSRange(location: 0, length: 0)
@@ -298,6 +313,9 @@ final class NoteEditorController: NSObject {
         }
         canUndo = textView.undoManager?.canUndo ?? false
         canRedo = textView.undoManager?.canRedo ?? false
+        // A list command on the empty last paragraph changes only `lastBlock`, which the
+        // storage never sees, so the trailing marker is placed again on the next layout.
+        textView.setNeedsLayout()
     }
 
     // MARK: Styling
@@ -396,6 +414,43 @@ final class NoteEditorController: NSObject {
             }
             index = end
         }
+    }
+
+    /// Places the marker of an empty last list item. That paragraph has no characters (its
+    /// kind is `engine.lastBlock`), so TextKit makes no layout fragment for it and
+    /// `ListItemLayoutFragment` cannot draw its marker. A label in the text view does,
+    /// on the caret's line at the end of the note, on the list's right edge.
+    func updateTrailingMarker() {
+        let length = engine.string.length
+        let last = engine.paragraph(at: length)
+        let kind = engine.blockKind(of: last)
+        guard last.content.length == 0, kind.isListItem, textView.markedTextRange == nil,
+              let end = textView.position(from: textView.beginningOfDocument, offset: length) else {
+            trailingMarker.isHidden = true
+            return
+        }
+        var ordinal = 1
+        var current = last
+        while current.content.location > 0 {
+            let previous = engine.paragraph(at: current.content.location - 1)
+            guard engine.blockKind(of: previous) == kind else { break }
+            ordinal += 1
+            current = previous
+        }
+        let style = self.style
+        let font = style.markerFont(for: kind)
+        trailingMarker.attributedText = NSAttributedString(
+            string: EditorStyle.markerLabel(kind: kind, ordinal: ordinal),
+            attributes: [.font: font, .foregroundColor: EditorStyle.marker]
+        )
+        trailingMarker.sizeToFit()
+        // The caret spans the line's ascender to descender, so its bottom less the
+        // descender is the baseline. A label's baseline sits one ascender below its top.
+        let caret = textView.caretRect(for: end)
+        let baseline = caret.maxY + style.font(for: kind, marks: []).descender
+        let trailingEdge = textView.textContainerInset.left + style.markerTrailingEdge(listIndent: style.listIndent(kind: kind, itemCount: ordinal))
+        trailingMarker.frame.origin = CGPoint(x: trailingEdge - trailingMarker.bounds.width, y: baseline - font.ascender)
+        trailingMarker.isHidden = false
     }
 
     /// The number of items in the list that starts at or contains this paragraph.

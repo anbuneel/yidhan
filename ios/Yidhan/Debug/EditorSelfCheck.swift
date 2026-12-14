@@ -77,6 +77,7 @@ struct EditorSelfCheck {
         await check("markers renumber after insert, delete, split and join", listMarkers)
         await check("list text inset and marker colour match the reader", listInsetAndColour)
         await check("marked text in a list item is not split until committed", listMarkedText)
+        await check("an empty last list item shows its marker", trailingMarker)
         await check("Return in the middle of a 2,000-item list", longList)
         log("EDITOR-SELF-CHECK DONE passed=\(tally.passed) failed=\(tally.failed)")
         return tally.failed
@@ -651,6 +652,52 @@ struct EditorSelfCheck {
         }
         try expect(abs(bullet - readerIndent) < 1 && abs(readerIndent - ListMetrics.indent(em: style.em)) < 1, "bullet text starts \(bullet) pt in, the reader's indent is \(ListMetrics.indent(em: style.em))")
         return "bullet text \(Int(bullet.rounded())) pt in, ten numbered items \(Int(numbered.rounded())) pt in"
+    }
+
+    private func trailingMarker() async throws -> String? {
+        // A new note made a numbered list: the only item is empty.
+        let empty = try await editor("<p></p>")
+        empty.toggleList(.ordered)
+        await settle()
+        empty.textView.layoutIfNeeded()
+        try expect(!empty.trailingMarker.isHidden && empty.trailingMarker.text == "1.", "empty note: \(empty.trailingMarker.isHidden ? "hidden" : empty.trailingMarker.text ?? "")")
+        type("a", in: empty)
+        await settle()
+        empty.textView.layoutIfNeeded()
+        try expect(empty.trailingMarker.isHidden && markers(empty) == ["1."], "after typing: \(markers(empty))")
+        empty.toggleList(.ordered)
+        await settle()
+        empty.textView.layoutIfNeeded()
+        try expect(empty.trailingMarker.isHidden && markers(empty).isEmpty, "list off: \(markers(empty))")
+
+        // The empty last paragraph made an item of the list before it.
+        let c = try await editor("<ol><li><p>one</p></li><li><p>two</p></li></ol><p></p>")
+        let view = c.textView
+        view.selectedRange = NSRange(location: view.textStorage.length, length: 0)
+        c.toggleList(.ordered)
+        await settle()
+        view.layoutIfNeeded()
+        let label = c.trailingMarker
+        try expect(!label.isHidden && label.text == "3.", "third item: \(label.isHidden ? "hidden" : label.text ?? "")")
+        let inset = CGPoint(x: view.textContainerInset.left, y: view.textContainerInset.top)
+        func drawnFrames() -> [CGRect] {
+            var frames: [CGRect] = []
+            view.textLayoutManager?.enumerateTextLayoutFragments(from: view.textLayoutManager!.documentRange.location, options: [.ensuresLayout]) { fragment in
+                if let frame = (fragment as? ListItemLayoutFragment)?.markerFrame { frames.append(frame.offsetBy(dx: inset.x, dy: inset.y)) }
+                return true
+            }
+            return frames
+        }
+        let before = drawnFrames()
+        try expect(before.count == 2 && abs(before[1].maxX - label.frame.maxX) < 0.5 && label.frame.minY > before[1].maxY - 1, "label at \(label.frame), item 2 marker at \(before.last ?? .zero)")
+        let labelFrame = label.frame
+        type("three", in: c)
+        await settle()
+        view.layoutIfNeeded()
+        let after = drawnFrames()
+        try expect(label.isHidden && after.count == 3, "after typing: \(after.count) drawn, label \(label.isHidden ? "hidden" : "shown")")
+        try expect(abs(after[2].maxX - labelFrame.maxX) < 0.5 && abs(after[2].minY - labelFrame.minY) < 1.5, "label was at \(labelFrame), the drawn marker is at \(after[2])")
+        return nil
     }
 
     private func listMarkedText() async throws -> String? {

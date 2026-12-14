@@ -17,7 +17,7 @@ import YidhanCore
 /// `-EditorSelfCheck` runs `EditorSelfCheck` on a real text view instead, prints the
 /// result and exits.
 ///
-/// `-EditorBesideReader lists` (or `hundred`) shows one note in the editor above and the
+/// `-EditorBesideReader lists` (or `hundred`, or `emptyLast`) shows one note in the editor above and the
 /// reader below, to compare list drawing (167-4).
 struct EditorGallery: View {
     static var isRequested: Bool {
@@ -145,6 +145,9 @@ struct EditorBesideReaderScreen: View {
     @State private var controller: NoteEditorController?
 
     private var html: String {
+        if variant == "emptyLast" {
+            return "<p>The last item is empty.</p><ol>" + (1...9).map { "<li><p>Item \($0)</p></li>" }.joined() + "<li><p></p></li></ol>"
+        }
         if variant == "hundred" {
             return "<p>Numbers past 99.</p><ol>" + (1...101).map { "<li><p>Step \($0)</p></li>" }.joined() + "</ol><p></p>"
         }
