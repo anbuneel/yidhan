@@ -318,6 +318,55 @@ struct LetterExpiryShouldNotFireTests {
         #expect(model.problem == nil)
     }
 
+    // MARK: A new link whose outcome is unknown
+
+    /// "Make a new link" lost its reply: the new letter may or may not be stored, and
+    /// the sheet holds its key for the retry. No expiry change runs until the retry
+    /// settles it, so the change can neither name the wrong token nor leave the key
+    /// behind.
+    enum LostCreate: String, CaseIterable { case replaceLanded, replaceDidNotLand }
+
+    @Test(arguments: LostCreate.allCases)
+    func noExpiryChangeWhileANewLinksOutcomeIsUnknown(_ kind: LostCreate) async throws {
+        let harness = try await HostHarness()
+        let noteId = try await harness.syncedNoteWithTags()
+        let model = try harness.letterModel(noteId)
+        await model.load()
+        await model.create()
+        let first = try ShownLink(try #require(model.link))
+
+        switch kind {
+        case .replaceLanded:
+            harness.fake.shares.loseReplyAfterApplying(when: { $0.method == "PATCH" })
+        case .replaceDidNotLand:
+            harness.fake.script(.failure(URLError(.notConnectedToInternet)), when: { $0.table == "note_shares" && $0.method == "PATCH" })
+        }
+        await model.create()
+        #expect(model.problem == .offline)
+        #expect(model.holdsKey, "the new letter's key is kept for the retry")
+        let stored = harness.fake.shares.row(noteId: noteId.value)
+        #expect((stored?.token != first.token.value) == (kind == .replaceLanded))
+
+        #expect(!model.mayChangeExpiry)
+        harness.fake.clearLog()
+        await model.changeExpiry(to: .oneDay)
+        #expect(harness.shareRequests.isEmpty)
+        #expect(model.expiryChangesStarted == 0)
+        #expect(model.problem == .offline, "the retry message stands")
+        #expect(harness.fake.shares.row(noteId: noteId.value) == stored)
+
+        // The retry settles it; then the expiry can change, on the new letter.
+        await model.create()
+        let second = try ShownLink(try #require(model.link))
+        #expect(second.token != first.token)
+        #expect(!model.holdsKey)
+        #expect(model.mayChangeExpiry)
+        await model.changeExpiry(to: .oneDay)
+        #expect(model.problem == nil)
+        #expect(harness.fake.shares.row(noteId: noteId.value)?.token == second.token.value)
+        #expect(model.link.map { try? ShownLink($0).token } == second.token)
+    }
+
     // MARK: The link and the note
 
     @Test func theLinkIsTheSameByteForByteAndStillOpensTheSameLetter() async throws {

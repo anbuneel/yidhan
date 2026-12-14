@@ -163,10 +163,15 @@ public final class LetterSheetModel {
     public var isOffline: Bool { networkOffline() }
 
     /// Whether the live letter's expiry may be changed now: the sheet is idle, the row
-    /// it read is live, and the device is online.
+    /// it read is live, the device is online, and no new letter's outcome is unknown.
     public var mayChangeExpiry: Bool {
-        phase == .ready && state().isLive && !isOffline
+        phase == .ready && state().isLive && !isOffline && !createOutcomeUnknown
     }
+
+    /// A create or replace was sent and its reply lost. Its letter may or may not be the
+    /// row now; only the create's retry settles that. Until it does, no expiry change
+    /// runs: it could name a token that is no longer there, or leave the held key behind.
+    private var createOutcomeUnknown: Bool { pending?.sent ?? false }
     public var isClosed: Bool { phase == .closed }
 
     // MARK: Reading
@@ -387,9 +392,10 @@ public final class LetterSheetModel {
     /// (`updateNoteShareExpiration`). Only `expires_at` changes: the link, its key and
     /// the stored letter stay, and the note is not touched. The row shown after is the
     /// server's reply. A second call while one runs does nothing, as does a call
-    /// offline or on a letter that is not live.
+    /// offline, on a letter that is not live, or while a new letter's outcome is unknown.
+    /// The retry message from that create stays on screen.
     public func changeExpiry(to wanted: LetterExpiry) async {
-        guard phase == .ready, let current = row, case .live(let ends) = current.state(now: now()) else { return }
+        guard phase == .ready, !createOutcomeUnknown, let current = row, case .live(let ends) = current.state(now: now()) else { return }
         guard !isOffline else {
             problem = .offline
             return
