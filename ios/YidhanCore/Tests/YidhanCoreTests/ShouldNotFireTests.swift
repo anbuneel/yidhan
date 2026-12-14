@@ -13,7 +13,7 @@ struct ShouldNotFireTests {
 
     @Test func noteDoesNotDecryptUnderAnotherNoteId() throws {
         let note = web.notes.note(named: "plain")
-        let key = web.notes.masterKey.encryptionKey
+        let key = try web.notes.masterKey.encryptionKey
         let otherNote = uuid("f0e1d2c3-aaaa-4bbb-8ccc-ddddeeee0002")
 
         _ = try NoteCipher.decrypt(ciphertext: note.ciphertext, iv: note.iv, noteId: uuid(note.noteId), userId: uuid(note.userId), key: key)
@@ -25,7 +25,7 @@ struct ShouldNotFireTests {
 
     @Test func noteDoesNotDecryptUnderAnotherUserId() throws {
         let note = web.notes.note(named: "plain")
-        let key = web.notes.masterKey.encryptionKey
+        let key = try web.notes.masterKey.encryptionKey
         let otherUser = uuid("0a0b0c0d-1111-4222-8333-44445555ffff")
 
         #expect(throws: NoteCipher.Failure.didNotDecrypt) {
@@ -40,7 +40,7 @@ struct ShouldNotFireTests {
 
     @Test func uppercaseUUIDInAnAADFailsTheVectors() throws {
         let note = web.notes.note(named: "plain")
-        let key = web.notes.masterKey.encryptionKey
+        let key = try web.notes.masterKey.encryptionKey
 
         // What `UUID.uuidString` gives: uppercase. Used as it is, the web's note does not open.
         let noteUUID = try #require(UUID(uuidString: note.noteId))
@@ -100,8 +100,8 @@ struct ShouldNotFireTests {
 
     // MARK: Plaintext and locked notes
 
-    @Test func plaintextPayloadIsRejectedNeverShown() {
-        let key = web.notes.masterKey.encryptionKey
+    @Test func plaintextPayloadIsRejectedNeverShown() throws {
+        let key = try web.notes.masterKey.encryptionKey
         let note = web.notes.note(named: "plain")
         let noteId = uuid(note.noteId)
         let userId = uuid(note.userId)
@@ -131,8 +131,8 @@ struct ShouldNotFireTests {
         #expect((try? NoteCipher.read(clearPayload, noteId: noteId, userId: userId, key: key)) == .locked)
     }
 
-    @Test func plaintextWithIncompleteEncryptionFieldsIsRejectedNotLocked() {
-        let key = web.notes.masterKey.encryptionKey
+    @Test func plaintextWithIncompleteEncryptionFieldsIsRejectedNotLocked() throws {
+        let key = try web.notes.masterKey.encryptionKey
         let note = web.notes.note(named: "plain")
         let noteId = uuid(note.noteId)
         let userId = uuid(note.userId)
@@ -178,7 +178,7 @@ struct ShouldNotFireTests {
     }
 
     @Test func halfEncryptedRowWithEmptyPlaintextColumnsStillLocks() throws {
-        let key = web.notes.masterKey.encryptionKey
+        let key = try web.notes.masterKey.encryptionKey
         let note = web.notes.note(named: "plain")
         let removals: [(String, (inout StoredNoteFields) -> Void)] = [
             ("no payload", { $0.encryptedPayload = nil }),
@@ -206,7 +206,7 @@ struct ShouldNotFireTests {
 
     @Test func ciphertextThatWillNotOpenReadsAsLocked() throws {
         let note = web.notes.note(named: "plain")
-        let key = web.notes.masterKey.encryptionKey
+        let key = try web.notes.masterKey.encryptionKey
         let noteId = uuid(note.noteId)
         let userId = uuid(note.userId)
 
@@ -228,7 +228,7 @@ struct ShouldNotFireTests {
         // Wrong key.
         #expect(try read({ _ in }, key: SymmetricKey(data: Data(repeating: 7, count: 32))) == .locked)
         // The HMAC half of the same master key is not the note key.
-        #expect(try read({ _ in }, key: web.notes.masterKey.hashKey) == .locked)
+        #expect(try read({ _ in }, key: try web.notes.masterKey.hashKey) == .locked)
         // A key of the wrong length.
         #expect(try read({ _ in }, key: SymmetricKey(data: key.bytes.prefix(16))) == .locked)
 
@@ -265,7 +265,7 @@ struct ShouldNotFireTests {
 
     @Test func unknownNoteFormatVersionReadsAsLocked() throws {
         let note = web.notes.note(named: "plain")
-        let key = web.notes.masterKey.encryptionKey
+        let key = try web.notes.masterKey.encryptionKey
         for version in [0, 2, 3, -1, 100] {
             var fields = note.fields
             fields.encryptionVersion = version
@@ -288,15 +288,15 @@ struct ShouldNotFireTests {
             #"{"title":"x","content":"\udc00 lone low surrogate"}"#,
         ]
         for blob in blobs {
-            let sealed = try AESGCM.seal(Data(blob.utf8), key: master.encryptionKey, iv: iv, aad: NoteCipher.aad(noteId: noteId.value, userId: userId.value))
+            let sealed = try AESGCM.seal(Data(blob.utf8), key: try master.encryptionKey, iv: iv, aad: NoteCipher.aad(noteId: noteId.value, userId: userId.value))
             let fields = StoredNoteFields(title: "", content: "", encryptedPayload: Base64.encode(sealed), encryptionIv: Base64.encode(iv), encryptionVersion: 1, contentHash: "aGFzaA==")
-            #expect(try NoteCipher.read(fields, noteId: noteId, userId: userId, key: master.encryptionKey) == .locked, "\(blob)")
+            #expect(try NoteCipher.read(fields, noteId: noteId, userId: userId, key: try master.encryptionKey) == .locked, "\(blob)")
         }
 
         // Bytes that are not UTF-8.
-        let sealed = try AESGCM.seal(Data([0x7B, 0xFF, 0xFE, 0x7D]), key: master.encryptionKey, iv: iv, aad: NoteCipher.aad(noteId: noteId.value, userId: userId.value))
+        let sealed = try AESGCM.seal(Data([0x7B, 0xFF, 0xFE, 0x7D]), key: try master.encryptionKey, iv: iv, aad: NoteCipher.aad(noteId: noteId.value, userId: userId.value))
         let fields = StoredNoteFields(title: "", content: "", encryptedPayload: Base64.encode(sealed), encryptionIv: Base64.encode(iv), encryptionVersion: 1, contentHash: "aGFzaA==")
-        #expect(try NoteCipher.read(fields, noteId: noteId, userId: userId, key: master.encryptionKey) == .locked)
+        #expect(try NoteCipher.read(fields, noteId: noteId, userId: userId, key: try master.encryptionKey) == .locked)
     }
 
     @Test func webNoteWithALoneSurrogateReadsAsLocked() throws {
@@ -305,9 +305,9 @@ struct ShouldNotFireTests {
         #expect(web.notes.loneSurrogate.count == 2)
         for note in web.notes.loneSurrogate {
             let fields = StoredNoteFields(title: "", content: "", encryptedPayload: note.ciphertext, encryptionIv: note.iv, encryptionVersion: note.version, contentHash: note.contentHash)
-            #expect(try NoteCipher.read(fields, noteId: uuid(note.noteId), userId: uuid(note.userId), key: web.notes.masterKey.encryptionKey) == .locked, "\(note.name)")
+            #expect(try NoteCipher.read(fields, noteId: uuid(note.noteId), userId: uuid(note.userId), key: try web.notes.masterKey.encryptionKey) == .locked, "\(note.name)")
             // The ciphertext itself is sound: it opens to the bytes the web encrypted.
-            let opened = try AESGCM.open(try #require(Base64.decode(note.ciphertext)), key: web.notes.masterKey.encryptionKey, iv: try #require(Base64.decode(note.iv)), aad: NoteCipher.aad(noteId: note.noteId, userId: note.userId))
+            let opened = try AESGCM.open(try #require(Base64.decode(note.ciphertext)), key: try web.notes.masterKey.encryptionKey, iv: try #require(Base64.decode(note.iv)), aad: NoteCipher.aad(noteId: note.noteId, userId: note.userId))
             #expect(opened == unhex(note.plaintextJsonHex))
         }
     }
@@ -326,7 +326,7 @@ struct ShouldNotFireTests {
             // and the key check says so.
             let derived = try KeyDerivation.legacyMasterKey(passphrase: wrong, salt: legacySalt)
             #expect(derived.bytes != rightMaster)
-            #expect(!KeyCheck.verify(key: derived.encryptionKey, keyCheck: account.vault.keyCheck, keyCheckIv: account.vault.keyCheckIv, userId: userId, format: .v2), "\(wrong)")
+            #expect(!KeyCheck.verify(key: try derived.encryptionKey, keyCheck: account.vault.keyCheck, keyCheckIv: account.vault.keyCheckIv, userId: userId, format: .v2), "\(wrong)")
 
             // Vault path: the wrap does not open, so there is no key to hold at all.
             let kek = try KeyDerivation.keyEncryptionKey(passphrase: wrong, kekSalt: kekSalt)
@@ -364,12 +364,12 @@ struct ShouldNotFireTests {
 
         let format = KeyCheckFormat.ofVaultKeyCheck(keyCheckVersion: account.vault.keyCheckVersion)
         #expect(format == .v2)
-        #expect(KeyCheck.verify(key: master.encryptionKey, keyCheck: account.vault.keyCheck, keyCheckIv: account.vault.keyCheckIv, userId: userId, format: format))
+        #expect(KeyCheck.verify(key: try master.encryptionKey, keyCheck: account.vault.keyCheck, keyCheckIv: account.vault.keyCheckIv, userId: userId, format: format))
 
         // Reading the counter as the format is the mistake: it fails for the right key.
         let misread = try #require(KeyCheckFormat(rawValue: account.vault.keyCheckVersion))
         #expect(misread == .v1)
-        #expect(!KeyCheck.verify(key: master.encryptionKey, keyCheck: account.vault.keyCheck, keyCheckIv: account.vault.keyCheckIv, userId: userId, format: misread))
+        #expect(!KeyCheck.verify(key: try master.encryptionKey, keyCheck: account.vault.keyCheck, keyCheckIv: account.vault.keyCheckIv, userId: userId, format: misread))
 
         // Later generations are still format v2.
         for generation in [2, 3, 50] {
@@ -492,7 +492,7 @@ struct ShouldNotFireTests {
         var ciphertexts = Set<String>()
         for _ in 0..<64 {
             let encrypted = try NoteCipher.encrypt(note, noteId: noteId, userId: userId, keys: master)
-            let check = try KeyCheck.create(key: master.encryptionKey, userId: userId)
+            let check = try KeyCheck.create(key: try master.encryptionKey, userId: userId)
             let wrap = try VaultWrap.wrap(master, kek: kek, userId: userId, wrapVersion: 1)
             for iv in [encrypted.iv, check.keyCheckIv, wrap.wrapIv] {
                 #expect(Base64.decode(iv)?.count == 12)
@@ -529,14 +529,14 @@ struct ShouldNotFireTests {
 
         let key = web.notes.masterKey
         for note in [composed, decomposed] {
-            let opened = try NoteCipher.decrypt(ciphertext: note.ciphertext, iv: note.iv, noteId: uuid(note.noteId), userId: uuid(note.userId), key: key.encryptionKey)
+            let opened = try NoteCipher.decrypt(ciphertext: note.ciphertext, iv: note.iv, noteId: uuid(note.noteId), userId: uuid(note.userId), key: try key.encryptionKey)
             #expect(sameBytes(opened.title, note.title))
             #expect(sameBytes(opened.content, note.content))
             #expect(sameBytes(try NoteValidation.validatedTitle(note.title), note.title))
-            #expect(NoteCipher.contentHash(title: opened.title, content: opened.content, hashKey: key.hashKey) == note.contentHash)
+            #expect(NoteCipher.contentHash(title: opened.title, content: opened.content, hashKey: try key.hashKey) == note.contentHash)
         }
         // Hashing one spelling does not give the other's hash.
-        #expect(NoteCipher.contentHash(title: composed.title, content: composed.content, hashKey: key.hashKey) != decomposed.contentHash)
+        #expect(NoteCipher.contentHash(title: composed.title, content: composed.content, hashKey: try key.hashKey) != decomposed.contentHash)
     }
 
     @Test func memoryInTheWrongUnitDerivesADifferentKey() throws {

@@ -7,11 +7,11 @@ How to build, test and run the native iPhone app under `ios/`. The plan is
 
 | Path | What it is |
 |---|---|
-| `ios/YidhanCore/` | Swift package: the crypto core (`Sources/YidhanCore/Crypto/`), then models, schema and sync as later milestones add them. Builds for macOS too, so its tests run with no simulator |
+| `ios/YidhanCore/` | Swift package with two libraries. `YidhanCore`: the crypto core, vault procedures, note schema and the sign-in and vault session (`Sources/YidhanCore/Session/`), with no network code. `YidhanSupabase`: the only target that links supabase-swift. Builds for macOS too, so its tests run with no simulator |
 | `ios/Yidhan.xcodeproj` | The `Yidhan` app: SwiftUI, iPhone only, minimum iOS 17, bundle id `com.yidhan.app`. Links `YidhanCore` as a local package |
 | `ios/Yidhan/` | App sources. The project uses a synchronized folder, so a file added here is in the target without editing `project.pbxproj` |
 | `ios/Yidhan/Theme/Theme.generated.swift` | Theme colours, written by `npm run theme:generate`. Do not edit by hand |
-| `ios/Config/Yidhan.xcconfig` | The app target's bundle id and signing team (empty). Optionally includes `ios/Config/Local.xcconfig`, which is gitignored |
+| `ios/Config/Yidhan.xcconfig` | The app target's bundle id, signing team and Supabase project, the last two empty. Optionally includes `ios/Config/Local.xcconfig`, which is gitignored |
 
 The Capacitor Android app is separate. `capacitor.config.ts` points Capacitor's iOS path
 at a folder that does not exist, so `npx cap sync` never touches `ios/`.
@@ -32,7 +32,7 @@ No simulator is needed. Tests use Swift Testing (`import Testing`).
 
 ## Dependencies
 
-`YidhanCore` has two, both pinned exactly in `Package.swift`.
+The package has three, each pinned exactly in `Package.swift`.
 
 - libsodium, for Argon2id, through
   [`jedisct1/swift-sodium`](https://github.com/jedisct1/swift-sodium) (ISC licence, by
@@ -41,6 +41,12 @@ No simulator is needed. Tests use Swift Testing (`import Testing`).
   so the pin is a commit on `master`, by revision.
 - [SwiftSoup](https://github.com/scinfu/SwiftSoup) 2.15.0 (MIT licence), which parses
   stored note HTML.
+- [supabase-swift](https://github.com/supabase/supabase-swift) 2.55.8 (MIT licence),
+  linked only by `YidhanSupabase`. It brings swift-crypto, swift-asn1, swift-http-types,
+  swift-clocks, swift-concurrency-extras and Point-Free's issue-reporting packages; the
+  pin files list them. `YidhanSupabase` builds every client with an injected URL session,
+  and its tests answer every request from a recorder, so `swift test` makes no network
+  call. Resolving the packages the first time needs the network, as for the other two.
 
 To move a pin, change it in `Package.swift`, run `swift package resolve` in
 `ios/YidhanCore`, build the app once so Xcode rewrites its own pin file, and commit both
@@ -50,9 +56,10 @@ AES-GCM and HMAC come from CryptoKit.
 
 ## Golden vectors
 
-The web and the iPhone app must produce the same bytes for every key, key check and
-note. Two files under `ios/YidhanCore/Tests/Fixtures/` hold that, one for each direction.
-Every secret in them is fake.
+The web and the iPhone app must produce the same bytes for every key, key check, note,
+vault, letter (share link) and encrypted backup. Two files under
+`ios/YidhanCore/Tests/Fixtures/` hold that, one for each direction. Every secret in them
+is fake.
 
 | File | Written by | Read by |
 |---|---|---|
@@ -83,6 +90,30 @@ npx vitest run src/lib/__tests__/swiftVectors.test.ts
 
 A diff in a vector file is a change to what users' data looks like. If it was not
 meant, the code is wrong, not the file.
+
+## Unlock timing on a phone
+
+Milestone 165 asks how long an unlock takes on the oldest supported iPhone. iOS 17, the
+provisional minimum, runs on iPhone XS and XR and later. `UnlockTiming.measure()` (debug
+builds only) times one Argon2id derivation at the account parameters, a vault unlock, a
+legacy unlock and a wrong passphrase, which derives twice. It builds its own fake
+accounts, so it needs no fixture file. On this repo's Mac it reads about 60 ms per
+derivation; a phone is slower.
+
+Every step is the owner's. With the phone paired and in Developer Mode (steps 2 and 3
+under **Run on your own iPhone** above):
+
+1. In Xcode, File > Open, and choose the `ios/YidhanCore` folder.
+2. Pick the `YidhanCore` scheme and your iPhone as the destination.
+3. In the Test navigator, open **Unlock timing** and run
+   `argon2idUnlockTimeForTheAccountParameters`.
+4. In the Report navigator, open that test run's log and copy the five `UNLOCK-TIMING`
+   lines into the PR or the plan.
+
+Unconfirmed: whether Xcode signs a package's test bundle for a phone with a Personal
+Team. A package has no Signing pane, so if Xcode stops with a signing error, the number
+has to come from the app instead: a debug build that calls `UnlockTiming.measure()` and
+prints `report.lines` to the Xcode console. The app does not have that call yet.
 
 ## Build and run the app
 
@@ -155,6 +186,42 @@ There is no app icon yet. It is needed before the first TestFlight upload.
 It runs only on PRs to `main` and pushes to `main` that touch `ios/`, the web paths the
 shared contract depends on, the Swift theme generator's inputs, or the workflow
 itself. It is not a required check.
+
+## Connect the app to Supabase
+
+The project host and anon key are not committed. With neither set, the app opens on
+"Not configured" and makes no network call. CI builds it that way.
+
+1. In the Supabase dashboard, open Project Settings, then API. Copy the project URL and
+   the anon (public) key.
+2. If you do not have `ios/Config/Local.xcconfig` yet, copy the example:
+
+   ```bash
+   cp ios/Config/Local.xcconfig.example ios/Config/Local.xcconfig
+   ```
+
+3. In `Local.xcconfig`, set:
+
+   ```
+   YIDHAN_SUPABASE_HOST = abcd.supabase.co
+   YIDHAN_SUPABASE_ANON_KEY = <the anon key>
+   ```
+
+   The host is the project URL without `https://`: an xcconfig file reads `//` as the
+   start of a comment. A value that still starts with `YOUR_` counts as not set.
+4. Build and run. The app opens on sign-in. Sign in with the email and password you use
+   on the web, then unlock with your passphrase.
+
+Sign-in is email and password only. Google, GitHub and Apple come in 169. An account
+with no passphrase yet sees "Finish setup on the web". The app makes no writes of any
+kind in milestone 166: it never migrates a vault or upgrades a key check, and it offers
+no recovery key.
+
+The sign-in session (access and refresh token) is stored by supabase-swift in the
+Keychain, so the app opens on the unlock screen after a relaunch. The vault keys are
+held in memory only. They are cleared by Lock now, by Sign out, and when the app comes
+back after an hour or more in the background, the web's default auto-lock time. Sign
+out ends every session of the account, as it does on the web.
 
 ## Run on your own iPhone with a free Apple ID
 

@@ -22,7 +22,7 @@ extension SwiftVectors {
         // An account that has never migrated, as the web's first setup left it.
         let legacySalt = fakeBytes("vault:legacy-salt", 16)
         let legacyMaster = try KeyDerivation.legacyMasterKey(passphrase: vaultPassphrase, salt: legacySalt)
-        let legacyCheck = try KeyCheck.create(key: legacyMaster.encryptionKey, userId: userId, iv: fakeBytes("vault:legacy-key-check-iv", 12))
+        let legacyCheck = try KeyCheck.create(key: try legacyMaster.encryptionKey, userId: userId, iv: fakeBytes("vault:legacy-key-check-iv", 12))
         let unmigrated: [String: JSONValue] = [
             "encryption_salt": .string(Base64.encode(legacySalt)),
             "encryption_key_check": .string(legacyCheck.keyCheck),
@@ -84,7 +84,7 @@ extension SwiftVectors {
         let v1Salt = fakeBytes("vault:v1-salt", 16)
         let v1Master = try KeyDerivation.legacyMasterKey(passphrase: vaultPassphrase, salt: v1Salt)
         let v1Iv = fakeBytes("vault:v1-key-check-iv", 12)
-        let v1Sealed = try AESGCM.seal(Data("yidhan-key-check-v1".utf8), key: v1Master.encryptionKey, iv: v1Iv, aad: Data())
+        let v1Sealed = try AESGCM.seal(Data("yidhan-key-check-v1".utf8), key: try v1Master.encryptionKey, iv: v1Iv, aad: Data())
         let v1Store = FakeAccountStore(userId: userId, metadata: [
             "encryption_salt": .string(Base64.encode(v1Salt)),
             "encryption_key_check": .string(Base64.encode(v1Sealed)),

@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		A1000000000000000000000B /* YidhanCore in Frameworks */ = {isa = PBXBuildFile; productRef = A1000000000000000000000D /* YidhanCore */; };
+		A10000000000000000000020 /* YidhanSupabase in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000021 /* YidhanSupabase */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -29,6 +30,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1000000000000000000000B /* YidhanCore in Frameworks */,
+				A10000000000000000000020 /* YidhanSupabase in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -73,6 +75,7 @@
 			name = Yidhan;
 			packageProductDependencies = (
 				A1000000000000000000000D /* YidhanCore */,
+				A10000000000000000000021 /* YidhanSupabase */,
 			);
 			productName = Yidhan;
 			productReference = A10000000000000000000003 /* Yidhan.app */;
@@ -282,6 +285,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A1000000000000000000000C /* XCLocalSwiftPackageReference "YidhanCore" */;
 			productName = YidhanCore;
+		};
+		A10000000000000000000021 /* YidhanSupabase */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A1000000000000000000000C /* XCLocalSwiftPackageReference "YidhanCore" */;
+			productName = YidhanSupabase;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

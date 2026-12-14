@@ -99,17 +99,20 @@ public enum NoteCipher {
         keys: MasterKey,
         iv: Data
     ) throws -> EncryptedNote {
+        // Both halves are read first, so a wiped key throws before anything is sealed.
+        let encryptionKey = try keys.encryptionKey
+        let hashKey = try keys.hashKey
         let plaintext = NoteJSON.encode(title: note.title, content: note.content)
         let sealed = try AESGCM.seal(
             plaintext,
-            key: keys.encryptionKey,
+            key: encryptionKey,
             iv: iv,
             aad: aad(noteId: noteId.value, userId: userId.value)
         )
         return EncryptedNote(
             ciphertext: Base64.encode(sealed),
             iv: Base64.encode(iv),
-            contentHash: contentHash(title: note.title, content: note.content, hashKey: keys.hashKey),
+            contentHash: contentHash(title: note.title, content: note.content, hashKey: hashKey),
             version: encryptionVersion
         )
     }
@@ -187,6 +190,37 @@ public enum NoteCipher {
             return .locked
         }
         return .opened(title: note.title, content: note.content)
+    }
+
+    /// Decrypts one note under `keys`. A wiped key throws `didNotDecrypt`.
+    public static func decrypt(
+        ciphertext: String,
+        iv: String,
+        noteId: LowercaseUUID,
+        userId: LowercaseUUID,
+        keys: MasterKey
+    ) throws(Failure) -> (title: String, content: String) {
+        guard let key = try? keys.encryptionKey else { throw .didNotDecrypt }
+        let note = try decrypt(ciphertext: ciphertext, iv: iv, noteId: noteId, userId: userId, key: key)
+        guard !keys.isWiped else { throw .didNotDecrypt }
+        return note
+    }
+
+    /// Reads a stored row under `keys`, as `read(_:noteId:userId:key:)`. A wiped key
+    /// returns `ReadNote.locked` for an encrypted row; it never decrypts. A plaintext
+    /// row still throws `PlaintextNoteError`, wiped key or not.
+    public static func read(
+        _ fields: StoredNoteFields,
+        noteId: LowercaseUUID,
+        userId: LowercaseUUID,
+        keys: MasterKey
+    ) throws(PlaintextNoteError) -> ReadNote {
+        // A random key stands in for a wiped one: the plaintext checks still run, and
+        // nothing opens under a key no one has.
+        let key = (try? keys.encryptionKey) ?? SymmetricKey(size: .bits256)
+        let result = try read(fields, noteId: noteId, userId: userId, key: key)
+        // Also covers a wipe on another task while this call ran.
+        return keys.isWiped ? .locked : result
     }
 
     /// HMAC-SHA-256 over `JSON.stringify({ title, content })`, as standard base64. The

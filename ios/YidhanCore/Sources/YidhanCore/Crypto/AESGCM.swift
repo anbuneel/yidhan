@@ -29,7 +29,7 @@ enum AESGCM {
     }
 
     /// Encrypts and returns `ciphertext || tag`.
-    static func seal(_ plaintext: Data, key: SymmetricKey, iv: Data, aad: Data) throws(Failure) -> Data {
+    static func seal(_ plaintext: some DataProtocol, key: SymmetricKey, iv: Data, aad: Data) throws(Failure) -> Data {
         guard key.bitCount == keyByteCount * 8 else { throw .invalidKeyLength }
         guard iv.count == ivByteCount, let nonce = try? AES.GCM.Nonce(data: iv) else {
             throw .invalidIVLength
@@ -56,5 +56,14 @@ enum AESGCM {
             throw .authenticationFailed
         }
         return plaintext
+    }
+
+    /// Opens `ciphertext || tag` into key memory this library zeroes. CryptoKit returns
+    /// the plaintext as `Data`; it is copied in and then zeroed in place.
+    static func openSecure(_ sealed: Data, key: SymmetricKey, iv: Data, aad: Data) throws(Failure) -> SecureBytes {
+        var plaintext = try open(sealed, key: key, iv: iv, aad: aad)
+        defer { plaintext.wipeInPlace() }
+        guard !plaintext.isEmpty else { throw .authenticationFailed }
+        return SecureBytes(copying: plaintext)
     }
 }

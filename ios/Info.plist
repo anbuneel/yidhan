@@ -13,5 +13,11 @@
 		<string>CourierPrime-Italic.ttf</string>
 		<string>CourierPrime-BoldItalic.ttf</string>
 	</array>
+	<!-- The Supabase project, from build settings in ios/Config/Yidhan.xcconfig and the
+	     gitignored Local.xcconfig. Empty values mean "not configured": no network call. -->
+	<key>YidhanSupabaseHost</key>
+	<string>$(YIDHAN_SUPABASE_HOST)</string>
+	<key>YidhanSupabaseAnonKey</key>
+	<string>$(YIDHAN_SUPABASE_ANON_KEY)</string>
 </dict>
 </plist>

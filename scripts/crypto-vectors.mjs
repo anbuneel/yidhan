@@ -24,7 +24,11 @@
 // records the random bytes drawn and the exact metadata written, so the Swift port can
 // be given the same bytes and must write the same patch.
 //
-// Session 165-3 adds letters and backups.
+// Letters (share links) and backups (session 165-3) are made by the web's own
+// createNoteShare and createEncryptedBackup. createNoteShare writes a note_shares row;
+// the fake records the row instead. The slug is generateSlug from ShareModal.tsx, a
+// function the component does not export: this script reads its source text and runs
+// that, and stops if the text is not found.
 
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -134,6 +138,29 @@ const fakeSupabase = {
   },
 };
 
+// The note_shares calls createNoteShare makes: look for a row (there is none), insert,
+// read the row back. Each inserted row is recorded.
+const fakeShares = { inserted: [] };
+fakeSupabase.from = (table) => {
+  assert.equal(table, 'note_shares', 'the vectors fake only note_shares');
+  let row = null;
+  const chain = {
+    select: () => chain,
+    eq: () => chain,
+    maybeSingle: async () => ({ data: null, error: null }),
+    insert: (inserted) => {
+      row = structuredClone(inserted);
+      fakeShares.inserted.push(structuredClone(inserted));
+      return chain;
+    },
+    single: async () => ({
+      data: { id: 'fake-share-row', user_id: USER_ID, created_at: '2026-12-13T00:00:00.000Z', revoked_at: null, ...row },
+      error: null,
+    }),
+  };
+  return chain;
+};
+
 function signIn(userId, metadata) {
   fakeAccount.user = { id: userId, user_metadata: structuredClone(metadata) };
   fakeAccount.writes = [];
@@ -156,10 +183,14 @@ async function waitFor(done, what) {
 // ---------------------------------------------------------------------------
 
 const FAKE_SUPABASE_MODULE = '\0yidhan-vectors-fake-supabase';
+const FAKE_SANITIZE_MODULE = '\0yidhan-vectors-fake-sanitize';
 
 async function loadWebModules(root) {
   const { createServer, normalizePath } = await import('vite');
   const supabaseModule = normalizePath(resolve(root, 'src/lib/supabase.ts'));
+  // exportImport.ts imports the sanitizer, which needs a DOM to load. The account export
+  // never calls it, so it is replaced by a stub that throws if it is called.
+  const sanitizeModule = normalizePath(resolve(root, 'src/utils/sanitize.ts'));
   const server = await createServer({
     root,
     configFile: false,
@@ -178,10 +209,16 @@ async function loadWebModules(root) {
         async resolveId(source, importer) {
           if (!importer) return null;
           const resolved = await this.resolve(source, importer, { skipSelf: true });
-          return resolved?.id === supabaseModule ? FAKE_SUPABASE_MODULE : null;
+          if (resolved?.id === supabaseModule) return FAKE_SUPABASE_MODULE;
+          if (resolved?.id === sanitizeModule) return FAKE_SANITIZE_MODULE;
+          return null;
         },
         load(id) {
-          return id === FAKE_SUPABASE_MODULE ? 'export const supabase = globalThis.__yidhanVectorSupabase;' : null;
+          if (id === FAKE_SUPABASE_MODULE) return 'export const supabase = globalThis.__yidhanVectorSupabase;';
+          if (id === FAKE_SANITIZE_MODULE) {
+            return "export function sanitizeHtml() { throw new Error('the vectors do not sanitize'); }";
+          }
+          return null;
         },
       },
     ],
@@ -198,8 +235,41 @@ async function loadWebModules(root) {
     vaultUnlock: await server.ssrLoadModule('/src/services/vaultUnlock.ts'),
     accountSetup: await server.ssrLoadModule('/src/services/accountSetup.ts'),
     recoveryKit: await server.ssrLoadModule('/src/services/recoveryKit.ts'),
+    notes: await server.ssrLoadModule('/src/services/notes.ts'),
+    shareRoute: await server.ssrLoadModule('/src/utils/shareRoute.ts'),
+    base64: await server.ssrLoadModule('/src/lib/base64.ts'),
+    argon2: await server.ssrLoadModule('/src/lib/argon2.ts'),
+    encryptedBackup: await server.ssrLoadModule('/src/utils/encryptedBackup.ts'),
+    exportImport: await server.ssrLoadModule('/src/utils/exportImport.ts'),
+    shareSlug: await loadShareSlug(root),
   };
   return { modules, close: () => server.close() };
+}
+
+/**
+ * generateSlug and the link template from ShareModal.tsx. The component exports
+ * neither, so the function's source text is cut out of the file and run. The script
+ * stops if the function or the template is not where it was, rather than vectoring a
+ * guess.
+ */
+async function loadShareSlug(root) {
+  const { transformWithEsbuild } = await import('vite');
+  const source = readFileSync(resolve(root, 'src/components/ShareModal.tsx'), 'utf8');
+  const match = source.match(/^function generateSlug\(title: string\): string \{\n[\s\S]*?\n\}\n/m);
+  assert.ok(match, 'generateSlug was not found in ShareModal.tsx; update the vector script');
+  const template = '`${window.location.origin}/s/${token}${slug}#k=${toBase64Url(shareKey)}`';
+  assert.ok(source.includes(template), 'the share link template in ShareModal.tsx changed; update the vector script');
+  assert.ok(source.includes("const slug = includeSlug ? `/${generateSlug(note.title)}` : '';"), 'the slug rule in ShareModal.tsx changed');
+  const { code } = await transformWithEsbuild(`${match[0]}\nexport { generateSlug };\n`, 'generateSlug.ts');
+  const module = await import(`data:text/javascript,${encodeURIComponent(code)}`);
+  return {
+    generateSlug: module.generateSlug,
+    // buildShareUrl, with the same template.
+    buildShareUrl: (origin, token, slugTitle, shareKey, toBase64Url) => {
+      const slug = slugTitle === null ? '' : `/${module.generateSlug(slugTitle)}`;
+      return `${origin}/s/${token}${slug}#k=${toBase64Url(shareKey)}`;
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -1177,6 +1247,363 @@ async function vaultVectors(modules) {
 }
 
 // ---------------------------------------------------------------------------
+// Letters
+// ---------------------------------------------------------------------------
+
+const LETTER_ORIGIN = 'https://fake-letters.example';
+const LETTER_SHARED_AT = '2026-12-13T09:30:15.250Z';
+
+const LETTERS = [
+  { name: 'plain', title: 'A fake letter', content: '<p>Hello from a fake note.</p>', tags: [{ name: 'fake', color: 'sage' }] },
+  { name: 'empty', title: '', content: '', tags: [] },
+  {
+    name: 'escapes',
+    title: 'Slashes / "quotes" \\ and a tab\t',
+    content: `<p>${CONTROL_CHARACTERS}</p><a href="https://example.com/a/b">/</a>`,
+    tags: [{ name: 'a/b', color: '"ink"' }, { name: 'two', color: 'rose' }],
+  },
+  {
+    name: 'non-latin-and-emoji',
+    title: 'மொழி \u{1F511} café café',
+    content: '<p>日本語 \u{1F600}</p>',
+    tags: [{ name: 'மொழி', color: 'sage' }],
+  },
+];
+
+const SLUG_TITLES = [
+  'A fake letter',
+  '  Leading and trailing  ',
+  'Multiple   spaces\tand\ttabs\nand lines',
+  'Punctuation: commas, dots... and !?',
+  'already-hyphenated--title',
+  'Trailing hyphens ---',
+  'İstanbul notes',
+  'Kelvin scale',
+  'café and café',
+  'மொழி only',
+  '日本語',
+  '\u{1F511}\u{1F511}',
+  'ideographic　space and no-break space and bom﻿here',
+  'en quad and line separator',
+  'UPPER CASE TITLE',
+  'Straße ẞ',
+  'x'.repeat(70),
+  `${'word '.repeat(11)}end`,
+  `${'a'.repeat(59)} b`,
+  '',
+];
+
+function letterNote(letter) {
+  return {
+    id: NOTE_ID,
+    title: letter.title,
+    content: letter.content,
+    tags: letter.tags.map((tag, index) => ({ id: `fake-tag-${index}`, name: tag.name, color: tag.color })),
+    pinned: false,
+    createdAt: new Date('2026-12-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-12-02T00:00:00.000Z'),
+  };
+}
+
+/** The exact plaintext bytes of a sealed letter, for a byte-for-byte comparison. */
+async function letterPlaintext(encryption, token, shareKey, row) {
+  const key = await encryption.importAesKey(shareKey);
+  const plaintext = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: encryption.fromBase64(row.iv), additionalData: new TextEncoder().encode(`share:${token}:v1`) },
+    key,
+    encryption.fromBase64(row.encrypted_payload)
+  );
+  return new Uint8Array(plaintext);
+}
+
+async function letterVectors({ encryption, notes, shareRoute, base64, shareSlug }) {
+  const letters = [];
+  for (const letter of LETTERS) {
+    const keyBytes = fakeBytes(`letter:${letter.name}:key`, 32);
+    const tokenBytes = fakeBytes(`letter:${letter.name}:token`, 16);
+    const ivBytes = fakeBytes(`letter:${letter.name}:iv`, 12);
+    const before = fakeShares.inserted.length;
+    // createNoteShare draws the key, then the token, then encryptSharePayload's IV.
+    const { share, shareKey } = await withFixedClock(LETTER_SHARED_AT, () =>
+      withFixedRandom([keyBytes, tokenBytes, ivBytes], () => notes.createNoteShare(NOTE_ID, USER_ID, letterNote(letter), 7))
+    );
+    assert.equal(fakeShares.inserted.length, before + 1);
+    const row = fakeShares.inserted[before];
+    assert.equal(hex(shareKey), hex(keyBytes));
+    assert.equal(share.shareToken, base64.toBase64Url(tokenBytes));
+    assert.equal(row.share_token.length, 22);
+
+    const opened = await encryption.decryptSharePayload(row.share_token, shareKey, {
+      ciphertext: row.encrypted_payload,
+      iv: row.iv,
+      version: row.encryption_version,
+    });
+    assert.equal(opened.sharedAt, LETTER_SHARED_AT);
+    const plaintext = await letterPlaintext(encryption, row.share_token, shareKey, row);
+
+    const linkWithSlug = shareSlug.buildShareUrl(LETTER_ORIGIN, row.share_token, letter.title, shareKey, base64.toBase64Url);
+    const linkWithoutSlug = shareSlug.buildShareUrl(LETTER_ORIGIN, row.share_token, null, shareKey, base64.toBase64Url);
+    for (const link of [linkWithSlug, linkWithoutSlug]) {
+      const url = new URL(link);
+      const parsed = shareRoute.parseShareRoute(url.pathname, url.hash);
+      assert.equal(parsed.token, row.share_token);
+      assert.equal(hex(parsed.shareKey), hex(keyBytes));
+    }
+
+    letters.push({
+      name: letter.name,
+      title: letter.title,
+      content: letter.content,
+      tags: letter.tags,
+      sharedAt: LETTER_SHARED_AT,
+      randomHex: [hex(keyBytes), hex(tokenBytes), hex(ivBytes)],
+      keyHex: hex(keyBytes),
+      keyFragment: base64.toBase64Url(keyBytes),
+      token: row.share_token,
+      encryptedPayload: row.encrypted_payload,
+      iv: row.iv,
+      encryptionVersion: row.encryption_version,
+      payloadUtf8Hex: hex(plaintext),
+      linkWithSlug,
+      linkWithoutSlug,
+    });
+  }
+
+  // parseShareRoute on a list of links. The web falls back to sessionStorage when the
+  // fragment does not match; there is none here, so that reads as an empty key.
+  const good = letters[0];
+  const token = good.token;
+  const key = good.keyFragment;
+  // The last character of a 43-character key carries 4 bits of key and 2 spare bits;
+  // atob ignores the spare bits, so this other spelling reads as the same key.
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const lastIndex = alphabet.indexOf(key[42]);
+  const spareBitsKey = key.slice(0, 42) + alphabet[lastIndex ^ 1];
+  const linkInputs = [
+    ['token-only-path', `/s/${token}`, `#k=${key}`],
+    ['with-slug', `/s/${token}/a-fake-letter`, `#k=${key}`],
+    ['empty-slug', `/s/${token}/`, `#k=${key}`],
+    ['spare-bits-in-key', `/s/${token}`, `#k=${spareBitsKey}`],
+    ['key-42', `/s/${token}`, `#k=${key.slice(0, 42)}`],
+    ['key-44', `/s/${token}`, `#k=${key}A`],
+    ['key-padded', `/s/${token}`, `#k=${key}=`],
+    ['key-padded-to-44', `/s/${token}`, `#k=${key.slice(0, 42)}A=`],
+    ['key-standard-alphabet', `/s/${token}`, `#k=${key.slice(0, 41)}+/`],
+    ['key-trailing-parameter', `/s/${token}`, `#k=${key}&x=1`],
+    // A combining mark after `k=` joins `=` in one Swift Character; the web's pattern
+    // still refuses it.
+    ['key-after-combining-mark', `/s/${token}`, `#k=\u0301${key}`],
+    ['key-other-name', `/s/${token}`, `#key=${key}`],
+    ['no-fragment', `/s/${token}`, ''],
+    ['token-21', `/s/${token.slice(0, 21)}`, `#k=${key}`],
+    ['token-23', `/s/${token}A`, `#k=${key}`],
+    ['token-plus', `/s/${token.slice(0, 21)}+`, `#k=${key}`],
+    ['token-padding', `/s/${token.slice(0, 21)}=`, `#k=${key}`],
+    ['token-dot', `/s/${token.slice(0, 21)}.`, `#k=${key}`],
+    ['token-then-other', `/s/${token}.html`, `#k=${key}`],
+    ['uppercase-route', `/S/${token}`, `#k=${key}`],
+    ['nested-route', `/app/s/${token}`, `#k=${key}`],
+    ['no-route', '/', `#k=${key}`],
+  ];
+  const links = linkInputs.map(([name, pathname, hash]) => {
+    const parsed = shareRoute.parseShareRoute(pathname, hash);
+    return {
+      name,
+      pathname,
+      hash,
+      result: parsed === null ? null : { token: parsed.token, keyHex: hex(parsed.shareKey) },
+    };
+  });
+  const resultOf = (name) => links.find((entry) => entry.name === name).result;
+  assert.equal(resultOf('token-only-path').keyHex, good.keyHex);
+  assert.equal(resultOf('spare-bits-in-key').keyHex, good.keyHex);
+  assert.equal(resultOf('key-44').keyHex, '');
+  assert.equal(resultOf('key-after-combining-mark').keyHex, '');
+  assert.equal(resultOf('token-23'), null);
+
+  return {
+    origin: LETTER_ORIGIN,
+    encryptionVersion: encryption.ENCRYPTION_VERSION,
+    letters,
+    links,
+    slugs: SLUG_TITLES.map((title) => ({ title, slug: shareSlug.generateSlug(title) })),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Encrypted backups
+// ---------------------------------------------------------------------------
+
+const BACKUP_PASSPHRASE = 'fake backup passphrase 01';
+const BACKUP_COMPOSED = 'café fake backup passphrase';
+const BACKUP_DECOMPOSED = 'café fake backup passphrase';
+const BACKUP_CREATED_AT = '2026-12-13T10:00:00.000Z';
+
+function fakeAccountExport(exportImport) {
+  const notes = [
+    {
+      id: NOTE_ID,
+      title: 'A fake backed-up note',
+      content: '<p>Only fake words.</p>',
+      tags: [{ id: 'fake-tag-0', name: 'fake', color: 'sage' }],
+      pinned: true,
+      createdAt: new Date('2026-12-01T08:00:00.000Z'),
+      updatedAt: new Date('2026-12-02T08:00:00.000Z'),
+    },
+    {
+      id: 'f0e1d2c3-aaaa-4bbb-8ccc-ddddeeee0002',
+      title: 'Non-Latin மொழி \u{1F511}',
+      content: '<p>café / "quotes"</p>',
+      tags: [],
+      pinned: false,
+      createdAt: new Date('2026-12-03T08:00:00.000Z'),
+      updatedAt: new Date('2026-12-03T09:00:00.000Z'),
+    },
+  ];
+  const tags = [{ id: 'fake-tag-0', name: 'fake', color: 'sage' }];
+  const shareLinks = [{ noteTitle: 'A fake backed-up note', noteId: NOTE_ID, token: 'ZmFrZS1zaGFyZS10b2tlbg', expiresAt: null, createdAt: '2026-12-04T00:00:00.000Z' }];
+  return exportImport.exportFullAccountData(notes, tags, shareLinks, { displayName: 'Fake Person', email: 'fake@example.invalid' });
+}
+
+async function backupOutcome(encryptedBackup, fileText, passphrase) {
+  try {
+    const payload = await encryptedBackup.openEncryptedBackup(fileText, passphrase);
+    return { opened: true, payloadUtf8Hex: utf8Hex(payload) };
+  } catch (error) {
+    assert.ok(
+      error instanceof encryptedBackup.BackupFormatError || error instanceof encryptedBackup.BackupPassphraseError,
+      `unexpected backup error: ${error}`
+    );
+    return { opened: false, error: error.name, message: error.message };
+  }
+}
+
+async function backupVectors({ encryptedBackup, exportImport, argon2, encryption }) {
+  const payload = await withFixedClock(BACKUP_CREATED_AT, () => fakeAccountExport(exportImport));
+  assert.equal(JSON.parse(payload).version, 2);
+
+  const files = [];
+  for (const [name, passphrase] of [['ascii', BACKUP_PASSPHRASE], ['composed', BACKUP_COMPOSED]]) {
+    const salt = fakeBytes(`backup:${name}:salt`, 16);
+    const iv = fakeBytes(`backup:${name}:iv`, 12);
+    const fileText = await withFixedClock(BACKUP_CREATED_AT, () =>
+      withFixedRandom([salt, iv], () => encryptedBackup.createEncryptedBackup(payload, passphrase))
+    );
+    assert.equal(await encryptedBackup.openEncryptedBackup(fileText, passphrase), payload);
+    files.push({
+      name,
+      passphrase,
+      passphraseUtf8Hex: utf8Hex(passphrase),
+      createdAt: BACKUP_CREATED_AT,
+      randomHex: [hex(salt), hex(iv)],
+      payloadUtf8Hex: utf8Hex(payload),
+      fileText,
+    });
+  }
+  const base = files[0];
+  const decomposedOutcome = await backupOutcome(encryptedBackup, files[1].fileText, BACKUP_DECOMPOSED);
+  assert.equal(decomposedOutcome.error, 'BackupPassphraseError');
+
+  // A file the web opens and never writes: Argon2id with parallelism 2. Built here by
+  // hand with the web's own Argon2id and the envelope's layout.
+  const p2Salt = fakeBytes('backup:p2:salt', 16);
+  const p2Iv = fakeBytes('backup:p2:iv', 12);
+  const p2SaltText = encryption.toBase64(p2Salt);
+  const p2KeyBytes = await argon2.deriveArgon2id({ password: BACKUP_PASSPHRASE, salt: p2Salt, parallelism: 2, iterations: 3, memorySize: 65536, hashLength: 32 });
+  const p2Key = await crypto.subtle.importKey('raw', p2KeyBytes, { name: 'AES-GCM' }, false, ['encrypt']);
+  const p2Sealed = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv: p2Iv, additionalData: new TextEncoder().encode(`yidhan-backup:1:${p2SaltText}`) },
+    p2Key,
+    new TextEncoder().encode(payload)
+  );
+  const parallelismTwo = JSON.stringify(
+    {
+      format: 'yidhan-backup',
+      formatVersion: 1,
+      createdAt: BACKUP_CREATED_AT,
+      kdf: { name: 'argon2id', salt: p2SaltText, iterations: 3, memorySize: 65536, parallelism: 2 },
+      cipher: { name: 'AES-256-GCM', iv: encryption.toBase64(p2Iv) },
+      ciphertext: encryption.toBase64(new Uint8Array(p2Sealed)),
+    },
+    null,
+    2
+  );
+  assert.equal((await backupOutcome(encryptedBackup, parallelismTwo, BACKUP_PASSPHRASE)).opened, true);
+
+  // Changed files, and what the web says to each.
+  const edit = (fn) => {
+    const envelope = JSON.parse(base.fileText);
+    fn(envelope);
+    return JSON.stringify(envelope, null, 2);
+  };
+  const saltText = JSON.parse(base.fileText).kdf.salt;
+  const ciphertextBytes = encryption.fromBase64(JSON.parse(base.fileText).ciphertext);
+  const changed = [
+    ['wrong-passphrase', base.fileText, 'not the backup passphrase 01'],
+    ['salt-without-padding', edit((e) => { e.kdf.salt = saltText.replace(/=+$/, ''); })],
+    ['salt-with-whitespace', edit((e) => { e.kdf.salt = `${saltText.slice(0, 8)} ${saltText.slice(8)}`; })],
+    ['salt-other-bytes', edit((e) => { e.kdf.salt = encryption.toBase64(fakeBytes('backup:other-salt', 16)); })],
+    ['salt-15-bytes', edit((e) => { e.kdf.salt = encryption.toBase64(fakeBytes('backup:short-salt', 15)); })],
+    ['salt-not-base64', edit((e) => { e.kdf.salt = '!!!!'; })],
+    ['salt-empty', edit((e) => { e.kdf.salt = ''; })],
+    ['iv-11-bytes', edit((e) => { e.cipher.iv = encryption.toBase64(fakeBytes('backup:short-iv', 11)); })],
+    ['format-version-2', edit((e) => { e.formatVersion = 2; })],
+    ['format-version-0', edit((e) => { e.formatVersion = 0; })],
+    ['format-version-fraction', edit((e) => { e.formatVersion = 1.5; })],
+    ['format-version-string', edit((e) => { e.formatVersion = '1'; })],
+    ['format-version-true', edit((e) => { e.formatVersion = true; })],
+    ['format-version-missing', edit((e) => { delete e.formatVersion; })],
+    ['format-other', edit((e) => { e.format = 'yidhan-backup-2'; })],
+    ['kdf-other', edit((e) => { e.kdf.name = 'argon2i'; })],
+    ['cipher-other', edit((e) => { e.cipher.name = 'AES-128-GCM'; })],
+    ['memory-below', edit((e) => { e.kdf.memorySize = 8191; })],
+    ['memory-above', edit((e) => { e.kdf.memorySize = 131073; })],
+    ['memory-as-string', edit((e) => { e.kdf.memorySize = '65536'; })],
+    ['memory-fraction', edit((e) => { e.kdf.memorySize = 65536.5; })],
+    ['iterations-0', edit((e) => { e.kdf.iterations = 0; })],
+    ['iterations-5', edit((e) => { e.kdf.iterations = 5; })],
+    ['iterations-true', edit((e) => { e.kdf.iterations = true; })],
+    ['parallelism-0', edit((e) => { e.kdf.parallelism = 0; })],
+    ['parallelism-5', edit((e) => { e.kdf.parallelism = 5; })],
+    // Inside the web's bounds: the web derives with p = 2, gets another key, and calls
+    // it a wrong passphrase. Swift refuses the file before deriving.
+    ['parallelism-2', edit((e) => { e.kdf.parallelism = 2; })],
+    ['ciphertext-tag-only', edit((e) => { e.ciphertext = encryption.toBase64(ciphertextBytes.slice(0, 16)); })],
+    ['ciphertext-cut', edit((e) => { e.ciphertext = encryption.toBase64(ciphertextBytes.slice(0, ciphertextBytes.length - 5)); })],
+    ['file-cut', base.fileText.slice(0, Math.floor(base.fileText.length / 2))],
+    ['not-json', 'not a backup'],
+    ['json-array', '[]'],
+    ['json-null', 'null'],
+  ];
+  const outcomes = [];
+  for (const [name, fileText, passphrase = BACKUP_PASSPHRASE] of changed) {
+    outcomes.push({ name, fileText, passphrase, web: await backupOutcome(encryptedBackup, fileText, passphrase) });
+  }
+  const outcomeOf = (name) => outcomes.find((entry) => entry.name === name).web;
+  assert.equal(outcomeOf('salt-without-padding').error, 'BackupPassphraseError');
+  assert.equal(outcomeOf('parallelism-2').error, 'BackupPassphraseError');
+  assert.equal(outcomeOf('format-version-2').error, 'BackupFormatError');
+
+  // The size limit, checked before parsing. The files are not written out: the Swift
+  // test builds them from the length.
+  const limit = 50 * 1024 * 1024;
+  const overLimit = await backupOutcome(encryptedBackup, ' '.repeat(limit + 1), BACKUP_PASSPHRASE);
+  const atLimit = await backupOutcome(encryptedBackup, ' '.repeat(limit), BACKUP_PASSPHRASE);
+  assert.equal(overLimit.message, 'This backup file is too large to open.');
+  assert.notEqual(atLimit.message, overLimit.message);
+
+  return {
+    format: encryptedBackup.BACKUP_FORMAT,
+    formatVersion: encryptedBackup.BACKUP_FORMAT_VERSION,
+    files,
+    decomposedPassphrase: { passphrase: BACKUP_DECOMPOSED, file: 'composed', web: decomposedOutcome },
+    parallelismTwo: { fileText: parallelismTwo, passphrase: BACKUP_PASSPHRASE, web: await backupOutcome(encryptedBackup, parallelismTwo, BACKUP_PASSPHRASE) },
+    changed: outcomes,
+    sizeLimit: { maxLength: limit, over: overLimit, at: atLimit },
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Output
 // ---------------------------------------------------------------------------
 
@@ -1207,6 +1634,8 @@ export async function buildWebVectors(root = process.cwd()) {
       recoveryKeyText: recoveryKeyTextVectors(modules),
       passphrasePolicy: passphrasePolicyVectors(modules),
       vault: await vaultVectors(modules),
+      letters: await letterVectors(modules),
+      backups: await backupVectors(modules),
     };
   } finally {
     await close();

@@ -8,6 +8,11 @@ name: iOS
 # (package-lock.json). src/index.css is left out:
 # themeCss.test.ts catches CSS drift, and a CSS-only change cannot affect the iOS build.
 #
+# package.json and package-lock.json are in the list because the web vectors are written
+# by the installed packages: a hash-wasm or Vite bump alone can change what
+# crypto-vectors.mjs produces, and must run the vector check. ShareModal.tsx is in it
+# because crypto-vectors.mjs reads generateSlug and the share link template from it.
+#
 # Not a required check. A path-filtered workflow never reports on a PR it skips, so a
 # required status here would leave a docs-only PR waiting forever (see
 # docs/setup/ci-workflow.md, Path Filtering). ci.yml keeps its unfiltered triggers.
@@ -22,10 +27,12 @@ on:
       - 'src/services/**'
       - 'supabase/migrations/**'
       - 'scripts/crypto-vectors.mjs'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'src/components/ShareModal.tsx'
       - 'scripts/note-html-corpus.mjs'
       - 'src/test/noteHtmlPipeline.ts'
       - 'src/components/RichTextEditor.tsx'
-      - 'package-lock.json'
       - 'src/themes/**'
       - 'src/components/logoPaths.ts'
       - 'scripts/generate-theme-css.ts'
@@ -40,10 +47,12 @@ on:
       - 'src/services/**'
       - 'supabase/migrations/**'
       - 'scripts/crypto-vectors.mjs'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'src/components/ShareModal.tsx'
       - 'scripts/note-html-corpus.mjs'
       - 'src/test/noteHtmlPipeline.ts'
       - 'src/components/RichTextEditor.tsx'
-      - 'package-lock.json'
       - 'src/themes/**'
       - 'src/components/logoPaths.ts'
       - 'scripts/generate-theme-css.ts'

@@ -95,6 +95,25 @@ public enum KeyCheck {
         return opened.elementsEqual(sentinel)
     }
 
+    /// Whether `keys` open the key check, under their AES half. False for a wiped key,
+    /// and for every failure `verify(key:…)` answers false to.
+    public static func verify(
+        keys: MasterKey,
+        keyCheck: String,
+        keyCheckIv: String,
+        userId: LowercaseUUID,
+        format: KeyCheckFormat
+    ) -> Bool {
+        guard let key = try? keys.encryptionKey else { return false }
+        return verify(key: key, keyCheck: keyCheck, keyCheckIv: keyCheckIv, userId: userId, format: format)
+    }
+
+    /// Makes a key check under `keys`' AES half. Throws `KeyMemoryError.wiped` for a
+    /// wiped key.
+    public static func create(keys: MasterKey, userId: LowercaseUUID) throws -> Sealed {
+        try create(key: keys.encryptionKey, userId: userId)
+    }
+
     static func aad(userId: LowercaseUUID, format: KeyCheckFormat) -> Data {
         switch format {
         case .v1: Data()
