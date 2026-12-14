@@ -126,6 +126,7 @@ struct SettingsScreen: View {
             }
             .pickerStyle(.menu)
             .listRowBackground(Theme.cardBg)
+            BiometricSettingRow()
         } header: {
             header(SettingsCopy.onThisDevice)
         } footer: {

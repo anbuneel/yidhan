@@ -14,6 +14,9 @@ struct SessionRootView: View {
             .task {
                 // The auto-lock time is read from settings at each move to the background.
                 session.autoLockSetting = { [settings] in settings.autoLock(for: $0).duration }
+                // Face ID unlock. On the first launch after an install this deletes any
+                // key an earlier install left in the Keychain.
+                session.attachBiometric(.system())
                 await session.start()
             }
             .onChange(of: scenePhase) { _, phase in
@@ -46,6 +49,8 @@ struct SessionRootView: View {
                     onUseRecoveryKey: { session.useRecoveryKey() },
                     onUsePassphrase: { session.usePassphrase() },
                     onRecoveryKey: { recoveryKey in Task { await session.unlock(recoveryKey: recoveryKey) } },
+                    biometricOffer: session.biometricOffer,
+                    onBiometric: { Task { await session.unlockWithBiometrics() } },
                     onSignOut: { Task { await session.signOut() } }
                 )
             }
@@ -75,6 +80,10 @@ struct SessionRootView: View {
             }
             // Runs once each time the library appears: after every unlock.
             .task { await session.loadLibrary() }
+            // The Face ID row in settings, reached through the environment.
+            .environment(\.biometricSetting, session.biometricSetting.map { state in
+                BiometricSettingModel(state: state) { on in Task { await session.setBiometricUnlock(on) } }
+            })
         }
     }
 }

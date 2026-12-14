@@ -64,6 +64,11 @@ public final class AppSession {
     public private(set) var hasRecoveryKey = false
     /// What the new-passphrase screen shows under its fields.
     public private(set) var newPassphraseError: String?
+    /// Face ID (or Touch ID) offered on the unlock screen, for this user. Nil: no offer.
+    /// Never prompts on its own: the reader taps it.
+    public private(set) var biometricOffer: BiometricKind?
+    /// The settings row for Face ID unlock. Nil when no biometric support is attached.
+    public private(set) var biometricSetting: BiometricSettingState?
 
     /// The open vault's keys. Tests assert on this, not on the screen.
     public let keyHolder = VaultKeyHolder()
@@ -76,6 +81,10 @@ public final class AppSession {
     @ObservationIgnored public var autoLockSetting: (@MainActor (LowercaseUUID?) -> Duration?)?
 
     @ObservationIgnored private let gateway: (any AuthGateway)?
+    /// Face ID unlock. Nil until `attachBiometric`, and in tests that do not need it.
+    @ObservationIgnored private(set) var biometric: BiometricUnlock?
+    /// Replacing the stored key after a passphrase unlock. Cancelled on the next epoch bump.
+    @ObservationIgnored private var biometricTask: Task<Void, Never>?
     @ObservationIgnored private let puller: (any NotePuller)?
     @ObservationIgnored private let unlocker: Unlocker
     @ObservationIgnored private let now: @MainActor () -> ContinuousClock.Instant
@@ -147,6 +156,8 @@ public final class AppSession {
             if let restored {
                 await enterLocked(restored)
             } else {
+                // Nobody is signed in, so no stored key has a use.
+                biometric?.deleteAll()
                 screen = .signIn
             }
         } catch {
@@ -241,8 +252,10 @@ public final class AppSession {
         case .success(.unlocked(let unlocked)):
             lockouts[user.id] = nil
             keyHolder.hold(unlocked.keys, for: user.id)
+            biometricOffer = nil
             screen = .unlocked
             runFollowUps(unlocked.followUp, passphrase: passphrase, userId: user.id, epoch: started)
+            refreshBiometricKey(for: user.id, epoch: started)
         case .success(.wrongPassphrase):
             recordFailedAttempt(for: user.id)
         case .failure(let error):
@@ -258,10 +271,22 @@ public final class AppSession {
     }
 
     /// "Lock now". Keeps the user signed in. Also ends a recovery that has not saved its
-    /// new passphrase.
+    /// new passphrase. Deletes the Face ID item: the next unlock needs the passphrase.
     public func lock() {
+        lock(reason: .manual)
+    }
+
+    /// Why the vault locked. As on the web, an auto-lock keeps the stored key for the
+    /// next unlock, and a manual lock deletes it.
+    enum LockReason {
+        case manual
+        case autoLock
+    }
+
+    func lock(reason: LockReason) {
         guard screen == .unlocked || screen == .locked || screen == .newPassphrase else { return }
         epoch += 1
+        if reason == .manual, let user { biometric?.deleteItem(for: user.id) }
         keyHolder.clear()
         library.clear()
         isWorking = false
@@ -269,6 +294,7 @@ public final class AppSession {
         newPassphraseError = nil
         unlockMethod = .passphrase
         screen = .locked
+        refreshBiometricOffer()
     }
 
     // MARK: Follow-ups
@@ -337,6 +363,9 @@ public final class AppSession {
             followUp.wipe()
         }
         followUpTask?.cancel()
+        biometricTask?.cancel()
+        biometricTask = nil
+        if biometricSetting?.isWorking == true { biometricSetting?.isWorking = false }
         if let pending = pendingRecovery {
             pendingRecovery = nil
             Task { await pending.discard() }
@@ -456,6 +485,9 @@ public final class AppSession {
             pendingRecovery = nil
             Task { await pending.discard() }
             lockouts[user.id] = nil
+            // This device just raised `keyCheckVersion`. A stored key from before is out of
+            // date: delete it. It is not replaced; the next passphrase unlock stores it.
+            biometric?.deleteItem(for: user.id)
             keyHolder.hold(keys, for: user.id)
             unlockMethod = .passphrase
             screen = .unlocked
@@ -494,6 +526,261 @@ public final class AppSession {
         default:
             return RecoveryCopy.mayNotHaveSaved
         }
+    }
+
+    // MARK: Face ID
+
+    /// Attaches Face ID unlock. Call once, before `start()`. On the first launch after
+    /// an install it deletes every stored item first.
+    public func attachBiometric(_ biometric: BiometricUnlock) {
+        guard self.biometric == nil else { return }
+        self.biometric = biometric
+        biometric.sweepAfterInstall()
+        refreshBiometricSetting()
+        if screen == .locked { refreshBiometricOffer() }
+    }
+
+    /// Unlocks with the key stored behind Face ID. The reader taps for it; it never runs
+    /// on its own.
+    ///
+    /// The key goes through the same path as a passphrase unlock: a new epoch, a result
+    /// dropped and wiped if the epoch, the screen or the user changed, and `hold` only
+    /// after the key check. Online, a fresh read decides (key check, then
+    /// `keyCheckVersion`); offline, the key check stored with the item decides. Writes
+    /// nothing, runs no follow-up, and holds no passphrase. No outcome counts toward the
+    /// passphrase lockout.
+    public func unlockWithBiometrics() async {
+        guard
+            let gateway, let biometric, screen == .locked, unlockMethod == .passphrase,
+            let user, !isWorking, let kind = biometricOffer
+        else { return }
+        unlockNotice = nil
+        epoch += 1
+        let started = epoch
+        isWorking = true
+
+        let read = await biometric.readKey(for: user.id)
+        guard epoch == started, screen == .locked, self.user == user else {
+            if case .key(let keys, _) = read { keys.wipe() }
+            return
+        }
+
+        guard case .key(let keys, let info) = read else {
+            isWorking = false
+            handleBiometricReadFailure(read, kind: kind, userId: user.id)
+            return
+        }
+
+        let fresh: AccountMetadata?
+        do {
+            fresh = try await ExpectedUserReader(base: gateway.metadataReader, userId: user.id).readAccount()
+        } catch AuthGatewayError.network {
+            fresh = nil
+        } catch AuthGatewayError.sessionRejected {
+            keys.wipe()
+            guard epoch == started else { return }
+            showSignIn()
+            return
+        } catch {
+            keys.wipe()
+            guard epoch == started else { return }
+            isWorking = false
+            unlockNotice = .message(UnlockCopy.generic)
+            return
+        }
+        // Locked, signed out or switched user during the read: drop the key.
+        guard epoch == started, screen == .locked, self.user == user else {
+            keys.wipe()
+            return
+        }
+        isWorking = false
+
+        switch BiometricUnlock.decide(keys: keys, userId: user.id, info: info, fresh: fresh) {
+        case .unlock:
+            // No await between the checks above and `hold`.
+            lockouts[user.id] = nil
+            keyHolder.hold(keys, for: user.id)
+            biometricOffer = nil
+            screen = .unlocked
+        case .stale, .keyCheckFailed:
+            keys.wipe()
+            biometric.deleteItem(for: user.id)
+            biometricOffer = nil
+            unlockNotice = .message(BiometricCopy.needsPassphrase(kind))
+        }
+    }
+
+    private func handleBiometricReadFailure(_ read: BiometricKeyRead, kind: BiometricKind, userId: LowercaseUUID) {
+        switch read {
+        case .key:
+            return
+        case .prompt(.cancelled), .prompt(.success):
+            // Back to the passphrase form, with nothing said and nothing counted.
+            return
+        case .prompt(.failed):
+            unlockNotice = .message(BiometricCopy.notRecognised(kind))
+        case .prompt(.lockedOut):
+            biometricOffer = nil
+            unlockNotice = .message(BiometricCopy.lockedOut(kind))
+        case .prompt(.notEnrolled), .invalidated:
+            // A face or finger was added or removed, or all were: the item no longer
+            // opens. Turn the setting off.
+            biometric?.turnOff(for: userId)
+            biometricOffer = nil
+            unlockNotice = .message(BiometricCopy.changed(kind))
+            refreshBiometricSetting()
+        case .prompt(.notAvailable), .prompt(.noPasscode):
+            biometricOffer = nil
+            unlockNotice = .message(BiometricCopy.unavailable(kind))
+        case .failure:
+            unlockNotice = .message(BiometricCopy.unavailable(kind))
+        }
+    }
+
+    /// Turns Face ID unlock on or off, from settings, while unlocked.
+    ///
+    /// On: the device must have a passcode and a face or finger set up, the prompt must
+    /// pass, and a fresh read's key check must verify with the held key. Only then is the
+    /// key stored and the setting turned on. Any failure leaves it off and says why.
+    /// Neither direction bumps the epoch, so the library, a locked note and the editor
+    /// are untouched. Writes nothing to the server.
+    public func setBiometricUnlock(_ on: Bool) async {
+        guard
+            let gateway, let biometric, screen == .unlocked,
+            let user, keyHolder.userId == user.id, biometricSetting?.isWorking != true
+        else { return }
+        biometricSetting?.note = nil
+        guard on else {
+            biometric.turnOff(for: user.id)
+            refreshBiometricSetting()
+            return
+        }
+
+        let kind = biometric.kind
+        switch biometric.availability {
+        case .available:
+            break
+        case .noPasscode:
+            return failBiometricSetting(BiometricCopy.noPasscode)
+        case .notEnrolled(let kind):
+            return failBiometricSetting(BiometricCopy.notEnrolled(kind))
+        case .lockedOut(let kind):
+            return failBiometricSetting(BiometricCopy.settingLockedOut(kind))
+        case .notAvailable:
+            return failBiometricSetting(BiometricCopy.notAvailable)
+        }
+
+        let started = epoch
+        biometricSetting?.isWorking = true
+        let prompt = await biometric.confirmUser()
+        guard epoch == started, screen == .unlocked, self.user == user, keyHolder.userId == user.id else { return }
+        switch prompt {
+        case .success:
+            break
+        case .cancelled, .failed:
+            return failBiometricSetting(BiometricCopy.notConfirmed(kind))
+        case .lockedOut:
+            return failBiometricSetting(BiometricCopy.settingLockedOut(kind))
+        case .notEnrolled:
+            return failBiometricSetting(BiometricCopy.notEnrolled(kind))
+        case .noPasscode:
+            return failBiometricSetting(BiometricCopy.noPasscode)
+        case .notAvailable:
+            return failBiometricSetting(BiometricCopy.notAvailable)
+        }
+
+        let account: AccountMetadata
+        do {
+            account = try await ExpectedUserReader(base: gateway.metadataReader, userId: user.id).readAccount()
+        } catch AuthGatewayError.sessionRejected {
+            guard epoch == started else { return }
+            showSignIn()
+            return
+        } catch AuthGatewayError.network {
+            guard epoch == started else { return }
+            return failBiometricSetting(BiometricCopy.offline(kind))
+        } catch {
+            guard epoch == started else { return }
+            return failBiometricSetting(BiometricCopy.failed(kind))
+        }
+        // No await between this check and the store.
+        guard epoch == started, screen == .unlocked, self.user == user, let keys = keyHolder.keys, keyHolder.userId == user.id else { return }
+        switch biometric.enrol(keys, for: user.id, account: account) {
+        case .stored:
+            biometricSetting?.isWorking = false
+            refreshBiometricSetting()
+        case .needsMigration:
+            failBiometricSetting(BiometricCopy.needsMigration(kind))
+        case .keyCheckFailed, .keychainFailed, .biometricSetChanged:
+            failBiometricSetting(BiometricCopy.failed(kind))
+        }
+    }
+
+    private func failBiometricSetting(_ note: String) {
+        refreshBiometricSetting()
+        biometricSetting?.isWorking = false
+        biometricSetting?.note = note
+    }
+
+    /// After a passphrase unlock with the setting on: once the follow-ups have run, read
+    /// fresh, verify the held key and replace the stored item, with the current
+    /// `keyCheckVersion`. The web re-saves a remembered key on every unlock the same
+    /// way. A migration this unlock ran is in the read, so the item gets its version.
+    private func refreshBiometricKey(for userId: LowercaseUUID, epoch started: Int) {
+        guard let gateway, let biometric, biometric.isOn(for: userId) else { return }
+        let previous = followUpTask
+        let reader = ExpectedUserReader(base: gateway.metadataReader, userId: userId)
+        biometricTask = Task { [weak self] in
+            await previous?.value
+            guard let self, self.isCurrent(started), !Task.isCancelled else { return }
+            guard let account = try? await reader.readAccount() else { return }
+            // No await between this check and the store.
+            guard
+                self.isCurrent(started), self.screen == .unlocked,
+                let keys = self.keyHolder.keys, self.keyHolder.userId == userId
+            else { return }
+            if biometric.refresh(keys, for: userId, account: account) == .biometricSetChanged {
+                self.refreshBiometricSetting()
+            }
+        }
+    }
+
+    /// Waits for the stored-key refresh, if any. For tests.
+    func biometricWorkFinished() async {
+        await biometricTask?.value
+    }
+
+    /// Sets the unlock screen's offer for the signed-in user. A changed biometric set
+    /// turns the setting off here, and says so.
+    private func refreshBiometricOffer() {
+        defer { refreshBiometricSetting() }
+        guard let biometric, let user, screen == .locked else {
+            biometricOffer = nil
+            return
+        }
+        switch biometric.offer(for: user.id) {
+        case .none:
+            biometricOffer = nil
+        case .offer(let kind):
+            biometricOffer = kind
+        case .changed(let kind):
+            biometricOffer = nil
+            unlockNotice = .message(BiometricCopy.changed(kind))
+        }
+    }
+
+    private func refreshBiometricSetting() {
+        guard let biometric else {
+            biometricSetting = nil
+            return
+        }
+        guard let user else {
+            biometricSetting = BiometricSettingState(kind: biometric.kind, isOn: false)
+            return
+        }
+        let note = biometricSetting?.note
+        let isWorking = biometricSetting?.isWorking ?? false
+        biometricSetting = BiometricSettingState(kind: biometric.kind, isOn: biometric.isOn(for: user.id), note: note, isWorking: isWorking)
     }
 
     // MARK: Library
@@ -561,7 +848,7 @@ public final class AppSession {
         backgroundedAt = nil
         guard let limit = lockAfterThisBackground, since.duration(to: now()) >= limit else { return }
         if screen == .unlocked || screen == .newPassphrase || (screen == .locked && isWorking) {
-            lock()
+            lock(reason: .autoLock)
         }
     }
 
@@ -597,6 +884,7 @@ public final class AppSession {
         unlockMethod = .passphrase
         hasRecoveryKey = false
         screen = .locked
+        refreshBiometricOffer()
         await checkSetUp(for: signedIn)
     }
 
@@ -665,6 +953,10 @@ public final class AppSession {
     /// Back to sign-in with nothing of the last user left on screen or in memory.
     private func showSignIn() {
         epoch += 1
+        // Sign-out, or a session the server refused: no stored key outlives it, for any
+        // user.
+        biometric?.deleteAll()
+        biometricOffer = nil
         keyHolder.clear()
         library.clear()
         user = nil
@@ -676,6 +968,24 @@ public final class AppSession {
         isWorking = false
         backgroundedAt = nil
         screen = .signIn
+        refreshBiometricSetting()
+    }
+}
+
+/// The settings row for Face ID unlock.
+public struct BiometricSettingState: Equatable, Sendable {
+    /// What to call it: Face ID, Touch ID or Optic ID.
+    public var kind: BiometricKind
+    public var isOn: Bool
+    /// Why turning it on failed. Cleared on the next try.
+    public var note: String?
+    public var isWorking: Bool
+
+    public init(kind: BiometricKind, isOn: Bool, note: String? = nil, isWorking: Bool = false) {
+        self.kind = kind
+        self.isOn = isOn
+        self.note = note
+        self.isWorking = isWorking
     }
 }
 
