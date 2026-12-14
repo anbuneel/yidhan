@@ -131,6 +131,10 @@ public final class NoteSyncHost: SessionSync {
             await session.syncAndWait()
         }
         guard !session.isClosed, self.session === session else { return .failure(.server) }
+        // A pull that refused a plaintext row or another user's row: fail closed.
+        if session.pullRefused { return .failure(.unsafeData) }
+        // A pull to refresh that failed says so; the list already shown stays.
+        if refresh, let failure = session.lastSyncFailure { return .failure(failure) }
         let result: Result<[LibraryNote], LibraryFailure> = await Task.detached(priority: .userInitiated) {
             do {
                 return .success(try store.localLibrary(keys: keys, keysUserId: userId))
@@ -142,7 +146,7 @@ public final class NoteSyncHost: SessionSync {
         }.value
         if case .success(let notes) = result, notes.isEmpty, (try? store.needsHydration()) ?? false {
             // Nothing here yet and nothing reached: say why, as the read-only library does.
-            return .failure(session.isOffline ? .offline : .server)
+            return .failure(session.lastSyncFailure ?? (session.isOffline ? .offline : .server))
         }
         return result
     }

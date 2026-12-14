@@ -33,6 +33,37 @@ extension LocalNoteDatabase {
         let now = Self.milliseconds(write.savedAt)
         return try queue.write { db in
             var outcome = EditorSaveOutcome.saved
+            // The note was removed under the editor (another device deleted it while it
+            // was synced here, so the realtime delete or the pull's scan dropped it).
+            // The words are kept: the row comes back with them, as a delete conflict,
+            // exactly as when the delete meets unsynced work (`applyRealtimeNoteDelete`).
+            // The conflict screen then offers "Restore this note" or "Accept deletion".
+            if expected != nil, !write.isNewNote,
+               try String.fetchOne(db, sql: "SELECT id FROM notes WHERE id = ?", arguments: [write.noteId.value]) == nil {
+                let encrypted = write.encrypted
+                try db.execute(
+                    sql: """
+                    INSERT INTO notes (
+                      id, userId, pinned, deletedAt, createdAt, updatedAt, syncStatus,
+                      lastSyncedAt, serverUpdatedAt, localUpdatedAt,
+                      encryptedPayload, encryptionIv, encryptionVersion, contentHash, confirmedContentHash
+                    ) VALUES (?, ?, 0, NULL, ?, ?, 'conflict', NULL, NULL, ?, ?, ?, ?, ?, NULL)
+                    """,
+                    arguments: [
+                        write.noteId.value, write.userId.value, now, now, now,
+                        encrypted.ciphertext, encrypted.iv, encrypted.version, encrypted.contentHash,
+                    ]
+                )
+                try Self.insertQueueEntry(
+                    db, operation: "update", entityType: "note", entityId: write.noteId.value,
+                    payload: Self.notePayload(encrypted, includePinned: false), at: now
+                )
+                try db.execute(
+                    sql: "INSERT OR REPLACE INTO noteConflicts (noteId, serverDeleted, serverPinned, detectedAt) VALUES (?, 1, 0, ?)",
+                    arguments: [write.noteId.value, now]
+                )
+                return .conflictRecorded
+            }
             if let expected,
                let row = try Row.fetchOne(db, sql: "SELECT * FROM notes WHERE id = ?", arguments: [write.noteId.value]).map(StoredNoteRow.init(row:)),
                row.syncStatus == "synced", row.contentHash != expected {

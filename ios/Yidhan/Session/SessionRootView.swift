@@ -195,7 +195,7 @@ final class SyncedNotesHolder {
             current = nil
             return nil
         }
-        if current?.session !== session {
+        if current?.session !== session || current?.isRetired == true {
             current?.retire()
             current = SyncedNotes(session: session, keyHolder: keyHolder)
         }

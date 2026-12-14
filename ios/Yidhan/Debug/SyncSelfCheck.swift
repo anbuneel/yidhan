@@ -301,6 +301,9 @@ struct SyncSelfCheck {
         model.flush(.debounce)
         await session.settle()
         try expect(notes.isConflict(noteId), "no conflict recorded")
+        // The screen of a note in conflict is closed and dropped, never flushed again.
+        notes.storeChanged()
+        try expect(model.isClosed, "the conflicted note's screen stayed open")
         let marked = await lab.library().first { $0.id == noteId }
         try expect(marked?.syncState == .conflict, "the library shows no conflict")
         try expect(lab.server.row(id)?.contentHash == row.contentHash, "the other device's words were replaced on the server")
@@ -358,7 +361,7 @@ struct SyncSelfCheck {
         lab.signOut()
         gate.open()
         try? await Task.sleep(for: .milliseconds(200))
-        notes.retire()
+        try expect(notes.isRetired, "the open screens outlived the key")
         try expect(lab.files().isEmpty, "files left: \(lab.files())")
         try expect(lab.holder.isEmpty, "a key is still held")
         try expect(lab.host.session == nil, "a session is still open")

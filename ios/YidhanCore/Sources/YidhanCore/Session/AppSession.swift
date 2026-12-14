@@ -1401,6 +1401,15 @@ public final class AppSession {
         }
     }
 
+    /// The server refused the session somewhere outside `AppSession` (the deletion
+    /// flow). Back to sign-in like every other refusal: keys and screen cleared, sync
+    /// stopped, and the local database kept, since it may hold words not yet sent. Only
+    /// the reader's own sign-out deletes it (168-5).
+    public func sessionWasRefused() {
+        guard screen != .notConfigured, screen != .signIn else { return }
+        showSignIn()
+    }
+
     /// Back to sign-in with nothing of the last user left on screen or in memory.
     ///
     /// `clearingLocalData`: the explicit sign-out only. It deletes the local database,

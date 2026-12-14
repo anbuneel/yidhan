@@ -23,84 +23,83 @@ final class UIKitBackgroundTasks: BackgroundTaskRunner {
     }
 }
 
-/// The open notes of one sync session: one note screen model per note, flushed when the
-/// vault locks and when the app goes to the background, and shown another device's newer
-/// copy when it holds no unsaved words.
+/// The open notes of one sync session. The rules (save then drop everything when the
+/// key clears; save once then close a note that goes into conflict) are in
+/// `OpenNoteRegistry`, where `swift test` reaches them. This adds the note screen's
+/// models, and shows another device's newer copy where a screen holds no unsaved words.
 @MainActor
 @Observable
 final class SyncedNotes {
     let session: NoteSyncSession
     @ObservationIgnored private let keyHolder: VaultKeyHolder
-    @ObservationIgnored private var open: [LowercaseUUID: (model: NoteScreenModel, store: EditorNoteStore)] = [:]
-    @ObservationIgnored private var observation: KeyClearObservation?
+    @ObservationIgnored private let registry: OpenNoteRegistry<NoteScreenModel>
 
     init(session: NoteSyncSession, keyHolder: VaultKeyHolder) {
         self.session = session
         self.keyHolder = keyHolder
-        // Registered after the sync session's own stop, so on a lock the sync stops
-        // first and the open note's words are then saved to the local store, with the
-        // key still held. Nothing is sent: the push is refused once the sync stopped.
-        observation = keyHolder.observeWillClear { [weak self] in self?.flushAll(.lock) }
+        registry = OpenNoteRegistry(session: session, keyHolder: keyHolder, hooks: .init(
+            flush: { model, reason in model.flush(reason) },
+            close: { model in model.leaveWithoutSaving() }
+        ))
     }
 
-    func retire() {
-        observation?.cancel()
-        observation = nil
-        open = [:]
-    }
+    /// True once the key cleared: every model is gone and nothing opens.
+    var isRetired: Bool { registry.isRetired }
+
+    func retire() { registry.retire() }
 
     /// Saves every open note now. Called before the app goes to the background, so the
     /// background push carries the newest words.
-    func flushAll(_ reason: NoteAutosaver.Reason) {
-        guard !session.isClosed else { return }
-        for entry in open.values { entry.model.flush(reason) }
-    }
+    func flushAll(_ reason: NoteAutosaver.Reason) { registry.flushAll(reason) }
 
     /// A new note, opened at once. Nil when editing is off (database behind).
     func newNote() -> LowercaseUUID? {
-        guard keyHolder.keys != nil, let made = session.newNote() else { return nil }
+        guard !registry.isRetired, keyHolder.keys != nil, let made = session.newNote() else { return nil }
         guard case .editable(let note) = made.opening else { return nil }
-        open[note.noteId] = (makeModel(made.opening, store: made.store), made.store)
+        registry.add(note.noteId, model: makeModel(made.opening, store: made.store), store: made.store)
         return note.noteId
     }
 
     /// The model for a note: the one already open, or a fresh one from the store. Nil
-    /// when the note is gone or no key is held.
+    /// when the note is gone, no key is held, or the key cleared.
     func model(for noteId: LowercaseUUID) -> NoteScreenModel? {
-        if let entry = open[noteId] { return entry.model }
-        guard let keys = keyHolder.keys, let opened = session.openNote(noteId, keys: keys) else { return nil }
+        if let model = registry.model(noteId) { return model }
+        guard !registry.isRetired, let keys = keyHolder.keys, let opened = session.openNote(noteId, keys: keys) else { return nil }
         let model = makeModel(opened.opening, store: opened.store)
-        open[noteId] = (model, opened.store)
+        registry.add(noteId, model: model, store: opened.store)
         return model
     }
 
-    func closed(_ noteId: LowercaseUUID) {
-        open[noteId] = nil
-    }
+    func closed(_ noteId: LowercaseUUID) { registry.remove(noteId) }
 
     func isConflict(_ noteId: LowercaseUUID) -> Bool {
         session.storedNote(noteId)?.syncStatus == "conflict"
     }
 
-    /// After the store changed: show another device's newer copy where the screen holds
-    /// no unsaved words, and move each status line to "Synced" once the server confirmed.
+    /// After the store changed: close notes that went into conflict, show another
+    /// device's newer copy where the screen holds no unsaved words, and move each status
+    /// line to "Synced" once the server confirmed.
     func storeChanged() {
+        registry.settleConflicts()
         guard let keys = keyHolder.keys else { return }
-        for (noteId, entry) in open {
-            if let controller = entry.model.controller, let saver = entry.model.autosaver, !saver.holdsUnsavedWords,
-               let newer = session.newerCopy(of: noteId, basedOn: entry.store.basedOn, keys: keys) {
-                entry.model.commitComposition()
+        for noteId in registry.openIds {
+            guard let model = registry.model(noteId), let store = registry.store(noteId) else { continue }
+            if let controller = model.controller, let saver = model.autosaver, !saver.holdsUnsavedWords,
+               let newer = session.newerCopy(of: noteId, basedOn: store.basedOn, keys: keys) {
+                model.commitComposition()
                 // Checked again after the composition commit: a word being composed is
                 // an unsaved word.
                 if !saver.holdsUnsavedWords {
                     controller.replaceDocument(with: newer.note.note)
                     if saver.adoptOutsideVersion(title: newer.note.title, html: newer.note.note.storedHTML) {
-                        entry.model.titleView.text = newer.note.title
-                        entry.store.adopt(contentHash: newer.contentHash)
+                        model.titleView.text = newer.note.title
+                        // Undo must not bring back the replaced title.
+                        model.titleView.undoManager?.removeAllActions()
+                        store.adopt(contentHash: newer.contentHash)
                     }
                 }
             }
-            entry.model.serverConfirmed = session.isConfirmed(noteId, contentHash: entry.store.basedOn)
+            model.serverConfirmed = session.isConfirmed(noteId, contentHash: store.basedOn)
         }
     }
 
@@ -158,6 +157,9 @@ private struct SyncedNoteView: View {
                 notes.storeChanged()
             }
             .onChange(of: notes.session.revision) { notes.storeChanged() }
+            // A read-only or locked note leaves by the system Back, which calls no close:
+            // drop its model here, so a later open reads the stored copy again.
+            .onDisappear { if model.autosaver == nil { notes.closed(noteId) } }
     }
 }
 

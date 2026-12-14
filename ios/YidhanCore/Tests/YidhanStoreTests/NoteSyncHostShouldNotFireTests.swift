@@ -113,26 +113,8 @@ struct NoteSyncHostShouldNotFireTests {
         harness.host.vaultClosing()
     }
 
-    @Test func aDrainStartedWhileNoKeyIsHeldIsStillStoppedByClose() async throws {
-        // 168-1's gap: `clear()` runs its observers only when a key is held. The host's
-        // `vaultClosing` stops the engine whatever the key holder holds.
-        let harness = try await HostHarness()
-        await harness.unlockAndSettle()
-        let (saver, editor, _) = try harness.editor(nil)
-        let held = harness.fake.hold { $0.method == "POST" && $0.table == "notes" }
-        Kit.typeAtEnd("Fake words", editor)
-        saver.flush(.debounce)
-        await held.untilArrived()
-        let session = harness.session
-        harness.holder.clear()          // observers run: the engine stops
-        // A second clear with no key held runs no observer; close must still stop.
-        harness.holder.clear()
-        harness.host.vaultClosing()
-        held.open()
-        await session.settle()
-        #expect(session.syncStopped && session.isClosed)
-        #expect(!session.engine.isSyncInProgress)
-    }
+    // `vaultClosingAloneStopsARunningDrain` (NoteSyncReviewTests) covers the close
+    // without a key clear.
 
     @Test func signOutDuringAFlushLeavesNothingOfTheFirstAccountOnDisk() async throws {
         let harness = try await HostHarness()
@@ -266,7 +248,7 @@ struct NoteSyncHostShouldNotFireTests {
         #expect(posts.count == 1)
     }
 
-    @Test func noRetryTimerFiresAfterALockOrInTheBackground() async throws {
+    @Test func noRetryTimerFiresAfterALock() async throws {
         let harness = try await HostHarness(retryPolicy: RetryPolicy(baseMilliseconds: 40, maxMilliseconds: 40))
         await harness.unlockAndSettle()
         harness.fake.script(.failure(URLError(.timedOut))) { $0.method == "GET" && $0.table == "notes" }

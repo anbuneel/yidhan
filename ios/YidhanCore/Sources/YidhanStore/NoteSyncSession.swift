@@ -39,6 +39,12 @@ public final class NoteSyncSession {
     public private(set) var databaseBehind: (applied: Int, required: Int)?
     /// The last sync could not reach the server.
     public private(set) var isOffline = false
+    /// What went wrong in the last full sync, for the library: `.offline` when a pull
+    /// could not reach the server, `.server` for any other failure. Nil after a clean one.
+    public private(set) var lastSyncFailure: LibraryFailure?
+    /// A pull refused a plaintext row or another user's row (`PullRefusal`). A data
+    /// incident: the library fails closed (`.unsafeData`) until a pull finishes clean.
+    public private(set) var pullRefused = false
     /// Bumped each time the store changed under the library: a pull, a realtime event,
     /// a local save, a resolve.
     public private(set) var revision = 0
@@ -94,6 +100,10 @@ public final class NoteSyncSession {
         self.schemaGate = schemaGate
         self.background = background
         self.reachability = reachability
+        // A gate shared with an earlier session may already know the database is behind.
+        if case .databaseBehind(let applied, let required) = schemaGate.compatibility {
+            databaseBehind = (applied, required)
+        }
         // Runs before the key is wiped, and before any note screen's flush, which
         // registers later: the engine stops first. A drain started earlier is stopped
         // here too; `close()` stops it again in case no key was held.
@@ -198,6 +208,9 @@ public final class NoteSyncSession {
     /// sync running now, or the push of queued work, runs inside a background task.
     func enterBackground() {
         inBackground = true
+        // No retry from the background: the next foreground runs a full sync anyway.
+        retryTask?.cancel()
+        retryTask = nil
         guard !syncStopped else { return }
         if running == nil, (try? store.queueCounts().pending ?? 0) ?? 0 > 0 {
             requestPush()
@@ -211,6 +224,8 @@ public final class NoteSyncSession {
         if !online { isOffline = true }
         guard !syncStopped, online, previous == false else { return }
         realtimeWanted = true
+        // In the background nothing new starts: the return to the foreground syncs.
+        guard !inBackground else { return }
         requestFullSync()
     }
 
@@ -220,7 +235,12 @@ public final class NoteSyncSession {
         // As the web, which sends nothing while `navigator.onLine` is false: no attempt
         // while the network watch says offline, so a queued write gains no retry and no
         // back-off delay. The watch coming back runs a full sync.
-        guard wasOnline != false else { return }
+        guard wasOnline != false else {
+            // Nothing runs, so a background task begun for it must end here (a
+            // follow-up latched by `finished` lands here too).
+            if running == nil { endBackgroundTask() }
+            return
+        }
         retryTask?.cancel()
         retryTask = nil
         running = kind
@@ -274,7 +294,7 @@ public final class NoteSyncSession {
         let wait = max(due - now, 0) + 20
         retryTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(wait))
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, self?.inBackground == false else { return }
             self?.retryRuns += 1
             self?.requestPush()
         }
@@ -290,11 +310,22 @@ public final class NoteSyncSession {
                 handle(SyncFailure.sessionEnded)
                 return
             }
-            isOffline = false
+            pullRefused = false
+            lastSyncFailure = Self.failure(of: outcome)
+            isOffline = lastSyncFailure == .offline
             if Self.changedStore(outcome) { storeChanged() }
         } catch {
             guard !syncStopped else { return }
             handle(error)
+            if error is PullRefusal {
+                pullRefused = true
+                lastSyncFailure = .unsafeData
+                storeChanged()
+            } else if let failure = error as? SyncFailure, failure != .sessionEnded {
+                lastSyncFailure = failure.isRetryable && failure.urlError != nil ? .offline : .server
+            } else if !(error is SyncFailure) {
+                lastSyncFailure = .server
+            }
         }
         guard !syncStopped, !inBackground, realtimeWanted else { return }
         realtimeWanted = false
@@ -333,13 +364,22 @@ public final class NoteSyncSession {
         let read = await parts.readSchema()
         guard !syncStopped else { return false }
         let answer = SchemaGuard.classify(read)
-        schemaGate.update(answer)
         if case .databaseBehind(let applied, let required) = answer {
+            schemaGate.update(answer)
             databaseBehind = (applied, required)
             return false
         }
+        // Only a definite "ok" clears a database known to be behind. A re-read that is
+        // offline or fails proves nothing: the block stays, and so does the notice.
+        if case .databaseBehind = schemaGate.compatibility, !Self.isOK(answer) { return false }
+        schemaGate.update(answer)
         databaseBehind = nil
         return true
+    }
+
+    private static func isOK(_ compatibility: SchemaCompatibility) -> Bool {
+        if case .ok = compatibility { return true }
+        return false
     }
 
     private func handle(_ error: any Error) {
@@ -350,6 +390,20 @@ public final class NoteSyncSession {
             }
             if failure.isRetryable { isOffline = true }
         }
+    }
+
+    /// The library's word for a sync's recorded pull errors. Thrown failures are
+    /// handled where they are caught.
+    private static func failure(of outcome: SyncEngine.DueSyncOutcome) -> LibraryFailure? {
+        var errors: [PullError] = outcome.sync?.pull?.errors ?? []
+        if let hydration = outcome.hydration {
+            switch hydration {
+            case .complete(let pull), .incomplete(let pull): errors += pull.errors
+            default: break
+            }
+        }
+        guard !errors.isEmpty else { return nil }
+        return errors.contains { $0.failure.urlError != nil && $0.failure.isRetryable } ? .offline : .server
     }
 
     private static func changedStore(_ outcome: SyncEngine.DueSyncOutcome) -> Bool {

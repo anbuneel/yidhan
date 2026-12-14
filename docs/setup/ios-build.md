@@ -265,12 +265,20 @@ to see the reader and no database.
 After an unlock that holds the key, the app opens the local database, runs a full sync
 (hydrating on first launch), then starts realtime. It syncs again when the app comes back
 to the foreground and when the network comes back, and pushes after each save. Only one
-sync runs at a time. A lock or auto-lock stops the sync before the key is wiped, then
-saves the open note to the local database. Sign-out does the same, then deletes the
+sync runs at a time. Nothing new starts in the background: a retry or a returning
+network waits for the foreground. A lock or auto-lock stops the sync before the key is
+wiped, then saves the open note to the local database and drops every open note screen,
+so no decrypted text stays in memory. Sign-out does the same, then deletes the
 whole local database folder, as the web's sign-out deletes IndexedDB. Like the web, it
 does not warn about unsynced work first: an edit not yet sent is lost at sign-out. A
 session the server refuses goes back to sign-in but keeps the local database, so words
-not yet sent survive until the account signs in again.
+not yet sent survive until the account signs in again. That includes a refusal inside
+the account deletion flow.
+
+A note another device deleted while this one holds unsaved words is not lost: the save
+brings the row back with those words as a conflict, and the conflict screen offers to
+restore it or accept the deletion. A note that goes into conflict while open is saved
+once, then its screen closes.
 
 When the server's `schema_version` is behind the app, the app writes nothing, pulls
 nothing, and says so above the library.
