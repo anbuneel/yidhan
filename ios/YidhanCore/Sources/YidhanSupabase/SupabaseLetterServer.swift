@@ -21,6 +21,12 @@ import YidhanCore
 /// - revoke: `update({ revoked_at }).eq('note_id', id).is('revoked_at', null)`, plus
 ///   `.eq('share_token', token)`, which the web does not send: a letter another device
 ///   made since this one was read is not stopped by mistake.
+/// - change the expiry: `update({ expires_at }).eq('note_id', id).is('revoked_at', null)
+///   .select().single()`, plus `.eq('share_token', token)` and `.gt('expires_at', now)`,
+///   which the web does not send. The update policy does not refuse an expired row, so
+///   without the second filter a stale sheet could bring an expired letter back. Zero
+///   rows (`PGRST116`) is `rowChanged`. The body names `expires_at` only, so the token,
+///   the ciphertext and the link stay as they are.
 ///
 /// No error carries the server's text, the token or the key: every failure is a
 /// `LetterFailure` case with no payload.
@@ -73,6 +79,14 @@ public struct SupabaseLetterServer: LetterServer {
             body: WriteBody(["revoked_at": .string(time)]).jsonData()
         ))
         try Self.check(reply)
+    }
+
+    public func changeLetterExpiry(noteId: LowercaseUUID, token: String, _ change: LetterExpiryChange) async throws -> LetterRow {
+        let query = [
+            ("note_id", "eq.\(noteId.value)"), ("revoked_at", "is.null"), ("share_token", "eq.\(token)"),
+            ("expires_at", "gt.\(change.liveAfter)"), ("select", "*"),
+        ]
+        return try await writeOne(method: "PATCH", query: query, body: WriteBody(["expires_at": .string(change.expiresAt)]))
     }
 
     // MARK: Request shapes

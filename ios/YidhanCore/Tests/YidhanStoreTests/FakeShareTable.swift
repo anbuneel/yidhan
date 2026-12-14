@@ -8,7 +8,13 @@ import Foundation
 // - `user_id` defaults to the token's user; `unique(note_id)` and `unique(share_token)`
 //   answer `23505`;
 // - the encrypted-only check and the expiry trigger answer `23514`, the trigger against
-//   the server's own clock, which a test can set apart from the phone's.
+//   the server's own clock, which a test can set apart from the phone's. The trigger
+//   runs on every insert and on every update that sets `expires_at`
+//   (`BEFORE INSERT OR UPDATE OF expires_at`).
+//
+// What the database does NOT refuse is not refused here either: the update policy lets
+// an owner change an expired or revoked row. Only the request's own filters
+// (`revoked_at=is.null`, `expires_at=gt.<time>`) keep those rows out.
 //
 // It runs under the fake server's lock. Every id, token and ciphertext here is fake or
 // made by the code under test.
@@ -40,6 +46,9 @@ final class FakeShareTable: @unchecked Sendable {
     private var rowsById: [String: ShareRow] = [:]
     /// The server's clock. The phone's clock is the test's `now`.
     var serverNow: () -> Date = Date.init
+    /// What an update stores for the `expires_at` it was sent, as a server that
+    /// rewrites the timestamp would. Nil stores it as sent.
+    var storesExpiry: ((String) -> String)?
     /// The next write this matches is applied, then its reply is lost.
     private var loseReply: ((WriteRequest) -> Bool)?
     /// Every token any row has ever held, for the old-token checks.
@@ -113,11 +122,16 @@ final class FakeShareTable: @unchecked Sendable {
                 case "note_id": return { $0.noteId }
                 case "share_token": return { $0.token }
                 case "revoked_at": return { $0.revokedAt }
+                case "expires_at": return { $0.expiresAt }
                 default: return { _ in "unknown" }
                 }
             }()
             if value == "is.null" {
                 rows = rows.filter { field($0) == nil }
+            } else if value.hasPrefix("gt."), column == "expires_at" {
+                // A timestamptz compared as a time, not as text.
+                guard let bound = ServerTimestamp.milliseconds(String(value.dropFirst(3))) else { return nil }
+                rows = rows.filter { (field($0).flatMap(ServerTimestamp.milliseconds) ?? .min) > bound }
             } else if value.hasPrefix("eq.") {
                 let wanted = String(value.dropFirst(3))
                 rows = rows.filter { field($0) == wanted }
@@ -198,7 +212,7 @@ final class FakeShareTable: @unchecked Sendable {
             if let value = body["encrypted_payload"] as? String { row.payload = value }
             if let value = body["iv"] as? String { row.iv = value }
             if let value = body["encryption_version"] as? Int { row.version = value }
-            if let value = body["expires_at"] as? String { row.expiresAt = value }
+            if let value = body["expires_at"] as? String { row.expiresAt = storesExpiry?(value) ?? value }
             if body.keys.contains("revoked_at") { row.revokedAt = body["revoked_at"] as? String }
             guard noteOwner(row.noteId) == userId else {
                 return .pgError(403, code: "42501", message: "new row violates row-level security policy for table \"note_shares\"")

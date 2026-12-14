@@ -49,7 +49,9 @@ final class SyncLab {
 
     /// `keys` is the lab's own copy, never held: the key holder wipes what it held at
     /// each lock, so every unlock holds a fresh copy.
-    init(keys seed: MasterKey, testAccount: LowercaseUUID? = SyncLab.user, retryPolicy: RetryPolicy = .standard, liveUpdates: LiveUpdatesPolicy = .standard) {
+    /// `letters`: a `note_shares` table for the session. Nil, as in most checks, means
+    /// no letters and no share control.
+    init(keys seed: MasterKey, testAccount: LowercaseUUID? = SyncLab.user, retryPolicy: RetryPolicy = .standard, liveUpdates: LiveUpdatesPolicy = .standard, letters: (any LetterServer)? = nil) {
         keys = Self.copy(seed)
         directory = FileManager.default.temporaryDirectory.appending(path: "sync-self-check-\(UUID().uuidString)", directoryHint: .isDirectory)
         let server = server, realtime = realtime, reachability = reachability, built = built
@@ -58,7 +60,7 @@ final class SyncLab {
             directory: directory,
             makeParts: { _ in
                 built.add()
-                return NoteSyncParts(server: server, realtime: realtime, readSchema: { await server.readSchemaVersion() })
+                return NoteSyncParts(server: server, realtime: realtime, readSchema: { await server.readSchemaVersion() }, letters: letters)
             },
             makeReachability: { reachability },
             retryPolicy: retryPolicy,
@@ -190,6 +192,7 @@ struct SyncSelfCheck {
         await check("172-1: a blocked delete and the tag create waiting on it land after one retry", keys, policy: RetryPolicy(baseMilliseconds: 20, maxMilliseconds: 20), retryBlockedTagDelete)
         // Short timers, so the timed pull and the retry run within the check.
         await check("live updates off: the timed pull brings the change, the retry clears the flag", keys, liveUpdates: LiveUpdatesSelfCheck.shortTimers, liveUpdatesFallback)
+        await check("a live letter's expiry changes; the same link opens; the letter ends", keys, letterExpiry)
         log("SYNC-SELF-CHECK DONE passed=\(tally.passed) failed=\(tally.failed)")
         return tally.failed
     }

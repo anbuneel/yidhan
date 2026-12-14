@@ -26,6 +26,11 @@ import Observation
 ///   token this sheet read. A letter another device made since is left alone and shown.
 /// - **No automatic retry.** A 30-day letter refused by the database cap (`23514`, a
 ///   clock running ahead) says so in plain words. The user picks a shorter time.
+/// - **The expiry of a live letter can change whenever the sheet shows it.** The web
+///   offers it only right after it made the link. The request sets `expires_at` and
+///   nothing else, only on the row this sheet read, while it is not revoked and not
+///   expired. The expiry shown after is the one in the server's reply. Like Stop
+///   sharing, it needs no shareable note. It is not offered offline.
 ///
 /// The key and the link live only here, in memory. The key is wiped as soon as the link
 /// is built, and the link is dropped when the sheet closes, the vault locks or the user
@@ -47,6 +52,8 @@ public final class LetterSheetModel {
         case ready
         case creating
         case revoking
+        /// A live letter's expiry is changing.
+        case changingExpiry
         /// The sheet closed, or the vault locked. Nothing more is sent or shown.
         case closed
     }
@@ -72,11 +79,13 @@ public final class LetterSheetModel {
     /// Counts, for tests.
     public private(set) var createsStarted = 0
     public private(set) var revokesStarted = 0
+    public private(set) var expiryChangesStarted = 0
 
     @ObservationIgnored private let server: any LetterServer
     @ObservationIgnored private let origin: LetterOrigin
     @ObservationIgnored private let source: @MainActor () -> LetterSourceRead
     @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private let networkOffline: @MainActor () -> Bool
     @ObservationIgnored private let makeLetter: (LetterPayload) throws -> NewLetter
     @ObservationIgnored private var keyObservation: KeyClearObservation?
     /// Bumped by every close. A reply that arrives after one changes nothing.
@@ -116,6 +125,7 @@ public final class LetterSheetModel {
     /// - Parameters:
     ///   - source: reads the note as saved and confirmed, or why it may not be shared.
     ///   - keyHolder: lock, auto-lock and sign-out close the sheet before the key clears.
+    ///   - isOffline: the device has no network. The expiry control is then disabled.
     ///   - makeLetter: a fresh key, token and IV from the system's random source. Tests
     ///     pass their own only to check what happens around it.
     public init(
@@ -125,6 +135,7 @@ public final class LetterSheetModel {
         source: @escaping @MainActor () -> LetterSourceRead,
         keyHolder: VaultKeyHolder?,
         now: @escaping () -> Date = Date.init,
+        isOffline: @escaping @MainActor () -> Bool = { false },
         makeLetter: @escaping (LetterPayload) throws -> NewLetter = { try LetterCipher.create($0) }
     ) {
         self.noteId = noteId
@@ -132,6 +143,7 @@ public final class LetterSheetModel {
         self.origin = origin
         self.source = source
         self.now = now
+        networkOffline = isOffline
         self.makeLetter = makeLetter
         keyObservation = keyHolder?.observeWillClear { [weak self] in self?.close() }
         if keyHolder != nil, keyHolder?.keys == nil { close() }
@@ -145,7 +157,21 @@ public final class LetterSheetModel {
     /// For tests: a letter key is still held, unwiped.
     public var holdsKey: Bool { pending.map { !$0.letter.key.isWiped } ?? false }
 
-    public var isBusy: Bool { phase == .loading || phase == .creating || phase == .revoking }
+    public var isBusy: Bool { phase == .loading || phase == .creating || phase == .revoking || phase == .changingExpiry }
+
+    /// The device has no network.
+    public var isOffline: Bool { networkOffline() }
+
+    /// Whether the live letter's expiry may be changed now: the sheet is idle, the row
+    /// it read is live, the device is online, and no new letter's outcome is unknown.
+    public var mayChangeExpiry: Bool {
+        phase == .ready && state().isLive && !isOffline && !createOutcomeUnknown
+    }
+
+    /// A create or replace was sent and its reply lost. Its letter may or may not be the
+    /// row now; only the create's retry settles that. Until it does, no expiry change
+    /// runs: it could name a token that is no longer there, or leave the held key behind.
+    private var createOutcomeUnknown: Bool { pending?.sent ?? false }
     public var isClosed: Bool { phase == .closed }
 
     // MARK: Reading
@@ -154,7 +180,7 @@ public final class LetterSheetModel {
     /// nothing is sent. A note that may not get a new letter is still read, so its live
     /// letter can be stopped. A second call while one runs does nothing.
     public func load() async {
-        guard phase != .closed, phase != .creating, phase != .revoking, !loadInFlight else { return }
+        guard phase != .closed, phase != .creating, phase != .revoking, phase != .changingExpiry, !loadInFlight else { return }
         let read = source()
         createRefusal = read.refusal
         if let refusal = read.refusal, refusal.blocksReading {
@@ -170,7 +196,7 @@ public final class LetterSheetModel {
             guard started == epoch, sequence == loadSequence else { return }
             loadInFlight = false
             adopt(current)
-            if case .live(let ends) = state() { expiry = .covering(ends, now: now()) }
+            showExpiryOfRow()
             phase = .ready
         } catch {
             guard started == epoch, sequence == loadSequence else { return }
@@ -360,6 +386,83 @@ public final class LetterSheetModel {
         }
     }
 
+    // MARK: Changing the expiry
+
+    /// Sets a new expiry on the live letter this sheet read
+    /// (`updateNoteShareExpiration`). Only `expires_at` changes: the link, its key and
+    /// the stored letter stay, and the note is not touched. The row shown after is the
+    /// server's reply. A second call while one runs does nothing, as does a call
+    /// offline, on a letter that is not live, or while a new letter's outcome is unknown.
+    /// The retry message from that create stays on screen.
+    public func changeExpiry(to wanted: LetterExpiry) async {
+        guard phase == .ready, !createOutcomeUnknown, let current = row, case .live(let ends) = current.state(now: now()) else { return }
+        guard !isOffline else {
+            problem = .offline
+            return
+        }
+        // Like stopping, this needs no note content: only the session, the key and the
+        // owner.
+        if let refusal = source().refusal, refusal.blocksReading {
+            // The refused sheet shows no link, so no notice about one.
+            notice = nil
+            phase = .refused(refusal)
+            return
+        }
+        let before = LetterExpiry.covering(ends, now: now())
+        problem = nil
+        endLoads()
+        phase = .changingExpiry
+        expiryChangesStarted += 1
+        expiry = wanted
+        let started = epoch
+        do {
+            let stored = try await server.changeLetterExpiry(noteId: noteId, token: current.token, LetterExpiryChange(wanted, now: now()))
+            guard started == epoch else { return }
+            adopt(stored)
+            if !stored.isSameLetter(as: current) || stored.revokedAt != nil {
+                problem = .changedElsewhere
+                showExpiryOfRow()
+            }
+            // Otherwise the picker keeps the choice: the row now ends `wanted` days from
+            // the time sent.
+        } catch {
+            guard started == epoch else { return }
+            let failure = error as? LetterFailure ?? .server
+            switch failure {
+            case .offline, .cancelled, .sessionEnded, .notAllowed:
+                // The outcome is unknown or nothing was sent. The row shown stays.
+                problem = LetterProblem(failure, action: .changeExpiry)
+            default:
+                // The server answered no. Read the row, so the sheet shows the truth:
+                // stopped or expired on another device, or replaced.
+                var replaced = false
+                do {
+                    let back = try await server.letter(noteId: noteId)
+                    guard started == epoch else { return }
+                    adopt(back)
+                    replaced = back != nil && back?.token != current.token
+                } catch {
+                    guard started == epoch else { return }
+                }
+                if replaced {
+                    problem = .changedElsewhere
+                } else if failure == .expiryTooLong && wanted == .thirtyDays {
+                    problem = .clockAheadExpiry
+                } else {
+                    problem = .couldNotChangeExpiry
+                }
+            }
+            expiry = before
+            showExpiryOfRow()
+        }
+        phase = .ready
+    }
+
+    /// The picker shows the choice that covers the live row's days left.
+    private func showExpiryOfRow() {
+        if case .live(let ends) = state() { expiry = .covering(ends, now: now()) }
+    }
+
     // MARK: Closing
 
     /// The sheet closed, or the vault is locking. The key is wiped, the link dropped,
@@ -385,12 +488,14 @@ public final class LetterSheetModel {
         pending = nil
     }
 
-    /// Takes a freshly read row. The shown link goes when the row no longer opens it.
+    /// Takes a freshly read row. The shown link goes when the row no longer opens it,
+    /// and the notice about that link goes with it.
     private func adopt(_ read: LetterRow?) {
         row = read
         if let linkToken, read?.token != linkToken || read?.revokedAt != nil || !(read?.state(now: now()).isLive ?? false) {
             self.linkToken = nil
             link = nil
+            notice = nil
         }
     }
 }
@@ -404,10 +509,14 @@ public enum LetterProblem: Equatable, Sendable {
     case couldNotRevoke
     /// A 30-day letter was refused by the 30-day cap: the phone's clock is ahead.
     case clockAhead
+    /// The live letter's expiry did not change.
+    case couldNotChangeExpiry
+    /// A change to 30 days was refused by the 30-day cap: the phone's clock is ahead.
+    case clockAheadExpiry
     /// Another device changed the letter while this one worked.
     case changedElsewhere
 
-    enum Action { case load, create, revoke }
+    enum Action { case load, create, revoke, changeExpiry }
 
     init(_ error: any Error, action: Action) {
         switch error as? LetterFailure {
@@ -418,6 +527,7 @@ public enum LetterProblem: Equatable, Sendable {
             case .load: self = .couldNotLoad
             case .create: self = .couldNotCreate
             case .revoke: self = .couldNotRevoke
+            case .changeExpiry: self = .couldNotChangeExpiry
             }
         }
     }

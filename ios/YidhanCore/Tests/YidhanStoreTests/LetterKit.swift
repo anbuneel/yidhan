@@ -39,6 +39,7 @@ extension HostHarness {
         now: @escaping () -> Date = Date.init,
         unsavedWords: @escaping @MainActor () -> Bool = { false },
         editor: EditorNoteStore? = nil,
+        isOffline: @escaping @MainActor () -> Bool = { false },
         makeLetter: ((LetterPayload) throws -> NewLetter)? = nil
     ) throws -> LetterSheetModel {
         let server = try #require(session.letterServer)
@@ -48,13 +49,23 @@ extension HostHarness {
             session.letterSource(noteId, keys: holder.keys, keysUserId: holder.userId, editor: shown, editorHoldsUnsavedWords: unsavedWords())
         }
         if let makeLetter {
-            return LetterSheetModel(noteId: noteId, server: server, origin: LetterKit.origin, source: source, keyHolder: holder, now: now, makeLetter: makeLetter)
+            return LetterSheetModel(noteId: noteId, server: server, origin: LetterKit.origin, source: source, keyHolder: holder, now: now, isOffline: isOffline, makeLetter: makeLetter)
         }
-        return LetterSheetModel(noteId: noteId, server: server, origin: LetterKit.origin, source: source, keyHolder: holder, now: now)
+        return LetterSheetModel(noteId: noteId, server: server, origin: LetterKit.origin, source: source, keyHolder: holder, now: now, isOffline: isOffline)
     }
 
     var shareRequests: [WriteRequest] { fake.restRequests.filter { $0.table == "note_shares" } }
     var shareWrites: [WriteRequest] { shareRequests.filter { $0.method != "GET" } }
+
+    /// A live letter made through the sheet, then the sheet closed. Returns the link.
+    func liveLetter(_ noteId: LowercaseUUID) async throws -> String {
+        let model = try letterModel(noteId)
+        await model.load()
+        await model.create()
+        let link = try #require(model.link)
+        model.close()
+        return link
+    }
 
     /// Raw SQL into the session's store, as another state would leave it.
     func sql(_ statement: String, _ arguments: StatementArguments = []) throws {

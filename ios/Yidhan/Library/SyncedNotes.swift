@@ -126,7 +126,7 @@ final class SyncedNotes {
         return LetterSheetModel(noteId: noteId, server: entry.server, origin: entry.origin, source: {
             let unsaved = registry.model(noteId)?.autosaver?.holdsUnsavedWords ?? false
             return session.letterSource(noteId, keys: keyHolder.keys, keysUserId: keyHolder.userId, editor: registry.store(noteId), editorHoldsUnsavedWords: unsaved)
-        }, keyHolder: keyHolder)
+        }, keyHolder: keyHolder, isOffline: { session.networkOffline })
     }
 
     func isConflict(_ noteId: LowercaseUUID) -> Bool {
