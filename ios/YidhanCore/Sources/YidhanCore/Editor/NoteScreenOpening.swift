@@ -89,6 +89,8 @@ public enum NoteScreenCopy {
 public enum NoteSaveCopy {
     public static let notSaved = "Not saved"
     public static let savedHere = "Saved here"
+    /// The web's `getSaveLabel`: only once the server confirmed this content's hash.
+    public static let synced = "Synced"
     public static let retry = "Retry"
     public static let copy = "Copy"
     public static let copyFailed = "Could not copy — select the text and copy it by hand."
@@ -103,11 +105,15 @@ public enum NoteSaveCopy {
     public static let stay = "Stay"
 
     /// The status line for a state. Nil while an edit waits for its save, so the line
-    /// claims nothing it cannot back.
-    public static func status(_ state: NoteAutosaver.State, holdsUnsavedWords: Bool) -> String? {
+    /// claims nothing it cannot back. "Synced" only when `serverConfirmed`: the stored
+    /// row is `synced` and its content hash is the one the server confirmed, as the
+    /// web's `getSaveLabel` decides. Never before the server's answer.
+    public static func status(_ state: NoteAutosaver.State, holdsUnsavedWords: Bool, serverConfirmed: Bool = false) -> String? {
         switch state {
         case .failed: return notSaved
-        case .savedLocally, .idle, .saving: return holdsUnsavedWords ? nil : savedHere
+        case .savedLocally, .idle, .saving:
+            guard !holdsUnsavedWords else { return nil }
+            return serverConfirmed && state != .saving ? synced : savedHere
         }
     }
 

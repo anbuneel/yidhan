@@ -6,7 +6,8 @@ import YidhanSupabase
 struct YidhanApp: App {
     /// Built once, from the Info.plist values the build settings fill in. With none set,
     /// the session has no gateway and the app makes no network call.
-    @State private var session = SessionFactory.makeSession(infoDictionary: YidhanApp.infoDictionary)
+    /// The sync's flush runs inside `beginBackgroundTask` (168-5).
+    @State private var session = SessionFactory.makeSession(infoDictionary: YidhanApp.infoDictionary, background: UIKitBackgroundTasks())
     /// Theme, reading text size and auto-lock, from `UserDefaults`.
     @State private var settings = AppSettings()
 
@@ -29,6 +30,10 @@ struct YidhanApp: App {
                     BiometricGallery(state: state)
                 } else if let state = ConflictGallery.requestedState {
                     ConflictGallery(state: state)
+                } else if ProcessInfo.processInfo.arguments.contains("-SyncSelfCheck") {
+                    SyncSelfCheckScreen()
+                } else if let state = SyncGallery.requestedState {
+                    SyncGallery(state: state)
                 } else {
                     SessionRootView(session: session, settings: settings)
                 }
@@ -45,7 +50,7 @@ struct YidhanApp: App {
     private static var infoDictionary: [String: Any]? {
         #if DEBUG
         // A gallery run never builds a client.
-        if StoreFlowGallery.isRequested || RendererGallery.isRequested || SessionGallery.requestedState != nil || LibraryGallery.requestedState != nil || SettingsGallery.requestedState != nil || BiometricGallery.requestedState != nil || ConflictGallery.requestedState != nil { return nil }
+        if StoreFlowGallery.isRequested || RendererGallery.isRequested || SessionGallery.requestedState != nil || LibraryGallery.requestedState != nil || SettingsGallery.requestedState != nil || BiometricGallery.requestedState != nil || ConflictGallery.requestedState != nil || SyncGallery.requestedState != nil || ProcessInfo.processInfo.arguments.contains("-SyncSelfCheck") { return nil }
         #endif
         return Bundle.main.infoDictionary
     }

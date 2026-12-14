@@ -1,16 +1,19 @@
 import Foundation
 import Supabase
 import YidhanCore
+import YidhanStore
 
 /// Builds the app's session from its Info.plist. With no configuration the session has no
 /// gateway: no Supabase client and no URL session are created, so nothing can reach the
 /// network.
 public enum SessionFactory {
+    /// - Parameter background: `beginBackgroundTask`, from the app. Nil in tests.
     @MainActor
     public static func makeSession(
         infoDictionary: [String: Any]?,
         urlSession: @autoclosure () -> URLSession = URLSession(configuration: .ephemeral),
-        storage: @autoclosure () -> any AuthLocalStorage = KeychainLocalStorage(service: "com.yidhan.app.auth")
+        storage: @autoclosure () -> any AuthLocalStorage = KeychainLocalStorage(service: "com.yidhan.app.auth"),
+        background: (any BackgroundTaskRunner)? = nil
     ) -> AppSession {
         guard let configuration = SupabaseConfiguration(infoDictionary: infoDictionary) else {
             return AppSession(gateway: nil)
@@ -20,6 +23,44 @@ public enum SessionFactory {
         #else
         let webSession: (any WebAuthenticationSession)? = nil
         #endif
-        return AppSession(gateway: SupabaseAuthGateway(configuration: configuration, urlSession: urlSession(), storage: storage(), webSession: webSession))
+        let session = urlSession()
+        let gateway = SupabaseAuthGateway(configuration: configuration, urlSession: session, storage: storage(), webSession: webSession)
+        let appSession = AppSession(gateway: gateway)
+        appSession.attachSync(makeSyncHost(
+            gateway: gateway,
+            configuration: configuration,
+            urlSession: session,
+            testAccount: TestAccountSetting(infoDictionary: infoDictionary),
+            makeReachability: { PathReachability() },
+            background: background
+        ))
+        return appSession
+    }
+
+    /// The sync engine's owner (168-5), over the gateway's client. Only the test account
+    /// ever gets parts: `NoteSyncHost` asks `EditingPermission` before it calls
+    /// `makeParts`, and each part refuses any other account again.
+    @MainActor
+    public static func makeSyncHost(
+        gateway: SupabaseAuthGateway,
+        configuration: SupabaseConfiguration,
+        urlSession: URLSession,
+        testAccount: TestAccountSetting,
+        directory: URL? = nil,
+        makeReachability: (@Sendable () -> any NetworkReachability)? = nil,
+        background: (any BackgroundTaskRunner)? = nil
+    ) -> NoteSyncHost {
+        let client = gateway.client
+        return NoteSyncHost(
+            testAccount: testAccount,
+            directory: directory,
+            makeParts: { userId in
+                let server = try SupabaseNoteWriteServer(client: client, configuration: configuration, urlSession: urlSession, userId: userId, testAccount: testAccount)
+                let realtime = try SupabaseRealtimeSource(client: client, userId: userId, testAccount: testAccount)
+                return NoteSyncParts(server: server, realtime: realtime, readSchema: { await server.readSchemaVersion() })
+            },
+            makeReachability: makeReachability,
+            background: background
+        )
     }
 }

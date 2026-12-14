@@ -280,6 +280,8 @@ final class FakeWriteServer: @unchecked Sendable {
     var beforeHandling: ((WriteRequest) -> Void)?
     /// A `gt.` filter on `tags.updated_at` answers `42703`, as before that column existed.
     var tagsHaveNoUpdatedAt = false
+    /// `schema_version`'s one row (168-5). Nil: the table is missing (`PGRST205`).
+    var schemaVersion: Int? = 1
     /// One-shot replies for the first request each matcher accepts.
     private var scripted: [(matches: (WriteRequest) -> Bool, reply: Reply)] = []
     /// One-shot holds.
@@ -537,6 +539,9 @@ final class FakeWriteServer: @unchecked Sendable {
     private func read(_ request: WriteRequest, userId: String) -> Reply {
         var rows: [[String: Any]]
         switch request.table {
+        case "schema_version":
+            guard let schemaVersion else { return .pgError(404, code: "PGRST205", message: "Could not find the table 'public.schema_version' in the schema cache") }
+            return .json(200, [["version": schemaVersion]])
         case "notes":
             rows = notesById.values.filter { $0.userId == userId }.sorted { $0.id < $1.id }.map(\.json)
         case "tags":

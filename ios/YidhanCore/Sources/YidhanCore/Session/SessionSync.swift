@@ -1,0 +1,53 @@
+import Foundation
+
+/// The sync engine's owner, as `AppSession` sees it (milestone 168, session 5).
+///
+/// `AppSession` lives in `YidhanCore`, which has no store and no network code. The owner
+/// lives in `YidhanStore` (`NoteSyncHost`) and is built next to `SessionFactory.makeSession`.
+/// The session tells it four things and asks it one:
+///
+/// - `vaultOpened`: keys are held for this user, and the server has confirmed them. Not
+///   while locked, not during a recovery unlock before the new passphrase is saved, and
+///   not after an offline Face ID unlock until it is verified.
+/// - `vaultClosing`: every epoch bump (lock, auto-lock, sign-out, a refused session, a
+///   new sign-in or unlock attempt), before the key is wiped. Stops everything now.
+/// - `clearLocalData`: after sign-out, a refused session, and at launch with nobody
+///   signed in. Deletes every local database, as the web's sign-out does.
+/// - `appBecameActive` and `appEnteredBackground`: the scene's phase.
+/// - `isOpen` and `localLibrary`: the library from the local store. With no sync open
+///   for the user, the session uses the read-only pull, as before.
+///
+/// Only the configured test account ever gets a sync. For any other account
+/// `vaultOpened` returns false and nothing is built, opened or sent.
+@MainActor
+public protocol SessionSync: AnyObject {
+    /// Starts sync for `userId` with the keys `keyHolder` holds. False when this account
+    /// gets no sync: then nothing was built and nothing will be.
+    @discardableResult
+    func vaultOpened(userId: LowercaseUUID, keyHolder: VaultKeyHolder) -> Bool
+
+    /// Stops the engine, realtime and every trigger, and drops the decrypted state.
+    /// Synchronous: nothing of the closing vault runs after it returns.
+    func vaultClosing()
+
+    /// Deletes every local database and its sync state. Stops first.
+    func clearLocalData()
+
+    func appBecameActive()
+    func appEnteredBackground()
+
+    /// Whether a sync is open for `userId`: the library then reads the local store.
+    func isOpen(for userId: LowercaseUUID) -> Bool
+
+    /// The library read from the local store, decrypted with `keys`. `refresh` runs a
+    /// full sync first (pull to refresh). A failure when no sync is open for `userId`.
+    func localLibrary(keys: MasterKey, userId: LowercaseUUID, refresh: Bool) async -> Result<[LibraryNote], LibraryFailure>
+
+    /// Called when the local store changed under the library: a pull, a realtime event,
+    /// a local save or a conflict resolve. The session reloads the library.
+    var onLocalChange: (@MainActor () -> Void)? { get set }
+
+    /// Called when the server refused the session during a sync. The session goes back
+    /// to sign-in.
+    var onSessionRefused: (@MainActor () -> Void)? { get set }
+}

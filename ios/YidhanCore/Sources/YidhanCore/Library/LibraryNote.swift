@@ -16,6 +16,18 @@ public struct LibraryTag: Equatable, Hashable, Sendable {
     }
 }
 
+/// Where a note stands with the server, for a library read from the local store
+/// (168-5). The read-only library has none.
+public enum LibraryNoteSyncState: Equatable, Sendable {
+    /// The server has this version, confirmed by its content hash.
+    case synced
+    /// Saved on this device. Not yet confirmed by the server.
+    case pending
+    /// Changed here and on another device. Both versions are kept until the reader
+    /// chooses (`ConflictScreen`). Writes for it wait.
+    case conflict
+}
+
 /// One note in the library, decrypted in memory.
 ///
 /// A locked note (`decryptionFailed`) has an empty title and content and no preview. It
@@ -32,6 +44,8 @@ public struct LibraryNote: Equatable, Sendable, Identifiable {
     public let tags: [LibraryTag]
     /// Nil for a locked note.
     public let preview: NotePreview?
+    /// Nil in the read-only library, which pulls from the server and keeps nothing.
+    public let syncState: LibraryNoteSyncState?
 
     public init(
         id: LowercaseUUID,
@@ -42,7 +56,8 @@ public struct LibraryNote: Equatable, Sendable, Identifiable {
         createdAt: Date?,
         updatedAt: Date?,
         tags: [LibraryTag],
-        preview: NotePreview?
+        preview: NotePreview?,
+        syncState: LibraryNoteSyncState? = nil
     ) {
         self.id = id
         self.title = title
@@ -53,6 +68,7 @@ public struct LibraryNote: Equatable, Sendable, Identifiable {
         self.updatedAt = updatedAt
         self.tags = tags
         self.preview = preview
+        self.syncState = syncState
     }
 
     /// The date a row shows: the last edit, or the creation date when that is missing.

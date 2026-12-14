@@ -32,6 +32,9 @@ struct LibraryScreen: View {
     let search: LibrarySearch
     /// Opens settings. Nil: no Settings item.
     let onSettings: (() -> Void)?
+    /// The test account's editing and sync (168-5). Nil for every other account: the
+    /// read-only library, with the reader and no New note button.
+    let sync: LibrarySyncActions?
 
     @State private var path: [LowercaseUUID] = []
 
@@ -45,6 +48,7 @@ struct LibraryScreen: View {
         onSignOut: @escaping () -> Void,
         search: LibrarySearch,
         onSettings: (() -> Void)? = nil,
+        sync: LibrarySyncActions? = nil,
         initialPath: [LowercaseUUID] = []
     ) {
         self.state = state
@@ -56,6 +60,7 @@ struct LibraryScreen: View {
         self.onSignOut = onSignOut
         self.search = search
         self.onSettings = onSettings
+        self.sync = sync
         _path = State(initialValue: initialPath)
     }
 
@@ -69,7 +74,16 @@ struct LibraryScreen: View {
                 .toolbarBackground(Theme.bgPrimary, for: .navigationBar)
                 .toolbar { toolbar }
                 .navigationDestination(for: LowercaseUUID.self) { id in
-                    ReaderScreen(note: noteForReading(id))
+                    if let sync {
+                        sync.destination(id)
+                    } else {
+                        ReaderScreen(note: noteForReading(id))
+                    }
+                }
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if let behind = sync?.databaseBehind {
+                        DatabaseBehindBanner(applied: behind.applied, required: behind.required, onCheckAgain: sync?.onCheckAgain ?? {})
+                    }
                 }
         }
         .tint(Theme.accent)
@@ -107,6 +121,14 @@ struct LibraryScreen: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        if let sync, sync.databaseBehind == nil {
+            ToolbarItem(placement: .topBarLeading) {
+                Button(SyncCopy.newNote, systemImage: "square.and.pencil") {
+                    if let id = sync.onNewNote() { path.append(id) }
+                }
+                .accessibilityIdentifier("library-new-note")
+            }
+        }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 if let onSettings {
@@ -219,6 +241,19 @@ struct NoteRow: View {
                     .font(LibraryFonts.tag)
                     .foregroundStyle(Theme.textTertiary)
                     .lineLimit(1)
+            }
+            // The test account's rows only (168-5): every other row has no sync state.
+            switch note.syncState {
+            case .pending:
+                Text(verbatim: SyncCopy.pending)
+                    .font(LibraryFonts.date)
+                    .foregroundStyle(Theme.textTertiary)
+            case .conflict:
+                Label(SyncCopy.conflict, systemImage: "exclamationmark.triangle")
+                    .font(LibraryFonts.date)
+                    .foregroundStyle(Theme.accentText)
+            case .synced, nil:
+                EmptyView()
             }
         }
         .padding(.vertical, 6)
