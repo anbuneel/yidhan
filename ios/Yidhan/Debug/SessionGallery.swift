@@ -7,7 +7,8 @@ import YidhanCore
 ///
 ///     xcrun simctl launch booted com.yidhan.app -SessionGallery wrong-passphrase
 ///
-/// States: not-configured, sign-in, sign-in-error, unlock, unlock-with-recovery-key,
+/// States: not-configured, sign-in, sign-in-error, sign-in-oauth-working,
+/// sign-in-oauth-error, unlock, unlock-with-recovery-key,
 /// wrong-passphrase, lockout, needs-web-setup, recovery-key, recovery-key-invalid,
 /// recovery-key-wrong, recovery-key-none, recovery-key-failed, new-passphrase,
 /// new-passphrase-too-short, new-passphrase-few-classes, new-passphrase-mismatch,
@@ -30,6 +31,12 @@ struct SessionGallery: View {
             SignInScreen(error: nil, isWorking: false, onSignIn: { _, _ in })
         case "sign-in-error":
             SignInScreen(error: SignInErrorText.invalidCredentials, isWorking: false, onSignIn: { _, _ in }, initialEmail: "reader@example.com")
+        case "sign-in-oauth-working":
+            // The Google sheet is up: its button reads "Redirecting...", the rest wait.
+            SignInScreen(error: nil, isWorking: true, onSignIn: { _, _ in }, oauthProvider: .google)
+        case "sign-in-oauth-error":
+            // A GitHub sign-in that came back with an error from the provider.
+            SignInScreen(error: SignInErrorText.generic, isWorking: false, onSignIn: { _, _ in })
         case "unlock":
             UnlockScreen(notice: nil, lockoutSeconds: nil, isWorking: false, onUnlock: { _ in }, onSignOut: {})
         case "unlock-with-recovery-key":

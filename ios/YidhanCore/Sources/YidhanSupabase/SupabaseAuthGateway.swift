@@ -1,9 +1,10 @@
+import CryptoKit
 import Foundation
 import Supabase
 import YidhanCore
 
-/// `AuthGateway` over supabase-swift: email and password sign-in, sign-out, session
-/// restore, a fresh read of the user's metadata, the library pull, and `metadataStore`
+/// `AuthGateway` over supabase-swift: email and password sign-in, Google and GitHub
+/// sign-in with PKCE, sign-out, session restore, a fresh read of the user's metadata, the library pull, and `metadataStore`
 /// for the vault procedures. That store is the only write: there is no table write and
 /// no RPC call, and the library pull only reads.
 ///
@@ -19,17 +20,29 @@ public final class SupabaseAuthGateway: AuthGateway {
     private let configuration: SupabaseConfiguration
     private let urlSession: URLSession
     private let reader: SupabaseMetadataReader
+    private let storage: any AuthLocalStorage
+    /// The browser sheet for Google and GitHub. Nil: no OAuth sign-in.
+    private let webSession: (any WebAuthenticationSession)?
+    private let oauthFlows = OAuthFlows()
+
+    /// Where supabase-swift keeps the PKCE verifier between the authorize URL and the
+    /// exchange: its auth storage key plus `-code-verifier` (`CodeVerifierStorage.live`).
+    /// `SupabaseClient` makes that storage key `sb-<first label of the host>-auth-token`
+    /// when none is set, as here. A test checks the name against supabase-swift itself.
+    let codeVerifierKey: String
 
     /// - Parameters:
     ///   - urlSession: every request goes through it. The default is ephemeral, so no
     ///     response (the user's metadata included) lands in a disk cache.
     ///   - storage: where supabase-swift keeps the auth session.
+    ///   - webSession: the browser sheet for Google and GitHub sign-in. Nil turns them off.
     public convenience init(
         configuration: SupabaseConfiguration,
         urlSession: URLSession = URLSession(configuration: .ephemeral),
-        storage: any AuthLocalStorage = KeychainLocalStorage(service: "com.yidhan.app.auth")
+        storage: any AuthLocalStorage = KeychainLocalStorage(service: "com.yidhan.app.auth"),
+        webSession: (any WebAuthenticationSession)? = nil
     ) {
-        self.init(configuration: configuration, urlSession: urlSession, storage: storage, notePageSize: SupabaseNotePuller.defaultPageSize)
+        self.init(configuration: configuration, urlSession: urlSession, storage: storage, notePageSize: SupabaseNotePuller.defaultPageSize, webSession: webSession)
     }
 
     /// Tests pass a small page size, so a few rows make several pages.
@@ -37,9 +50,13 @@ public final class SupabaseAuthGateway: AuthGateway {
         configuration: SupabaseConfiguration,
         urlSession: URLSession,
         storage: any AuthLocalStorage,
-        notePageSize: Int
+        notePageSize: Int,
+        webSession: (any WebAuthenticationSession)? = nil
     ) {
         self.configuration = configuration
+        self.storage = storage
+        self.webSession = webSession
+        codeVerifierKey = Self.authStorageKey(for: configuration) + "-code-verifier"
         let client = SupabaseClient(
             supabaseURL: configuration.url,
             supabaseKey: configuration.anonKey,
@@ -100,12 +117,102 @@ public final class SupabaseAuthGateway: AuthGateway {
     }
 
     public func signIn(email: String, password: String) async throws -> SignedInUser {
+        // An OAuth flow ended by a sign-out may still be finishing its exchange. Let it
+        // finish and remove its session first, so it cannot land over this one.
+        await oauthFlows.untilIdle()
         do {
             let session = try await client.auth.signIn(email: email, password: password)
             return SignedInUser(id: LowercaseUUID(session.user.id))
         } catch {
             throw Self.classifySignIn(error)
         }
+    }
+
+    /// Google or GitHub, with PKCE (supabase-swift's default flow type).
+    ///
+    /// 1. `getOAuthSignInURL` builds the authorize URL and stores a new verifier. No
+    ///    request is sent; the URL opens in the sheet.
+    /// 2. The sheet returns the URL the flow ended on. A cancel throws `.cancelled`.
+    /// 3. Only the exact auth callback with one code, for this flow, still running, is
+    ///    exchanged: one `POST /auth/v1/token?grant_type=pkce`. A code is exchanged once
+    ///    per launch at most, whatever the sheet returns.
+    /// Every way out except a finished exchange removes the verifier.
+    public func signIn(with provider: OAuthProvider) async throws -> SignedInUser {
+        guard let webSession else { throw OAuthSignInError.notOffered }
+        guard let flow = await oauthFlows.begin() else { throw OAuthSignInError.alreadyRunning }
+        defer { oauthFlows.end(flow) }
+
+        let authorizeURL: URL
+        do {
+            authorizeURL = try client.auth.getOAuthSignInURL(provider: provider.supabaseProvider, redirectTo: OAuthCallback.url)
+        } catch {
+            clearCodeVerifier()
+            throw OAuthSignInError.webSessionFailed
+        }
+
+        let callbackURL: URL
+        do {
+            callbackURL = try await webSession.authenticate(url: authorizeURL, callbackScheme: OAuthCallback.scheme)
+        } catch {
+            clearCodeVerifier()
+            guard oauthFlows.isActive(flow) else { throw OAuthSignInError.interrupted }
+            throw (error as? WebAuthenticationError) == .cancelled ? OAuthSignInError.cancelled : OAuthSignInError.webSessionFailed
+        }
+        guard oauthFlows.isActive(flow) else {
+            clearCodeVerifier()
+            throw OAuthSignInError.interrupted
+        }
+
+        let code: String
+        switch OAuthCallback.parse(callbackURL) {
+        case .code(let found):
+            code = found
+        case .providerError:
+            clearCodeVerifier()
+            throw OAuthSignInError.providerError
+        case .noCode:
+            clearCodeVerifier()
+            throw OAuthSignInError.noCode
+        case .notTheCallback:
+            clearCodeVerifier()
+            throw OAuthSignInError.notTheCallback
+        }
+        guard oauthFlows.claim(code: code) else {
+            clearCodeVerifier()
+            throw OAuthSignInError.codeAlreadyUsed
+        }
+
+        let session: Session
+        do {
+            session = try await client.auth.exchangeCodeForSession(authCode: code)
+        } catch {
+            clearCodeVerifier()
+            throw Self.classifySignIn(error)
+        }
+        guard oauthFlows.isActive(flow) else {
+            // A sign-out ended the flow while the code was out. Remove the session this
+            // exchange stored, if it is still the stored one, and end it on the server.
+            if client.auth.currentSession?.accessToken == session.accessToken {
+                try? await client.auth.signOut(scope: .local)
+            }
+            throw OAuthSignInError.interrupted
+        }
+        return SignedInUser(id: LowercaseUUID(session.user.id))
+    }
+
+    @MainActor public func cancelOAuthSignIn() {
+        guard oauthFlows.cancel() else { return }
+        webSession?.cancel()
+    }
+
+    private func clearCodeVerifier() {
+        try? storage.remove(key: codeVerifierKey)
+    }
+
+    /// supabase-swift's default auth storage key for this project.
+    static func authStorageKey(for configuration: SupabaseConfiguration) -> String {
+        let label = configuration.url.host()?.split(separator: ".").first.map(String.init) ?? ""
+        return "sb-\(label)-auth-token"
     }
 
     /// The web calls `supabase.auth.signOut()` with its default scope, which ends every
@@ -248,5 +355,97 @@ struct SupabaseMetadataReader: AccountMetadataReader {
         } catch {
             throw SupabaseAuthGateway.isNetwork(error) ? AuthGatewayError.network : AuthGatewayError.server(message: "")
         }
+    }
+}
+
+
+extension OAuthProvider {
+    var supabaseProvider: Provider {
+        switch self {
+        case .google: .google
+        case .github: .github
+        }
+    }
+}
+
+/// The running OAuth flow, and the codes already exchanged.
+///
+/// A flow is *active* from `begin` until it ends or is cancelled, and *running* until its
+/// `signIn(with:)` call returns. A cancelled flow can still be running: its exchange may
+/// be on the wire. A new flow, or a password sign-in, waits until no flow is running, so
+/// a late exchange can never store its session over the next one.
+final class OAuthFlows: @unchecked Sendable {
+    private let lock = NSLock()
+    private var active: UUID?
+    private var running: Set<UUID> = []
+    private var idleWaiters: [CheckedContinuation<Void, Never>] = []
+    /// SHA-256 of each code sent for exchange, so the code itself is not kept.
+    private var claimedCodes: Set<Data> = []
+
+    private enum BeginState {
+        case started(UUID)
+        case busy
+        case unwinding
+    }
+
+    /// Starts a flow. Nil when one is active. Waits while a cancelled one still runs.
+    func begin() async -> UUID? {
+        while true {
+            let state: BeginState = lock.withLock {
+                if active != nil { return .busy }
+                guard running.isEmpty else { return .unwinding }
+                let id = UUID()
+                active = id
+                running.insert(id)
+                return .started(id)
+            }
+            switch state {
+            case .started(let id): return id
+            case .busy: return nil
+            case .unwinding: await untilIdle()
+            }
+        }
+    }
+
+    /// Returns once no flow is running.
+    func untilIdle() async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let idle = lock.withLock {
+                if running.isEmpty { return true }
+                idleWaiters.append(continuation)
+                return false
+            }
+            if idle { continuation.resume() }
+        }
+    }
+
+    func isActive(_ id: UUID) -> Bool {
+        lock.withLock { active == id }
+    }
+
+    /// The flow's call is returning.
+    func end(_ id: UUID) {
+        let waiters: [CheckedContinuation<Void, Never>] = lock.withLock {
+            running.remove(id)
+            if active == id { active = nil }
+            guard running.isEmpty else { return [] }
+            defer { idleWaiters = [] }
+            return idleWaiters
+        }
+        waiters.forEach { $0.resume() }
+    }
+
+    /// Ends whatever flow is active. True if one was.
+    func cancel() -> Bool {
+        lock.withLock {
+            defer { active = nil }
+            return active != nil
+        }
+    }
+
+    /// True the first time a code is seen, false after.
+    func claim(code: String) -> Bool {
+        let digest = Data(SHA256.hash(data: Data(code.utf8)))
+        return lock.withLock { claimedCodes.insert(digest).inserted }
     }
 }

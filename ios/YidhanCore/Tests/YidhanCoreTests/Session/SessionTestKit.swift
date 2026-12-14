@@ -83,6 +83,14 @@ final class FakeAuthGateway: AuthGateway, @unchecked Sendable {
     var gateAfterRead: Gate?
     /// The library pull (166-2). Set before the session is built.
     var puller: (any NotePuller)?
+    /// OAuth sign-in (169-2): the account each provider signs in, by email. A provider
+    /// with none throws `oauthError`, or `.providerError` when that is nil too.
+    var oauthAccounts: [OAuthProvider: String] = [:]
+    var oauthError: (any Error)?
+    /// When set, an OAuth sign-in waits here, as if the sheet were up.
+    var gateInOAuth: Gate?
+    private(set) var oauthCount = 0
+    private(set) var oauthCancelCount = 0
 
     var notePuller: (any NotePuller)? { puller }
 
@@ -127,6 +135,23 @@ final class FakeAuthGateway: AuthGateway, @unchecked Sendable {
             signedIn = account.store
             return SignedInUser(id: account.store.userId)
         }
+    }
+
+    func signIn(with provider: OAuthProvider) async throws -> SignedInUser {
+        lock.withLock { oauthCount += 1 }
+        if let gateInOAuth { await gateInOAuth.pass() }
+        return try lock.withLock {
+            if let oauthError { throw oauthError }
+            guard let email = oauthAccounts[provider], let account = accounts[email] else {
+                throw OAuthSignInError.providerError
+            }
+            signedIn = account.store
+            return SignedInUser(id: account.store.userId)
+        }
+    }
+
+    @MainActor func cancelOAuthSignIn() {
+        lock.withLock { oauthCancelCount += 1 }
     }
 
     func signOut() async {

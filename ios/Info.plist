@@ -13,6 +13,23 @@
 		<string>CourierPrime-Italic.ttf</string>
 		<string>CourierPrime-BoldItalic.ttf</string>
 	</array>
+	<!-- Google and GitHub sign-in (169-2) end on com.yidhan.app://auth-callback. The browser
+	     sheet catches that URL itself; registering the scheme also lets iOS open the app
+	     with it, and the app ignores every URL that arrives that way (AppSession.handleOpenURL).
+	     The owner adds the URL to Supabase's Redirect URLs by hand. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.yidhan.app.auth-callback</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.yidhan.app</string>
+			</array>
+		</dict>
+	</array>
 	<!-- Shown once, the first time Face ID unlock is turned on in Settings (item 106). -->
 	<key>NSFaceIDUsageDescription</key>
 	<string>Yidhan uses Face ID to unlock your notes, if you turn it on in Settings.</string>

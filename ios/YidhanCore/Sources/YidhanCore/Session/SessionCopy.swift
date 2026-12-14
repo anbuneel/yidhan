@@ -44,6 +44,20 @@ public enum SignInErrorText {
     }
 }
 
+/// The Google and GitHub buttons' words, from `src/components/Auth.tsx`. A failed OAuth
+/// sign-in uses `SignInErrorText`; a closed sheet says nothing.
+public enum OAuthCopy {
+    /// On the tapped button while its sheet runs.
+    public static let redirecting = "Redirecting..."
+    /// Between the providers and the email form.
+    public static let divider = "or continue with email"
+
+    /// VoiceOver: the web's button shows only the name next to the mark.
+    public static func accessibilityLabel(_ provider: OAuthProvider) -> String {
+        "Sign in with \(provider.label)"
+    }
+}
+
 /// The unlock screen's words, from `src/components/PassphraseUnlock.tsx` and
 /// `src/services/vaultUnlock.ts`. The web also offers "Remember this browser" here; this
 /// app does not (Face ID is item 106), so that line is left out.
