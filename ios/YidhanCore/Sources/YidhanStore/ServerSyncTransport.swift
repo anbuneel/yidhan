@@ -107,11 +107,14 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
         let encrypted = try Self.encryptedFields(payload, noteId: noteId, operation: "create")
         if let pinned = payload["pinned"], !Self.isBool(pinned) { throw SyncFailure.refused("Refusing create sync: malformed pinned for \(noteId)") }
 
+        guard let payloadHash = Self.string(encrypted["content_hash"]) else {
+            throw SyncFailure.refused("Refusing create sync: no content hash for \(noteId)")
+        }
+
         // Idempotency: a create sent before (a crash before it was marked done) left a
         // row. A failed check throws; it never falls through to an insert.
         if let existing = try await server.noteStamp(id: noteId) {
-            try store.markNoteSynced(noteId: noteId, stamp: try Self.stamp(existing.updatedAt), confirmedHash: .some(existing.contentHash))
-            return .processed
+            return try await settleExistingCreate(noteId: noteId, existing: existing, payloadHash: payloadHash)
         }
 
         // Insert mapping: `created_at` and `display_updated_at` from the client, never
@@ -141,11 +144,10 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
             created = try await server.insertNote(body)
         } catch let failure as SyncFailure where failure.code == "23505" {
             // iOS addition: a row with this id appeared between the check and the
-            // insert. Read it; if it is there the create is done. The tag repair never
-            // runs for a note.
+            // insert. Read it and settle it as the check would have. The tag repair
+            // never runs for a note.
             guard let existing = try await server.noteStamp(id: noteId) else { throw failure }
-            try store.markNoteSynced(noteId: noteId, stamp: try Self.stamp(existing.updatedAt), confirmedHash: .some(existing.contentHash))
-            return .processed
+            return try await settleExistingCreate(noteId: noteId, existing: existing, payloadHash: payloadHash)
         }
 
         // The insert can succeed while row-level security filters the returned row.
@@ -158,8 +160,30 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
         } else {
             throw SyncFailure.retryable("Created note \(noteId) did not appear on the server")
         }
-        try store.markNoteSynced(noteId: noteId, stamp: try Self.stamp(rawUpdatedAt), confirmedHash: .some(Self.string(encrypted["content_hash"])))
+        try store.markNoteSynced(noteId: noteId, stamp: try Self.stamp(rawUpdatedAt), confirmedHash: .some(payloadHash))
         return .processed
+    }
+
+    /// A create found its row already on the server. The web marks it synced with
+    /// whatever the row holds. iOS counts it as this create's success only when the
+    /// row holds the create's own words (its content hash). A create entry's payload
+    /// never changes on iOS: a later edit queues a separate update. So any other hash
+    /// is another device's edit, and it is a conflict: nothing is marked seen or
+    /// confirmed, and neither copy changes. The update queued after it then stops at
+    /// the conflict too. A row with no hash fails closed.
+    private func settleExistingCreate(noteId: String, existing: ServerNoteStamp, payloadHash: String) async throws -> SyncSendOutcome {
+        guard let serverHash = existing.contentHash, !serverHash.isEmpty else {
+            throw SyncFailure.refused("Server note \(noteId) has no content hash")
+        }
+        if serverHash == payloadHash {
+            try store.markNoteSynced(noteId: noteId, stamp: try Self.stamp(existing.updatedAt), confirmedHash: .some(serverHash))
+            return .processed
+        }
+        guard let serverNote = try await readNoteForWrite(noteId) else {
+            throw SyncFailure.retryable("Note \(noteId) disappeared while its create was settled")
+        }
+        try store.recordNoteConflict(noteId: noteId, server: serverNote, at: now())
+        return .conflict
     }
 
     // MARK: Note update
@@ -176,6 +200,14 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
 
         // A failed read throws. It never falls through to an unconditional write.
         let serverNote = try await readNoteForWrite(noteId)
+
+        // A note in conflict is never written until 168-4 resolves it. The conflict
+        // check below would not catch this when the note was never confirmed
+        // (`lastSyncedAt` nil): a retried create that found another device's edit.
+        if local.syncStatus == "conflict" {
+            if let serverNote { try store.recordNoteConflict(noteId: noteId, server: serverNote, at: now()) }
+            return .conflict
+        }
 
         if let serverNote, local.lastSyncedAt != nil {
             let serverRaw = serverNote.updatedAt ?? ""
@@ -245,6 +277,11 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
         }
 
         if let updated {
+            // Metadata the body did not send is the server's: another device may have
+            // pinned or trashed the note. Take it now rather than at the next pull.
+            for field in [NoteMetadataField.pinned, .deletedAt] where body[field.rawValue] == nil {
+                serverOwned.insert(field)
+            }
             if !serverOwned.isEmpty {
                 try store.adoptServerMetadata(noteId: noteId, clientMutationId: entry.clientMutationId, row: updated, fields: serverOwned)
             }
@@ -254,7 +291,7 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
         }
 
         guard let rebuilt = try await reinsert(noteId, overrides: encrypted) else { return .processed }
-        try store.markNoteSynced(noteId: noteId, stamp: rebuilt, confirmedHash: .some(payloadHash))
+        try store.markNoteSynced(noteId: noteId, stamp: rebuilt.stamp, confirmedHash: .some(rebuilt.contentHash))
         return .processed
     }
 
@@ -302,7 +339,7 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
     /// security filtered what came back. So it confirms first, and never inserts over a
     /// row that is there. The web treats a failed confirming read as "gone"; iOS throws,
     /// so a read that failed never leads to an insert.
-    private func reinsert(_ noteId: String, overrides: WriteBody) async throws -> ServerStamp? {
+    private func reinsert(_ noteId: String, overrides: WriteBody) async throws -> (stamp: ServerStamp, contentHash: String)? {
         if try await server.noteUpdatedAt(id: noteId) != nil {
             throw SyncFailure.retryable("Note \(noteId) exists on the server but the write returned no row")
         }
@@ -323,16 +360,21 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
             "deleted_at": local.deletedAt.map { .string(ServerTimestamp.isoString(milliseconds: $0)) } ?? .null,
         ])
         for (key, value) in overrides.fields { body[key] = value }
+        guard case .string(let sentHash)? = body["content_hash"] else {
+            throw SyncFailure.refused("Refusing rebuild: no content hash for \(noteId)")
+        }
 
+        // Before the insert: a reply lost after it lands must not lose the links.
+        try store.requeueNoteTagLinks(noteId: noteId, at: now())
         if let raw = try await server.insertRebuiltNote(body) {
             let stamp = try Self.stamp(raw)
             try store.settleRebuiltNote(noteId: noteId, at: now())
-            return stamp
+            return (stamp, sentHash)
         }
         if let raw = try await server.noteUpdatedAt(id: noteId) {
             let stamp = try Self.stamp(raw)
             try store.settleRebuiltNote(noteId: noteId, at: now())
-            return stamp
+            return (stamp, sentHash)
         }
         throw SyncFailure.retryable("Rebuilt note \(noteId) did not appear on the server")
     }
@@ -369,8 +411,8 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
             try store.markNoteMetadataSynced(noteId: noteId)
         } else if let rebuilt = try await reinsert(noteId, overrides: body) {
             // The rebuild wrote this device's own ciphertext, so its version is one
-            // this device has seen.
-            try store.markNoteSynced(noteId: noteId, stamp: rebuilt, confirmedHash: .none)
+            // this device has seen, holding the hash it sent.
+            try store.markNoteSynced(noteId: noteId, stamp: rebuilt.stamp, confirmedHash: .some(rebuilt.contentHash))
         }
         // Neither: no local record, nothing left to send.
         return .processed

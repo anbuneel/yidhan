@@ -663,8 +663,12 @@ final class FakeWriteServer: @unchecked Sendable {
         }
     }
 
+    /// The lifetime of the next session issued, in seconds. Negative: already expired.
+    var nextSessionLifetime: Int?
+
     private func issueSession(email: String, userId: String) -> Reply {
-        let lifetime = 3600
+        let lifetime = nextSessionLifetime ?? 3600
+        nextSessionLifetime = nil
         let access = Self.fakeJWT(sub: userId, lifetime: lifetime)
         let refresh = "refresh-\(UUID().uuidString.lowercased())"
         accessTokens[access] = userId
@@ -769,6 +773,22 @@ final class WriteHarness: @unchecked Sendable {
     }
 
     /// SQL straight into the store, as an old or damaged file would hold it.
+    /// A create whose insert lands on the server but whose reply is lost: the drain is
+    /// stopped by a lock while the reply is held. The entry stays queued, unmarked.
+    @MainActor func landWithReplyLost(_ matches: @escaping (WriteRequest) -> Bool) async throws {
+        let held = fake.hold(when: matches)
+        let holder = VaultKeyHolder()
+        holder.hold(Kit.key(), for: Kit.testUser)
+        let drain = try drain(concurrency: 1)
+        let observation = drain.stopOnKeyClear(holder)
+        let running = Task { try await drain.drain() }
+        await held.untilArrived()
+        holder.clear()
+        _ = try await running.value
+        held.open()
+        observation.cancel()
+    }
+
     func writeDirectly(_ block: (Database) throws -> Void) throws {
         try store.queue.write { try block($0) }
     }

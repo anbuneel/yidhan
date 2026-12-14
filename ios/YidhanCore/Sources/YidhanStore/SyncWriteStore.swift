@@ -105,6 +105,31 @@ extension LocalNoteDatabase {
         }
     }
 
+    /// Re-queues the note's tag links before a rebuild's insert is sent, so a reply lost
+    /// after the insert landed does not lose them: the server's cascade deleted them,
+    /// and the next drain finds the row and never rebuilds again. A link the server
+    /// already has answers `23505`, which is done.
+    func requeueNoteTagLinks(noteId: String, at date: Date) throws {
+        try checkWritable(userId)
+        let now = Self.milliseconds(date)
+        try queue.write { db in
+            try Self.requeueLinks(db, noteId: noteId, at: now)
+        }
+    }
+
+    @discardableResult
+    private static func requeueLinks(_ db: Database, noteId: String, at now: Int64) throws -> Int {
+        let tagIds = try String.fetchAll(db, sql: "SELECT tagId FROM noteTags WHERE noteId = ? ORDER BY tagId", arguments: [noteId])
+        for tagId in tagIds {
+            try db.execute(
+                sql: "UPDATE noteTags SET syncStatus = 'pending', lastSyncedAt = NULL WHERE noteId = ? AND tagId = ?",
+                arguments: [noteId, tagId]
+            )
+            try queueLink(db, .addTag, noteId: noteId, tagId: tagId, at: now)
+        }
+        return tagIds.count
+    }
+
     /// A pin, trash or restore the server confirmed. The reply has no content hash, so
     /// the server version this device last saw (`lastSyncedAt`, `serverUpdatedAt`,
     /// `serverUpdatedAtRaw`) is left alone, and a conflict stays a conflict.
@@ -208,19 +233,12 @@ extension LocalNoteDatabase {
         try checkWritable(userId)
         let now = Self.milliseconds(date)
         return try queue.write { db in
-            let tagIds = try String.fetchAll(db, sql: "SELECT tagId FROM noteTags WHERE noteId = ? ORDER BY tagId", arguments: [noteId])
-            for tagId in tagIds {
-                try db.execute(
-                    sql: "UPDATE noteTags SET syncStatus = 'pending', lastSyncedAt = NULL WHERE noteId = ? AND tagId = ?",
-                    arguments: [noteId, tagId]
-                )
-                try Self.queueLink(db, .addTag, noteId: noteId, tagId: tagId, at: now)
-            }
+            let links = try Self.requeueLinks(db, noteId: noteId, at: now)
             try db.execute(
                 sql: "DELETE FROM syncQueue WHERE entityType = 'note' AND entityId = ? AND operation = 'create'",
                 arguments: [noteId]
             )
-            return (tagIds.count, db.changesCount)
+            return (links, db.changesCount)
         }
     }
 

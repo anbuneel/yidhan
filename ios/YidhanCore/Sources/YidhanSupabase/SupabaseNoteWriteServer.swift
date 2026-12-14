@@ -265,7 +265,14 @@ public struct SupabaseNoteWriteServer: NoteWriteServer {
         let first = try await perform(request, accessToken: token.access)
         guard first.isRefused else { return first }
 
-        guard client.auth.currentSession?.accessToken == token.access else { throw SyncFailure.accountChanged }
+        // Read the stored session with no request. Another account: refuse. The same
+        // account with a new token: another send in this batch refreshed already, so
+        // retry once with that token and do not refresh again.
+        guard let stored = client.auth.currentSession else { throw SyncFailure.sessionEnded }
+        guard LowercaseUUID(stored.user.id) == userId else { throw SyncFailure.accountChanged }
+        if stored.accessToken != token.access {
+            return try await retryOnce(request, with: Token(access: stored.accessToken, refresh: stored.refreshToken))
+        }
         let refreshed: Session
         do {
             refreshed = try await client.auth.refreshSession(refreshToken: token.refresh)
@@ -273,8 +280,12 @@ public struct SupabaseNoteWriteServer: NoteWriteServer {
             throw Self.sessionFailure(error)
         }
         guard LowercaseUUID(refreshed.user.id) == userId else { throw SyncFailure.accountChanged }
-        token = Token(access: refreshed.accessToken, refresh: refreshed.refreshToken)
+        return try await retryOnce(request, with: Token(access: refreshed.accessToken, refresh: refreshed.refreshToken))
+    }
 
+    /// The one retry after a refusal. A second refusal ends the session, signed out
+    /// locally if the stored session still holds the refused token.
+    private func retryOnce(_ request: Request, with token: Token) async throws -> Reply {
         let second = try await perform(request, accessToken: token.access)
         guard second.isRefused else { return second }
         if client.auth.currentSession?.accessToken == token.access {
@@ -287,7 +298,10 @@ public struct SupabaseNoteWriteServer: NoteWriteServer {
         guard EditingPermission.allowsEditing(userId: userId, testAccount: testAccount) else { throw SyncFailure.writesNotAllowed }
         // Nothing is read from the session store when no session is stored: a signed-out
         // device sends nothing.
-        guard client.auth.currentSession != nil else { throw SyncFailure.sessionEnded }
+        guard let stored = client.auth.currentSession else { throw SyncFailure.sessionEnded }
+        // The stored session's user is checked before `client.auth.session`, which may
+        // refresh: another account's session is never refreshed or sent.
+        guard LowercaseUUID(stored.user.id) == userId else { throw SyncFailure.accountChanged }
         let session: Session
         do {
             // Refreshes when the access token has expired.
