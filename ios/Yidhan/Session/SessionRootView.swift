@@ -26,6 +26,35 @@ struct SessionRootView: View {
             // with such a URL from anywhere. The session ignores every one: the callback
             // counts only when the browser sheet that asked for it returns it.
             .onOpenURL { session.handleOpenURL($0) }
+            // 169-5: after each sign-in, the account's deletion status. A pending request
+            // shows "Welcome back" over everything, as on the web.
+            .task(id: session.user?.id) {
+                guard session.user != nil else { return }
+                await session.deletion.checkAfterSignIn()
+            }
+            .fullScreenCover(isPresented: Binding(
+                get: { session.deletion.welcomeBack != nil && session.user != nil },
+                set: { _ in }
+            )) {
+                if let request = session.deletion.welcomeBack {
+                    WelcomeBackScreen(
+                        request: request,
+                        now: Date(),
+                        error: session.deletion.error,
+                        isWorking: session.deletion.isWorking,
+                        onStay: { Task { await session.deletion.stay() } },
+                        onContinue: { Task { await session.deletion.continueLettingGo() } }
+                    )
+                    .appearance(settings)
+                    .privacyCover()
+                }
+            }
+            .overlay(alignment: .top) {
+                if let banner = session.deletion.banner {
+                    DeletionBanner(text: banner) { session.deletion.clearBanner() }
+                        .transition(.opacity)
+                }
+            }
     }
 
     @ViewBuilder private var content: some View {
@@ -46,6 +75,23 @@ struct SessionRootView: View {
             )
         case .needsWebSetup:
             NeedsWebSetupScreen { Task { await session.signOut() } }
+        case .setUp:
+            SetupScreen(
+                step: session.setupStep,
+                recoveryKey: session.setupRecoveryKey,
+                error: session.setupError,
+                isWorking: session.isWorking,
+                writeSent: session.setupWriteSent,
+                onContinue: { passphrase, confirmation in
+                    Task { await session.prepareSetup(passphrase: passphrase, confirmation: confirmation) }
+                },
+                onSaved: { session.recoveryKeySaved() },
+                onBack: { session.backToPassphrase() },
+                onShowAgain: { session.showRecoveryKeyAgain() },
+                onSave: { typed in Task { await session.saveSetup(typedRecoveryKey: typed) } },
+                onOpen: { session.openSetUpNotes() },
+                onSignOut: { Task { await session.signOut() } }
+            )
         case .locked:
             // Ticks once a second so a lockout counts down and clears on its own.
             TimelineView(.periodic(from: .now, by: 1)) { _ in
@@ -74,7 +120,7 @@ struct SessionRootView: View {
                 onCancel: { session.cancelRecovery() }
             )
         case .unlocked:
-            SettingsSheetHost(settings: settings, library: session.library, userId: session.user?.id) { openSettings in
+            SettingsSheetHost(settings: settings, library: session.library, userId: session.user?.id, deletion: session.deletion) { openSettings in
                 TimelineView(.everyMinute) { context in
                     LibraryScreen(
                         state: session.library.state,

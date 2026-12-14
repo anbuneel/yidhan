@@ -1,10 +1,11 @@
 /**
- * Accounts the iPhone app wrote, opened with the web code (169-1).
+ * Accounts the iPhone app wrote, opened with the web code (169-1, 169-5).
  *
- * `ios/YidhanCore/Tests/Fixtures/swift-store-vectors.json` holds three accounts as a
+ * `ios/YidhanCore/Tests/Fixtures/swift-store-vectors.json` holds four accounts as a
  * fake auth server held them after the iOS session and its Supabase metadata store
  * wrote to them (`StoreVectorTests.swift`): a migration, a key-check upgrade followed by
- * a migration, and a recovery re-wrap under a new passphrase. The web's own unlock
+ * a migration, a recovery re-wrap under a new passphrase, and a new account set up on
+ * the phone from nothing. The web's own unlock
  * services open each one here. Supabase is replaced by a stub; no unlock may write.
  *
  * Real Web Crypto and real Argon2id. Every secret in the file is fake.
@@ -66,13 +67,14 @@ const unlock = (account: StoreAccount, passphrase: string) =>
   });
 
 describe('swift-store-vectors.json, read by the web code', () => {
-  it('has the three accounts iOS wrote', () => {
+  it('has the four accounts iOS wrote', () => {
     expect(file.accounts.map((account) => account.name)).toEqual([
       'migrated-by-ios',
       'key-check-upgraded-and-migrated-by-ios',
       'rewrapped-by-ios',
+      'set-up-by-ios',
     ]);
-    expect(file.accounts.map((account) => account.writes)).toEqual([1, 2, 1]);
+    expect(file.accounts.map((account) => account.writes)).toEqual([1, 2, 1, 1]);
   });
 
   it('reads a complete vault and a current legacy key check in each', () => {
@@ -126,6 +128,42 @@ describe('swift-store-vectors.json, read by the web code', () => {
     expect(readRecoveryWrap(vault.recoveryWrap).status).toBe('valid');
     expect(vault.wrapVersion).toBe(2);
     expect(vault.keyCheckVersion).toBe(2);
+
+    const recovered = await recoveryUnlock({
+      recoveryKey: account.recoveryKeyText,
+      userId: account.userId,
+      salt: fromBase64(account.metadata.encryption_salt as string),
+      metadata: account.metadata,
+    });
+    expect(recovered.status).toBe('ok');
+    if (recovered.status !== 'ok') return;
+    expect(hex(copyMasterKey(recovered.keys))).toBe(account.masterKeyHex);
+    recovered.reset.discard();
+    expect(supabaseAuth.updateUser).not.toHaveBeenCalled();
+  }, 60_000);
+
+  it('opens the account set up on the phone: passphrase and recovery key, as the web sets one up', async () => {
+    const account = file.accounts.find((entry) => entry.name === 'set-up-by-ios');
+    if (!account?.recoveryKeyText) throw new Error('missing account');
+    // The fields the web's own setup writes (`accountSetup.ts`), and the one no build knows.
+    expect(Object.keys(account.metadata).sort()).toEqual([
+      'encryption_key_check',
+      'encryption_key_check_iv',
+      'encryption_key_check_version',
+      'encryption_salt',
+      'encryption_version',
+      'some_future_field',
+      'vault',
+    ]);
+    expect(account.metadata.encryption_version).toBe(1);
+    const vault = account.metadata.vault as Record<string, unknown>;
+    expect(vault.wrapVersion).toBe(1);
+    expect(vault.keyCheckVersion).toBe(1);
+    expect(readRecoveryWrap(vault.recoveryWrap).status).toBe('valid');
+
+    // A wrong passphrase opens nothing, and the legacy check is retired: the passphrase
+    // opens only through the vault.
+    expect(await unlock(account, `${account.passphrase} `)).toBeNull();
 
     const recovered = await recoveryUnlock({
       recoveryKey: account.recoveryKeyText,

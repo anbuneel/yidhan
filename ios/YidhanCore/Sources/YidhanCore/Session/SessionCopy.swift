@@ -140,3 +140,82 @@ public enum RecoveryCopy {
     public static let changedElsewhere = "Your passphrase was changed on another device. Choose Cancel, then unlock with it or use your recovery key again."
     public static let mayNotHaveSaved = "The new passphrase may not have saved. Try again. Your recovery key still works either way."
 }
+
+/// New account setup on the phone (169-5), from `src/components/PassphraseSetup.tsx` and
+/// `RecoveryKeyKit.tsx`. The web's three steps: a passphrase, the recovery key (shown,
+/// then typed back), then "Your notes are ready".
+///
+/// No line here ever includes the passphrase, the recovery key or a server message.
+public enum SetupCopy {
+    public static func stepLabel(_ step: Int) -> String { "Step \(step) of 3" }
+
+    // Step 1.
+    public static let passphraseTitle = "Choose a passphrase"
+    public static let passphraseBody = "Your account signs you in. Your passphrase unlocks your notes: it encrypts them on this device, and Yidhan never sees it. Next, you\u{2019}ll get a recovery key in case you ever forget it."
+    public static let passphraseLabel = "Passphrase"
+    public static let passphrasePlaceholder = "At least \(PassphrasePolicy.minimumUTF16Count) characters"
+    public static let confirmLabel = "Confirm passphrase"
+    public static let confirmPlaceholder = "Type it again"
+    public static let notMatchingYet = "These don\u{2019}t match yet."
+    public static let tagsNotice = "Tag names are not encrypted; only note titles and content are."
+    public static let continueButton = "Continue"
+    public static let preparing = "Preparing\u{2026}"
+    public static let mismatch = "The two passphrases don\u{2019}t match."
+    public static func strength(_ label: String) -> String { "Strength: \(label)" }
+
+    // Step 2, shown.
+    public static let keyTitle = "Your recovery key"
+    public static let keyBody = "Write it down, or keep it in a password manager. Yidhan can\u{2019}t show it again. With it, you can open your notes if you forget your passphrase."
+    public static let copy = "Copy"
+    public static let copied = "Copied"
+    public static let share = "Share"
+    public static let saved = "I\u{2019}ve saved it"
+    public static let back = "Back"
+
+    // Step 2, typed back.
+    public static let confirmKeyTitle = "Confirm your recovery key"
+    public static let confirmKeyBody = "Enter the key you saved. This checks that you have it before it starts working."
+    public static let keyLabel = "Recovery key"
+    public static let keyNotMatchingYet = "This doesn\u{2019}t match yet."
+    public static let saveKey = "Save recovery key"
+    public static let savingKey = "Saving\u{2026}"
+    public static let showAgain = "Show the key again"
+
+    // Step 3. The web adds "A few starter notes are waiting." The phone writes no
+    // starter notes, so that sentence is left out.
+    public static let doneTitle = "Your notes are ready"
+    public static let doneBody = "Your passphrase opens your notes on any device. If you forget it, use your recovery key to choose a new one."
+    public static let open = "Open my notes"
+
+    /// What the share sheet and the kit carry, like the web's printed sheet.
+    public static func kitText(recoveryKey: String) -> String {
+        """
+        Yidhan recovery key
+
+        \(recoveryKey)
+
+        If you forget your passphrase, choose \u{201C}Use your recovery key\u{201D} on the unlock screen and enter this key. Keep it somewhere safe. Anyone with it can open your notes.
+        """
+    }
+
+    // Failures (`setupErrorMessage` in `PassphraseSetup.tsx`).
+    public static let offline = "You\u{2019}re offline. Finishing setup needs a connection. Try again once you\u{2019}re back online."
+    /// Another device finished setup first. The web says to reload; the phone goes to
+    /// the unlock screen and says this there.
+    public static let setUpElsewhere = "This account was set up on another device. Unlock it with that passphrase."
+    public static let failed = "Setup didn\u{2019}t finish. Try again."
+    /// The write went out and was not confirmed. iOS only: the web shows `failed`.
+    public static let notSavedYet = "Your setup is not saved yet. Try again. Your recovery key stays the same."
+
+    /// The text for a failed save. Never the error's own text.
+    static func text(for error: any Error, writeSent: Bool) -> String {
+        switch error {
+        case AuthGatewayError.network:
+            return writeSent ? notSavedYet : offline
+        case VaultProcedureError.notPersisted:
+            return notSavedYet
+        default:
+            return writeSent ? notSavedYet : failed
+        }
+    }
+}

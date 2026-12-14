@@ -6,9 +6,10 @@ import Testing
 
 // 169-1: what the Swift store writes, for the web to open.
 //
-// `Fixtures/swift-store-vectors.json` holds three accounts as the fake server held them
+// `Fixtures/swift-store-vectors.json` holds four accounts as the fake server held them
 // after the real AppSession and the real Supabase store wrote to them: a migration, a
-// key-check upgrade followed by a migration, and a recovery re-wrap. The Vitest file
+// key-check upgrade followed by a migration, a recovery re-wrap, and (169-5) a new
+// account set up on the phone from nothing. The Vitest file
 // `src/lib/__tests__/swiftStoreVectors.test.ts` runs the web's own unlock code over
 // each one.
 //
@@ -24,9 +25,9 @@ private let fileURL = URL(fileURLWithPath: #filePath)
 private let newPassphrase = "Fake ios passphrase 05"
 
 @MainActor
-@Suite("Swift store vectors")
+@Suite("Swift store vectors", .serialized)
 struct StoreVectorTests {
-    static let names = ["migrated-by-ios", "key-check-upgraded-and-migrated-by-ios", "rewrapped-by-ios"]
+    static let names = ["migrated-by-ios", "key-check-upgraded-and-migrated-by-ios", "rewrapped-by-ios", "set-up-by-ios"]
 
     /// Runs the three flows and returns the file's contents.
     private func build() async throws -> JSONValue {
@@ -69,8 +70,37 @@ struct StoreVectorTests {
             "metadata": .object(metadata),
         ]))
 
+        // 169-5: a new account set up on the phone, from nothing: no salt, no vault.
+        let setupRecorder = Recorder(policy: MetadataWritePolicy(fields: MetadataWritePolicy.setupFields))
+        let newUserId = "0b1e5e75-0000-4000-8000-000000001695"
+        let setupPassphrase = "Fake setup passphrase 169"
+        setupRecorder.server.add(FakeSupabaseServer.Account(
+            email: "new-reader@example.invalid", password: VectorAccounts.password, userId: newUserId,
+            metadata: ["some_future_field": .object(["kept": .bool(true)])]
+        ))
+        let setupSession = AppSession(gateway: setupRecorder.gateway())
+        await setupSession.start()
+        await setupSession.signIn(email: "new-reader@example.invalid", password: VectorAccounts.password)
+        await setupSession.prepareSetup(passphrase: setupPassphrase, confirmation: setupPassphrase)
+        let setupKey = try #require(setupSession.setupRecoveryKey)
+        setupSession.recoveryKeySaved()
+        await setupSession.saveSetup(typedRecoveryKey: setupKey)
+        setupSession.openSetUpNotes()
+        #expect(setupSession.screen == .unlocked)
+        #expect(setupRecorder.violations.isEmpty)
+        accounts.append(.object([
+            "name": .string("set-up-by-ios"),
+            "from": .string("no salt and no vault"),
+            "userId": .string(newUserId),
+            "passphrase": .string(setupPassphrase),
+            "recoveryKeyText": .string(setupKey),
+            "masterKeyHex": .string(hex(try #require(setupSession.keyHolder.keys))),
+            "writes": .integer(setupRecorder.writes.count),
+            "metadata": .object(try #require(setupRecorder.server.metadata(userId: newUserId))),
+        ]))
+
         return .object([
-            "about": .string("Accounts as the fake auth server held them after the iOS AppSession and SupabaseMetadataStore wrote to them (169-1). Every value is fake. Written by StoreVectorTests.swift."),
+            "about": .string("Accounts as the fake auth server held them after the iOS AppSession and SupabaseMetadataStore wrote to them (169-1, and 169-5 for set-up-by-ios). Every value is fake. Written by StoreVectorTests.swift."),
             "accounts": .array(accounts),
         ])
     }
@@ -117,7 +147,7 @@ struct StoreVectorTests {
             Issue.record("no accounts")
             return
         }
-        #expect(accounts.count == 3)
-        #expect(accounts.compactMap { $0.objectValue?["writes"] } == [.integer(1), .integer(2), .integer(1)])
+        #expect(accounts.count == 4)
+        #expect(accounts.compactMap { $0.objectValue?["writes"] } == [.integer(1), .integer(2), .integer(1), .integer(1)])
     }
 }

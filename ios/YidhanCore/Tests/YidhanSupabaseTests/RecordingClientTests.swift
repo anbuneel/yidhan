@@ -106,8 +106,11 @@ struct RecordingClientTests {
         #expect(recorder.violations.isEmpty, "\(recorder.violations)")
     }
 
-    @Test(arguments: ["no-salt", "no-salt-with-vault"])
-    func anAccountWithNoSaltSeesFinishSetupAndSendsNoWrite(name: String) async {
+    /// 169-5: an account with no salt and no vault is set up on the phone; one with a
+    /// vault but no salt cannot be (setup never writes over a vault), so it still says
+    /// to finish on the web. Reaching either screen writes nothing.
+    @Test(arguments: [("no-salt", AppSession.Screen.setUp), ("no-salt-with-vault", .needsWebSetup)])
+    func anAccountWithNoSaltSeesSetupAndSendsNoWrite(name: String, screen: AppSession.Screen) async {
         let account = VectorAccounts.named(name)
         let recorder = Recorder()
         recorder.server.add(account)
@@ -115,7 +118,7 @@ struct RecordingClientTests {
         await session.start()
         await session.signIn(email: account.email, password: VectorAccounts.password)
 
-        #expect(session.screen == .needsWebSetup)
+        #expect(session.screen == screen)
         #expect(recorder.violations.isEmpty, "\(recorder.violations)")
         #expect(recorder.requests.map(\.description) == ["POST /auth/v1/token?grant_type=password", "GET /auth/v1/user"])
     }

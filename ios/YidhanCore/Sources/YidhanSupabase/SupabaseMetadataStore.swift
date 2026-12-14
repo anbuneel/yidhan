@@ -33,13 +33,32 @@ enum MetadataStoreRefusal: Error, Equatable, Sendable {
 /// anyone else throws `accountChanged`.
 actor SupabaseMetadataStore: AccountMetadataStore {
     /// The top-level fields the migration, the key-check upgrade and the re-wrap write.
-    /// Setup (169-5) adds `encryption_salt` and `encryption_version` when it needs them.
     static let writableFields: Set<String> = [
         "vault",
         "encryption_key_check",
         "encryption_key_check_iv",
         "encryption_key_check_version",
     ]
+
+    /// New account setup (169-5) also writes the legacy salt and the encryption version.
+    /// Only a setup store may: a migration or a re-wrap that named them would be refused.
+    static let setupFields: Set<String> = writableFields.union(["encryption_salt", "encryption_version"])
+
+    /// What this store's procedure may write.
+    enum Purpose: Sendable {
+        /// The migration, the key-check upgrade and the re-wrap: `writableFields`.
+        case vault
+        /// New account setup: `setupFields`, into an account with no `encryption_salt`
+        /// and no vault.
+        case setup
+
+        var fields: Set<String> {
+            switch self {
+            case .vault: SupabaseMetadataStore.writableFields
+            case .setup: SupabaseMetadataStore.setupFields
+            }
+        }
+    }
 
     /// The `vault` fields this build reads (`VaultMetadata`, `RecoveryWrapMetadata`).
     static let knownVaultFields: Set<String> = [
@@ -54,6 +73,7 @@ actor SupabaseMetadataStore: AccountMetadataStore {
     private let urlSession: URLSession
     private let userId: LowercaseUUID
     private let mayWrite: @Sendable () async -> Bool
+    private let purpose: Purpose
     /// The account as this store last returned it to the procedure: what the procedure
     /// decided from. One read allows one write.
     private var decidedFrom: AccountMetadata?
@@ -65,6 +85,7 @@ actor SupabaseMetadataStore: AccountMetadataStore {
         anonKey: String,
         urlSession: URLSession,
         userId: LowercaseUUID,
+        purpose: Purpose = .vault,
         mayWrite: @escaping @Sendable () async -> Bool
     ) {
         self.client = client
@@ -74,6 +95,7 @@ actor SupabaseMetadataStore: AccountMetadataStore {
         self.urlSession = urlSession
         self.userId = userId
         self.mayWrite = mayWrite
+        self.purpose = purpose
     }
 
     func readAccount() async throws -> AccountMetadata {
@@ -84,7 +106,7 @@ actor SupabaseMetadataStore: AccountMetadataStore {
 
     func writeMetadata(_ patch: [String: JSONValue]) async throws {
         // Rule 3: only the fields a vault procedure names, and at least one.
-        guard !patch.isEmpty, patch.keys.allSatisfy(Self.writableFields.contains) else {
+        guard !patch.isEmpty, patch.keys.allSatisfy(purpose.fields.contains) else {
             throw MetadataStoreRefusal.fieldNotWritable
         }
         // Rule 1: the procedure read through this store, so its decision rests on a
@@ -102,6 +124,16 @@ actor SupabaseMetadataStore: AccountMetadataStore {
         // Rule 5: nothing this build cannot read is replaced, and nothing it does not
         // know is dropped.
         try Self.checkKeepsWhatItCannotRead(patch: patch, stored: fresh.metadata)
+        // Setup writes only into an account that has never been set up. Rule 2 already
+        // compared these with the procedure's read; this holds even if that read saw one.
+        if purpose == .setup {
+            guard
+                fresh.metadata["encryption_salt"]?.isTruthy != true,
+                case .absent = VaultMetadata.read(fresh.metadata["vault"])
+            else {
+                throw VaultProcedureError.alreadySetUp
+            }
+        }
 
         let session = try await writingSession()
         // A lock, an auto-lock or a sign-out since the procedure started: stop. Nothing
