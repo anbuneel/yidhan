@@ -1,0 +1,58 @@
+{
+  "about" : "Letters as the fake server's note_shares table held them after the iOS LetterSheetModel and SupabaseLetterServer made them (172-3), with the link the sheet showed. Every value is fake. Written by LetterRowVectorTests.swift.",
+  "letters" : [
+    {
+      "link" : "https://letters.example.test/s/3egnBEbjgMrF2fOj0Yh_kQ#k=k-oAijqmcDQFmw1tJ5jsJ9yMQOgji9Yeh1_KZj3iVWM",
+      "name" : "tags-and-blocks",
+      "note" : {
+        "content" : "<h2>Fake heading</h2><p>Fake <strong>bold</strong> and <em>italic</em> words &amp; a slash /.</p><ul><li><p>Fake item</p></li></ul>",
+        "tags" : [
+          {
+            "color" : "plum",
+            "name" : "letters"
+          },
+          {
+            "color" : "sage",
+            "name" : "quiet"
+          }
+        ],
+        "title" : "Fake letter title"
+      },
+      "row" : {
+        "encrypted_payload" : "rbLzvFf/Dpa/b9NDleYHL76lHZ5MaVRs0+crtIfPxyqRsdk0rgXqzAojzPASLoE/LZ19Ebsuxoxl4VF442UWYkQPeVm8a08cWXDEdHHoj1R8f0w/Rtqjf0R24ppk2w6NoZkqaNB3Rti44IhZVu/C2a/OeSQnbmY/FDwMsNfgqOQ3zbf1JsqXluAjTEx2V6R+O1siDNqBtvyj65nfOYW+2bsjk8hDGU84znUp1XTHccUYfHxeUmjPsxWoU5zfSM7tIH3Pu/Wf3pi4ay1UN0hvpAzWcsybB+cQjNrvE04CeMwegz40J06j4+aQAftwyUfsLbCSwkABIdmYnUuEun7C6mJFz5MBpHt5sLazuTMWTy/WOtDog9+4OsCWQChoSRC9VZYW9itk5iw4vvjriBaWbQeRT40IZbdvy5s=",
+        "encryption_version" : 1,
+        "expires_at" : "2026-12-21T11:07:00.521Z",
+        "iv" : "7lUgmAXFICLkqgEU",
+        "revoked_at" : null,
+        "share_token" : "3egnBEbjgMrF2fOj0Yh_kQ"
+      }
+    },
+    {
+      "link" : "https://letters.example.test/s/gRquJ1xZJnlzBaoDQbnc6Q/fake-quiet-notes-quotes-emoji-and#k=uQnsa49k4iTEOG6qgpT0k2RSTGxECMYox1pMbWlkTFM",
+      "name" : "slug-quote-code-reshared",
+      "note" : {
+        "content" : "<blockquote><p>Fake quoted line</p></blockquote><pre><code>fake &lt;code&gt; line</code></pre><ol><li><p>Fake first</p></li><li><p>Fake second</p></li></ol><hr><p>Fake end, with a \"quote\" and a tab\tinside.</p>",
+        "tags" : [
+          {
+            "color" : "plum",
+            "name" : "letters"
+          },
+          {
+            "color" : "sage",
+            "name" : "quiet"
+          }
+        ],
+        "title" : "Fake Quiet Notes: “quotes”, emoji 🌿 and 日本語"
+      },
+      "oldToken" : "6-gDH1NNfjpKgBr6QDHGrA",
+      "row" : {
+        "encrypted_payload" : "eOj6ggPMaheQQKqwHXFSoGPHjHGRdDcfqdf7Seq+PB2WZd+RAyjjgVLPE/LoPzzUpHTtN4Nc+WUxjT/gYnIssT8TFEmZGb0VfAmuHs/kMjHjAhlBYuNSSA8KF6gtwszmiU3nRxZQi5JoRyQVDVyShw5oj5gvMQ+0IEMBYNNmti8KtIkCXNx2NKHfDTVCaTHR+v/crZESSk+sB55BK3/Unt1vTLCG/frE5PQGfBi+uA6dbdBPek1KcGBwLOs6yR7vzPj6A7q9u9CYCfJT6U3OSnnJURMtQWRMnulwoNfEWFGicJx1NNbsPOG6ND4kny1QXqAdwETEnC+1c6qlmcHOZLcbP4ju9bWSBG3TLKs9peZsec/bGYbQpfOnczBFvMgRdWjcBJ53Y+ax8gwPv8xgF3ejqveDBEmj7V+zW2ugbxjp50pqeYrMiET/cE4j8y7a8NzTmwMn1godEuREjHWv7lQNOnLUSJoP+qeYmzt8anOVtsTL9XSclUeXBtEqaHzdk31Itsa5ilygGAagi3H37EwmdTfIeXsMj4PDmvXhmGGTjPloMpLsb4sCz7NlbErrAe0=",
+        "encryption_version" : 1,
+        "expires_at" : "2026-12-21T11:07:00.537Z",
+        "iv" : "3t67V5UMEiRi3JiZ",
+        "revoked_at" : null,
+        "share_token" : "gRquJ1xZJnlzBaoDQbnc6Q"
+      }
+    }
+  ]
+}

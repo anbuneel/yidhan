@@ -95,7 +95,8 @@ final class HostHarness {
             makeParts: { userId in
                 partsBuilt.add()
                 let server = try write.server(user: userId, testAccount: testAccount)
-                return NoteSyncParts(server: server, realtime: source, readSchema: { await server.readSchemaVersion() })
+                let letters = try write.letters(user: userId, testAccount: testAccount)
+                return NoteSyncParts(server: server, realtime: source, readSchema: { await server.readSchemaVersion() }, letters: letters)
             },
             makeReachability: { reachability },
             background: background,

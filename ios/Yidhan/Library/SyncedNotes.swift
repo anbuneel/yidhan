@@ -88,6 +88,23 @@ final class SyncedNotes {
 
     func closed(_ noteId: LowercaseUUID) { registry.remove(noteId) }
 
+    /// Whether the note screen shows "Share as letter": this session has a letter
+    /// gateway and the build a valid letter host.
+    var sharesLetters: Bool { !registry.isRetired && letterEntry != nil }
+
+    private var letterEntry: LetterEntry? { session.letterEntry(infoDictionary: Bundle.main.infoDictionary) }
+
+    /// The "Share as letter" sheet for a note (172-3). Nil when `sharesLetters` is false.
+    /// The letter is made only from the stored version the open screen is based on.
+    func letterSheet(for noteId: LowercaseUUID) -> LetterSheetModel? {
+        guard !registry.isRetired, let entry = letterEntry else { return nil }
+        let session = session, keyHolder = keyHolder, registry = registry
+        return LetterSheetModel(noteId: noteId, server: entry.server, origin: entry.origin, source: {
+            let unsaved = registry.model(noteId)?.autosaver?.holdsUnsavedWords ?? false
+            return session.letterSource(noteId, keys: keyHolder.keys, keysUserId: keyHolder.userId, editor: registry.store(noteId), editorHoldsUnsavedWords: unsaved)
+        }, keyHolder: keyHolder)
+    }
+
     func isConflict(_ noteId: LowercaseUUID) -> Bool {
         session.storedNote(noteId)?.syncStatus == "conflict"
     }
@@ -165,6 +182,7 @@ private struct SyncedNoteView: View {
     let noteId: LowercaseUUID
     @Bindable var model: NoteScreenModel
     @Environment(\.dismiss) private var dismiss
+    @State private var letter: LetterSheetModel?
     @State private var pickingTags = false
 
     var body: some View {
@@ -192,6 +210,20 @@ private struct SyncedNoteView: View {
                         }
                     }
                 }
+                // Not over a note trashed or deleted on another device (172-1's banner).
+                if editable, notes.sharesLetters, !notes.removedElsewhere(noteId) {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        // 172-3. Saves the words on screen first; the sheet waits for them
+                        // to sync before it shares.
+                        Button(LetterCopy.menuItem, systemImage: "square.and.arrow.up") {
+                            // A failed save keeps its banner with Retry and Copy, and no
+                            // sheet opens: the stored version is not the words on screen.
+                            guard model.flush(.checkpoint) else { return }
+                            letter = notes.letterSheet(for: noteId)
+                        }
+                        .accessibilityIdentifier("note-share-letter")
+                    }
+                }
             }
             .safeAreaInset(edge: .top, spacing: 0) {
                 if editable, notes.removedElsewhere(noteId) {
@@ -204,6 +236,14 @@ private struct SyncedNoteView: View {
                 }
             }
             .sheet(isPresented: $pickingTags) { TagPickerSheet(actions: notes.actions, noteId: noteId) }
+            .sheet(item: $letter) { sheet in
+                // The root view's cover does not reach a sheet. The link's key is on
+                // screen here, so the App Switcher snapshot must not show it.
+                LetterSheet(model: sheet, revision: notes.session.revision) { letter = nil }
+                    .privacyCover()
+            }
+            // Lock, auto-lock and sign-out close the model: the sheet goes with it.
+            .onChange(of: letter?.isClosed) { _, closed in if closed == true { letter = nil } }
             .onAppear {
                 model.onClose = { [notes, noteId] in
                     notes.closed(noteId)

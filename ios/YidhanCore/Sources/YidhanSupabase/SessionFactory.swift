@@ -57,7 +57,9 @@ public enum SessionFactory {
             makeParts: { userId in
                 let server = try SupabaseNoteWriteServer(client: client, configuration: configuration, urlSession: urlSession, userId: userId, testAccount: testAccount)
                 let realtime = try SupabaseRealtimeSource(client: client, userId: userId, testAccount: testAccount)
-                return NoteSyncParts(server: server, realtime: realtime, readSchema: { await server.readSchemaVersion() })
+                // 172-3: letters, through the same permission and session checks.
+                let letters = try SupabaseLetterServer(client: client, configuration: configuration, urlSession: urlSession, userId: userId, testAccount: testAccount)
+                return NoteSyncParts(server: server, realtime: realtime, readSchema: { await server.readSchemaVersion() }, letters: letters)
             },
             makeReachability: makeReachability,
             background: background

@@ -26,5 +26,10 @@ YIDHAN_SUPABASE_ANON_KEY =
 // docs/setup/ios-build.md, "Turn on editing for a test account".
 YIDHAN_TEST_ACCOUNT_USER_ID =
 
+// The site a letter ("Share as letter") opens on: a bare host name, as above. Letters
+// open on the web, so this is the web app's host. Moving to a custom domain (#157) is a
+// change to this line, not to code. Empty: the share control is not shown.
+YIDHAN_LETTER_HOST = yidhan.vercel.app
+
 // Optional: a missing file is not an error, so CI and a fresh clone build unsigned.
 #include? "Local.xcconfig"
