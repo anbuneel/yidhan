@@ -268,6 +268,37 @@ struct SearchShouldNotFireTests {
         #expect(search.query == "harvest")
     }
 
+    @Test func aNewQueryDuringARebuildDoesNotShowTheOldQuerysResults() async {
+        let gate = Gate()
+        let builds = BuildCounter()
+        let search = LibrarySearch(calendar: SearchNotes.calendar) { notes in
+            if await builds.next() == 2 { await gate.pass() }
+            return NoteSearchIndex.build(notes)
+        }
+        let notes = [
+            SearchNotes.note(1, title: "Apple fake"),
+            SearchNotes.note(2, title: "Pear fake"),
+        ]
+        search.libraryDidLoad(notes)
+        search.setQuery("apple")
+        await search.waitUntilSettled()
+        #expect(search.outcome.notes?.map(\.id) == [SearchNotes.id(1)])
+
+        search.libraryDidLoad(notes)
+        await gate.untilArrived()
+        #expect(search.outcome.notes?.map(\.id) == [SearchNotes.id(1)], "the same query keeps its results")
+
+        search.setQuery("pear")
+        #expect(search.outcome == .pending, "a new query does not show the old query's results")
+        search.setQuery("apple")
+        #expect(search.outcome == .pending, "nor does going back, once those results are gone")
+
+        search.setQuery("pear")
+        await gate.open()
+        await search.waitUntilSettled()
+        #expect(search.outcome.notes?.map(\.id) == [SearchNotes.id(2)])
+    }
+
     @Test func aReloadThatLocksANoteDropsItFromResults() async {
         let search = LibrarySearch(calendar: SearchNotes.calendar)
         search.libraryDidLoad([SearchNotes.note(1, title: "Harvest fake")])

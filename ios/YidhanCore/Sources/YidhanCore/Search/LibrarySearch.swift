@@ -30,6 +30,9 @@ public final class LibrarySearch {
     /// generation is dropped when it finishes.
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var queryRevision = 0
+    /// The query the `.ranked` outcome on screen answers. Old results are kept through a
+    /// reload only while the query is still this one.
+    @ObservationIgnored private var rankedQuery: String?
     @ObservationIgnored private var indexTask: Task<Void, Never>?
     @ObservationIgnored private var queryTask: Task<Void, Never>?
     @ObservationIgnored private let calendar: Calendar
@@ -87,6 +90,7 @@ public final class LibrarySearch {
         index = .empty
         query = ""
         outcome = .all
+        rankedQuery = nil
         isIndexing = false
     }
 
@@ -135,9 +139,9 @@ public final class LibrarySearch {
             return
         }
         guard let index else {
-            // Results from before a reload stay, trimmed to the current notes; anything
-            // else waits for the index.
-            if case .ranked = outcome { return }
+            // Results from before a reload stay, trimmed to the current notes, but only
+            // for the query they answer. A new query waits for the index.
+            if case .ranked = outcome, let rankedQuery, rankedQuery.utf8.elementsEqual(query.utf8) { return }
             outcome = .pending
             return
         }
@@ -146,16 +150,18 @@ public final class LibrarySearch {
         let calendar = calendar
         let revision = queryRevision
         let started = generation
+        let asked = query
         queryTask = Task.detached(priority: .userInitiated) { [weak self] in
             let result = NoteSearch.ranked(parsed, notes: notes, index: index, calendar: calendar)
             guard !Task.isCancelled else { return }
-            await self?.searchDidFinish(result, revision: revision, generation: started)
+            await self?.searchDidFinish(result, for: asked, revision: revision, generation: started)
         }
     }
 
-    private func searchDidFinish(_ result: SearchOutcome, revision: Int, generation started: Int) {
+    private func searchDidFinish(_ result: SearchOutcome, for asked: String, revision: Int, generation started: Int) {
         guard revision == queryRevision, started == generation else { return }
         outcome = result
+        rankedQuery = asked
     }
 
     // MARK: For tests
