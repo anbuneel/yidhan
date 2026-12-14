@@ -223,7 +223,7 @@ final class StoreFlow {
     }
 
     func lock() {
-        autosaver?.flush(.lock)
+        model?.flush(.lock)
         keys?.wipe()
         keys = nil
         refresh()
@@ -242,7 +242,7 @@ final class StoreFlow {
     }
 
     func didEnterBackground() {
-        autosaver?.flush(.background)
+        model?.flush(.background)
         refresh()
     }
 }

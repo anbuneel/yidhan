@@ -44,10 +44,16 @@ enum PasteHTMLReader {
     ]
 
     static func slice(fromHTML html: String, preserveWhitespace: Bool) -> PasteSlice {
+        readableSlice(fromHTML: html, preserveWhitespace: preserveWhitespace) ?? PasteSlice(blocks: [])
+    }
+
+    /// Nil when SwiftSoup refuses the HTML: it will not open more than 512 nested
+    /// elements. The caller then pastes the clipboard's text instead.
+    static func readableSlice(fromHTML html: String, preserveWhitespace: Bool) -> PasteSlice? {
         // ProseMirror's `readHTML` drops leading `<meta>` tags; SwiftSoup puts them in the
         // head, which is never read.
         guard let document = try? SwiftSoup.parseBodyFragment(html), let body = document.body() else {
-            return PasteSlice(blocks: [])
+            return nil
         }
         var reader = Reader(preserveWhitespace: preserveWhitespace)
         reader.visit(children: body.getChildNodes(), marks: [])
@@ -67,12 +73,34 @@ enum PasteHTMLReader {
         var lists: [(kind: EditorListKind, number: Int)] = []
         var listCount = 0
 
+        /// How deep the walk is. Pasted HTML nests up to SwiftSoup's 512 elements; the
+        /// walk is recursive and ran a test thread's stack out at about 180 levels. Past
+        /// `maxDepth` the rest is read as plain text, so a paste never runs the stack out.
+        /// Real pages and documents nest far less.
+        var depth = 0
+        static let maxDepth = 48
+
         mutating func visit(children: [Node], marks: EditableMarks) {
+            guard depth < Self.maxDepth else {
+                for node in children {
+                    if let text = node as? TextNode {
+                        addText(text.getWholeText(), marks: marks)
+                    } else if let element = node as? Element, !PasteHTMLReader.ignoredTags.contains(element.tagName().lowercased()) {
+                        addText((try? element.text()) ?? "", marks: marks)
+                    }
+                }
+                return
+            }
+            depth += 1
+            defer { depth -= 1 }
+            // The last child that is not empty text, found once: checking the rest of the
+            // list for every child was quadratic in the number of siblings.
+            let lastMeaningful = children.lastIndex { !(($0 as? TextNode)?.getWholeText().isEmpty ?? false) } ?? -1
             for (index, node) in children.enumerated() {
                 if let text = node as? TextNode {
                     addText(text.getWholeText(), marks: marks)
                 } else if let element = node as? Element {
-                    visit(element, marks: marks, isLast: index == children.count - 1 || children[(index + 1)...].allSatisfy { ($0 as? TextNode)?.getWholeText().isEmpty ?? false })
+                    visit(element, marks: marks, isLast: index >= lastMeaningful)
                 }
             }
         }

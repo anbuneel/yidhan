@@ -285,3 +285,50 @@ extension EditorPasteTests {
         #expect(!PasteSlice.attributed(NSAttributedString(string: "\u{FFFC}\nx")).isEmpty)
     }
 }
+
+/// Second review (PR 346): pasteboard content never traps, and blank HTML falls
+/// through to the text.
+@Suite struct EditorPasteHostileInputTests {
+    @Test func aPastedFencePlaceholderNeverTraps() {
+        // Out of range, and too many digits for an Int. The web writes `undefined`.
+        for index in ["5", "99999999999999999999999999"] {
+            let text = "# Title\n\nsee \u{E000}FENCE\(index)\u{E000} here"
+            #expect(PasteMarkdown.looksLikeMarkdown(text))
+            let html = PasteMarkdown.html(from: text)
+            #expect(html.contains("undefined"), "\(html)")
+            #expect(!PasteSlice.pasteText(text, marks: []).isEmpty)
+        }
+        // In range with a real fence, it is the web's behaviour too: the fence's block.
+        let real = "```\ncode\n```\n\n# T \u{E000}FENCE0\u{E000}"
+        _ = PasteSlice.pasteText(real, marks: [])
+    }
+
+    /// Nesting past SwiftSoup's 512-element limit is unreadable: nil, so the app
+    /// pastes the text. Below it, past the reader's own depth limit, the text is kept.
+    @Test func deeplyNestedHTMLNeverRunsTheStackOut() throws {
+        let tooDeep = String(repeating: "<b>", count: 20_000) + "deep"
+        #expect(PasteSlice.htmlIfReadable(tooDeep) == nil)
+        #expect(PasteSlice.html(tooDeep).isEmpty)
+        let depth = 240
+        let html = String(repeating: "<span><b>", count: depth) + "deep" + String(repeating: "</b></span>", count: depth)
+        let slice = PasteSlice.html(html)
+        let saved = try EditorPasteTests.pasted(slice)
+        #expect(saved.contains("deep"), "\(saved.prefix(200)) blocks=\(slice.blocks.count)")
+        EditorPasteTests.expectEditable(saved)
+    }
+
+    @Test func manySiblingsPasteQuickly() throws {
+        let html = String(repeating: "<b>x</b>", count: 50_000)
+        let start = Date()
+        let slice = PasteSlice.html(html)
+        #expect(Date().timeIntervalSince(start) < 5)
+        #expect(!slice.isEmpty)
+    }
+
+    @Test func blankHTMLIsTreatedAsAbsent() {
+        #expect(PasteSlice.isBlankHTML(""))
+        #expect(PasteSlice.isBlankHTML(" \n\t\u{A0}\u{FEFF}"))
+        #expect(!PasteSlice.isBlankHTML("<p></p>"))
+        #expect(!PasteSlice.isBlankHTML(" x "))
+    }
+}

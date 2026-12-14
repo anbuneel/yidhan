@@ -285,14 +285,21 @@ final class NoteEditorController: NSObject {
 
     static func slice(from pasteboard: UIPasteboard, plainTextOnly: Bool, marks: EditableMarks) -> PasteSlice? {
         if !plainTextOnly {
-            if let data = pasteboard.data(forPasteboardType: UTType.html.identifier),
-               let html = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .utf16) {
-                return .html(html)
-            }
-            for (type, documentType) in [(UTType.rtfd, NSAttributedString.DocumentType.rtfd), (.flatRTFD, .rtfd), (.rtf, .rtf)] {
-                if let data = pasteboard.data(forPasteboardType: type.identifier),
-                   let text = try? NSAttributedString(data: data, options: [.documentType: documentType], documentAttributes: nil) {
-                    return .attributed(text)
+            if let data = pasteboard.data(forPasteboardType: UTType.html.identifier) {
+                // Blank HTML falls through to the text, as the web's
+                // `getData('text/html').trim()` check does; so does HTML nested too deep
+                // to read. iOS makes RTF from any HTML put on a pasteboard, so that RTF is
+                // skipped too: it is the same HTML.
+                if let html = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .utf16),
+                   !PasteSlice.isBlankHTML(html), let slice = PasteSlice.htmlIfReadable(html) {
+                    return slice
+                }
+            } else {
+                for (type, documentType) in [(UTType.rtfd, NSAttributedString.DocumentType.rtfd), (.flatRTFD, .rtfd), (.rtf, .rtf)] {
+                    if let data = pasteboard.data(forPasteboardType: type.identifier),
+                       let text = try? NSAttributedString(data: data, options: [.documentType: documentType], documentAttributes: nil) {
+                        return .attributed(text)
+                    }
                 }
             }
         }
@@ -314,6 +321,15 @@ final class NoteEditorController: NSObject {
         setSelection(NSRange(location: 0, length: 0))
         revision += 1
         refreshState()
+    }
+
+    /// Commits text an input method is still composing, and records it as an edit now,
+    /// not when UIKit next calls the delegate, so a save straight after sees it.
+    func commitComposition() {
+        let wasComposing = textView.markedTextRange != nil || session.markedRange != nil
+        guard wasComposing else { return }
+        if textView.markedTextRange != nil { textView.unmarkText() }
+        contentChanged()
     }
 
     func undo() { textView.undoManager?.undo(); refreshState() }
@@ -598,13 +614,16 @@ final class NoteEditorController: NSObject {
 // MARK: - UITextViewDelegate
 
 extension NoteEditorController: UITextViewDelegate {
-    func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
+    func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText rawText: String) -> Bool {
         // An input method composing its text edits the storage itself. It is typing.
+        // No Smart typography rule runs on composing text.
         if textView.markedTextRange != nil {
             openTypingRun()
             inTextChange = true
             return true
         }
+        // Line breaks as the note stores them, before any rule looks at the text.
+        let text = Self.normalizedLineBreaks(rawText)
         if text == "\n" {
             press(.returnKey, at: range)
             return false
@@ -619,7 +638,8 @@ extension NoteEditorController: UITextViewDelegate {
         }
         // A typed . - " or ' that completes a rule. The typing and the rule are one undo
         // step, apart from the typing before it.
-        if smartTypography, engine.smartTypographyMatch(typing: text, over: range) != nil {
+        // Text with a line break in it (dictation) never runs a rule.
+        if smartTypography, !text.contains("\n"), engine.smartTypographyMatch(typing: text, over: range) != nil {
             let marks = engine.typingState(at: range).marks
             perform("Typing") {
                 NSRange(location: engine.typeWithSmartTypography(text, over: range, marks: marks).caret, length: 0)
@@ -631,7 +651,7 @@ extension NoteEditorController: UITextViewDelegate {
             press(.tab, at: range)
             return false
         }
-        let lineBreaks = text.contains("\n") || text.contains("\r") || text.contains("\u{2029}")
+        let lineBreaks = text.contains("\n")
         let crossesParagraphs = range.length > 0 && engine.string.substring(with: range).contains("\n")
         if text.isEmpty, crossesParagraphs {
             // Backspace or forward delete across a paragraph boundary, or over a selection
@@ -646,18 +666,22 @@ extension NoteEditorController: UITextViewDelegate {
         if lineBreaks || crossesParagraphs {
             // Dictation, autocorrect or a delete across a paragraph boundary. Paste does
             // not come here (`paste(from:)`); whatever arrives keeps the structure valid.
-            let normalized = text.replacingOccurrences(of: "\r\n", with: "\n")
-                .replacingOccurrences(of: "\r", with: "\n")
-                .replacingOccurrences(of: "\u{2029}", with: "\n")
             let marks = engine.typingState(at: range).marks
             perform("Typing") {
-                NSRange(location: engine.replace(range, with: normalized, marks: marks), length: 0)
+                NSRange(location: engine.replace(range, with: text, marks: marks), length: 0)
             }
             return false
         }
         openTypingRun()
         inTextChange = true
         return true
+    }
+
+    /// CR LF, CR and U+2029 become the note's paragraph break.
+    static func normalizedLineBreaks(_ text: String) -> String {
+        text.replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+            .replacingOccurrences(of: "\u{2029}", with: "\n")
     }
 
     private func openTypingRun() {

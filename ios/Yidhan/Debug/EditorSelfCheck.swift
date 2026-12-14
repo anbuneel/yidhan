@@ -89,6 +89,10 @@ struct EditorSelfCheck {
         await check("title Return moves to the body, a pasted newline stays", titleField)
         await check("a failed save keeps the words, Retry saves the newer text, close asks", failedSaveScreen)
         await check("a title still composing is saved on close", titleComposingOnClose)
+        await check("composing text is committed before Retry, Copy, background, lock and close", composingBeforeEverySave)
+        await check("the failed-save banner comes back on every failed save after Copy", bannerAfterCopy)
+        await check("Smart typography: none while composing, none after Undo, breaks first", smartTypographyEdges)
+        await check("blank HTML on the pasteboard falls through to the text", blankHTMLPaste)
         log("EDITOR-SELF-CHECK DONE passed=\(tally.passed) failed=\(tally.failed)")
         return tally.failed
     }
@@ -1097,6 +1101,176 @@ extension EditorSelfCheck {
         let opened = try NoteCipher.read(Self.fields(write.encrypted), noteId: Self.noteId, userId: Self.user, keys: key)
         try expect(Array(opened.title.utf8) == Array("<b>x</b> &amp; 👩‍💻 cafe\u{301}\nline two".utf8), "stored title: \(opened.title.debugDescription)")
         try expect(opened.content == "<p>body</p>", "body changed: \(opened.content)")
+        return nil
+    }
+
+    fileprivate func screenModel(_ html: String, title: String, store: CountingStore, key: MasterKey) throws -> NoteScreenModel {
+        NoteScreenModel(opening: try opening(html, title: title, sealedWith: key, openedWith: key)) { note, session in
+            NoteAutosaver(note: note, session: session, store: store, keys: { HeldKeys(keys: key, userId: Self.user) })
+        }
+    }
+
+    fileprivate func lastWrite(_ store: CountingStore, key: MasterKey) throws -> (title: String, content: String) {
+        guard let write = store.writes.last else { throw Failure(description: "nothing written") }
+        let opened = try NoteCipher.read(Self.fields(write.encrypted), noteId: Self.noteId, userId: Self.user, keys: key)
+        return (opened.title, opened.content)
+    }
+
+    /// Second review (PR 346): each save, Copy and flush commits the title's and the
+    /// body's composing text first. No settle between the composing and the read, so it
+    /// does not depend on when UIKit calls the delegate.
+    fileprivate func composingBeforeEverySave() async throws -> String? {
+        let key = try await screenKeys()
+        var done: [String] = []
+        // Body composing, then Close at once.
+        do {
+            let store = CountingStore(userId: Self.user)
+            let model = try screenModel("<p>ab</p>", title: "T", store: store, key: key)
+            let hosting = await host(model)
+            defer { hosting.view.removeFromSuperview() }
+            guard let c = model.controller else { throw Failure(description: "not editable") }
+            c.textView.becomeFirstResponder()
+            c.textView.selectedRange = NSRange(location: 2, length: 0)
+            c.textView.setMarkedText("\u{304B}", selectedRange: NSRange(location: 1, length: 0))
+            model.requestClose()
+            let closed = try lastWrite(store, key: key).content
+            try expect(closed == "<p>ab\u{304B}</p>", "close: \(closed)")
+            done.append("body close")
+        }
+        // Title and body composing, then each flush reason.
+        for reason in [NoteAutosaver.Reason.background, .lock] {
+            let store = CountingStore(userId: Self.user)
+            let model = try screenModel("<p>ab</p>", title: "T", store: store, key: key)
+            let hosting = await host(model)
+            defer { hosting.view.removeFromSuperview() }
+            guard let c = model.controller else { throw Failure(description: "not editable") }
+            model.titleView.becomeFirstResponder()
+            model.titleView.selectedRange = NSRange(location: 1, length: 0)
+            model.titleView.setMarkedText("\u{304B}", selectedRange: NSRange(location: 1, length: 0))
+            c.textView.becomeFirstResponder()
+            c.textView.selectedRange = NSRange(location: 2, length: 0)
+            c.textView.setMarkedText("\u{304D}", selectedRange: NSRange(location: 1, length: 0))
+            try expect(model.flush(reason), "\(reason) flush failed")
+            let written = try lastWrite(store, key: key)
+            try expect(written.content == "<p>ab\u{304D}</p>", "\(reason) body: \(written.content)")
+            done.append("\(reason)")
+        }
+        // Title composing, then Copy, then Retry after a failure.
+        do {
+            let store = CountingStore(userId: Self.user)
+            store.failing = true
+            let model = try screenModel("<p>ab</p>", title: "T", store: store, key: key)
+            let hosting = await host(model)
+            defer { hosting.view.removeFromSuperview() }
+            guard let c = model.controller, let saver = model.autosaver else { throw Failure(description: "not editable") }
+            c.textView.becomeFirstResponder()
+            c.textView.selectedRange = NSRange(location: 2, length: 0)
+            type("c", in: c)
+            _ = model.flush(.background)
+            try expect(saver.state == .failed(.writeFailed), "no failure")
+            model.titleView.becomeFirstResponder()
+            model.titleView.selectedRange = NSRange(location: 1, length: 0)
+            model.titleView.setMarkedText("\u{304B}", selectedRange: NSRange(location: 1, length: 0))
+            let board = UIPasteboard.withUniqueName()
+            try expect(model.copy(to: board) && board.string == "T\u{304B}\n\nabc", "copy: \(board.string ?? "nil")")
+            c.textView.becomeFirstResponder()
+            c.textView.selectedRange = NSRange(location: 3, length: 0)
+            c.textView.setMarkedText("\u{304D}", selectedRange: NSRange(location: 1, length: 0))
+            store.failing = false
+            model.retry()
+            let written = try lastWrite(store, key: key)
+            try expect(written.title == "T\u{304B}" && written.content == "<p>abc\u{304D}</p>", "retry: \(written)")
+            done.append("copy, retry")
+        }
+        return done.joined(separator: ", ")
+    }
+
+    /// Second review (PR 346): Copy hides the banner, and the next failed save shows it
+    /// again even when the failure is the same as before.
+    fileprivate func bannerAfterCopy() async throws -> String? {
+        let key = try await screenKeys()
+        let store = CountingStore(userId: Self.user)
+        store.failing = true
+        let model = try screenModel("<p>ab</p>", title: "T", store: store, key: key)
+        let hosting = await host(model)
+        defer { hosting.view.removeFromSuperview() }
+        guard let c = model.controller, let saver = model.autosaver else { throw Failure(description: "not editable") }
+        c.textView.becomeFirstResponder()
+        c.textView.selectedRange = NSRange(location: 2, length: 0)
+        type("c", in: c)
+        _ = model.flush(.background)
+        try expect(model.showsFailedSaveBanner, "no banner after the first failure")
+        try expect(model.copy(to: UIPasteboard.withUniqueName()) && !model.showsFailedSaveBanner, "Copy did not hide the banner")
+        // The same failure again, with no edit: a lock flush.
+        _ = model.flush(.lock)
+        try expect(saver.state == .failed(.writeFailed) && model.showsFailedSaveBanner, "no banner after a second failure")
+        // Copy, then an edit that the debounce or a flush fails to save.
+        try expect(model.copy(to: UIPasteboard.withUniqueName()) && !model.showsFailedSaveBanner, "Copy did not hide the banner again")
+        type("d", in: c)
+        _ = saver.flush(.background)
+        try expect(model.showsFailedSaveBanner, "no banner after an edit and a failure")
+        // Copy, then a title change.
+        _ = model.copy(to: UIPasteboard.withUniqueName())
+        saver.title = "T2"
+        try expect(model.showsFailedSaveBanner, "no banner after a title change")
+        return nil
+    }
+
+    /// Second review (PR 346): no rule while composing; Backspace after an Undo of a
+    /// rule deletes; a line break arrives as the note's break before any rule.
+    fileprivate func smartTypographyEdges() async throws -> String? {
+        var c = try await editor("<p></p>")
+        type("a-", in: c)
+        c.textView.setMarkedText("-", selectedRange: NSRange(location: 1, length: 0))
+        _ = c.textView(c.textView, shouldChangeTextIn: c.textView.selectedRange, replacementText: "-")
+        c.textView.unmarkText()
+        await settle()
+        try expect(c.textView.text == "a--", "a rule ran on composing text: \(c.textView.text ?? "")")
+        c.textView.removeFromSuperview()
+
+        c = try await editor("<p></p>")
+        let undo = try requireUndo(c.textView)
+        type("a-", in: c)
+        await settle()
+        type("-", in: c)
+        await settle()
+        try expect(c.textView.text == "a—", "dash: \(c.textView.text ?? "")")
+        undo.undo()
+        await settle()
+        try expect(c.textView.text == "a-", "undo: \(c.textView.text ?? "")")
+        backspace(in: c)
+        try expect(c.textView.text == "a", "backspace after undo: \(c.textView.text ?? "")")
+        c.textView.removeFromSuperview()
+
+        for raw in ["x\r\"", "x\u{2029}\"", "x\r\n'"] {
+            c = try await editor("<p></p>")
+            if c.textView(c.textView, shouldChangeTextIn: c.textView.selectedRange, replacementText: raw) {
+                c.textView.insertText(raw)
+            }
+            let expected = raw.hasSuffix("'") ? "<p>x</p><p>'</p>" : "<p>x</p><p>\"</p>"
+            try expect(saved(c) == expected && !c.textView.text.contains("\r") && !c.textView.text.contains("\u{2029}"), "\(raw.debugDescription): \(saved(c))")
+            c.textView.removeFromSuperview()
+        }
+        return nil
+    }
+
+    /// Second review (PR 346): blank `public.html` does not block the text.
+    fileprivate func blankHTMLPaste() async throws -> String? {
+        // An empty `public.html` cannot be put on a UIPasteboard (the item is refused),
+        // so only blank ones are checked here; `PasteSlice.isBlankHTML("")` is a unit test.
+        for blank in ["  \n\t ", "\u{A0}\u{FEFF}"] {
+            let c = try await editor("<p>ab</p>")
+            c.textView.selectedRange = NSRange(location: 1, length: 0)
+            let board = try pasteboard(html: blank, text: "plain")
+            c.paste(from: board, plainTextOnly: false)
+            try expect(saved(c) == "<p>aplainb</p>", "html \(blank.debugDescription): \(saved(c)), types \(board.types)")
+            c.textView.removeFromSuperview()
+        }
+        // HTML nested past what the reader can open pastes the text.
+        let c = try await editor("<p>ab</p>")
+        c.textView.selectedRange = NSRange(location: 1, length: 0)
+        c.paste(from: try pasteboard(html: String(repeating: "<b>", count: 2_000) + "x", text: "plain"), plainTextOnly: false)
+        try expect(saved(c) == "<p>aplainb</p>", "unreadable html: \(saved(c))")
         return nil
     }
 

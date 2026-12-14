@@ -24,8 +24,11 @@ final class NoteScreenModel {
     }
 
     let content: Content
-    /// The banner is hidden after Copy, as on the web, until the next failure.
-    var bannerHidden = false
+    /// Copy hides the failed-save banner, as on the web, for the text it copied. Any
+    /// later edit, title change or save attempt brings it back while a save has failed.
+    /// Kept as what was hidden, not a flag cleared on a state change: a second failure
+    /// with the same error is no change of state.
+    private var bannerHiddenFor: (revision: Int, title: String)?
     private(set) var copyFailed = false
     var askingToLeave = false
     private(set) var isClosed = false
@@ -65,16 +68,48 @@ final class NoteScreenModel {
         return nil
     }
 
-    /// Saves the text on screen now: the newest words, not those at the failure.
-    func retry() {
-        copyFailed = false
-        bannerHidden = false
-        autosaver?.retry()
+    /// Whether the failed-save banner shows: on every failed save, unless Copy hid it
+    /// and nothing changed or was saved since.
+    var showsFailedSaveBanner: Bool {
+        guard case .editable(let controller, let saver) = content, case .failed = saver.state else { return false }
+        guard let hidden = bannerHiddenFor else { return true }
+        return hidden.revision != controller.revision || !hidden.title.utf8.elementsEqual(saver.title.utf8)
     }
 
-    /// The text Copy puts on the pasteboard (`NoteCopyText`).
+    /// Commits whatever an input method is still composing, in the title and in the
+    /// body, and hands the title to the autosaver. Every save, Copy and flush runs this
+    /// first, so the words on screen are the words saved or copied.
+    func commitComposition() {
+        guard case .editable(let controller, let saver) = content else { return }
+        controller.commitComposition()
+        titleView.unmarkText()
+        if !saver.title.utf8.elementsEqual(titleView.text.utf8) { saver.title = titleView.text }
+    }
+
+    /// The flush the app calls when the scene goes to the background or the vault
+    /// locks (168 wires these). Returns false when words are left unsaved.
+    @discardableResult
+    func flush(_ reason: NoteAutosaver.Reason) -> Bool {
+        guard let saver = autosaver else { return true }
+        commitComposition()
+        bannerHiddenFor = nil
+        return saver.flush(reason)
+    }
+
+    /// Saves the text on screen now: the newest words, not those at the failure.
+    func retry() {
+        guard let saver = autosaver else { return }
+        copyFailed = false
+        commitComposition()
+        bannerHiddenFor = nil
+        saver.retry()
+    }
+
+    /// The text Copy puts on the pasteboard (`NoteCopyText`), after committing any
+    /// composing text.
     var copyText: String? {
         guard case .editable(let controller, let saver) = content else { return nil }
+        commitComposition()
         return NoteCopyText.text(title: saver.title, document: controller.session.document)
     }
 
@@ -83,7 +118,9 @@ final class NoteScreenModel {
         guard let text = copyText else { return false }
         pasteboard.string = text
         copyFailed = pasteboard.string != text
-        if !copyFailed { bannerHidden = true }
+        if !copyFailed, let controller, let saver = autosaver {
+            bannerHiddenFor = (controller.revision, saver.title)
+        }
         return !copyFailed
     }
 
@@ -93,10 +130,8 @@ final class NoteScreenModel {
             finishClose()
             return
         }
-        controller?.textView.unmarkText()
-        // A title still composing is not in `saver.title` yet: commit it first.
-        titleView.unmarkText()
-        if !saver.title.utf8.elementsEqual(titleView.text.utf8) { saver.title = titleView.text }
+        commitComposition()
+        bannerHiddenFor = nil
         saver.flush(.close)
         if saver.holdsUnsavedWords, case .failed = saver.state {
             askingToLeave = true
@@ -166,7 +201,7 @@ private struct EditableNoteView: View {
         // At the top, not the bottom as on the web: at the largest text sizes the
         // keyboard and toolbar fill the bottom, and Retry and Copy must stay in reach.
         .safeAreaInset(edge: .top, spacing: 0) {
-            if case .failed(let failure) = saver.state, !model.bannerHidden {
+            if case .failed(let failure) = saver.state, model.showsFailedSaveBanner {
                 FailedSaveBanner(model: model, failure: failure)
             }
         }
@@ -176,9 +211,6 @@ private struct EditableNoteView: View {
             Button(NoteSaveCopy.stay, role: .cancel) {}
         } message: {
             Text(verbatim: NoteSaveCopy.leaveMessage)
-        }
-        .onChange(of: saver.state) { _, state in
-            if case .failed = state { model.bannerHidden = false }
         }
     }
 

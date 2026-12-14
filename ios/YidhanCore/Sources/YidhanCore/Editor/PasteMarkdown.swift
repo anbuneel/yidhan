@@ -117,7 +117,12 @@ enum PasteMarkdown {
 
         html = replace(#"\n+(?=</?(?:li|ul|ol|blockquote|pre|h[1-6]|hr|p)\b)"#, in: html) { _ in "" }
         html = html.replacingOccurrences(of: "\n", with: "<br>")
-        return replace(#"\uE000FENCE(\d+)\uE000"#, in: html) { fenced[Int($0[1])!] }
+        // Pasted text can already hold a placeholder. The web's `fenced[Number(index)]` is
+        // then `undefined`, which `replace` writes as that word; so does this. Never trap.
+        return replace(#"\uE000FENCE(\d+)\uE000"#, in: html) { groups in
+            guard let index = Int(groups[1]), fenced.indices.contains(index) else { return "undefined" }
+            return fenced[index]
+        }
     }
 
     /// `items.replace(/\n+$/, '')`.
@@ -128,7 +133,7 @@ enum PasteMarkdown {
     }
 
     /// `String.prototype.trim`'s set, for `line.trim()`.
-    private static let jsTrimSet = CharacterSet(charactersIn: "\t\n\u{0B}\u{0C}\r \u{A0}\u{1680}\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}\u{2008}\u{2009}\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}")
+    static let jsTrimSet = CharacterSet(charactersIn: "\t\n\u{0B}\u{0C}\r \u{A0}\u{1680}\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}\u{2008}\u{2009}\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}")
 
     // MARK: Regex helpers
 

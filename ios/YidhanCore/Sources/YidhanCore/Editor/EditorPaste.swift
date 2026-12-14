@@ -157,6 +157,18 @@ extension PasteSlice {
 
     /// HTML on the clipboard (a web page, Mail, Notes), read into the v1 subset, then the
     /// web's paste rules for `*italic*` and `**bold**` (`PasteMarkRules`).
+    /// Whether clipboard HTML is empty or only whitespace. The web then reads the
+    /// clipboard's text instead (`handlePaste`: `getData('text/html').trim()`).
+    public static func isBlankHTML(_ html: String) -> Bool {
+        html.trimmingCharacters(in: PasteMarkdown.jsTrimSet).isEmpty
+    }
+
+    /// `html(_:)`, or nil when the HTML cannot be read at all (nested past SwiftSoup's
+    /// limit). The app then pastes the clipboard's text.
+    public static func htmlIfReadable(_ html: String) -> PasteSlice? {
+        PasteHTMLReader.readableSlice(fromHTML: html, preserveWhitespace: false).map(PasteMarkRules.apply(to:))
+    }
+
     public static func html(_ html: String) -> PasteSlice {
         PasteMarkRules.apply(to: PasteHTMLReader.slice(fromHTML: html, preserveWhitespace: false))
     }
