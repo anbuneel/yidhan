@@ -47,17 +47,21 @@ public enum StarterNotes {
 
     /// The starter notes, validated and encrypted under `keys` for `userId`, each a new
     /// note with its own id. The web writes them one after another, so each is one
-    /// millisecond after the last: the newest is the last.
+    /// millisecond after the last: the newest is the last. The store keeps whole
+    /// milliseconds, so the steps are whole milliseconds counted as integers. Each time
+    /// sits half a millisecond into its millisecond, so rounding down cannot slip back.
     public static func writes(userId: LowercaseUUID, keys: MasterKey, keysUserId: LowercaseUUID, now: Date) throws(NoteSaveError) -> [Write] {
+        let first = Int64((now.timeIntervalSince1970 * 1000).rounded(.down))
         var writes: [Write] = []
         for (index, note) in notes.enumerated() {
+            let savedAt = Date(timeIntervalSince1970: (Double(first + Int64(index)) + 0.5) / 1000)
             let write = try NoteSavePipeline.prepare(
                 title: note.title,
                 html: note.content,
                 for: .newNote(userId: userId),
                 keys: keys,
                 keysUserId: keysUserId,
-                now: now.addingTimeInterval(Double(index) / 1000)
+                now: savedAt
             )
             writes.append(Write(write: write, pinned: note.pinned))
         }

@@ -68,7 +68,7 @@ struct StarterNotesTests {
         #expect(writes.count == 2)
         #expect(Set(writes.map(\.write.noteId)).count == 2)
         #expect(writes.map(\.pinned) == [true, false])
-        #expect(writes.map(\.write.savedAt) == [now, now.addingTimeInterval(0.001)])
+        #expect(writes.map { Int64(($0.write.savedAt.timeIntervalSince1970 * 1000).rounded(.down)) } == [1_800_000_000_000, 1_800_000_000_001])
         for (write, note) in zip(writes, StarterNotes.notes) {
             #expect(write.write.isNewNote)
             #expect(write.write.userId == Self.user)
@@ -82,6 +82,17 @@ struct StarterNotesTests {
             // Not under another user's AAD.
             #expect(try NoteCipher.read(fields, noteId: write.write.noteId, userId: Self.other, keys: Self.key()) == .locked)
         }
+    }
+
+    /// Whole milliseconds apart, as the store keeps them, even when `now` sits on a
+    /// millisecond boundary: a fractional step would round both down to the same time.
+    @Test(arguments: [1_800_000_000.001, 1_800_000_000.0, 1_800_000_000.0005, 1_800_000_000.9999])
+    func eachIsOneWholeMillisecondAfterTheLast(seconds: Double) throws {
+        let writes = try StarterNotes.writes(userId: Self.user, keys: Self.key(), keysUserId: Self.user, now: Date(timeIntervalSince1970: seconds))
+        // As `LocalNoteDatabase.milliseconds` stores them.
+        let stored = writes.map { Int64(($0.write.savedAt.timeIntervalSince1970 * 1000).rounded(.down)) }
+        #expect(stored.count == 2)
+        #expect(stored[1] - stored[0] == 1, "\(stored)")
     }
 
     /// The phone's editor opens them for editing, byte for byte. The web's literal
