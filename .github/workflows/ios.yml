@@ -106,7 +106,10 @@ jobs:
     # The Xcode 27 image. It carries 27.0, 27.1 (default) and 27.2; 27.2 is selected
     # below so CI matches docs/setup/ios-build.md.
     runs-on: xcode-27
-    timeout-minutes: 20
+    # The Swift tests and the app build take 10 to 22 minutes on this runner, and the
+    # slow runs were being cancelled at 20. The limit counts from when a runner starts
+    # the job, so it does nothing for time spent waiting for a runner.
+    timeout-minutes: 45
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
