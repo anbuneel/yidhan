@@ -328,7 +328,7 @@ struct LocalStoreSchemaTests {
         let applied = try DatabaseQueue(path: again.databaseURL.path).read {
             try String.fetchAll($0, sql: "SELECT identifier FROM grdb_migrations")
         }
-        #expect(applied == ["1-notes-and-sync-queue", "2-server-writes", "3-pull-cursors"])
+        #expect(applied == ["1-notes-and-sync-queue", "2-server-writes", "3-pull-cursors", "4-realtime-conflicts"])
     }
 
     @Test func aFileFromANewerBuildIsRefusedAndLeftAlone() throws {
