@@ -13,6 +13,12 @@ import YidhanCore
 ///   conflict, then its screen is closed and dropped, so an old model is never saved or
 ///   shown again after the reader chooses. A save that fails keeps the screen open, with
 ///   its words and the failed-save banner.
+/// - A note moved to the trash or deleted on another device is closed when its screen
+///   holds no unsaved words, as the web leaves an open note that was removed unless it
+///   holds an unsaved draft (`onOpenNoteRemoved`). With unsaved words it stays open, and
+///   its next save keeps them (172-1).
+/// - A trash or delete made on this device saves and closes the screen first
+///   (`closeBeforeLocalChange`), so no later save brings the note back (172-1).
 /// - A screen that leaves by any path is removed (`remove`).
 @MainActor
 public final class OpenNoteRegistry<Model: AnyObject> {
@@ -21,10 +27,18 @@ public final class OpenNoteRegistry<Model: AnyObject> {
         public var flush: (Model, NoteAutosaver.Reason) -> Bool
         /// Closes the screen: stops its autosaver and leaves.
         public var close: (Model) -> Void
+        /// Whether the screen holds words not yet saved (172-1). The default says yes, so
+        /// a caller that cannot tell never has a screen closed under it.
+        public var holdsUnsavedWords: (Model) -> Bool
 
-        public init(flush: @escaping (Model, NoteAutosaver.Reason) -> Bool, close: @escaping (Model) -> Void) {
+        public init(
+            flush: @escaping (Model, NoteAutosaver.Reason) -> Bool,
+            close: @escaping (Model) -> Void,
+            holdsUnsavedWords: @escaping (Model) -> Bool = { _ in true }
+        ) {
             self.flush = flush
             self.close = close
+            self.holdsUnsavedWords = holdsUnsavedWords
         }
     }
 
@@ -87,5 +101,34 @@ public final class OpenNoteRegistry<Model: AnyObject> {
             closed.append(noteId)
         }
         return closed
+    }
+
+    /// After the store changed: each open note now in the trash, or gone, whose screen
+    /// holds no unsaved words, is closed and dropped. A note never saved has no row yet
+    /// (`basedOn` nil) and stays. Returns the ids it closed.
+    @discardableResult
+    public func settleRemoved() -> [LowercaseUUID] {
+        guard !isRetired else { return [] }
+        var closed: [LowercaseUUID] = []
+        for (noteId, entry) in entries {
+            let row = session.storedNote(noteId)
+            let removed = row.map { $0.deletedAt != nil } ?? (entry.store.basedOn != nil)
+            guard removed, !hooks.holdsUnsavedWords(entry.model) else { continue }
+            entries[noteId] = nil
+            hooks.close(entry.model)
+            closed.append(noteId)
+        }
+        return closed
+    }
+
+    /// Before this device trashes or deletes a note: its open screen, if any, is saved
+    /// and closed. False when the save failed with words unsaved: the screen stays open
+    /// with its words and the failed-save banner, and the caller must not go on.
+    public func closeBeforeLocalChange(_ noteId: LowercaseUUID) -> Bool {
+        guard let entry = entries[noteId] else { return true }
+        guard hooks.flush(entry.model, .close) else { return false }
+        entries[noteId] = nil
+        hooks.close(entry.model)
+        return true
     }
 }

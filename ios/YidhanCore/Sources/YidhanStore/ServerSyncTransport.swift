@@ -471,6 +471,13 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
 
     /// The plan's name clash repair. The web blocks here.
     private func repairNameClash(localTagId: String, name: String, failure: SyncFailure) async throws -> SyncSendOutcome {
+        // 172-1: the clash may be with a tag this device deleted, whose delete has not
+        // gone yet (a create sorts before it, and they share a batch). Adopting that tag
+        // would move the new tag's links onto a tag about to be deleted, and lose them.
+        // Wait for the delete instead; a clash still there after it is a real one.
+        if try store.hasQueuedTagDelete() {
+            throw SyncFailure.retryable("Tag \(localTagId) clashed on its name while a tag delete is queued")
+        }
         guard let serverTag = try await server.tag(named: name) else {
             // A 23505 with no tag of that name: the clash was on the id, or the other tag
             // is gone. Retry; the existence check settles it next time.
@@ -490,7 +497,18 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
     private func updateTag(_ entry: QueueEntryRow) async throws -> SyncSendOutcome {
         let tagId = try Self.tagId(entry)
         let (name, color) = try Self.tagFields(entry)
-        if let updated = try await server.updateTag(id: tagId, WriteBody(["name": .string(name), "color": .string(color)])) {
+        let returned: ServerTagVersion?
+        do {
+            returned = try await server.updateTag(id: tagId, WriteBody(["name": .string(name), "color": .string(color)]))
+        } catch let failure as SyncFailure where failure.code == "23505" {
+            // 172-1: a rename to the name of a tag this device deleted clashes until that
+            // delete has gone. Retry after it, rather than block.
+            if try store.hasQueuedTagDelete() {
+                throw SyncFailure.retryable("Tag \(tagId) clashed on its new name while a tag delete is queued")
+            }
+            throw failure
+        }
+        if let updated = returned {
             try store.markTagSynced(tagId: tagId, stamp: try Self.tagStamp(updated, tagId))
             return .processed
         }
