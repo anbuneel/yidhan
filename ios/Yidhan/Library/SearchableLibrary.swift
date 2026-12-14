@@ -1,5 +1,6 @@
 import SwiftUI
 import YidhanCore
+import YidhanStore
 
 // Search in the library (172-2), after the web's search box and results
 // (`docs/ui-layout.md`, "Search Operators" and "Empty search").
@@ -20,6 +21,9 @@ struct SearchableLibrary: View {
     let now: Date
     let search: LibrarySearch
     let onLoad: () async -> Void
+    /// The tag filter (172-1): the notes above are already filtered.
+    var filter: LibraryTagFilter? = nil
+    var actions: NoteActions? = nil
 
     @State private var isSearchPresented = false
 
@@ -33,6 +37,14 @@ struct SearchableLibrary: View {
             )
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if let filter, !filter.tags.isEmpty || filter.onAddTag != nil {
+                    TagFilterBar(filter: filter)
+                }
+            }
+            .onChange(of: filter?.tags.map(\.id)) { _, ids in
+                if let ids { filter?.prune(Set(ids)) }
+            }
             .task(id: announcement) {
                 // Once typing stops, as on the web.
                 guard let announcement else { return }
@@ -45,18 +57,25 @@ struct SearchableLibrary: View {
     @ViewBuilder private var results: some View {
         let outcome = search.outcome
         if outcome.isEmptyResult {
-            SearchEmptyView {
-                search.clearQuery()
-                isSearchPresented = true
-            }
+            SearchEmptyView(
+                scopeLine: filter?.isActive == true ? TagCopy.nothingIn(filter?.scope ?? "", matches: search.query) : nil,
+                onClear: {
+                    search.clearQuery()
+                    isSearchPresented = true
+                },
+                onSearchAll: filter?.isActive == true ? { filter?.clear() } : nil
+            )
+        } else if notes.isEmpty, let filter, filter.isActive {
+            // The filter leaves nothing, and no search runs: the way back to every note.
+            SearchEmptyView(scopeLine: nil, clearTitle: TagCopy.allNotes, onClear: filter.clear, onSearchAll: nil)
         } else {
             switch outcome {
             case .all:
-                LibraryList(notes: notes, refreshFailure: refreshFailure, now: now, onLoad: onLoad)
+                LibraryList(notes: notes, refreshFailure: refreshFailure, now: now, onLoad: onLoad, actions: actions)
             case .filtered(let shown):
-                LibraryList(notes: shown, refreshFailure: refreshFailure, now: now, onLoad: onLoad)
+                LibraryList(notes: shown, refreshFailure: refreshFailure, now: now, onLoad: onLoad, actions: actions)
             case .ranked(let shown, let highlights):
-                SearchResultsList(notes: shown, highlights: highlights, refreshFailure: refreshFailure, now: now, onLoad: onLoad)
+                SearchResultsList(notes: shown, highlights: highlights, refreshFailure: refreshFailure, now: now, onLoad: onLoad, actions: actions)
             case .pending:
                 SearchPendingView()
             }
@@ -76,6 +95,7 @@ struct SearchResultsList: View {
     let refreshFailure: LibraryFailure?
     let now: Date
     let onLoad: () async -> Void
+    var actions: NoteActions? = nil
 
     var body: some View {
         List {
@@ -90,6 +110,7 @@ struct SearchResultsList: View {
                 NavigationLink(value: note.id) {
                     SearchResultRow(note: note, terms: highlights[note.id] ?? [], now: now)
                 }
+                .noteRowActions(note, actions)
                 .listRowBackground(Theme.bgPrimary)
             }
         }
@@ -183,9 +204,13 @@ enum SearchHighlight {
     }
 }
 
-/// "No matching notes", with a way back to the whole library.
+/// "No matching notes", with a way back to the whole library. With a tag filter on, the
+/// web's line naming the tags, and "Search all notes" (172-1).
 struct SearchEmptyView: View {
+    var scopeLine: String? = nil
+    var clearTitle: String = SearchCopy.clear
     let onClear: () -> Void
+    var onSearchAll: (() -> Void)? = nil
 
     var body: some View {
         VStack(spacing: 12) {
@@ -194,11 +219,22 @@ struct SearchEmptyView: View {
                 .foregroundStyle(Theme.textPrimary)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
+            if let scopeLine {
+                Text(verbatim: scopeLine)
+                    .font(SessionFonts.body)
+                    .foregroundStyle(Theme.textSecondary)
+                    .multilineTextAlignment(.center)
+            }
             // Accent text, not a filled button, as on the web.
-            Button(SearchCopy.clear, action: onClear)
-                .font(SessionFonts.body)
-                .foregroundStyle(Theme.accentText)
-                .buttonStyle(.borderless)
+            HStack(spacing: 24) {
+                Button(clearTitle, action: onClear)
+                if let onSearchAll {
+                    Button(TagCopy.searchAllNotes, action: onSearchAll)
+                }
+            }
+            .font(SessionFonts.body)
+            .foregroundStyle(Theme.accentText)
+            .buttonStyle(.borderless)
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

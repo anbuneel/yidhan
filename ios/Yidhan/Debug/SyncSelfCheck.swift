@@ -17,7 +17,9 @@ import UIKit
 /// `SYNC-SELF-CHECK DONE passed=N failed=M`, and the app exits with 1 if any failed.
 ///
 /// `-SyncGallery <state>` shows the real library and note screen over the same fake, for
-/// screenshots: `library`, `note`, `conflict`, `behind`.
+/// screenshots: `library`, `note`, `conflict`, `behind`; and for 172-1 `tags` (tags and a
+/// pinned note), `filter`, `filter-empty`, `tag-editor`, `tag-picker`, `faded`,
+/// `faded-delete`.
 @MainActor
 final class SyncLab {
     static let user = LowercaseUUID("0a0b0c0d-1111-4222-8333-0000000168f5")!
@@ -144,7 +146,7 @@ struct SyncSelfCheck {
 
     private final class Tally { var passed = 0; var failed = 0 }
     private let tally = Tally()
-    private struct Failure: Error, CustomStringConvertible { let description: String }
+    struct Failure: Error, CustomStringConvertible { let description: String }
 
     func run() async -> Int {
         guard let keys = try? await SyncLab.makeKeys() else {
@@ -158,6 +160,10 @@ struct SyncSelfCheck {
         await check("edits on both sides keep both; resolving sends the choice", keys, bothSides)
         await check("a lock mid-sync sends nothing after it", keys, lockMidSync)
         await check("sign-out mid-flush leaves no file, no queue and no key", keys, signOutMidFlush)
+        await check("pin, trash, restore and delete each reach the server once and survive a pull", keys, pinTrashRestoreDelete)
+        await check("a tag made offline with its link syncs in order and survives a pull", keys, offlineTag)
+        await check("a trash from the note screen saves and closes it first", keys, trashFromNoteScreen)
+        await check("a note trashed on another device closes its idle screen", keys, trashedElsewhere)
         log("SYNC-SELF-CHECK DONE passed=\(tally.passed) failed=\(tally.failed)")
         return tally.failed
     }
@@ -175,11 +181,11 @@ struct SyncSelfCheck {
         lab.cleanUp()
     }
 
-    private func expect(_ condition: Bool, _ message: @autoclosure () -> String) throws {
+    func expect(_ condition: Bool, _ message: @autoclosure () -> String) throws {
         if !condition { throw Failure(description: message()) }
     }
 
-    private func open(_ lab: SyncLab) async throws -> (NoteSyncSession, SyncedNotes) {
+    func open(_ lab: SyncLab) async throws -> (NoteSyncSession, SyncedNotes) {
         try expect(lab.unlock(), "the test account did not open")
         guard let session = lab.session else { throw Failure(description: "no session") }
         await session.settle()
@@ -374,6 +380,127 @@ struct SyncSelfCheck {
     }
 }
 
+extension SyncSelfCheck {
+    // MARK: 172-1
+
+    private func syncedNote(_ lab: SyncLab, _ session: NoteSyncSession, title: String) async throws -> LowercaseUUID {
+        let id = UUID().uuidString.lowercased()
+        try lab.server.otherDeviceSaves(id, title: title, html: "<p>Fake words</p>", keys: lab.keys)
+        await session.syncAndWait()
+        guard let noteId = LowercaseUUID(id), session.storedNote(noteId) != nil else { throw Failure(description: "the note did not pull") }
+        return noteId
+    }
+
+    private func writes(_ lab: SyncLab, _ id: LowercaseUUID) -> Int {
+        lab.server.noteWrites.filter { $0 == id.value }.count
+    }
+
+    private func pinTrashRestoreDelete(_ lab: SyncLab) async throws -> String? {
+        let (session, notes) = try await open(lab)
+        let id = try await syncedNote(lab, session, title: "Fake pin")
+        let actions = notes.actions
+        var steps: [String] = []
+
+        func step(_ name: String, _ act: () -> Bool, _ server: (ServerNoteRow?) -> Bool) async throws {
+            let before = writes(lab, id)
+            try expect(act(), "\(name) changed nothing")
+            await session.settle()
+            try expect(writes(lab, id) - before == 1, "\(name) wrote \(writes(lab, id) - before) times")
+            await session.syncAndWait()
+            try expect(server(lab.server.row(id.value)), "\(name) is not on the server")
+            let queued = (try? session.store.counts().queue) ?? -1
+            try expect(queued == 0, "\(name) left the queue: \(queued)")
+            steps.append(name)
+        }
+
+        try await step("pin", { actions.setPinned(noteId: id, pinned: true) }, { $0?.pinned == true })
+        try expect(session.storedNote(id)?.pinned == true, "the pin did not survive the pull")
+        try await step("trash", { actions.moveToTrash(noteId: id) }, { $0?.deletedAt != nil })
+        try expect(await lab.library().allSatisfy { $0.id != id }, "the trashed note is in the library")
+        actions.loadFaded()
+        guard case .loaded(let faded) = actions.faded, let note = faded.first(where: { $0.id == id }) else {
+            throw Failure(description: "not in the faded view")
+        }
+        try await step("restore", { actions.restore(note) }, { $0?.deletedAt == nil })
+        try expect(await lab.library().contains { $0.id == id }, "the restored note is not in the library")
+        try await step("trash again", { actions.moveToTrash(noteId: id) }, { $0?.deletedAt != nil })
+        actions.loadFaded()
+        guard case .loaded(let again) = actions.faded, let trashed = again.first(where: { $0.id == id }) else {
+            throw Failure(description: "not in the faded view again")
+        }
+        try await step("delete", { actions.deletePermanently(trashed) }, { $0 == nil })
+        try expect(session.storedNote(id) == nil, "the deleted note came back on the pull")
+        actions.closeFaded()
+        return steps.joined(separator: ", ") + ": one write each"
+    }
+
+    private func offlineTag(_ lab: SyncLab) async throws -> String? {
+        let (session, notes) = try await open(lab)
+        let id = try await syncedNote(lab, session, title: "Fake tagged")
+        lab.reachability.report(false)
+        lab.server.isOffline = true
+        await SyncLab.until { session.isOffline }
+        guard case .success(let tag) = notes.actions.createTag(named: "Fake journal") else { throw Failure(description: "the tag was refused") }
+        try expect(notes.actions.toggleTag(tag.id, onNote: id), "the link was not made")
+        await session.settle()
+        try expect(lab.server.tagAndLinkWrites.isEmpty, "sent while offline")
+
+        lab.server.isOffline = false
+        lab.reachability.report(true)
+        await SyncLab.until { session.isSyncing }
+        await session.settle()
+        let order = lab.server.tagAndLinkWrites
+        try expect(order == ["POST tags", "POST note_tags"], "order: \(order)")
+        try expect(lab.server.hasLink(noteId: id.value, tagId: tag.id), "no link on the server")
+        await session.syncAndWait()
+        let shown = await lab.library().first { $0.id == id }?.tags.map(\.name)
+        try expect(shown == ["Fake journal"], "after the pull the note shows \(shown ?? [])")
+        return order.joined(separator: " then ")
+    }
+
+    private func trashFromNoteScreen(_ lab: SyncLab) async throws -> String? {
+        let (session, notes) = try await open(lab)
+        let id = try await syncedNote(lab, session, title: "Fake open")
+        guard let model = notes.model(for: id), let controller = model.controller else { throw Failure(description: "did not open") }
+        var closed = false
+        model.onClose = { closed = true }
+        SyncLab.type(" and last words", in: controller)
+        try expect(notes.actions.moveToTrash(noteId: id), "the trash did not happen")
+        try expect(closed && model.isClosed, "the screen stayed open")
+        await session.settle()
+        guard let row = lab.server.row(id.value), let payload = row.encryptedPayload, let iv = row.encryptionIv else {
+            throw Failure(description: "no server row")
+        }
+        try expect(row.deletedAt != nil, "not trashed on the server")
+        let words = try NoteCipher.decrypt(ciphertext: payload, iv: iv, noteId: id, userId: SyncLab.user, keys: lab.keys)
+        try expect(words.content == "<p>Fake words and last words</p>", "the server holds \(words.content)")
+        try expect(session.storedNote(id)?.syncStatus == "synced", "status \(session.storedNote(id)?.syncStatus ?? "nil")")
+        return "saved, closed, then trashed"
+    }
+
+    private func trashedElsewhere(_ lab: SyncLab) async throws -> String? {
+        let (session, notes) = try await open(lab)
+        let id = try await syncedNote(lab, session, title: "Fake elsewhere")
+        guard let model = notes.model(for: id) else { throw Failure(description: "did not open") }
+        var closed = false
+        model.onClose = { closed = true }
+        // Another device pins it: the screen stays.
+        guard var row = lab.server.row(id.value) else { throw Failure(description: "no row") }
+        row.pinned = true
+        lab.server.replace(row)
+        await session.syncAndWait()
+        notes.storeChanged()
+        try expect(!closed, "a pin from another device closed the screen")
+        // Then trashes it: the idle screen closes, as on the web.
+        row.deletedAt = "2026-12-14T03:59:00.000000+00:00"
+        lab.server.replace(row)
+        await session.syncAndWait()
+        notes.storeChanged()
+        try expect(closed, "the screen of a note trashed elsewhere stayed open")
+        return nil
+    }
+}
+
 /// The real library and note screen over the in-memory server, for screenshots.
 struct SyncGallery: View {
     let state: String
@@ -382,6 +509,7 @@ struct SyncGallery: View {
     @State private var list: [LibraryNote] = []
     @State private var path: [LowercaseUUID] = []
     @State private var search: LibrarySearch?
+    @State private var library: Library?
 
     static var requestedState: String? { EditorGallery.argument(after: "-SyncGallery") }
 
@@ -396,15 +524,27 @@ struct SyncGallery: View {
                     onLoad: {},
                     onLock: {},
                     onSignOut: {},
-                    search: search,
+                    search: library?.search ?? search,
                     sync: LibrarySyncActions(
                         onNewNote: { notes.newNote() },
                         destination: { id in AnyView(SyncedNoteDestination(notes: notes, noteId: id, keys: { [lab] in lab?.keys })) },
                         databaseBehind: session.databaseBehind,
-                        onCheckAgain: {}
+                        onCheckAgain: {},
+                        actions: library == nil ? nil : notes.actions
                     ),
+                    tagFilter: library.map { library in
+                        LibraryTagFilter(
+                            tags: notes.actions.tags,
+                            selected: library.selectedTagIds,
+                            visibleNotes: library.visibleNotes,
+                            toggle: { library.toggleTagFilter($0) },
+                            clear: { library.clearTagFilter() },
+                            prune: { library.pruneTagFilter(to: $0) }
+                        )
+                    },
                     initialPath: path
                 )
+                .sheet(isPresented: .constant(sheet != nil)) { gallerySheet(notes.actions) }
             } else {
                 LibraryLoadingView()
             }
@@ -427,6 +567,8 @@ struct SyncGallery: View {
         guard lab.unlock(), let session = lab.session else { return }
         await session.settle()
         let notes = SyncedNotes(session: session, keyHolder: lab.holder)
+        // Before the offline note below: these pull and sync while the fake is online.
+        if Self.tagStates.contains(state) { await buildTags(lab, session, notes) }
         if state != "behind", let conflictId = LowercaseUUID(conflicted),
            let model = notes.model(for: conflictId), let controller = model.controller {
             SyncLab.type(" Fake second day inland.", in: controller)
@@ -450,6 +592,15 @@ struct SyncGallery: View {
         }
         self.list = await lab.library()
         self.search = LibrarySearch.gallery(notes: list, query: "")
+        if Self.tagStates.contains(state) {
+            let library = Library()
+            library.finishLoad(library.beginLoad(), with: .success(list))
+            if state == "filter" || state == "filter-empty", let tag = notes.actions.tags.first(where: { $0.name == "Fake journal" }) {
+                library.toggleTagFilter(tag.id)
+                if state == "filter-empty" { library.search.setQuery("zebra") }
+            }
+            self.library = library
+        }
         switch state {
         case "note": path = LowercaseUUID(synced).map { [$0] } ?? []
         case "conflict": path = LowercaseUUID(conflicted).map { [$0] } ?? []
@@ -457,6 +608,49 @@ struct SyncGallery: View {
         }
         self.notes = notes
         self.lab = lab
+    }
+
+    static let tagStates: Set<String> = ["tags", "filter", "filter-empty", "tag-editor", "tag-picker", "faded", "faded-delete"]
+
+    private var sheet: String? {
+        ["tag-editor", "tag-picker", "faded", "faded-delete"].contains(state) ? state : nil
+    }
+
+    @ViewBuilder private func gallerySheet(_ actions: NoteActions) -> some View {
+        switch state {
+        case "tag-editor":
+            if let tag = actions.tags.first { TagEditorSheet(actions: actions, mode: .edit(tag)) }
+        case "tag-picker":
+            if let id = list.first(where: { $0.pinned })?.id { TagPickerSheet(actions: actions, noteId: id) }
+        default:
+            FadedNotesScreen(actions: actions, now: Date(), asksToDeleteFirst: state == "faded-delete")
+        }
+    }
+
+    /// Three tags, two of them on notes; one note pinned and one in the trash.
+    private func buildTags(_ lab: SyncLab, _ session: NoteSyncSession, _ notes: SyncedNotes) async {
+        let actions = notes.actions
+        let make = { (title: String, html: String) -> LowercaseUUID? in
+            let id = UUID().uuidString.lowercased()
+            _ = try? lab.server.otherDeviceSaves(id, title: title, html: html, keys: lab.keys)
+            return LowercaseUUID(id)
+        }
+        let journal = make("Fake morning pages", "<p>Fake slow coffee and a long walk.</p>")
+        let reading = make("Fake reading list", "<p>Fake novels for the winter.</p>")
+        let trashed = make("Fake old draft", "<p>Fake words no longer needed.</p>")
+        await session.syncAndWait()
+        guard case .success(let tagA) = actions.createTag(named: "Fake journal"),
+              case .success(let tagB) = actions.createTag(named: "Fake reading"),
+              case .success = actions.createTag(named: "Fake work") else { return }
+        if let journal {
+            actions.toggleTag(tagA.id, onNote: journal)
+            actions.toggleTag(tagB.id, onNote: journal)
+            actions.setPinned(noteId: journal, pinned: true)
+        }
+        if let reading { actions.toggleTag(tagB.id, onNote: reading) }
+        if let trashed { actions.moveToTrash(noteId: trashed) }
+        actions.dismissNotice()
+        await session.settle()
     }
 
     private func newNote(_ notes: SyncedNotes) throws -> (LowercaseUUID, NoteScreenModel, NoteEditorController)? {

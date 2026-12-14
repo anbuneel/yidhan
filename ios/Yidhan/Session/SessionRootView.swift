@@ -131,6 +131,7 @@ struct SessionRootView: View {
             )
         case .unlocked:
             SettingsSheetHost(settings: settings, library: session.library, userId: session.user?.id, deletion: session.deletion) { openSettings in
+                let sync = syncActions
                 TimelineView(.everyMinute) { context in
                     LibraryScreen(
                         state: session.library.state,
@@ -142,7 +143,8 @@ struct SessionRootView: View {
                         onSignOut: { Task { await session.signOut() } },
                         search: session.library.search,
                         onSettings: openSettings,
-                        sync: syncActions
+                        sync: sync,
+                        tagFilter: tagFilter(sync?.actions)
                     )
                 }
             }
@@ -177,7 +179,22 @@ extension SessionRootView {
                 })
             },
             databaseBehind: syncSession.databaseBehind,
-            onCheckAgain: { syncSession.requestFullSync() }
+            onCheckAgain: { syncSession.requestFullSync() },
+            actions: syncSession.databaseBehind == nil ? notes?.actions : nil
+        )
+    }
+
+    /// The tag filter (172-1). The test account lists every tag; every other account, the
+    /// tags its notes carry. It only reads.
+    private func tagFilter(_ actions: NoteActions?) -> LibraryTagFilter {
+        let library = session.library
+        return LibraryTagFilter(
+            tags: actions?.tags ?? library.tagsInNotes,
+            selected: library.selectedTagIds,
+            visibleNotes: library.visibleNotes,
+            toggle: { library.toggleTagFilter($0) },
+            clear: { library.clearTagFilter() },
+            prune: { library.pruneTagFilter(to: $0) }
         )
     }
 }

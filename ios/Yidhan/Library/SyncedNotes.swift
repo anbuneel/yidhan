@@ -33,14 +33,21 @@ final class SyncedNotes {
     let session: NoteSyncSession
     @ObservationIgnored private let keyHolder: VaultKeyHolder
     @ObservationIgnored private let registry: OpenNoteRegistry<NoteScreenModel>
+    /// Pin, tags, trash and delete (172-1).
+    let actions: NoteActions
 
     init(session: NoteSyncSession, keyHolder: VaultKeyHolder) {
         self.session = session
         self.keyHolder = keyHolder
-        registry = OpenNoteRegistry(session: session, keyHolder: keyHolder, hooks: .init(
+        let registry = OpenNoteRegistry<NoteScreenModel>(session: session, keyHolder: keyHolder, hooks: .init(
             flush: { model, reason in model.flush(reason) },
-            close: { model in model.leaveWithoutSaving() }
+            close: { model in model.leaveWithoutSaving() },
+            holdsUnsavedWords: { model in model.autosaver?.holdsUnsavedWords ?? false }
         ))
+        self.registry = registry
+        actions = NoteActions(session: session, keys: { keyHolder.keys })
+        // A trash made here saves and closes the note's screen first.
+        actions.closeOpenNote = { [weak registry] noteId in registry?.closeBeforeLocalChange(noteId) ?? true }
     }
 
     /// True once the key cleared: every model is gone and nothing opens.
@@ -81,6 +88,10 @@ final class SyncedNotes {
     /// line to "Synced" once the server confirmed.
     func storeChanged() {
         registry.settleConflicts()
+        // Trashed or deleted on another device: close the screen, as the web does,
+        // unless it holds unsaved words.
+        registry.settleRemoved()
+        actions.storeChanged()
         guard let keys = keyHolder.keys else { return }
         for noteId in registry.openIds {
             guard let model = registry.model(noteId), let store = registry.store(noteId) else { continue }
@@ -135,20 +146,40 @@ private struct SyncedNoteView: View {
     let noteId: LowercaseUUID
     @Bindable var model: NoteScreenModel
     @Environment(\.dismiss) private var dismiss
+    @State private var pickingTags = false
 
     var body: some View {
+        // Read so a pin or tag change made anywhere redraws the menu and the tag line.
+        let _ = notes.session.revision
+        let editable = model.autosaver != nil
         NoteScreen(model: model)
-            .navigationBarBackButtonHidden(model.autosaver != nil)
+            .navigationBarBackButtonHidden(editable)
             .toolbar {
-                if model.autosaver != nil {
+                if editable {
                     ToolbarItem(placement: .topBarLeading) {
                         // Closing saves first; a failed save asks before it leaves.
                         Button(LibraryCopy.title, systemImage: "chevron.backward") { model.requestClose() }
                             .labelStyle(.titleAndIcon)
                             .accessibilityIdentifier("note-close")
                     }
+                    if notes.session.databaseBehind == nil {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            NoteActionsMenu(
+                                actions: notes.actions,
+                                noteId: noteId,
+                                pinned: notes.session.storedNote(noteId)?.pinned ?? false,
+                                onTags: { pickingTags = true }
+                            )
+                        }
+                    }
                 }
             }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if editable, notes.session.databaseBehind == nil {
+                    NoteTagLine(tags: notes.actions.tags(ofNote: noteId)) { pickingTags = true }
+                }
+            }
+            .sheet(isPresented: $pickingTags) { TagPickerSheet(actions: notes.actions, noteId: noteId) }
             .onAppear {
                 model.onClose = { [notes, noteId] in
                     notes.closed(noteId)
@@ -239,4 +270,6 @@ struct LibrarySyncActions {
     let destination: (LowercaseUUID) -> AnyView
     let databaseBehind: (applied: Int, required: Int)?
     let onCheckAgain: () -> Void
+    /// Pin, tags, trash and delete (172-1). Nil while the database is behind: no write.
+    var actions: NoteActions? = nil
 }
