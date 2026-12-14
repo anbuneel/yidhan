@@ -73,6 +73,7 @@ extension EditorEngine {
     /// Runs a key at a selection.
     ///
     /// - Return: `insertParagraphBreak`.
+    /// - Backspace straight after a Smart typography rule: undoes the rule.
     /// - Backspace and Delete: across a paragraph boundary, or over a selection that
     ///   crosses one, the rules below. Inside one paragraph, UIKit deletes as usual.
     /// - Tab: nothing, anywhere. The web nests a list item (Tiptap's `sinkListItem`),
@@ -85,6 +86,10 @@ extension EditorEngine {
         case .returnKey:
             return caret(insertParagraphBreak(replacing: selection))
         case .deleteBackward, .deleteForward:
+            // Backspace straight after a Smart typography rule puts back what was typed.
+            if key == .deleteBackward, let caret = undoSmartTypography(at: selection) {
+                return .edited(NSRange(location: caret, length: 0))
+            }
             if selection.length > 0 {
                 let crosses = string.substring(with: selection).contains("\n")
                 return crosses ? caret(deleteSelection(selection)) : .system

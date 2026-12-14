@@ -8,6 +8,9 @@
  *    input, so the corpus the Swift gate reads is the web's own output.
  * 3. Every `edit` case (167-4) gives the same HTML and caret in the real `RichTextEditor`
  *    as in the headless pipeline, so the list edits iOS is checked against are the web's.
+ *    The paste and typing cases (167-5) run the same way: a paste goes through the real
+ *    editor's `handlePaste` and paste rules, and typing through its SmartTypography input
+ *    rules, so the headless copies of them cannot drift.
  * 4. Every document in `swift-note-html.json`, which the Swift tests write with
  *    `serializeForSave`, loads in the real `RichTextEditor` with no change to its HTML
  *    and no update event, even after a transaction. A note iOS saves is one the web
@@ -139,7 +142,7 @@ describe('web-note-html.json is what the web stores', () => {
   });
 });
 
-describe('the list edits in web-note-html.json are what the real editor does', () => {
+describe('the edits in web-note-html.json (lists, paste, typing) are what the real editor does', () => {
   const edits = webCorpus.cases.filter((entry) => entry.source === 'edit');
 
   it('has list edit cases', () => {

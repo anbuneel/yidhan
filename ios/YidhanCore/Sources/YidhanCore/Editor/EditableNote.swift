@@ -51,6 +51,7 @@ public struct EditorChangeTracker: Sendable {
 
     private var baseline: Baseline
     private let serializeForSave: @Sendable (EditableDocument) -> String
+    var serializeForSaveFunction: @Sendable (EditableDocument) -> String { serializeForSave }
 
     public init(note: EditableNote) {
         self.init(note: note, serializeForSave: NoteHTMLSerializer.serializeForSave)

@@ -8,17 +8,23 @@
  * same schema and the same HTML as the real `RichTextEditor`. If the editor's extension
  * list changes, that test fails until this list matches it.
  *
- * Only extensions that shape the schema or the HTML are here. Placeholder, FindReplace,
- * CurrentBlock, SlashCommand, SmartTypography and the ArrowUp handler add decorations,
- * keys and input rules, none of which reach `getHTML()`.
+ * Only extensions that shape the schema or the HTML are in `noteSchemaExtensions`.
+ * Placeholder, FindReplace, CurrentBlock, SlashCommand, SmartTypography and the ArrowUp
+ * handler add decorations, keys and input rules, none of which reach `getHTML()` on load.
+ * `editorStoredFormAfter` adds SmartTypography and the editor's `handlePaste`, because
+ * the typing and paste cases (167-5) need them.
  */
 
 import { Editor, type AnyExtension } from '@tiptap/core';
+import { DOMParser as ProseMirrorDOMParser } from '@tiptap/pm/model';
+import type { EditorView } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
 import TextAlign from '@tiptap/extension-text-align';
 import Highlight from '@tiptap/extension-highlight';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
+import { SmartTypography } from '../editor/SmartTypography';
+import { markdownToHtml } from '../utils/markdownToHtml';
 import { sanitizeHtml } from '../utils/sanitize';
 import { validateNoteContentLength } from '../utils/validation';
 
@@ -83,7 +89,49 @@ export type EditStep =
   | { select: [EditPoint, EditPoint] }
   | { key: 'Enter' | 'Backspace' | 'Delete' | 'Tab' | 'Shift-Tab' }
   | { type: string }
-  | { command: 'bulletList' | 'orderedList' | 'paragraph' | 'heading1' | 'heading2' | 'heading3' };
+  | { command: 'bulletList' | 'orderedList' | 'paragraph' | 'heading1' | 'heading2' | 'heading3' }
+  /** A paste whose clipboard holds this HTML (and plain text the editor does not use). */
+  | { pasteHTML: string }
+  /** A paste whose clipboard holds only this plain text. */
+  | { pasteText: string }
+  /** Typed on a keyboard, one character at a time, so input rules (SmartTypography) run. */
+  | { typeKeys: string };
+
+/**
+ * A copy of `isMarkdownClipboardText` and `handlePaste` in `RichTextEditor.tsx`, which are
+ * not exported. The headless editor needs them to paste as the app does. The contract
+ * test (`noteHtmlContract.test.tsx`) runs every paste case in the real `RichTextEditor`
+ * too and fails if the two disagree.
+ */
+function isMarkdownClipboardText(text: string): boolean {
+  return /(^|\n)\s*(?:#{1,6}\s|>|[-*+]\s|\d+\.\s|```|---\s*$)/m.test(text)
+    || /(?:\*\*[^*]+\*\*|~~[^~]+~~|`[^`]+`|\[[^\]]+\]\([^)]+\))/.test(text);
+}
+
+function handlePaste(view: EditorView, event: ClipboardEvent): boolean {
+  const clipboard = event.clipboardData;
+  if (!clipboard || clipboard.getData('text/html').trim()) return false;
+
+  const text = clipboard.getData('text/plain');
+  if (!text || !isMarkdownClipboardText(text)) return false;
+
+  event.preventDefault();
+  const wrapper = document.createElement('div');
+  wrapper.innerHTML = sanitizeHtml(markdownToHtml(text));
+  const slice = ProseMirrorDOMParser.fromSchema(view.state.schema).parseSlice(wrapper, {
+    preserveWhitespace: true,
+  });
+  view.dispatch(view.state.tr.replaceSelection(slice).scrollIntoView().setMeta('paste', true));
+  return true;
+}
+
+/** The paste event a browser gives the editor, with only the data a test needs. */
+function clipboardEvent(data: { html?: string; text?: string }): ClipboardEvent {
+  const clipboardData = {
+    getData: (type: string) => (type === 'text/html' ? data.html ?? '' : type === 'text/plain' ? data.text ?? '' : ''),
+  };
+  return { clipboardData, preventDefault: () => {} } as unknown as ClipboardEvent;
+}
 
 function positionOf(editor: Editor, [block, offset]: EditPoint): number {
   let index = 0;
@@ -128,6 +176,21 @@ export function runEditSteps(editor: Editor, steps: EditStep[]): EditPoint {
       pressKey(editor, step.key);
     } else if ('type' in step) {
       editor.view.dispatch(editor.state.tr.insertText(step.type));
+    } else if ('pasteHTML' in step) {
+      editor.view.pasteHTML(step.pasteHTML, clipboardEvent({ html: step.pasteHTML }));
+    } else if ('pasteText' in step) {
+      editor.view.pasteText(step.pasteText, clipboardEvent({ text: step.pasteText }));
+    } else if ('typeKeys' in step) {
+      // As the browser's text input: ProseMirror offers each character to
+      // `handleTextInput` (where input rules run) before inserting it itself.
+      for (const character of Array.from(step.typeKeys)) {
+        const { view } = editor;
+        const { from, to } = view.state.selection;
+        const insert = () => view.state.tr.insertText(character, from, to);
+        if (!view.someProp('handleTextInput', (handler) => handler(view, from, to, character, insert))) {
+          view.dispatch(insert());
+        }
+      }
     } else {
       const chain = editor.chain().focus();
       switch (step.command) {
@@ -147,8 +210,10 @@ export function runEditSteps(editor: Editor, steps: EditStep[]): EditPoint {
 export function editorStoredFormAfter(input: string, steps: EditStep[]): { stored: string; caret: EditPoint } {
   const editor = new Editor({
     element: document.createElement('div'),
-    extensions: noteSchemaExtensions(),
+    // SmartTypography adds input rules only; the schema is unchanged.
+    extensions: [...noteSchemaExtensions(), SmartTypography],
     content: input,
+    editorProps: { handlePaste },
   });
   try {
     const caret = runEditSteps(editor, steps);
