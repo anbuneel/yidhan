@@ -328,7 +328,7 @@ struct LocalStoreSchemaTests {
         let applied = try DatabaseQueue(path: again.databaseURL.path).read {
             try String.fetchAll($0, sql: "SELECT identifier FROM grdb_migrations")
         }
-        #expect(applied == ["1-notes-and-sync-queue"])
+        #expect(applied == ["1-notes-and-sync-queue", "2-server-writes"])
     }
 
     @Test func aFileFromANewerBuildIsRefusedAndLeftAlone() throws {
@@ -359,6 +359,8 @@ struct LocalStoreSchemaTests {
             "id", "userId", "pinned", "deletedAt", "createdAt", "updatedAt", "syncStatus",
             "lastSyncedAt", "serverUpdatedAt", "localUpdatedAt",
             "encryptedPayload", "encryptionIv", "encryptionVersion", "contentHash", "confirmedContentHash",
+            // Migration 2 (168-2): a server timestamp, not note text.
+            "serverUpdatedAtRaw",
         ])
         let queueColumns = try DatabaseQueue(path: store.databaseURL.path).read { db in
             try db.columns(in: "syncQueue").map(\.name)
