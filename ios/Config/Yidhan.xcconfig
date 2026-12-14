@@ -10,5 +10,15 @@
 PRODUCT_BUNDLE_IDENTIFIER = com.yidhan.app
 DEVELOPMENT_TEAM =
 
+// The Supabase project, empty here: the repo is public and this session's rule is that
+// no project URL or key is committed. Set both in Local.xcconfig. With either empty the
+// app shows "Not configured" and makes no network call, which is how CI builds it.
+// The host is a bare host name, abcd.supabase.co, with no https:// (an xcconfig reads
+// // as the start of a comment).
+YIDHAN_SUPABASE_HOST =
+YIDHAN_SUPABASE_ANON_KEY =
+
+// ios/Info.plist reads both into the app's Info.plist.
+
 // Optional: a missing file is not an error, so CI and a fresh clone build unsigned.
 #include? "Local.xcconfig"

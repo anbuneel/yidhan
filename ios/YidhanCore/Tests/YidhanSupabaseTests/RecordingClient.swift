@@ -1,0 +1,502 @@
+import Foundation
+import Supabase
+import Testing
+@testable import YidhanCore
+@testable import YidhanSupabase
+
+// The recording Supabase client the 166 milestone's "Done when" names.
+//
+// Every request the real supabase-swift client sends goes through `RecordingURLProtocol`,
+// which hands it to the `Recorder` registered for its host. Each test gets its own host,
+// so tests run in parallel without sharing state, and a request to any other host is
+// refused: nothing reaches the network.
+//
+// The recorder checks each request against `ReadOnlyPolicy`, an allowlist. A request the
+// policy does not name is a violation, is answered 403, and fails the test that made it.
+// Every email, password, passphrase, token and id here is fake.
+
+/// One request as it went out.
+struct RecordedRequest: Sendable, CustomStringConvertible {
+    let method: String
+    let path: String
+    let query: [String: String]
+    let headers: [String: String]
+    let body: Data
+
+    var bodyText: String { String(decoding: body, as: UTF8.self) }
+
+    var description: String {
+        query.isEmpty ? "\(method) \(path)" : "\(method) \(path)?\(query.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: "&"))"
+    }
+}
+
+/// What a read-only client may send. Anything else is a write or something unknown, and
+/// fails the test.
+///
+/// 166-2 extends this for pulls: `GET` and `HEAD` under `/rest/v1/` are already allowed,
+/// and a read-only RPC goes in `readOnlyRPCs` by name, with the reason it cannot write.
+struct ReadOnlyPolicy: Sendable {
+    /// RPCs that only read. Empty in 166-1: sign-in and unlock call none.
+    var readOnlyRPCs: Set<String> = []
+
+    /// Nil when the request is allowed; otherwise why not.
+    func violation(_ request: RecordedRequest) -> String? {
+        let method = request.method.uppercased()
+        let path = request.path
+        switch (method, path) {
+        case ("POST", "/auth/v1/token"):
+            // Password sign-in and token refresh. Neither changes account data.
+            let grant = request.query["grant_type"]
+            return grant == "password" || grant == "refresh_token" ? nil : "token grant \(grant ?? "none")"
+        case ("GET", "/auth/v1/user"):
+            return nil
+        case ("POST", "/auth/v1/logout"):
+            // Ends the session. It does not change the account or its metadata.
+            return nil
+        case ("PUT", "/auth/v1/user"):
+            return "updateUser"
+        default:
+            break
+        }
+        if path.hasPrefix("/rest/v1/rpc/") {
+            let name = String(path.dropFirst("/rest/v1/rpc/".count))
+            return readOnlyRPCs.contains(name) ? nil : "RPC \(name)"
+        }
+        if path.hasPrefix("/rest/v1/") {
+            switch method {
+            case "GET", "HEAD": return nil
+            case "POST": return "insert or upsert \(path)"
+            case "PATCH", "PUT": return "update \(path)"
+            case "DELETE": return "delete \(path)"
+            default: return "\(method) \(path)"
+            }
+        }
+        return "not on the read-only list: \(method) \(path)"
+    }
+}
+
+/// Records every request for one host and answers it from a fake server.
+final class Recorder: @unchecked Sendable {
+    let host: String
+    let server: FakeSupabaseServer
+    let policy: ReadOnlyPolicy
+    private let lock = NSLock()
+    private var recorded: [RecordedRequest] = []
+    private var recordedViolations: [String] = []
+
+    init(policy: ReadOnlyPolicy = ReadOnlyPolicy(), server: FakeSupabaseServer = FakeSupabaseServer()) {
+        host = "rec-\(UUID().uuidString.prefix(8).lowercased()).example.test"
+        self.policy = policy
+        self.server = server
+        RecordingURLProtocol.register(self)
+    }
+
+    deinit {
+        RecordingURLProtocol.unregister(host)
+    }
+
+    var requests: [RecordedRequest] { lock.withLock { recorded } }
+    var violations: [String] { lock.withLock { recordedViolations } }
+
+    var configuration: SupabaseConfiguration {
+        SupabaseConfiguration(host: host, anonKey: "fake-anon-key")!
+    }
+
+    /// A URL session whose every request comes here.
+    func urlSession() -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [RecordingURLProtocol.self]
+        return URLSession(configuration: configuration)
+    }
+
+    func gateway(storage: InMemoryAuthStorage = InMemoryAuthStorage()) -> SupabaseAuthGateway {
+        SupabaseAuthGateway(configuration: configuration, urlSession: urlSession(), storage: storage)
+    }
+
+    func handle(_ request: RecordedRequest) -> FakeSupabaseServer.Reply {
+        let violation = policy.violation(request)
+        lock.withLock {
+            recorded.append(request)
+            if let violation { recordedViolations.append("\(violation) (\(request))") }
+        }
+        if violation != nil {
+            return .json(status: 403, ["msg": .string("refused by the read-only recorder")])
+        }
+        return server.reply(to: request)
+    }
+}
+
+/// Routes each request to the recorder for its host.
+final class RecordingURLProtocol: URLProtocol, @unchecked Sendable {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var recorders: [String: Recorder] = [:]
+
+    static func register(_ recorder: Recorder) {
+        lock.withLock { recorders[recorder.host] = recorder }
+    }
+
+    static func unregister(_ host: String) {
+        _ = lock.withLock { recorders.removeValue(forKey: host) }
+    }
+
+    // Everything on a session that uses this class comes here; none of it goes out.
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        guard
+            let url = request.url,
+            let host = url.host(),
+            let recorder = Self.lock.withLock({ Self.recorders[host] })
+        else {
+            client?.urlProtocol(self, didFailWithError: URLError(.cannotFindHost))
+            return
+        }
+        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        var query: [String: String] = [:]
+        for item in components?.queryItems ?? [] { query[item.name] = item.value ?? "" }
+        let recorded = RecordedRequest(
+            method: request.httpMethod ?? "GET",
+            path: url.path(),
+            query: query,
+            headers: request.allHTTPHeaderFields ?? [:],
+            body: Self.body(of: request)
+        )
+        if let held = recorder.server.takeHold(for: recorded) {
+            // Answer later, on this loading thread's run loop, once the test releases it.
+            nonisolated(unsafe) let runLoop = CFRunLoopGetCurrent()
+            held.hold { [self] in
+                let reply = recorder.handle(recorded)
+                CFRunLoopPerformBlock(runLoop, CFRunLoopMode.commonModes.rawValue) { self.deliver(reply, for: url) }
+                CFRunLoopWakeUp(runLoop)
+            }
+            return
+        }
+        deliver(recorder.handle(recorded), for: url)
+    }
+
+    private func deliver(_ reply: FakeSupabaseServer.Reply, for url: URL) {
+        switch reply {
+        case .failure(let error):
+            client?.urlProtocol(self, didFailWithError: error)
+        case .response(let status, let data):
+            // The auth server answers in the API version the client asks for.
+            let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: [
+                "Content-Type": "application/json",
+                "X-Supabase-Api-Version": "2024-01-01",
+            ])!
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: data)
+            client?.urlProtocolDidFinishLoading(self)
+        }
+    }
+
+    override func stopLoading() {}
+
+    private static func body(of request: URLRequest) -> Data {
+        if let body = request.httpBody { return body }
+        guard let stream = request.httpBodyStream else { return Data() }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while stream.hasBytesAvailable {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            guard count > 0 else { break }
+            data.append(buffer, count: count)
+        }
+        return data
+    }
+}
+
+/// One request held back until the test opens it.
+final class HeldReply: @unchecked Sendable {
+    private let lock = NSLock()
+    private var release: (() -> Void)?
+    private var isOpen = false
+    private var watchers: [CheckedContinuation<Void, Never>] = []
+
+    /// Called from the loading thread with the work that answers the request.
+    func hold(_ work: @escaping () -> Void) {
+        let (runNow, waiting): (Bool, [CheckedContinuation<Void, Never>]) = lock.withLock {
+            if isOpen { return (true, []) }
+            release = work
+            let waiting = watchers
+            watchers = []
+            return (false, waiting)
+        }
+        waiting.forEach { $0.resume() }
+        if runNow { work() }
+    }
+
+    func untilArrived() async {
+        await withCheckedContinuation { continuation in
+            let arrived = lock.withLock {
+                if release != nil { return true }
+                watchers.append(continuation)
+                return false
+            }
+            if arrived { continuation.resume() }
+        }
+    }
+
+    func open() {
+        let work: (() -> Void)? = lock.withLock {
+            isOpen = true
+            defer { release = nil }
+            return release
+        }
+        work?()
+    }
+}
+
+/// supabase-swift's session storage, in memory. A test that "relaunches" builds a second
+/// gateway over the same storage.
+final class InMemoryAuthStorage: AuthLocalStorage, @unchecked Sendable {
+    private let lock = NSLock()
+    private var items: [String: Data] = [:]
+
+    func store(key: String, value: Data) throws { lock.withLock { items[key] = value } }
+    func retrieve(key: String) throws -> Data? { lock.withLock { items[key] } }
+    func remove(key: String) throws { _ = lock.withLock { items.removeValue(forKey: key) } }
+
+    var isEmpty: Bool { lock.withLock { items.isEmpty } }
+    /// The stored values, to tell one stored session from another.
+    var snapshot: [String: Data] { lock.withLock { items } }
+}
+
+/// A Supabase auth server in memory: password sign-in, refresh, user read, logout. Error
+/// bodies use the shape of API version 2024-01-01, which supabase-swift asks for:
+/// `{"code": "<error code>", "message": "..."}`.
+final class FakeSupabaseServer: @unchecked Sendable {
+    enum Reply {
+        case response(status: Int, data: Data)
+        case failure(URLError)
+
+        static func json(status: Int, _ object: [String: JSONValue]) -> Reply {
+            .response(status: status, data: try! JSONEncoder().encode(JSONValue.object(object)))
+        }
+    }
+
+    struct Account {
+        let email: String
+        let password: String
+        let userId: String
+        var metadata: [String: JSONValue]
+    }
+
+    private let lock = NSLock()
+    private var accounts: [String: Account] = [:]
+    private var accessTokens: [String: String] = [:]
+    private var refreshTokens: [String: String] = [:]
+    private var signInFailure: Reply?
+    private var userReadScript: [Reply] = []
+    private var refreshScript: [Reply] = []
+    private var heldUserRead: HeldReply?
+    /// Lifetime of issued access tokens. Below about 30 seconds supabase-swift treats a
+    /// session as expired at once.
+    var tokenLifetime: Int {
+        get { lock.withLock { lifetime } }
+        set { lock.withLock { lifetime = newValue } }
+    }
+    private var lifetime = 3600
+
+    func add(_ account: Account) {
+        lock.withLock { accounts[account.email] = account }
+    }
+
+    /// Ends every session of the user, as a sign-out on another device or a password
+    /// change would.
+    func revokeAll(userId: String) {
+        lock.withLock {
+            accessTokens = accessTokens.filter { $0.value != userId }
+            refreshTokens = refreshTokens.filter { $0.value != userId }
+        }
+    }
+
+    /// The next password sign-ins fail this way.
+    func failSignIn(with reply: Reply?) {
+        lock.withLock { signInFailure = reply }
+    }
+
+    /// The next `GET /auth/v1/user` requests get these replies, whatever the token.
+    func scriptUserReads(_ replies: Reply...) {
+        lock.withLock { userReadScript = replies }
+    }
+
+    /// The next refresh-token grants get these replies, and no token is used up.
+    func scriptRefreshes(_ replies: Reply...) {
+        lock.withLock { refreshScript = replies }
+    }
+
+    /// The next `GET /auth/v1/user` waits until the test opens `held`, then is answered
+    /// as the server stands at that moment.
+    func holdNextUserRead(_ held: HeldReply) {
+        lock.withLock { heldUserRead = held }
+    }
+
+    func takeHold(for request: RecordedRequest) -> HeldReply? {
+        lock.withLock {
+            guard request.method == "GET", request.path == "/auth/v1/user", let held = heldUserRead else { return nil }
+            heldUserRead = nil
+            return held
+        }
+    }
+
+    func reply(to request: RecordedRequest) -> Reply {
+        lock.withLock {
+            if request.method == "GET", request.path == "/auth/v1/user", !userReadScript.isEmpty {
+                return userReadScript.removeFirst()
+            }
+            if request.path == "/auth/v1/token", request.query["grant_type"] == "refresh_token", !refreshScript.isEmpty {
+                return refreshScript.removeFirst()
+            }
+            switch (request.method, request.path) {
+            case ("POST", "/auth/v1/token") where request.query["grant_type"] == "password":
+                if let signInFailure { return signInFailure }
+                let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any]
+                guard
+                    let email = body?["email"] as? String,
+                    let account = accounts[email],
+                    account.password == body?["password"] as? String
+                else {
+                    return .json(status: 400, ["code": .string("invalid_credentials"), "message": .string("Invalid login credentials")])
+                }
+                return issueSession(for: account)
+            case ("POST", "/auth/v1/token") where request.query["grant_type"] == "refresh_token":
+                let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any]
+                guard
+                    let token = body?["refresh_token"] as? String,
+                    let userId = refreshTokens.removeValue(forKey: token),
+                    let account = accounts.values.first(where: { $0.userId == userId })
+                else {
+                    return .json(status: 400, ["code": .string("refresh_token_not_found"), "message": .string("Invalid Refresh Token: Refresh Token Not Found")])
+                }
+                return issueSession(for: account)
+            case ("GET", "/auth/v1/user"):
+                guard
+                    let token = request.headers.first(where: { $0.key.lowercased() == "authorization" })?.value.replacingOccurrences(of: "Bearer ", with: ""),
+                    let userId = accessTokens[token],
+                    let account = accounts.values.first(where: { $0.userId == userId })
+                else {
+                    return .json(status: 401, ["code": .string("bad_jwt"), "message": .string("invalid JWT")])
+                }
+                return .response(status: 200, data: try! JSONEncoder().encode(userObject(account)))
+            case ("POST", "/auth/v1/logout"):
+                if
+                    let token = request.headers.first(where: { $0.key.lowercased() == "authorization" })?.value.replacingOccurrences(of: "Bearer ", with: ""),
+                    let userId = accessTokens.removeValue(forKey: token),
+                    request.query["scope"] != "local"
+                {
+                    accessTokens = accessTokens.filter { $0.value != userId }
+                    refreshTokens = refreshTokens.filter { $0.value != userId }
+                }
+                return .response(status: 204, data: Data())
+            default:
+                return .json(status: 404, ["msg": .string("not found")])
+            }
+        }
+    }
+
+    private func issueSession(for account: Account) -> Reply {
+        let access = Self.fakeJWT(sub: account.userId, lifetime: lifetime)
+        let refresh = "refresh-\(UUID().uuidString.lowercased())"
+        accessTokens[access] = account.userId
+        refreshTokens[refresh] = account.userId
+        let session: JSONValue = .object([
+            "access_token": .string(access),
+            "token_type": .string("bearer"),
+            "expires_in": .integer(lifetime),
+            "expires_at": .integer(Int(Date().timeIntervalSince1970) + lifetime),
+            "refresh_token": .string(refresh),
+            "user": userObject(account),
+        ])
+        return .response(status: 200, data: try! JSONEncoder().encode(session))
+    }
+
+    private func userObject(_ account: Account) -> JSONValue {
+        .object([
+            "id": .string(account.userId),
+            "aud": .string("authenticated"),
+            "role": .string("authenticated"),
+            "email": .string(account.email),
+            "created_at": .string("2026-01-01T00:00:00Z"),
+            "updated_at": .string("2026-01-01T00:00:00Z"),
+            "app_metadata": .object(["provider": .string("email")]),
+            "user_metadata": .object(account.metadata),
+        ])
+    }
+
+    private static func fakeJWT(sub: String, lifetime: Int) -> String {
+        func encode(_ object: [String: JSONValue]) -> String {
+            try! JSONEncoder().encode(JSONValue.object(object)).base64EncodedString()
+                .replacingOccurrences(of: "+", with: "-")
+                .replacingOccurrences(of: "/", with: "_")
+                .replacingOccurrences(of: "=", with: "")
+        }
+        let header = encode(["alg": .string("HS256"), "typ": .string("JWT")])
+        let payload = encode([
+            "sub": .string(sub),
+            "exp": .integer(Int(Date().timeIntervalSince1970) + lifetime),
+            "session_id": .string(UUID().uuidString.lowercased()),
+            "role": .string("authenticated"),
+        ])
+        return "\(header).\(payload).fake-signature"
+    }
+}
+
+// MARK: Vector accounts
+
+/// The vault accounts from web-vectors.json, written by the web code.
+struct VectorAccounts: Decodable {
+    struct Attempt: Decodable {
+        let passphrase: String
+        let result: String
+        let masterKeyHex: String?
+        let writes: [[String: JSONValue]]
+    }
+    struct Account: Decodable {
+        let name: String
+        let userId: String
+        let metadata: [String: JSONValue]
+        let attempts: [Attempt]
+
+        var email: String { "\(name)@example.invalid" }
+        var rightPassphrase: String { attempts.first { $0.result == "unlocked" }!.passphrase }
+        var wrongPassphrase: String { attempts.first { $0.result == "wrong" }?.passphrase ?? "not the passphrase at all" }
+        var masterKeyHex: String? { attempts.first { $0.result == "unlocked" }?.masterKeyHex }
+    }
+    private struct File: Decodable {
+        struct Vault: Decodable { let accounts: [Account] }
+        let vault: Vault
+    }
+
+    static let password = "fake-password-1"
+
+    static let all: [Account] = {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/web-vectors.json")
+        do {
+            return try JSONDecoder().decode(File.self, from: Data(contentsOf: url)).vault.accounts
+        } catch {
+            fatalError("web-vectors.json did not load: \(error)")
+        }
+    }()
+
+    static func named(_ name: String) -> Account {
+        guard let account = all.first(where: { $0.name == name }) else { fatalError("no account vector named \(name)") }
+        return account
+    }
+}
+
+extension FakeSupabaseServer {
+    func add(_ account: VectorAccounts.Account) {
+        add(Account(email: account.email, password: VectorAccounts.password, userId: account.userId, metadata: account.metadata))
+    }
+}
+
+func hex(_ key: MasterKey) -> String {
+    key.bytes.map { String(format: "%02x", $0) }.joined()
+}

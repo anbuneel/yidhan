@@ -1,0 +1,46 @@
+import Foundation
+
+/// The signed-in account, as far as the session needs it.
+public struct SignedInUser: Sendable, Equatable {
+    public let id: LowercaseUUID
+
+    public init(id: LowercaseUUID) {
+        self.id = id
+    }
+}
+
+/// Why an auth call failed. The server's own text travels in `.server` only so it can be
+/// mapped to the web's wording (`SignInErrorText`); it is never shown or logged as is.
+public enum AuthGatewayError: Error, Equatable, Sendable {
+    /// The server refused the session: a refresh token it no longer accepts, or a read
+    /// refused even after a fresh refresh. That session is already cleared. A rate limit
+    /// or a timeout is never this.
+    case sessionRejected
+    /// No connection, a timeout, or a response that never arrived.
+    case network
+    /// The server answered with an error.
+    case server(message: String)
+}
+
+/// What the app needs from the auth backend in milestone 166. It has no way to write:
+/// no `updateUser`, no table writes, no RPC. `YidhanSupabase` implements it over
+/// supabase-swift; tests implement it with fakes.
+public protocol AuthGateway: Sendable {
+    /// The stored session's user, or nil when none is stored.
+    ///
+    /// Refreshes the session when it has expired. A refresh the server refuses clears
+    /// the session and throws `.sessionRejected`. Anything passing (no connection, a
+    /// timeout, a rate limit, a server error) keeps the session and returns its user, so
+    /// the app can show the unlock screen; unlocking reads the server anyway.
+    func restoreSession() async throws -> SignedInUser?
+
+    /// Email and password sign-in (`signInWithPassword` on the web).
+    func signIn(email: String, password: String) async throws -> SignedInUser
+
+    /// Clears the stored session, then asks the server to end it. Never throws: a failed
+    /// request still leaves this device signed out.
+    func signOut() async
+
+    /// Reads the signed-in account fresh from the server on every call.
+    var metadataReader: any AccountMetadataReader { get }
+}
