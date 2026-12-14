@@ -201,6 +201,9 @@ public enum LetterRefusal: Equatable, Sendable {
     case trashed
     /// The note, or one of its tags, has changes the server has not confirmed.
     case notSynced
+    /// The open editor holds words that are not saved: a save failed or has not run.
+    /// The stored version is not what the screen shows, so it is not shared.
+    case unsavedWords
     /// The note has two versions.
     case conflict
     /// The note does not open with this key.

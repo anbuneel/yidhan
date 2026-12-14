@@ -76,9 +76,10 @@ final class SyncedNotes {
     /// letter gateway or the build has no letter host.
     func letterSheet(for noteId: LowercaseUUID, origin: LetterOrigin? = LetterOrigin(infoDictionary: Bundle.main.infoDictionary)) -> LetterSheetModel? {
         guard !registry.isRetired, let server = session.letterServer, let origin else { return nil }
-        let session = session, keyHolder = keyHolder
+        let session = session, keyHolder = keyHolder, registry = registry
         return LetterSheetModel(noteId: noteId, server: server, origin: origin, source: {
-            session.letterSource(noteId, keys: keyHolder.keys, keysUserId: keyHolder.userId)
+            let unsaved = registry.model(noteId)?.autosaver?.holdsUnsavedWords ?? false
+            return session.letterSource(noteId, keys: keyHolder.keys, keysUserId: keyHolder.userId, editorHoldsUnsavedWords: unsaved)
         }, keyHolder: keyHolder)
     }
 
@@ -162,7 +163,9 @@ private struct SyncedNoteView: View {
                         // 172-3. Saves the words on screen first; the sheet waits for them
                         // to sync before it shares.
                         Button(LetterCopy.menuItem, systemImage: "square.and.arrow.up") {
-                            model.flush(.checkpoint)
+                            // A failed save keeps its banner with Retry and Copy, and no
+                            // sheet opens: the stored version is not the words on screen.
+                            guard model.flush(.checkpoint) else { return }
                             letter = notes.letterSheet(for: noteId)
                         }
                         .accessibilityIdentifier("note-share-letter")

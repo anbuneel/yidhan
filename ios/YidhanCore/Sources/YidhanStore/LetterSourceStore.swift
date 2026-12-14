@@ -75,9 +75,12 @@ extension NoteSyncSession {
     }
 
     /// The note as a letter would carry it. `.closed` once the session closed or when
-    /// no key is held; `.otherUser` when the keys are another user's.
-    public func letterSource(_ noteId: LowercaseUUID, keys: MasterKey?, keysUserId: LowercaseUUID?) -> LetterSourceRead {
+    /// no key is held; `.otherUser` when the keys are another user's; `.unsavedWords`
+    /// when the open editor holds words the store does not have, since the stored
+    /// version would then be shared in place of the words on screen.
+    public func letterSource(_ noteId: LowercaseUUID, keys: MasterKey?, keysUserId: LowercaseUUID?, editorHoldsUnsavedWords: Bool) -> LetterSourceRead {
         guard !isClosed, let keys, let keysUserId else { return .refused(.closed) }
+        if editorHoldsUnsavedWords { return .refused(.unsavedWords) }
         do {
             return try store.letterSource(noteId: noteId, keys: keys, keysUserId: keysUserId)
         } catch {

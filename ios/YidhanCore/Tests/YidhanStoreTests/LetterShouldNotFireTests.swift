@@ -119,8 +119,26 @@ struct LetterShouldNotFireTests {
     @Test func noKeyHeldMeansNoLetter() async throws {
         let harness = try await HostHarness()
         let noteId = try await harness.syncedNoteWithTags()
-        #expect(harness.session.letterSource(noteId, keys: nil, keysUserId: Kit.testUser) == .refused(.closed))
-        #expect(harness.session.letterSource(noteId, keys: Kit.key(), keysUserId: Kit.otherUser) == .refused(.otherUser))
+        #expect(harness.session.letterSource(noteId, keys: nil, keysUserId: Kit.testUser, editorHoldsUnsavedWords: false) == .refused(.closed))
+        #expect(harness.session.letterSource(noteId, keys: Kit.key(), keysUserId: Kit.otherUser, editorHoldsUnsavedWords: false) == .refused(.otherUser))
+    }
+
+    /// Review finding (Codex, PR #354): a save that failed or has not run leaves the
+    /// stored, synced version behind the words on screen. That version must not be shared.
+    @Test func aNoteWhoseEditorHoldsUnsavedWordsSendsNoRequest() async throws {
+        let harness = try await HostHarness()
+        let noteId = try await harness.syncedNoteWithTags()
+        let (saver, _, _) = try harness.editor(noteId)
+        saver.title = "Fake words not saved yet"
+        #expect(saver.holdsUnsavedWords)
+        #expect(harness.session.storedNote(noteId)?.syncStatus == "synced", "the store still holds the old, synced version")
+        harness.fake.clearLog()
+        let model = try harness.letterModel(noteId, unsavedWords: { saver.holdsUnsavedWords })
+        await model.load()
+        #expect(model.phase == .refused(.unsavedWords))
+        await model.create()
+        #expect(harness.shareRequests.isEmpty)
+        #expect(model.link == nil)
     }
 
     // MARK: Expiry

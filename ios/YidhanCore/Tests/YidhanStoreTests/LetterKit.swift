@@ -32,10 +32,12 @@ extension HostHarness {
         return noteId
     }
 
-    func letterModel(_ noteId: LowercaseUUID, now: @escaping () -> Date = Date.init, makeLetter: ((LetterPayload) throws -> NewLetter)? = nil) throws -> LetterSheetModel {
+    func letterModel(_ noteId: LowercaseUUID, now: @escaping () -> Date = Date.init, unsavedWords: @escaping @MainActor () -> Bool = { false }, makeLetter: ((LetterPayload) throws -> NewLetter)? = nil) throws -> LetterSheetModel {
         let server = try #require(session.letterServer)
         let session = session, holder = holder
-        let source: @MainActor () -> LetterSourceRead = { session.letterSource(noteId, keys: holder.keys, keysUserId: holder.userId) }
+        let source: @MainActor () -> LetterSourceRead = {
+            session.letterSource(noteId, keys: holder.keys, keysUserId: holder.userId, editorHoldsUnsavedWords: unsavedWords())
+        }
         if let makeLetter {
             return LetterSheetModel(noteId: noteId, server: server, origin: LetterKit.origin, source: source, keyHolder: holder, now: now, makeLetter: makeLetter)
         }
