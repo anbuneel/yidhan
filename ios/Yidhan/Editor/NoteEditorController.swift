@@ -258,7 +258,8 @@ final class NoteEditorController: NSObject {
             for: state.block,
             after: previous,
             textList: textList(for: state.block),
-            listIndent: style.listIndent(kind: state.block, itemCount: 1)
+            listIndent: style.listIndent(kind: state.block, itemCount: 1),
+            markerWidth: style.markerWidth(kind: state.block, itemCount: 1)
         )
         textView.typingAttributes = attributes
     }
@@ -320,12 +321,14 @@ final class NoteEditorController: NSObject {
             if kind.isListItem {
                 while end < paragraphs.count, kinds[end] == kind { end += 1 }
             }
-            let listIndent = kind.isListItem ? style.listIndent(kind: kind, itemCount: listLength(from: paragraphs[index], kind: kind)) : 0
+            let itemCount = kind.isListItem ? listLength(from: paragraphs[index], kind: kind) : 0
+            let listIndent = kind.isListItem ? style.listIndent(kind: kind, itemCount: itemCount) : 0
+            let markerWidth = kind.isListItem ? style.markerWidth(kind: kind, itemCount: itemCount) : 0
             for position in index..<end {
                 let paragraph = paragraphs[position]
                 defer { previous = kind }
                 guard paragraph.full.length > 0 else { continue }
-                let paragraphStyle = style.paragraphStyle(for: kind, after: previous, textList: textList(for: kind), listIndent: listIndent)
+                let paragraphStyle = style.paragraphStyle(for: kind, after: previous, textList: textList(for: kind), listIndent: listIndent, markerWidth: markerWidth)
                 storage.addAttributes([.paragraphStyle: paragraphStyle, .foregroundColor: style.color(for: kind)], range: paragraph.full)
                 storage.enumerateAttribute(.yidhanMarks, in: paragraph.full, options: []) { value, run, _ in
                     let marks = (value as? NSNumber).map { EditableMarks(rawValue: $0.uint8Value) } ?? []

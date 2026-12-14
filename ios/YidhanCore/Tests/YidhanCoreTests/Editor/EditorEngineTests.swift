@@ -317,3 +317,9 @@ struct EditorEngineTests {
         #expect(session.isChanged)
     }
 }
+
+/// The renderer fixture the editor gallery compares read and edited.
+@Test func theEditableSubsetFixtureOpensEditable() throws {
+    let session = try EditorKit.session(try Fixture.html("editable-subset"))
+    #expect(!session.isChanged)
+}

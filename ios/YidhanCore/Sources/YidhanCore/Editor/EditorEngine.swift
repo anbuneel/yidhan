@@ -276,10 +276,12 @@ public final class EditorEngine {
         return Snapshot(text: text, lastBlock: lastBlock)
     }
 
+    /// `lastBlock` is set first: replacing the storage runs the app's storage delegate,
+    /// which reads the last paragraph's kind from it.
     public func restore(_ snapshot: Snapshot) {
-        storage.setAttributedString(snapshot.text)
         lastBlock = snapshot.lastBlock
         pending = nil
+        storage.setAttributedString(snapshot.text)
     }
 
     /// Forgets marks chosen with a caret. The app calls this when the caret moves.

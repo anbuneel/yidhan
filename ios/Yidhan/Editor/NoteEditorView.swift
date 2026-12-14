@@ -59,6 +59,9 @@ struct EditorToolbar: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
         }
+        // The bar's labels stop growing at the first accessibility size, so every
+        // command still fits a thumb's width; the note text itself keeps scaling.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .background(Theme.bgSecondary)
         .overlay(alignment: .top) {
             Rectangle().fill(Theme.glassBorder).frame(height: 1)
@@ -96,6 +99,7 @@ private struct ToolbarButton<Content: View>: View {
     var body: some View {
         Button(action: action) {
             content()
+                .padding(.horizontal, 6)
                 .frame(minWidth: 36, minHeight: 36)
                 .foregroundStyle(isActive ? Theme.onAccent : Theme.textSecondary)
                 .background(isActive ? Theme.accent : Color.clear, in: RoundedRectangle(cornerRadius: 8))

@@ -276,6 +276,17 @@ struct EditorSelfCheck {
         while undo.canRedo { undo.redo(); await settle() }
         try expect(html(controller) == edited, "redo gave \(html(controller))")
         try expect(controller.usesTextKit2, "fell back to TextKit 1")
+        // Found by hand: undo of a heading on the last paragraph left its heading font.
+        let last = try await editor("<p>a</p><p>last words</p>")
+        let lastUndo = try requireUndo(last.textView)
+        last.textView.selectedRange = NSRange(location: 4, length: 0)
+        let bodyFont = last.textView.textStorage.attribute(.font, at: 4, effectiveRange: nil) as? UIFont
+        last.setBlock(.heading(.two))
+        await settle()
+        lastUndo.undo()
+        await settle()
+        let fontAfter = last.textView.textStorage.attribute(.font, at: 4, effectiveRange: nil) as? UIFont
+        try expect(fontAfter == bodyFont, "last paragraph font after undo: \(String(describing: fontAfter))")
         return "\(steps) undo steps"
     }
 

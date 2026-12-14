@@ -45,8 +45,8 @@ struct EditorStyle {
 
     /// The space above a paragraph, as the reader spaces blocks: 1em between top-level
     /// blocks, or a larger margin that collapses with it; list items sit `itemGap` plus
-    /// a line's spacing apart. TextKit already adds the previous paragraph's line
-    /// spacing under its last line, so that is taken off.
+    /// a line's spacing apart. TextKit 2 puts a paragraph's own line spacing above its
+    /// first line (measured against the reader on the simulator), so that is taken off.
     func spacingBefore(_ kind: EditorBlockKind, after previous: EditorBlockKind?) -> CGFloat {
         guard let previous else { return 0 }
         let gap: CGFloat
@@ -55,7 +55,7 @@ struct EditorStyle {
         } else {
             gap = max(1, Self.bottomMargin(previous), Self.topMargin(kind)) * em
         }
-        return max(0, gap - lineSpacing(for: previous))
+        return max(0, gap - lineSpacing(for: kind))
     }
 
     /// `BlockMargins.top`, for the editor's kinds.
@@ -81,21 +81,26 @@ struct EditorStyle {
     /// Where an item's text starts: the reader's marker column, as wide as the widest
     /// marker in the list plus its gap, and never narrower than the web's indent.
     func listIndent(kind: EditorBlockKind, itemCount: Int) -> CGFloat {
+        max(ListMetrics.indent(em: em), markerWidth(kind: kind, itemCount: itemCount) + ListMetrics.markerGap(em: em))
+    }
+
+    /// The width of the widest marker in a list of this length.
+    func markerWidth(kind: EditorBlockKind, itemCount: Int) -> CGFloat {
         let label: String
         switch kind {
         case .orderedItem: label = "\(max(itemCount, 1))."
         default: label = "\u{2022}"
         }
         let markerFont = font(for: kind, marks: [])
-        let width = (label as NSString).size(withAttributes: [.font: markerFont]).width
-        return max(ListMetrics.indent(em: em), ceil(width) + ListMetrics.markerGap(em: em))
+        return ceil((label as NSString).size(withAttributes: [.font: markerFont]).width)
     }
 
     func paragraphStyle(
         for kind: EditorBlockKind,
         after previous: EditorBlockKind?,
         textList: NSTextList?,
-        listIndent: CGFloat
+        listIndent: CGFloat,
+        markerWidth: CGFloat = 0
     ) -> NSParagraphStyle {
         let style = NSMutableParagraphStyle()
         style.lineSpacing = lineSpacing(for: kind)
@@ -104,10 +109,13 @@ struct EditorStyle {
             style.textLists = [textList]
             style.headIndent = listIndent
             style.firstLineHeadIndent = listIndent
-            // The marker ends a gap before the text, right-aligned, as the reader's
-            // marker column is.
+            // On the iOS 27.2 simulator TextKit 2 places list markers and item text
+            // itself: these indents and tab stops did not move them (tried 0 and the
+            // reader's indent). Item text starts about 35 pt in, where the reader puts it
+            // about 18 pt in, and the marker takes the text colour, not the accent.
+            // 167-4 owns list drawing; the values here are what the reader would use.
             style.tabStops = [
-                NSTextTab(textAlignment: .right, location: listIndent - ListMetrics.markerGap(em: em)),
+                NSTextTab(textAlignment: .natural, location: max(0, listIndent - ListMetrics.markerGap(em: em) - markerWidth)),
                 NSTextTab(textAlignment: .natural, location: listIndent),
             ]
             style.defaultTabInterval = listIndent
