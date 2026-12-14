@@ -14,7 +14,7 @@ struct LiveUpdatesTests {
         let harness = try await HostHarness()
         await harness.unlockAndSettle()
         let runs = harness.session.fullSyncRuns
-        #expect(harness.clock.waiting == [.seconds(60)])
+        #expect(harness.clock.waiting == [.seconds(60), .seconds(120)], "the timed pull, and the streams' stable time")
         // A note another device wrote, whose realtime event never came.
         let id = try harness.serverNote(title: "Fake missed title", html: "<p>Fake missed words</p>")
 
@@ -43,7 +43,7 @@ struct LiveUpdatesTests {
         #expect(!harness.session.liveUpdatesOff)
         #expect(harness.session.engine.isRealtimeActive)
         #expect(harness.source.attempts == 2 && harness.source.subscribeCount == 1)
-        #expect(harness.clock.waiting == [.seconds(58)], "only the timed pull waits")
+        #expect(harness.clock.waiting == [.seconds(58), .seconds(120)], "only the timed pull and the stable time wait")
     }
 
     @Test func aStreamTheServerClosesIsOpenedAgain() async throws {
@@ -94,9 +94,9 @@ struct LiveUpdatesTests {
         harness.source.failSubscribe = false
         harness.host.appBecameActive()
         await harness.settleAll()
-        // The foreground's own sync subscribed; only the timed pull waits.
+        // The foreground's own sync subscribed; no retry waits.
         #expect(!harness.session.liveUpdatesOff)
-        #expect(harness.clock.waiting == [.seconds(60)])
+        #expect(harness.clock.waiting == [.seconds(60), .seconds(120)])
     }
 
     @Test func theNetworkComingBackStartsTheTimersAgain() async throws {
@@ -108,7 +108,7 @@ struct LiveUpdatesTests {
         harness.reachability.report(true)
         await harness.until { !harness.session.networkOffline }
         await harness.settleAll()
-        #expect(harness.clock.waiting == [.seconds(60)])
+        #expect(harness.clock.waiting == [.seconds(60), .seconds(120)])
     }
 
     @Test func theRetryWaitsDoubleUpToTheCap() {

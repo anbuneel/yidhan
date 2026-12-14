@@ -106,6 +106,13 @@ private final class SupabaseRealtimeSubscription: RealtimeHandle, @unchecked Sen
 
     /// Watches each channel's status after its join. The first drop to `unsubscribed`
     /// calls `onEnded`, once. Our own cancel stops the watch first.
+    ///
+    /// The channels join one after another and the watch starts after the last. A
+    /// channel that dropped while a later one was joining is still seen:
+    /// `statusChange` yields the current status first to each new subscriber
+    /// (supabase-swift 2.55.8, `RealtimeChannel+Status.swift`, `continuation.yield(lastStatus)`).
+    /// That end then arrives before `subscribe` returns, and the session treats it as an
+    /// end, not a success.
     func watch(onEnded: @escaping @Sendable () -> Void) {
         let channels = lock.withLock { self.channels }
         let tasks = channels.map { channel in

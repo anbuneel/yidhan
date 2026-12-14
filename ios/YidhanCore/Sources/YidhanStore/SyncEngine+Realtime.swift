@@ -81,7 +81,12 @@ extension SyncEngine {
                 return false
             }
             // A stop came while the streams were opening.
-            if stale { await subscription.cancel() }
+            if stale {
+                await subscription.cancel()
+            } else {
+                let hook = lock.withLock { afterRealtimeStored }
+                hook?()
+            }
         }.value
     }
 

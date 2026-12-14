@@ -58,13 +58,19 @@ public struct LiveUpdatesPolicy: Equatable, Sendable {
     public var subscribeFirstRetry: Duration
     /// The longest wait between two subscribe attempts.
     public var subscribeMaxRetry: Duration
+    /// How long streams must stay open before the waits start again from the shortest.
+    /// Streams that end sooner count as one more failure, so a server that closes each
+    /// channel right after the join is not asked again every 2 seconds.
+    public var stableAfter: Duration
 
-    public init(pullInterval: Duration, subscribeFirstRetry: Duration, subscribeMaxRetry: Duration) {
+    public init(pullInterval: Duration, subscribeFirstRetry: Duration, subscribeMaxRetry: Duration, stableAfter: Duration? = nil) {
         self.pullInterval = pullInterval
         self.subscribeFirstRetry = subscribeFirstRetry
         self.subscribeMaxRetry = subscribeMaxRetry
+        self.stableAfter = stableAfter ?? subscribeMaxRetry * 2
     }
 
+    /// Stable after 120 seconds: twice the longest wait.
     public static let standard = LiveUpdatesPolicy(pullInterval: .seconds(60), subscribeFirstRetry: .seconds(2), subscribeMaxRetry: .seconds(60))
 
     /// The wait before the next subscribe, after `failures` failed in a row (1 or more):
@@ -88,13 +94,21 @@ final class LiveUpdatesFallback {
     /// Live updates were wanted and are not running: the last subscribe failed, or the
     /// streams stopped on their own, and no subscribe has worked since.
     private(set) var liveUpdatesOff = false
-    /// Subscribes that failed in a row. Reset by one that works.
+    /// Subscribes that failed in a row, and streams that ended before they were stable.
+    /// Reset once streams have stayed open for `stableAfter`.
     private(set) var subscribeFailures = 0
 
     @ObservationIgnored private let clock: any SyncClock
     @ObservationIgnored let policy: LiveUpdatesPolicy
     @ObservationIgnored private var pullTimer: (any SyncClockTimer)?
     @ObservationIgnored private var subscribeTimer: (any SyncClockTimer)?
+    /// Runs while open streams are not yet stable.
+    @ObservationIgnored private var stableTimer: (any SyncClockTimer)?
+    /// The end of the current streams was already counted. One end can be reported twice:
+    /// by the engine, and by the subscribe that finds its streams gone on return.
+    @ObservationIgnored private var endCounted = false
+    /// The current streams stayed open for `stableAfter`.
+    @ObservationIgnored private var streamsStable = false
     /// Whether a failure may be tried again. A refused session or a refusal is not.
     @ObservationIgnored private var mayRetrySubscribe = false
     @ObservationIgnored var isActive: @MainActor () -> Bool = { false }
@@ -122,16 +136,31 @@ final class LiveUpdatesFallback {
         if liveUpdatesOff, mayRetrySubscribe, subscribeTimer == nil { scheduleSubscribe() }
     }
 
+    /// A subscribe is about to start.
+    func subscribeStarting() {
+        endCounted = false
+        streamsStable = false
+    }
+
+    /// Streams are open. The failure count stays until they have been open for
+    /// `stableAfter`.
     func subscribeSucceeded() {
         liveUpdatesOff = false
-        subscribeFailures = 0
         mayRetrySubscribe = false
         subscribeTimer?.cancel()
         subscribeTimer = nil
+        stableTimer?.cancel()
+        stableTimer = clock.after(policy.stableAfter) { [weak self] in
+            self?.stableTimer = nil
+            self?.subscribeFailures = 0
+            self?.streamsStable = true
+        }
     }
 
     /// A subscribe failed. `retry` is false for a failure the next try would hit again.
     func subscribeFailed(retry: Bool) {
+        stableTimer?.cancel()
+        stableTimer = nil
         liveUpdatesOff = true
         subscribeFailures += 1
         mayRetrySubscribe = retry
@@ -140,11 +169,17 @@ final class LiveUpdatesFallback {
         update()
     }
 
-    /// Open streams stopped on their own. The first retry waits the shortest time.
+    /// Open streams stopped on their own. Streams that were stable start the waits again
+    /// from the shortest; streams that ended sooner add one failure.
     func liveEnded() {
+        guard !endCounted else { return }
+        endCounted = true
+        // Streams that ended before they were stable, even while still opening, add one.
+        subscribeFailures = streamsStable ? 1 : subscribeFailures + 1
+        streamsStable = false
+        stableTimer?.cancel()
+        stableTimer = nil
         liveUpdatesOff = true
-        // Counted as one failure, so the first retry waits the shortest time.
-        subscribeFailures = 1
         mayRetrySubscribe = true
         subscribeTimer?.cancel()
         subscribeTimer = nil
@@ -154,6 +189,8 @@ final class LiveUpdatesFallback {
     func stopTimers() {
         pullTimer?.cancel()
         pullTimer = nil
+        stableTimer?.cancel()
+        stableTimer = nil
         subscribeTimer?.cancel()
         subscribeTimer = nil
     }
@@ -210,30 +247,50 @@ extension NoteSyncSession {
         guard liveFallbackMayRun, !subscribing else { return }
         realtimeWanted = true
         subscribeRetries += 1
-        fallback.retryTask = Task { [weak self] in await self?.startRealtimeIfWanted() }
+        fallback.retryTask = Task { [weak self] in await self?.startRealtimeIfWanted(catchUp: true) }
     }
 
-    /// Open streams stopped on their own.
+    /// Open streams stopped on their own. Only the retry subscribes again (it sets
+    /// `realtimeWanted`), so the timed pull does not add attempts outside its waits.
     func realtimeEnded() {
         guard !syncStopped, !isClosed else { return }
-        realtimeWanted = true
         fallback.liveEnded()
     }
 
     /// Subscribes when realtime is wanted, at the end of a full sync or from the retry
     /// timer. One subscribe at a time: a second asked for meanwhile is dropped, as the
-    /// first one's answer covers it.
-    func startRealtimeIfWanted() async {
-        guard !syncStopped, !inBackground, realtimeWanted, !subscribing else { return }
+    /// first one's answer covers it. Never while the database is behind: realtime stays
+    /// wanted, and the full sync that finds the database caught up subscribes.
+    ///
+    /// `catchUp`: the retry timer's subscribe. Events sent while the streams were down
+    /// are lost, so a subscribe that works asks for one full sync after it.
+    func startRealtimeIfWanted(catchUp: Bool = false) async {
+        guard !syncStopped, !inBackground, realtimeWanted, !subscribing,
+              databaseBehind == nil, !schemaGate.blocksWrites else { return }
         realtimeWanted = false
         subscribing = true
+        fallback.subscribeStarting()
         do {
             try await engine.startRealtime(source: parts.realtime, links: parts.server)
             subscribing = false
-            // A foreground or a network change that asked meanwhile is answered by this
-            // subscribe: it started in the foreground, online.
-            realtimeWanted = false
-            if !syncStopped { fallback.subscribeSucceeded() }
+            if syncStopped {
+                // Handled below.
+            } else if engine.isRealtimeActive {
+                // A foreground or a network change that asked meanwhile is answered by
+                // this subscribe: it started in the foreground, online.
+                realtimeWanted = false
+                fallback.subscribeSucceeded()
+                if catchUp { requestCatchUpSync() }
+            } else {
+                // The streams ended while they were opening: the engine dropped them
+                // and returned without an error. That is an end, not a success.
+                realtimeEnded()
+            }
+        } catch LocalNoteDatabase.Failure.databaseBehind {
+            // The database fell behind while this subscribe was on its way. Not a
+            // failure of realtime: it stays wanted for the sync that clears the block.
+            subscribing = false
+            realtimeWanted = true
         } catch {
             subscribing = false
             // The retry timer tries again, and so do the next foreground and the network
@@ -251,5 +308,16 @@ extension NoteSyncSession {
             }
         }
         if syncStopped { engine.stopRealtime() }
+    }
+
+    /// One full sync after streams came back: it pulls what was sent while they were
+    /// down. A sync already running may have pulled before the streams came back, so
+    /// one more runs after it.
+    private func requestCatchUpSync() {
+        if running == nil {
+            requestFullSync()
+        } else {
+            fullSyncAfterRunning()
+        }
     }
 }

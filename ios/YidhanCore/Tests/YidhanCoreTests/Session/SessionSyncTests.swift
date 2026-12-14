@@ -243,6 +243,39 @@ struct SessionSyncTests {
         #expect(sync.calls.last == .library(refresh: true))
     }
 
+    /// PR 363 review: the first sync failed, so the library shows a failure. Retry and a
+    /// pull from that screen must sync again: the owner (`NoteSyncHost.localLibrary`)
+    /// runs a sync only when asked to refresh, and its first sync has already finished.
+    @Test func retryFromAFailedLibraryAsksForASync() async {
+        let harness = SessionHarness(accounts: ["migrated"])
+        let sync = RecordingSync()
+        sync.testUser = harness.stores["migrated"]!.userId
+        harness.session.attachSync(sync)
+        await harness.signInAndUnlock("migrated")
+        sync.libraryAnswer = .failure(.offline)
+        await harness.session.loadLibrary()
+        #expect(harness.session.library.state == .failed(.offline))
+
+        // The server is back, but only a sync finds out.
+        sync.libraryAnswer = .success([])
+        await harness.session.loadLibrary()
+        #expect(sync.calls.last == .library(refresh: true))
+        #expect(harness.session.library.state == .loaded(notes: [], refreshFailure: nil))
+    }
+
+    @Test func retryFromUnsafeDataStillFailsClosed() async {
+        let harness = SessionHarness(accounts: ["migrated"])
+        let sync = RecordingSync()
+        sync.testUser = harness.stores["migrated"]!.userId
+        harness.session.attachSync(sync)
+        await harness.signInAndUnlock("migrated")
+        sync.libraryAnswer = .failure(.unsafeData)
+        await harness.session.loadLibrary()
+        await harness.session.loadLibrary()
+        #expect(sync.calls.last == .library(refresh: true))
+        #expect(harness.session.library.state == .failed(.unsafeData))
+    }
+
     @Test func aLocalChangeReloadsTheLibraryWithoutASync() async {
         let harness = SessionHarness(accounts: ["migrated"])
         let sync = RecordingSync()

@@ -458,11 +458,9 @@ struct FadedNotesScreen: View {
         }
     }
 
-    /// Pull to refresh: one full sync, joined if one runs. The list reloads when the
-    /// store changed (`revision`), and again here in case a failed read left it empty.
+    /// Pull to refresh: one full sync, joined if one runs (`NoteActions.refreshFaded`).
     private func refresh() async {
-        await actions.session.syncAndWait()
-        actions.loadFaded()
+        await actions.refreshFaded()
     }
 }
 

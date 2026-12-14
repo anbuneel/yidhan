@@ -28,6 +28,11 @@ final class FakeRealtimeSource: RealtimeSource, @unchecked Sendable {
     var subscribeError: (any Error)?
     /// How long a subscribe takes before it answers, as joining channels does.
     var subscribeDelay: Duration?
+    /// Holds the next subscribe until the test opens it.
+    var subscribeHold: SubscribeHold?
+    /// Runs inside a subscribe that works, after the streams are open and before the
+    /// handle is returned: a channel that ends while the subscribe is still returning.
+    var beforeReturning: (@Sendable () -> Void)?
     /// How long a cancel takes, as removing a channel over the socket does. The fake's
     /// channels are shared by name, as the real source's are: a late cancel of an old
     /// handle closes the stream a newer subscribe opened.
@@ -42,11 +47,13 @@ final class FakeRealtimeSource: RealtimeSource, @unchecked Sendable {
     }
 
     func subscribe(_ handler: @escaping @Sendable (RealtimeEvent) -> Void, onEnded: @escaping @Sendable () -> Void) async throws -> any RealtimeHandle {
-        let delay: Duration? = lock.withLock {
+        let (delay, hold): (Duration?, SubscribeHold?) = lock.withLock {
             attempts += 1
-            return subscribeDelay
+            defer { subscribeHold = nil }
+            return (subscribeDelay, subscribeHold)
         }
         if let delay { try? await Task.sleep(for: delay) }
+        await hold?.wait()
         try lock.withLock {
             if let subscribeError { throw subscribeError }
             if failSubscribe { throw SyncFailure.transport(URLError(.cannotConnectToHost)) }
@@ -56,6 +63,8 @@ final class FakeRealtimeSource: RealtimeSource, @unchecked Sendable {
             self.onEnded = onEnded
             allEndings.append(onEnded)
         }
+        let before = lock.withLock { beforeReturning }
+        before?()
         return Handle(source: self)
     }
 
@@ -213,5 +222,51 @@ extension WriteHarness {
 
     func cursorRow(_ entity: String) throws -> Int64? {
         try store.queue.read { db in try Int64.fetchOne(db, sql: "SELECT cursor FROM pullCursors WHERE entity = ?", arguments: [entity]) }
+    }
+}
+
+/// A subscribe held until the test opens it.
+final class SubscribeHold: @unchecked Sendable {
+    private let lock = NSLock()
+    private var isOpen = false
+    private var arrived = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+    private var arrivals: [CheckedContinuation<Void, Never>] = []
+
+    func wait() async {
+        let arriving: [CheckedContinuation<Void, Never>] = lock.withLock {
+            arrived = true
+            defer { arrivals = [] }
+            return arrivals
+        }
+        arriving.forEach { $0.resume() }
+        await withCheckedContinuation { continuation in
+            let now = lock.withLock {
+                if isOpen { return true }
+                waiters.append(continuation)
+                return false
+            }
+            if now { continuation.resume() }
+        }
+    }
+
+    func untilArrived() async {
+        await withCheckedContinuation { continuation in
+            let now = lock.withLock {
+                if arrived { return true }
+                arrivals.append(continuation)
+                return false
+            }
+            if now { continuation.resume() }
+        }
+    }
+
+    func open() {
+        let waiting: [CheckedContinuation<Void, Never>] = lock.withLock {
+            isOpen = true
+            defer { waiters = [] }
+            return waiters
+        }
+        waiting.forEach { $0.resume() }
     }
 }

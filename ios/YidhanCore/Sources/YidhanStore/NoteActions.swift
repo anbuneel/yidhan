@@ -192,6 +192,15 @@ public final class NoteActions {
         }
     }
 
+    /// Pull to refresh in the faded view: one full sync, joined if one runs, then the
+    /// trash read again. If the view closed meanwhile, nothing is read: its notes stay
+    /// out of memory.
+    public func refreshFaded() async {
+        await session.syncAndWait()
+        guard fadedShown, !isRetired else { return }
+        loadFaded()
+    }
+
     /// The faded view closed: its notes leave memory.
     public func closeFaded() {
         fadedShown = false

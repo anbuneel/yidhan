@@ -200,6 +200,12 @@ public final class NoteSyncSession {
         }
     }
 
+    /// A full sync after the one running now, once (`LiveUpdatesFallback.swift`).
+    func fullSyncAfterRunning() {
+        guard !syncStopped, running != nil else { return }
+        fullAgain = true
+    }
+
     /// A push, after a local save. Waits for a running sync, once.
     public func requestPush() {
         guard !syncStopped else { return }

@@ -68,6 +68,8 @@ public final class SyncEngine: @unchecked Sendable {
     var realtimeTail: Task<Void, Never>?
     var realtimeLinks: (any NoteLinkReader)?
     var realtimeObserver: (@Sendable (RealtimeEvent, RealtimeOutcome) -> Void)?
+    /// Tests use this to act right after a start stored its streams, before it returns.
+    var afterRealtimeStored: (@Sendable () -> Void)?
     /// Told when open streams stopped without a cancel (`observeRealtimeEnded`).
     var realtimeEndedObserver: (@Sendable () -> Void)?
 

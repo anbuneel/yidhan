@@ -73,16 +73,24 @@ struct LiveUpdatesShouldNotFireTests {
         harness.source.failSubscribe = true
         await harness.unlockAndSettle()
         let session = harness.session
-        // The retry fires and its subscribe is on its way when the vault locks.
+        // The retry fires and its subscribe is held at the source.
         harness.source.failSubscribe = false
-        harness.source.subscribeDelay = .milliseconds(80)
+        let hold = SubscribeHold()
+        harness.source.subscribeHold = hold
         harness.clock.advance(by: .seconds(2))
         #expect(session.subscribeRetries == 1)
+        await hold.untilArrived()
+        #expect(harness.source.attempts == 2, "the retry's subscribe is in flight")
+
+        // The vault locks while it is on its way; then the join answers.
         harness.lock()
+        hold.open()
         await session.fallback.retryTask?.value
         await session.engine.realtimeSettled()
 
-        #expect(!harness.source.isOpen, "the late subscribe was closed")
+        #expect(harness.source.subscribeCount == 1, "the join answered after the lock")
+        #expect(harness.source.cancelCount == 1, "and its streams were closed")
+        #expect(!harness.source.isOpen)
         #expect(!session.engine.isRealtimeActive)
         #expect(harness.clock.waiting.isEmpty)
     }
@@ -186,13 +194,17 @@ struct LiveUpdatesShouldNotFireTests {
         harness.source.failSubscribe = true
         await harness.unlockAndSettle()
         harness.source.failSubscribe = false
-        // Long enough that the foreground's sync ends while the retry still waits.
-        harness.source.subscribeDelay = .milliseconds(400)
+        let hold = SubscribeHold()
+        harness.source.subscribeHold = hold
         harness.clock.advance(by: .seconds(2))
         #expect(harness.session.subscribeRetries == 1)
-        await harness.until { harness.source.attempts == 2 }
-        // The retry's subscribe is on its way; the app comes back to the foreground.
+        await hold.untilArrived()
+        // The retry's subscribe is held; the app comes back to the foreground, and its
+        // sync ends while the subscribe still waits.
         harness.host.appBecameActive()
+        await harness.session.settle()
+        #expect(harness.source.attempts == 2, "the foreground's sync did not subscribe again")
+        hold.open()
         await harness.settleAll()
 
         #expect(harness.source.attempts == 2)
@@ -215,7 +227,7 @@ struct LiveUpdatesShouldNotFireTests {
         #expect(!harness.session.liveUpdatesOff)
         #expect(harness.session.engine.isRealtimeActive)
         #expect(harness.source.isOpen)
-        #expect(harness.clock.waiting == [.seconds(60)], "no retry was set")
+        #expect(harness.clock.waiting == [.seconds(60), .seconds(120)], "no retry was set")
 
         // After a lock, the current streams' end is ignored too.
         let session = harness.session
