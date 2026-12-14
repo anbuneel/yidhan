@@ -281,6 +281,52 @@ struct NoteSyncHostShouldNotFireTests {
         #expect(harness.fake.requests.count == sent)
     }
 
+    @Test func aRefusalDuringAPushIsReportedAndTheWriteIsKept() async throws {
+        let harness = try await HostHarness()
+        await harness.unlockAndSettle()
+        harness.fake.revokeAll(userId: Kit.testUser)
+        if let token = harness.write.accessToken { harness.fake.expire(token: token) }
+        let (saver, editor, _) = try harness.editor(nil)
+        Kit.typeAtEnd("Fake unsent words", editor)
+        #expect(saver.flush(.debounce))
+        await harness.session.settle()
+        #expect(harness.refusals == 1, "a save's push must report a refused session")
+        let entry = try #require(try harness.store.queueEntries().first)
+        #expect(entry.retryCount == 0 && entry.status == "pending", "the write is as it was")
+    }
+
+    @Test func aRefusedSessionKeepsUnsentWordsOnDisk() async throws {
+        let harness = try await HostHarness()
+        await harness.unlockAndSettle()
+        harness.fake.script(.failure(URLError(.timedOut))) { $0.method == "GET" && $0.table == "notes" }
+        let (saver, editor, _) = try harness.editor(nil)
+        Kit.typeAtEnd("Fake unsent words", editor)
+        saver.flush(.debounce)
+        await harness.session.settle()
+        // What AppSession does on a refusal: lock and close, no deletion.
+        harness.lock()
+        #expect(!harness.files().isEmpty)
+        let reopened = try Kit.open(harness.directory)
+        #expect(try reopened.queueEntries().count == 1)
+        #expect(try reopened.counts().notes == 1)
+    }
+
+    @Test func anEntryHeldForAConflictDoesNotLoopTheRetryTimer() async throws {
+        let harness = try await HostHarness(retryPolicy: RetryPolicy(baseMilliseconds: 10, maxMilliseconds: 10))
+        await harness.unlockAndSettle()
+        let id = try SyncKit.createNote(in: harness.store)
+        let mutation = try SyncKit.mutationId(ofOnlyEntryFor: id, in: harness.store)
+        try SyncKit.setEntry(harness.store, mutation, retryCount: 1, lastAttemptAt: Date(timeIntervalSince1970: 1))
+        try await harness.store.queue.write { db in
+            try db.execute(sql: "INSERT INTO noteConflicts (noteId, serverDeleted, serverPinned, detectedAt) VALUES (?, 1, 0, 1)", arguments: [id])
+        }
+        harness.session.requestPush()
+        await harness.session.settle()
+        try? await Task.sleep(for: .milliseconds(150))
+        #expect(harness.session.retryRuns == 0, "retries: \(harness.session.retryRuns)")
+        #expect(harness.session.pushRuns < 5)
+    }
+
     @Test func savesDuringASyncAskForOnePushAfterIt() async throws {
         let harness = try await HostHarness()
         await harness.unlockAndSettle()

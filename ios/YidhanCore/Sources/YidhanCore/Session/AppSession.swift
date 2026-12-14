@@ -169,10 +169,10 @@ public final class AppSession {
             if let restored {
                 await enterLocked(restored)
             } else {
-                // Nobody is signed in, so no stored key has a use, and no local
-                // database either (a sign-out the app did not live to finish).
+                // Nobody is signed in, so no stored key has a use. The local database
+                // stays: a session the server refused may have left unsent words in it,
+                // and only an explicit sign-out deletes them (168-5 review).
                 biometric?.deleteAll()
-                sync?.clearLocalData()
                 screen = .signIn
             }
         } catch {
@@ -264,7 +264,7 @@ public final class AppSession {
     /// sign-in started meanwhile waits until the server sign-out has finished.
     public func signOut() async {
         guard let gateway, screen != .notConfigured else { return }
-        showSignIn()
+        showSignIn(clearingLocalData: true)
         let previous = pendingSignOut
         let task = Task {
             await previous?.value
@@ -1136,13 +1136,17 @@ public final class AppSession {
     }
 
     /// Back to sign-in with nothing of the last user left on screen or in memory.
-    private func showSignIn() {
+    ///
+    /// `clearingLocalData`: the explicit sign-out only. It deletes the local database,
+    /// as the web's `signOut` deletes IndexedDB (sync state, then the offline database).
+    /// A session the server refused keeps it: that is not the reader's choice, and the
+    /// queue may hold words not yet sent. The web clears only in-memory sync state then.
+    private func showSignIn(clearingLocalData: Bool = false) {
         epoch += 1
-        // Sign-out, or a session the server refused: no stored key outlives it, for any
-        // user, and no local database either (the web's two steps: sync state, then the
-        // offline database). The epoch bump above already stopped sync.
+        // No stored key outlives it, for any user. The epoch bump above already stopped
+        // sync and closed the database.
         biometric?.deleteAll()
-        sync?.clearLocalData()
+        if clearingLocalData { sync?.clearLocalData() }
         biometricOffer = nil
         keyHolder.clear()
         library.clear()

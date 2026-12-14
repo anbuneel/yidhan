@@ -268,7 +268,9 @@ to the foreground and when the network comes back, and pushes after each save. O
 sync runs at a time. A lock or auto-lock stops the sync before the key is wiped, then
 saves the open note to the local database. Sign-out does the same, then deletes the
 whole local database folder, as the web's sign-out deletes IndexedDB. Like the web, it
-does not warn about unsynced work first: an edit not yet sent is lost at sign-out.
+does not warn about unsynced work first: an edit not yet sent is lost at sign-out. A
+session the server refuses goes back to sign-in but keeps the local database, so words
+not yet sent survive until the account signs in again.
 
 When the server's `schema_version` is behind the app, the app writes nothing, pulls
 nothing, and says so above the library.

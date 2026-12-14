@@ -205,7 +205,7 @@ struct SessionSyncTests {
         #expect(closing < cleared, "the web's two steps: sync state, then the database")
     }
 
-    @Test func aRefusedSessionClearsTheLocalData() async {
+    @Test func aRefusedSessionStopsSyncButKeepsTheLocalData() async {
         let harness = SessionHarness(accounts: ["migrated"])
         let sync = RecordingSync()
         harness.session.attachSync(sync)
@@ -214,16 +214,17 @@ struct SessionSyncTests {
         sync.onSessionRefused?()
         #expect(harness.session.screen == .signIn)
         #expect(harness.session.keyHolder.isEmpty)
-        #expect(sync.clears == clears + 1)
+        #expect(sync.calls.last == .closing(keyHeld: false) || sync.calls.contains(.closing(keyHeld: false)))
+        #expect(sync.clears == clears, "unsent words may be in it; only sign-out deletes")
     }
 
-    @Test func aLaunchWithNobodySignedInClearsLeftovers() async {
+    @Test func aLaunchWithNobodySignedInKeepsTheLocalData() async {
         let harness = SessionHarness(accounts: ["migrated"])
         let sync = RecordingSync()
         harness.session.attachSync(sync)
         await harness.session.start()
         #expect(harness.session.screen == .signIn)
-        #expect(sync.clears == 1)
+        #expect(sync.clears == 0)
     }
 
     @Test func theLibraryReadsTheLocalStoreForAnAccountWithSync() async {

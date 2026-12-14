@@ -264,9 +264,12 @@ public final class NoteSyncSession {
     private func scheduleRetry() {
         retryTask?.cancel()
         retryTask = nil
-        guard !syncStopped, !inBackground, wasOnline != false, let entries = try? store.queueEntries() else { return }
+        guard !syncStopped, !inBackground, wasOnline != false, let entries = try? store.drainableQueue().ready else { return }
         let now = Int64(Date().timeIntervalSince1970 * 1000)
-        let due = entries.filter { $0.status == "pending" }.compactMap { retryPolicy.earliestNextAttempt(for: $0, now: now) }.min()
+        // Only entries the drain would send (not held for a conflict), and only a time
+        // still ahead: an entry due now that the push just left alone is held by
+        // something else, and asking again at once would loop.
+        let due = entries.compactMap { retryPolicy.earliestNextAttempt(for: $0, now: now) }.filter { $0 > now }.min()
         guard let due else { return }
         let wait = max(due - now, 0) + 20
         retryTask = Task { [weak self] in
@@ -283,6 +286,10 @@ public final class NoteSyncSession {
         do {
             let outcome = try await engine.syncHydratingWhenDue()
             guard !syncStopped else { return }
+            if outcome.sync?.push?.sessionEnded == true {
+                handle(SyncFailure.sessionEnded)
+                return
+            }
             isOffline = false
             if Self.changedStore(outcome) { storeChanged() }
         } catch {
@@ -308,6 +315,10 @@ public final class NoteSyncSession {
         do {
             let result = try await engine.processQueue()
             guard !syncStopped else { return }
+            if result.sessionEnded {
+                handle(SyncFailure.sessionEnded)
+                return
+            }
             if result.processed > 0 || result.conflicts > 0 { storeChanged() }
         } catch {
             guard !syncStopped else { return }
