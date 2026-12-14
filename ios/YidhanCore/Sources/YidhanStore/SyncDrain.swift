@@ -87,9 +87,17 @@ public final class SyncDrain: @unchecked Sendable {
 
     /// Runs one drain, or joins the one already running.
     public func drain() async throws -> DrainResult {
+        try await drain(stopWhen: nil)
+    }
+
+    /// Runs one drain that also stops when `stopWhen` returns true, read wherever the
+    /// drain checks for a stop (168-3: `SyncEngine` passes its run's stop flag, so a stop
+    /// that lands just before the drain starts still stops it). A call that joins a
+    /// running drain does not add its condition to that run.
+    public func drain(stopWhen: (@Sendable () -> Bool)?) async throws -> DrainResult {
         let task: Task<DrainResult, Error> = lock.withLock {
             if let current { return current.task }
-            let run = DrainRun()
+            let run = DrainRun(external: stopWhen)
             let task = Task { [self] in
                 defer { finish(run) }
                 return try await perform(run)
@@ -244,7 +252,12 @@ public final class SyncDrain: @unchecked Sendable {
 private final class DrainRun: @unchecked Sendable {
     private let lock = NSLock()
     private var stopped = false
+    private let external: (@Sendable () -> Bool)?
 
-    var isStopped: Bool { lock.withLock { stopped } }
+    init(external: (@Sendable () -> Bool)? = nil) {
+        self.external = external
+    }
+
+    var isStopped: Bool { lock.withLock { stopped } || external?() == true }
     func stop() { lock.withLock { stopped = true } }
 }
