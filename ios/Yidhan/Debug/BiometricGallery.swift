@@ -109,8 +109,12 @@ private struct BiometricSelfCheckView: View {
         default: break
         }
         lines.append("after: \(BiometricSelfCheck.status())")
-        // Also in the log, for runs without a screenshot.
-        print("BIOMETRIC-SELF-CHECK \(step): \(lines.joined(separator: " | "))")
+        // Also in a file in the app's own container, so a script can read the result
+        // with `simctl get_app_container`. Debug builds only; it holds no key.
+        let record = "\(step): \(lines.joined(separator: " | "))\n"
+        if let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+            try? Data(record.utf8).write(to: folder.appendingPathComponent("biometric-self-check.txt"))
+        }
     }
 }
 #endif
