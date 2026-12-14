@@ -25,6 +25,15 @@ extension HostHarness {
         return tag.id
     }
 
+    /// Waits up to 20 seconds for `condition`. The CI runner is slow: a 20 ms retry
+    /// delay and five tries can take several seconds there.
+    func eventually(_ condition: @MainActor () -> Bool) async {
+        for _ in 0..<2000 {
+            if condition() { return }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
     /// Requests whose method and table match, as `METHOD table`.
     func count(_ method: String, _ table: String, since mark: Int = 0) -> Int {
         Array(restRequests.dropFirst(mark)).filter { $0.method == method && $0.table == table }.count

@@ -54,7 +54,7 @@ struct RetryBlockedShouldNotFireTests {
         try await harness.blockedTag()
         let model = SyncStatusModel(session: harness.session)
         await harness.goOffline()
-        await harness.until { model.line.caption != nil }
+        await harness.eventually { model.line.caption != nil }
         #expect(!model.line.offersRetry)
         #expect(model.line.retryTitle == nil)
         #expect(model.line.caption == "Reconnect to retry")
@@ -74,7 +74,7 @@ struct RetryBlockedShouldNotFireTests {
         await harness.unlockAndSettle()
         let tagId = try await harness.blockedTag()
         let model = SyncStatusModel(session: harness.session)
-        await harness.until { model.line.offersRetry }
+        await harness.eventually { model.line.offersRetry }
         let held = harness.fake.hold { $0.method == "POST" && $0.table == "tags" }
         let mark = harness.fake.restRequests.count
         let pushes = harness.session.pushRuns
@@ -110,7 +110,7 @@ struct RetryBlockedShouldNotFireTests {
 
         let retry = Task { await model.retry() }
         // The retry flips the entry at once and asks for a push, which waits.
-        await harness.until { harness.queue.first { $0.entityId == tagId }?.status == "pending" }
+        await harness.eventually { harness.queue.first { $0.entityId == tagId }?.status == "pending" }
         #expect(harness.count("POST", "tags", since: mark) == 0, "nothing sent beside the running drain")
         held.open()
         #expect(await retry.value == .sent(retried: 1, blockedAgain: 0))
@@ -255,7 +255,7 @@ struct RetryBlockedShouldNotFireTests {
         try await harness.blockedTag(named: "Fake one")
         try await harness.blockedTag(named: "Fake two")
         let model = SyncStatusModel(session: harness.session)
-        await harness.until { model.queue.blocked == 2 }
+        await harness.eventually { model.queue.blocked == 2 }
         #expect(model.line.text == "2 changes blocked: The server refused this change. It needs attention from the app owner.")
 
         // This time one goes, and the other fails another way.

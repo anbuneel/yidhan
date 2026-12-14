@@ -18,7 +18,7 @@ struct RetryBlockedTests {
         #expect(model.line == .hidden)
         let tagId = try await harness.blockedTag()
         // The push that blocked it moved the line: no refresh by hand, no timer.
-        await harness.until { model.line != .hidden }
+        await harness.eventually { model.line != .hidden }
         #expect(model.line.text == "1 change blocked: The server refused this change. It needs attention from the app owner.")
         #expect(model.line.offersRetry)
         #expect(harness.fake.tagsById[tagId] == nil)
@@ -63,7 +63,7 @@ struct RetryBlockedTests {
         // Back online: the create waits on the blocked write and blocks; the link waits
         // on the create and blocks after its retries.
         harness.reachability.report(true)
-        await harness.until { model.queue.pending == 0 && model.queue.blocked == 3 && !harness.session.isSyncing }
+        await harness.eventually { model.queue.pending == 0 && model.queue.blocked == 3 && !harness.session.isSyncing }
         #expect(model.queue.blocked == 3)
         // The most recently blocked entry gives the reason, as on the web: the link.
         #expect(model.line.text == "3 changes blocked: Waiting for a related note to finish syncing.")
@@ -74,7 +74,7 @@ struct RetryBlockedTests {
         let outcome = await model.retry()
         #expect(outcome == .sent(retried: 3, blockedAgain: 0))
         // The create may wait once more for the rename or delete; the retry timer sends it.
-        await harness.until { harness.queue.isEmpty && !harness.session.isSyncing }
+        await harness.eventually { harness.queue.isEmpty && !harness.session.isSyncing }
 
         #expect(harness.queue.isEmpty)
         #expect(model.line == .hidden)
@@ -104,7 +104,7 @@ struct RetryBlockedTests {
         try harness.insertEntry("pin", "note", noteId, status: "blocked", retryCount: 5, lastError: "[42501] Fake")
         try harness.insertEntry("soft_delete", "note", noteId, payload: "{\"deleted_at\":null}")
         harness.reachability.report(true)
-        await harness.until { !harness.session.networkOffline }
+        await harness.eventually { !harness.session.networkOffline }
         await harness.session.settle()
         model.refresh()
         #expect(model.queue.blocked == 0)
