@@ -17,6 +17,8 @@ struct EditorStyle {
 
     static let textNote = uiColor(Theme.textNote)
     static let textPrimary = uiColor(Theme.textPrimary)
+    /// List markers take the accent colour, as in the reader.
+    static let marker = uiColor(Theme.accent)
 
     static func uiColor(_ color: Color) -> UIColor {
         UIColor { traits in UIColor(color).resolvedColor(with: traits) }
@@ -84,41 +86,42 @@ struct EditorStyle {
         max(ListMetrics.indent(em: em), markerWidth(kind: kind, itemCount: itemCount) + ListMetrics.markerGap(em: em))
     }
 
-    /// The width of the widest marker in a list of this length.
-    func markerWidth(kind: EditorBlockKind, itemCount: Int) -> CGFloat {
-        let label: String
-        switch kind {
-        case .orderedItem: label = "\(max(itemCount, 1))."
-        default: label = "\u{2022}"
-        }
-        let markerFont = font(for: kind, marks: [])
-        return ceil((label as NSString).size(withAttributes: [.font: markerFont]).width)
+    /// The marker's right edge: the indent less the gap, as the reader pads it.
+    func markerTrailingEdge(listIndent: CGFloat) -> CGFloat {
+        listIndent - ListMetrics.markerGap(em: em)
     }
 
-    func paragraphStyle(
-        for kind: EditorBlockKind,
-        after previous: EditorBlockKind?,
-        textList: NSTextList?,
-        listIndent: CGFloat,
-        markerWidth: CGFloat = 0
-    ) -> NSParagraphStyle {
+    /// The label for the item at `ordinal` (from 1). Stored HTML has no `start`, so
+    /// numbers always begin at 1.
+    static func markerLabel(kind: EditorBlockKind, ordinal: Int) -> String {
+        if case .orderedItem = kind { return "\(ordinal)." }
+        return "\u{2022}"
+    }
+
+    /// The reader's marker font (`ReadingFonts.marker`): the body face with digits of one
+    /// width, so "8." and "18." line up on the right.
+    func markerFont(for kind: EditorBlockKind) -> UIFont {
+        let base = font(for: kind, marks: [])
+        let digits: [UIFontDescriptor.FeatureKey: Int] = [.type: kNumberSpacingType, .selector: kMonospacedNumbersSelector]
+        let descriptor = base.fontDescriptor.addingAttributes([.featureSettings: [digits]])
+        return UIFont(descriptor: descriptor, size: base.pointSize)
+    }
+
+    /// The width of the widest marker in a list of this length.
+    func markerWidth(kind: EditorBlockKind, itemCount: Int) -> CGFloat {
+        let label = Self.markerLabel(kind: kind, ordinal: max(itemCount, 1))
+        return ceil((label as NSString).size(withAttributes: [.font: markerFont(for: kind)]).width)
+    }
+
+    /// A list item's text is indented by `listIndent`, on every line; the marker is
+    /// drawn in that margin by `ListItemLayoutFragment`.
+    func paragraphStyle(for kind: EditorBlockKind, after previous: EditorBlockKind?, listIndent: CGFloat) -> NSParagraphStyle {
         let style = NSMutableParagraphStyle()
         style.lineSpacing = lineSpacing(for: kind)
         style.paragraphSpacingBefore = spacingBefore(kind, after: previous)
-        if let textList {
-            style.textLists = [textList]
+        if kind.isListItem {
             style.headIndent = listIndent
             style.firstLineHeadIndent = listIndent
-            // On the iOS 27.2 simulator TextKit 2 places list markers and item text
-            // itself: these indents and tab stops did not move them (tried 0 and the
-            // reader's indent). Item text starts about 35 pt in, where the reader puts it
-            // about 18 pt in, and the marker takes the text colour, not the accent.
-            // 167-4 owns list drawing; the values here are what the reader would use.
-            style.tabStops = [
-                NSTextTab(textAlignment: .natural, location: max(0, listIndent - ListMetrics.markerGap(em: em) - markerWidth)),
-                NSTextTab(textAlignment: .natural, location: listIndent),
-            ]
-            style.defaultTabInterval = listIndent
         }
         return style
     }

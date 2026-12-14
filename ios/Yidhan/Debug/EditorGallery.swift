@@ -16,6 +16,9 @@ import YidhanCore
 ///
 /// `-EditorSelfCheck` runs `EditorSelfCheck` on a real text view instead, prints the
 /// result and exits.
+///
+/// `-EditorBesideReader lists` (or `hundred`) shows one note in the editor above and the
+/// reader below, to compare list drawing (167-4).
 struct EditorGallery: View {
     static var isRequested: Bool {
         let arguments = ProcessInfo.processInfo.arguments
@@ -27,6 +30,8 @@ struct EditorGallery: View {
     var body: some View {
         if ProcessInfo.processInfo.arguments.contains("-EditorSelfCheck") {
             EditorSelfCheckScreen()
+        } else if let variant = EditorGallery.argument(after: "-EditorBesideReader") {
+            EditorBesideReaderScreen(variant: variant)
         } else {
             NavigationStack(path: $path) {
                 List(RendererFixtures.names, id: \.self) { name in
@@ -129,6 +134,76 @@ private struct EditorWithReadout: View {
                 controller.placeCaretAtEnd()
             }
         }
+    }
+}
+
+/// The same note in the editor (top) and the reader (bottom). `lists` has a bullet
+/// list and a twelve-item numbered list; `hundred` is a 101-item numbered list shown
+/// at its end, for three-digit numbers.
+struct EditorBesideReaderScreen: View {
+    let variant: String
+    @State private var controller: NoteEditorController?
+
+    private var html: String {
+        if variant == "hundred" {
+            return "<p>Numbers past 99.</p><ol>" + (1...101).map { "<li><p>Step \($0)</p></li>" }.joined() + "</ol><p></p>"
+        }
+        let bullets = ["Bread and butter", "A long item that wraps onto a second line, so the indent of both lines shows", "Tea"]
+        return "<p>Lists in the editor and the reader.</p><ul>" + bullets.map { "<li><p>\($0)</p></li>" }.joined()
+            + "</ul><ol>" + (1...12).map { "<li><p>Item \($0)</p></li>" }.joined() + "</ol><p></p>"
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            caption("Editor")
+            if let controller {
+                NoteTextViewRepresentable(controller: controller)
+                    .frame(maxHeight: .infinity)
+            } else {
+                Spacer()
+            }
+            Rectangle().fill(Theme.glassBorder).frame(height: 1)
+            caption("Reader")
+            if let document = try? NoteHTMLParser.parse(html) {
+                // NoteDocumentView's layout, with an anchor to scroll to the end.
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        NoteBlocksView(blocks: document.blocks, isTopLevel: true)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 24)
+                        Color.clear.frame(height: 1).id("end")
+                    }
+                    .task {
+                        guard variant == "hundred" else { return }
+                        try? await Task.sleep(for: .milliseconds(400))
+                        proxy.scrollTo("end", anchor: .bottom)
+                    }
+                }
+                .frame(maxHeight: .infinity)
+            }
+        }
+        .background(Theme.cardBg)
+        .task {
+            guard controller == nil, case .editable(let note) = FidelityGate.open(html) else { return }
+            let made = NoteEditorController(note: note)
+            controller = made
+            if variant == "hundred" {
+                try? await Task.sleep(for: .milliseconds(400))
+                // The caret at the end, without the keyboard, scrolled into view.
+                made.setSelection(NSRange(location: made.engine.string.length, length: 0))
+                made.scrollCaretIntoView()
+            }
+        }
+    }
+
+    private func caption(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(Theme.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 4)
+            .background(Theme.bgTertiary)
     }
 }
 
