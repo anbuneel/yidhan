@@ -343,6 +343,30 @@ struct SyncWriteNoteTests {
         #expect(try h.local(noteId).syncStatus == "synced")
     }
 
+    /// conflicts: "writes again over the newer version when it holds the same content".
+    @Test func writesAgainOverTheNewerVersionWhenItHoldsTheSameContent() async throws {
+        let h = try await WriteHarness.make()
+        let noteId = try h.createNote()
+        try await h.runDrain()
+        try h.edit(noteId, html: "<p>Fake edit</p>")
+        let local = try h.local(noteId)
+        h.fake.clearLog()
+        let fake = h.fake
+        let fired = Flag()
+        fake.beforeHandling = { request in
+            if request.method == "PATCH", fired.setOnce() {
+                fake.otherDeviceEdits(noteId, hash: local.contentHash, payload: local.encryptedPayload)
+            }
+        }
+
+        let result = try await h.runDrain()
+
+        #expect(result.processed == 1)
+        #expect(result.conflicts == 0)
+        #expect(h.fake.restRequests.map(\.method) == ["GET", "PATCH", "GET", "PATCH"])
+        #expect(try h.local(noteId).syncStatus == "synced")
+    }
+
     /// conflicts: "leaves local metadata alone when a newer local write for the note is
     /// queued".
     @Test func leavesLocalMetadataAloneWhenANewerLocalWriteIsQueued() async throws {
