@@ -282,7 +282,7 @@ extension LocalNoteDatabase {
 
     /// Deletes every link row of a note or tag the server deleted, and every queued link
     /// write for it.
-    private static func dropLinks(_ db: Database, column: String, id: String, entitySuffix: String?, entityPrefix: String?) throws {
+    static func dropLinks(_ db: Database, column: String, id: String, entitySuffix: String?, entityPrefix: String?) throws {
         try db.execute(sql: "DELETE FROM noteTags WHERE \(column) = ?", arguments: [id])
         let pattern = entitySuffix.map { "%\($0)" } ?? "\(entityPrefix ?? "")%"
         try db.execute(sql: "DELETE FROM syncQueue WHERE entityType = 'noteTag' AND entityId LIKE ?", arguments: [pattern])
@@ -290,7 +290,7 @@ extension LocalNoteDatabase {
 
     /// Writes one pulled note as `synced`, with the server's hash as the confirmed one,
     /// so "synced" always means the local hash is the server's.
-    private static func storeServerNote(_ db: Database, _ note: PulledNote, userId: String) throws {
+    static func storeServerNote(_ db: Database, _ note: PulledNote, userId: String) throws {
         try db.execute(
             sql: """
             INSERT INTO notes (
@@ -315,7 +315,9 @@ extension LocalNoteDatabase {
         )
     }
 
-    /// `reconcileNoteTags` over the full link list.
+    /// `reconcileNoteTags` over the full link list, or over one note's links when
+    /// `onlyNote` is set (a realtime link event, 168-4: the web's
+    /// `reconcileNoteTags(userId, noteId)`). The rule is the same either way.
     ///
     /// A link is left alone, both ways, while it has local work: a queued link write, a
     /// local link that is not synced, or a note or tag with unsynced work (not synced,
@@ -324,16 +326,20 @@ extension LocalNoteDatabase {
     /// removals are allowed (every scan read whole). iOS differs from the web, which
     /// checks the link alone: a pull never changes the tags of a note or tag that has
     /// unsynced work.
-    private static func reconcileLinks(
+    static func reconcileLinks(
         _ db: Database,
-        server: Set<PulledLink>,
+        server allServer: Set<PulledLink>,
         queuedLinks: Set<String>,
         queuedNotes: Set<String>,
         queuedTags: Set<String>,
         removals: Bool,
-        at now: Int64
+        at now: Int64,
+        onlyNote: String? = nil
     ) throws -> (added: Int, removed: Int) {
-        let local = try Row.fetchAll(db, sql: "SELECT noteId, tagId, syncStatus FROM noteTags ORDER BY noteId, tagId")
+        let server = onlyNote.map { note in allServer.filter { $0.noteId == note } } ?? allServer
+        let local = try onlyNote.map { note in
+            try Row.fetchAll(db, sql: "SELECT noteId, tagId, syncStatus FROM noteTags WHERE noteId = ? ORDER BY noteId, tagId", arguments: [note])
+        } ?? Row.fetchAll(db, sql: "SELECT noteId, tagId, syncStatus FROM noteTags ORDER BY noteId, tagId")
         var linkWork = queuedLinks
         var held = Set<String>()
         for row in local {

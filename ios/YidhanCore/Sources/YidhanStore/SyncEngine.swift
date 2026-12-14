@@ -46,18 +46,25 @@ public struct FullSyncResult: Equatable, Sendable {
 /// return to the foreground and when the network comes back.
 public final class SyncEngine: @unchecked Sendable {
     public let store: LocalNoteDatabase
-    private let puller: SyncPuller
-    private let drain: SyncDrain
+    let puller: SyncPuller
+    let drain: SyncDrain
 
-    private let lock = NSLock()
+    let lock = NSLock()
     /// The last operation queued. Each new one waits for it.
-    private var tail: Task<Void, Never>?
+    var tail: Task<Void, Never>?
     private var currentFullSync: (run: EngineRun, task: Task<FullSyncResult, Error>)?
-    private var runs: [ObjectIdentifier: EngineRun] = [:]
+    var runs: [ObjectIdentifier: EngineRun] = [:]
     private var paused = false
     private var pauseWaiters: [CheckedContinuation<Void, Never>] = []
     /// Tests use this to act between a full sync's pull and its push.
     var afterPull: (@Sendable () -> Void)?
+
+    // Realtime (168-4, `SyncEngine+Realtime.swift`). Guarded by `lock`.
+    /// Bumped by every start and stop. An event from an older generation is dropped.
+    var realtimeGeneration = 0
+    var realtimeSubscription: (any RealtimeHandle)?
+    var realtimeLinks: (any NoteLinkReader)?
+    var realtimeObserver: (@Sendable (RealtimeEvent, RealtimeOutcome) -> Void)?
 
     public enum BuildError: Error, Equatable {
         /// The puller and the drain work on different stores.
@@ -150,7 +157,7 @@ public final class SyncEngine: @unchecked Sendable {
     }
 
     /// Queues `operation` behind every operation queued before it. Call with `lock` held.
-    private func enqueueLocked<T: Sendable>(_ run: EngineRun, _ operation: @escaping @Sendable () async throws -> T) -> Task<T, Error> {
+    func enqueueLocked<T: Sendable>(_ run: EngineRun, _ operation: @escaping @Sendable () async throws -> T) -> Task<T, Error> {
         runs[ObjectIdentifier(run)] = run
         let previous = tail
         let task = Task<T, Error> { [self] in
@@ -199,6 +206,7 @@ public final class SyncEngine: @unchecked Sendable {
         }
         waiters.forEach { $0.resume() }
         drain.stop()
+        stopRealtime()
     }
 
     /// Stops the engine before the vault key is wiped: lock, auto-lock and sign-out all
@@ -211,7 +219,7 @@ public final class SyncEngine: @unchecked Sendable {
     /// Whether an operation is queued or running (`isSyncInProgress`).
     public var isSyncInProgress: Bool { lock.withLock { !runs.isEmpty } }
 
-    private func waitForUnpause(_ run: EngineRun) async {
+    func waitForUnpause(_ run: EngineRun) async {
         while lock.withLock({ paused && !run.isStopped }) {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                 let goNow: Bool = lock.withLock {
@@ -226,7 +234,7 @@ public final class SyncEngine: @unchecked Sendable {
 }
 
 /// One operation's stop flag.
-private final class EngineRun: @unchecked Sendable {
+final class EngineRun: @unchecked Sendable {
     private let lock = NSLock()
     private var stopped = false
     private var onStop: (@Sendable () -> Void)?

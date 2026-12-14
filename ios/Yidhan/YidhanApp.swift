@@ -27,6 +27,8 @@ struct YidhanApp: App {
                     SettingsGallery(state: state, settings: settings)
                 } else if let state = BiometricGallery.requestedState {
                     BiometricGallery(state: state)
+                } else if let state = ConflictGallery.requestedState {
+                    ConflictGallery(state: state)
                 } else {
                     SessionRootView(session: session, settings: settings)
                 }
@@ -43,7 +45,7 @@ struct YidhanApp: App {
     private static var infoDictionary: [String: Any]? {
         #if DEBUG
         // A gallery run never builds a client.
-        if StoreFlowGallery.isRequested || RendererGallery.isRequested || SessionGallery.requestedState != nil || LibraryGallery.requestedState != nil || SettingsGallery.requestedState != nil || BiometricGallery.requestedState != nil { return nil }
+        if StoreFlowGallery.isRequested || RendererGallery.isRequested || SessionGallery.requestedState != nil || LibraryGallery.requestedState != nil || SettingsGallery.requestedState != nil || BiometricGallery.requestedState != nil || ConflictGallery.requestedState != nil { return nil }
         #endif
         return Bundle.main.infoDictionary
     }

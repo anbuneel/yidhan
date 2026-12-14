@@ -1,0 +1,163 @@
+import Foundation
+import GRDB
+import Testing
+@testable import YidhanCore
+@testable import YidhanStore
+@testable import YidhanSupabase
+
+// Shared by the realtime, conflict and hydration tests (168-4). Every id, name and
+// ciphertext here is fake; the encrypted versions are made-up words under a test key.
+
+/// A realtime source that never opens a socket. `send` delivers an event as an open
+/// stream would. `sendLate` delivers it through the handler even after a cancel, as a
+/// socket message already in flight would.
+final class FakeRealtimeSource: RealtimeSource, @unchecked Sendable {
+    let userId: LowercaseUUID
+    private let lock = NSLock()
+    private var handler: (@Sendable (RealtimeEvent) -> Void)?
+    private var lastHandler: (@Sendable (RealtimeEvent) -> Void)?
+    private(set) var subscribeCount = 0
+    private(set) var cancelCount = 0
+    var failSubscribe = false
+
+    init(userId: LowercaseUUID = StoreTestKit.testUser) {
+        self.userId = userId
+    }
+
+    func subscribe(_ handler: @escaping @Sendable (RealtimeEvent) -> Void) async throws -> any RealtimeHandle {
+        try lock.withLock {
+            if failSubscribe { throw SyncFailure.transport(URLError(.cannotConnectToHost)) }
+            subscribeCount += 1
+            self.handler = handler
+            lastHandler = handler
+        }
+        return Handle(source: self)
+    }
+
+    var isOpen: Bool { lock.withLock { handler != nil } }
+
+    @discardableResult
+    func send(_ event: RealtimeEvent) -> Bool {
+        let handler = lock.withLock { self.handler }
+        handler?(event)
+        return handler != nil
+    }
+
+    func sendLate(_ event: RealtimeEvent) {
+        let handler = lock.withLock { lastHandler }
+        handler?(event)
+    }
+
+    fileprivate func cancel() {
+        lock.withLock {
+            handler = nil
+            cancelCount += 1
+        }
+    }
+
+    private struct Handle: RealtimeHandle {
+        let source: FakeRealtimeSource
+        func cancel() async { source.cancel() }
+    }
+}
+
+/// Collects realtime outcomes.
+final class OutcomeLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var items: [(RealtimeEvent, RealtimeOutcome)] = []
+    func add(_ event: RealtimeEvent, _ outcome: RealtimeOutcome) { lock.withLock { items.append((event, outcome)) } }
+    var outcomes: [RealtimeOutcome] { lock.withLock { items.map(\.1) } }
+}
+
+extension WriteHarness {
+    /// The fake server's row for `id`, as a realtime INSERT or UPDATE carries it.
+    func serverRow(_ id: String) throws -> ServerNoteRow {
+        let row = try #require(fake.note(id))
+        let data = try JSONSerialization.data(withJSONObject: row.json)
+        return try JSONDecoder().decode(ServerNoteRow.self, from: data)
+    }
+
+    func upsertEvent(_ id: String) throws -> RealtimeEvent { .noteUpserted(try serverRow(id)) }
+
+    func tagEvent(_ id: String) throws -> RealtimeEvent {
+        let row = try #require(fake.tags.first { $0.id == id })
+        return .tagUpserted(ServerTagVersion(id: row.id, name: row.name, color: row.color, createdAt: row.createdAt, updatedAt: row.updatedAt), userId: row.userId)
+    }
+
+    /// An engine with realtime started on a fake source.
+    func realtimeEngine(source: FakeRealtimeSource = FakeRealtimeSource(), puller: SyncPuller? = nil) async throws -> (SyncEngine, FakeRealtimeSource, OutcomeLog) {
+        let engine = try SyncEngine(puller: try puller ?? self.puller(), drain: try drain())
+        let log = OutcomeLog()
+        engine.observeRealtime { log.add($0, $1) }
+        try await engine.startRealtime(source: source, links: try server())
+        return (engine, source, log)
+    }
+
+    /// The words of a note under `key`, encrypted for the server as another device
+    /// would write them: a real ciphertext the conflict screen can open.
+    func encrypted(_ noteId: String, title: String, html: String, key: MasterKey = StoreTestKit.key()) throws -> EncryptedNote {
+        try NoteCipher.encrypt(ValidatedNote(title: title, content: html), noteId: LowercaseUUID(noteId)!, userId: Kit.testUser, keys: key)
+    }
+
+    /// Another device saves new words for `id` on the server.
+    func otherDeviceWrites(_ id: String, title: String = "Fake other title", html: String = "<p>Fake other words</p>", key: MasterKey = StoreTestKit.key(), updatedAt: String? = nil) throws {
+        let sealed = try encrypted(id, title: title, html: html, key: key)
+        var row = try #require(fake.note(id))
+        row.encryptedPayload = sealed.ciphertext
+        row.encryptionIv = sealed.iv
+        row.contentHash = sealed.contentHash
+        row.updatedAt = updatedAt ?? fake.nextStamp()
+        row.displayUpdatedAt = row.updatedAt
+        fake.put(row)
+    }
+
+    /// A note in conflict: made here and pushed, then edited on another device and here,
+    /// then pushed again, which records the conflict. Returns its id.
+    func contentConflict(
+        mine: (String, String) = ("Fake local title", "<p>Fake local words</p>"),
+        other: (String, String) = ("Fake other title", "<p>Fake other words</p>"),
+        otherKey: MasterKey = StoreTestKit.key()
+    ) async throws -> String {
+        let id = try createNote(title: "Fake first title", html: "<p>Fake first words</p>")
+        try await runDrain()
+        try otherDeviceWrites(id, title: other.0, html: other.1, key: otherKey)
+        try edit(id, title: mine.0, html: mine.1)
+        try await runDrain()
+        let row = try local(id)
+        #expect(row.syncStatus == "conflict")
+        #expect(try store.noteConflict(noteId: id) != nil)
+        return id
+    }
+
+    /// A pending note, deleted on another device, with the delete applied by realtime:
+    /// a delete conflict. Returns its id.
+    func deleteConflict(withTag tagId: String? = nil) async throws -> String {
+        let id = try createNote(title: "Fake first title", html: "<p>Fake first words</p>")
+        try await runDrain()
+        if let tagId {
+            serverTag(id: tagId)
+            try seedSyncedTag(tagId)
+            serverLink(id, tagId)
+            try seedLink(id, tagId)
+        }
+        try edit(id, title: "Fake local title", html: "<p>Fake local words</p>")
+        fake.otherDeviceDeletes(id)
+        #expect(try store.applyRealtimeNoteDelete(id: id, at: clock) == .conflictRecorded)
+        return id
+    }
+
+    func decrypted(_ id: String, key: MasterKey = StoreTestKit.key()) throws -> (title: String, content: String) {
+        try StoreTestKit.decrypt(try local(id), key: key)
+    }
+
+    /// Every local note other than `ids`.
+    func otherNotes(than ids: Set<String>) throws -> [StoredNoteRow] {
+        try store.queue.read { db in
+            try Row.fetchAll(db, sql: "SELECT * FROM notes ORDER BY id").map(StoredNoteRow.init(row:))
+        }.filter { !ids.contains($0.id) }
+    }
+
+    func cursorRow(_ entity: String) throws -> Int64? {
+        try store.queue.read { db in try Int64.fetchOne(db, sql: "SELECT cursor FROM pullCursors WHERE entity = ?", arguments: [entity]) }
+    }
+}

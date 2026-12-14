@@ -141,6 +141,62 @@ enum StoreSchema {
                 ) STRICT;
                 """)
         }
+        // 168-4: delete conflicts and hydration.
+        // - `noteConflicts` is rebuilt so it can hold a delete conflict: a realtime delete
+        //   of a note with unsynced work keeps the note and records that the other
+        //   device deleted it (`deleteNoteFromServer`; the web keeps that server version,
+        //   `hard_deleted: true`, in memory only). Such a row has `serverDeleted = 1` and
+        //   no server fields. Any other row must have them all, as before. Existing rows
+        //   are copied over unchanged.
+        // - `hydration`: one row, the web's hydration meta record (`HYDRATION_META_KEY`
+        //   in `offlineNotes.ts`). `needsHydration` reads it.
+        migrator.registerMigration("4-realtime-conflicts") { db in
+            try db.execute(sql: """
+                CREATE TABLE noteConflicts_new (
+                  noteId TEXT NOT NULL PRIMARY KEY CHECK (length(noteId) = 36 AND noteId = lower(noteId)),
+                  serverDeleted INTEGER NOT NULL DEFAULT 0 CHECK (serverDeleted IN (0, 1)),
+                  serverUpdatedAtRaw TEXT,
+                  serverPinned INTEGER NOT NULL DEFAULT 0 CHECK (serverPinned IN (0, 1)),
+                  serverDeletedAt TEXT,
+                  serverDisplayUpdatedAt TEXT,
+                  serverEncryptedPayload TEXT,
+                  serverEncryptionIv TEXT,
+                  serverEncryptionVersion INTEGER,
+                  serverContentHash TEXT,
+                  detectedAt INTEGER NOT NULL,
+                  CHECK (serverDeleted = 1 OR (
+                    serverUpdatedAtRaw IS NOT NULL AND
+                    coalesce(serverEncryptedPayload, '') <> '' AND
+                    coalesce(serverEncryptionIv, '') <> '' AND
+                    serverEncryptionVersion IS NOT NULL AND
+                    coalesce(serverContentHash, '') <> ''
+                  )),
+                  CHECK (serverDeleted = 0 OR (
+                    serverUpdatedAtRaw IS NULL AND serverEncryptedPayload IS NULL AND
+                    serverEncryptionIv IS NULL AND serverEncryptionVersion IS NULL AND serverContentHash IS NULL
+                  ))
+                ) STRICT;
+
+                INSERT INTO noteConflicts_new (
+                  noteId, serverDeleted, serverUpdatedAtRaw, serverPinned, serverDeletedAt, serverDisplayUpdatedAt,
+                  serverEncryptedPayload, serverEncryptionIv, serverEncryptionVersion, serverContentHash, detectedAt
+                )
+                SELECT noteId, 0, serverUpdatedAtRaw, serverPinned, serverDeletedAt, serverDisplayUpdatedAt,
+                  serverEncryptedPayload, serverEncryptionIv, serverEncryptionVersion, serverContentHash, detectedAt
+                FROM noteConflicts;
+
+                DROP TABLE noteConflicts;
+                ALTER TABLE noteConflicts_new RENAME TO noteConflicts;
+
+                CREATE TABLE hydration (
+                  id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+                  status TEXT NOT NULL CHECK (status IN ('never', 'in_progress', 'complete')),
+                  lastHydratedAt INTEGER,
+                  cacheVersion INTEGER NOT NULL,
+                  updatedAt INTEGER NOT NULL
+                ) STRICT;
+                """)
+        }
         return migrator
     }
 }
