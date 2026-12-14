@@ -189,6 +189,15 @@ public final class SyncDrain: @unchecked Sendable {
     }
 
     private func sendAndRecord(_ entry: QueueEntryRow, run: DrainRun) async -> Recorded {
+        // Check again right before the send: the schema answer or the account may have
+        // changed since the run started. A refusal stops the run and sends nothing.
+        do {
+            try store.checkWritable(store.userId)
+        } catch {
+            run.stop()
+            return .notStarted
+        }
+        if run.isStopped || Task.isCancelled { return .notStarted }
         let outcome = await transport.send(entry)
         let errorText: String?
         if case .failed(let failure) = outcome { errorText = failure.lastErrorText } else { errorText = nil }

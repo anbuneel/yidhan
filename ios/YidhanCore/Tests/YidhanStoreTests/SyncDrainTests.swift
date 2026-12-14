@@ -613,6 +613,25 @@ struct SyncDrainShouldNotFireTests {
         #expect(result.blocked == 1)
     }
 
+    @Test func aGateThatClosesBetweenSendsIsCheckedBeforeTheNextSend() async throws {
+        let directory = Kit.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let gate = SchemaGate(.ok(appliedVersion: 1))
+        let store = try LocalNoteDatabase.open(userId: Kit.testUser, testAccount: Kit.testAccount, directory: directory, schemaGate: gate)
+        let tags = try (0..<3).map { _ in try SyncKit.tagCreate(store) }
+        // The gate closes after the first outcome passed its check, inside its write:
+        // that outcome is recorded, and no stop has been asked for.
+        store.beforeRecordingOutcome = { _ in gate.update(.databaseBehind(appliedVersion: 0, requiredVersion: 1)) }
+        let transport = FakeTransport()
+        let drain = SyncDrain(store: store, transport: transport, policy: .immediate, concurrencyLimit: 1, now: { SyncKit.now })
+        let result = try await drain.drain()
+        #expect(transport.sent.map(\.entityId) == [tags[0]])
+        #expect(result.processed == 1)
+        #expect(result.untouched == 2)
+        #expect(result.stopped)
+        #expect(try store.queueEntries().map(\.entityId) == [tags[1], tags[2]])
+    }
+
     @Test func aGateThatClosesDuringADrainStopsItAndRecordsNothingMore() async throws {
         let directory = Kit.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
