@@ -356,6 +356,13 @@ struct BiometricDecisionTests {
         #expect(BiometricUnlock.decide(keys: keys, userId: userId, info: info(version: 1), fresh: nil) == .keyCheckFailed)
     }
 
+    @Test func anItemInfoForAnotherUserNeverUnlocksEvenWithAVerifyingKey() {
+        var other = info(version: 1)
+        other.userId = "0a0b0c0d-1111-4222-8333-44445555ffff"
+        #expect(BiometricUnlock.decide(keys: account.masterKey, userId: userId, info: other, fresh: fresh(version: 1)) == .keyCheckFailed)
+        #expect(BiometricUnlock.decide(keys: account.masterKey, userId: userId, info: other, fresh: nil) == .keyCheckFailed)
+    }
+
     @Test func anUnknownItemFormatNeverUnlocks() {
         var future = info(version: 1)
         future.format = 2

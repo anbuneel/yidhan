@@ -19,9 +19,9 @@ public final class BiometricUnlock {
 
     /// Set on the first launch after an install. An uninstall clears `UserDefaults` but
     /// not the Keychain, so its absence means any item left is from an earlier install.
-    static let installMarkerKey = "yidhan-biometric-install-marker"
+    nonisolated static let installMarkerKey = "yidhan-biometric-install-marker"
 
-    static func settingKey(for userId: LowercaseUUID) -> String {
+    nonisolated static func settingKey(for userId: LowercaseUUID) -> String {
         "yidhan-\(userId.value)-biometric-unlock"
     }
 
