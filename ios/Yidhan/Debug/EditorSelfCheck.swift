@@ -93,6 +93,11 @@ struct EditorSelfCheck {
         await check("the failed-save banner comes back on every failed save after Copy", bannerAfterCopy)
         await check("Smart typography: none while composing, none after Undo, breaks first", smartTypographyEdges)
         await check("blank HTML on the pasteboard falls through to the text", blankHTMLPaste)
+        await check("select all, then type, in a note with every block; undo", selectAllThenType)
+        await check("select all, then delete; undo", selectAllThenDelete)
+        await check("select all, then paste plain text; undo", selectAllThenPaste)
+        await check("a selection across numbered items, typed over; undo", selectionAcrossNumberedItemsTyped)
+        await check("select all in an empty note, then type; undo", selectAllInEmptyNoteThenType)
         log("EDITOR-SELF-CHECK DONE passed=\(tally.passed) failed=\(tally.failed)")
         return tally.failed
     }
@@ -1336,6 +1341,132 @@ extension EditorSelfCheck {
         model.requestClose()
         try expect(closed == 1 && !model.askingToLeave, "close after a good save asked")
         return nil
+    }
+}
+
+// MARK: - Select all, then edit (iOS 17.5 run, 2026-12-14)
+
+/// The 167-1 spike threw `NSRangeException` on iOS 17.5 for "select all, then type":
+/// it set the selection while the storage was still being edited, and the keyboard's
+/// tokenizer read stale ranges. These run the same edits through the shipped editor,
+/// then read the document the way the keyboard does.
+extension EditorSelfCheck {
+    fileprivate static let mixedNote = "<h1>Title</h1><p>one<br>two</p><ul><li><p>dot</p></li><li><p>dash</p></li></ul><ol><li><p>first</p></li><li><p>second</p></li><li><p>third</p></li></ol><p>end</p>"
+    fileprivate static let mixedMarkers = ["\u{2022}", "\u{2022}", "1.", "2.", "3."]
+
+    fileprivate func selectAllThenType() async throws -> String? {
+        try await selectAllEdit(Self.mixedNote, expected: "<h1>z</h1><p></p>", caret: 1, markers: []) { c in
+            c.textView.selectAll(nil)
+            try selectsEverything(c)
+            type("z", in: c)
+        }
+    }
+
+    fileprivate func selectAllThenDelete() async throws -> String? {
+        try await selectAllEdit(Self.mixedNote, expected: "<p></p>", caret: 0, markers: []) { c in
+            c.textView.selectAll(nil)
+            try selectsEverything(c)
+            backspace(in: c)
+        }
+    }
+
+    fileprivate func selectAllThenPaste() async throws -> String? {
+        let text = "pasted\nwords"
+        return try await selectAllEdit(Self.mixedNote, expected: "<h1>pasted</h1><p>words</p>", caret: (text as NSString).length, markers: []) { c in
+            c.textView.selectAll(nil)
+            try selectsEverything(c)
+            c.paste(from: try pasteboard(text: text), plainTextOnly: false)
+        }
+    }
+
+    fileprivate func selectionAcrossNumberedItemsTyped() async throws -> String? {
+        var caret = 0
+        let expected = "<h1>Title</h1><p>one<br>two</p><ul><li><p>dot</p></li><li><p>dash</p></li></ul><ol><li><p>fiXond</p></li><li><p>third</p></li></ol><p>end</p>"
+        return try await selectAllEdit(Self.mixedNote, expected: expected, caret: { caret }, markers: ["\u{2022}", "\u{2022}", "1.", "2."]) { c in
+            let start = try location(of: "first", in: c) + 2
+            let end = try location(of: "second", in: c) + 3
+            caret = start + 1
+            c.textView.selectedRange = NSRange(location: start, length: end - start)
+            type("X", in: c)
+        }
+    }
+
+    fileprivate func selectAllInEmptyNoteThenType() async throws -> String? {
+        try await selectAllEdit("<p></p>", expected: "<p>z</p>", caret: 1, markers: []) { c in
+            c.textView.selectAll(nil)
+            try expect(c.textView.selectedRange == NSRange(location: 0, length: 0), "selection in an empty note: \(c.textView.selectedRange)")
+            type("z", in: c)
+        }
+    }
+
+    private func selectsEverything(_ c: NoteEditorController) throws {
+        let all = NSRange(location: 0, length: c.textView.textStorage.length)
+        try expect(c.textView.selectedRange == all, "select all chose \(c.textView.selectedRange), not \(all)")
+    }
+
+    private func selectAllEdit(_ stored: String, expected: String, caret: Int, markers expectedMarkers: [String], _ edit: (NoteEditorController) throws -> Void) async throws -> String? {
+        try await selectAllEdit(stored, expected: expected, caret: { caret }, markers: expectedMarkers, edit)
+    }
+
+    /// One edit, then one Undo and one Redo. After each: no exception, the text view
+    /// holds what the model converts to, the caret is placed, and the keyboard can read
+    /// the document around it.
+    private func selectAllEdit(_ stored: String, expected: String, caret: () -> Int, markers expectedMarkers: [String], _ edit: (NoteEditorController) throws -> Void) async throws -> String? {
+        let c = try await editor(stored)
+        let undo = try requireUndo(c.textView)
+        let openedMarkers = markers(c)
+        var edits = 0
+        c.onEdit = { edits += 1 }
+        try edit(c)
+        await settle()
+        try expect(saved(c) == expected, "after the edit: \(saved(c))")
+        try expect(c.textView.selectedRange == NSRange(location: caret(), length: 0), "caret \(c.textView.selectedRange), expected \(caret())")
+        try expect(edits >= 1, "onEdit did not fire")
+        try storageMatchesModel(c, "after the edit")
+        try keyboardReads(c)
+        try expect(markers(c) == expectedMarkers, "markers after the edit: \(markers(c))")
+        var steps = 0
+        while undo.canUndo, steps < 5 { undo.undo(); steps += 1; await settle() }
+        try expect(steps == 1, "\(steps) undo steps")
+        try expect(Array(html(c).utf8) == Array(stored.utf8), "undo left \(html(c))")
+        try expect(!c.session.isChanged, "reads changed after undo")
+        try storageMatchesModel(c, "after undo")
+        try keyboardReads(c)
+        try expect(markers(c) == openedMarkers, "markers after undo: \(markers(c))")
+        undo.redo()
+        await settle()
+        try expect(saved(c) == expected, "redo gave \(saved(c))")
+        try storageMatchesModel(c, "after redo")
+        try keyboardReads(c)
+        try expect(c.usesTextKit2, "fell back to TextKit 1")
+        return nil
+    }
+
+    private func storageMatchesModel(_ c: NoteEditorController, _ when: String) throws {
+        let model = EditorText.content(for: c.session.document).text.string
+        try expect(Array(c.textView.textStorage.string.utf16) == Array(model.utf16), "\(when): storage \(c.textView.textStorage.string.debugDescription), model \(model.debugDescription)")
+        try expect(Array(c.textView.text.utf16) == Array(model.utf16), "\(when): the text view's text differs from the model")
+    }
+
+    /// What the keyboard asks after a change: the caret rect, and the word, sentence,
+    /// paragraph and line around the caret, both ways. The spike threw here on 17.5.
+    private func keyboardReads(_ c: NoteEditorController) throws {
+        let view = c.textView
+        guard let selected = view.selectedTextRange else { throw Failure(description: "no selected text range") }
+        let rect = view.caretRect(for: selected.end)
+        try expect(rect.origin.x.isFinite && rect.origin.y.isFinite, "caret rect \(rect)")
+        let granularities: [UITextGranularity] = [.character, .word, .sentence, .paragraph, .line, .document]
+        for granularity in granularities {
+            for direction in [UITextStorageDirection.forward, .backward] {
+                let way = UITextDirection(rawValue: direction.rawValue)
+                _ = view.tokenizer.rangeEnclosingPosition(selected.end, with: granularity, inDirection: way)
+                _ = view.tokenizer.isPosition(selected.end, atBoundary: granularity, inDirection: way)
+                _ = view.tokenizer.position(from: selected.end, toBoundary: granularity, inDirection: way)
+            }
+        }
+        if let before = view.textRange(from: view.beginningOfDocument, to: selected.end) {
+            try expect(view.text(in: before) != nil, "no text before the caret")
+        }
     }
 }
 #endif
