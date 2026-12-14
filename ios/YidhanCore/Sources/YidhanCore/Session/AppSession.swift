@@ -1,15 +1,21 @@
 import Foundation
 import Observation
 
-/// The app's sign-in and vault state, for milestone 166: sign in, unlock, lock, sign out,
-/// auto-lock. It never writes to the server. It talks to an `AuthGateway`, which has no
-/// write method, and unlocks through `PassphraseUnlock.unlock(passphrase:reader:)`,
-/// whose reader cannot write. `followUp` (migration, key-check upgrade, recovery offer)
-/// is wiped and dropped: those writes belong to milestone 169.
+/// The app's sign-in and vault state: sign in, unlock with a passphrase or a recovery
+/// key, lock, sign out, auto-lock.
 ///
-/// Every change of user or vault state bumps `epoch`. A sign-in or unlock that was
-/// started under an older epoch drops its result when it finishes, so an unlock still
-/// running when the reader signs out hands its keys to nobody.
+/// It writes `user_metadata` in two places only, each through a store from
+/// `AuthGateway.metadataStore`:
+/// - after a passphrase unlock, the follow-ups the unlock returned: the legacy key-check
+///   upgrade, then the migration of an account with no vault, in the web's order;
+/// - after a recovery-key unlock, the re-wrap under the new passphrase.
+/// An account with nothing to migrate and a current key check is never written to.
+///
+/// Every change of user or vault state bumps `epoch`, and every bump wipes the
+/// follow-up tickets and the pending recovery keys. A sign-in or unlock that was started
+/// under an older epoch drops its result when it finishes, so an unlock still running
+/// when the reader signs out hands its keys to nobody. A store asks whether its epoch is
+/// still current immediately before it writes.
 @MainActor
 @Observable
 public final class AppSession {
@@ -22,7 +28,16 @@ public final class AppSession {
         /// The account has no `encryption_salt`. Setup happens on the web.
         case needsWebSetup
         case locked
+        /// A recovery key opened the vault. The keys are held back in `PendingRecovery`
+        /// until a new passphrase is saved; `keyHolder` is empty.
+        case newPassphrase
         case unlocked
+    }
+
+    /// Which form the unlock screen shows.
+    public enum UnlockMethod: Equatable, Sendable {
+        case passphrase
+        case recoveryKey
     }
 
     /// What the unlock form shows under the field.
@@ -41,8 +56,14 @@ public final class AppSession {
     public private(set) var user: SignedInUser?
     public private(set) var signInError: String?
     public private(set) var unlockNotice: UnlockNotice?
-    /// A sign-in or an unlock is running.
+    /// A sign-in, an unlock or a new-passphrase save is running.
     public private(set) var isWorking = false
+    public private(set) var unlockMethod: UnlockMethod = .passphrase
+    /// The account holds a recovery wrap, as of the read on reaching the unlock screen.
+    /// Only for the wording: the recovery-key form is always offered, as on the web.
+    public private(set) var hasRecoveryKey = false
+    /// What the new-passphrase screen shows under its fields.
+    public private(set) var newPassphraseError: String?
 
     /// The open vault's keys. Tests assert on this, not on the screen.
     public let keyHolder = VaultKeyHolder()
@@ -51,7 +72,16 @@ public final class AppSession {
     @ObservationIgnored private let gateway: (any AuthGateway)?
     @ObservationIgnored private let unlocker: Unlocker
     @ObservationIgnored private let now: @MainActor () -> ContinuousClock.Instant
-    @ObservationIgnored private var epoch = 0
+    @ObservationIgnored private var epoch = 0 {
+        didSet { dropEpochWork() }
+    }
+    /// The tickets of the follow-up running now. Wiped on the next epoch bump.
+    @ObservationIgnored private(set) var followUp: PassphraseUnlock.FollowUp?
+    /// The last follow-up run. The next one waits for it, so two never overlap.
+    @ObservationIgnored private var followUpTask: Task<Void, Never>?
+    /// Keys a recovery key opened, until a new passphrase is saved. Discarded on the
+    /// next epoch bump.
+    @ObservationIgnored private(set) var pendingRecovery: PendingRecovery?
     @ObservationIgnored private var backgroundedAt: ContinuousClock.Instant?
     @ObservationIgnored private var lockouts: [LowercaseUUID: Lockout] = [:]
     @ObservationIgnored private var hasStarted = false
@@ -192,11 +222,6 @@ public final class AppSession {
             }
         }.value
 
-        // The follow-up tickets hold their own key copies and are never run here.
-        if case .success(.unlocked(let unlocked)) = result {
-            unlocked.followUp.wipe()
-        }
-
         // Locked, signed out or switched user while it ran: the result goes nowhere, and
         // its keys are wiped first. Each of those reset `isWorking` itself.
         guard epoch == started else { return Self.discard(result) }
@@ -208,6 +233,7 @@ public final class AppSession {
             lockouts[user.id] = nil
             keyHolder.hold(unlocked.keys, for: user.id)
             screen = .unlocked
+            runFollowUps(unlocked.followUp, passphrase: passphrase, userId: user.id, epoch: started)
         case .success(.wrongPassphrase):
             recordFailedAttempt(for: user.id)
         case .failure(let error):
@@ -218,17 +244,235 @@ public final class AppSession {
     private static func discard(_ result: Result<PassphraseUnlock.Outcome, any Error>) {
         if case .success(.unlocked(let unlocked)) = result {
             unlocked.keys.wipe()
+            unlocked.followUp.wipe()
         }
     }
 
-    /// "Lock now". Keeps the user signed in.
+    /// "Lock now". Keeps the user signed in. Also ends a recovery that has not saved its
+    /// new passphrase.
     public func lock() {
-        guard screen == .unlocked || screen == .locked else { return }
+        guard screen == .unlocked || screen == .locked || screen == .newPassphrase else { return }
         epoch += 1
         keyHolder.clear()
         isWorking = false
         unlockNotice = nil
+        newPassphraseError = nil
+        unlockMethod = .passphrase
         screen = .locked
+    }
+
+    // MARK: Follow-ups
+
+    /// Runs the tickets a passphrase unlock returned, after the keys are held: the
+    /// legacy key-check upgrade first, then the migration, as on the web, where the
+    /// upgrade starts inside the unlock and the migration after it commits.
+    ///
+    /// The user stays unlocked whatever happens here. A failed or interrupted run writes
+    /// nothing or a complete value, shows nothing, and is offered again by the next
+    /// passphrase unlock, as on the web. Every ticket is wiped when its run ends, and all
+    /// of them on the next epoch bump (lock, auto-lock, sign-out).
+    private func runFollowUps(_ followUp: PassphraseUnlock.FollowUp, passphrase: String, userId: LowercaseUUID, epoch started: Int) {
+        guard
+            let gateway,
+            followUp.migration != nil || followUp.legacyKeyCheckUpgrade != nil
+        else {
+            followUp.wipe()
+            return
+        }
+        let mayWrite: @Sendable () async -> Bool = { [weak self] in
+            await self?.isCurrent(started) ?? false
+        }
+        guard
+            let upgradeStore = gateway.metadataStore(for: userId, mayWrite: mayWrite),
+            let migrationStore = gateway.metadataStore(for: userId, mayWrite: mayWrite)
+        else {
+            // A gateway that cannot write: nothing to run.
+            followUp.wipe()
+            return
+        }
+        self.followUp = followUp
+        let previous = followUpTask
+        followUpTask = Task.detached(priority: .utility) {
+            // Never two runs at once. The earlier one has ended or been wiped by the
+            // time this starts, and this one reads fresh before it writes.
+            await previous?.value
+            if let ticket = followUp.legacyKeyCheckUpgrade, await mayWrite() {
+                _ = try? await LegacyKeyCheckUpgrade.upgrade(ticket, store: upgradeStore)
+            }
+            followUp.legacyKeyCheckUpgrade?.wipe()
+            if let ticket = followUp.migration, await mayWrite() {
+                _ = try? await VaultMigration.migrate(ticket, passphrase: passphrase, store: migrationStore)
+            }
+            followUp.wipe()
+        }
+    }
+
+    private func isCurrent(_ started: Int) -> Bool {
+        epoch == started
+    }
+
+    /// Waits for the follow-up run, if any. For tests.
+    func followUpsFinished() async {
+        await followUpTask?.value
+    }
+
+    /// What every epoch bump ends: the follow-up tickets and the pending recovery keys.
+    private func dropEpochWork() {
+        if let followUp {
+            self.followUp = nil
+            followUp.wipe()
+        }
+        followUpTask?.cancel()
+        if let pending = pendingRecovery {
+            pendingRecovery = nil
+            Task { await pending.discard() }
+        }
+    }
+
+    // MARK: Recovery key
+
+    /// Shows the recovery-key form on the unlock screen.
+    public func useRecoveryKey() {
+        guard screen == .locked, !isWorking else { return }
+        unlockNotice = nil
+        unlockMethod = .recoveryKey
+    }
+
+    /// Back to the passphrase form.
+    public func usePassphrase() {
+        guard screen == .locked, !isWorking else { return }
+        unlockNotice = nil
+        unlockMethod = .passphrase
+    }
+
+    /// Opens the vault with a recovery key (`unlockWithRecoveryKey` on the web). On
+    /// success the keys stay in `PendingRecovery`, `keyHolder` stays empty, and the
+    /// screen asks for a new passphrase. Writes nothing. The caller has already taken
+    /// the text out of the field and cleared it.
+    public func unlock(recoveryKey: String) async {
+        guard let gateway, screen == .locked, unlockMethod == .recoveryKey, let user, !isWorking else { return }
+        unlockNotice = nil
+        guard !recoveryKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+
+        epoch += 1
+        let started = epoch
+        isWorking = true
+        let reader = ExpectedUserReader(base: gateway.metadataReader, userId: user.id)
+        let result: Result<RecoveryUnlock.Outcome, any Error> = await Task.detached(priority: .userInitiated) {
+            do {
+                // Not a recovery key at all: say so without a read.
+                guard RecoveryKey(text: recoveryKey) != nil else { return .success(.invalidKey) }
+                // The web passes the metadata it holds as the fallback; this reads it.
+                let cached = try await reader.readAccount()
+                return .success(try await RecoveryUnlock.unlock(recoveryKeyText: recoveryKey, cached: cached, reader: reader))
+            } catch {
+                return .failure(error)
+            }
+        }.value
+
+        guard epoch == started, screen == .locked, self.user == user else {
+            if case .success(.opened(let pending)) = result { await pending.discard() }
+            return
+        }
+        isWorking = false
+
+        switch result {
+        case .success(.opened(let pending)):
+            pendingRecovery = pending
+            newPassphraseError = nil
+            screen = .newPassphrase
+        case .success(.invalidKey):
+            unlockNotice = .message(RecoveryCopy.invalidKey)
+        case .success(.wrongKey):
+            unlockNotice = .message(RecoveryCopy.wrongKey)
+        case .success(.unavailable):
+            unlockNotice = .message(RecoveryCopy.noRecoveryKey)
+        case .failure(AuthGatewayError.sessionRejected):
+            showSignIn()
+        case .failure:
+            // Never echo the error: nothing about the key belongs on screen.
+            unlockNotice = .message(RecoveryCopy.unlockFailed)
+        }
+    }
+
+    /// Saves a new passphrase after a recovery-key unlock (`setPassphraseAfterRecovery`
+    /// on the web), then unlocks. The re-wrap is one write, confirmed by a read-back
+    /// before any key reaches `keyHolder`. On failure the recovery stays pending, so
+    /// the user can try again or cancel.
+    public func saveNewPassphrase(_ passphrase: String, confirmation: String) async {
+        guard let gateway, screen == .newPassphrase, let user, let pending = pendingRecovery, !isWorking else { return }
+        newPassphraseError = nil
+        if let violation = PassphrasePolicy.validate(passphrase) {
+            newPassphraseError = violation.message
+            return
+        }
+        // The web compares with `!==`: code unit for code unit.
+        guard passphrase.utf16.elementsEqual(confirmation.utf16) else {
+            newPassphraseError = RecoveryCopy.mismatch
+            return
+        }
+        let started = epoch
+        let mayWrite: @Sendable () async -> Bool = { [weak self] in
+            await self?.isCurrent(started) ?? false
+        }
+        guard let store = gateway.metadataStore(for: user.id, mayWrite: mayWrite) else {
+            newPassphraseError = RecoveryCopy.mayNotHaveSaved
+            return
+        }
+        isWorking = true
+        let result: Result<MasterKey, any Error> = await Task.detached(priority: .userInitiated) {
+            do {
+                return .success(try await pending.setPassphrase(passphrase, store: store))
+            } catch {
+                return .failure(error)
+            }
+        }.value
+
+        guard epoch == started, screen == .newPassphrase, self.user == user, pendingRecovery === pending else {
+            // Locked, signed out or cancelled meanwhile. Those reset `isWorking`.
+            if case .success(let keys) = result { keys.wipe() }
+            return
+        }
+        isWorking = false
+
+        switch result {
+        case .success(let keys):
+            // No await between the checks above and `hold`, so a lock cannot slip in.
+            pendingRecovery = nil
+            Task { await pending.discard() }
+            lockouts[user.id] = nil
+            keyHolder.hold(keys, for: user.id)
+            unlockMethod = .passphrase
+            screen = .unlocked
+        case .failure(AuthGatewayError.sessionRejected):
+            showSignIn()
+        case .failure(let error):
+            newPassphraseError = Self.newPassphraseText(for: error)
+        }
+    }
+
+    /// Leaves the new-passphrase screen without saving. Nothing on the server changed.
+    public func cancelRecovery() {
+        guard screen == .newPassphrase, !isWorking else { return }
+        epoch += 1
+        newPassphraseError = nil
+        unlockNotice = nil
+        unlockMethod = .passphrase
+        screen = .locked
+    }
+
+    /// `resetErrorMessage` in `RecoveryPassphraseReset.tsx`.
+    static func newPassphraseText(for error: any Error) -> String {
+        switch error {
+        case let violation as PassphrasePolicy.Violation:
+            return violation.message
+        case AuthGatewayError.network:
+            return RecoveryCopy.offline
+        case VaultProcedureError.changedElsewhere, VaultProcedureError.accountChanged:
+            return RecoveryCopy.changedElsewhere
+        default:
+            return RecoveryCopy.mayNotHaveSaved
+        }
     }
 
     // MARK: Auto-lock
@@ -244,7 +488,7 @@ public final class AppSession {
         guard let since = backgroundedAt else { return }
         backgroundedAt = nil
         guard since.duration(to: now()) >= autoLockAfter else { return }
-        if screen == .unlocked || (screen == .locked && isWorking) {
+        if screen == .unlocked || screen == .newPassphrase || (screen == .locked && isWorking) {
             lock()
         }
     }
@@ -277,6 +521,8 @@ public final class AppSession {
         user = signedIn
         unlockNotice = nil
         signInError = nil
+        unlockMethod = .passphrase
+        hasRecoveryKey = false
         screen = .locked
         await checkSetUp(for: signedIn)
     }
@@ -290,6 +536,10 @@ public final class AppSession {
         do {
             let account = try await gateway.metadataReader.readAccount()
             guard epoch == started, screen == .locked, user == signedIn, account.userId == signedIn.id else { return }
+            // The web's test: `vault.recoveryWrap != null`.
+            if let wrap = account.metadata["vault"]?.objectValue?["recoveryWrap"], wrap != .null {
+                hasRecoveryKey = true
+            }
             if !(account.metadata["encryption_salt"]?.isTruthy ?? false) {
                 screen = .needsWebSetup
             }
@@ -346,6 +596,9 @@ public final class AppSession {
         user = nil
         signInError = nil
         unlockNotice = nil
+        newPassphraseError = nil
+        unlockMethod = .passphrase
+        hasRecoveryKey = false
         isWorking = false
         backgroundedAt = nil
         screen = .signIn

@@ -22,9 +22,9 @@ public enum AuthGatewayError: Error, Equatable, Sendable {
     case server(message: String)
 }
 
-/// What the app needs from the auth backend in milestone 166. It has no way to write:
-/// no `updateUser`, no table writes, no RPC. `YidhanSupabase` implements it over
-/// supabase-swift; tests implement it with fakes.
+/// What the app needs from the auth backend. Its one way to write is `metadataStore`,
+/// for the vault procedures: no table writes, no RPC. `YidhanSupabase` implements it
+/// over supabase-swift; tests implement it with fakes.
 public protocol AuthGateway: Sendable {
     /// The stored session's user, or nil when none is stored.
     ///
@@ -43,4 +43,22 @@ public protocol AuthGateway: Sendable {
 
     /// Reads the signed-in account fresh from the server on every call.
     var metadataReader: any AccountMetadataReader { get }
+
+    /// A store that may write `user_metadata` for one vault procedure run, for `userId`
+    /// only. It asks `mayWrite` immediately before it sends the write, and sends nothing
+    /// if the answer is no. Nil when this gateway cannot write.
+    func metadataStore(
+        for userId: LowercaseUUID,
+        mayWrite: @escaping @Sendable () async -> Bool
+    ) -> (any AccountMetadataStore)?
+}
+
+extension AuthGateway {
+    /// A gateway that does not say otherwise cannot write.
+    public func metadataStore(
+        for userId: LowercaseUUID,
+        mayWrite: @escaping @Sendable () async -> Bool
+    ) -> (any AccountMetadataStore)? {
+        nil
+    }
 }

@@ -7,8 +7,12 @@ import YidhanCore
 ///
 ///     xcrun simctl launch booted com.yidhan.app -SessionGallery wrong-passphrase
 ///
-/// States: not-configured, sign-in, sign-in-error, unlock, wrong-passphrase, lockout,
-/// needs-web-setup, unlocked.
+/// States: not-configured, sign-in, sign-in-error, unlock, unlock-with-recovery-key,
+/// wrong-passphrase, lockout, needs-web-setup, unlocked, recovery-key,
+/// recovery-key-invalid, recovery-key-wrong, recovery-key-none, recovery-key-failed,
+/// new-passphrase, new-passphrase-too-short, new-passphrase-few-classes,
+/// new-passphrase-mismatch, new-passphrase-offline, new-passphrase-changed,
+/// new-passphrase-not-saved, new-passphrase-saving.
 struct SessionGallery: View {
     let state: String
 
@@ -28,6 +32,34 @@ struct SessionGallery: View {
             SignInScreen(error: SignInErrorText.invalidCredentials, isWorking: false, onSignIn: { _, _ in }, initialEmail: "reader@example.com")
         case "unlock":
             UnlockScreen(notice: nil, lockoutSeconds: nil, isWorking: false, onUnlock: { _ in }, onSignOut: {})
+        case "unlock-with-recovery-key":
+            UnlockScreen(notice: nil, lockoutSeconds: nil, isWorking: false, hasRecoveryKey: true, onUnlock: { _ in }, onSignOut: {})
+        case "recovery-key":
+            recoveryKey(notice: nil)
+        case "recovery-key-invalid":
+            recoveryKey(notice: RecoveryCopy.invalidKey)
+        case "recovery-key-wrong":
+            recoveryKey(notice: RecoveryCopy.wrongKey)
+        case "recovery-key-none":
+            recoveryKey(notice: RecoveryCopy.noRecoveryKey)
+        case "recovery-key-failed":
+            recoveryKey(notice: RecoveryCopy.unlockFailed)
+        case "new-passphrase":
+            newPassphrase(error: nil)
+        case "new-passphrase-too-short":
+            newPassphrase(error: PassphrasePolicy.Violation.tooShort.message)
+        case "new-passphrase-few-classes":
+            newPassphrase(error: PassphrasePolicy.Violation.tooFewCharacterClasses.message)
+        case "new-passphrase-mismatch":
+            newPassphrase(error: RecoveryCopy.mismatch)
+        case "new-passphrase-offline":
+            newPassphrase(error: RecoveryCopy.offline)
+        case "new-passphrase-changed":
+            newPassphrase(error: RecoveryCopy.changedElsewhere)
+        case "new-passphrase-not-saved":
+            newPassphrase(error: RecoveryCopy.mayNotHaveSaved)
+        case "new-passphrase-saving":
+            NewPassphraseScreen(error: nil, isWorking: true, onSave: { _, _ in }, onCancel: {})
         case "wrong-passphrase":
             UnlockScreen(notice: UnlockCopy.wrongPassphrase(attemptsRemaining: 4), lockoutSeconds: nil, isWorking: false, onUnlock: { _ in }, onSignOut: {})
         case "lockout":
@@ -39,6 +71,15 @@ struct SessionGallery: View {
         default:
             Text("Unknown gallery state: \(state)")
         }
+    }
+
+    /// The recovery-key form with an empty field. No key text is ever put in it here.
+    private func recoveryKey(notice: String?) -> some View {
+        UnlockScreen(notice: notice, lockoutSeconds: nil, isWorking: false, usesRecoveryKey: true, hasRecoveryKey: true, onUnlock: { _ in }, onSignOut: {})
+    }
+
+    private func newPassphrase(error: String?) -> some View {
+        NewPassphraseScreen(error: error, isWorking: false, onSave: { _, _ in }, onCancel: {})
     }
 }
 #endif

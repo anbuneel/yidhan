@@ -7,18 +7,26 @@ import Testing
 // Milestone 166, "Done when": a test with a recording Supabase client shows no insert,
 // update, delete, RPC that writes, or updateUser call across sign-in, unlock and lock.
 // Pull joins this in 166-2.
+//
+// From 169-1 a passphrase unlock may write: the migration of an account with no vault
+// and the upgrade of a v1 key check. Those accounts moved to `FollowUpWriteTests`, which
+// run under their own policy. The policy here is unchanged: every account below has a
+// vault in some form and a current key check, so it must still send zero writes.
 
 @MainActor
 @Suite("Recording client: sign-in, unlock and lock write nothing")
 struct RecordingClientTests {
-    /// A migrated account, an unmigrated one, a v1 legacy key check, and broken vaults
-    /// (a wrap that does not open; a vault object that does not parse).
+    /// Nothing to migrate and a current key check: a migrated account, one with a
+    /// recovery wrap, one whose recovery wrap this build cannot read, and broken or
+    /// newer vaults (a wrap that does not open; a vault object that does not parse; a
+    /// vault version this build does not know). None of them may be written to.
     nonisolated static let accounts = [
         "migrated",
-        "unmigrated",
-        "unmigrated-v1-key-check",
+        "migrated-with-recovery-wrap",
+        "migrated-unsupported-recovery-wrap",
         "damaged-wrap-valid-legacy",
         "malformed-vault-valid-legacy",
+        "unsupported-vault-valid-legacy",
     ]
 
     @Test(arguments: accounts)
@@ -41,6 +49,7 @@ struct RecordingClientTests {
         #expect(session.keyHolder.isEmpty)
         await session.unlock(passphrase: account.rightPassphrase)
         #expect(session.screen == .unlocked)
+        await session.followUpsFinished()
         await session.signOut()
         #expect(session.keyHolder.isEmpty)
 
@@ -56,10 +65,12 @@ struct RecordingClientTests {
         ])
     }
 
-    @Test func theWebWouldHaveWrittenForTheV1KeyCheckAndThisDoesNot() {
-        // The vector records the web's own unlock writing the key-check upgrade, so the
-        // test above is not passing because there was nothing to write.
-        #expect(VectorAccounts.named("unmigrated-v1-key-check").attempts.first { $0.result == "unlocked" }?.writes.count == 1)
+    @Test func theWebWritesNothingForTheseAccountsEither() {
+        // The vectors record what the web's own unlock wrote. For these accounts it
+        // wrote nothing, so zero writes here matches the web.
+        for name in Self.accounts {
+            #expect(VectorAccounts.named(name).attempts.allSatisfy { $0.writes.isEmpty }, "\(name)")
+        }
     }
 
     @Test func fiveWrongPassphrasesSendNoWrite() async {

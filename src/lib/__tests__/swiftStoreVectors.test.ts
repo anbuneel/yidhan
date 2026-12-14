@@ -1,0 +1,142 @@
+/**
+ * Accounts the iPhone app wrote, opened with the web code (169-1).
+ *
+ * `ios/YidhanCore/Tests/Fixtures/swift-store-vectors.json` holds three accounts as a
+ * fake auth server held them after the iOS session and its Supabase metadata store
+ * wrote to them (`StoreVectorTests.swift`): a migration, a key-check upgrade followed by
+ * a migration, and a recovery re-wrap under a new passphrase. The web's own unlock
+ * services open each one here. Supabase is replaced by a stub; no unlock may write.
+ *
+ * Real Web Crypto and real Argon2id. Every secret in the file is fake.
+ */
+
+import { describe, it, expect, beforeAll, vi } from 'vitest';
+import { webcrypto } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+beforeAll(() => {
+  if (!globalThis.crypto?.subtle) {
+    Object.defineProperty(globalThis, 'crypto', {
+      value: webcrypto,
+      writable: true,
+      configurable: true,
+    });
+  }
+});
+
+import { fromBase64, verifyKeyCheck, KEY_CHECK_VERSION } from '../encryption';
+import { copyMasterKey } from '../vaultKey';
+import { parseKeyCheckVersion, readRecoveryWrap, readVaultMetadata, selectKeyCheck } from '../vaultMetadata';
+import { passphraseUnlock } from '../../services/vaultUnlock';
+import { recoveryUnlock } from '../../services/recoveryKit';
+
+// The services import the Supabase client. A read answers "no user", so the recovery
+// unlock falls back to the metadata passed in, as it does offline.
+const supabaseAuth = vi.hoisted(() => ({
+  getUser: vi.fn(async () => ({ data: { user: null }, error: { message: 'stub' } })),
+  updateUser: vi.fn(async () => ({ data: { user: null }, error: null })),
+}));
+vi.mock('../supabase', () => ({ supabase: { auth: supabaseAuth } }));
+
+interface StoreAccount {
+  name: string;
+  from: string;
+  userId: string;
+  passphrase: string;
+  oldPassphrase?: string;
+  recoveryKeyText?: string;
+  masterKeyHex: string;
+  writes: number;
+  metadata: Record<string, unknown>;
+}
+
+const file = JSON.parse(
+  readFileSync(resolve(process.cwd(), 'ios/YidhanCore/Tests/Fixtures/swift-store-vectors.json'), 'utf8')
+) as { accounts: StoreAccount[] };
+
+const hex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+
+const unlock = (account: StoreAccount, passphrase: string) =>
+  passphraseUnlock({
+    passphrase,
+    salt: fromBase64(account.metadata.encryption_salt as string),
+    userId: account.userId,
+    metadata: account.metadata,
+  });
+
+describe('swift-store-vectors.json, read by the web code', () => {
+  it('has the three accounts iOS wrote', () => {
+    expect(file.accounts.map((account) => account.name)).toEqual([
+      'migrated-by-ios',
+      'key-check-upgraded-and-migrated-by-ios',
+      'rewrapped-by-ios',
+    ]);
+    expect(file.accounts.map((account) => account.writes)).toEqual([1, 2, 1]);
+  });
+
+  it('reads a complete vault and a current legacy key check in each', () => {
+    for (const account of file.accounts) {
+      expect(readVaultMetadata(account.metadata.vault).status, account.name).toBe('valid');
+      expect(parseKeyCheckVersion(account.metadata.encryption_key_check_version), account.name).toBe(KEY_CHECK_VERSION);
+      expect(selectKeyCheck(account.metadata).source, account.name).toBe('vault');
+      // The field no build knows is still there.
+      expect(account.metadata.some_future_field, account.name).toEqual({ kept: true });
+    }
+  });
+
+  it('unlocks each account through the vault, to the same K, with nothing left to migrate', async () => {
+    supabaseAuth.updateUser.mockClear();
+    for (const account of file.accounts) {
+      const result = await unlock(account, account.passphrase);
+      if (!result) throw new Error(`${account.name} did not unlock`);
+      expect(hex(copyMasterKey(result.keys)), account.name).toBe(account.masterKeyHex);
+      expect(result.migration, account.name).toBeNull();
+      const check = selectKeyCheck(account.metadata);
+      expect(
+        await verifyKeyCheck(result.keys.encryptionKey, check.keyCheck as string, check.keyCheckIv as string, account.userId, 2),
+        account.name
+      ).toBe(true);
+    }
+    // No key-check upgrade and no migration: the web has nothing to write.
+    expect(supabaseAuth.updateUser).not.toHaveBeenCalled();
+  }, 60_000);
+
+  it('opens the upgraded legacy key check in format v2 with the same K', async () => {
+    const account = file.accounts.find((entry) => entry.name === 'key-check-upgraded-and-migrated-by-ios');
+    if (!account) throw new Error('missing account');
+    const result = await unlock(account, account.passphrase);
+    if (!result) throw new Error('did not unlock');
+    expect(
+      await verifyKeyCheck(
+        result.keys.encryptionKey,
+        account.metadata.encryption_key_check as string,
+        account.metadata.encryption_key_check_iv as string,
+        account.userId,
+        2
+      )
+    ).toBe(true);
+  }, 60_000);
+
+  it('after the re-wrap: the old passphrase fails, the recovery key still opens', async () => {
+    const account = file.accounts.find((entry) => entry.name === 'rewrapped-by-ios');
+    if (!account?.oldPassphrase || !account.recoveryKeyText) throw new Error('missing account');
+    expect(await unlock(account, account.oldPassphrase)).toBeNull();
+    const vault = account.metadata.vault as Record<string, unknown>;
+    expect(readRecoveryWrap(vault.recoveryWrap).status).toBe('valid');
+    expect(vault.wrapVersion).toBe(2);
+    expect(vault.keyCheckVersion).toBe(2);
+
+    const recovered = await recoveryUnlock({
+      recoveryKey: account.recoveryKeyText,
+      userId: account.userId,
+      salt: fromBase64(account.metadata.encryption_salt as string),
+      metadata: account.metadata,
+    });
+    expect(recovered.status).toBe('ok');
+    if (recovered.status !== 'ok') return;
+    expect(hex(copyMasterKey(recovered.keys))).toBe(account.masterKeyHex);
+    recovered.reset.discard();
+    expect(supabaseAuth.updateUser).not.toHaveBeenCalled();
+  }, 60_000);
+});
