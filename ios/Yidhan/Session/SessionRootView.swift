@@ -48,7 +48,8 @@ struct SessionRootView: View {
                     noteForReading: { session.library.noteForReading($0) },
                     onLoad: { await session.loadLibrary() },
                     onLock: { session.lock() },
-                    onSignOut: { Task { await session.signOut() } }
+                    onSignOut: { Task { await session.signOut() } },
+                    search: session.library.search
                 )
             }
             // Runs once each time the library appears: after every unlock.

@@ -28,6 +28,8 @@ struct LibraryScreen: View {
     let onLoad: () async -> Void
     let onLock: () -> Void
     let onSignOut: () -> Void
+    /// Search over the loaded notes (172-2).
+    let search: LibrarySearch
 
     @State private var path: [LowercaseUUID] = []
 
@@ -39,6 +41,7 @@ struct LibraryScreen: View {
         onLoad: @escaping () async -> Void,
         onLock: @escaping () -> Void,
         onSignOut: @escaping () -> Void,
+        search: LibrarySearch,
         initialPath: [LowercaseUUID] = []
     ) {
         self.state = state
@@ -48,6 +51,7 @@ struct LibraryScreen: View {
         self.onLoad = onLoad
         self.onLock = onLock
         self.onSignOut = onSignOut
+        self.search = search
         _path = State(initialValue: initialPath)
     }
 
@@ -93,7 +97,7 @@ struct LibraryScreen: View {
                 LibraryMessageView(title: LibraryCopy.emptyTitle, message: LibraryCopy.emptyBody, isError: false, showsLogo: true, action: nil)
                     .refreshableScroll(onLoad)
             } else {
-                LibraryList(notes: notes, refreshFailure: refreshFailure, now: now, onLoad: onLoad)
+                SearchableLibrary(notes: notes, refreshFailure: refreshFailure, now: now, search: search, onLoad: onLoad)
             }
         }
     }

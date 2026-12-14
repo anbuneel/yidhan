@@ -1,0 +1,648 @@
+{
+  "about": "Made-up notes and queries for library search. The web (src/hooks/useNoteSearch.fixture.test.ts) and iOS (SearchFixtureTests.swift) both check that each query returns these ids in this order, with these highlighted terms (sorted). Every note here is invented. updatedAt is noon UTC in mid-month so a month filter gives the same answer in every time zone.",
+  "notes": [
+    {
+      "id": "f0000000-0000-4000-8000-000000000001",
+      "title": "Garden plan",
+      "content": "<p>Tomatoes along the <strong>south</strong> fence, basil by the door.</p>",
+      "updatedAt": "2026-03-10T12:00:00Z",
+      "pinned": true,
+      "tags": [
+        "Home",
+        "Garden"
+      ],
+      "decryptionFailed": false
+    },
+    {
+      "id": "f0000000-0000-4000-8000-000000000002",
+      "title": "Harvest supper",
+      "content": "<p>Squash soup and fresh bread for the harvest table.</p>",
+      "updatedAt": "2026-03-20T12:00:00Z",
+      "pinned": false,
+      "tags": [
+        "Journal"
+      ],
+      "decryptionFailed": false
+    },
+    {
+      "id": "f0000000-0000-4000-8000-000000000003",
+      "title": "",
+      "content": "<p>The harvest moon rose over the field while we walked home.</p>",
+      "updatedAt": "2026-04-05T12:00:00Z",
+      "pinned": false,
+      "tags": [
+        "Journal"
+      ],
+      "decryptionFailed": false
+    },
+    {
+      "id": "f0000000-0000-4000-8000-000000000004",
+      "title": "Reading list",
+      "content": "<p>Short stories first, then the long novel over the winter. Harvesting ideas from each.</p>",
+      "updatedAt": "2026-02-14T12:00:00Z",
+      "pinned": false,
+      "tags": [],
+      "decryptionFailed": false
+    },
+    {
+      "id": "f0000000-0000-4000-8000-000000000005",
+      "title": "Café notes",
+      "content": "<p>The café on the corner serves strong coffee.</p>",
+      "updatedAt": "2026-01-15T12:00:00Z",
+      "pinned": false,
+      "tags": [],
+      "decryptionFailed": false
+    },
+    {
+      "id": "f0000000-0000-4000-8000-000000000006",
+      "title": "Café visit",
+      "content": "<p>Another café with a quiet garden.</p>",
+      "updatedAt": "2026-01-16T12:00:00Z",
+      "pinned": false,
+      "tags": [],
+      "decryptionFailed": false
+    },
+    {
+      "id": "f0000000-0000-4000-8000-000000000007",
+      "title": "Meeting notes",
+      "content": "<p>Agree the scope, then the dates. Nothing else on the &amp; agenda &lt;today&gt;.</p>",
+      "updatedAt": "2026-05-02T12:00:00Z",
+      "pinned": false,
+      "tags": [
+        "Work"
+      ],
+      "decryptionFailed": false
+    },
+    {
+      "id": "f0000000-0000-4000-8000-000000000008",
+      "title": "Recipe: lentil soup",
+      "content": "<p>Onion, carrot, celery. Red lentils, stock, lemon at the end. Soup soup soup.</p>",
+      "updatedAt": "2026-03-03T12:00:00Z",
+      "pinned": false,
+      "tags": [],
+      "decryptionFailed": false
+    },
+    {
+      "id": "f0000000-0000-4000-8000-000000000009",
+      "title": "Trip ideas",
+      "content": "<p>Coast path in May. Book the hostel early. Exact phrase here.</p>",
+      "updatedAt": "2026-05-20T12:00:00Z",
+      "pinned": false,
+      "tags": [
+        "Travel"
+      ],
+      "decryptionFailed": false
+    },
+    {
+      "id": "f0000000-0000-4000-8000-000000000010",
+      "title": "Old draft",
+      "content": "<p>Kept for the opening line: an <em>exact phrase</em>, maybe.</p>",
+      "updatedAt": "2025-11-30T12:00:00Z",
+      "pinned": false,
+      "tags": [],
+      "decryptionFailed": false
+    },
+    {
+      "id": "f0000000-0000-4000-8000-000000000011",
+      "title": "ÉTÉ",
+      "content": "<p>Summer in French is été; winter is hiver.</p>",
+      "updatedAt": "2026-06-10T12:00:00Z",
+      "pinned": false,
+      "tags": [],
+      "decryptionFailed": false
+    },
+    {
+      "id": "f0000000-0000-4000-8000-000000000012",
+      "title": "Gardening tools",
+      "content": "<p>Spade, fork, gloves. The gardener's checklist.</p>",
+      "updatedAt": "2026-03-11T12:00:00Z",
+      "pinned": false,
+      "tags": [],
+      "decryptionFailed": false
+    },
+    {
+      "id": "f0000000-0000-4000-8000-000000000013",
+      "title": "",
+      "content": "",
+      "updatedAt": "2026-03-12T12:00:00Z",
+      "pinned": true,
+      "tags": [
+        "Journal"
+      ],
+      "decryptionFailed": true
+    }
+  ],
+  "queries": [
+    {
+      "query": "harvest",
+      "expected": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000002",
+          "terms": [
+            "harvest"
+          ]
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000003",
+          "terms": [
+            "harvest"
+          ]
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000004",
+          "terms": [
+            "harvesting"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "harv",
+      "expected": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000002",
+          "terms": [
+            "harvest"
+          ]
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000004",
+          "terms": [
+            "harvesting"
+          ]
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000003",
+          "terms": [
+            "harvest"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "harvst",
+      "expected": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000002",
+          "terms": [
+            "harvest"
+          ]
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000003",
+          "terms": [
+            "harvest"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "garden",
+      "expected": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000001",
+          "terms": [
+            "garden"
+          ]
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000012",
+          "terms": [
+            "gardener",
+            "gardening"
+          ]
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000006",
+          "terms": [
+            "garden"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "gardn",
+      "expected": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000001",
+          "terms": [
+            "garden"
+          ]
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000006",
+          "terms": [
+            "garden"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "soup",
+      "expected": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000008",
+          "terms": [
+            "soup"
+          ]
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000002",
+          "terms": [
+            "soup"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "soup lentil",
+      "expected": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000008",
+          "terms": [
+            "lentil",
+            "lentils",
+            "soup"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "\"exact phrase\"",
+      "expected": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000010",
+          "terms": [
+            "exact phrase"
+          ]
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000009",
+          "terms": [
+            "exact phrase"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "café",
+      "expected": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000005",
+          "terms": [
+            "café"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "café",
+      "expected": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000006",
+          "terms": [
+            "café"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "cafe",
+      "expected": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000006",
+          "terms": [
+            "café"
+          ]
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000005",
+          "terms": [
+            "café"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "CAFÉ",
+      "expected": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000005",
+          "terms": [
+            "café"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "été",
+      "expected": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000011",
+          "terms": [
+            "été"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "ete",
+      "expected": []
+    },
+    {
+      "query": "tag:journal harvest",
+      "expected": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000002",
+          "terms": [
+            "harvest"
+          ]
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000003",
+          "terms": [
+            "harvest"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "is:pinned garden",
+      "expected": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000001",
+          "terms": [
+            "garden"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "before:2026-03 garden",
+      "expected": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000001",
+          "terms": [
+            "garden"
+          ]
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000012",
+          "terms": [
+            "gardener",
+            "gardening"
+          ]
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000006",
+          "terms": [
+            "garden"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "after:2026-04",
+      "expected": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000003",
+          "terms": []
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000007",
+          "terms": []
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000009",
+          "terms": []
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000011",
+          "terms": []
+        }
+      ]
+    },
+    {
+      "query": "is:pinned",
+      "expected": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000001",
+          "terms": []
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000013",
+          "terms": []
+        }
+      ]
+    },
+    {
+      "query": "agenda today",
+      "expected": []
+    },
+    {
+      "query": "a",
+      "expected": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000006",
+          "terms": [
+            "a"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "the",
+      "expected": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000007",
+          "terms": [
+            "the",
+            "then"
+          ]
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000004",
+          "terms": [
+            "the",
+            "then"
+          ]
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000001",
+          "terms": [
+            "the"
+          ]
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000005",
+          "terms": [
+            "the"
+          ]
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000003",
+          "terms": [
+            "the"
+          ]
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000012",
+          "terms": [
+            "the"
+          ]
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000002",
+          "terms": [
+            "the"
+          ]
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000010",
+          "terms": [
+            "the"
+          ]
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000009",
+          "terms": [
+            "the"
+          ]
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000008",
+          "terms": [
+            "the"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "s",
+      "expected": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000012",
+          "terms": [
+            "s"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "zzzz",
+      "expected": []
+    },
+    {
+      "query": "\"tag:journal\"",
+      "expected": []
+    },
+    {
+      "query": "winter",
+      "expected": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000011",
+          "terms": [
+            "winter"
+          ]
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000004",
+          "terms": [
+            "winter"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "co",
+      "expected": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000005",
+          "terms": [
+            "coffee",
+            "corner"
+          ]
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000009",
+          "terms": [
+            "coast"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "the field",
+      "expected": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000003",
+          "terms": [
+            "field",
+            "the"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "f0000000",
+      "expected": []
+    },
+    {
+      "query": "",
+      "expected": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000001",
+          "terms": []
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000002",
+          "terms": []
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000003",
+          "terms": []
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000004",
+          "terms": []
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000005",
+          "terms": []
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000006",
+          "terms": []
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000007",
+          "terms": []
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000008",
+          "terms": []
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000009",
+          "terms": []
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000010",
+          "terms": []
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000011",
+          "terms": []
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000012",
+          "terms": []
+        },
+        {
+          "id": "f0000000-0000-4000-8000-000000000013",
+          "terms": []
+        }
+      ]
+    }
+  ]
+}
