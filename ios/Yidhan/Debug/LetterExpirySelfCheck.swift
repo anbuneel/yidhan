@@ -45,6 +45,15 @@ extension SyncSelfCheck {
         let letter = try LetterCipher.decrypt(stored, token: parsed.token, key: parsed.key)
         try expect(letter.title == "Fake letter title" && letter.content == "<p>Fake letter words</p>", "the link opens other words")
 
+        // A tap on the choice already selected renews the letter: one request.
+        try expect(sheet.expiry == .oneDay, "1 day is not selected")
+        let beforeRenew = table.requestCount
+        await sheet.changeExpiry(to: sheet.expiry)
+        guard let renewed = table.row else { throw Failure(description: "the row is gone") }
+        try expect(table.requestCount == beforeRenew + 1, "the selected choice sent \(table.requestCount - beforeRenew) requests")
+        try expect(sheet.problem == nil && renewed.expiresAt != changed.expiresAt, "the selected choice did not renew")
+        try expect(sheet.row?.expiresAt == renewed.expiresAt, "the sheet does not show the renewed expiry")
+
         // Offline: the control is off and a tap sends nothing.
         lab.reachability.report(false)
         await SyncLab.until { session.networkOffline }
@@ -63,7 +72,7 @@ extension SyncSelfCheck {
         await sheet.changeExpiry(to: .thirtyDays)
         try expect(table.open(token: parsed.token.value) == nil, "a change opened the letter again")
         sheet.close()
-        return "expiry set to 1 day, same link opened, offline sent nothing, letter ended"
+        return "expiry set to 1 day, renewed on the selected choice, same link opened, offline sent nothing, letter ended"
     }
 }
 

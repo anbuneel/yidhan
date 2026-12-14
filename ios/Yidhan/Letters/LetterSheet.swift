@@ -248,8 +248,11 @@ struct LetterSheet: View {
         .accessibilityIdentifier("letter-stop")
     }
 
-    /// The live letter's expiry, as the web's "Expires in" buttons: a tap changes it on
-    /// the server at once. Disabled offline and while anything runs.
+    /// The live letter's expiry, as the web's "Expires in" buttons: the choice that
+    /// covers the days left is marked, and every tap, on that one too, sends one change.
+    /// A segmented picker would not, because it does not report a tap on the selected
+    /// segment, so a letter could not be renewed to its own length. Disabled offline,
+    /// while anything runs, and while a new link's outcome is unknown.
     private var liveExpiryPicker: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
@@ -260,16 +263,13 @@ struct LetterSheet: View {
                     ProgressView().controlSize(.mini)
                 }
             }
-            Picker(LetterCopy.liveExpiresIn, selection: Binding(
-                get: { model.expiry },
-                set: { wanted in Task { await model.changeExpiry(to: wanted) } }
-            )) {
+            HStack(spacing: 8) {
                 ForEach(LetterExpiry.allCases, id: \.self) { expiry in
-                    Text(LetterCopy.days(expiry)).tag(expiry)
+                    liveExpiryButton(expiry)
                 }
             }
-            .pickerStyle(.segmented)
-            .disabled(!model.mayChangeExpiry)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(LetterCopy.liveExpiresIn)
             .accessibilityIdentifier("letter-live-expiry")
             if model.isOffline, model.problem != .offline {
                 Text(verbatim: LetterCopy.problem(.offline))
@@ -279,6 +279,28 @@ struct LetterSheet: View {
                     .accessibilityIdentifier("letter-expiry-offline")
             }
         }
+    }
+
+    private func liveExpiryButton(_ expiry: LetterExpiry) -> some View {
+        let selected = model.expiry == expiry
+        let enabled = model.mayChangeExpiry
+        return Button {
+            Task { await model.changeExpiry(to: expiry) }
+        } label: {
+            Text(LetterCopy.days(expiry))
+                .font(SessionFonts.label)
+                .foregroundStyle(selected ? Theme.onAccent : Theme.textPrimary)
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .background(selected ? Theme.accent : Theme.bgSecondary, in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.glassBorder))
+                .opacity(enabled ? 1 : 0.5)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .accessibilityLabel(LetterCopy.days(expiry))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("letter-live-expiry-\(expiry.days)")
     }
 
     private func expiryPicker(label: String) -> some View {

@@ -124,6 +124,26 @@ struct LetterExpiryTests {
         #expect(model.link == link, "the link still opens the same letter")
     }
 
+    /// A 7-day letter with 2 days left shows "7 days" selected, as on the web. A tap on
+    /// that same choice renews it: one request, and the letter now ends 7 days out.
+    @Test func choosingTheSelectedChoiceRenewsTheLetter() async throws {
+        let harness = try await HostHarness()
+        let noteId = try await harness.syncedNoteWithTags()
+        _ = try await harness.liveLetter(noteId)
+        harness.fake.shares.change(noteId: noteId.value) { $0.expiresAt = VaultTime.isoString(Date().addingTimeInterval(2 * 86_400)) }
+        let now = Date()
+        let model = try harness.letterModel(noteId, now: { now })
+        await model.load()
+        #expect(model.expiry == .sevenDays)
+        harness.fake.clearLog()
+        await model.changeExpiry(to: model.expiry)
+        #expect(harness.shareWrites.count == 1)
+        #expect(model.problem == nil)
+        #expect(model.expiry == .sevenDays)
+        #expect(harness.fake.shares.row(noteId: noteId.value)?.expiresAt == LetterExpiry.sevenDays.expiresAt(from: now))
+        #expect(model.row?.expiresAt == LetterExpiry.sevenDays.expiresAt(from: now))
+    }
+
     @Test func aSheetWithNoLinkChangesTheLiveLettersExpiryToo() async throws {
         let harness = try await HostHarness()
         let noteId = try await harness.syncedNoteWithTags()
