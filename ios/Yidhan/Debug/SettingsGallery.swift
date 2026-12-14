@@ -57,6 +57,7 @@ struct SettingsGallery: View {
                 now: LibraryFixtures.now,
                 noteForReading: { id in LibraryFixtures.notes.first { $0.id == id } },
                 onLoad: {}, onLock: {}, onSignOut: {},
+                search: library.search,
                 initialPath: [LibraryFixtures.readerNoteId]
             )
         default: Text(verbatim: "Unknown gallery state: \(state)")
