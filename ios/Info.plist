@@ -19,5 +19,9 @@
 	<string>$(YIDHAN_SUPABASE_HOST)</string>
 	<key>YidhanSupabaseAnonKey</key>
 	<string>$(YIDHAN_SUPABASE_ANON_KEY)</string>
+	<!-- The one account that may edit until milestone 168 (TestAccountSetting). Empty
+	     means editing is off for everyone. -->
+	<key>YidhanTestAccountUserId</key>
+	<string>$(YIDHAN_TEST_ACCOUNT_USER_ID)</string>
 </dict>
 </plist>
