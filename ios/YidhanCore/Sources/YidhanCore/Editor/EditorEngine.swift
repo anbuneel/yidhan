@@ -1,0 +1,291 @@
+import Foundation
+
+/// The editor's rules over its text storage, without UIKit.
+///
+/// The app passes in the text view's `NSTextStorage` (an `NSMutableAttributedString`);
+/// tests pass a plain one. Typing goes through UIKit as usual, then `normalize` makes
+/// the touched paragraphs whole again. Every other edit (Return, a hard break, a block
+/// command, a mark on a selection, a replacement across paragraphs) goes through a
+/// method here, so the rules do not depend on which UIKit path an edit took. UIKit's
+/// `insertText` from code skips the delegate (167-1 RESULTS.md, finding 3), so the app
+/// never uses it for its own edits.
+///
+/// What this engine does not do, and who does: list keys (Return on an empty item, Tab,
+/// Backspace at an item start, renumbering) are 167-4. Paste is 167-5. Saving is 167-6.
+public final class EditorEngine {
+    public let storage: NSMutableAttributedString
+    /// The kind of the last paragraph, which has no `\n` to carry it.
+    public private(set) var lastBlock: EditorBlockKind
+    public let emptyIsNoBlocks: Bool
+    private var lastListNumber: Int
+    /// Marks chosen with a caret and nothing typed yet (ProseMirror's stored marks).
+    /// They hold only while the caret stays where they were chosen.
+    private var pending: (location: Int, marks: EditableMarks)?
+
+    /// Loads the note into `storage`, replacing whatever it held. Opening changes no
+    /// byte: no trailing paragraph is added here, only by `serializeForSave` on save.
+    public init(note: EditableNote, storage: NSMutableAttributedString) {
+        let content = EditorText.content(for: note.document)
+        self.storage = storage
+        lastBlock = content.lastBlock
+        emptyIsNoBlocks = content.emptyIsNoBlocks
+        lastListNumber = content.lastListNumber
+        storage.setAttributedString(content.text)
+    }
+
+    public var string: NSString { storage.string as NSString }
+
+    /// The model for what the text view holds now.
+    public var document: EditableDocument {
+        EditorText.document(from: storage, lastBlock: lastBlock, emptyIsNoBlocks: emptyIsNoBlocks)
+    }
+
+    public func paragraph(at location: Int) -> EditorParagraph {
+        EditorText.paragraph(at: location, in: string)
+    }
+
+    public func blockKind(of paragraph: EditorParagraph) -> EditorBlockKind {
+        EditorText.blockKind(of: paragraph, in: storage, lastBlock: lastBlock)
+    }
+
+    // MARK: Normalizing
+
+    /// Makes every paragraph the range touches carry one kind on every character, read
+    /// from its `\n` (or `lastBlock`), and strips marks from `\n`. Run after any edit;
+    /// running it twice changes nothing. Returns the range of the paragraphs touched.
+    @discardableResult
+    public func normalize(_ range: NSRange) -> NSRange {
+        let string = self.string
+        let clamped = NSRange(location: min(range.location, string.length), length: min(range.length, string.length - min(range.location, string.length)))
+        let touched = EditorText.paragraphs(touching: clamped, in: string)
+        for paragraph in touched where paragraph.full.length > 0 {
+            let kind = blockKind(of: paragraph).attributeValue
+            var uniform = true
+            storage.enumerateAttribute(.yidhanBlock, in: paragraph.full, options: []) { value, _, stop in
+                if value as? String != kind { uniform = false; stop.pointee = true }
+            }
+            if !uniform { storage.addAttribute(.yidhanBlock, value: kind, range: paragraph.full) }
+            if let terminator = paragraph.terminator,
+               storage.attribute(.yidhanMarks, at: terminator, effectiveRange: nil) != nil {
+                storage.removeAttribute(.yidhanMarks, range: NSRange(location: terminator, length: 1))
+            }
+        }
+        guard let first = touched.first, let last = touched.last else { return clamped }
+        return NSRange(location: first.content.location, length: NSMaxRange(last.full) - first.content.location)
+    }
+
+    // MARK: Typing state
+
+    /// The kind and marks the next typed character takes at this selection.
+    ///
+    /// Marks follow ProseMirror's `$from.marks()`: the character before the caret in
+    /// the same paragraph, or the first character of the paragraph when the caret is at
+    /// its start. Never the `\n` before it, so bold at the end of one paragraph does not
+    /// carry into the next.
+    public func typingState(at selection: NSRange) -> (block: EditorBlockKind, marks: EditableMarks) {
+        let paragraph = self.paragraph(at: selection.location)
+        let block = blockKind(of: paragraph)
+        if selection.length == 0, let pending, pending.location == selection.location {
+            return (block, pending.marks)
+        }
+        let marks: EditableMarks
+        if selection.location > paragraph.content.location {
+            marks = EditorText.marks(at: selection.location - 1, in: storage)
+        } else if paragraph.content.length > 0 {
+            marks = EditorText.marks(at: paragraph.content.location, in: storage)
+        } else {
+            marks = []
+        }
+        return (block, marks)
+    }
+
+    /// The semantic attributes for typing at this selection.
+    public func typingAttributes(at selection: NSRange) -> [NSAttributedString.Key: Any] {
+        let state = typingState(at: selection)
+        return EditorText.attributes(block: state.block.attributeValue, marks: state.marks)
+    }
+
+    // MARK: Edits
+
+    /// Replaces a range with text in the given marks. Each `\n` in the text starts a new
+    /// paragraph; U+2028 is a hard break. When the range crosses paragraphs, everything
+    /// it joins takes the kind of the paragraph where it starts, as ProseMirror joins
+    /// blocks. Returns the caret after the inserted text.
+    @discardableResult
+    public func replace(_ range: NSRange, with text: String, marks: EditableMarks) -> Int {
+        let range = EditorText.graphemeAligned(range, in: string)
+        let kind = blockKind(of: paragraph(at: range.location))
+        let endsInLastParagraph = paragraph(at: NSMaxRange(range)).terminator == nil
+        let inserted = NSMutableAttributedString()
+        for (index, line) in text.components(separatedBy: "\n").enumerated() {
+            if index > 0 { inserted.append(NSAttributedString(string: "\n", attributes: [.yidhanBlock: kind.attributeValue])) }
+            inserted.append(NSAttributedString(string: line, attributes: EditorText.attributes(block: kind.attributeValue, marks: marks)))
+        }
+        storage.beginEditing()
+        storage.replaceCharacters(in: range, with: inserted)
+        let caret = range.location + inserted.length
+        // The paragraph the edit ends in kept the `\n` of the paragraph the range ended
+        // in. It is joined to the start paragraph now, so it takes that kind.
+        let joined = paragraph(at: caret)
+        if let terminator = joined.terminator {
+            storage.addAttribute(.yidhanBlock, value: kind.attributeValue, range: NSRange(location: terminator, length: 1))
+        } else if endsInLastParagraph {
+            lastBlock = kind
+        }
+        normalize(NSRange(location: range.location, length: inserted.length))
+        storage.endEditing()
+        pending = nil
+        return caret
+    }
+
+    /// Return. Splits the paragraph at the selection; both halves keep its kind, except
+    /// that Return at the end of a heading starts a paragraph, as ProseMirror does. In a
+    /// list item this makes a new item in the same list (the list keys are 167-4).
+    /// The marks at the caret carry on into the new paragraph, as Tiptap's `splitBlock`
+    /// keeps bold and italic. Returns the new caret.
+    @discardableResult
+    public func insertParagraphBreak(replacing range: NSRange) -> Int {
+        let marks = typingState(at: range).marks
+        let original = paragraph(at: range.location)
+        let kind = blockKind(of: original)
+        let atEnd = NSMaxRange(range) >= NSMaxRange(paragraph(at: NSMaxRange(range)).content)
+        let caret = replace(range, with: "\n", marks: [])
+        if case .heading = kind, atEnd {
+            setKind(.paragraph, of: paragraph(at: caret))
+        }
+        if !marks.isEmpty { pending = (caret, marks) }
+        return caret
+    }
+
+    /// A hard break (`<br>`), in the marks the next typed character would take.
+    @discardableResult
+    public func insertHardBreak(replacing range: NSRange) -> Int {
+        let marks = typingState(at: range).marks
+        return replace(range, with: EditorText.hardBreakString, marks: marks)
+    }
+
+    /// Makes every paragraph or heading the selection touches this kind. List items are
+    /// left alone: the web would put a heading inside the item (`<li><h1>`), which v1
+    /// cannot edit, and lifting an item out of its list is 167-4. Returns whether
+    /// anything changed.
+    ///
+    /// A selection that ends just after a `\n` does not touch the paragraph after it:
+    /// UIKit's paragraph selection (a triple tap) takes the `\n` with it, and the writer
+    /// chose one paragraph.
+    @discardableResult
+    public func setTextBlock(_ kind: EditorBlockKind, for selection: NSRange) -> Bool {
+        precondition(!kind.isListItem, "list commands are 167-4")
+        var range = selection
+        if range.length > 0, string.character(at: NSMaxRange(range) - 1) == EditorText.paragraphSeparator {
+            range.length -= 1
+        }
+        var changed = false
+        storage.beginEditing()
+        for paragraph in EditorText.paragraphs(touching: range, in: string) {
+            let current = blockKind(of: paragraph)
+            guard !current.isListItem, current != kind else { continue }
+            setKind(kind, of: paragraph)
+            changed = true
+        }
+        storage.endEditing()
+        return changed
+    }
+
+    private func setKind(_ kind: EditorBlockKind, of paragraph: EditorParagraph) {
+        if paragraph.terminator == nil { lastBlock = kind }
+        if paragraph.full.length > 0 {
+            storage.addAttribute(.yidhanBlock, value: kind.attributeValue, range: paragraph.full)
+        }
+    }
+
+    /// Whether every character of text in the range has the mark. Hard breaks and `\n`
+    /// do not count, as Tiptap's `isMarkActive` counts text only.
+    public func rangeHasMark(_ mark: EditableMarks, in range: NSRange) -> Bool {
+        let string = self.string
+        var sawText = false
+        var all = true
+        for index in range.location..<NSMaxRange(range) {
+            let unit = string.character(at: index)
+            if unit == EditorText.paragraphSeparator || unit == EditorText.hardBreak { continue }
+            sawText = true
+            if !EditorText.marks(at: index, in: storage).contains(mark) { all = false; break }
+        }
+        return sawText && all
+    }
+
+    /// Toggles a mark. With a selection: removes it if every character of text has it,
+    /// else adds it everywhere, hard breaks included and `\n` excluded. With a caret:
+    /// changes only what the next typed character takes, and the storage not at all.
+    public func toggleMark(_ mark: EditableMarks, at selection: NSRange) {
+        if selection.length == 0 {
+            var marks = typingState(at: selection).marks
+            marks.formSymmetricDifference(mark)
+            pending = (selection.location, marks)
+            return
+        }
+        let range = EditorText.graphemeAligned(selection, in: string)
+        let remove = rangeHasMark(mark, in: range)
+        storage.beginEditing()
+        var index = range.location
+        while index < NSMaxRange(range) {
+            var run = NSRange()
+            var marks = EditorText.marks(at: index, in: storage)
+            _ = storage.attribute(.yidhanMarks, at: index, longestEffectiveRange: &run, in: range)
+            let piece = NSIntersectionRange(run, range)
+            if remove { marks.subtract(mark) } else { marks.formUnion(mark) }
+            if marks.isEmpty {
+                storage.removeAttribute(.yidhanMarks, range: piece)
+            } else {
+                storage.addAttribute(.yidhanMarks, value: NSNumber(value: marks.rawValue), range: piece)
+            }
+            index = NSMaxRange(piece)
+        }
+        // `\n` never carries marks.
+        normalize(range)
+        storage.endEditing()
+        pending = nil
+    }
+
+    /// A fresh number for a list made by a command. Unused until 167-4 adds list
+    /// commands; kept here so numbers never collide with loaded ones.
+    public func newListNumber() -> Int {
+        lastListNumber += 1
+        return lastListNumber
+    }
+
+    // MARK: Snapshots, for undo of the edits made here
+
+    /// An immutable copy of the storage, for the app's undo stack. `@unchecked
+    /// Sendable` because `NSAttributedString` is not marked, but this copy is never
+    /// mutated: UIKit's undo handler only needs to carry it.
+    public struct Snapshot: @unchecked Sendable {
+        public let text: NSAttributedString
+        public let lastBlock: EditorBlockKind
+    }
+
+    public func snapshot() -> Snapshot {
+        Snapshot(text: NSAttributedString(attributedString: storage), lastBlock: lastBlock)
+    }
+
+    /// The storage as it was before an input method put marked text in it: the same
+    /// storage without that range. UIKit does not ask the delegate before composing,
+    /// so the app takes its undo snapshot this way.
+    public func snapshot(excluding range: NSRange) -> Snapshot {
+        let text = NSMutableAttributedString(attributedString: storage)
+        if NSMaxRange(range) <= text.length { text.deleteCharacters(in: range) }
+        return Snapshot(text: text, lastBlock: lastBlock)
+    }
+
+    /// `lastBlock` is set first: replacing the storage runs the app's storage delegate,
+    /// which reads the last paragraph's kind from it.
+    public func restore(_ snapshot: Snapshot) {
+        lastBlock = snapshot.lastBlock
+        pending = nil
+        storage.setAttributedString(snapshot.text)
+    }
+
+    /// Forgets marks chosen with a caret. The app calls this when the caret moves.
+    public func clearPendingMarks(unlessAt location: Int) {
+        if let pending, pending.location != location { self.pending = nil }
+    }
+}

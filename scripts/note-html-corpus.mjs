@@ -39,7 +39,7 @@ const editor = (name, input, expect, options = {}) => ({ name, source: 'editor',
 const imported = (name, input, expect) => ({ name, source: 'import', input, expect });
 const verbatim = (name, input, expect) => ({ name, source: 'verbatim', input, expect });
 
-/** The 167-1 spike's 19 editable samples (Samples.swift on PR 332). Already stored forms. */
+/** The 167-1 spike's 19 editable samples (Samples.swift on PR 332), and the two it refused that 167-3 opens. Already stored forms. */
 function spikeEditable() {
   const same = { sameAsInput: true };
   let long = '';
@@ -68,12 +68,15 @@ function spikeEditable() {
     editor('spike/entities', '<p>Fish &amp; chips &lt;3 &gt; 2&nbsp; spaces "quotes" \'single\'</p>', 'editable', same),
     editor('spike/unicode', '<ul><li><p>café café</p></li><li><p>\u{1f44d}\u{1f3fd} thumbs</p></li><li><p>שלום עולם</p></li></ul><p></p>', 'editable', same),
     editor('spike/emptyParagraphDoc', '<p></p>', 'editable', same),
+    // Read-only until 167-3: the text view now keeps an empty last block's kind.
+    editor('spike/endsInEmptyHeading', '<p>a</p><h1></h1>', 'editable', same),
+    editor('spike/endsInEmptyListItem', '<ul><li><p>a</p></li><li><p></p></li></ul>', 'editable', same),
     imported('spike/emptyString', '', 'editable'),
     editor('spike/long', long, 'editable', same),
   ];
 }
 
-/** The spike's 25 samples that must open read-only. */
+/** The spike's other 23 samples, which must open read-only. */
 function spikeNotEditable() {
   return [
     editor('spike/taskList', '<ul data-type="taskList"><li data-checked="false" data-type="taskItem"><label><input type="checkbox" disabled=""><span></span></label><div><p>todo</p></div></li></ul><p></p>', 'taskList'),
@@ -99,8 +102,6 @@ function spikeNotEditable() {
     imported('spike/splitMarks', '<p><strong>a</strong><strong>b</strong></p>', 'notStoredForm'),
     imported('spike/textOutsideBlock', 'loose text', 'looseContent'),
     imported('spike/newlineInText', '<p>a\nb</p>', 'whitespace'),
-    editor('spike/endsInEmptyHeading', '<p>a</p><h1></h1>', 'endsInEmptyBlock'),
-    editor('spike/endsInEmptyListItem', '<ul><li><p>a</p></li><li><p></p></li></ul>', 'endsInEmptyBlock'),
   ];
 }
 

@@ -16,13 +16,22 @@ import YidhanCore
 /// `ios/YidhanCore/Tests/YidhanCoreTests/NoteHTML/Fixtures`, which only the Simulator can
 /// reach. They are not bundled into the app.
 struct RendererGallery: View {
+    /// Also true for the editor gallery (`EditorGallery`), which this screen hands over to.
     static var isRequested: Bool {
-        ProcessInfo.processInfo.arguments.contains("-RendererGallery")
+        ProcessInfo.processInfo.arguments.contains("-RendererGallery") || EditorGallery.isRequested
     }
 
     @State private var path: [String] = RendererGallery.requestedFixture.map { [$0] } ?? []
 
     var body: some View {
+        if EditorGallery.isRequested {
+            EditorGallery()
+        } else {
+            rendererList
+        }
+    }
+
+    private var rendererList: some View {
         NavigationStack(path: $path) {
             List(RendererFixtures.names, id: \.self) { name in
                 NavigationLink(name, value: name)

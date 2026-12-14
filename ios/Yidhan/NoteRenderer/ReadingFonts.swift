@@ -40,6 +40,17 @@ enum ReadingFonts {
             }
         }
 
+        var uiTextStyle: UIFont.TextStyle {
+            switch self {
+            case .body: .body
+            case .heading1: .title1
+            case .heading2: .title2
+            case .heading3: .title3
+            case .blockquote: .title3
+            case .codeBlock: .subheadline
+            }
+        }
+
         var textStyle: Font.TextStyle {
             switch self {
             case .body: .body
@@ -122,6 +133,27 @@ enum ReadingFonts {
             bold: role.isBold || style.isBold,
             italic: role.isItalic || style.isItalic
         )
+    }
+
+    /// The same face and size as `font(_:style:)` for a run that is not code, as a
+    /// `UIFont` for the editor's text view (`ios/Yidhan/Editor/`). Scaled with Dynamic
+    /// Type for `traits` along the same curve as `Font.custom(_:size:relativeTo:)`, so a
+    /// note looks the same read and edited.
+    static func uiFont(_ role: Role, bold: Bool, italic: Bool, traits: UITraitCollection) -> UIFont {
+        let family: Family = role == .codeBlock ? .mono : .serif
+        let isBold = role.isBold || bold
+        let isItalic = role.isItalic || italic
+        let metrics = UIFontMetrics(forTextStyle: role.uiTextStyle)
+        if let base = UIFont(name: family.postScriptName(bold: isBold, italic: isItalic), size: role.baseSize) {
+            return metrics.scaledFont(for: base, compatibleWith: traits)
+        }
+        var descriptor = UIFontDescriptor.preferredFontDescriptor(withTextStyle: role.uiTextStyle, compatibleWith: traits)
+        descriptor = descriptor.withDesign(family == .mono ? .monospaced : .serif) ?? descriptor
+        var symbolic = descriptor.symbolicTraits
+        if isBold { symbolic.insert(.traitBold) }
+        if isItalic { symbolic.insert(.traitItalic) }
+        descriptor = descriptor.withSymbolicTraits(symbolic) ?? descriptor
+        return UIFont(descriptor: descriptor, size: 0)
     }
 
     /// A list marker: the block's own face, with digits of one width so "10." and
