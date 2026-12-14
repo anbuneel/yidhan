@@ -102,11 +102,19 @@ struct KeptDraftShouldNotFireTests {
         #expect(FileManager.default.fileExists(atPath: outside.path))
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["\(id.value).draft"])
 
-        // Files with those names in the folder are never read.
-        for name in ["\(id.value.uppercased()).draft", "\(id.value).1.draft", "\(id.value).02.draft", "\(id.value).2.3.draft",
-                     "\(id.value).x.draft", "fake.draft", "\(id.value).2.draft.tmp"] {
+        // Files with those names in the folder are never read. An upper-case name of
+        // another note can exist on any disk. The same note's upper-case name is a
+        // separate file only on a case-sensitive disk, as on an iPhone; on a
+        // case-insensitive one (the simulator, a Mac) it is the lower-case file itself.
+        var names = ["\(other.value.uppercased()).draft", "\(id.value).1.draft", "\(id.value).02.draft", "\(id.value).2.3.draft",
+                     "\(id.value).x.draft", "fake.draft", "\(id.value).2.draft.tmp"]
+        if try folder.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]).volumeSupportsCaseSensitiveNames == true {
+            names.append("\(id.value.uppercased()).draft")
+        }
+        for name in names {
             try sealed.write(to: folder.appendingPathComponent(name))
         }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).contains("\(other.value.uppercased()).draft"))
         try sealed.write(to: folder.appendingPathComponent("\(id.value).2.draft"))
         let slots = drafts.entries(keys: Kit.key()).map(\.slot).sorted()
         #expect(slots == [id.value, "\(id.value).2"])
