@@ -210,6 +210,51 @@ struct SyncConflictShouldNotFireTests {
     }
 }
 
+@Suite("Conflicts: a drain while a delete conflict is open")
+struct SyncDeleteConflictDrainTests {
+    // Codex finding on #350: a queued pin, trash or restore whose patch finds no row
+    // rebuilt the note from the local copy, so the drain undid the other device's
+    // delete before the user chose. It is held until the conflict is resolved.
+    @Test func aQueuedPinDoesNotRecreateANoteDeletedOnAnotherDevice() async throws {
+        let h = try await WriteHarness.make()
+        let id = try h.createNote(title: "Fake title", html: "<p>Fake words</p>")
+        try await h.runDrain()
+        let pin = try SyncKit.pin(h.store, noteId: id)
+        h.fake.otherDeviceDeletes(id)
+        #expect(try h.store.applyRealtimeNoteDelete(id: id, at: h.clock) == .conflictRecorded)
+
+        let result = try await h.runDrain()
+        #expect(result.processed == 0)
+        #expect(h.fake.note(id) == nil)
+        #expect(try SyncKit.entry(h.store, pin) != nil)
+        #expect(try h.store.noteConflict(noteId: id)?.serverDeleted == true)
+
+        // Accepting the deletion removes the held write; the note stays gone.
+        try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .server, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        #expect(try h.queueSnapshot().isEmpty)
+        try await h.runDrain()
+        #expect(h.fake.note(id) == nil)
+    }
+
+    @Test func aRetriedCreateDoesNotRecreateANoteDeletedOnAnotherDevice() async throws {
+        let h = try await WriteHarness.make()
+        // The create landed, its reply was lost, and another device then deleted it.
+        let id = try h.createNote(title: "Fake title", html: "<p>Fake words</p>")
+        #expect(try h.store.applyRealtimeNoteDelete(id: id, at: h.clock) == .conflictRecorded)
+
+        let result = try await h.runDrain()
+        #expect(result.processed == 0)
+        #expect(h.fake.note(id) == nil)
+        #expect(try h.queueSnapshot().map(\.operation) == ["create"])
+
+        // Restoring sends it.
+        try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        try await h.runDrain()
+        #expect(h.fake.note(id) != nil)
+        #expect(try h.local(id).syncStatus == "synced")
+    }
+}
+
 @Suite("Conflicts: previews and resolution")
 struct SyncConflictTests {
     @Test func aPreviewDecryptsBothVersionsInMemory() async throws {

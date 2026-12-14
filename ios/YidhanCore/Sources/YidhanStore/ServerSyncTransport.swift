@@ -117,6 +117,10 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
             return try await settleExistingCreate(noteId: noteId, existing: existing, payloadHash: payloadHash)
         }
 
+        // The row is gone because another device deleted it (168-4): insert nothing
+        // until the delete conflict is resolved, or the drain undoes that delete.
+        try holdWhileDeletedOnAnotherDevice(noteId)
+
         // Insert mapping: `created_at` and `display_updated_at` from the client, never
         // `updated_at`, which the database sets to now. An old `updated_at` would put
         // the note behind every other device's pull cursor. The web sends the two only
@@ -345,6 +349,7 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
         }
         guard let local = try store.note(id: LowercaseUUID(noteId)!) else { return nil }
         try Self.checkLocalRow(local)
+        try holdWhileDeletedOnAnotherDevice(noteId)
 
         var body = WriteBody([
             "id": .string(noteId),
@@ -399,6 +404,16 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
 
     /// Soft delete, restore and pin: write the one column; a zero-row write rebuilds the
     /// row from the local record with that column applied.
+    /// A note another device deleted while this one had unsynced work is a delete
+    /// conflict (168-4). Until the user restores it or accepts the deletion, no write
+    /// may put the row back: the entry fails as retryable and stays queued. Resolving
+    /// replaces it (restore queues a create) or removes it (accept).
+    private func holdWhileDeletedOnAnotherDevice(_ noteId: String) throws {
+        if try store.noteConflict(noteId: noteId)?.serverDeleted == true {
+            throw SyncFailure.retryable("Note \(noteId) was deleted on another device; held until its conflict is resolved")
+        }
+    }
+
     private func patchNoteOrRebuild(_ entry: QueueEntryRow, _ fields: [String: WriteValue], select: String) async throws -> SyncSendOutcome {
         let noteId = try Self.noteId(entry)
         let body = WriteBody(fields)
