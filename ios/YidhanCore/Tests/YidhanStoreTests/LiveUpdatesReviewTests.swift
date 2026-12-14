@@ -10,17 +10,6 @@ import Testing
 @MainActor
 @Suite("Live updates fallback: review fixes", .serialized)
 struct LiveUpdatesReviewTests {
-    /// Moves the clock one second at a time until the source is asked to subscribe
-    /// again, and says how many seconds that took. Nil after `limit` seconds.
-    private func secondsUntilNextAttempt(_ harness: HostHarness, limit: Int = 200) async -> Int? {
-        let before = harness.source.attempts
-        for second in 1...limit {
-            await harness.run(seconds: 1)
-            if harness.source.attempts > before { return second }
-        }
-        return nil
-    }
-
     // MARK: 1. Retry from a failed library runs a sync
 
     @Test func aRefreshAfterAFailedFirstSyncRunsOneSyncAndLoads() async throws {
@@ -53,7 +42,7 @@ struct LiveUpdatesReviewTests {
             #expect(harness.session.engine.isRealtimeActive)
             harness.source.end()
             await harness.until { harness.session.liveUpdatesOff }
-            waits.append(await secondsUntilNextAttempt(harness) ?? -1)
+            waits.append(await harness.secondsUntilNextAttempt() ?? -1)
             await harness.settleAll()
         }
         #expect(waits == [2, 4, 8, 16, 32, 60, 60, 60, 60, 60])
@@ -67,7 +56,7 @@ struct LiveUpdatesReviewTests {
         for _ in 0..<3 {
             harness.source.end()
             await harness.until { harness.session.liveUpdatesOff }
-            _ = await secondsUntilNextAttempt(harness)
+            _ = await harness.secondsUntilNextAttempt()
             await harness.settleAll()
         }
         #expect(harness.session.fallback.subscribeFailures == 3)
@@ -76,7 +65,7 @@ struct LiveUpdatesReviewTests {
         #expect(harness.session.fallback.subscribeFailures == 0)
         harness.source.end()
         await harness.until { harness.session.liveUpdatesOff }
-        #expect(await secondsUntilNextAttempt(harness) == 2)
+        #expect(await harness.secondsUntilNextAttempt() == 2)
     }
 
     // MARK: 3. An end while the subscribe returns is not a success
@@ -102,7 +91,7 @@ struct LiveUpdatesReviewTests {
         #expect(harness.session.fallback.subscribeRetryWaiting, "and a retry waits")
 
         // The next retry opens streams that stay.
-        _ = await secondsUntilNextAttempt(harness)
+        _ = await harness.secondsUntilNextAttempt()
         await harness.settleAll()
         #expect(harness.session.engine.isRealtimeActive)
         #expect(!harness.session.liveUpdatesOff)
@@ -128,7 +117,7 @@ struct LiveUpdatesReviewTests {
         #expect(harness.session.fallback.subscribeRetryWaiting)
         #expect(harness.session.fallback.subscribeFailures == 2, "the failed subscribe, then the early end: one each")
 
-        _ = await secondsUntilNextAttempt(harness)
+        _ = await harness.secondsUntilNextAttempt()
         await harness.settleAll()
         #expect(harness.session.engine.isRealtimeActive)
         #expect(!harness.session.liveUpdatesOff)

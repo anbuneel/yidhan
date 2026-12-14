@@ -109,6 +109,10 @@ final class LiveUpdatesFallback {
     @ObservationIgnored private var endCounted = false
     /// The current streams stayed open for `stableAfter`.
     @ObservationIgnored private var streamsStable = false
+    /// The engine's generation of the streams the last subscribe opened, while they are
+    /// open. Nil while a subscribe is on its way and after the streams ended. An end
+    /// report about other streams is dropped (`liveEnded(streams:)`).
+    @ObservationIgnored private(set) var openStreams: Int?
     /// Whether a failure may be tried again. A refused session or a refusal is not.
     @ObservationIgnored private var mayRetrySubscribe = false
     @ObservationIgnored var isActive: @MainActor () -> Bool = { false }
@@ -134,31 +138,36 @@ final class LiveUpdatesFallback {
         }
         if pullTimer == nil { schedulePull() }
         if liveUpdatesOff, mayRetrySubscribe, subscribeTimer == nil { scheduleSubscribe() }
+        if openStreams != nil, !streamsStable, stableTimer == nil { scheduleStable() }
     }
 
-    /// A subscribe is about to start.
+    /// A subscribe is about to start. Streams open before it are replaced.
     func subscribeStarting() {
+        openStreams = nil
         endCounted = false
         streamsStable = false
+        stableTimer?.cancel()
+        stableTimer = nil
     }
 
-    /// Streams are open. The failure count stays until they have been open for
-    /// `stableAfter`.
-    func subscribeSucceeded() {
+    /// The streams of `streams` are open. The failure count stays until they have been
+    /// open for `stableAfter` of active time.
+    func subscribeSucceeded(streams: Int) {
+        openStreams = streams
+        endCounted = false
+        streamsStable = false
         liveUpdatesOff = false
         mayRetrySubscribe = false
         subscribeTimer?.cancel()
         subscribeTimer = nil
         stableTimer?.cancel()
-        stableTimer = clock.after(policy.stableAfter) { [weak self] in
-            self?.stableTimer = nil
-            self?.subscribeFailures = 0
-            self?.streamsStable = true
-        }
+        stableTimer = nil
+        update()
     }
 
     /// A subscribe failed. `retry` is false for a failure the next try would hit again.
     func subscribeFailed(retry: Bool) {
+        openStreams = nil
         stableTimer?.cancel()
         stableTimer = nil
         liveUpdatesOff = true
@@ -171,9 +180,18 @@ final class LiveUpdatesFallback {
 
     /// Open streams stopped on their own. Streams that were stable start the waits again
     /// from the shortest; streams that ended sooner add one failure.
-    func liveEnded() {
+    ///
+    /// `streams`: the generation the engine's report names. The engine tells the session
+    /// through a hop to the main actor, so a report can arrive after a newer subscribe
+    /// started or succeeded; one that is not about the open streams is dropped. Nil is the
+    /// subscribe on its way finding its own streams gone on return.
+    func liveEnded(streams: Int?) {
+        if let streams {
+            guard streams == openStreams else { return }
+        }
         guard !endCounted else { return }
         endCounted = true
+        openStreams = nil
         // Streams that ended before they were stable, even while still opening, add one.
         subscribeFailures = streamsStable ? 1 : subscribeFailures + 1
         streamsStable = false
@@ -205,6 +223,15 @@ final class LiveUpdatesFallback {
         }
     }
 
+    private func scheduleStable() {
+        stableTimer = clock.after(policy.stableAfter) { [weak self] in
+            guard let self else { return }
+            self.stableTimer = nil
+            self.subscribeFailures = 0
+            self.streamsStable = true
+        }
+    }
+
     private func scheduleSubscribe() {
         subscribeTimer = clock.after(policy.subscribeDelay(afterFailures: subscribeFailures)) { [weak self] in
             guard let self else { return }
@@ -228,8 +255,8 @@ extension NoteSyncSession {
         fallback.isActive = { [weak self] in self?.liveFallbackMayRun ?? false }
         fallback.onTimedPull = { [weak self] in self?.timedPull() }
         fallback.onRetrySubscribe = { [weak self] in self?.retrySubscribe() }
-        engine.observeRealtimeEnded { [weak self] in
-            Task { @MainActor [weak self] in self?.realtimeEnded() }
+        engine.observeRealtimeEnded { [weak self] generation in
+            Task { @MainActor [weak self] in self?.realtimeEnded(streams: generation) }
         }
     }
 
@@ -252,9 +279,10 @@ extension NoteSyncSession {
 
     /// Open streams stopped on their own. Only the retry subscribes again (it sets
     /// `realtimeWanted`), so the timed pull does not add attempts outside its waits.
-    func realtimeEnded() {
+    /// `streams`: the generation the engine named, or nil from the subscribe's return.
+    func realtimeEnded(streams: Int?) {
         guard !syncStopped, !isClosed else { return }
-        fallback.liveEnded()
+        fallback.liveEnded(streams: streams)
     }
 
     /// Subscribes when realtime is wanted, at the end of a full sync or from the retry
@@ -271,20 +299,20 @@ extension NoteSyncSession {
         subscribing = true
         fallback.subscribeStarting()
         do {
-            try await engine.startRealtime(source: parts.realtime, links: parts.server)
+            let streams = try await engine.startRealtime(source: parts.realtime, links: parts.server)
             subscribing = false
             if syncStopped {
                 // Handled below.
-            } else if engine.isRealtimeActive {
+            } else if engine.isRealtimeOpen(streams) {
                 // A foreground or a network change that asked meanwhile is answered by
                 // this subscribe: it started in the foreground, online.
                 realtimeWanted = false
-                fallback.subscribeSucceeded()
+                fallback.subscribeSucceeded(streams: streams)
                 if catchUp { requestCatchUpSync() }
             } else {
                 // The streams ended while they were opening: the engine dropped them
                 // and returned without an error. That is an end, not a success.
-                realtimeEnded()
+                realtimeEnded(streams: nil)
             }
         } catch LocalNoteDatabase.Failure.databaseBehind {
             // The database fell behind while this subscribe was on its way. Not a

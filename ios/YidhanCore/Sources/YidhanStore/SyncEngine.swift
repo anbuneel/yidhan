@@ -71,7 +71,7 @@ public final class SyncEngine: @unchecked Sendable {
     /// Tests use this to act right after a start stored its streams, before it returns.
     var afterRealtimeStored: (@Sendable () -> Void)?
     /// Told when open streams stopped without a cancel (`observeRealtimeEnded`).
-    var realtimeEndedObserver: (@Sendable () -> Void)?
+    var realtimeEndedObserver: (@Sendable (Int) -> Void)?
 
     public enum BuildError: Error, Equatable {
         /// The puller and the drain work on different stores.

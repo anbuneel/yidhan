@@ -89,4 +89,15 @@ extension HostHarness {
         }
         return times
     }
+
+    /// Runs the clock until the source is asked to subscribe again. The seconds it took,
+    /// or nil after `limit`.
+    func secondsUntilNextAttempt(limit: Int = 200) async -> Int? {
+        let before = source.attempts
+        for second in 1...limit {
+            await run(seconds: 1)
+            if source.attempts > before { return second }
+        }
+        return nil
+    }
 }
