@@ -50,9 +50,10 @@ AES-GCM and HMAC come from CryptoKit.
 
 ## Golden vectors
 
-The web and the iPhone app must produce the same bytes for every key, key check and
-note. Two files under `ios/YidhanCore/Tests/Fixtures/` hold that, one for each direction.
-Every secret in them is fake.
+The web and the iPhone app must produce the same bytes for every key, key check, note,
+vault, letter (share link) and encrypted backup. Two files under
+`ios/YidhanCore/Tests/Fixtures/` hold that, one for each direction. Every secret in them
+is fake.
 
 | File | Written by | Read by |
 |---|---|---|
@@ -83,6 +84,30 @@ npx vitest run src/lib/__tests__/swiftVectors.test.ts
 
 A diff in a vector file is a change to what users' data looks like. If it was not
 meant, the code is wrong, not the file.
+
+## Unlock timing on a phone
+
+Milestone 165 asks how long an unlock takes on the oldest supported iPhone. iOS 17, the
+provisional minimum, runs on iPhone XS and XR and later. `UnlockTiming.measure()` (debug
+builds only) times one Argon2id derivation at the account parameters, a vault unlock, a
+legacy unlock and a wrong passphrase, which derives twice. It builds its own fake
+accounts, so it needs no fixture file. On this repo's Mac it reads about 60 ms per
+derivation; a phone is slower.
+
+Every step is the owner's. With the phone paired and in Developer Mode (steps 2 and 3
+under **Run on your own iPhone** above):
+
+1. In Xcode, File > Open, and choose the `ios/YidhanCore` folder.
+2. Pick the `YidhanCore` scheme and your iPhone as the destination.
+3. In the Test navigator, open **Unlock timing** and run
+   `argon2idUnlockTimeForTheAccountParameters`.
+4. In the Report navigator, open that test run's log and copy the five `UNLOCK-TIMING`
+   lines into the PR or the plan.
+
+Unconfirmed: whether Xcode signs a package's test bundle for a phone with a Personal
+Team. A package has no Signing pane, so if Xcode stops with a signing error, the number
+has to come from the app instead: a debug build that calls `UnlockTiming.measure()` and
+prints `report.lines` to the Xcode console. The app does not have that call yet.
 
 ## Build and run the app
 

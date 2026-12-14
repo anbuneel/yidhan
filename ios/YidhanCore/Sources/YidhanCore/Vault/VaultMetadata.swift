@@ -240,6 +240,6 @@ public struct StoredKeyCheck: Equatable, Sendable {
     /// an unknown format, or does not open.
     public func verifies(_ keys: MasterKey, userId: LowercaseUUID) -> Bool {
         guard let keyCheck, let keyCheckIv, let format, !keyCheck.isEmpty, !keyCheckIv.isEmpty else { return false }
-        return KeyCheck.verify(key: keys.encryptionKey, keyCheck: keyCheck, keyCheckIv: keyCheckIv, userId: userId, format: format)
+        return KeyCheck.verify(keys: keys, keyCheck: keyCheck, keyCheckIv: keyCheckIv, userId: userId, format: format)
     }
 }

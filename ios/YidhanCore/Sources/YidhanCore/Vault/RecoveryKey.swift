@@ -6,17 +6,21 @@ import Foundation
 ///
 /// It is shown once as text and never stored, sent or logged. Only the wrap it makes,
 /// `vault.recoveryWrap`, is written.
+///
+/// The bytes are in key memory this library zeroes (`SecureBytes`), shared by every copy
+/// of this value: `wipe()` on one copy wipes them all, and the last copy to go wipes
+/// them on `deinit`. The text it shows is a `String` and cannot be zeroed.
 public struct RecoveryKey: Sendable {
     public static let byteCount = 32
     /// ceil(256 / 5). The last character carries one bit of key and four zero bits.
     static let characterCount = 52
     private static let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".utf8)
 
-    let bytes: Data
+    let storage: SecureBytes
 
     init?(bytes: Data) {
         guard bytes.count == RecoveryKey.byteCount else { return nil }
-        self.bytes = Data(bytes)
+        storage = SecureBytes(copying: bytes)
     }
 
     /// A new key from the system's random source.
@@ -25,16 +29,36 @@ public struct RecoveryKey: Sendable {
     }
 
     init(randomBytes random: VaultRandom) {
-        bytes = random.bytes(RecoveryKey.byteCount)
+        var bytes = random.bytes(RecoveryKey.byteCount)
+        defer { bytes.wipeInPlace() }
         precondition(bytes.count == RecoveryKey.byteCount)
+        storage = SecureBytes(copying: bytes)
     }
 
-    var symmetricKey: SymmetricKey { SymmetricKey(data: bytes) }
+    /// Zeroes the key, for every copy of this value. Its text reads as empty after.
+    public func wipe() {
+        storage.wipe()
+    }
+
+    public var isWiped: Bool { storage.isWiped }
+
+    /// Tests and the vector writer only, as `MasterKey.bytes`.
+    var bytes: Data { Data(storage.rawContentsForTesting()) }
+
+    /// CryptoKit's copy, for one call. Throws `KeyMemoryError.wiped` after a wipe.
+    var symmetricKey: SymmetricKey {
+        get throws { try storage.withBytes { SymmetricKey(data: $0) } }
+    }
 
     /// RFC 4648 base32 without padding, in groups of four joined by hyphens:
-    /// `ABCD-EFGH-…`, 13 groups.
+    /// `ABCD-EFGH-…`, 13 groups. Empty after a wipe.
     public var text: String {
+        (try? storage.withBytes { RecoveryKey.format($0) }) ?? ""
+    }
+
+    private static func format(_ bytes: UnsafeRawBufferPointer) -> String {
         var out = [UInt8]()
+        defer { out.wipeInPlace() }
         out.reserveCapacity(RecoveryKey.characterCount + 12)
         var buffer: UInt32 = 0
         var bits = 0
@@ -70,6 +94,7 @@ public struct RecoveryKey: Sendable {
         // default mapping, independent of locale: a Turkish locale does not turn `i`
         // into a dotted capital.
         var cleaned = [UInt8]()
+        defer { cleaned.wipeInPlace() }
         for scalar in text.uppercased().unicodeScalars {
             if RecoveryKey.isIgnored(scalar) { continue }
             switch scalar {
@@ -84,7 +109,9 @@ public struct RecoveryKey: Sendable {
         }
         guard cleaned.count == RecoveryKey.characterCount else { return nil }
 
-        var out = Data(capacity: RecoveryKey.byteCount)
+        var out = [UInt8]()
+        out.reserveCapacity(RecoveryKey.byteCount)
+        defer { out.wipeInPlace() }
         var buffer: UInt32 = 0
         var bits = 0
         for character in cleaned {
@@ -98,13 +125,13 @@ public struct RecoveryKey: Sendable {
         }
         // 52 characters hold 260 bits: 256 of key and four that must be zero.
         guard out.count == RecoveryKey.byteCount, buffer & ((1 << UInt32(bits)) - 1) == 0 else { return nil }
-        bytes = out
+        storage = SecureBytes(copying: out)
     }
 
     /// Whether two typed keys are the same key. False when either does not parse.
     public static func textsMatch(_ lhs: String, _ rhs: String) -> Bool {
         guard let left = RecoveryKey(text: lhs), let right = RecoveryKey(text: rhs) else { return false }
-        return constantTimeEqual(left.bytes, right.bytes)
+        return left.storage.constantTimeEquals(right.storage)
     }
 
     /// The web strips `/[\s-]+/g`: ECMAScript whitespace and the ASCII hyphen. An en
@@ -140,8 +167,10 @@ enum RecoveryWrap {
         random: VaultRandom
     ) throws -> RecoveryWrapMetadata {
         guard recoveryVersion >= 1 else { throw VaultWrap.Failure.invalidWrapVersion }
+        let key = try recoveryKey.symmetricKey
         let iv = random.bytes(AESGCM.ivByteCount)
-        let sealed = try AESGCM.seal(master.bytes, key: recoveryKey.symmetricKey, iv: iv, aad: aad(userId: userId, recoveryVersion: recoveryVersion))
+        let aad = aad(userId: userId, recoveryVersion: recoveryVersion)
+        let sealed = try master.withBytes { try AESGCM.seal($0, key: key, iv: iv, aad: aad) }
         return RecoveryWrapMetadata(
             recoveryVersion: recoveryVersion,
             wrappedKey: Base64.encode(sealed),
@@ -156,9 +185,13 @@ enum RecoveryWrap {
             wrap.recoveryVersion >= 1,
             let sealed = Base64.decode(wrap.wrappedKey),
             let iv = Base64.decode(wrap.wrapIv),
-            let opened = try? AESGCM.open(sealed, key: recoveryKey.symmetricKey, iv: iv, aad: aad(userId: userId, recoveryVersion: wrap.recoveryVersion)),
-            let master = try? MasterKey(bytes: opened)
+            let key = try? recoveryKey.symmetricKey,
+            let opened = try? AESGCM.openSecure(sealed, key: key, iv: iv, aad: aad(userId: userId, recoveryVersion: wrap.recoveryVersion))
         else {
+            return nil
+        }
+        guard let master = try? MasterKey(storage: opened) else {
+            opened.wipe()
             return nil
         }
         return master
@@ -175,9 +208,17 @@ enum RecoveryWrap {
 struct VaultRandom: Sendable {
     let bytes: @Sendable (Int) -> Data
 
+    /// Fills the returned `Data` in place, with no array in between, so the only copy
+    /// of a new key is the one the caller copies out of and then wipes.
     static let system = VaultRandom { count in
         var generator = SystemRandomNumberGenerator()
-        return Data((0..<count).map { _ in UInt8.random(in: .min ... .max, using: &generator) })
+        var bytes = Data(count: count)
+        bytes.withUnsafeMutableBytes { buffer in
+            for index in buffer.indices {
+                buffer[index] = UInt8.random(in: .min ... .max, using: &generator)
+            }
+        }
+        return bytes
     }
 }
 

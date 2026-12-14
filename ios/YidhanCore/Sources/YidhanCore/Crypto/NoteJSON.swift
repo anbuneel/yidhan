@@ -23,7 +23,7 @@ enum NoteJSON {
     /// character below U+0020 as lowercase `\u00xx`, and every other character as itself.
     /// `/`, U+007F, U+2028 and U+2029 are not escaped. A Swift `String` cannot hold a lone
     /// surrogate, so that rule of `JSON.stringify` has nothing to apply to.
-    private static func appendQuoted(_ string: String, to out: inout Data) {
+    static func appendQuoted(_ string: String, to out: inout Data) {
         out.append(UInt8(ascii: "\""))
         for byte in string.utf8 {
             switch byte {
