@@ -1,6 +1,10 @@
+// Dexie reads the IndexedDB globals once, when it loads, and that load is
+// shared with later test files in the same worker. Load the fake first, as
+// noteTagSync.test.ts does, so Dexie never caches a missing API.
+import 'fake-indexeddb/auto';
 import { Component, type ReactNode } from 'react';
 import { renderHook, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DerivedKeys } from '../lib/encryption';
 import type { Note } from '../types';
 
@@ -54,7 +58,19 @@ vi.mock('./useSyncEngine', () => ({
 vi.mock('../services/syncEngine', () => ({ invalidateSyncPullCursors: vi.fn(), reportConflict: vi.fn() }));
 vi.mock('../utils/reliabilityTelemetry', () => ({ reportReliabilityIssue: vi.fn() }));
 
-import { useNotesSync } from './useNotesSync';
+// The vmThreads pool runs several test files in one module cache and does
+// not reset it between them. This file loads the real notes, tags and
+// note-tag services, which other test files load under their own mocks. So
+// it starts from a clean cache, imports the hook after that, and clears the
+// cache again when done, so neither side gets the other's mocks.
+let useNotesSync: typeof import('./useNotesSync').useNotesSync;
+beforeAll(async () => {
+  vi.resetModules();
+  ({ useNotesSync } = await import('./useNotesSync'));
+});
+afterAll(() => {
+  vi.resetModules();
+});
 
 const KEYS = {
   encryptionKey: {} as CryptoKey,

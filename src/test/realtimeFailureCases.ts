@@ -56,6 +56,39 @@ export function describeRefusedSocket(
       expect(client.removeChannel).toHaveBeenCalledTimes(1);
     });
 
+    it('does not throw when removeChannel throws while removing a failed channel', () => {
+      const failed = createMockChannel();
+      failed.subscribe.mockImplementation(() => { throw REFUSED_SOCKET; });
+      client.channel.mockReturnValueOnce(failed);
+      client.removeChannel.mockImplementation(() => { throw REFUSED_SOCKET; });
+
+      let cleanup: (() => void) | undefined;
+      expect(() => { cleanup = subscribe(); }).not.toThrow();
+      expect(client.removeChannel).toHaveBeenCalledWith(failed);
+      expect(() => cleanup!()).not.toThrow();
+    });
+
+    // See the note on the cleanup rejection case below.
+    it('handles the rejection when removeChannel rejects while removing a failed channel', () => {
+      const failed = createMockChannel();
+      failed.subscribe.mockImplementation(() => { throw REFUSED_SOCKET; });
+      client.channel.mockReturnValueOnce(failed);
+      const rejected = Promise.reject(REFUSED_SOCKET);
+      const then = vi.spyOn(rejected, 'then');
+      const original = client.removeChannel;
+      const removed: unknown[] = [];
+      (client as { removeChannel: unknown }).removeChannel = (channel: unknown) => { removed.push(channel); return rejected; };
+      try {
+        expect(() => subscribe()).not.toThrow();
+        expect(removed).toEqual([failed]);
+        expect(then.mock.calls.some(([, onRejected]) => typeof onRejected === 'function')).toBe(true);
+      } finally {
+        client.removeChannel = original;
+        then.mockRestore();
+        rejected.catch(() => {});
+      }
+    });
+
     it('does not throw when supabase.channel() itself throws', () => {
       client.channel.mockImplementationOnce(() => { throw REFUSED_SOCKET; });
 

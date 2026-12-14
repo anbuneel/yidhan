@@ -151,7 +151,7 @@ export function subscribeToTags(
   onUpdate: (tag: Tag) => void,
   onDelete: (id: string) => void
 ) {
-  return subscribeRealtime('tags-changes', (channel) => {
+  return subscribeRealtime(supabase, 'tags-changes', (channel) => {
     channel
       .on(
         'postgres_changes',

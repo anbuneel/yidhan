@@ -118,21 +118,49 @@ describe('subscribeToNoteTags when the realtime socket cannot open', () => {
 
   // useNotesSync runs a catch-up pull on ready. A socket that never opens never
   // says ready, so the failure stands in for it: the pull still runs, once.
-  it('still calls onReady once when subscribe() throws, and never onChange', () => {
-    client.channel.mockImplementationOnce(() => ({ on() { return this; }, subscribe() { throw REFUSED_SOCKET; } }));
+  // Like a real ready, it comes later, never inside the subscribe call.
+  const refused = () => ({ on() { return this; }, subscribe() { throw REFUSED_SOCKET; } });
+
+  it('calls onReady once, after the call returns, when subscribe() throws, and never onChange', async () => {
+    client.channel.mockImplementationOnce(refused);
     const onChange = vi.fn(), onReady = vi.fn();
     const stop = subscribeToNoteTags(clients[0], onChange, onReady);
+    expect(onReady).not.toHaveBeenCalled();
+    await Promise.resolve();
+    expect(onReady).toHaveBeenCalledTimes(1);
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(onReady).toHaveBeenCalledTimes(1);
     expect(onChange).not.toHaveBeenCalled();
     expect(() => stop()).not.toThrow();
   });
 
-  it('still calls onReady once when supabase.channel() throws', () => {
+  it('calls onReady once when supabase.channel() throws', async () => {
     client.channel.mockImplementationOnce(() => { throw REFUSED_SOCKET; });
     const onReady = vi.fn();
     const stop = subscribeToNoteTags(clients[0], vi.fn(), onReady);
+    await Promise.resolve();
     expect(onReady).toHaveBeenCalledTimes(1);
     expect(() => stop()).not.toThrow();
+  });
+
+  // React StrictMode mounts, stops and mounts again in one go. The first
+  // mount's fallback must not start a sync of its own.
+  it('never calls onReady when stopped before the fallback runs', async () => {
+    client.channel.mockImplementationOnce(refused);
+    const onReady = vi.fn();
+    subscribeToNoteTags(clients[0], vi.fn(), onReady)();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(onReady).not.toHaveBeenCalled();
+  });
+
+  it('catches and warns when onReady throws after a failed subscribe', async () => {
+    client.channel.mockImplementationOnce(refused);
+    const broken = new Error('ready handler broke');
+    const onReady = vi.fn(() => { throw broken; });
+    expect(() => subscribeToNoteTags(clients[0], vi.fn(), onReady)).not.toThrow();
+    await Promise.resolve();
+    expect(onReady).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.any(String), broken);
   });
 
   it('calls onReady only on SUBSCRIBED when the socket opens', () => {

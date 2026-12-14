@@ -61,7 +61,7 @@ export function subscribeToNoteTags(userId: string, onChange: () => void, onRead
   // A socket that cannot open never reports SUBSCRIBED. The caller runs its
   // catch-up pull on ready, so a failed subscribe calls onReady once instead:
   // the pull still runs, and nothing waits for a ready that will not come.
-  const stop = subscribeRealtime(`note-tags-${userId}`, channel => channel.on('postgres_changes', {
+  const stop = subscribeRealtime(supabase, `note-tags-${userId}`, channel => channel.on('postgres_changes', {
     event: '*', schema: 'public', table: 'note_tags',
   }, payload => {
     const noteId = ('note_id' in payload.new ? payload.new.note_id : undefined) ??

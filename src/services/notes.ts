@@ -83,7 +83,7 @@ export function subscribeToNotes(
   onUpdate: (note: Note) => void,
   onDelete: (id: string) => void
 ) {
-  return subscribeRealtime('notes-changes', (channel) => {
+  return subscribeRealtime(supabase, 'notes-changes', (channel) => {
     channel
       .on(
         'postgres_changes',
