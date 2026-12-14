@@ -11,13 +11,13 @@ public enum SyncSendOutcome: Equatable, Sendable {
     case failed(SyncFailure)
 }
 
-/// Sends one queue entry to the server. 168-1 has only a fake, in tests. The real note
-/// and tag writes are 168-2.
+/// Sends one queue entry to the server. The real one is `ServerSyncTransport` (168-2);
+/// the drain tests use a fake.
 ///
 /// A send must be safe to repeat. The drain removes an entry only after its send
 /// returns, so a crash, a lock or a lost answer in between sends it again next time.
 /// That is why creates check first whether the row exists, and updates filter on the
-/// server's `updated_at` (168-2).
+/// server's `updated_at`.
 public protocol SyncTransport: Sendable {
     /// The user this transport writes as. The drain refuses a transport for another
     /// user than its store's.

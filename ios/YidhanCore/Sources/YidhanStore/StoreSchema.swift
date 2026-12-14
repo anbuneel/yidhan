@@ -75,6 +75,59 @@ enum StoreSchema {
                 CREATE INDEX syncQueue_blockedAt ON syncQueue (blockedAt);
                 """)
         }
+        // 168-2: what the server writes need.
+        // - `notes.serverUpdatedAtRaw`: the server's `updated_at` exactly as it was sent,
+        //   kept beside the millisecond columns. A write compares and filters on the raw
+        //   string; parsing it drops Postgres microseconds.
+        // - `tags` and `noteTags` (`LocalTag` and `LocalNoteTag` in `offlineDb.ts`): a
+        //   rebuilt note re-queues its tag links from here, and a tag name clash
+        //   re-points them. The tag screens come later (172-1). No foreign keys, as Dexie
+        //   has none: a link may name a tag a pull has not stored yet.
+        // - `noteConflicts`: the server version a write found in conflict, as the web
+        //   hands it to its conflict handler. 168-4 shows and resolves it. Ciphertext
+        //   only, like every other table.
+        migrator.registerMigration("2-server-writes") { db in
+            try db.execute(sql: """
+                ALTER TABLE notes ADD COLUMN serverUpdatedAtRaw TEXT;
+
+                CREATE TABLE tags (
+                  id TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id = lower(id)),
+                  userId TEXT NOT NULL CHECK (length(userId) = 36 AND userId = lower(userId)),
+                  name TEXT NOT NULL CHECK (name <> ''),
+                  color TEXT NOT NULL CHECK (color IN ('terracotta', 'gold', 'forest', 'stone', 'indigo', 'clay', 'sage', 'plum')),
+                  createdAt INTEGER NOT NULL,
+                  syncStatus TEXT NOT NULL CHECK (syncStatus IN ('synced', 'pending', 'conflict')),
+                  lastSyncedAt INTEGER,
+                  serverUpdatedAt INTEGER,
+                  localUpdatedAt INTEGER NOT NULL
+                ) STRICT;
+
+                CREATE INDEX tags_name ON tags (name);
+
+                CREATE TABLE noteTags (
+                  noteId TEXT NOT NULL CHECK (length(noteId) = 36 AND noteId = lower(noteId)),
+                  tagId TEXT NOT NULL CHECK (length(tagId) = 36 AND tagId = lower(tagId)),
+                  syncStatus TEXT NOT NULL CHECK (syncStatus IN ('synced', 'pending', 'conflict')),
+                  lastSyncedAt INTEGER,
+                  PRIMARY KEY (noteId, tagId)
+                ) STRICT;
+
+                CREATE INDEX noteTags_tagId ON noteTags (tagId);
+
+                CREATE TABLE noteConflicts (
+                  noteId TEXT NOT NULL PRIMARY KEY CHECK (length(noteId) = 36 AND noteId = lower(noteId)),
+                  serverUpdatedAtRaw TEXT NOT NULL,
+                  serverPinned INTEGER NOT NULL CHECK (serverPinned IN (0, 1)),
+                  serverDeletedAt TEXT,
+                  serverDisplayUpdatedAt TEXT,
+                  serverEncryptedPayload TEXT NOT NULL CHECK (serverEncryptedPayload <> ''),
+                  serverEncryptionIv TEXT NOT NULL CHECK (serverEncryptionIv <> ''),
+                  serverEncryptionVersion INTEGER NOT NULL,
+                  serverContentHash TEXT NOT NULL CHECK (serverContentHash <> ''),
+                  detectedAt INTEGER NOT NULL
+                ) STRICT;
+                """)
+        }
         return migrator
     }
 }
