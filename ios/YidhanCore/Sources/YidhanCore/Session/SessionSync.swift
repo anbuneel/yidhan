@@ -62,6 +62,11 @@ public protocol SessionSync: AnyObject {
     /// Whether this device writes notes for `userId` (the editing switch). Only for the
     /// wording of setup's last step.
     func writesNotes(for userId: LowercaseUUID) -> Bool
+
+    /// What this phone holds for `userId` that the server does not: read before an
+    /// explicit sign-out, which deletes it. Needs no key and decrypts nothing. Reads
+    /// only `userId`'s own files. `.unknown` when they cannot be read.
+    func unsentWork(for userId: LowercaseUUID) -> UnsentWork
 }
 
 extension SessionSync {
@@ -70,4 +75,7 @@ extension SessionSync {
     public func seedStarterNotes(userId: LowercaseUUID, keys: MasterKey) -> Bool { false }
 
     public func writesNotes(for userId: LowercaseUUID) -> Bool { false }
+
+    /// An owner that keeps no local data holds nothing unsent.
+    public func unsentWork(for userId: LowercaseUUID) -> UnsentWork { .nothing }
 }

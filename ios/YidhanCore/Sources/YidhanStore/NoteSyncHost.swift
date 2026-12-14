@@ -160,6 +160,9 @@ public final class NoteSyncHost: SessionSync {
         return result
     }
 
+    /// Where the per-user folders are, without creating anything.
+    var localDataDirectory: URL? { directory ?? Self.defaultDirectoryIfPresent() }
+
     /// The default directory, without creating anything on the way.
     private static func defaultDirectoryIfPresent() -> URL? {
         guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }

@@ -57,6 +57,7 @@ gets a GitHub issue, linked from the record. "Ran it, all good" is not a record.
 | A4 | Wrong passphrase | The unlock screen says so; nothing opens | Sim |
 | A5 | Library menu > Lock now | The unlock screen; no note visible; the passphrase is needed again | Sim |
 | A6 | Library menu > Sign out | The sign-in screen. Sign in again: nothing shows before unlock | Sim |
+| A6b | **Test account.** Airplane mode on, edit a note, then Library menu > Sign out. Cancel, then Sign out again and choose "Sign out anyway" | "Sign out of this phone?" names 1 note. Cancel leaves the library as it was. "Sign out anyway" goes to sign-in. With airplane mode off and the note synced, Sign out asks nothing | Phone |
 | A7 | Set auto-lock to the shortest time in Settings. Go to the home screen, wait past it, come back | The unlock screen, not the library | Sim |
 | A8 | With a note open, open the App Switcher | The privacy cover, not the note | Sim, Phone |
 | A9 | Start an unlock, sign out before it finishes, sign in as another account | None of the first account's notes appear | Sim |

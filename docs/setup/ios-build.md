@@ -281,8 +281,13 @@ sync runs at a time. Nothing new starts in the background: a retry or a returnin
 network waits for the foreground. A lock or auto-lock stops the sync before the key is
 wiped, then saves the open note to the local database and drops every open note screen,
 so no decrypted text stays in memory. Sign-out does the same, then deletes the
-whole local database folder, as the web's sign-out deletes IndexedDB. Like the web, it
-does not warn about unsynced work first: an edit not yet sent is lost at sign-out. A
+whole local database folder, as the web's sign-out deletes IndexedDB. Before it does,
+the reader's own Sign out (library menu, unlock screen, setup, "Finish setup on the
+web") saves the open note screens and counts the notes this phone holds that the server
+does not: a queued write, a conflict or a kept draft. It reads row ids and file names
+only, with no key, so it works on the unlock screen too. When there are any, or the
+count cannot be read, it asks first; Cancel is the default and changes nothing. With
+nothing unsent it signs out at once, as before. The web asks nothing. A
 session the server refuses goes back to sign-in but keeps the local database, so words
 not yet sent survive until the account signs in again. That includes a refusal inside
 the account deletion flow.

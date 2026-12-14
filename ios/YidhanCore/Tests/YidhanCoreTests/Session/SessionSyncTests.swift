@@ -17,6 +17,7 @@ final class RecordingSync: SessionSync {
         case active
         case background
         case library(refresh: Bool)
+        case unsentAsked(LowercaseUUID)
     }
 
     private(set) var calls: [Call] = []
@@ -49,6 +50,13 @@ final class RecordingSync: SessionSync {
     func localLibrary(keys: MasterKey, userId: LowercaseUUID, refresh: Bool) async -> Result<[LibraryNote], LibraryFailure> {
         calls.append(.library(refresh: refresh))
         return libraryAnswer
+    }
+
+    /// What `unsentWork` answers, by user. Missing: nothing.
+    var unsent: [LowercaseUUID: UnsentWork] = [:]
+    func unsentWork(for userId: LowercaseUUID) -> UnsentWork {
+        calls.append(.unsentAsked(userId))
+        return unsent[userId] ?? .nothing
     }
 
     var opens: Int { calls.filter { if case .opened = $0 { true } else { false } }.count }

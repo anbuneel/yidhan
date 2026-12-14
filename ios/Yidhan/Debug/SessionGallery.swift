@@ -10,7 +10,8 @@ import YidhanCore
 /// States: not-configured, sign-in, sign-in-error, sign-in-oauth-working,
 /// sign-in-oauth-error, check-web-session (the sheet's completion handler driven from
 /// background threads, no sheet; writes `Documents/web-session-self-check.txt`), unlock, unlock-with-recovery-key,
-/// wrong-passphrase, lockout, needs-web-setup, recovery-key, recovery-key-invalid,
+/// wrong-passphrase, lockout, unlock-sign-out-unknown (the sign-out confirmation with
+/// no count), needs-web-setup, recovery-key, recovery-key-invalid,
 /// recovery-key-wrong, recovery-key-none, recovery-key-failed, new-passphrase,
 /// new-passphrase-too-short, new-passphrase-few-classes, new-passphrase-mismatch,
 /// new-passphrase-offline, new-passphrase-changed, new-passphrase-not-saved,
@@ -67,6 +68,10 @@ struct SessionGallery: View {
             SignInScreen(error: SignInErrorText.generic, isWorking: false, onSignIn: { _, _ in })
         case "unlock":
             UnlockScreen(notice: nil, lockoutSeconds: nil, isWorking: false, onUnlock: { _ in }, onSignOut: {})
+        case "unlock-sign-out-unknown":
+            // The sign-out confirmation over the unlock screen, when the count cannot be read.
+            UnlockScreen(notice: nil, lockoutSeconds: nil, isWorking: false, onUnlock: { _ in }, onSignOut: {})
+                .signOutConfirmation(.unknown, onConfirm: {}, onCancel: {})
         case "unlock-with-recovery-key":
             UnlockScreen(notice: nil, lockoutSeconds: nil, isWorking: false, hasRecoveryKey: true, onUnlock: { _ in }, onSignOut: {})
         case "recovery-key":

@@ -10,7 +10,8 @@ import YidhanCore
 ///
 /// States: library, locked, empty, loading, offline, server-error, unsafe, refresh-failed,
 /// empty-refresh-failed, reader, cover, and for search (172-2) search, search-operator,
-/// search-empty, search-locked.
+/// search-empty, search-locked, and sign-out-confirm (the sign-out confirmation, three
+/// notes not yet sent).
 struct LibraryGallery: View {
     let state: String
 
@@ -23,6 +24,10 @@ struct LibraryGallery: View {
     var body: some View {
         switch state {
         case "library": screen(.loaded(notes: LibraryFixtures.notes, refreshFailure: nil))
+        // The sign-out confirmation over the library: three notes not yet sent.
+        case "sign-out-confirm":
+            screen(.loaded(notes: LibraryFixtures.notes, refreshFailure: nil))
+                .signOutConfirmation(.notes(3), onConfirm: {}, onCancel: {})
         case "locked": screen(.loaded(notes: LibraryFixtures.notesWithLockedFirst, refreshFailure: nil))
         case "empty": screen(.loaded(notes: [], refreshFailure: nil))
         case "loading": screen(.loading)
