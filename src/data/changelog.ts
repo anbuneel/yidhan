@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.30.2', date: '2026-12-14', changes: [
+    { type: 'fix', text: 'The app no longer shows an error screen when the browser blocks the live connection. Your notes still sync; changes from other devices arrive on the next sync instead of at once' },
+  ] },
   { version: '3.30.1', date: '2026-12-14', changes: [
     { type: 'fix', text: 'A change made on another device now shows up here without a reload. The browser had been blocking the live connection' },
   ] },
