@@ -6,7 +6,9 @@
  *    as `RichTextEditor`.
  * 2. Every case in `web-note-html.json` is what the real `RichTextEditor` stores for its
  *    input, so the corpus the Swift gate reads is the web's own output.
- * 3. Every document in `swift-note-html.json`, which the Swift tests write with
+ * 3. Every `edit` case (167-4) gives the same HTML and caret in the real `RichTextEditor`
+ *    as in the headless pipeline, so the list edits iOS is checked against are the web's.
+ * 4. Every document in `swift-note-html.json`, which the Swift tests write with
  *    `serializeForSave`, loads in the real `RichTextEditor` with no change to its HTML
  *    and no update event, even after a transaction. A note iOS saves is one the web
  *    opens without rewriting or autosaving.
@@ -24,16 +26,27 @@ import type { Schema } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
 import { RichTextEditor } from './RichTextEditor';
 import { sanitizeHtml } from '../utils/sanitize';
-import { editorStoredForms, importStoredForm, noteSchemaExtensions } from '../test/noteHtmlPipeline';
+import {
+  editorStoredFormAfter,
+  editorStoredForms,
+  importStoredForm,
+  noteSchemaExtensions,
+  runEditSteps,
+  type EditPoint,
+  type EditStep,
+} from '../test/noteHtmlPipeline';
 
 interface WebCase {
   name: string;
-  source: 'editor' | 'import' | 'verbatim';
+  source: 'editor' | 'import' | 'verbatim' | 'edit';
   expect: string;
   input: string;
   stored: string;
   storedAfterFirstTransaction?: string;
   storedUtf8Hex: string;
+  steps?: EditStep[];
+  storedAfterEdit?: string;
+  caretAfterEdit?: EditPoint;
 }
 
 interface SwiftCase {
@@ -122,6 +135,26 @@ describe('web-note-html.json is what the web stores', () => {
         expect(entry.stored, entry.name).toBe(entry.input);
         expect(sanitizeHtml(entry.input), entry.name).not.toBe(entry.input);
       }
+    }
+  });
+});
+
+describe('the list edits in web-note-html.json are what the real editor does', () => {
+  const edits = webCorpus.cases.filter((entry) => entry.source === 'edit');
+
+  it('has list edit cases', () => {
+    expect(edits.length).toBeGreaterThan(100);
+  });
+
+  it.each(edits)('$name', async (entry) => {
+    const { editor, unmount } = await mountEditor(entry.input);
+    try {
+      const caret = runEditSteps(editor, entry.steps ?? []);
+      expect(sanitizeHtml(editor.getHTML())).toBe(entry.storedAfterEdit);
+      expect(caret).toEqual(entry.caretAfterEdit);
+      expect(editorStoredFormAfter(entry.input, entry.steps ?? [])).toEqual({ stored: entry.storedAfterEdit, caret: entry.caretAfterEdit });
+    } finally {
+      unmount();
     }
   });
 });

@@ -70,6 +70,15 @@ struct EditorSelfCheck {
         await check("unicode keeps its bytes and carets snap", unicode)
         await check("lists edited only in a paragraph come back byte for byte", listsUntouched)
         await check("a 5,000-paragraph note keeps the caret visible while typing", longNote)
+        await check("list keys through the keyboard's paths", listKeys)
+        await check("Tab does nothing and Shift-Tab lifts, from the hardware keys", tabKeys)
+        await check("list commands from the toolbar", listCommands)
+        await check("every list key and command undoes in one step, byte for byte", listUndo)
+        await check("markers renumber after insert, delete, split and join", listMarkers)
+        await check("list text inset and marker colour match the reader", listInsetAndColour)
+        await check("marked text in a list item is not split until committed", listMarkedText)
+        await check("an empty last list item shows its marker", trailingMarker)
+        await check("Return in the middle of a 2,000-item list", longList)
         log("EDITOR-SELF-CHECK DONE passed=\(tally.passed) failed=\(tally.failed)")
         return tally.failed
     }
@@ -130,6 +139,33 @@ struct EditorSelfCheck {
         if controller.textView(view, shouldChangeTextIn: range, replacementText: "") {
             view.deleteBackward()
         }
+    }
+
+    /// Forward delete, as a hardware keyboard sends it: the delegate is asked about the
+    /// character after the caret.
+    private func forwardDelete(in controller: NoteEditorController) {
+        let view = controller.textView
+        let caret = view.selectedRange.location
+        guard caret < view.textStorage.length else { return }
+        let range = (view.text as NSString).rangeOfComposedCharacterSequence(at: caret)
+        if controller.textView(view, shouldChangeTextIn: range, replacementText: "") {
+            view.textStorage.deleteCharacters(in: range)
+        }
+    }
+
+    /// The marker labels TextKit lays out, in order.
+    private func markers(_ controller: NoteEditorController) -> [String] {
+        guard let layout = controller.textView.textLayoutManager else { return [] }
+        var labels: [String] = []
+        layout.enumerateTextLayoutFragments(from: layout.documentRange.location, options: [.ensuresLayout]) { fragment in
+            if let item = fragment as? ListItemLayoutFragment, let marker = item.marker { labels.append(marker.label) }
+            return true
+        }
+        return labels
+    }
+
+    private func saved(_ controller: NoteEditorController) -> String {
+        NoteHTMLSerializer.serializeForSave(controller.session.document)
     }
 
     private func html(_ controller: NoteEditorController) -> String {
@@ -426,6 +462,280 @@ struct EditorSelfCheck {
         let saved = controller.session.takeSave() ?? ""
         try expect(saved == "<p>intro more</p>\(lists)<p>outro</p>", saved)
         return nil
+    }
+
+    private func listKeys() async throws -> String? {
+        let c = try await editor("<ul><li><p>abcd</p></li><li><p>x</p></li></ul><p>end</p>")
+        let view = c.textView
+        // Return inside an item, then Return on the new empty item leaves the list.
+        view.selectedRange = NSRange(location: 2, length: 0)
+        type("\n", in: c)
+        try expect(saved(c) == "<ul><li><p>ab</p></li><li><p>cd</p></li><li><p>x</p></li></ul><p>end</p>", "Return: \(saved(c))")
+        view.selectedRange = NSRange(location: 5, length: 0)
+        type("\n", in: c)
+        type("\n", in: c)
+        try expect(saved(c) == "<ul><li><p>ab</p></li><li><p>cd</p></li></ul><p></p><ul><li><p>x</p></li></ul><p>end</p>", "Return twice: \(saved(c))")
+        // Backspace at the start of an item, through the delegate.
+        view.selectedRange = NSRange(location: try location(of: "cd", in: c), length: 0)
+        backspace(in: c)
+        try expect(saved(c) == "<ul><li><p>ab</p></li></ul><p>cd</p><p></p><ul><li><p>x</p></li></ul><p>end</p>", "Backspace at item start: \(saved(c))")
+        // Backspace in the middle of an item deletes one character.
+        view.selectedRange = NSRange(location: 1, length: 0)
+        backspace(in: c)
+        try expect(saved(c) == "<ul><li><p>b</p></li></ul><p>cd</p><p></p><ul><li><p>x</p></li></ul><p>end</p>", "Backspace inside: \(saved(c))")
+        // At the very start of the note UIKit never asks the delegate.
+        view.selectedRange = NSRange(location: 0, length: 0)
+        view.deleteBackward()
+        try expect(saved(c) == "<p>b</p><p>cd</p><p></p><ul><li><p>x</p></li></ul><p>end</p>", "Backspace at the start of the note: \(saved(c))")
+        // Forward delete at the end of the last item pulls the paragraph into the list.
+        view.selectedRange = NSRange(location: try location(of: "x", in: c) + 1, length: 0)
+        forwardDelete(in: c)
+        try expect(saved(c) == "<p>b</p><p>cd</p><p></p><ul><li><p>x</p></li><li><p>end</p></li></ul><p></p>", "forward delete: \(saved(c))")
+        // A selection across items, deleted.
+        let selection = try location(of: "x", in: c)
+        view.selectedRange = NSRange(location: selection, length: 3)
+        backspace(in: c)
+        try expect(saved(c) == "<p>b</p><p>cd</p><p></p><ul><li><p>nd</p></li></ul><p></p>", "selection: \(saved(c))")
+        try expect(c.usesTextKit2, "fell back to TextKit 1")
+        return nil
+    }
+
+    private func tabKeys() async throws -> String? {
+        let stored = "<ul><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ul><p>d</p>"
+        let c = try await editor(stored)
+        let view = c.textView
+        var edits = 0
+        c.onEdit = { edits += 1 }
+        for location in 0...view.textStorage.length {
+            view.selectedRange = NSRange(location: location, length: 0)
+            view.pressTab()
+            try expect(!c.textView(view, shouldChangeTextIn: view.selectedRange, replacementText: "\t"), "a tab was typed at \(location)")
+        }
+        try expect(html(c) == stored && edits == 0, "Tab changed the note: \(html(c))")
+        try expect(view.keyCommands?.contains { $0.input == "\t" && $0.modifierFlags.isEmpty } == true, "no Tab key command")
+        view.selectedRange = NSRange(location: 2, length: 0)
+        view.pressShiftTab()
+        try expect(html(c) == "<ul><li><p>a</p></li></ul><p>b</p><ul><li><p>c</p></li></ul><p>d</p>", "Shift-Tab: \(html(c))")
+        view.selectedRange = NSRange(location: view.textStorage.length, length: 0)
+        view.pressShiftTab()
+        try expect(html(c) == "<ul><li><p>a</p></li></ul><p>b</p><ul><li><p>c</p></li></ul><p>d</p>", "Shift-Tab in a paragraph: \(html(c))")
+        return nil
+    }
+
+    private func listCommands() async throws -> String? {
+        let c = try await editor("<h2>Head</h2><p>one</p><p>two</p><p>three</p>")
+        let view = c.textView
+        view.selectedRange = NSRange(location: try location(of: "one", in: c), length: 5)
+        c.toggleList(.ordered)
+        try expect(html(c) == "<h2>Head</h2><ol><li><p>one</p></li><li><p>two</p></li></ol><p>three</p>", "numbered: \(html(c))")
+        try expect(c.currentBlock.listKind == .ordered, "toolbar does not show the numbered list")
+        c.toggleList(.bullet)
+        try expect(html(c) == "<h2>Head</h2><ul><li><p>one</p></li><li><p>two</p></li></ul><p>three</p>", "to bullets: \(html(c))")
+        // A list command in the heading changes only the heading; it joins the list after it.
+        view.selectedRange = NSRange(location: 1, length: 0)
+        c.toggleList(.bullet)
+        try expect(html(c) == "<ul><li><p>Head</p></li><li><p>one</p></li><li><p>two</p></li></ul><p>three</p>", "heading to item: \(html(c))")
+        // A heading command in an item changes only that item.
+        view.selectedRange = NSRange(location: try location(of: "one", in: c), length: 0)
+        c.setBlock(.heading(.two))
+        try expect(html(c) == "<ul><li><p>Head</p></li></ul><h2>one</h2><ul><li><p>two</p></li></ul><p>three</p>", "item to heading: \(html(c))")
+        view.selectedRange = NSRange(location: try location(of: "two", in: c), length: 0)
+        c.toggleList(.bullet)
+        try expect(html(c) == "<ul><li><p>Head</p></li></ul><h2>one</h2><p>two</p><p>three</p>", "bullet off: \(html(c))")
+        return nil
+    }
+
+    private func listUndo() async throws -> String? {
+        let stored = "<p>x</p><ol><li><p>ab</p></li><li><p></p></li><li><p>cd</p></li></ol><p>y</p>"
+        let actions: [(String, (NoteEditorController) throws -> Void)] = [
+            ("Return in the empty item", { c in c.textView.selectedRange = NSRange(location: 5, length: 0); self.type("\n", in: c) }),
+            ("Return in an item", { c in c.textView.selectedRange = NSRange(location: 3, length: 0); self.type("\n", in: c) }),
+            ("Backspace at an item start", { c in c.textView.selectedRange = NSRange(location: 6, length: 0); self.backspace(in: c) }),
+            ("forward delete at an item end", { c in c.textView.selectedRange = NSRange(location: 4, length: 0); self.forwardDelete(in: c) }),
+            ("Shift-Tab", { c in c.textView.selectedRange = NSRange(location: 2, length: 4); c.textView.pressShiftTab() }),
+            ("bullet list", { c in c.textView.selectedRange = NSRange(location: 3, length: 0); c.toggleList(.bullet) }),
+            ("numbered list off", { c in c.textView.selectedRange = NSRange(location: 3, length: 0); c.toggleList(.ordered) }),
+            ("numbered list on a paragraph", { c in c.textView.selectedRange = NSRange(location: 0, length: 0); c.toggleList(.ordered) }),
+            ("heading in an item", { c in c.textView.selectedRange = NSRange(location: 3, length: 0); c.setBlock(.heading(.one)) }),
+            ("selection across items deleted", { c in c.textView.selectedRange = NSRange(location: 3, length: 5); self.backspace(in: c) }),
+        ]
+        for (name, action) in actions {
+            let c = try await editor(stored)
+            let undo = try requireUndo(c.textView)
+            try action(c)
+            await settle()
+            try expect(c.session.isChanged, "\(name): nothing changed")
+            let edited = html(c)
+            var steps = 0
+            while undo.canUndo, steps < 5 { undo.undo(); steps += 1; await settle() }
+            try expect(steps == 1, "\(name): \(steps) undo steps")
+            try expect(Array(html(c).utf8) == Array(stored.utf8), "\(name): undo left \(html(c))")
+            try expect(!c.session.isChanged, "\(name): reads changed after undo")
+            try expect(markers(c) == ["1.", "2.", "3."], "\(name): markers after undo \(markers(c))")
+            undo.redo()
+            await settle()
+            try expect(html(c) == edited, "\(name): redo gave \(html(c))")
+            c.textView.removeFromSuperview()
+        }
+        return "\(actions.count) actions"
+    }
+
+    private func listMarkers() async throws -> String? {
+        let items = (1...12).map { "<li><p>Item \($0)</p></li>" }.joined()
+        let c = try await editor("<ol>\(items)</ol><ul><li><p>dot</p></li></ul><p></p>")
+        let view = c.textView
+        let twelve = (1...12).map { "\($0)." } + ["\u{2022}"]
+        try expect(markers(c) == twelve, "on open: \(markers(c))")
+        try expect(!c.session.isChanged, "drawing markers changed the note")
+        // Insert: Return at the end of item 3.
+        view.selectedRange = NSRange(location: NSMaxRange((view.text as NSString).range(of: "Item 3")), length: 0)
+        type("\n", in: c)
+        try expect(markers(c) == (1...13).map { "\($0)." } + ["\u{2022}"], "after insert: \(markers(c))")
+        // Delete: Backspace in the new empty item lifts it, and the list splits.
+        backspace(in: c)
+        try expect(markers(c) == (1...3).map { "\($0)." } + (1...9).map { "\($0)." } + ["\u{2022}"], "after split: \(markers(c))")
+        // Join: the lifted paragraph joins the item above, the two lists stay apart.
+        backspace(in: c)
+        try expect(markers(c) == (1...3).map { "\($0)." } + (1...9).map { "\($0)." } + ["\u{2022}"], "after join: \(markers(c))")
+        // A whole item deleted renumbers what follows.
+        let item5 = (view.text as NSString).range(of: "Item 5")
+        view.selectedRange = NSRange(location: item5.location, length: item5.length + 1)
+        backspace(in: c)
+        try expect(markers(c) == (1...3).map { "\($0)." } + (1...8).map { "\($0)." } + ["\u{2022}"], "after delete: \(markers(c))")
+        // Numbers past 99.
+        let hundred = (1...101).map { "<li><p>n\($0)</p></li>" }.joined()
+        let big = try await editor("<ol>\(hundred)</ol><p></p>")
+        let labels = markers(big)
+        try expect(labels.count == 101 && labels.last == "101.", "101 items: \(labels.suffix(2))")
+        return nil
+    }
+
+    private func listInsetAndColour() async throws -> String? {
+        let c = try await editor("<p>para</p><ol>\((1...10).map { "<li><p>item \($0)</p></li>" }.joined())</ol><ul><li><p>dot</p></li></ul><p></p>")
+        guard let layout = c.textView.textLayoutManager else { throw Failure(description: "no layout manager") }
+        let style = c.style
+        let accent = EditorStyle.marker.resolvedColor(with: c.textView.traitCollection)
+        var trailing: Set<CGFloat> = []
+        layout.enumerateTextLayoutFragments(from: layout.documentRange.location, options: [.ensuresLayout]) { fragment in
+            if let item = fragment as? ListItemLayoutFragment, let marker = item.marker {
+                if marker.label.hasSuffix(".") { trailing.insert(marker.trailingEdge) }
+                if marker.color.resolvedColor(with: c.textView.traitCollection) != accent { trailing.insert(-1) }
+            }
+            return true
+        }
+        try expect(!trailing.contains(-1), "a marker is not in the accent colour")
+        try expect(trailing.count == 1, "numbered markers do not share one right edge: \(trailing)")
+        // Where text starts is where the caret sits at the start of a block.
+        let view = c.textView
+        func caretX(_ text: String) throws -> CGFloat {
+            guard let position = view.position(from: view.beginningOfDocument, offset: try location(of: text, in: c)) else { throw Failure(description: "no position for \(text)") }
+            return view.caretRect(for: position).minX
+        }
+        let paragraphX = try caretX("para")
+        let numbered = try caretX("item 1") - paragraphX
+        let bullet = try caretX("dot") - paragraphX
+        let readerIndent = style.listIndent(kind: .bulletItem(list: 1), itemCount: 1)
+        let tenIndent = style.listIndent(kind: .orderedItem(list: 1), itemCount: 10)
+        try expect(abs(numbered - tenIndent) < 1, "numbered text starts \(numbered) pt in, expected \(tenIndent)")
+        // Each marker is drawn in the margin: left of the text, not clipped by the view.
+        let textStart = try caretX("item 1") - view.textContainerInset.left
+        var frames: [CGRect] = []
+        layout.enumerateTextLayoutFragments(from: layout.documentRange.location, options: [.ensuresLayout]) { fragment in
+            if let frame = (fragment as? ListItemLayoutFragment)?.markerFrame { frames.append(frame) }
+            return true
+        }
+        try expect(frames.count == 11, "\(frames.count) markers drawn")
+        let bulletStart = try caretX("dot") - view.textContainerInset.left
+        for (index, frame) in frames.enumerated() {
+            let start = index == 10 ? bulletStart : textStart
+            try expect(frame.maxX <= start + 0.5 && frame.minX >= -view.textContainerInset.left, "marker \(index + 1) at \(frame), text starts at \(start)")
+        }
+        try expect(abs(bullet - readerIndent) < 1 && abs(readerIndent - ListMetrics.indent(em: style.em)) < 1, "bullet text starts \(bullet) pt in, the reader's indent is \(ListMetrics.indent(em: style.em))")
+        return "bullet text \(Int(bullet.rounded())) pt in, ten numbered items \(Int(numbered.rounded())) pt in"
+    }
+
+    private func trailingMarker() async throws -> String? {
+        // A new note made a numbered list: the only item is empty.
+        let empty = try await editor("<p></p>")
+        empty.toggleList(.ordered)
+        await settle()
+        empty.textView.layoutIfNeeded()
+        try expect(!empty.trailingMarker.isHidden && empty.trailingMarker.text == "1.", "empty note: \(empty.trailingMarker.isHidden ? "hidden" : empty.trailingMarker.text ?? "")")
+        type("a", in: empty)
+        await settle()
+        empty.textView.layoutIfNeeded()
+        try expect(empty.trailingMarker.isHidden && markers(empty) == ["1."], "after typing: \(markers(empty))")
+        empty.toggleList(.ordered)
+        await settle()
+        empty.textView.layoutIfNeeded()
+        try expect(empty.trailingMarker.isHidden && markers(empty).isEmpty, "list off: \(markers(empty))")
+
+        // The empty last paragraph made an item of the list before it.
+        let c = try await editor("<ol><li><p>one</p></li><li><p>two</p></li></ol><p></p>")
+        let view = c.textView
+        view.selectedRange = NSRange(location: view.textStorage.length, length: 0)
+        c.toggleList(.ordered)
+        await settle()
+        view.layoutIfNeeded()
+        let label = c.trailingMarker
+        try expect(!label.isHidden && label.text == "3.", "third item: \(label.isHidden ? "hidden" : label.text ?? "")")
+        let inset = CGPoint(x: view.textContainerInset.left, y: view.textContainerInset.top)
+        func drawnFrames() -> [CGRect] {
+            var frames: [CGRect] = []
+            view.textLayoutManager?.enumerateTextLayoutFragments(from: view.textLayoutManager!.documentRange.location, options: [.ensuresLayout]) { fragment in
+                if let frame = (fragment as? ListItemLayoutFragment)?.markerFrame { frames.append(frame.offsetBy(dx: inset.x, dy: inset.y)) }
+                return true
+            }
+            return frames
+        }
+        let before = drawnFrames()
+        try expect(before.count == 2 && abs(before[1].maxX - label.frame.maxX) < 0.5 && label.frame.minY > before[1].maxY - 1, "label at \(label.frame), item 2 marker at \(before.last ?? .zero)")
+        let labelFrame = label.frame
+        type("three", in: c)
+        await settle()
+        view.layoutIfNeeded()
+        let after = drawnFrames()
+        try expect(label.isHidden && after.count == 3, "after typing: \(after.count) drawn, label \(label.isHidden ? "hidden" : "shown")")
+        try expect(abs(after[2].maxX - labelFrame.maxX) < 0.5 && abs(after[2].minY - labelFrame.minY) < 1.5, "label was at \(labelFrame), the drawn marker is at \(after[2])")
+        return nil
+    }
+
+    private func listMarkedText() async throws -> String? {
+        let c = try await editor("<ul><li><p>a</p></li><li><p></p></li></ul><p>z</p>")
+        let view = c.textView
+        view.selectedRange = NSRange(location: 2, length: 0)
+        view.setMarkedText("\u{304B}", selectedRange: NSRange(location: 1, length: 0))
+        await settle()
+        // While composing, Return goes to the input method; the list rules do not run.
+        try expect(c.textView(view, shouldChangeTextIn: view.selectedRange, replacementText: "\n"), "Return was taken while composing")
+        try expect(html(c) == "<ul><li><p>a</p></li><li><p></p></li></ul><p>z</p>", "the item changed while composing: \(html(c))")
+        try expect(view.markedTextRange != nil, "the composition ended")
+        // A list key commits the text first, so the item is not empty and Return splits it.
+        c.press(.returnKey)
+        await settle()
+        try expect(html(c) == "<ul><li><p>a</p></li><li><p>\u{304B}</p></li><li><p></p></li></ul><p>z</p>", "after commit and Return: \(html(c))")
+        return nil
+    }
+
+    private func longList() async throws -> String? {
+        let items = (1...2_000).map { "<li><p>Item \($0)</p></li>" }.joined()
+        let c = try await editor("<ol>\(items)</ol><p></p>")
+        let view = c.textView
+        view.selectedRange = NSRange(location: NSMaxRange((view.text as NSString).range(of: "Item 1000")), length: 0)
+        c.scrollCaretIntoView()
+        await settle()
+        let started = CFAbsoluteTimeGetCurrent()
+        type("\n", in: c)
+        let ms = (CFAbsoluteTimeGetCurrent() - started) * 1000
+        await settle()
+        try expect(c.caretIsVisible, "caret off screen after Return")
+        type("new", in: c)
+        await settle()
+        try expect(c.caretIsVisible, "caret off screen after typing")
+        let labels = markers(c)
+        try expect(labels.count == 2_001 && labels[1_000] == "1001." && labels.last == "2001.", "markers \(labels.count), \(labels.last ?? "")")
+        try expect(ms < 1_000, "Return took \(Int(ms)) ms")
+        return "Return \(Int(ms)) ms, last layout \(Int(c.lastLayoutMilliseconds)) ms"
     }
 
     private func longNote() async throws -> String? {

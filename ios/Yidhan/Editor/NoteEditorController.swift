@@ -33,10 +33,33 @@ final class NoteTextView: UITextView {
         hardBreak.wantsPriorityOverSystemBehavior = true
         let bold = UIKeyCommand(title: "Bold", action: #selector(toggleBoldface(_:)), input: "b", modifierFlags: .command)
         let italic = UIKeyCommand(title: "Italic", action: #selector(toggleItalics(_:)), input: "i", modifierFlags: .command)
-        return [hardBreak, bold, italic] + (super.keyCommands ?? [])
+        // Tab is taken here so it neither types nor moves focus out of the note; the
+        // engine decides it does nothing (`EditorKey.tab`). Shift-Tab lifts list items.
+        let tab = UIKeyCommand(title: "Tab", action: #selector(pressTab), input: "\t", modifierFlags: [])
+        tab.wantsPriorityOverSystemBehavior = true
+        let shiftTab = UIKeyCommand(title: "Lift List Item", action: #selector(pressShiftTab), input: "\t", modifierFlags: .shift)
+        shiftTab.wantsPriorityOverSystemBehavior = true
+        return [hardBreak, bold, italic, tab, shiftTab] + (super.keyCommands ?? [])
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        controller?.updateTrailingMarker()
     }
 
     @objc func insertLineBreak() { controller?.insertHardBreak() }
+    @objc func pressTab() { controller?.press(.tab) }
+    @objc func pressShiftTab() { controller?.press(.shiftTab) }
+
+    /// At the very start of the note there is nothing to delete, so UIKit never asks the
+    /// delegate; a first list item still has to leave its list (167-1 spike).
+    override func deleteBackward() {
+        if selectedRange == NSRange(location: 0, length: 0), markedTextRange == nil,
+           controller?.press(.deleteBackward) == true {
+            return
+        }
+        super.deleteBackward()
+    }
 
     // The system's bold and italic actions would set font traits directly, which the
     // model never reads. They go through the editor instead.
@@ -82,7 +105,15 @@ final class NoteEditorController: NSObject {
     /// Milliseconds the last whole-document layout took, for the debug screen.
     @ObservationIgnored private(set) var lastLayoutMilliseconds: Double = 0
 
-    @ObservationIgnored private var textLists: [String: NSTextList] = [:]
+    /// The marker of an empty last list item (see `updateTrailingMarker`).
+    @ObservationIgnored let trailingMarker: UILabel = {
+        let label = UILabel()
+        label.isUserInteractionEnabled = false
+        label.isAccessibilityElement = false
+        label.isHidden = true
+        return label
+    }()
+
     @ObservationIgnored private var adjustingSelection = false
     /// A run of typing is one undo step, as in UIKit: it ends when the caret moves for
     /// another reason or the editor makes an edit of its own.
@@ -105,6 +136,8 @@ final class NoteEditorController: NSObject {
         textView.accessibilityIdentifier = "note-editor"
         textView.accessibilityLabel = "Note"
         textView.tintColor = EditorStyle.uiColor(Theme.accent)
+        textView.textLayoutManager?.delegate = self
+        textView.addSubview(trailingMarker)
         restyleAll()
         textView.textStorage.delegate = self
         textView.selectedRange = NSRange(location: 0, length: 0)
@@ -127,6 +160,46 @@ final class NoteEditorController: NSObject {
         perform("Format") {
             let selection = textView.selectedRange
             return engine.setTextBlock(kind, for: selection) ? selection : nil
+        }
+    }
+
+    /// The bullet list and numbered list buttons.
+    func toggleList(_ kind: EditorListKind) {
+        perform("List") {
+            let selection = textView.selectedRange
+            return engine.toggleList(kind, for: selection) ? selection : nil
+        }
+    }
+
+    /// Runs a key through the engine at the current selection. Returns false when the
+    /// engine leaves it to UIKit (an ordinary delete inside a paragraph).
+    @discardableResult
+    func press(_ key: EditorKey) -> Bool {
+        press(key, at: textView.selectedRange)
+    }
+
+    @discardableResult
+    private func press(_ key: EditorKey, at selection: NSRange) -> Bool {
+        if textView.markedTextRange != nil { textView.unmarkText() }
+        var outcome = EditorKeyOutcome.unchanged
+        perform(Self.undoName(for: key)) {
+            outcome = engine.press(key, at: selection)
+            if case .edited(let range) = outcome { return range }
+            return nil
+        }
+        if case .moved(let range) = outcome {
+            typingRunOpen = false
+            setSelection(range)
+            scrollCaretIntoView()
+        }
+        return outcome != .system
+    }
+
+    private static func undoName(for key: EditorKey) -> String {
+        switch key {
+        case .returnKey: "Return"
+        case .deleteBackward, .deleteForward: "Delete"
+        case .tab, .shiftTab: "Lift List Item"
         }
     }
 
@@ -240,6 +313,9 @@ final class NoteEditorController: NSObject {
         }
         canUndo = textView.undoManager?.canUndo ?? false
         canRedo = textView.undoManager?.canRedo ?? false
+        // A list command on the empty last paragraph changes only `lastBlock`, which the
+        // storage never sees, so the trailing marker is placed again on the next layout.
+        textView.setNeedsLayout()
     }
 
     // MARK: Styling
@@ -254,12 +330,11 @@ final class NoteEditorController: NSObject {
         let style = self.style
         attributes[.font] = style.font(for: state.block, marks: state.marks)
         attributes[.foregroundColor] = style.color(for: state.block)
+        let itemCount = state.block.isListItem ? listLength(from: engine.paragraph(at: selection.location), kind: state.block) : 0
         attributes[.paragraphStyle] = style.paragraphStyle(
             for: state.block,
             after: previous,
-            textList: textList(for: state.block),
-            listIndent: style.listIndent(kind: state.block, itemCount: 1),
-            markerWidth: style.markerWidth(kind: state.block, itemCount: 1)
+            listIndent: style.listIndent(kind: state.block, itemCount: itemCount)
         )
         textView.typingAttributes = attributes
     }
@@ -271,27 +346,18 @@ final class NoteEditorController: NSObject {
         storage.endEditing()
     }
 
-    private func textList(for kind: EditorBlockKind) -> NSTextList? {
-        switch kind {
-        case .bulletItem, .orderedItem:
-            if let list = textLists[kind.attributeValue] { return list }
-            let format: NSTextList.MarkerFormat = if case .orderedItem = kind { NSTextList.MarkerFormat("{decimal}.") } else { .disc }
-            let list = NSTextList(markerFormat: format, options: 0)
-            textLists[kind.attributeValue] = list
-            return list
-        case .paragraph, .heading:
-            return nil
-        }
-    }
-
-    /// Derives fonts, colours and paragraph styles for the paragraphs a range touches,
-    /// the paragraph after them (its gap depends on the one before), and every item of
-    /// any list they are in (a list's marker width depends on its length).
+    /// Derives fonts, colours, paragraph styles and list markers for the paragraphs a
+    /// range touches, the paragraph after them (its gap depends on the one before), and
+    /// every item of any list they are in (a list's numbers and marker width depend on
+    /// its items). Paragraphs outside the range are written only where something
+    /// changed, so typing in a long list does not lay out every item again.
     private func restyle(_ range: NSRange) {
         let storage = textView.textStorage
         let string = engine.string
         var paragraphs = EditorText.paragraphs(touching: range, in: string)
         guard var first = paragraphs.first, var last = paragraphs.last else { return }
+        let touchedStart = first.content.location
+        let touchedEnd = NSMaxRange(last.full)
         // Back to the start of a list.
         while first.content.location > 0 {
             let previous = engine.paragraph(at: first.content.location - 1)
@@ -323,13 +389,24 @@ final class NoteEditorController: NSObject {
             }
             let itemCount = kind.isListItem ? listLength(from: paragraphs[index], kind: kind) : 0
             let listIndent = kind.isListItem ? style.listIndent(kind: kind, itemCount: itemCount) : 0
-            let markerWidth = kind.isListItem ? style.markerWidth(kind: kind, itemCount: itemCount) : 0
             for position in index..<end {
                 let paragraph = paragraphs[position]
                 defer { previous = kind }
                 guard paragraph.full.length > 0 else { continue }
-                let paragraphStyle = style.paragraphStyle(for: kind, after: previous, textList: textList(for: kind), listIndent: listIndent, markerWidth: markerWidth)
+                let paragraphStyle = style.paragraphStyle(for: kind, after: previous, listIndent: listIndent)
+                let marker = kind.isListItem ? EditorStyle.markerLabel(kind: kind, ordinal: position - index + 1) : nil
+                let touched = paragraph.full.location < touchedEnd && NSMaxRange(paragraph.full) > touchedStart
+                if !touched,
+                   (storage.attribute(.paragraphStyle, at: paragraph.full.location, effectiveRange: nil) as? NSParagraphStyle) == paragraphStyle,
+                   storage.attribute(.yidhanListMarker, at: paragraph.full.location, effectiveRange: nil) as? String == marker {
+                    continue
+                }
                 storage.addAttributes([.paragraphStyle: paragraphStyle, .foregroundColor: style.color(for: kind)], range: paragraph.full)
+                if let marker {
+                    storage.addAttribute(.yidhanListMarker, value: marker, range: paragraph.full)
+                } else {
+                    storage.removeAttribute(.yidhanListMarker, range: paragraph.full)
+                }
                 storage.enumerateAttribute(.yidhanMarks, in: paragraph.full, options: []) { value, run, _ in
                     let marks = (value as? NSNumber).map { EditableMarks(rawValue: $0.uint8Value) } ?? []
                     storage.addAttribute(.font, value: style.font(for: kind, marks: marks), range: run)
@@ -337,6 +414,43 @@ final class NoteEditorController: NSObject {
             }
             index = end
         }
+    }
+
+    /// Places the marker of an empty last list item. That paragraph has no characters (its
+    /// kind is `engine.lastBlock`), so TextKit makes no layout fragment for it and
+    /// `ListItemLayoutFragment` cannot draw its marker. A label in the text view does,
+    /// on the caret's line at the end of the note, on the list's right edge.
+    func updateTrailingMarker() {
+        let length = engine.string.length
+        let last = engine.paragraph(at: length)
+        let kind = engine.blockKind(of: last)
+        guard last.content.length == 0, kind.isListItem, textView.markedTextRange == nil,
+              let end = textView.position(from: textView.beginningOfDocument, offset: length) else {
+            trailingMarker.isHidden = true
+            return
+        }
+        var ordinal = 1
+        var current = last
+        while current.content.location > 0 {
+            let previous = engine.paragraph(at: current.content.location - 1)
+            guard engine.blockKind(of: previous) == kind else { break }
+            ordinal += 1
+            current = previous
+        }
+        let style = self.style
+        let font = style.markerFont(for: kind)
+        trailingMarker.attributedText = NSAttributedString(
+            string: EditorStyle.markerLabel(kind: kind, ordinal: ordinal),
+            attributes: [.font: font, .foregroundColor: EditorStyle.marker]
+        )
+        trailingMarker.sizeToFit()
+        // The caret spans the line's ascender to descender, so its bottom less the
+        // descender is the baseline. A label's baseline sits one ascender below its top.
+        let caret = textView.caretRect(for: end)
+        let baseline = caret.maxY + style.font(for: kind, marks: []).descender
+        let trailingEdge = textView.textContainerInset.left + style.markerTrailingEdge(listIndent: style.listIndent(kind: kind, itemCount: ordinal))
+        trailingMarker.frame.origin = CGPoint(x: trailingEdge - trailingMarker.bounds.width, y: baseline - font.ascender)
+        trailingMarker.isHidden = false
     }
 
     /// The number of items in the list that starts at or contains this paragraph.
@@ -401,15 +515,26 @@ extension NoteEditorController: UITextViewDelegate {
             return true
         }
         if text == "\n" {
-            perform("Return") {
-                NSRange(location: engine.insertParagraphBreak(replacing: range), length: 0)
-            }
+            press(.returnKey, at: range)
             return false
         }
-        // Tab would nest a list (167-4); a tab character would be a space on save.
-        if text == "\t" { return false }
+        // A tab character would be a space on save, and Tab never nests (EditorKey.tab).
+        if text == "\t" {
+            press(.tab, at: range)
+            return false
+        }
         let lineBreaks = text.contains("\n") || text.contains("\r") || text.contains("\u{2029}")
         let crossesParagraphs = range.length > 0 && engine.string.substring(with: range).contains("\n")
+        if text.isEmpty, crossesParagraphs {
+            // Backspace or forward delete across a paragraph boundary, or over a selection
+            // that crosses one. With a caret, UIKit's range is the character it would
+            // delete: after the caret for forward delete, before it for Backspace.
+            let selection = textView.selectedRange
+            if selection.length == 0 {
+                return !press(selection.location == range.location ? .deleteForward : .deleteBackward, at: selection)
+            }
+            return !press(.deleteBackward, at: range)
+        }
         if lineBreaks || crossesParagraphs {
             // Dictation, autocorrect or a delete across a paragraph boundary. Paste is
             // 167-5; whatever arrives here keeps the document's structure valid.
@@ -417,7 +542,7 @@ extension NoteEditorController: UITextViewDelegate {
                 .replacingOccurrences(of: "\r", with: "\n")
                 .replacingOccurrences(of: "\u{2029}", with: "\n")
             let marks = engine.typingState(at: range).marks
-            perform(text.isEmpty ? "Delete" : "Typing") {
+            perform("Typing") {
                 NSRange(location: engine.replace(range, with: normalized, marks: marks), length: 0)
             }
             return false
@@ -459,6 +584,36 @@ extension NoteEditorController: UITextViewDelegate {
         engine.clearPendingMarks(unlessAt: selection.location)
         updateTypingAttributes()
         refreshState()
+    }
+}
+
+// MARK: - NSTextLayoutManagerDelegate
+
+extension NoteEditorController: @preconcurrency NSTextLayoutManagerDelegate {
+    /// List items get a fragment that draws their marker; every other paragraph the
+    /// default one. TextKit calls this on the main thread, as it lays out for the view.
+    func textLayoutManager(
+        _ textLayoutManager: NSTextLayoutManager,
+        textLayoutFragmentFor location: any NSTextLocation,
+        in textElement: NSTextElement
+    ) -> NSTextLayoutFragment {
+        guard let paragraph = textElement as? NSTextParagraph,
+              paragraph.attributedString.length > 0,
+              let label = paragraph.attributedString.attribute(.yidhanListMarker, at: 0, effectiveRange: nil) as? String,
+              let kindValue = paragraph.attributedString.attribute(.yidhanBlock, at: 0, effectiveRange: nil) as? String,
+              let kind = EditorBlockKind(attributeValue: kindValue) else {
+            return NSTextLayoutFragment(textElement: textElement, range: textElement.elementRange)
+        }
+        let style = self.style
+        let indent = (paragraph.attributedString.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)?.headIndent ?? 0
+        let fragment = ListItemLayoutFragment(textElement: textElement, range: textElement.elementRange)
+        fragment.marker = ListItemLayoutFragment.Marker(
+            label: label,
+            font: style.markerFont(for: kind),
+            color: EditorStyle.marker,
+            trailingEdge: style.markerTrailingEdge(listIndent: indent)
+        )
+        return fragment
     }
 }
 

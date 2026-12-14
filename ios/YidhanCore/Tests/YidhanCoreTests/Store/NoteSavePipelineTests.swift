@@ -55,6 +55,26 @@ struct NoteSavePipelineTests {
         }
     }
 
+    /// A list edit (167-4) saves through the pipeline and reopens editable, byte for byte.
+    @Test func aListEditRoundTripsThroughThePipelineAndTheGate() throws {
+        let note = try StoreKit.existing("<p>Fake intro</p><ul><li><p>abcd</p></li><li><p>x</p></li></ul><p>end</p>")
+        let session = EditorSession(note: note.note, storage: NSMutableAttributedString())
+        let engine = session.engine
+        _ = engine.press(.returnKey, at: NSRange(location: 13, length: 0))
+        let end = (engine.string as NSString).range(of: "end")
+        engine.toggleList(.ordered, for: NSRange(location: end.location, length: 0))
+        session.contentDidChange()
+        let html = try #require(session.takeSave())
+        #expect(html == "<p>Fake intro</p><ul><li><p>ab</p></li><li><p>cd</p></li><li><p>x</p></li></ul><ol><li><p>end</p></li></ol><p></p>")
+        let write = try NoteSavePipeline.prepare(title: note.title, html: html, for: note, keys: key, keysUserId: StoreKit.userId, now: now)
+        let row = StoredNoteFields(title: "", content: "", encryptedPayload: write.encrypted.ciphertext, encryptionIv: write.encrypted.iv, encryptionVersion: write.encrypted.version, contentHash: write.encrypted.contentHash)
+        guard case .editable(let reopened) = try NoteForEditing.open(row, noteId: note.noteId, userId: StoreKit.userId, keys: key) else {
+            Issue.record("the saved list edit did not reopen editable")
+            return
+        }
+        #expect(Array(reopened.note.storedHTML.utf8) == Array(html.utf8))
+    }
+
     @Test func refusesWhatTheWebRefuses() throws {
         let note = try StoreKit.existing("<p>a</p>")
         #expect(throws: NoteSaveError.titleTooLong) {
