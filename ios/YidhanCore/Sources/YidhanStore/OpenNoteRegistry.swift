@@ -20,6 +20,10 @@ import YidhanCore
 /// - A trash or delete made on this device saves and closes the screen first
 ///   (`closeBeforeLocalChange`), so no later save brings the note back (172-1).
 /// - A screen that leaves by any path is removed (`remove`).
+/// - A lock-time or background save that fails keeps the screen's words as a sealed
+///   draft before the key is wiped (issue 353, `KeptDrafts`). A draft that cannot be
+///   written never stops the lock: the loss is recorded instead. A draft is offered after
+///   the next unlock (`keptDrafts`) and applied only by `restoreDraft`, on a tap.
 @MainActor
 public final class OpenNoteRegistry<Model: AnyObject> {
     public struct Hooks {
@@ -30,15 +34,21 @@ public final class OpenNoteRegistry<Model: AnyObject> {
         /// Whether the screen holds words not yet saved (172-1). The default says yes, so
         /// a caller that cannot tell never has a screen closed under it.
         public var holdsUnsavedWords: (Model) -> Bool
+        /// The screen's unsaved words, as the editor holds them, for a kept draft
+        /// (issue 353). Nil when it holds none. A failed flush with no words to give is
+        /// recorded as a loss.
+        public var unsavedWords: (Model) -> (title: String, html: String)?
 
         public init(
             flush: @escaping (Model, NoteAutosaver.Reason) -> Bool,
             close: @escaping (Model) -> Void,
-            holdsUnsavedWords: @escaping (Model) -> Bool = { _ in true }
+            holdsUnsavedWords: @escaping (Model) -> Bool = { _ in true },
+            unsavedWords: @escaping (Model) -> (title: String, html: String)? = { _ in nil }
         ) {
             self.flush = flush
             self.close = close
             self.holdsUnsavedWords = holdsUnsavedWords
+            self.unsavedWords = unsavedWords
         }
     }
 
@@ -51,10 +61,17 @@ public final class OpenNoteRegistry<Model: AnyObject> {
     /// words. They stay open for the rest of the visit, saves and all, and the screen
     /// says where the note went. A restore takes a note off this list.
     public private(set) var removedWhileOpen: Set<LowercaseUUID> = []
+    /// The kept drafts of this user, offered after the unlock (issue 353).
+    public let keptDrafts: KeptDraftOffers
+    private weak var keyHolder: VaultKeyHolder?
+    private let now: () -> Date
 
-    public init(session: NoteSyncSession, keyHolder: VaultKeyHolder, hooks: Hooks) {
+    public init(session: NoteSyncSession, keyHolder: VaultKeyHolder, hooks: Hooks, drafts: KeptDrafts? = nil, now: @escaping () -> Date = Date.init) {
         self.session = session
         self.hooks = hooks
+        self.keyHolder = keyHolder
+        self.now = now
+        keptDrafts = KeptDraftOffers(session: session, drafts: drafts ?? KeptDrafts(for: session.store), keyHolder: keyHolder)
         // Registered after the sync session's own stop: the sync stops first, then the
         // screens save with the key still held, then they are dropped.
         observation = keyHolder.observeWillClear { [weak self] in
@@ -72,25 +89,88 @@ public final class OpenNoteRegistry<Model: AnyObject> {
     public func add(_ noteId: LowercaseUUID, model: Model, store: EditorNoteStore) {
         guard !isRetired else { return }
         entries[noteId] = (model, store)
+        // A save of this screen that reaches the store makes a kept draft of its words
+        // needless (issue 353).
+        store.onSaved = { [weak self, weak store] in
+            guard let self, let store, self.entries[noteId]?.store === store else { return }
+            self.screenSaved(noteId)
+        }
     }
 
     public func remove(_ noteId: LowercaseUUID) {
+        entries[noteId]?.store.onSaved = nil
         entries[noteId] = nil
         removedWhileOpen.remove(noteId)
+        keptDrafts.leftScreen(noteId)
     }
 
     /// Saves every open screen. Before the app goes to the background, and at a lock.
+    /// A save that fails there keeps the screen's words as a sealed draft (issue 353),
+    /// with the key still held. At the background the words also stay on screen, and a
+    /// later save of that screen deletes the draft.
     public func flushAll(_ reason: NoteAutosaver.Reason) {
         guard !isRetired, !session.isClosed else { return }
-        for entry in entries.values { _ = hooks.flush(entry.model, reason) }
+        for (noteId, entry) in entries {
+            guard !hooks.flush(entry.model, reason) else { continue }
+            if reason == .lock || reason == .background { keepDraft(noteId, entry) }
+        }
+    }
+
+    /// Writes the screen's unsaved words as a kept draft. Never throws and never stops
+    /// the lock: a draft that cannot be written is recorded as a loss.
+    private func keepDraft(_ noteId: LowercaseUUID, _ entry: (model: Model, store: EditorNoteStore)) {
+        let drafts = keptDrafts.drafts
+        guard let words = hooks.unsavedWords(entry.model), let held = keyHolder?.heldKeys, held.userId == session.userId else {
+            drafts.recordLoss()
+            return
+        }
+        let draft = KeptDraft(
+            noteId: noteId, title: words.title, html: words.html, basedOn: entry.store.basedOn,
+            keptAt: Int64((now().timeIntervalSince1970 * 1000).rounded(.down))
+        )
+        do {
+            try drafts.write(draft, keys: held)
+            keptDrafts.markOnScreen(noteId)
+        } catch {
+            drafts.recordLoss()
+        }
+    }
+
+    private func screenSaved(_ noteId: LowercaseUUID) {
+        guard keptDrafts.onScreen.contains(noteId) else { return }
+        keptDrafts.deleted(noteId)
+    }
+
+    /// Puts a kept draft into its note's open screen, as unsaved words: only on the
+    /// reader's tap. `apply` loads the body and sets the title. The screen's save base
+    /// becomes the version the draft was based on, so the normal save records a
+    /// conflict rather than write over a newer copy from another device. The draft file
+    /// stays until those words are saved. Returns why it did nothing, or nil.
+    @discardableResult
+    public func restoreDraft(_ noteId: LowercaseUUID, apply: (Model, KeptDraft, EditableNote) -> Void) -> KeptDraftOffers.RestoreRefusal? {
+        guard !isRetired, let entry = entries[noteId] else { return .notOffered }
+        let decision = keptDrafts.restorable(noteId, screenHoldsUnsavedWords: hooks.holdsUnsavedWords(entry.model))
+        switch decision {
+        case .failure(let refusal):
+            return refusal
+        case .success(let restore):
+            // A never-saved note's screen has no base: its first save creates the row.
+            if let base = restore.draft.basedOn { entry.store.adopt(contentHash: base) }
+            apply(entry.model, restore.draft, restore.note)
+            keptDrafts.markOnScreen(noteId)
+            _ = hooks.flush(entry.model, .checkpoint)
+            return nil
+        }
     }
 
     /// Drops every model and stops watching the key. Nothing opens after this.
     public func retire() {
         observation?.cancel()
         observation = nil
+        for entry in entries.values { entry.store.onSaved = nil }
         entries = [:]
         removedWhileOpen = []
+        keptDrafts.retire()
         isRetired = true
     }
 
@@ -104,6 +184,7 @@ public final class OpenNoteRegistry<Model: AnyObject> {
             guard hooks.flush(entry.model, .close) else { continue }
             entries[noteId] = nil
             hooks.close(entry.model)
+            keptDrafts.leftScreen(noteId)
             closed.append(noteId)
         }
         return closed
@@ -133,6 +214,7 @@ public final class OpenNoteRegistry<Model: AnyObject> {
             }
             entries[noteId] = nil
             hooks.close(entry.model)
+            keptDrafts.leftScreen(noteId)
             closed.append(noteId)
         }
         return closed
@@ -146,6 +228,7 @@ public final class OpenNoteRegistry<Model: AnyObject> {
         guard hooks.flush(entry.model, .close) else { return false }
         entries[noteId] = nil
         hooks.close(entry.model)
+        keptDrafts.leftScreen(noteId)
         return true
     }
 }

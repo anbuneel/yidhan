@@ -105,7 +105,9 @@ public final class NoteSyncHost: SessionSync {
     public func clearLocalData() {
         vaultClosing()
         deletions += 1
+        // Kept drafts (issue 353) live in the same folders and go with them.
         try? LocalNoteDatabase.deleteAllLocalData(directory: directory ?? Self.defaultDirectoryIfPresent())
+        KeptDrafts.forgetLosses(under: directory ?? Self.defaultDirectoryIfPresent())
     }
 
     public func appBecameActive() {
