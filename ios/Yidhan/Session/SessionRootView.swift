@@ -40,10 +40,24 @@ struct SessionRootView: View {
                     notice: session.unlockNoticeText,
                     lockoutSeconds: session.lockoutSecondsRemaining,
                     isWorking: session.isWorking,
+                    usesRecoveryKey: session.unlockMethod == .recoveryKey,
+                    hasRecoveryKey: session.hasRecoveryKey,
                     onUnlock: { passphrase in Task { await session.unlock(passphrase: passphrase) } },
+                    onUseRecoveryKey: { session.useRecoveryKey() },
+                    onUsePassphrase: { session.usePassphrase() },
+                    onRecoveryKey: { recoveryKey in Task { await session.unlock(recoveryKey: recoveryKey) } },
                     onSignOut: { Task { await session.signOut() } }
                 )
             }
+        case .newPassphrase:
+            NewPassphraseScreen(
+                error: session.newPassphraseError,
+                isWorking: session.isWorking,
+                onSave: { passphrase, confirmation in
+                    Task { await session.saveNewPassphrase(passphrase, confirmation: confirmation) }
+                },
+                onCancel: { session.cancelRecovery() }
+            )
         case .unlocked:
             SettingsSheetHost(settings: settings, library: session.library, userId: session.user?.id) { openSettings in
                 TimelineView(.everyMinute) { context in
