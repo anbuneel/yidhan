@@ -197,6 +197,7 @@ struct InlineTextView: View {
     let align: TextAlign?
 
     @Environment(\.noteTextStruck) private var struck
+    @Environment(\.readingScale) private var readingScale
     @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
 
     var body: some View {
@@ -207,15 +208,15 @@ struct InlineTextView: View {
                 Text(verbatim: " ").accessibilityHidden(true)
             } else if runs.last?.isHardBreak == true {
                 // A break at the end of a block still opens a new line on the web.
-                Text(InlineText.attributed(runs + [InlineRun(text: " ")], style: style, struck: struck))
+                Text(InlineText.attributed(runs + [InlineRun(text: " ")], style: style, struck: struck, scale: readingScale))
             } else {
-                Text(InlineText.attributed(runs, style: style, struck: struck))
+                Text(InlineText.attributed(runs, style: style, struck: struck, scale: readingScale))
             }
         }
-        .font(ReadingFonts.font(style.role))
+        .font(ReadingFonts.font(style.role, scale: readingScale))
         .foregroundStyle(style.color)
         .tint(Theme.accentText)
-        .lineSpacing(style.lineSpacing * scale)
+        .lineSpacing(style.lineSpacing * scale * readingScale)
         .multilineTextAlignment(align?.textAlignment ?? .leading)
         .frame(maxWidth: .infinity, alignment: align?.frameAlignment ?? .leading)
         .fixedSize(horizontal: false, vertical: true)
@@ -263,15 +264,16 @@ struct BlockquoteView: View {
 struct CodeBlockView: View {
     let code: CodeBlock
     @Environment(\.noteTextStruck) private var struck
+    @Environment(\.readingScale) private var readingScale
     @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
 
     var body: some View {
         ScrollView(.horizontal) {
             Text(verbatim: code.text.isEmpty ? " " : code.text)
-                .font(ReadingFonts.font(.codeBlock))
+                .font(ReadingFonts.font(.codeBlock, scale: readingScale))
                 .foregroundStyle(Theme.textNote)
                 .strikethrough(struck)
-                .lineSpacing(8 * scale)
+                .lineSpacing(8 * scale * readingScale)
                 .fixedSize(horizontal: true, vertical: true)
                 .padding(.vertical, 16)
                 .padding(.horizontal, 20)

@@ -158,6 +158,72 @@ struct FollowUpLibraryTests {
     }
 }
 
+@MainActor
+@Suite("Auto-lock under the reader's setting")
+struct AutoLockSettingWipeTests {
+    /// 172-4 reads the auto-lock time from settings at each background. When it fires,
+    /// it is a lock like any other: the pending recovery keys and the follow-up tickets go.
+    @Test func anAutoLockAtTheChosenTimeWipesPendingRecoveryKeys() async throws {
+        let reset = VectorProcedures.named("recovery-reset")
+        let recorder = Recorder(policy: MetadataWritePolicy())
+        let clock = WriteTestClock()
+        recorder.server.add(VectorProcedures.recoveryAccount)
+        let session = AppSession(gateway: recorder.gateway(), now: clock.now)
+        session.autoLockSetting = { _ in .seconds(60) }
+        await session.start()
+        await session.signIn(email: VectorProcedures.recoveryAccount.email, password: VectorAccounts.password)
+        session.useRecoveryKey()
+        await session.unlock(recoveryKey: try #require(reset.recoveryKeyText))
+        let pending = try #require(session.pendingRecovery)
+
+        // Shorter than the chosen time: nothing happens.
+        session.didEnterBackground()
+        clock.advance(by: .seconds(59))
+        session.didBecomeActive()
+        #expect(session.screen == .newPassphrase)
+        #expect(session.pendingRecovery === pending)
+
+        session.didEnterBackground()
+        clock.advance(by: .seconds(60))
+        session.didBecomeActive()
+        #expect(session.screen == .locked)
+        #expect(session.pendingRecovery == nil)
+        #expect(session.keyHolder.isEmpty)
+        for _ in 0..<200 where !(await pending.master.isWiped) {
+            await Task.yield()
+        }
+        #expect(await pending.master.isWiped)
+        #expect(recorder.writes.isEmpty)
+    }
+
+    @Test func anAutoLockAtTheChosenTimeWipesFollowUpTickets() async throws {
+        let account = VectorAccounts.named("unmigrated")
+        let recorder = Recorder(policy: MetadataWritePolicy())
+        let clock = WriteTestClock()
+        recorder.server.add(FakeSupabaseServer.Account(email: account.email, password: VectorAccounts.password, userId: account.userId, metadata: account.metadata))
+        let session = AppSession(gateway: recorder.gateway(), now: clock.now)
+        session.autoLockSetting = { _ in .seconds(60) }
+        await session.start()
+        await session.signIn(email: account.email, password: VectorAccounts.password)
+
+        let held = HeldReply()
+        recorder.server.holdUserRead(afterSkipping: 2, held)
+        await session.unlock(passphrase: account.rightPassphrase)
+        let tickets = try #require(session.followUp)
+        await held.untilArrived()
+        session.didEnterBackground()
+        clock.advance(by: .seconds(60))
+        session.didBecomeActive()
+        #expect(session.screen == .locked)
+        #expect(session.followUp == nil)
+        #expect(tickets.migration?.master.isWiped == true)
+        held.open()
+        await session.followUpsFinished()
+        #expect(recorder.writes.isEmpty)
+        #expect(sameBytes(recorder.server.metadata(userId: account.userId), account.metadata))
+    }
+}
+
 /// `count` notes sealed with this key, for an account the library vectors do not cover.
 private func sealedNotes(userId: String, masterKeyHex: String, count: Int) -> [JSONValue] {
     var bytes: [UInt8] = []

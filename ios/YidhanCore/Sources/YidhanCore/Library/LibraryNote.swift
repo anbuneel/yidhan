@@ -5,10 +5,14 @@ import Foundation
 public struct LibraryTag: Equatable, Hashable, Sendable {
     public let id: String
     public let name: String
+    /// The stored colour name, as the server sent it. The library does not show it; the
+    /// export writes it (`exportNotesToJSON` carries each tag's colour).
+    public let color: String?
 
-    public init(id: String, name: String) {
+    public init(id: String, name: String, color: String? = nil) {
         self.id = id
         self.name = name
+        self.color = color
     }
 }
 
@@ -117,7 +121,7 @@ public enum LibraryBuilder {
             let opened = isOwn && !read.decryptionFailed
             let tags = (tagIdsByNote[noteId.value] ?? [])
                 .compactMap { tagsById[$0] }
-                .map { LibraryTag(id: $0.id, name: $0.name) }
+                .map { LibraryTag(id: $0.id, name: $0.name, color: $0.color) }
                 .sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
             notes[noteId] = LibraryNote(
                 id: noteId,
