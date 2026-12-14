@@ -14,7 +14,14 @@ import YidhanCore
 /// recovery-key-wrong, recovery-key-none, recovery-key-failed, new-passphrase,
 /// new-passphrase-too-short, new-passphrase-few-classes, new-passphrase-mismatch,
 /// new-passphrase-offline, new-passphrase-changed, new-passphrase-not-saved,
-/// new-passphrase-saving. The library has its own gallery (`LibraryGallery`).
+/// new-passphrase-saving. Setup on the phone (169-5): setup-passphrase,
+/// setup-passphrase-typed (the strength meter and the mismatch line, no real text),
+/// setup-too-short, setup-mismatch, setup-preparing, setup-key, setup-confirm,
+/// setup-confirm-not-saved, setup-confirm-offline, setup-confirm-failed, setup-saving,
+/// setup-done, setup-elsewhere (the unlock screen after another device finished first).
+/// Deletion (169-5): welcome-back, welcome-back-error, welcome-back-staying, farewell
+/// (the sign-in screen with the line after a request). Settings has the rest
+/// (`SettingsGallery`). The library has its own gallery (`LibraryGallery`).
 struct SessionGallery: View {
     let state: String
 
@@ -76,6 +83,45 @@ struct SessionGallery: View {
             UnlockScreen(notice: UnlockCopy.lockedOut(seconds: 60), lockoutSeconds: 60, isWorking: false, onUnlock: { _ in }, onSignOut: {})
         case "needs-web-setup":
             NeedsWebSetupScreen(onSignOut: {})
+        case "setup-passphrase":
+            setup(.passphrase)
+        case "setup-passphrase-typed":
+            SessionSheet {
+                SetupPassphraseStep(error: nil, isWorking: false, onContinue: { _, _ in }, onSignOut: {}, initialPassphrase: "gallery-text-1", initialConfirmation: "gallery-text")
+            }
+        case "setup-too-short":
+            setup(.passphrase, error: PassphrasePolicy.Violation.tooShort.message)
+        case "setup-mismatch":
+            setup(.passphrase, error: SetupCopy.mismatch)
+        case "setup-preparing":
+            setup(.passphrase, isWorking: true)
+        case "setup-key":
+            setup(.recoveryKey)
+        case "setup-confirm":
+            setup(.confirmRecoveryKey)
+        case "setup-confirm-not-saved":
+            setup(.confirmRecoveryKey, error: SetupCopy.notSavedYet, writeSent: true)
+        case "setup-confirm-offline":
+            setup(.confirmRecoveryKey, error: SetupCopy.offline)
+        case "setup-confirm-failed":
+            setup(.confirmRecoveryKey, error: SetupCopy.failed)
+        case "setup-saving":
+            setup(.confirmRecoveryKey, isWorking: true)
+        case "setup-done":
+            setup(.done)
+        case "setup-elsewhere":
+            UnlockScreen(notice: SetupCopy.setUpElsewhere, lockoutSeconds: nil, isWorking: false, onUnlock: { _ in }, onSignOut: {})
+        case "welcome-back":
+            welcomeBack(error: nil, isWorking: false)
+        case "welcome-back-error":
+            welcomeBack(error: DeletionCopy.generic, isWorking: false)
+        case "welcome-back-staying":
+            welcomeBack(error: nil, isWorking: true)
+        case "farewell":
+            SignInScreen(error: nil, isWorking: false, onSignIn: { _, _ in })
+                .overlay(alignment: .top) {
+                    DeletionBanner(text: DeletionCopy.farewell(date: DeletionCopy.date(Self.galleryRelease)), onDismiss: {})
+                }
         default:
             Text("Unknown gallery state: \(state)")
         }
@@ -84,6 +130,24 @@ struct SessionGallery: View {
     /// The recovery-key form with an empty field. No key text is ever put in it here.
     private func recoveryKey(notice: String?) -> some View {
         UnlockScreen(notice: notice, lockoutSeconds: nil, isWorking: false, usesRecoveryKey: true, hasRecoveryKey: true, onUnlock: { _ in }, onSignOut: {})
+    }
+
+    /// A made-up recovery key: 52 characters of the base32 alphabet, never a real one.
+    private static let galleryKey = "GALL-ERYK-EYAB-CDEF-GHIJ-KLMN-OPQR-STUV-WXYZ-2345-6723-4567-ABCD"
+    private static let galleryRelease = Date(timeIntervalSince1970: 1_798_452_000)
+
+    private func setup(_ step: AppSession.SetupStep, error: String? = nil, isWorking: Bool = false, writeSent: Bool = false) -> some View {
+        SetupScreen(
+            step: step, recoveryKey: Self.galleryKey, error: error, isWorking: isWorking, writeSent: writeSent,
+            onContinue: { _, _ in }, onSaved: {}, onBack: {}, onShowAgain: {}, onSave: { _ in }, onOpen: {}, onSignOut: {}
+        )
+    }
+
+    private func welcomeBack(error: String?, isWorking: Bool) -> some View {
+        WelcomeBackScreen(
+            request: AccountDeletionStatus(state: .pending, releaseAt: Date().addingTimeInterval(9 * 86_400 - 60), cancelledAt: nil),
+            now: Date(), error: error, isWorking: isWorking, onStay: {}, onContinue: {}
+        )
     }
 
     private func newPassphrase(error: String?) -> some View {

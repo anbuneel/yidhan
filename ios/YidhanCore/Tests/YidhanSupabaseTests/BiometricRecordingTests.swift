@@ -10,7 +10,7 @@ import Testing
 // The Keychain is a dictionary in memory. Every key, passphrase and id is fake.
 
 /// A Keychain in memory. Records every store.
-private final class MemoryKeychain: BiometricKeychain, @unchecked Sendable {
+final class MemoryKeychain: BiometricKeychain, @unchecked Sendable {
     private let lock = NSLock()
     private var items: [String: (key: Data, info: BiometricItemInfo)] = [:]
     private var stored: [(key: Data, info: BiometricItemInfo)] = []
@@ -43,7 +43,7 @@ private final class MemoryKeychain: BiometricKeychain, @unchecked Sendable {
     func item(_ userId: String) -> (key: Data, info: BiometricItemInfo)? { lock.withLock { items[userId] } }
 }
 
-private final class SuiteDefaults {
+final class SuiteDefaults {
     let name: String
     let defaults: UserDefaults
 

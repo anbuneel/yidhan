@@ -91,7 +91,11 @@ struct MetadataWritePolicy: RequestPolicy {
     static let writableFields: Set<String> = [
         "vault", "encryption_key_check", "encryption_key_check_iv", "encryption_key_check_version",
     ]
+    /// New account setup (169-5) also writes these two.
+    static let setupFields: Set<String> = writableFields.union(["encryption_salt", "encryption_version"])
     var readOnly = ReadOnlyPolicy()
+    /// The fields a write may name. Setup tests pass `setupFields`.
+    var fields: Set<String> = MetadataWritePolicy.writableFields
 
     func violation(_ request: RecordedRequest) -> String? {
         guard request.method.uppercased() == "PUT", request.path == "/auth/v1/user" else {
@@ -102,7 +106,7 @@ struct MetadataWritePolicy: RequestPolicy {
             body.count == 1,
             case .object(let data)? = body["data"],
             !data.isEmpty,
-            data.keys.allSatisfy(Self.writableFields.contains)
+            data.keys.allSatisfy(fields.contains)
         else {
             return "updateUser with more than vault metadata: \(request.bodyText.prefix(80))"
         }
@@ -204,8 +208,12 @@ final class RecordingURLProtocol: URLProtocol, @unchecked Sendable {
         if let held = recorder.server.takeHold(for: recorded) {
             // Answer later, on this loading thread's run loop, once the test releases it.
             nonisolated(unsafe) let runLoop = CFRunLoopGetCurrent()
+            // A held deletion-status read is answered from the server as it stood when
+            // the read arrived, as a slow network delivers an old answer late.
+            let early = recorded.method == "GET" && recorded.path.hasPrefix("/rest/v1/account_deletion_requests")
+                ? recorder.handle(recorded) : nil
             held.hold { [self] in
-                let reply = recorder.handle(recorded)
+                let reply = early ?? recorder.handle(recorded)
                 CFRunLoopPerformBlock(runLoop, CFRunLoopMode.commonModes.rawValue) { self.deliver(reply, for: url) }
                 CFRunLoopWakeUp(runLoop)
             }
@@ -322,6 +330,9 @@ final class FakeSupabaseServer: @unchecked Sendable {
         let password: String
         let userId: String
         var metadata: [String: JSONValue]
+        /// `app_metadata.provider`: "email", or "google" or "github" for an OAuth
+        /// account (169-5 uses it to pick the re-auth method).
+        var provider = "email"
     }
 
     private let lock = NSLock()
@@ -341,6 +352,8 @@ final class FakeSupabaseServer: @unchecked Sendable {
     /// authorize URL it answered. Used once.
     private var oauthCodes: [String: (email: String, challenge: String)] = [:]
     private var heldCodeExchange: HeldReply?
+    /// Account deletion (169-5), in `DeletionTestKit.swift`. Guarded by `lock`.
+    var deletion = FakeDeletionState()
 
     /// How the next `PUT /auth/v1/user` is answered.
     enum WriteReply {
@@ -463,6 +476,12 @@ final class FakeSupabaseServer: @unchecked Sendable {
 
     func takeHold(for request: RecordedRequest) -> HeldReply? {
         lock.withLock {
+            if request.method == "POST", let held = deletion.holds.removeValue(forKey: request.path) {
+                return held
+            }
+            if request.method == "GET", let held = deletion.holds.removeValue(forKey: "GET \(request.path)") {
+                return held
+            }
             if request.path == "/auth/v1/token", request.query["grant_type"] == "pkce", let held = heldCodeExchange {
                 heldCodeExchange = nil
                 return held
@@ -516,6 +535,9 @@ final class FakeSupabaseServer: @unchecked Sendable {
             }
             if request.path == "/auth/v1/token", request.query["grant_type"] == "refresh_token", !refreshScript.isEmpty {
                 return refreshScript.removeFirst()
+            }
+            if let reply = deletionReply(to: request) {
+                return reply
             }
             if request.method == "GET", request.path.hasPrefix("/rest/v1/"), !request.path.hasPrefix("/rest/v1/rpc/") {
                 return restRead(request)
@@ -613,6 +635,22 @@ final class FakeSupabaseServer: @unchecked Sendable {
         }
     }
 
+    /// The user id behind a request's bearer token. Called with the lock held.
+    func userId(of request: RecordedRequest) -> String? {
+        guard let token = request.headers.first(where: { $0.key.lowercased() == "authorization" })?.value.replacingOccurrences(of: "Bearer ", with: "") else { return nil }
+        return accessTokens[token]
+    }
+
+    /// The account with this id. Called with the lock held.
+    func accountRecord(userId: String) -> Account? {
+        accounts.values.first { $0.userId == userId }
+    }
+
+    /// Runs `body` with the lock held, for the deletion kit.
+    func withLock<T>(_ body: () throws -> T) rethrows -> T {
+        try lock.withLock(body)
+    }
+
     /// A PostgREST read: `offset` and `limit` as supabase-swift's `range` sends them.
     /// Called with the lock held.
     private func restRead(_ request: RecordedRequest) -> Reply {
@@ -659,7 +697,7 @@ final class FakeSupabaseServer: @unchecked Sendable {
             "email": .string(account.email),
             "created_at": .string("2026-01-01T00:00:00Z"),
             "updated_at": .string("2026-01-01T00:00:00Z"),
-            "app_metadata": .object(["provider": .string("email")]),
+            "app_metadata": .object(["provider": .string(account.provider)]),
             "user_metadata": .object(account.metadata),
         ])
     }

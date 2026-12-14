@@ -4,11 +4,12 @@ import Observation
 /// The app's sign-in and vault state: sign in, unlock with a passphrase or a recovery
 /// key, lock, sign out, auto-lock.
 ///
-/// It writes `user_metadata` in two places only, each through a store from
-/// `AuthGateway.metadataStore`:
+/// It writes `user_metadata` in three places only, each through a store from the gateway:
 /// - after a passphrase unlock, the follow-ups the unlock returned: the legacy key-check
 ///   upgrade, then the migration of an account with no vault, in the web's order;
-/// - after a recovery-key unlock, the re-wrap under the new passphrase.
+/// - after a recovery-key unlock, the re-wrap under the new passphrase;
+/// - new account setup (169-5), through `accountSetupStore`.
+/// The deletion request and cancel go through `deletion` (169-5).
 /// An account with nothing to migrate and a current key check is never written to.
 ///
 /// Every change of user or vault state bumps `epoch`, and every bump wipes the held
@@ -25,8 +26,12 @@ public final class AppSession {
         /// Restoring a stored session at launch.
         case starting
         case signIn
-        /// The account has no `encryption_salt`. Setup happens on the web.
+        /// The account has no `encryption_salt`, and this build cannot set it up. Setup
+        /// happens on the web.
         case needsWebSetup
+        /// The account has no `encryption_salt`: set it up here (169-5). The steps are
+        /// `setupStep`.
+        case setUp
         case locked
         /// A recovery key opened the vault. The keys are held back in `PendingRecovery`
         /// until a new passphrase is saved; `keyHolder` is empty.
@@ -53,7 +58,14 @@ public final class AppSession {
     public static let defaultAutoLockAfter: Duration = .seconds(60 * 60)
 
     public private(set) var screen: Screen
-    public private(set) var user: SignedInUser?
+    public private(set) var user: SignedInUser? {
+        didSet {
+            // 169-5: a deletion step that started for one account never lands on another.
+            guard oldValue != user else { return }
+            accountGeneration += 1
+            deletion.accountChanged(signedIn: user != nil)
+        }
+    }
     public private(set) var signInError: String?
     public private(set) var unlockNotice: UnlockNotice?
     /// A sign-in, an unlock or a new-passphrase save is running.
@@ -119,6 +131,27 @@ public final class AppSession {
     /// the gateway, so a late result is dropped there too.
     @ObservationIgnored private var oauthEpoch: Int?
 
+    // MARK: Account setup and deletion state (169-5)
+
+    /// The step the setup screen shows.
+    public private(set) var setupStep: SetupStep = .passphrase
+    /// The recovery key, grouped, while steps 2 shows it and checks it. Nil otherwise.
+    /// Only on screen: never stored, logged or put in an error.
+    public private(set) var setupRecoveryKey: String?
+    /// What the setup screen shows under its fields.
+    public private(set) var setupError: String?
+    /// A setup write went out. It may have landed, so Back is closed.
+    public private(set) var setupWriteSent = false
+    /// The setup between step 1 and the write's read-back. Discarded on every epoch bump.
+    @ObservationIgnored private(set) var accountSetup: AccountSetup?
+    /// The keys a confirmed setup returned, until "Open my notes". Wiped on every epoch
+    /// bump.
+    @ObservationIgnored private(set) var setupKeys: MasterKey?
+    /// Bumped whenever `user` changes, a sign-out included. A deletion step compares it.
+    @ObservationIgnored private(set) var accountGeneration = 0
+    /// The deletion status, request and cancel, and "Welcome back".
+    public let deletion: AccountDeletionModel
+
     private struct Lockout {
         var failedAttempts = 0
         var lockedUntil: ContinuousClock.Instant?
@@ -152,7 +185,9 @@ public final class AppSession {
         self.autoLockAfter = autoLockAfter
         self.now = now
         self.unlocker = unlocker
+        deletion = AccountDeletionModel(gateway: gateway?.accountDeletion)
         screen = gateway == nil ? .notConfigured : .starting
+        deletion.session = self
     }
 
     // MARK: Launch
@@ -325,7 +360,7 @@ public final class AppSession {
         case .success(.wrongPassphrase):
             recordFailedAttempt(for: user.id)
         case .failure(let error):
-            handleUnlockFailure(error)
+            await handleUnlockFailure(error)
         }
     }
 
@@ -448,6 +483,8 @@ public final class AppSession {
             pendingRecovery = nil
             Task { await pending.discard() }
         }
+        dropSetupWork()
+        dropDeletionFlow()
     }
 
     // MARK: Recovery key
@@ -1034,6 +1071,8 @@ public final class AppSession {
         guard let limit = lockAfterThisBackground, since.duration(to: now()) >= limit else { return }
         if screen == .unlocked || screen == .newPassphrase || (screen == .locked && isWorking) {
             lock(reason: .autoLock)
+        } else if screen == .setUp {
+            autoLockSetup()
         }
     }
 
@@ -1056,6 +1095,230 @@ public final class AppSession {
         case .message(let text): text
         case .lockedOut: lockoutSecondsRemaining.map(UnlockCopy.lockedOut(seconds:))
         }
+    }
+
+    // MARK: Account setup (169-5)
+
+    /// The steps of new account setup, as on the web (`PassphraseSetup.tsx`).
+    public enum SetupStep: Equatable, Sendable {
+        /// Step 1: choose a passphrase.
+        case passphrase
+        /// Step 2: the recovery key, shown once.
+        case recoveryKey
+        /// Step 2: the recovery key typed back. Saving sends the one write.
+        case confirmRecoveryKey
+        /// Step 3: the write is confirmed by its read-back. The keys wait in `setupKeys`.
+        case done
+    }
+
+    /// Step 1 to step 2: checks the passphrase, then makes `K`, the wraps and the
+    /// recovery key in memory (`AccountSetup.prepare`). Writes nothing. The caller has
+    /// already taken the text out of the fields and cleared them.
+    public func prepareSetup(passphrase: String, confirmation: String) async {
+        guard screen == .setUp, setupStep == .passphrase, let user, !isWorking else { return }
+        setupError = nil
+        if let violation = PassphrasePolicy.validate(passphrase) {
+            setupError = violation.message
+            return
+        }
+        // The web compares with `!==`: code unit for code unit.
+        guard passphrase.utf16.elementsEqual(confirmation.utf16) else {
+            setupError = SetupCopy.mismatch
+            return
+        }
+        // A new epoch: anything still running for this screen is dropped.
+        epoch += 1
+        let started = epoch
+        isWorking = true
+        let userId = user.id
+        // Argon2id runs inside; keep it off the main actor.
+        let result: Result<AccountSetup, any Error> = await Task.detached(priority: .userInitiated) {
+            do {
+                return .success(try AccountSetup.prepare(passphrase: passphrase, userId: userId))
+            } catch {
+                return .failure(error)
+            }
+        }.value
+        guard epoch == started, screen == .setUp, self.user == user else {
+            if case .success(let setup) = result { await setup.discard() }
+            return
+        }
+        isWorking = false
+        switch result {
+        case .success(let setup):
+            accountSetup = setup
+            let text = await setup.recoveryKeyText
+            // Put away while the key was read.
+            guard epoch == started, accountSetup === setup else { return }
+            setupRecoveryKey = text
+            setupStep = .recoveryKey
+        case .failure(let error):
+            setupError = (error as? PassphrasePolicy.Violation)?.message ?? SetupCopy.failed
+        }
+    }
+
+    /// "I've saved it": on to typing the key back.
+    public func recoveryKeySaved() {
+        guard screen == .setUp, setupStep == .recoveryKey, !isWorking else { return }
+        setupError = nil
+        setupStep = .confirmRecoveryKey
+    }
+
+    /// "Show the key again".
+    public func showRecoveryKeyAgain() {
+        guard screen == .setUp, setupStep == .confirmRecoveryKey, !isWorking else { return }
+        setupError = nil
+        setupStep = .recoveryKey
+    }
+
+    /// "Back" from step 2. The key shown so far is put away, and Continue makes a new
+    /// one. Closed once a write went out: the server may hold that setup.
+    public func backToPassphrase() {
+        guard screen == .setUp, setupStep == .recoveryKey || setupStep == .confirmRecoveryKey, !isWorking, !setupWriteSent else { return }
+        epoch += 1
+    }
+
+    /// "Save recovery key": the one write (`AccountSetup.commit`), through the setup
+    /// store. Keys come back only after the read-back shows exactly this setup stored,
+    /// and wait in `setupKeys` until "Open my notes". On failure the setup stays, so a
+    /// retry writes the same wraps or recognises that the last write landed.
+    ///
+    /// If another device finished setup first, nothing is written and the screen goes to
+    /// unlock.
+    public func saveSetup(typedRecoveryKey: String) async {
+        guard
+            let gateway, screen == .setUp, setupStep == .confirmRecoveryKey, let user,
+            let setup = accountSetup, let shown = setupRecoveryKey, !isWorking
+        else { return }
+        setupError = nil
+        guard RecoveryKey.textsMatch(typedRecoveryKey, shown) else {
+            setupError = SetupCopy.keyNotMatchingYet
+            return
+        }
+        let started = epoch
+        let mayWrite: @Sendable () async -> Bool = { [weak self] in
+            await self?.isCurrent(started) ?? false
+        }
+        guard let base = gateway.accountSetupStore(for: user.id, mayWrite: mayWrite) else {
+            setupError = SetupCopy.failed
+            return
+        }
+        let store = WriteTrackingStore(base: base)
+        isWorking = true
+        let result: Result<MasterKey, any Error> = await Task.detached(priority: .userInitiated) {
+            do {
+                return .success(try await setup.commit(store: store))
+            } catch {
+                return .failure(error)
+            }
+        }.value
+        let writeSent = await store.writeAttempted
+        guard epoch == started, screen == .setUp, self.user == user, accountSetup === setup else {
+            // Locked, signed out or switched meanwhile. The keys go nowhere.
+            if case .success(let keys) = result { keys.wipe() }
+            return
+        }
+        isWorking = false
+        // The store refuses `changedElsewhere` before it sends: nothing went out.
+        let refusedBeforeSending = if case .failure(VaultProcedureError.changedElsewhere) = result { true } else { false }
+        if writeSent, !refusedBeforeSending { setupWriteSent = true }
+
+        switch result {
+        case .success(let keys):
+            // Confirmed by the read-back. Nothing on screen keeps the key from here on.
+            setupKeys?.wipe()
+            setupKeys = keys
+            setupRecoveryKey = nil
+            setupStep = .done
+        case .failure(VaultProcedureError.changedElsewhere):
+            // A setup field changed while this saved, but the account is still not set
+            // up (the store checks that first). Nothing was written: stay, and the next
+            // Save reads again.
+            setupError = SetupCopy.changedWhileSaving
+        case .failure(VaultProcedureError.alreadySetUp):
+            // Another device finished first. Nothing here was written over it: unlock
+            // with that passphrase.
+            epoch += 1
+            unlockNotice = .message(SetupCopy.setUpElsewhere)
+            unlockMethod = .passphrase
+            screen = .locked
+            refreshBiometricOffer()
+        case .failure(AuthGatewayError.sessionRejected):
+            showSignIn()
+        case .failure(let error):
+            setupError = SetupCopy.text(for: error, writeSent: setupWriteSent)
+        }
+    }
+
+    /// "Open my notes": the confirmed keys go to `keyHolder`, and the library opens.
+    public func openSetUpNotes() {
+        guard screen == .setUp, setupStep == .done, let user, let keys = setupKeys, !isWorking else { return }
+        setupKeys = nil
+        if let setup = accountSetup {
+            accountSetup = nil
+            Task { await setup.discard() }
+        }
+        setupStep = .passphrase
+        setupWriteSent = false
+        lockouts[user.id] = nil
+        keyHolder.hold(keys, for: user.id)
+        unlockMethod = .passphrase
+        screen = .unlocked
+        // The setup's keys are an unlock too (168-5). Never while `.setUp`.
+        startSyncIfAllowed()
+    }
+
+    /// The screen for an account with no `encryption_salt`: setup here when this gateway
+    /// can write it, otherwise "Finish setup on the web".
+    private func notSetUpScreen(for userId: LowercaseUUID) -> Screen {
+        gateway?.accountSetupStore(for: userId, mayWrite: { false }) == nil ? .needsWebSetup : .setUp
+    }
+
+    /// An unlock found no salt. Route as `checkSetUp` does: an account with a vault but
+    /// no salt cannot be set up here. The unlock just read the account; this reads it
+    /// once more for the vault, and stays on the unlock screen if that read fails.
+    private func routeNotSetUp() async {
+        guard let user else {
+            screen = .needsWebSetup
+            return
+        }
+        await checkSetUp(for: user)
+    }
+
+    /// Part of every epoch bump: the Settings deletion flow closes, and its late results
+    /// go nowhere. Welcome back and its status are kept (`AccountDeletionModel`).
+    private func dropDeletionFlow() {
+        deletion.vaultLocked()
+    }
+
+    /// Auto-lock on the setup screen. Before the write is confirmed, setup starts again
+    /// at step 1 and nothing is kept. After it, the account is set up: the unlock screen.
+    private func autoLockSetup() {
+        let wasDone = setupStep == .done
+        epoch += 1
+        // A prepare or save still running fails its epoch check and returns without
+        // touching this, as on `lock(reason:)`: clear it here, or step 1 stays disabled.
+        isWorking = false
+        if wasDone {
+            unlockNotice = nil
+            unlockMethod = .passphrase
+            screen = .locked
+            refreshBiometricOffer()
+        }
+    }
+
+    /// Part of every epoch bump: the setup in memory, its keys and the key on screen go.
+    private func dropSetupWork() {
+        if let setup = accountSetup {
+            accountSetup = nil
+            Task { await setup.discard() }
+        }
+        setupKeys?.wipe()
+        setupKeys = nil
+        setupRecoveryKey = nil
+        setupError = nil
+        setupWriteSent = false
+        setupStep = .passphrase
     }
 
     // MARK: Private
@@ -1087,7 +1350,10 @@ public final class AppSession {
                 hasRecoveryKey = true
             }
             if !(account.metadata["encryption_salt"]?.isTruthy ?? false) {
-                screen = .needsWebSetup
+                // Setup never writes over a vault of any kind, so an account with a
+                // vault and no salt cannot be set up here.
+                let hasVault: Bool = if case .absent = VaultMetadata.read(account.metadata["vault"]) { false } else { true }
+                screen = hasVault ? .needsWebSetup : notSetUpScreen(for: signedIn.id)
             }
         } catch AuthGatewayError.sessionRejected {
             guard epoch == started else { return }
@@ -1098,10 +1364,10 @@ public final class AppSession {
         }
     }
 
-    private func handleUnlockFailure(_ error: any Error) {
+    private func handleUnlockFailure(_ error: any Error) async {
         switch error {
         case PassphraseUnlock.Failure.notSetUp:
-            screen = .needsWebSetup
+            await routeNotSetUp()
         case PassphraseUnlock.Failure.invalidSalt:
             unlockNotice = .message(UnlockCopy.invalidSalt)
         case PassphraseUnlock.Failure.incompleteKeyCheck:

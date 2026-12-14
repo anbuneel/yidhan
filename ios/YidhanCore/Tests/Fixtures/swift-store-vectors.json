@@ -1,5 +1,5 @@
 {
-  "about" : "Accounts as the fake auth server held them after the iOS AppSession and SupabaseMetadataStore wrote to them (169-1). Every value is fake. Written by StoreVectorTests.swift.",
+  "about" : "Accounts as the fake auth server held them after the iOS AppSession and SupabaseMetadataStore wrote to them (169-1, and 169-5 for set-up-by-ios). Every value is fake. Written by StoreVectorTests.swift.",
   "accounts" : [
     {
       "from" : "unmigrated",
@@ -99,6 +99,43 @@
       "passphrase" : "Fake ios passphrase 05",
       "recoveryKeyText" : "L6VA-KQWZ-4523-KNQQ-SYPM-LMWY-TAEA-COVO-5XDX-SVZI-U7MX-M4LA-KY4Q",
       "userId" : "0a0b0c0d-1111-4222-8333-444455556666",
+      "writes" : 1
+    },
+    {
+      "from" : "no salt and no vault",
+      "masterKeyHex" : "fd9999b97cdab9e4bad99e3bcb91195e4eb35da46176862c234ab21141856d18e8f8a4969edc0f6748d687706c09d712f6b4d5f8891d3df4dab5247422175e17",
+      "metadata" : {
+        "encryption_key_check" : "jh/iwp1WukDV3cS3M289coH1bBSBtBdAz9n54zm67wLzn+8=",
+        "encryption_key_check_iv" : "A3pVCSymrD7Tci0+",
+        "encryption_key_check_version" : 2,
+        "encryption_salt" : "B2AVZHOpnpDEfKdKKFN+Hg==",
+        "encryption_version" : 1,
+        "some_future_field" : {
+          "kept" : true
+        },
+        "vault" : {
+          "kekSalt" : "q/4Bn6A+/Z6Iholm323Fdw==",
+          "keyCheck" : "sMoskTWXnTguic0W7teRLn4hGPNFMIwfgQvnLjUJ4w6IBHw=",
+          "keyCheckIv" : "00f2cRXeDs/W7CpQ",
+          "keyCheckVersion" : 1,
+          "migratedAt" : "2026-12-14T08:41:44.694Z",
+          "recoveryWrap" : {
+            "createdAt" : "2026-12-14T08:41:44.694Z",
+            "recoveryVersion" : 1,
+            "version" : 1,
+            "wrapIv" : "oDRhmRxb+6YTqLRi",
+            "wrappedKey" : "Rg1Wfx+qJWmwkJW3IYWpXe2iMHVoMvWBntxE9mjT2NXNqRDIz7/r5aeIGiPJq3Hev5sZhssJfnBZiEHwGsW8N1nS0QhZzb6qKpE4/tSZAq8="
+          },
+          "version" : 1,
+          "wrapIv" : "yqdNKA6FXeIAII+N",
+          "wrapVersion" : 1,
+          "wrappedKey" : "aNwZPDu+ikVk2i3oCK/gjBJSKE81zCnxWY7q3SluS1ohjm9ZPoPVWiyzwRhf71HtVc33K63BsLL/uQgP5eC02xJ160TlqflOmhA8xiJgzt8="
+        }
+      },
+      "name" : "set-up-by-ios",
+      "passphrase" : "Fake setup passphrase 169",
+      "recoveryKeyText" : "V7VW-QWST-R5TC-VDRG-IBG2-ZAX6-3U6O-T5Q4-ZVYG-NY5T-GMIX-EWRG-X5NQ",
+      "userId" : "0b1e5e75-0000-4000-8000-000000001695",
       "writes" : 1
     }
   ]

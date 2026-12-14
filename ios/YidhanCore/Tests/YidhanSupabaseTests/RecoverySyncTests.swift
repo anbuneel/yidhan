@@ -42,6 +42,24 @@ struct RecoverySyncTests {
         #expect(sync.opened.map(\.value) == [VectorProcedures.recoveryAccount.userId])
     }
 
+    @Test func accountSetupStartsSyncOnlyWhenTheNotesOpen() async throws {
+        let recorder = SetupSession.recorder()
+        let session = await SetupSession.onSetUp(recorder)
+        let sync = OpenRecorder()
+        session.attachSync(sync)
+        let key = try await SetupSession.toConfirm(session)
+        session.sceneDidChange(to: .background)
+        session.sceneDidChange(to: .active)
+        await session.saveSetup(typedRecoveryKey: key)
+        #expect(session.screen == .setUp)
+        await session.loadLibrary()
+        #expect(sync.opened.isEmpty, "nothing syncs while the screen is .setUp")
+
+        session.openSetUpNotes()
+        #expect(session.screen == .unlocked)
+        #expect(sync.opened.count == 1, "the setup's keys are an unlock: sync starts")
+    }
+
     @Test func cancellingTheRecoveryStartsNothing() async throws {
         let recorder = Recorder(policy: MetadataWritePolicy())
         let session = await WriteSession.inRecovery(recorder: recorder)
