@@ -1,0 +1,318 @@
+import SwiftUI
+import YidhanCore
+
+// The library of 166-2: read-only. Each view takes plain values and closures, so the
+// debug gallery can show any state without a server. `SessionRootView` binds them to
+// `AppSession`.
+//
+// Nothing decrypted leaves memory from here: no @SceneStorage, no state restoration, no
+// pasteboard write, no logging. The navigation path holds note ids only, and it lives in
+// view state that goes when the session leaves `.unlocked`.
+
+/// Fonts for the library, from the bundled Newsreader faces, scaled with Dynamic Type.
+enum LibraryFonts {
+    static let rowTitle = Font.custom("Newsreader16pt-Regular", size: 18, relativeTo: .headline)
+    static let preview = Font.custom("Newsreader16pt-Regular", size: 15, relativeTo: .subheadline)
+    static let date = Font.custom("Newsreader16pt-Italic", size: 13, relativeTo: .caption)
+    static let tag = Font.custom("Newsreader16pt-Regular", size: 13, relativeTo: .caption)
+    static let chapter = Font.custom("Newsreader16pt-SemiBold", size: 14, relativeTo: .footnote)
+    static let readerTitle = Font.custom("Newsreader16pt-Regular", size: 30, relativeTo: .title)
+}
+
+struct LibraryScreen: View {
+    let state: Library.State
+    let isRefreshing: Bool
+    let now: Date
+    /// The note to open, or nil when it must not open (locked, or gone).
+    let noteForReading: (LowercaseUUID) -> LibraryNote?
+    let onLoad: () async -> Void
+    let onLock: () -> Void
+    let onSignOut: () -> Void
+
+    @State private var path: [LowercaseUUID] = []
+
+    init(
+        state: Library.State,
+        isRefreshing: Bool,
+        now: Date,
+        noteForReading: @escaping (LowercaseUUID) -> LibraryNote?,
+        onLoad: @escaping () async -> Void,
+        onLock: @escaping () -> Void,
+        onSignOut: @escaping () -> Void,
+        initialPath: [LowercaseUUID] = []
+    ) {
+        self.state = state
+        self.isRefreshing = isRefreshing
+        self.now = now
+        self.noteForReading = noteForReading
+        self.onLoad = onLoad
+        self.onLock = onLock
+        self.onSignOut = onSignOut
+        _path = State(initialValue: initialPath)
+    }
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.bgPrimary)
+                .navigationTitle(LibraryCopy.title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbarBackground(Theme.bgPrimary, for: .navigationBar)
+                .toolbar { toolbar }
+                .navigationDestination(for: LowercaseUUID.self) { id in
+                    ReaderScreen(note: noteForReading(id))
+                }
+        }
+        .tint(Theme.accent)
+    }
+
+    @ViewBuilder private var content: some View {
+        switch state {
+        case .idle, .loading:
+            LibraryLoadingView()
+        case .failed(let failure):
+            LibraryMessageView(
+                title: LibraryCopy.failureTitle(failure),
+                message: LibraryCopy.failureBody(failure),
+                isError: true,
+                action: (LibraryCopy.retry, { Task { await onLoad() } })
+            )
+        case .loaded(let notes, let refreshFailure):
+            if notes.isEmpty, let refreshFailure {
+                // An empty list from before, and the refresh failed: say so, or a failed
+                // refresh would read as "nothing written yet".
+                LibraryMessageView(
+                    title: LibraryCopy.failureTitle(refreshFailure),
+                    message: LibraryCopy.failureBody(refreshFailure),
+                    isError: true,
+                    action: (LibraryCopy.retry, { Task { await onLoad() } })
+                )
+                .refreshableScroll(onLoad)
+            } else if notes.isEmpty {
+                LibraryMessageView(title: LibraryCopy.emptyTitle, message: LibraryCopy.emptyBody, isError: false, showsLogo: true, action: nil)
+                    .refreshableScroll(onLoad)
+            } else {
+                LibraryList(notes: notes, refreshFailure: refreshFailure, now: now, onLoad: onLoad)
+            }
+        }
+    }
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu {
+                Button(LibraryCopy.lockNow, systemImage: "lock", action: onLock)
+                Button(LibraryCopy.signOut, systemImage: "rectangle.portrait.and.arrow.right", action: onSignOut)
+            } label: {
+                Label("Account", systemImage: "lock")
+            }
+            .accessibilityLabel("Lock or sign out")
+        }
+    }
+}
+
+/// The notes in their chapters, with pull to refresh.
+struct LibraryList: View {
+    let notes: [LibraryNote]
+    let refreshFailure: LibraryFailure?
+    let now: Date
+    let onLoad: () async -> Void
+
+    var body: some View {
+        List {
+            if let refreshFailure {
+                Text(LibraryCopy.refreshFailed(refreshFailure))
+                    .font(LibraryFonts.preview)
+                    .foregroundStyle(Theme.textSecondary)
+                    .listRowBackground(Theme.bgSecondary)
+            }
+            ForEach(LibrarySection.group(notes, now: now)) { section in
+                Section {
+                    ForEach(section.notes) { note in
+                        if note.decryptionFailed {
+                            // Locked: nothing to open. It is not a link.
+                            LockedNoteRow(note: note, now: now) { Task { await onLoad() } }
+                                .listRowBackground(Theme.bgPrimary)
+                        } else {
+                            NavigationLink(value: note.id) {
+                                NoteRow(note: note, now: now)
+                            }
+                            .listRowBackground(Theme.bgPrimary)
+                        }
+                    }
+                } header: {
+                    Text(section.chapter.label)
+                        .font(LibraryFonts.chapter)
+                        .foregroundStyle(Theme.textSecondary)
+                        .textCase(nil)
+                }
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Theme.bgPrimary)
+        .listRowSeparatorTint(Theme.glassBorder)
+        .refreshable { await onLoad() }
+    }
+}
+
+/// One note on the list, after the web's list row on a phone: the title and the date on
+/// the first line, one line of preview, then one tag name and "+N".
+struct NoteRow: View {
+    let note: LibraryNote
+    let now: Date
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// At the accessibility sizes the date goes under the title, so neither is squeezed.
+    private var titleLine: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            titleLine {
+                if note.pinned {
+                    Image(systemName: "bookmark.fill")
+                        .font(.caption)
+                        .foregroundStyle(Theme.brandMarigold)
+                        .accessibilityLabel("Pinned")
+                }
+                // Plain text: a title is shown as stored, never read as markup.
+                Text(verbatim: title)
+                    .font(LibraryFonts.rowTitle)
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+                if !typeSize.isAccessibilitySize {
+                    Spacer(minLength: 8)
+                }
+                if let date = note.shownDate {
+                    Text(verbatim: LibraryTime.relative(date, now: now))
+                        .font(LibraryFonts.date)
+                        .foregroundStyle(Theme.textTertiary)
+                        .lineLimit(1)
+                        .layoutPriority(1)
+                }
+            }
+            if !preview.isEmpty {
+                Text(verbatim: preview)
+                    .font(LibraryFonts.preview)
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+            }
+            if let first = note.tags.first {
+                Text(verbatim: note.tags.count > 1 ? "\(first.name) +\(note.tags.count - 1)" : first.name)
+                    .font(LibraryFonts.tag)
+                    .foregroundStyle(Theme.textTertiary)
+                    .lineLimit(1)
+            }
+        }
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var title: String { note.preview?.title ?? NotePreview.untitled }
+    private var preview: String { note.preview?.preview ?? "" }
+}
+
+/// A note whose ciphertext would not open, as the web's locked card says it. It has no
+/// title, no preview and nothing to open.
+struct LockedNoteRow: View {
+    let note: LibraryNote
+    let now: Date
+    let onRetry: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "lock")
+                .foregroundStyle(Theme.textTertiary)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(LibraryCopy.lockedTitle)
+                    .font(LibraryFonts.rowTitle)
+                    .foregroundStyle(Theme.textPrimary)
+                Text(LibraryCopy.lockedBody)
+                    .font(LibraryFonts.preview)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button(LibraryCopy.retry, action: onRetry)
+                    .font(LibraryFonts.preview)
+                    .foregroundStyle(Theme.accentText)
+                    .underline()
+                    .buttonStyle(.borderless)
+                if let date = note.shownDate {
+                    Text(LibraryCopy.lockedSaved(LibraryTime.relative(date, now: now)))
+                        .font(LibraryFonts.tag)
+                        .foregroundStyle(Theme.textTertiary)
+                }
+            }
+        }
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(LibraryCopy.lockedAccessibilityLabel)
+    }
+}
+
+struct LibraryLoadingView: View {
+    var body: some View {
+        VStack(spacing: 16) {
+            ProgressView().tint(Theme.accent)
+            Text(LibraryCopy.loading)
+                .font(LibraryFonts.preview)
+                .foregroundStyle(Theme.textSecondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The empty state and the error state: a heading, a line, and maybe one action.
+struct LibraryMessageView: View {
+    let title: String
+    let message: String
+    let isError: Bool
+    var showsLogo = false
+    let action: (String, () -> Void)?
+
+    var body: some View {
+        VStack(spacing: 12) {
+            if showsLogo {
+                LogoMark()
+                    .frame(width: 56, height: 56)
+                    .padding(.bottom, 12)
+                    .accessibilityHidden(true)
+            }
+            Text(title)
+                .font(SessionFonts.title)
+                .foregroundStyle(Theme.textPrimary)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            Text(message)
+                .font(SessionFonts.body)
+                .foregroundStyle(isError ? Theme.textSecondary : Theme.textTertiary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if let action {
+                SessionPrimaryButton(title: action.0, action: action.1)
+                    .frame(maxWidth: 260)
+                    .padding(.top, 12)
+            }
+        }
+        .padding(32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+private extension View {
+    /// Pull to refresh on a view that is not a list, such as the empty state.
+    func refreshableScroll(_ onLoad: @escaping () async -> Void) -> some View {
+        GeometryReader { proxy in
+            ScrollView {
+                self.frame(minHeight: proxy.size.height)
+            }
+            .refreshable { await onLoad() }
+        }
+    }
+}
