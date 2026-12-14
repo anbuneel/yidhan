@@ -251,7 +251,7 @@ backup), `src/services/` (sync, notes, vault), `supabase/migrations/` or
 
 ## How the work runs
 
-About 30 sessions, 20 PRs and 10 direct commits. These counts are estimates. A session
+About 30 sessions, 23 PRs and 7 direct commits. These counts are estimates. A session
 that runs long splits in two, and the table below is updated when it does.
 
 **Sessions.** A session is one Claude Code conversation. It starts from a short state
@@ -306,8 +306,8 @@ starting a session, so two sessions do not build the same thing.
 |---|---|---|---|---|
 | 164 | 1 | 1 | 0 | The scaffold, the empty app and the macOS CI job, as one PR |
 | 165 | 3 | 3 | 0 | (1) The vector script, wire format, keys, key checks, note encryption and hash. (2) Vault procedures over a metadata store: unlock with the legacy fallback, setup, re-wrap, recovery key text, passphrase policy. (3) Letters, the backup envelope, key memory, device timing, CI scope |
-| 166 | 4 | 1 | 3 | (1) Sign-in, unlock, lock and the recording-client test, as a PR. (2) Pull, library, locked cards, privacy screen. (3) Renderer: blocks. (4) Renderer: marks, lists, task lists, links |
-| 167 | 6 | 3 | 3 | (1) The TextKit 2 spike, as a draft PR that carries the result. (2) Schema model, serializer, corpus gate, the headless Tiptap gate and the survey, as a PR. (3) The text view: paragraphs, headings, bold, italic. (4) List editing. (5) Paste, smart punctuation, title, the fidelity gate on screen, failed saves. (6) The notes and queue tables, encrypted autosave and the test-account switch, as a PR |
+| 166 | 4 | 2 | 2 | (1) Sign-in, unlock, lock and the recording-client test, as a PR. (2) Pull, library, locked cards, privacy screen, as a PR: it reads through the authenticated client and extends the recording-client test. (3) Renderer: blocks. (4) Renderer: marks, lists, task lists, links |
+| 167 | 6 | 5 | 1 | (1) The TextKit 2 spike, as a draft PR that carries the result. (2) Schema model, serializer, corpus gate, the headless Tiptap gate and the survey, as a PR. (3) The text view: paragraphs, headings, bold, italic, as a PR (#337): it changed the fidelity gate and the corpus. (4) List editing, as a PR: it adds to the corpus. (5) Paste, smart punctuation, title, the fidelity gate on screen, failed saves. (6) The notes and queue tables, encrypted autosave and the test-account switch, as a PR |
 | 168 | 5 | 5 | 0 | (1) Schema guard, queue, batches, retries. (2) Note and tag writes: insert mapping, the `updated_at` filter, zero-row cases, rebuild. (3) Pulls, cursors, membership scans. (4) Realtime, conflicts, hydration. (5) Background task, sign-out, file protection, the two-device test; editing turns on for real accounts |
 | 169 | 5 | 5 | 0 | (1) Recovery-key unlock, migration, key-check upgrade. (2) Google and GitHub. (3) Sign in with Apple, on iOS and the web. (4) The Apple code exchange function, token table and worker revocation. (5) Account setup on the phone; deletion request and cancel |
 | 172 | 4 | 1 | 3 | (1) Tags, pin, delete, trash. (2) Search. (3) Letters, as a PR. (4) Export and settings |
