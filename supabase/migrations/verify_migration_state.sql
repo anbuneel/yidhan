@@ -90,7 +90,20 @@ WITH checks(check_name, ok) AS (
       WHERE table_schema = 'public' AND table_name = 'account_deletion_requests')),
     ('request_account_deletion RPC', EXISTS (
       SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-      WHERE n.nspname = 'public' AND p.proname = 'request_account_deletion'))
+      WHERE n.nspname = 'public' AND p.proname = 'request_account_deletion')),
+
+    -- enable_realtime_publication.sql
+    -- A table outside the publication sends no live changes, and nothing errors:
+    -- the client's socket opens and stays silent.
+    ('notes in the supabase_realtime publication', EXISTS (
+      SELECT 1 FROM pg_publication_tables
+      WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'notes')),
+    ('tags in the supabase_realtime publication', EXISTS (
+      SELECT 1 FROM pg_publication_tables
+      WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'tags')),
+    ('note_tags in the supabase_realtime publication', EXISTS (
+      SELECT 1 FROM pg_publication_tables
+      WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'note_tags'))
 )
 SELECT
   check_name,

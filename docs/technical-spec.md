@@ -133,6 +133,11 @@ silently:
 Then run `supabase/migrations/verify_migration_state.sql` after deploying; every row
 should read `applied`.
 
+Live updates need `notes`, `tags` and `note_tags` in the `supabase_realtime`
+publication. `enable_realtime_publication.sql` adds them, and the verify script has a
+row for each. A table left out sends nothing and raises no error. A new synced table
+must be added to both files.
+
 ### Database Schema
 
 ```sql

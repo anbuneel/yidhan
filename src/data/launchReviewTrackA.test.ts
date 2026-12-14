@@ -114,3 +114,22 @@ describe('Launch review track A — public copy and polish invariants', () => {
     });
   });
 });
+
+describe('realtime publication (found in the first iOS two-device run)', () => {
+  const tables = ['notes', 'tags', 'note_tags'];
+
+  it('has a migration that adds every synced table, and only when it is missing', () => {
+    const sql = readFileSync(resolve(process.cwd(), 'supabase/migrations/enable_realtime_publication.sql'), 'utf8');
+    expect(sql).toContain(`ARRAY[${tables.map((table) => `'${table}'`).join(', ')}]`);
+    expect(sql).toMatch(/IF NOT EXISTS \(\s*SELECT 1 FROM pg_publication_tables/);
+    expect(sql).toContain("ALTER PUBLICATION supabase_realtime ADD TABLE public.%I");
+  });
+
+  it('is checked table by table in the drift script', () => {
+    const sql = readFileSync(resolve(process.cwd(), 'supabase/migrations/verify_migration_state.sql'), 'utf8');
+    for (const table of tables) {
+      expect(sql).toContain(`('${table} in the supabase_realtime publication', EXISTS (`);
+      expect(sql).toContain(`pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = '${table}'`);
+    }
+  });
+});
