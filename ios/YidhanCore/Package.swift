@@ -9,6 +9,11 @@ import PackageDescription
 // an `AuthGateway` protocol. `YidhanSupabase` is the only target that links
 // supabase-swift, and every client it builds takes an injected URLSession, so its tests
 // answer every request from a recorder and nothing reaches the network.
+//
+// The `YidhanCore` library also carries the `YidhanStore` target, the only one that
+// links GRDB. The crypto, note HTML and editor code in the `YidhanCore` target never
+// imports it: the save pipeline hands the store a `NoteWrite` through the
+// `NoteWriteStore` protocol.
 let package = Package(
     name: "YidhanCore",
     platforms: [
@@ -16,7 +21,7 @@ let package = Package(
         .macOS(.v14),
     ],
     products: [
-        .library(name: "YidhanCore", targets: ["YidhanCore"]),
+        .library(name: "YidhanCore", targets: ["YidhanCore", "YidhanStore"]),
         .library(name: "YidhanSupabase", targets: ["YidhanSupabase"]),
     ],
     dependencies: [
@@ -33,6 +38,9 @@ let package = Package(
         // The official Supabase client: auth now, PostgREST and Realtime from 166-2 on.
         // MIT licence. Linked only by YidhanSupabase.
         .package(url: "https://github.com/supabase/supabase-swift.git", exact: "2.55.8"),
+        // SQLite for the local notes table and sync queue (milestone 167-6 on). MIT
+        // licence. The latest release when it was added. Linked only by YidhanStore.
+        .package(url: "https://github.com/groue/GRDB.swift.git", exact: "7.12.1"),
     ],
     targets: [
         .target(
@@ -51,5 +59,16 @@ let package = Package(
             ]
         ),
         .testTarget(name: "YidhanSupabaseTests", dependencies: ["YidhanSupabase", "YidhanCore"]),
+        .target(
+            name: "YidhanStore",
+            dependencies: [
+                "YidhanCore",
+                .product(name: "GRDB", package: "GRDB.swift"),
+            ]
+        ),
+        .testTarget(
+            name: "YidhanStoreTests",
+            dependencies: ["YidhanStore", "YidhanCore", .product(name: "GRDB", package: "GRDB.swift")]
+        ),
     ]
 )
