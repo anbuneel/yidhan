@@ -20,5 +20,11 @@ YIDHAN_SUPABASE_ANON_KEY =
 
 // ios/Info.plist reads both into the app's Info.plist.
 
+// The one account that may edit notes until milestone 168 adds the uploader: a Supabase
+// user id (a UUID). Empty here and in CI, so editing is off for everyone. Set it in
+// Local.xcconfig to a test account you own, never your real one. See
+// docs/setup/ios-build.md, "Turn on editing for a test account".
+YIDHAN_TEST_ACCOUNT_USER_ID =
+
 // Optional: a missing file is not an error, so CI and a fresh clone build unsigned.
 #include? "Local.xcconfig"

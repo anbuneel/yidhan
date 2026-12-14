@@ -14,3 +14,8 @@ PRODUCT_BUNDLE_IDENTIFIER = com.yidhan.app.dev
 // a build that shows "Not configured" and makes no network call.
 YIDHAN_SUPABASE_HOST = YOUR_PROJECT_REF.supabase.co
 YIDHAN_SUPABASE_ANON_KEY = YOUR_ANON_KEY
+
+// The test account that may edit notes until milestone 168: its Supabase user id, a
+// UUID (Supabase dashboard > Authentication > Users). Leave it empty and editing is off
+// for every account. Never put your real account here: nothing uploads its edits yet.
+YIDHAN_TEST_ACCOUNT_USER_ID =
