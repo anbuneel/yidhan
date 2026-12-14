@@ -594,3 +594,157 @@ struct SessionRaceTests {
         #expect(session.keyHolder.keys != nil)
     }
 }
+
+// Session 165-3 made `MasterKey` zeroable memory. Every way out of the unlocked state
+// wipes the key, so a reference taken earlier is useless afterwards.
+@MainActor
+@Suite("Session: the held key is wiped")
+struct SessionKeyWipeTests {
+    private static func expectWiped(_ key: MasterKey, _ comment: Comment) {
+        #expect(key.isWiped, comment)
+        #expect(throws: KeyMemoryError.wiped) { _ = try key.encryptionKey }
+        #expect(throws: KeyMemoryError.wiped) { _ = try key.hashKey }
+    }
+
+    private static func heldKey(_ harness: SessionHarness) -> MasterKey? {
+        let key = harness.session.keyHolder.keys
+        #expect(key != nil)
+        #expect(key?.isWiped == false)
+        return key
+    }
+
+    @Test func manualLockWipesTheHeldKey() async throws {
+        let harness = SessionHarness(accounts: ["migrated"])
+        await harness.signInAndUnlock("migrated")
+        let key = try #require(Self.heldKey(harness))
+
+        harness.session.lock()
+
+        Self.expectWiped(key, "lock")
+    }
+
+    @Test func signOutWipesTheHeldKey() async throws {
+        let harness = SessionHarness(accounts: ["migrated"])
+        await harness.signInAndUnlock("migrated")
+        let key = try #require(Self.heldKey(harness))
+
+        await harness.session.signOut()
+
+        Self.expectWiped(key, "sign-out")
+    }
+
+    @Test func autoLockWipesTheHeldKey() async throws {
+        let harness = SessionHarness(accounts: ["migrated"])
+        await harness.signInAndUnlock("migrated")
+        let key = try #require(Self.heldKey(harness))
+
+        harness.session.didEnterBackground()
+        harness.clock.advance(by: AppSession.defaultAutoLockAfter)
+        harness.session.didBecomeActive()
+
+        #expect(harness.session.screen == .locked)
+        Self.expectWiped(key, "auto-lock")
+    }
+
+    @Test func autoLockJustUnderTheTimeDoesNotWipe() async throws {
+        let harness = SessionHarness(accounts: ["migrated"])
+        await harness.signInAndUnlock("migrated")
+        let key = try #require(Self.heldKey(harness))
+
+        harness.session.didEnterBackground()
+        harness.clock.advance(by: AppSession.defaultAutoLockAfter - .seconds(1))
+        harness.session.didBecomeActive()
+
+        #expect(!key.isWiped)
+        #expect(harness.session.keyHolder.keys === key)
+    }
+
+    @Test func aLockDuringARunningUnlockWipesTheKeysItWouldHaveHeld() async throws {
+        let harness = SessionHarness(accounts: ["migrated"])
+        await harness.signIn("migrated")
+        let gate = Gate()
+        harness.gateway.gateAfterRead = gate
+        let session = harness.session
+        let passphrase = harness.account("migrated").rightPassphrase
+
+        let unlocking = Task { await session.unlock(passphrase: passphrase) }
+        await gate.untilArrived()
+        session.lock()
+        await gate.open()
+        await unlocking.value
+
+        #expect(session.keyHolder.isEmpty)
+        let unlocked = try #require(harness.unlocks.all.first)
+        Self.expectWiped(unlocked.keys, "dropped unlock")
+    }
+
+    @Test func aSignOutDuringARunningUnlockWipesTheKeysItWouldHaveHeld() async throws {
+        let harness = SessionHarness(accounts: ["migrated"])
+        await harness.signIn("migrated")
+        let gate = Gate()
+        harness.gateway.gateAfterRead = gate
+        let session = harness.session
+        let passphrase = harness.account("migrated").rightPassphrase
+
+        let unlocking = Task { await session.unlock(passphrase: passphrase) }
+        await gate.untilArrived()
+        await session.signOut()
+        await gate.open()
+        await unlocking.value
+
+        #expect(session.keyHolder.isEmpty)
+        let unlocked = try #require(harness.unlocks.all.first)
+        Self.expectWiped(unlocked.keys, "dropped unlock")
+    }
+
+    @Test func aKeyHandedOutBeforeTheLockCannotBeUsedAfterIt() async throws {
+        let harness = SessionHarness(accounts: ["migrated"])
+        await harness.signInAndUnlock("migrated")
+        let key = try #require(Self.heldKey(harness))
+        let userId = try #require(harness.session.user?.id)
+        let sealed = try KeyCheck.create(keys: key, userId: userId)
+        #expect(KeyCheck.verify(
+            keys: key, keyCheck: sealed.keyCheck, keyCheckIv: sealed.keyCheckIv,
+            userId: userId, format: sealed.format))
+
+        harness.session.lock()
+
+        #expect(!KeyCheck.verify(
+            keys: key, keyCheck: sealed.keyCheck, keyCheckIv: sealed.keyCheckIv,
+            userId: userId, format: sealed.format))
+        #expect(throws: KeyMemoryError.wiped) { _ = try KeyCheck.create(keys: key, userId: userId) }
+    }
+
+    @Test func unlockingAgainAfterALockHoldsAFreshKey() async throws {
+        let harness = SessionHarness(accounts: ["migrated"])
+        await harness.signInAndUnlock("migrated")
+        let first = try #require(Self.heldKey(harness))
+        harness.session.lock()
+
+        await harness.session.unlock(passphrase: harness.account("migrated").rightPassphrase)
+
+        let second = try #require(harness.session.keyHolder.keys)
+        #expect(second !== first)
+        #expect(!second.isWiped)
+        #expect(first.isWiped)
+        let account = harness.account("migrated")
+        #expect(hex(second) == account.attempts.first { $0.result == "unlocked" }?.masterKeyHex)
+    }
+
+    @Test(arguments: ["unmigrated", "unmigrated-v1-key-check"])
+    func theFollowUpTicketsAreWipedAndTheHeldKeyIsNot(name: String) async throws {
+        let harness = SessionHarness(accounts: [name])
+        await harness.signInAndUnlock(name)
+        #expect(harness.session.screen == .unlocked)
+        let unlocked = try #require(harness.unlocks.all.first)
+        let tickets = [unlocked.followUp.migration?.master, unlocked.followUp.legacyKeyCheckUpgrade?.keys]
+            .compactMap { $0 }
+        #expect(!tickets.isEmpty, "this account should come with a follow-up ticket")
+        for ticket in tickets {
+            #expect(ticket.isWiped)
+        }
+        let held = try #require(harness.session.keyHolder.keys)
+        #expect(!held.isWiped)
+        #expect(tickets.allSatisfy { $0 !== held })
+    }
+}

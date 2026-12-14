@@ -177,6 +177,9 @@ extension VaultVectors.Account {
 struct SessionHarness {
     let gateway = FakeAuthGateway()
     let clock = TestClock()
+    /// Every unlock result the real procedure returned, kept so a test can check that a
+    /// key the session dropped was wiped.
+    let unlocks = UnlockRecorder()
     let session: AppSession
     let accounts: [String: VaultVectors.Account]
     let stores: [String: FakeAccountStore]
@@ -193,7 +196,12 @@ struct SessionHarness {
         }
         self.accounts = accounts
         self.stores = stores
-        session = AppSession(gateway: gateway, now: clock.now)
+        let unlocks = unlocks
+        session = AppSession(gateway: gateway, now: clock.now) { passphrase, reader in
+            let outcome = try await PassphraseUnlock.unlock(passphrase: passphrase, reader: reader)
+            if case .unlocked(let unlocked) = outcome { unlocks.record(unlocked) }
+            return outcome
+        }
     }
 
     func account(_ name: String) -> VaultVectors.Account {
@@ -215,4 +223,18 @@ struct SessionHarness {
 
 func hex(_ key: MasterKey) -> String {
     key.bytes.map { String(format: "%02x", $0) }.joined()
+}
+
+/// Records what `PassphraseUnlock.unlock` returned, across the detached task.
+final class UnlockRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var recorded: [PassphraseUnlock.Unlocked] = []
+
+    func record(_ unlocked: PassphraseUnlock.Unlocked) {
+        lock.withLock { recorded.append(unlocked) }
+    }
+
+    var all: [PassphraseUnlock.Unlocked] {
+        lock.withLock { recorded }
+    }
 }

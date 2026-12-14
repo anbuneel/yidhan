@@ -5,7 +5,7 @@ import Observation
 /// auto-lock. It never writes to the server. It talks to an `AuthGateway`, which has no
 /// write method, and unlocks through `PassphraseUnlock.unlock(passphrase:reader:)`,
 /// whose reader cannot write. `followUp` (migration, key-check upgrade, recovery offer)
-/// is ignored: those writes belong to milestone 169.
+/// is wiped and dropped: those writes belong to milestone 169.
 ///
 /// Every change of user or vault state bumps `epoch`. A sign-in or unlock that was
 /// started under an older epoch drops its result when it finishes, so an unlock still
@@ -49,6 +49,7 @@ public final class AppSession {
     public let autoLockAfter: Duration
 
     @ObservationIgnored private let gateway: (any AuthGateway)?
+    @ObservationIgnored private let unlocker: Unlocker
     @ObservationIgnored private let now: @MainActor () -> ContinuousClock.Instant
     @ObservationIgnored private var epoch = 0
     @ObservationIgnored private var backgroundedAt: ContinuousClock.Instant?
@@ -63,18 +64,33 @@ public final class AppSession {
         var lockedUntil: ContinuousClock.Instant?
     }
 
+    /// The unlock procedure. Tests wrap the real one to see the keys it returns.
+    typealias Unlocker = @Sendable (String, any AccountMetadataReader) async throws -> PassphraseUnlock.Outcome
+
     /// - Parameters:
     ///   - gateway: nil when the build has no configuration. The session then stays on
     ///     `.notConfigured` and does nothing.
     ///   - now: a monotonic clock that keeps counting while the device sleeps.
-    public init(
+    public convenience init(
         gateway: (any AuthGateway)?,
         autoLockAfter: Duration = AppSession.defaultAutoLockAfter,
         now: @escaping @MainActor () -> ContinuousClock.Instant = { ContinuousClock.now }
     ) {
+        self.init(gateway: gateway, autoLockAfter: autoLockAfter, now: now) { passphrase, reader in
+            try await PassphraseUnlock.unlock(passphrase: passphrase, reader: reader)
+        }
+    }
+
+    init(
+        gateway: (any AuthGateway)?,
+        autoLockAfter: Duration = AppSession.defaultAutoLockAfter,
+        now: @escaping @MainActor () -> ContinuousClock.Instant = { ContinuousClock.now },
+        unlocker: @escaping Unlocker
+    ) {
         self.gateway = gateway
         self.autoLockAfter = autoLockAfter
         self.now = now
+        self.unlocker = unlocker
         screen = gateway == nil ? .notConfigured : .starting
     }
 
@@ -167,19 +183,25 @@ public final class AppSession {
         isWorking = true
         let reader = ExpectedUserReader(base: gateway.metadataReader, userId: user.id)
         // Argon2id runs once or twice inside; keep it off the main actor.
+        let unlocker = self.unlocker
         let result: Result<PassphraseUnlock.Outcome, any Error> = await Task.detached(priority: .userInitiated) {
             do {
-                return .success(try await PassphraseUnlock.unlock(passphrase: passphrase, reader: reader))
+                return .success(try await unlocker(passphrase, reader))
             } catch {
                 return .failure(error)
             }
         }.value
 
-        // Locked, signed out or switched user while it ran: the result goes nowhere. Each
-        // of those reset `isWorking` itself.
-        guard epoch == started else { return }
+        // The follow-up tickets hold their own key copies and are never run here.
+        if case .success(.unlocked(let unlocked)) = result {
+            unlocked.followUp.wipe()
+        }
+
+        // Locked, signed out or switched user while it ran: the result goes nowhere, and
+        // its keys are wiped first. Each of those reset `isWorking` itself.
+        guard epoch == started else { return Self.discard(result) }
         isWorking = false
-        guard screen == .locked, self.user == user else { return }
+        guard screen == .locked, self.user == user else { return Self.discard(result) }
 
         switch result {
         case .success(.unlocked(let unlocked)):
@@ -190,6 +212,12 @@ public final class AppSession {
             recordFailedAttempt(for: user.id)
         case .failure(let error):
             handleUnlockFailure(error)
+        }
+    }
+
+    private static func discard(_ result: Result<PassphraseUnlock.Outcome, any Error>) {
+        if case .success(.unlocked(let unlocked)) = result {
+            unlocked.keys.wipe()
         }
     }
 
@@ -288,6 +316,9 @@ public final class AppSession {
             showSignIn()
         case AuthGatewayError.network:
             unlockNotice = .message(UnlockCopy.network)
+        case is KeyMemoryError:
+            // A key was wiped under the procedure: nothing opened, so ask again.
+            unlockNotice = .message(UnlockCopy.generic)
         default:
             unlockNotice = .message(UnlockCopy.generic)
         }
