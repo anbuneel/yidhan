@@ -749,6 +749,9 @@ struct SyncWriteTagTests {
             "GET tags?select=id%2Ccreated_at%2Cupdated_at&id=eq.<local>",
             "POST tags?select=* Prefer:return=representation Accept:object {color,id,name}",
             "GET tags?select=*&name=eq.Work",
+            // This device does not know the holder, so it reads it again before adopting
+            // it: a delete of its own may have landed meanwhile (172-1).
+            "GET tags?select=*&name=eq.Work",
         ])
         #expect(try h.store.tag(id: localTag.value) == nil)
         #expect(try h.store.tag(id: serverTag.value)?.syncStatus == "synced")

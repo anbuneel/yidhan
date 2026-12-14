@@ -35,6 +35,8 @@ final class SyncedNotes {
     @ObservationIgnored private let registry: OpenNoteRegistry<NoteScreenModel>
     /// Pin, tags, trash and delete (172-1).
     let actions: NoteActions
+    /// The library's sync line and "Retry blocked changes".
+    let status: SyncStatusModel
 
     init(session: NoteSyncSession, keyHolder: VaultKeyHolder) {
         self.session = session
@@ -47,6 +49,7 @@ final class SyncedNotes {
         ))
         self.registry = registry
         actions = NoteActions(session: session, keys: { keyHolder.keys }, keyHolder: keyHolder)
+        status = SyncStatusModel(session: session)
         // A trash made here saves and closes the note's screen first.
         actions.closeOpenNote = { [weak registry] noteId in registry?.closeBeforeLocalChange(noteId) ?? true }
     }
@@ -68,6 +71,7 @@ final class SyncedNotes {
     func retire() {
         registry.retire()
         actions.retire()
+        status.retire()
     }
 
     /// The open note was trashed or deleted on another device while its screen held
@@ -357,6 +361,8 @@ struct LibrarySyncActions {
     let onCheckAgain: () -> Void
     /// Pin, tags, trash and delete (172-1). Nil while the database is behind: no write.
     var actions: NoteActions? = nil
+    /// The sync line. Shown while the database is behind too: it says why a retry waits.
+    var status: SyncStatusModel? = nil
     /// Words kept from a failed lock-time save (issue 353).
     var keptDrafts: KeptDraftOffers? = nil
 }

@@ -107,8 +107,12 @@ extension LocalNoteDatabase {
         return (parts[0], parts[1])
     }
 
-    /// `compactQueueForEntity`. Blocked entries are never compacted away, so a failure
-    /// stays visible until it is retried.
+    /// `compactQueueForEntity`, with one difference: blocked entries the new write
+    /// supersedes go too. The web keeps them, so "Retry blocked changes" can send an
+    /// older trash after a restore, an older pin after an unpin, or an older rename after
+    /// a newer one, and the server ends on the state the reader replaced. Here the newer
+    /// entry carries the reader's latest state; if it fails the same way, it blocks and
+    /// shows. A blocked `create` is never superseded: no set below names it.
     static func compact(_ db: Database, operation: QueueOperation, entityType: QueueEntityType, entityId: String) throws {
         let doomed: [String]
         switch operation {
@@ -122,7 +126,7 @@ extension LocalNoteDatabase {
         guard !doomed.isEmpty else { return }
         let marks = databaseQuestionMarks(count: doomed.count)
         try db.execute(
-            sql: "DELETE FROM syncQueue WHERE entityType = ? AND entityId = ? AND status = 'pending' AND operation IN (\(marks))",
+            sql: "DELETE FROM syncQueue WHERE entityType = ? AND entityId = ? AND operation IN (\(marks))",
             arguments: StatementArguments([entityType.rawValue, entityId] + doomed)
         )
     }
@@ -204,7 +208,12 @@ extension LocalNoteDatabase {
     }
 
     /// `retryBlockedSyncEntries`: every blocked entry back to pending with no retries,
-    /// for the "Retry blocked changes" action. Returns how many.
+    /// for the "Retry blocked changes" action. Returns how many. Only the status, the
+    /// retry count and the error columns change; the payload never does.
+    ///
+    /// Stricter than the web, which has no held entries: an entry of a note whose
+    /// conflict is open stays exactly as it is, blocked or not. Resolving the conflict
+    /// replaces or removes it.
     @discardableResult
     public func retryBlockedEntries(at date: Date) throws -> Int {
         try checkWritable(userId)
@@ -215,7 +224,7 @@ extension LocalNoteDatabase {
                 UPDATE syncQueue SET
                   status = 'pending', retryCount = 0, lastError = NULL, lastAttemptAt = NULL,
                   blockedAt = NULL, updatedAt = ?
-                WHERE status = 'blocked'
+                WHERE status = 'blocked' AND NOT \(Self.heldForConflictCondition)
                 """,
                 arguments: [now]
             )
