@@ -8,7 +8,13 @@ import Foundation
 // - `user_id` defaults to the token's user; `unique(note_id)` and `unique(share_token)`
 //   answer `23505`;
 // - the encrypted-only check and the expiry trigger answer `23514`, the trigger against
-//   the server's own clock, which a test can set apart from the phone's.
+//   the server's own clock, which a test can set apart from the phone's. The trigger
+//   runs on every insert and on every update that sets `expires_at`
+//   (`BEFORE INSERT OR UPDATE OF expires_at`).
+//
+// What the database does NOT refuse is not refused here either: the update policy lets
+// an owner change an expired or revoked row. Only the request's own filters
+// (`revoked_at=is.null`, `expires_at=gt.<time>`) keep those rows out.
 //
 // It runs under the fake server's lock. Every id, token and ciphertext here is fake or
 // made by the code under test.
@@ -113,11 +119,16 @@ final class FakeShareTable: @unchecked Sendable {
                 case "note_id": return { $0.noteId }
                 case "share_token": return { $0.token }
                 case "revoked_at": return { $0.revokedAt }
+                case "expires_at": return { $0.expiresAt }
                 default: return { _ in "unknown" }
                 }
             }()
             if value == "is.null" {
                 rows = rows.filter { field($0) == nil }
+            } else if value.hasPrefix("gt."), column == "expires_at" {
+                // A timestamptz compared as a time, not as text.
+                guard let bound = ServerTimestamp.milliseconds(String(value.dropFirst(3))) else { return nil }
+                rows = rows.filter { (field($0).flatMap(ServerTimestamp.milliseconds) ?? .min) > bound }
             } else if value.hasPrefix("eq.") {
                 let wanted = String(value.dropFirst(3))
                 rows = rows.filter { field($0) == wanted }

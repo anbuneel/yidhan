@@ -55,7 +55,7 @@ struct LetterSheet: View {
         .tint(Theme.accentText)
         // A write in flight finishes before the sheet can be swiped away, as the web's
         // dialog cannot close while it works.
-        .interactiveDismissDisabled(model.phase == .creating || model.phase == .revoking)
+        .interactiveDismissDisabled(model.phase == .creating || model.phase == .revoking || model.phase == .changingExpiry)
         .task { await model.load() }
         .onChange(of: revision) { Task { await model.sourceChanged() } }
         .onDisappear { model.close() }
@@ -77,7 +77,7 @@ struct LetterSheet: View {
             .accessibilityIdentifier("letter-load-failed")
         case .closed:
             EmptyView()
-        case .ready, .creating, .revoking:
+        case .ready, .creating, .revoking, .changingExpiry:
             if let link = model.link {
                 linkSection(link)
             } else if case .live(let ends) = model.state() {
@@ -147,11 +147,12 @@ struct LetterSheet: View {
                 .font(SessionFonts.label)
                 .foregroundStyle(Theme.textSecondary)
                 .accessibilityIdentifier("letter-expires")
-            // A note that may not get a new letter can still stop the live one.
+            // A note that may not get a new letter can still change the live one's
+            // expiry and stop it. A new link gets the expiry chosen here.
+            liveExpiryPicker
             if let refusal = model.createRefusal {
                 refusalText(refusal)
             } else {
-                expiryPicker(label: LetterCopy.expiresIn)
                 SessionPrimaryButton(
                     title: model.phase == .creating ? LetterCopy.creating : LetterCopy.makeNewLink,
                     isBusy: model.phase == .creating,
@@ -211,6 +212,7 @@ struct LetterSheet: View {
                 .accessibilityIdentifier("letter-share")
             }
             if case .live(let ends) = model.state() {
+                liveExpiryPicker
                 Text(verbatim: LetterCopy.expires(ends))
                     .font(SessionFonts.label)
                     .foregroundStyle(Theme.textSecondary)
@@ -244,6 +246,39 @@ struct LetterSheet: View {
         .buttonStyle(.plain)
         .disabled(model.phase != .ready)
         .accessibilityIdentifier("letter-stop")
+    }
+
+    /// The live letter's expiry, as the web's "Expires in" buttons: a tap changes it on
+    /// the server at once. Disabled offline and while anything runs.
+    private var liveExpiryPicker: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text(verbatim: LetterCopy.liveExpiresIn)
+                    .font(SessionFonts.label)
+                    .foregroundStyle(Theme.textSecondary)
+                if model.phase == .changingExpiry {
+                    ProgressView().controlSize(.mini)
+                }
+            }
+            Picker(LetterCopy.liveExpiresIn, selection: Binding(
+                get: { model.expiry },
+                set: { wanted in Task { await model.changeExpiry(to: wanted) } }
+            )) {
+                ForEach(LetterExpiry.allCases, id: \.self) { expiry in
+                    Text(LetterCopy.days(expiry)).tag(expiry)
+                }
+            }
+            .pickerStyle(.segmented)
+            .disabled(!model.mayChangeExpiry)
+            .accessibilityIdentifier("letter-live-expiry")
+            if model.isOffline, model.problem != .offline {
+                Text(verbatim: LetterCopy.problem(.offline))
+                    .font(SessionFonts.label)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("letter-expiry-offline")
+            }
+        }
     }
 
     private func expiryPicker(label: String) -> some View {
