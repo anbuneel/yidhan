@@ -28,6 +28,8 @@ struct LibraryScreen: View {
     let onLoad: () async -> Void
     let onLock: () -> Void
     let onSignOut: () -> Void
+    /// Opens settings. Nil: no Settings item.
+    let onSettings: (() -> Void)?
 
     @State private var path: [LowercaseUUID] = []
 
@@ -39,6 +41,7 @@ struct LibraryScreen: View {
         onLoad: @escaping () async -> Void,
         onLock: @escaping () -> Void,
         onSignOut: @escaping () -> Void,
+        onSettings: (() -> Void)? = nil,
         initialPath: [LowercaseUUID] = []
     ) {
         self.state = state
@@ -48,6 +51,7 @@ struct LibraryScreen: View {
         self.onLoad = onLoad
         self.onLock = onLock
         self.onSignOut = onSignOut
+        self.onSettings = onSettings
         _path = State(initialValue: initialPath)
     }
 
@@ -101,12 +105,16 @@ struct LibraryScreen: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
+                if let onSettings {
+                    Button(SettingsCopy.title, systemImage: "gearshape", action: onSettings)
+                    Divider()
+                }
                 Button(LibraryCopy.lockNow, systemImage: "lock", action: onLock)
                 Button(LibraryCopy.signOut, systemImage: "rectangle.portrait.and.arrow.right", action: onSignOut)
             } label: {
                 Label("Account", systemImage: "lock")
             }
-            .accessibilityLabel("Lock or sign out")
+            .accessibilityLabel(onSettings == nil ? "Lock or sign out" : "Settings, lock or sign out")
         }
     }
 }

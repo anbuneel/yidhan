@@ -82,13 +82,19 @@ struct SignInScreen: View {
     }
 }
 
-/// "Unlock your notes", after the web's unlock panel, without the recovery-key and
-/// "Remember this browser" options (169 and 106).
+/// "Unlock your notes", after the web's unlock panel, without "Remember this browser"
+/// (Face ID, item 106). "Use your recovery key" swaps the passphrase form for
+/// `RecoveryKeyForm`, as on the web.
 struct UnlockScreen: View {
     let notice: String?
     let lockoutSeconds: Int?
     let isWorking: Bool
+    var usesRecoveryKey = false
+    var hasRecoveryKey = false
     let onUnlock: (_ passphrase: String) -> Void
+    var onUseRecoveryKey: () -> Void = {}
+    var onUsePassphrase: () -> Void = {}
+    var onRecoveryKey: (_ recoveryKey: String) -> Void = { _ in }
     let onSignOut: () -> Void
 
     @State private var passphrase = ""
@@ -98,9 +104,24 @@ struct UnlockScreen: View {
         SessionSheet {
             SessionTitle(text: UnlockCopy.title)
                 .padding(.bottom, 8)
-            SessionBody(text: UnlockCopy.body)
+            SessionBody(text: bodyText)
                 .padding(.bottom, 24)
 
+            if usesRecoveryKey {
+                RecoveryKeyForm(notice: notice, isWorking: isWorking, onSubmit: onRecoveryKey, onUsePassphrase: onUsePassphrase)
+            } else {
+                passphraseForm
+            }
+        }
+        .onAppear { if !usesRecoveryKey { fieldFocused = true } }
+    }
+
+    private var bodyText: String {
+        if usesRecoveryKey { return UnlockCopy.bodyForRecoveryKey }
+        return hasRecoveryKey ? UnlockCopy.bodyWithRecoveryKey : UnlockCopy.bodyWithoutRecoveryKey
+    }
+
+    @ViewBuilder private var passphraseForm: some View {
             SessionField(label: UnlockCopy.fieldLabel) {
                 SecureField(UnlockCopy.placeholder, text: $passphrase, prompt: Text(UnlockCopy.placeholder).foregroundStyle(Theme.textPlaceholder))
                     .textContentType(.password)
@@ -117,9 +138,12 @@ struct UnlockScreen: View {
 
             SessionPrimaryButton(title: buttonTitle, isBusy: isWorking, isEnabled: canSubmit, action: submit)
                 .padding(.bottom, 8)
+            SessionQuietButton(title: UnlockCopy.useRecoveryKey) {
+                guard !isWorking else { return }
+                passphrase = ""
+                onUseRecoveryKey()
+            }
             SessionQuietButton(title: "Sign out", action: onSignOut)
-        }
-        .onAppear { fieldFocused = true }
     }
 
     private var buttonTitle: String {

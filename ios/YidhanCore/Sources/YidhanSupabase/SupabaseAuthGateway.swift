@@ -3,8 +3,9 @@ import Supabase
 import YidhanCore
 
 /// `AuthGateway` over supabase-swift: email and password sign-in, sign-out, session
-/// restore, a fresh read of the user's metadata, and the library pull. Nothing here can
-/// write: there is no `update(user:)`, no table write and no RPC call.
+/// restore, a fresh read of the user's metadata, the library pull, and `metadataStore`
+/// for the vault procedures. That store is the only write: there is no table write and
+/// no RPC call, and the library pull only reads.
 ///
 /// The auth session (access and refresh token) is kept by supabase-swift in its storage,
 /// the Keychain by default, so a launch can restore it. That is the sign-in, not the
@@ -16,6 +17,8 @@ public final class SupabaseAuthGateway: AuthGateway {
     public let notePuller: (any NotePuller)?
 
     private let configuration: SupabaseConfiguration
+    private let urlSession: URLSession
+    private let reader: SupabaseMetadataReader
 
     /// - Parameters:
     ///   - urlSession: every request goes through it. The default is ephemeral, so no
@@ -46,18 +49,36 @@ public final class SupabaseAuthGateway: AuthGateway {
             )
         )
         self.client = client
-        metadataReader = SupabaseMetadataReader(
+        self.urlSession = urlSession
+        let reader = SupabaseMetadataReader(
             client: client,
             userURL: configuration.url.appending(path: "auth/v1/user"),
             anonKey: configuration.anonKey,
             urlSession: urlSession
         )
+        self.reader = reader
+        metadataReader = reader
         notePuller = SupabaseNotePuller(
             client: client,
             restURL: configuration.url.appending(path: "rest/v1"),
             anonKey: configuration.anonKey,
             urlSession: urlSession,
             pageSize: notePageSize
+        )
+    }
+
+    public func metadataStore(
+        for userId: LowercaseUUID,
+        mayWrite: @escaping @Sendable () async -> Bool
+    ) -> (any AccountMetadataStore)? {
+        SupabaseMetadataStore(
+            client: client,
+            reader: reader,
+            userURL: reader.userURL,
+            anonKey: configuration.anonKey,
+            urlSession: urlSession,
+            userId: userId,
+            mayWrite: mayWrite
         )
     }
 
