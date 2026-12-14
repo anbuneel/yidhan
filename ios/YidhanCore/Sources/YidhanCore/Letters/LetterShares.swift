@@ -10,6 +10,9 @@ import Foundation
 //   `revoked_at: null`. The old link stops opening, because `fetch_shared_note` looks
 //   up the token.
 // - Revoking sets `revoked_at`. The row stays.
+// - Changing a live letter's expiry sets `expires_at` only (`updateNoteShareExpiration`).
+//   The token, ciphertext and key stay, so the link is the same. The update policy
+//   does not refuse an expired row, so the request filters it out itself.
 // - The IV column is `iv`. Expiry is 1, 7 or 30 days from the device's clock, capped at
 //   30 days from the server's clock by a trigger that answers `23514`.
 // - The insert names no user. The column defaults to `auth.uid()`
@@ -89,6 +92,14 @@ public struct LetterRow: Equatable, Sendable, Decodable {
         return ends > now ? .live(ends: ends) : .expired(ends)
     }
 
+    /// Whether `other` is the same letter as this row: the same row, token and
+    /// ciphertext. The expiry may differ.
+    public func isSameLetter(as other: LetterRow) -> Bool {
+        id == other.id && noteId == other.noteId && token == other.token
+            && encryptedPayload == other.encryptedPayload && iv == other.iv
+            && encryptionVersion == other.encryptionVersion
+    }
+
     /// Whether this row holds exactly `letter`'s token and ciphertext, unrevoked.
     func holds(_ write: LetterWrite, noteId wanted: LowercaseUUID) -> Bool {
         noteId == wanted.value
@@ -135,6 +146,20 @@ public struct LetterWrite: Sendable {
     }
 }
 
+/// A new expiry for a live letter (`updateNoteShareExpiration` on the web). Built only
+/// from a `LetterExpiry`, so only 1, 7 or 30 days can be sent.
+public struct LetterExpiryChange: Equatable, Sendable {
+    /// ISO 8601: `now` plus the chosen days, from the phone's clock, as the web does.
+    public let expiresAt: String
+    /// ISO 8601: `now`. The row changes only while it expires after this time.
+    public let liveAfter: String
+
+    public init(_ expiry: LetterExpiry, now: Date) {
+        expiresAt = expiry.expiresAt(from: now)
+        liveAfter = VaultTime.isoString(now)
+    }
+}
+
 /// Why a letter request failed. No case carries the server's text, the token or the
 /// key.
 public enum LetterFailure: Error, Equatable, Sendable {
@@ -172,6 +197,10 @@ public protocol LetterServer: Sendable {
     func replaceLetter(id: String, token: String, _ write: LetterWrite) async throws -> LetterRow
     /// Sets `revoked_at` on the note's row while it holds `token` and is not revoked.
     func revokeLetter(noteId: LowercaseUUID, token: String, at time: String) async throws
+    /// Sets `expires_at`, and nothing else, on the note's row while it holds `token`, is
+    /// not revoked and has not expired. Returns the row as stored. Throws `rowChanged`
+    /// when no row matches.
+    func changeLetterExpiry(noteId: LowercaseUUID, token: String, _ change: LetterExpiryChange) async throws -> LetterRow
 }
 
 /// What a letter is made from: the note as saved and confirmed by the server.

@@ -8,6 +8,8 @@ public enum LetterCopy {
     public static let title = "Share as letter"
     public static let intro = "Anyone with the full link can read this copy. They cannot edit it. The link holds the key, so Yidhan cannot read it. The link stops working when it expires or when you stop sharing."
     public static let expiresIn = "Link expires in"
+    /// The live letter's expiry control, as the web labels it once the link is made.
+    public static let liveExpiresIn = "Expires in"
     public static let includeTitle = "Include note title in link"
     public static let keyWarning = "Copy the whole link after you create it. The part after #k= is the key, and Yidhan does not keep it. Without that part, no one can open the shared note, and Yidhan cannot show the link again."
     public static let create = "Create share link"
@@ -66,6 +68,8 @@ public enum LetterCopy {
         case .couldNotCreate: "Failed to create share link."
         case .couldNotRevoke: "Could not stop sharing. Try again."
         case .clockAhead: "Yidhan could not make a 30-day link. Your phone's clock may be ahead. Check the date and time, or choose 7 days."
+        case .couldNotChangeExpiry: "Failed to update expiration."
+        case .clockAheadExpiry: "Yidhan could not set 30 days. Your phone's clock may be ahead. Check the date and time, or choose 7 days."
         case .changedElsewhere: "This letter changed on another device. Check it before you go on."
         }
     }
