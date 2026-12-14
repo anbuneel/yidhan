@@ -163,6 +163,13 @@ public enum SetupCopy {
     public static let mismatch = "The two passphrases don\u{2019}t match."
     public static func strength(_ label: String) -> String { "Strength: \(label)" }
 
+    // Step 1, the suggested passphrase (the web's "A passphrase made for you").
+    public static let suggestionLabel = "A passphrase made for you"
+    public static let suggestionNote = "Picked at random on this device: \(PassphraseSuggestion.wordCount) words, very hard to guess. Keep it in a password manager or write it down."
+    public static let anotherSuggestion = "Another one"
+    public static let typeOwn = "Type my own instead"
+    public static let useSuggestion = "Use a passphrase made for me"
+
     // Step 2, shown.
     public static let keyTitle = "Your recovery key"
     public static let keyBody = "Write it down, or keep it in a password manager. Yidhan can\u{2019}t show it again. With it, you can open your notes if you forget your passphrase."
@@ -181,10 +188,15 @@ public enum SetupCopy {
     public static let savingKey = "Saving\u{2026}"
     public static let showAgain = "Show the key again"
 
-    // Step 3. The web adds "A few starter notes are waiting." The phone writes no
-    // starter notes, so that sentence is left out.
+    // Step 3. The web always adds "A few starter notes are waiting." The phone writes
+    // them only for an account whose notes it writes (the editing switch), so the
+    // sentence is there only then.
     public static let doneTitle = "Your notes are ready"
     public static let doneBody = "Your passphrase opens your notes on any device. If you forget it, use your recovery key to choose a new one."
+    public static let starterNotesWaiting = "A few starter notes are waiting."
+    public static func doneBody(withStarterNotes: Bool) -> String {
+        withStarterNotes ? doneBody + " " + starterNotesWaiting : doneBody
+    }
     public static let open = "Open my notes"
 
     /// What the share sheet and the kit carry, like the web's printed sheet.

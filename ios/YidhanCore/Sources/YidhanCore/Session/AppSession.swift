@@ -57,7 +57,12 @@ public final class AppSession {
     /// the app is in the background.
     public static let defaultAutoLockAfter: Duration = .seconds(60 * 60)
 
-    public private(set) var screen: Screen
+    public private(set) var screen: Screen {
+        didSet {
+            // Leaving setup puts the suggested passphrase away, whichever way it left.
+            if screen != .setUp { setupSuggestion = nil }
+        }
+    }
     public private(set) var user: SignedInUser? {
         didSet {
             // 169-5: a deletion step that started for one account never lands on another.
@@ -142,6 +147,13 @@ public final class AppSession {
     public private(set) var setupError: String?
     /// A setup write went out. It may have landed, so Back is closed.
     public private(set) var setupWriteSent = false
+    /// Step 1's suggested passphrase, while step 1 is up. A secret: only on screen,
+    /// never stored, logged, sent or put in an error. Gone on every epoch bump (lock,
+    /// auto-lock, sign-out, Continue), and whenever the screen leaves `.setUp`.
+    /// Settable from tests only (`internal`).
+    public internal(set) var setupSuggestion: String?
+    /// Draws a suggestion. Tests replace it.
+    @ObservationIgnored var makeSuggestion: () -> String? = { PassphraseSuggestion.make() }
     /// The setup between step 1 and the write's read-back. Discarded on every epoch bump.
     @ObservationIgnored private(set) var accountSetup: AccountSetup?
     /// The keys a confirmed setup returned, until "Open my notes". Wiped on every epoch
@@ -1266,6 +1278,46 @@ public final class AppSession {
         screen = .unlocked
         // The setup's keys are an unlock too (168-5). Never while `.setUp`.
         startSyncIfAllowed()
+        // The web writes its starter notes at this point of setup, before the library
+        // first loads. Only into an open sync: the test account, while the editing
+        // switch is off. Every other account gets none.
+        if let sync, sync.isOpen(for: user.id), keyHolder.userId == user.id, let held = keyHolder.keys {
+            sync.seedStarterNotes(userId: user.id, keys: held)
+        }
+    }
+
+    /// Whether "Your notes are ready" may say starter notes are waiting.
+    public var setupWritesStarterNotes: Bool {
+        guard let user, let sync else { return false }
+        return sync.writesNotes(for: user.id)
+    }
+
+    // MARK: Suggested passphrase
+
+    /// Step 1 shows a suggestion: draws one if there is none.
+    public func showSetupSuggestion() {
+        guard screen == .setUp, setupStep == .passphrase, !isWorking, setupSuggestion == nil else { return }
+        setupSuggestion = makeSuggestion()
+    }
+
+    /// "Another one". A fresh draw, as on the web, which does not compare it with the
+    /// last one: with 65 bits a repeat does not happen.
+    public func anotherSetupSuggestion() {
+        guard screen == .setUp, setupStep == .passphrase, !isWorking else { return }
+        setupSuggestion = makeSuggestion()
+    }
+
+    /// The reader left step 1 without using it, or chose to type their own.
+    public func clearSetupSuggestion() {
+        setupSuggestion = nil
+    }
+
+    /// Continue with the suggestion: it leaves memory here, and `prepareSetup` checks it
+    /// like a typed passphrase.
+    public func prepareSetupWithSuggestion() async {
+        guard screen == .setUp, setupStep == .passphrase, user != nil, !isWorking, let suggestion = setupSuggestion else { return }
+        setupSuggestion = nil
+        await prepareSetup(passphrase: suggestion, confirmation: suggestion)
     }
 
     /// The screen for an account with no `encryption_salt`: setup here when this gateway
@@ -1319,6 +1371,7 @@ public final class AppSession {
         setupError = nil
         setupWriteSent = false
         setupStep = .passphrase
+        setupSuggestion = nil
     }
 
     // MARK: Private

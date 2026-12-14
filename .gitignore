@@ -38,6 +38,7 @@ nul
 !public/robots.txt
 !public/licenses/fonts/*.txt
 !ios/Yidhan/Fonts/*.txt
+!ios/YidhanCore/Sources/YidhanCore/Resources/*.txt
 !images/brand/review/fonts/*.txt
 
 # Claude Code local settings

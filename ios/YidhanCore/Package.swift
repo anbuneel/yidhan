@@ -48,7 +48,9 @@ let package = Package(
             dependencies: [
                 .product(name: "Clibsodium", package: "swift-sodium"),
                 "SwiftSoup",
-            ]
+            ],
+            // The suggested passphrase's word list, a copy of src/data/passphraseWords.ts.
+            resources: [.copy("Resources/passphrase-words.txt")]
         ),
         .testTarget(name: "YidhanCoreTests", dependencies: ["YidhanCore"], exclude: ["NoteHTML/Fixtures"]),
         .target(
