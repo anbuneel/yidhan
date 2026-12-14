@@ -113,15 +113,46 @@ extension LocalNoteDatabase {
     public func localLibrary(keys: MasterKey, keysUserId: LowercaseUUID) throws -> [LibraryNote] {
         let (rows, conflicts, tags, links): ([StoredNoteRow], Set<String>, [String: LibraryTag], [(String, String)]) = try queue.read { db in
             let rows = try Row.fetchAll(db, sql: "SELECT * FROM notes WHERE deletedAt IS NULL").map(StoredNoteRow.init(row:))
-            let conflicts = Set(try String.fetchAll(db, sql: "SELECT noteId FROM noteConflicts"))
-            var tags: [String: LibraryTag] = [:]
-            for row in try Row.fetchAll(db, sql: "SELECT id, name, color FROM tags") {
-                let id: String = row["id"]
-                tags[id] = LibraryTag(id: id, name: row["name"], color: row["color"])
-            }
-            let links = try Row.fetchAll(db, sql: "SELECT noteId, tagId FROM noteTags").map { ($0["noteId"] as String, $0["tagId"] as String) }
-            return (rows, conflicts, tags, links)
+            return (rows, try Self.conflictIds(db), try Self.tagsById(db), try Self.links(db))
         }
+        let notes = try decryptForLibrary(rows, conflicts: conflicts, tags: tags, links: links, keys: keys, keysUserId: keysUserId)
+        // `compareNotes` with the default sort: newest edit first, then by id.
+        return notes.sorted { a, b in
+            let left = a.updatedAt?.timeIntervalSince1970 ?? 0
+            let right = b.updatedAt?.timeIntervalSince1970 ?? 0
+            if left != right { return left > right }
+            return a.id.value < b.id.value
+        }
+    }
+
+    static func conflictIds(_ db: Database) throws -> Set<String> {
+        Set(try String.fetchAll(db, sql: "SELECT noteId FROM noteConflicts"))
+    }
+
+    static func tagsById(_ db: Database) throws -> [String: LibraryTag] {
+        var tags: [String: LibraryTag] = [:]
+        for row in try Row.fetchAll(db, sql: "SELECT id, name, color FROM tags") {
+            let id: String = row["id"]
+            tags[id] = LibraryTag(id: id, name: row["name"], color: row["color"])
+        }
+        return tags
+    }
+
+    static func links(_ db: Database) throws -> [(String, String)] {
+        try Row.fetchAll(db, sql: "SELECT noteId, tagId FROM noteTags").map { ($0["noteId"] as String, $0["tagId"] as String) }
+    }
+
+    /// Decrypts rows for the library or the trash, in the order given. A row for another
+    /// user, a malformed id, keys for another user or a plaintext row fails the whole
+    /// read (`unsafeRow`). A row whose ciphertext will not open is a locked note.
+    func decryptForLibrary(
+        _ rows: [StoredNoteRow],
+        conflicts: Set<String>,
+        tags: [String: LibraryTag],
+        links: [(String, String)],
+        keys: MasterKey,
+        keysUserId: LowercaseUUID
+    ) throws -> [LibraryNote] {
         var tagIdsByNote: [String: [String]] = [:]
         for (noteId, tagId) in links { tagIdsByNote[noteId, default: []].append(tagId) }
 
@@ -167,13 +198,7 @@ extension LocalNoteDatabase {
                 syncState: state
             ))
         }
-        // `compareNotes` with the default sort: newest edit first, then by id.
-        return notes.sorted { a, b in
-            let left = a.updatedAt?.timeIntervalSince1970 ?? 0
-            let right = b.updatedAt?.timeIntervalSince1970 ?? 0
-            if left != right { return left > right }
-            return a.id.value < b.id.value
-        }
+        return notes
     }
 
     // MARK: Closing and deleting

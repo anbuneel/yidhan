@@ -80,6 +80,10 @@ public final class Library {
     public private(set) var isRefreshing = false
     /// Search over these notes. Cleared with them.
     public let search = LibrarySearch()
+    /// The tag filter (172-1), in the order the tags were chosen, as on the web. A note
+    /// shows when it has every one. Cleared with the notes. Search runs over the
+    /// filtered notes only, as the web's search runs over `tagFilteredNotes`.
+    public private(set) var selectedTagIds: [String] = []
 
     @ObservationIgnored private(set) var generation = 0
 
@@ -89,6 +93,46 @@ public final class Library {
     public var notes: [LibraryNote] {
         if case .loaded(let notes, _) = state { return notes }
         return []
+    }
+
+    /// The notes the tag filter lets through. `notes` stays the whole library: export
+    /// reads that, never this.
+    public var visibleNotes: [LibraryNote] {
+        TagFilter.apply(notes, selected: selectedTagIds)
+    }
+
+    /// Every tag on a loaded note, by name. The filter row of an account with no local
+    /// store shows these.
+    public var tagsInNotes: [LibraryTag] {
+        var seen: [String: LibraryTag] = [:]
+        for note in notes { for tag in note.tags where seen[tag.id] == nil { seen[tag.id] = tag } }
+        return seen.values.sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
+    }
+
+    /// Adds or removes one tag from the filter. The query stays.
+    public func toggleTagFilter(_ tagId: String) {
+        guard case .loaded = state else { return }
+        if let index = selectedTagIds.firstIndex(of: tagId) {
+            selectedTagIds.remove(at: index)
+        } else {
+            selectedTagIds.append(tagId)
+        }
+        search.libraryDidLoad(visibleNotes)
+    }
+
+    /// "All notes" and "Search all notes": drops the filter, keeps the query.
+    public func clearTagFilter() {
+        guard !selectedTagIds.isEmpty else { return }
+        selectedTagIds = []
+        search.libraryDidLoad(visibleNotes)
+    }
+
+    /// Drops filter tags that no longer exist, as the web does when a tag is deleted.
+    public func pruneTagFilter(to tagIds: Set<String>) {
+        let kept = selectedTagIds.filter(tagIds.contains)
+        guard kept.count != selectedTagIds.count else { return }
+        selectedTagIds = kept
+        if case .loaded = state { search.libraryDidLoad(visibleNotes) }
     }
 
     /// The note to open in the reader, or nil when there is none: a locked note never
@@ -103,6 +147,7 @@ public final class Library {
         generation += 1
         state = .idle
         isRefreshing = false
+        selectedTagIds = []
         search.clear()
     }
 
@@ -124,10 +169,11 @@ public final class Library {
         switch result {
         case .success(let notes):
             state = .loaded(notes: notes, refreshFailure: nil)
-            search.libraryDidLoad(notes)
+            search.libraryDidLoad(visibleNotes)
         case .failure(.unsafeData):
             // Fails closed: a list loaded earlier goes too.
             state = .failed(.unsafeData)
+            selectedTagIds = []
             search.clear()
         case .failure(let failure):
             if case .loaded(let notes, _) = state {

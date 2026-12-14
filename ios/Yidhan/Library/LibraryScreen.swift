@@ -1,5 +1,6 @@
 import SwiftUI
 import YidhanCore
+import YidhanStore
 
 // The library of 166-2: read-only. Each view takes plain values and closures, so the
 // debug gallery can show any state without a server. `SessionRootView` binds them to
@@ -35,8 +36,12 @@ struct LibraryScreen: View {
     /// The test account's editing and sync (168-5). Nil for every other account: the
     /// read-only library, with the reader and no New note button.
     let sync: LibrarySyncActions?
+    /// The tag filter (172-1). Nil: no filter bar.
+    let tagFilter: LibraryTagFilter?
 
     @State private var path: [LowercaseUUID] = []
+    @State private var showsFaded = false
+    @State private var editingTag: TagEditorSheet.Mode?
 
     init(
         state: Library.State,
@@ -49,6 +54,7 @@ struct LibraryScreen: View {
         search: LibrarySearch,
         onSettings: (() -> Void)? = nil,
         sync: LibrarySyncActions? = nil,
+        tagFilter: LibraryTagFilter? = nil,
         initialPath: [LowercaseUUID] = []
     ) {
         self.state = state
@@ -61,6 +67,7 @@ struct LibraryScreen: View {
         self.search = search
         self.onSettings = onSettings
         self.sync = sync
+        self.tagFilter = tagFilter
         _path = State(initialValue: initialPath)
     }
 
@@ -85,8 +92,27 @@ struct LibraryScreen: View {
                         DatabaseBehindBanner(applied: behind.applied, required: behind.required, onCheckAgain: sync?.onCheckAgain ?? {})
                     }
                 }
+                .overlay(alignment: .bottom) {
+                    if let actions = sync?.actions { NoteActionNotice(actions: actions) }
+                }
         }
         .tint(Theme.accent)
+        .sheet(isPresented: $showsFaded) {
+            if let actions = sync?.actions { FadedNotesScreen(actions: actions, now: now) }
+        }
+        .sheet(item: $editingTag) { mode in
+            if let actions = sync?.actions { TagEditorSheet(actions: actions, mode: mode) }
+        }
+    }
+
+    /// The filter, with add and edit for the test account.
+    private var filter: LibraryTagFilter? {
+        guard var filter = tagFilter else { return nil }
+        if sync?.actions != nil {
+            filter.onAddTag = { editingTag = .create(attachTo: nil) }
+            filter.onEditTag = { editingTag = .edit($0) }
+        }
+        return filter
     }
 
     @ViewBuilder private var content: some View {
@@ -115,7 +141,10 @@ struct LibraryScreen: View {
                 LibraryMessageView(title: LibraryCopy.emptyTitle, message: LibraryCopy.emptyBody, isError: false, showsLogo: true, action: nil)
                     .refreshableScroll(onLoad)
             } else {
-                SearchableLibrary(notes: notes, refreshFailure: refreshFailure, now: now, search: search, onLoad: onLoad)
+                SearchableLibrary(
+                    notes: filter?.visibleNotes ?? notes, refreshFailure: refreshFailure, now: now, search: search, onLoad: onLoad,
+                    filter: filter, actions: sync?.actions
+                )
             }
         }
     }
@@ -131,8 +160,14 @@ struct LibraryScreen: View {
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
+                if sync?.actions != nil {
+                    Button(NoteActionCopy.fadedTitle, systemImage: "trash") { showsFaded = true }
+                        .accessibilityIdentifier("library-faded")
+                }
                 if let onSettings {
                     Button(SettingsCopy.title, systemImage: "gearshape", action: onSettings)
+                }
+                if sync?.actions != nil || onSettings != nil {
                     Divider()
                 }
                 Button(LibraryCopy.lockNow, systemImage: "lock", action: onLock)
@@ -151,6 +186,8 @@ struct LibraryList: View {
     let refreshFailure: LibraryFailure?
     let now: Date
     let onLoad: () async -> Void
+    /// The test account's pin and delete (172-1).
+    var actions: NoteActions? = nil
 
     var body: some View {
         List {
@@ -171,6 +208,7 @@ struct LibraryList: View {
                             NavigationLink(value: note.id) {
                                 NoteRow(note: note, now: now)
                             }
+                            .noteRowActions(note, actions)
                             .listRowBackground(Theme.bgPrimary)
                         }
                     }
