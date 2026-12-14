@@ -69,6 +69,61 @@ struct LetterExpiryTests {
         #expect(stored.expiresAt == LetterExpiry.thirtyDays.expiresAt(from: phone))
     }
 
+    /// The server stores a different value than the one sent: whole seconds, a `+00:00`
+    /// zone and an hour earlier, as a server that rewrites the timestamp might. The sheet
+    /// shows what the server stored, not what it sent.
+    @Test func theSheetShowsTheStoredValueNotTheOneSent() async throws {
+        let harness = try await HostHarness()
+        let noteId = try await harness.syncedNoteWithTags()
+        harness.fake.shares.storesExpiry = { sent in
+            let ms = ServerTimestamp.milliseconds(sent) ?? 0
+            let seconds = (Double(ms) / 1000).rounded(.down) - 3600
+            var style = Date.ISO8601FormatStyle()
+            style.timeZone = TimeZone(identifier: "UTC")!
+            return Date(timeIntervalSince1970: seconds).formatted(style).replacingOccurrences(of: "Z", with: "+00:00")
+        }
+        let now = Date()
+        let model = try harness.letterModel(noteId, now: { now })
+        await model.load()
+        await model.create()
+        await model.changeExpiry(to: .sevenDays)
+        #expect(model.problem == nil)
+        let sent = try #require(harness.shareWrites.last?.bodyObject?["expires_at"] as? String)
+        let stored = try #require(harness.fake.shares.row(noteId: noteId.value)?.expiresAt)
+        #expect(stored != sent)
+        #expect(stored.hasSuffix("+00:00"))
+        #expect(model.row?.expiresAt == stored)
+        let ends = Date(timeIntervalSince1970: TimeInterval(try #require(ServerTimestamp.milliseconds(stored))) / 1000)
+        #expect(model.state() == .live(ends: ends))
+        #expect(ends != Date(timeIntervalSince1970: TimeInterval(try #require(ServerTimestamp.milliseconds(sent))) / 1000))
+    }
+
+    /// The server applied the change and the reply was lost. The sheet cannot know, so it
+    /// says it could not reach Yidhan and keeps the row it had; the next load shows the
+    /// server's row.
+    @Test func aLostReplyShowsOfflineAndTheNextLoadShowsTheTruth() async throws {
+        let harness = try await HostHarness()
+        let noteId = try await harness.syncedNoteWithTags()
+        let model = try harness.letterModel(noteId)
+        await model.load()
+        await model.create()
+        let link = model.link
+        let before = try #require(model.row)
+        harness.fake.shares.loseReplyAfterApplying(when: { $0.method == "PATCH" })
+        await model.changeExpiry(to: .oneDay)
+        #expect(model.problem == .offline)
+        #expect(model.row == before, "the sheet shows the row it last read")
+        #expect(model.expiry == .sevenDays)
+        #expect(model.link == link)
+        let applied = try #require(harness.fake.shares.row(noteId: noteId.value))
+        #expect(applied.expiresAt != before.expiresAt, "the server applied it")
+
+        await model.load()
+        #expect(model.row?.expiresAt == applied.expiresAt)
+        #expect(model.expiry == .oneDay)
+        #expect(model.link == link, "the link still opens the same letter")
+    }
+
     @Test func aSheetWithNoLinkChangesTheLiveLettersExpiryToo() async throws {
         let harness = try await HostHarness()
         let noteId = try await harness.syncedNoteWithTags()

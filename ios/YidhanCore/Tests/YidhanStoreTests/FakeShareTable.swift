@@ -46,6 +46,9 @@ final class FakeShareTable: @unchecked Sendable {
     private var rowsById: [String: ShareRow] = [:]
     /// The server's clock. The phone's clock is the test's `now`.
     var serverNow: () -> Date = Date.init
+    /// What an update stores for the `expires_at` it was sent, as a server that
+    /// rewrites the timestamp would. Nil stores it as sent.
+    var storesExpiry: ((String) -> String)?
     /// The next write this matches is applied, then its reply is lost.
     private var loseReply: ((WriteRequest) -> Bool)?
     /// Every token any row has ever held, for the old-token checks.
@@ -209,7 +212,7 @@ final class FakeShareTable: @unchecked Sendable {
             if let value = body["encrypted_payload"] as? String { row.payload = value }
             if let value = body["iv"] as? String { row.iv = value }
             if let value = body["encryption_version"] as? Int { row.version = value }
-            if let value = body["expires_at"] as? String { row.expiresAt = value }
+            if let value = body["expires_at"] as? String { row.expiresAt = storesExpiry?(value) ?? value }
             if body.keys.contains("revoked_at") { row.revokedAt = body["revoked_at"] as? String }
             guard noteOwner(row.noteId) == userId else {
                 return .pgError(403, code: "42501", message: "new row violates row-level security policy for table \"note_shares\"")

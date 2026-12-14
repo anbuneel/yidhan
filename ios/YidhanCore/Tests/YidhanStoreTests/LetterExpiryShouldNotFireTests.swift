@@ -204,9 +204,15 @@ struct LetterExpiryShouldNotFireTests {
         await model.load()
         await model.create()
         harness.fake.clearLog()
-        async let first: Void = model.changeExpiry(to: .oneDay)
-        async let second: Void = model.changeExpiry(to: .thirtyDays)
-        _ = await (first, second)
+        // The first tap's request is held at the server, so the second tap comes while
+        // it is in flight.
+        let held = harness.fake.hold(when: { $0.table == "note_shares" && $0.method == "PATCH" })
+        let first = Task { await model.changeExpiry(to: .oneDay) }
+        await held.untilArrived()
+        await model.changeExpiry(to: .thirtyDays)
+        #expect(harness.shareRequests.count == 1)
+        held.open()
+        await first.value
         #expect(model.expiryChangesStarted == 1)
         #expect(harness.shareRequests.count == 1)
         #expect(model.expiry == .oneDay)
