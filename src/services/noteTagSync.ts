@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { getOfflineDb } from '../lib/offlineDb';
+import { subscribeRealtime } from './realtimeSubscribe';
 
 // Junction rows have no clock column. Realtime pulls only the affected note;
 // a complete, ordered membership scan repairs events missed while disconnected.
@@ -57,7 +58,10 @@ export async function reconcileNoteTags(userId: string, noteId?: string): Promis
 export function subscribeToNoteTags(userId: string, onChange: () => void, onReady: () => void = onChange): () => void {
   let stopped = false;
   let work = Promise.resolve();
-  const channel = supabase.channel(`note-tags-${userId}`).on('postgres_changes', {
+  // A socket that cannot open never reports SUBSCRIBED. The caller runs its
+  // catch-up pull on ready, so a failed subscribe calls onReady once instead:
+  // the pull still runs, and nothing waits for a ready that will not come.
+  const stop = subscribeRealtime(`note-tags-${userId}`, channel => channel.on('postgres_changes', {
     event: '*', schema: 'public', table: 'note_tags',
   }, payload => {
     const noteId = ('note_id' in payload.new ? payload.new.note_id : undefined) ??
@@ -71,6 +75,6 @@ export function subscribeToNoteTags(userId: string, onChange: () => void, onRead
       await reconcileNoteTags(userId, noteId);
       if (!stopped) onChange();
     }).catch(error => { if (!stopped) console.warn('Tag links could not be refreshed', error); });
-  }).subscribe(status => { if (!stopped && status === 'SUBSCRIBED') onReady(); });
-  return () => { stopped = true; void supabase.removeChannel(channel); };
+  }).subscribe(status => { if (!stopped && status === 'SUBSCRIBED') onReady(); }), onReady);
+  return () => { stopped = true; stop(); };
 }

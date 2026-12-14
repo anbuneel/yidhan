@@ -1,10 +1,18 @@
 import 'fake-indexeddb/auto';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { waitFor } from '@testing-library/react';
 import { getOfflineDb, type LocalNote } from '../lib/offlineDb';
 import { reconcileNoteTags, subscribeToNoteTags } from './noteTagSync';
+import { supabase } from '../lib/supabase';
+import { describeRefusedSocket, REFUSED_SOCKET } from '../test/realtimeFailureCases';
 
-const transport = vi.hoisted(() => ({ rows: [] as { note_id: string; tag_id: string }[], handlers: [] as ((event: unknown) => void)[], fail: false }));
+const transport = vi.hoisted(() => {
+  const t = { rows: [] as { note_id: string; tag_id: string }[], handlers: [] as ((event: unknown) => void)[], fail: false, channel: () => {
+    const c = { on: (_event: string, _filter: unknown, handler: (event: unknown) => void) => { t.handlers.push(handler); return c; }, subscribe: (ready: (status: string) => void) => { ready('SUBSCRIBED'); return c; } };
+    return c;
+  } };
+  return t;
+});
 vi.mock('../lib/supabase', () => ({ supabase: {
   from: () => {
     let id: string | undefined;
@@ -12,10 +20,7 @@ vi.mock('../lib/supabase', () => ({ supabase: {
       range: (from: number, to: number) => Promise.resolve({ data: transport.rows.filter(row => !id || row.note_id === id).slice(from, to + 1), error: transport.fail ? new Error('Disconnected') : null }) };
     return q;
   },
-  channel: () => {
-    const c = { on: (_event: string, _filter: unknown, handler: (event: unknown) => void) => { transport.handlers.push(handler); return c; }, subscribe: (ready: (status: string) => void) => { ready('SUBSCRIBED'); return c; } };
-    return c;
-  }, removeChannel: vi.fn(),
+  channel: vi.fn(transport.channel), removeChannel: vi.fn(),
 } }));
 vi.mock('../lib/offlineDb', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../lib/offlineDb')>();
@@ -103,4 +108,46 @@ it('leaves the stored link untouched when the server repeats a row it already ho
 
   const stored = await db.noteTags.get(['shared-note', 'journal']);
   expect(stored).toEqual({ noteId: 'shared-note', tagId: 'journal', syncStatus: 'synced', lastSyncedAt: 1 });
+});
+
+describe('subscribeToNoteTags when the realtime socket cannot open', () => {
+  const client = vi.mocked(supabase) as unknown as Parameters<typeof describeRefusedSocket>[0];
+  let warn: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => { warn = vi.spyOn(console, 'warn').mockImplementation(() => {}); });
+  afterEach(() => { warn.mockRestore(); client.channel.mockImplementation(transport.channel); client.removeChannel.mockReset(); });
+
+  // useNotesSync runs a catch-up pull on ready. A socket that never opens never
+  // says ready, so the failure stands in for it: the pull still runs, once.
+  it('still calls onReady once when subscribe() throws, and never onChange', () => {
+    client.channel.mockImplementationOnce(() => ({ on() { return this; }, subscribe() { throw REFUSED_SOCKET; } }));
+    const onChange = vi.fn(), onReady = vi.fn();
+    const stop = subscribeToNoteTags(clients[0], onChange, onReady);
+    expect(onReady).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(() => stop()).not.toThrow();
+  });
+
+  it('still calls onReady once when supabase.channel() throws', () => {
+    client.channel.mockImplementationOnce(() => { throw REFUSED_SOCKET; });
+    const onReady = vi.fn();
+    const stop = subscribeToNoteTags(clients[0], vi.fn(), onReady);
+    expect(onReady).toHaveBeenCalledTimes(1);
+    expect(() => stop()).not.toThrow();
+  });
+
+  it('calls onReady only on SUBSCRIBED when the socket opens', () => {
+    let report: (status: string) => void = () => {};
+    client.channel.mockImplementationOnce(() => ({ on() { return this; }, subscribe(cb: (status: string) => void) { report = cb; return this; } }));
+    const onReady = vi.fn();
+    const stop = subscribeToNoteTags(clients[0], vi.fn(), onReady);
+    expect(onReady).not.toHaveBeenCalled();
+    report('CHANNEL_ERROR');
+    expect(onReady).not.toHaveBeenCalled();
+    report('SUBSCRIBED');
+    expect(onReady).toHaveBeenCalledTimes(1);
+    stop();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  describeRefusedSocket(client, () => subscribeToNoteTags(clients[0], vi.fn(), vi.fn()), transport.channel);
 });

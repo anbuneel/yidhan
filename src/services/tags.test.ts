@@ -15,6 +15,7 @@ import {
   type MockQueryBuilder,
   type MockChannel,
 } from '../test/factories';
+import { describeRefusedSocket } from '../test/realtimeFailureCases';
 
 // Mock the supabase client with type-safe builders
 vi.mock('../lib/supabase', () => {
@@ -522,5 +523,26 @@ describe('tags service', () => {
         expect.any(Function)
       );
     });
+
+    it('still delivers events to the handlers', () => {
+      const channel = createMockChannel();
+      mockSupabaseChannel(channel);
+      const onInsert = vi.fn(), onUpdate = vi.fn(), onDelete = vi.fn();
+
+      subscribeToTags('user-123', onInsert, onUpdate, onDelete);
+      const handlers = channel.on.mock.calls.map(([, , handler]) => handler);
+      handlers[0]({ new: createDbTag({ id: 'a' }) });
+      handlers[1]({ new: createDbTag({ id: 'b' }) });
+      handlers[2]({ old: { id: 'c' } });
+
+      expect(onInsert).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }));
+      expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }));
+      expect(onDelete).toHaveBeenCalledWith('c');
+    });
+
+    describeRefusedSocket(
+      vi.mocked(supabase) as unknown as Parameters<typeof describeRefusedSocket>[0],
+      () => subscribeToTags('user-123', vi.fn(), vi.fn(), vi.fn())
+    );
   });
 });

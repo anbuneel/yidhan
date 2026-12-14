@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { subscribeRealtime } from './realtimeSubscribe';
 import type { Tag, TagColor } from '../types';
 import type { DbTag } from '../types/database';
 
@@ -150,41 +151,38 @@ export function subscribeToTags(
   onUpdate: (tag: Tag) => void,
   onDelete: (id: string) => void
 ) {
-  const channel = supabase
-    .channel('tags-changes')
-    .on(
-      'postgres_changes',
-      {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'tags',
-        filter: `user_id=eq.${userId}`,
-      },
-      (payload) => onInsert(toTag(payload.new as DbTag))
-    )
-    .on(
-      'postgres_changes',
-      {
-        event: 'UPDATE',
-        schema: 'public',
-        table: 'tags',
-        filter: `user_id=eq.${userId}`,
-      },
-      (payload) => onUpdate(toTag(payload.new as DbTag))
-    )
-    .on(
-      'postgres_changes',
-      {
-        event: 'DELETE',
-        schema: 'public',
-        table: 'tags',
-        filter: `user_id=eq.${userId}`,
-      },
-      (payload) => onDelete((payload.old as { id: string }).id)
-    )
-    .subscribe();
-
-  return () => {
-    supabase.removeChannel(channel);
-  };
+  return subscribeRealtime('tags-changes', (channel) => {
+    channel
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'tags',
+          filter: `user_id=eq.${userId}`,
+        },
+        (payload) => onInsert(toTag(payload.new as DbTag))
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'tags',
+          filter: `user_id=eq.${userId}`,
+        },
+        (payload) => onUpdate(toTag(payload.new as DbTag))
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'tags',
+          filter: `user_id=eq.${userId}`,
+        },
+        (payload) => onDelete((payload.old as { id: string }).id)
+      )
+      .subscribe();
+  });
 }

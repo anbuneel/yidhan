@@ -1,5 +1,6 @@
 import { captureException } from '../utils/monitoring';
 import { supabase } from '../lib/supabase';
+import { subscribeRealtime } from './realtimeSubscribe';
 import type { Note, Tag, NoteShare } from '../types';
 import type { DbNote, DbNoteShare } from '../types/database';
 import type { EncryptedShareData, SharePayload } from '../lib/encryption';
@@ -82,43 +83,40 @@ export function subscribeToNotes(
   onUpdate: (note: Note) => void,
   onDelete: (id: string) => void
 ) {
-  const channel = supabase
-    .channel('notes-changes')
-    .on(
-      'postgres_changes',
-      {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'notes',
-        filter: `user_id=eq.${userId}`,
-      },
-      (payload) => onInsert(toNote(payload.new as DbNote))
-    )
-    .on(
-      'postgres_changes',
-      {
-        event: 'UPDATE',
-        schema: 'public',
-        table: 'notes',
-        filter: `user_id=eq.${userId}`,
-      },
-      (payload) => onUpdate(toNote(payload.new as DbNote))
-    )
-    .on(
-      'postgres_changes',
-      {
-        event: 'DELETE',
-        schema: 'public',
-        table: 'notes',
-        filter: `user_id=eq.${userId}`,
-      },
-      (payload) => onDelete((payload.old as { id: string }).id)
-    )
-    .subscribe();
-
-  return () => {
-    supabase.removeChannel(channel);
-  };
+  return subscribeRealtime('notes-changes', (channel) => {
+    channel
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'notes',
+          filter: `user_id=eq.${userId}`,
+        },
+        (payload) => onInsert(toNote(payload.new as DbNote))
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'notes',
+          filter: `user_id=eq.${userId}`,
+        },
+        (payload) => onUpdate(toNote(payload.new as DbNote))
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'notes',
+          filter: `user_id=eq.${userId}`,
+        },
+        (payload) => onDelete((payload.old as { id: string }).id)
+      )
+      .subscribe();
+  });
 }
 
 // ============================================
