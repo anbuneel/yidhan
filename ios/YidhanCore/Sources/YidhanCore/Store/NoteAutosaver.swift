@@ -165,6 +165,12 @@ public final class NoteAutosaver {
         pending != nil || session.isChanged || !Self.sameBytes(title, committedTitle)
     }
 
+    /// The body a save now would write: the editor's document when it changed, else a
+    /// held save's body, else the stored one. Reads only; moves no baseline.
+    var currentHTML: String {
+        session.isChanged ? NoteHTMLSerializer.serializeForSave(session.document) : (pending?.html ?? committedHTML)
+    }
+
     private static func sameBytes(_ left: String, _ right: String) -> Bool {
         left.utf8.elementsEqual(right.utf8)
     }

@@ -323,6 +323,21 @@ final class NoteEditorController: NSObject {
         refreshState()
     }
 
+    /// Puts a kept draft's body in the editor as unsaved words (issue 353), on the
+    /// reader's Restore. Unlike `replaceDocument`, the stored note stays the baseline, so
+    /// the autosaver sees the change and saves it. Undo history is cleared.
+    func restoreUnsaved(_ note: EditableNote) {
+        if textView.markedTextRange != nil { textView.unmarkText() }
+        typingRunOpen = false
+        session.loadUnsaved(note)
+        textView.undoManager?.removeAllActions()
+        restyleAll()
+        setSelection(NSRange(location: 0, length: 0))
+        revision += 1
+        onEdit?()
+        refreshState()
+    }
+
     /// Commits text an input method is still composing, and records it as an edit now,
     /// not when UIKit next calls the delegate, so a save straight after sees it.
     func commitComposition() {

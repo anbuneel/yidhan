@@ -42,12 +42,24 @@ final class SyncedNotes {
         let registry = OpenNoteRegistry<NoteScreenModel>(session: session, keyHolder: keyHolder, hooks: .init(
             flush: { model, reason in model.flush(reason) },
             close: { model in model.leaveWithoutSaving() },
-            holdsUnsavedWords: { model in model.holdsUnsavedOrComposingWords }
+            holdsUnsavedWords: { model in model.holdsUnsavedOrComposingWords },
+            unsavedWords: { model in model.autosaver?.unsavedWords }
         ))
         self.registry = registry
         actions = NoteActions(session: session, keys: { keyHolder.keys }, keyHolder: keyHolder)
         // A trash made here saves and closes the note's screen first.
         actions.closeOpenNote = { [weak registry] noteId in registry?.closeBeforeLocalChange(noteId) ?? true }
+    }
+
+    /// Words kept from a failed lock-time or background save (issue 353).
+    var keptDrafts: KeptDraftOffers { registry.keptDrafts }
+
+    /// Restore, on the reader's tap: the kept words go into the open screen as unsaved
+    /// words (`KeptDraftViews.swift`).
+    @discardableResult
+    func restoreDraft(_ noteId: LowercaseUUID, slot: String? = nil) -> KeptDraftOffers.RestoreRefusal? {
+        registry.model(noteId)?.commitComposition()
+        return registry.restoreDraft(noteId, slot: slot) { model, draft, note in model.restoreKept(title: draft.title, note: note) }
     }
 
     /// True once the key cleared: every model is gone and nothing opens.
@@ -80,13 +92,21 @@ final class SyncedNotes {
     /// when the note is gone, no key is held, or the key cleared.
     func model(for noteId: LowercaseUUID) -> NoteScreenModel? {
         if let model = registry.model(noteId) { return model }
-        guard !registry.isRetired, let keys = keyHolder.keys, let opened = session.openNote(noteId, keys: keys) else { return nil }
+        guard !registry.isRetired, let keys = keyHolder.keys,
+              let opened = session.openNote(noteId, keys: keys) ?? keptNewNote(noteId) else { return nil }
         let model = makeModel(opened.opening, store: opened.store)
         registry.add(noteId, model: model, store: opened.store)
         return model
     }
 
     func closed(_ noteId: LowercaseUUID) { registry.remove(noteId) }
+
+    /// A never-saved note that has kept words opens empty, under its own id, with the
+    /// offer to restore them.
+    private func keptNewNote(_ noteId: LowercaseUUID) -> (opening: NoteScreenOpening, store: EditorNoteStore)? {
+        guard registry.keptDrafts.standing(noteId) == .newNote else { return nil }
+        return session.openKeptNewNote(noteId)
+    }
 
     /// Whether the note screen shows "Share as letter": this session has a letter
     /// gateway and the build a valid letter host.
@@ -235,6 +255,7 @@ private struct SyncedNoteView: View {
                     NoteTagLine(tags: notes.actions.tags(ofNote: noteId)) { pickingTags = true }
                 }
             }
+            .keptDraftOffer(notes: notes, noteId: noteId)
             .sheet(isPresented: $pickingTags) { TagPickerSheet(actions: notes.actions, noteId: noteId) }
             .sheet(item: $letter) { sheet in
                 // The root view's cover does not reach a sheet. The link's key is on
@@ -336,4 +357,6 @@ struct LibrarySyncActions {
     let onCheckAgain: () -> Void
     /// Pin, tags, trash and delete (172-1). Nil while the database is behind: no write.
     var actions: NoteActions? = nil
+    /// Words kept from a failed lock-time save (issue 353).
+    var keptDrafts: KeptDraftOffers? = nil
 }
