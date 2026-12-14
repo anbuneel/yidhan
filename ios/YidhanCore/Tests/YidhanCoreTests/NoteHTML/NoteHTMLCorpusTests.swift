@@ -13,8 +13,49 @@ struct WebNoteCorpus: Decodable {
         let stored: String
         let storedAfterFirstTransaction: String?
         let storedUtf8Hex: String
+        /// `edit` cases (167-4): the steps, and what the web stored after them.
+        let steps: [EditStep]?
+        let storedAfterEdit: String?
+        let caretAfterEdit: [Int]?
+        /// Where iOS differs from the web on purpose.
+        let ios: IOSDifference?
 
         var testDescription: String { name }
+    }
+
+    struct IOSDifference: Decodable {
+        let stored: String
+        let caret: [Int]?
+        let why: String
+        /// `outsideSubset`: the web's result is outside v1. `trailingParagraph`: the
+        /// web's TrailingNode paragraph existed before the edit; iOS adds it on save.
+        let reason: String
+    }
+
+    /// One step of an edit. Places are [textblock index, offset in it].
+    enum EditStep: Decodable {
+        case at([Int])
+        case select([Int], [Int])
+        case key(String)
+        case type(String)
+        case command(String)
+
+        private enum Keys: String, CodingKey { case at, select, key, type, command }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: Keys.self)
+            if let point = try container.decodeIfPresent([Int].self, forKey: .at) {
+                self = .at(point)
+            } else if let points = try container.decodeIfPresent([[Int]].self, forKey: .select) {
+                self = .select(points[0], points[1])
+            } else if let key = try container.decodeIfPresent(String.self, forKey: .key) {
+                self = .key(key)
+            } else if let text = try container.decodeIfPresent(String.self, forKey: .type) {
+                self = .type(text)
+            } else {
+                self = .command(try container.decode(String.self, forKey: .command))
+            }
+        }
     }
 
     let schemaMarkOrder: [String]

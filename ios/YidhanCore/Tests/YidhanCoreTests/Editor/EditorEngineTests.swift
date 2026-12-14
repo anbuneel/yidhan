@@ -244,7 +244,7 @@ struct EditorEngineTests {
         #expect(session.engine.typingState(at: NSRange(location: 2, length: 0)).block == .heading(.two))
     }
 
-    // MARK: Lists, until 167-4 adds the list keys
+    // MARK: Lists at the engine's lowest level (the list keys are in EditorListTests)
 
     @Test func typingInsideAListItem() throws {
         let session = try EditorKit.session("<ol><li><p>one</p></li><li><p>two</p></li></ol><p></p>")
@@ -252,8 +252,8 @@ struct EditorEngineTests {
         #expect(EditorKit.html(session) == "<ol><li><p>one!</p></li><li><p>two</p></li></ol><p></p>")
     }
 
-    /// What Return does in a list item today: a new item in the same list. Return on an
-    /// empty item makes another empty item; leaving the list is 167-4.
+    /// Return at the end of a non-empty item makes a new item in the same list. Return on
+    /// an empty item leaves the list; `EditorListTests` and the corpus cover that.
     @Test func returnInAListItemMakesANewItemInTheSameList() throws {
         let session = try EditorKit.session("<ul><li><p>onetwo</p></li></ul><p></p>")
         let caret = session.engine.insertParagraphBreak(replacing: NSRange(location: 3, length: 0))
@@ -262,8 +262,9 @@ struct EditorEngineTests {
         #expect(EditorKit.html(session) == "<ul><li><p>one</p></li><li><p></p></li><li><p>two</p></li></ul><p></p>")
     }
 
-    /// What Backspace at an item's start does today: it joins the item to the block
-    /// before it, which keeps its own kind (ProseMirror would lift the item; 167-4).
+    /// A raw delete of the boundary before an item, through `replace`, joins the item to
+    /// the block before it, which keeps its own kind. Backspace does not come here: it goes
+    /// through `press(.deleteBackward)`, which lifts the item as ProseMirror does.
     @Test func deletingTheBoundaryBeforeAnItemJoinsItToThePreviousBlock() throws {
         let session = try EditorKit.session("<p>intro</p><ul><li><p>item</p></li><li><p>next</p></li></ul><p></p>")
         let item = EditorKit.location(of: "item", in: session)

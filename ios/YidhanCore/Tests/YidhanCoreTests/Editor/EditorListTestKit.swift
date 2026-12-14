@@ -1,0 +1,134 @@
+import Foundation
+@testable import YidhanCore
+
+/// Drives an editor session the way the app routes UIKit's events (167-4): keys go to
+/// `EditorEngine.press`, and when it answers `.system` this does what UIKit would do
+/// (delete one grapheme, or the selected text inside one paragraph). Commands go to the
+/// engine as the toolbar sends them.
+final class EditorDriver {
+    let session: EditorSession
+    private(set) var selection = NSRange(location: 0, length: 0)
+
+    var engine: EditorEngine { session.engine }
+
+    init(_ session: EditorSession) { self.session = session }
+
+    convenience init(_ html: String) throws { self.init(try EditorKit.session(html)) }
+
+    // MARK: Places
+
+    /// [textblock index, offset] to a storage offset. One paragraph per textblock.
+    func offset(_ point: [Int]) -> Int {
+        let paragraphs = EditorText.paragraphs(in: engine.string)
+        precondition(point[0] < paragraphs.count, "no paragraph \(point[0])")
+        return paragraphs[point[0]].content.location + point[1]
+    }
+
+    func point(_ offset: Int) -> [Int] {
+        let paragraphs = EditorText.paragraphs(in: engine.string)
+        for (index, paragraph) in paragraphs.enumerated() where offset <= NSMaxRange(paragraph.content) {
+            return [index, offset - paragraph.content.location]
+        }
+        return [paragraphs.count - 1, offset - paragraphs[paragraphs.count - 1].content.location]
+    }
+
+    var caretPoint: [Int] { point(NSMaxRange(selection)) }
+
+    // MARK: Steps
+
+    func select(_ range: NSRange) {
+        selection = EditorText.graphemeAligned(range, in: engine.string)
+        engine.clearPendingMarks(unlessAt: selection.location)
+    }
+
+    func at(_ location: Int) { select(NSRange(location: location, length: 0)) }
+
+    @discardableResult
+    func press(_ key: EditorKey) -> EditorKeyOutcome {
+        let outcome = engine.press(key, at: selection)
+        switch outcome {
+        case .edited(let range), .moved(let range):
+            select(range)
+        case .unchanged:
+            break
+        case .system:
+            systemDelete(forward: key == .deleteForward)
+        }
+        session.contentDidChange()
+        return outcome
+    }
+
+    /// What UIKit does for Backspace or Delete inside one paragraph.
+    private func systemDelete(forward: Bool) {
+        let string = engine.string
+        var range = selection
+        if range.length == 0 {
+            if forward {
+                guard range.location < string.length else { return }
+                range = string.rangeOfComposedCharacterSequence(at: range.location)
+            } else {
+                guard range.location > 0 else { return }
+                range = string.rangeOfComposedCharacterSequence(at: range.location - 1)
+            }
+        }
+        engine.storage.deleteCharacters(in: range)
+        engine.normalize(NSRange(location: range.location, length: 0))
+        selection = NSRange(location: range.location, length: 0)
+    }
+
+    /// Typing: UIKit inside one paragraph, the engine across paragraphs (as the app's
+    /// delegate routes it).
+    func type(_ text: String) {
+        if selection.length > 0, engine.string.substring(with: selection).contains("\n") {
+            let marks = engine.typingState(at: selection).marks
+            at(engine.replace(selection, with: text, marks: marks))
+        } else {
+            let attributes = engine.typingAttributes(at: selection)
+            engine.storage.replaceCharacters(in: selection, with: NSAttributedString(string: text, attributes: attributes))
+            engine.normalize(NSRange(location: selection.location, length: (text as NSString).length))
+            selection = NSRange(location: selection.location + (text as NSString).length, length: 0)
+        }
+        session.contentDidChange()
+    }
+
+    @discardableResult
+    func command(_ name: String) -> Bool {
+        let changed: Bool
+        switch name {
+        case "bulletList": changed = engine.toggleList(.bullet, for: selection)
+        case "orderedList": changed = engine.toggleList(.ordered, for: selection)
+        case "paragraph": changed = engine.setTextBlock(.paragraph, for: selection)
+        case "heading1": changed = engine.setTextBlock(.heading(.one), for: selection)
+        case "heading2": changed = engine.setTextBlock(.heading(.two), for: selection)
+        case "heading3": changed = engine.setTextBlock(.heading(.three), for: selection)
+        default: preconditionFailure("unknown command \(name)")
+        }
+        session.contentDidChange()
+        return changed
+    }
+
+    static func key(named name: String) -> EditorKey {
+        switch name {
+        case "Enter": .returnKey
+        case "Backspace": .deleteBackward
+        case "Delete": .deleteForward
+        case "Tab": .tab
+        case "Shift-Tab": .shiftTab
+        default: preconditionFailure("unknown key \(name)")
+        }
+    }
+
+    func run(_ step: WebNoteCorpus.EditStep) {
+        switch step {
+        case .at(let point): at(offset(point))
+        case .select(let from, let to):
+            let start = offset(from)
+            select(NSRange(location: start, length: offset(to) - start))
+        case .key(let name): press(Self.key(named: name))
+        case .type(let text): type(text)
+        case .command(let name): command(name)
+        }
+    }
+
+    var saved: String { NoteHTMLSerializer.serializeForSave(session.document) }
+}
