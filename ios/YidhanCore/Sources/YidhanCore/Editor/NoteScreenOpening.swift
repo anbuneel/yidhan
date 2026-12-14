@@ -81,3 +81,45 @@ public enum NoteScreenCopy {
         }
     }
 }
+
+/// The words of the editable screen's status line, failure banner and close question.
+/// The status line, banner and button words are the web's (`saveStatus.ts`, the save
+/// error banner in `Editor.tsx`). The status line never says "Synced": that needs a
+/// server-confirmed hash, which 168 brings.
+public enum NoteSaveCopy {
+    public static let notSaved = "Not saved"
+    public static let savedHere = "Saved here"
+    public static let retry = "Retry"
+    public static let copy = "Copy"
+    public static let copyFailed = "Could not copy — select the text and copy it by hand."
+    /// The web's `VaultLockedSaveError` message.
+    public static let lockedDetail = "Unlock your notes before retrying. You can copy this draft."
+
+    /// iOS's own words: the web has no close question, because its tab keeps the draft.
+    public static let leaveTitle = "This note is not saved"
+    public static let leaveMessage = "Your latest words are only on this screen. Copy them before you leave, or stay and retry."
+    public static let leaveCopy = "Copy and leave"
+    public static let leaveAnyway = "Leave without saving"
+    public static let stay = "Stay"
+
+    /// The status line for a state. Nil while an edit waits for its save, so the line
+    /// claims nothing it cannot back.
+    public static func status(_ state: NoteAutosaver.State, holdsUnsavedWords: Bool) -> String? {
+        switch state {
+        case .failed: return notSaved
+        case .savedLocally, .idle, .saving: return holdsUnsavedWords ? nil : savedHere
+        }
+    }
+
+    /// The second line of the banner. The web shows one only for a locked vault; iOS also
+    /// shows the web's validation message for a title or body over its limit, which the
+    /// web shows nowhere.
+    public static func detail(_ failure: NoteAutosaverFailure) -> String? {
+        switch failure {
+        case .locked: return lockedDetail
+        case .titleTooLong: return NoteTitleRule.tooLongMessage
+        case .contentTooLong: return "Content must be less than \(NoteValidation.maxContentUTF16Count) characters"
+        case .wrongStore, .writeFailed: return nil
+        }
+    }
+}

@@ -1,0 +1,104 @@
+import CoreText
+import Foundation
+
+extension PasteSlice {
+    /// Rich text with no HTML beside it (RTF or RTFD from Notes, Pages or Word), read into
+    /// the v1 subset. A browser would be handed HTML for the same copy; iOS apps often
+    /// give RTF only, so this reads what RTF can say about v1:
+    ///
+    /// - A line break, U+2029 or a carriage return ends a paragraph; U+2028 is a hard
+    ///   break. Runs of line breaks are one, as in a plain-text paste.
+    /// - Bold and italic come from the font's traits. Fonts, sizes, colours, underline,
+    ///   links, attachments (images, files) and every other attribute are dropped.
+    /// - A paragraph that starts with a list marker as RTF writes it ("\t•\t", "\t1.\t")
+    ///   becomes a bullet or numbered item, marker removed.
+    /// - U+FFFC, the attachment character, is dropped.
+    ///
+    /// The result then goes through the web's paste rules for `*italic*` and `**bold**`,
+    /// as an HTML paste does.
+    public static func attributed(_ text: NSAttributedString) -> PasteSlice {
+        let string = text.string as NSString
+        guard string.length > 0 else { return PasteSlice(blocks: []) }
+        var blocks: [Block] = []
+        var current: [EditableInline] = []
+        var previousWasBreak = false
+        var listNumber = 0
+        var lastListKind: EditorListKind?
+
+        func finishParagraph() {
+            var kind = EditorBlockKind.paragraph
+            var inlines = NoteHTMLSerializer.normalized(current)
+            if let (listKind, markerLength) = listMarker(inlines) {
+                inlines = dropPrefix(markerLength, from: inlines)
+                if lastListKind != listKind { listNumber += 1 }
+                lastListKind = listKind
+                kind = listKind.item(list: listNumber)
+            } else {
+                lastListKind = nil
+            }
+            blocks.append(Block(kind: kind, inlines: inlines))
+            current = []
+        }
+
+        text.enumerateAttributes(in: NSRange(location: 0, length: string.length), options: []) { attributes, range, _ in
+            let marks = Self.marks(attributes)
+            var run = String.UnicodeScalarView()
+            func flushRun() {
+                if !run.isEmpty { current.append(.text(String(run), marks)) }
+                run = String.UnicodeScalarView()
+            }
+            for scalar in string.substring(with: range).unicodeScalars {
+                switch scalar {
+                case "\n", "\r", "\u{2029}":
+                    flushRun()
+                    if !previousWasBreak { finishParagraph() }
+                    previousWasBreak = true
+                    continue
+                case "\u{2028}":
+                    flushRun()
+                    current.append(.hardBreak(marks))
+                case "\u{FFFC}":
+                    break
+                default:
+                    run.append(scalar)
+                }
+                previousWasBreak = false
+            }
+            flushRun()
+        }
+        // A trailing line break gives an empty last paragraph, as in a plain-text paste.
+        if !current.isEmpty || previousWasBreak || blocks.isEmpty { finishParagraph() }
+        return PasteMarkRules.apply(to: PasteSlice(blocks: blocks))
+    }
+
+    /// `.font`, which Foundation alone does not name. The same on iOS and macOS.
+    static let fontKey = NSAttributedString.Key("NSFont")
+
+    private static func marks(_ attributes: [NSAttributedString.Key: Any]) -> EditableMarks {
+        guard let value = attributes[fontKey] else { return [] }
+        let object = value as AnyObject
+        guard CFGetTypeID(object) == CTFontGetTypeID() else { return [] }
+        let traits = CTFontGetSymbolicTraits(object as! CTFont)
+        var marks: EditableMarks = []
+        if traits.contains(.traitBold) { marks.insert(.bold) }
+        if traits.contains(.traitItalic) { marks.insert(.italic) }
+        return marks
+    }
+
+    /// "\t•\t", "•\t", "\t1.\t", "1)\t" and the like at the start of a paragraph.
+    private static func listMarker(_ inlines: [EditableInline]) -> (EditorListKind, Int)? {
+        guard case .text(let first, _)? = inlines.first else { return nil }
+        let pattern = /^\t?(?:([•◦▪▫‣⁃–\-*])|(\d{1,3})[.)])\t/
+        guard let match = first.prefixMatch(of: pattern) else { return nil }
+        let length = first[match.range].utf16.count
+        return (match.output.1 != nil ? .bullet : .ordered, length)
+    }
+
+    private static func dropPrefix(_ units: Int, from inlines: [EditableInline]) -> [EditableInline] {
+        guard case .text(let first, let marks)? = inlines.first else { return inlines }
+        let rest = (first as NSString).substring(from: units)
+        var result = Array(inlines.dropFirst())
+        if !rest.isEmpty { result.insert(.text(rest, marks), at: 0) }
+        return result
+    }
+}

@@ -20,6 +20,15 @@ import YidhanStore
 /// For a scripted run: `-StoreFlowType <text>` types the text at the end of the note
 /// through the text view, and `-StoreFlowLockAfter <seconds>` presses Lock after that
 /// many seconds. Each change of the readout is also printed as a `STORE-FLOW` line.
+///
+/// The note screen (167-5) shows the note in one of its three states:
+///
+///     -EditorFixture editable-subset     editable: title, body, status line
+///     -EditorFixture mixed               read-only: outside the v1 subset
+///     -StoreFlowLocked                   locked: sealed with another fake key
+///     -StoreFlowFailWrites               every write fails until "Writes on" is pressed
+///     -StoreFlowPaste <name>             pastes a built-in source (`StoreFlowPaste`)
+///     -StoreFlowTitle <text>             types the text into the title field
 struct StoreFlowGallery: View {
     static var isRequested: Bool {
         ProcessInfo.processInfo.arguments.contains("-EditorStoreFlow")
@@ -42,6 +51,8 @@ struct StoreFlowGallery: View {
             .toolbar {
                 if flow.autosaver != nil {
                     ToolbarItemGroup(placement: .topBarTrailing) {
+                        Button(flow.failWrites ? "Writes on" : "Fail writes") { flow.failWrites.toggle() }
+                            .accessibilityIdentifier("store-flow-fail")
                         Button("Lock") { flow.lock() }
                             .accessibilityIdentifier("store-flow-lock")
                         Button("Close") { flow.closeEditor() }
@@ -60,8 +71,8 @@ struct StoreFlowGallery: View {
         switch flow.screen {
         case .starting:
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-        case .editing(let controller):
-            NoteEditorView(controller: controller)
+        case .note(let model):
+            NoteScreen(model: model)
         case .reading(let document):
             NoteDocumentView(document: document)
         case .closed:
@@ -82,7 +93,7 @@ struct StoreFlowGallery: View {
 final class StoreFlow {
     enum Screen {
         case starting
-        case editing(NoteEditorController)
+        case note(NoteScreenModel)
         case reading(NoteDocument)
         case closed
         case message(String)
@@ -90,8 +101,16 @@ final class StoreFlow {
 
     let fixture = EditorGallery.argument(after: "-EditorFixture") ?? "mixed"
     let isTestAccount = EditorGallery.argument(after: "-StoreFlowAccount") != "other"
+    let sealsWithAnotherKey = ProcessInfo.processInfo.arguments.contains("-StoreFlowLocked")
     private(set) var screen: Screen = .starting
-    private(set) var autosaver: NoteAutosaver?
+    var autosaver: NoteAutosaver? { model?.autosaver }
+    private(set) var model: NoteScreenModel?
+    /// Every write fails while this is on (`-StoreFlowFailWrites`, or the toolbar).
+    var failWrites = ProcessInfo.processInfo.arguments.contains("-StoreFlowFailWrites") {
+        didSet { failSwitch?.failing = failWrites }
+    }
+    /// The built-in source pasted by `-StoreFlowPaste`, shown in the readout.
+    private(set) var pastedSource = ""
     private(set) var counts: (notes: Int, queue: Int) = (0, 0)
     private(set) var lastQueue = ""
     private(set) var payloadHex = ""
@@ -99,6 +118,7 @@ final class StoreFlow {
 
     @ObservationIgnored private var store: LocalNoteDatabase?
     @ObservationIgnored private var keys: MasterKey?
+    @ObservationIgnored private var failSwitch: FailSwitchStore?
 
     func start() async {
         guard case .starting = screen else { return }
@@ -129,38 +149,54 @@ final class StoreFlow {
 
             let noteId = LowercaseUUID("00000000-0000-4000-8000-0000000016a1")!
             if try store.note(id: noteId) == nil {
-                let sealed = try NoteCipher.encrypt(ValidatedNote(title: "Fake fixture \(fixture)", content: html), noteId: noteId, userId: user, keys: key)
+                // `-StoreFlowLocked` seals with another fake key, so the note does not open.
+                let sealKey = sealsWithAnotherKey
+                    ? try KeyDerivation.legacyMasterKey(passphrase: "another fake debug passphrase", salt: Data(repeating: 0x17, count: 16))
+                    : key
+                let sealed = try NoteCipher.encrypt(ValidatedNote(title: "Fake fixture \(fixture)", content: html), noteId: noteId, userId: user, keys: sealKey)
                 try store.insertSyncedNoteForDebug(noteId: noteId, encrypted: sealed, at: Date())
             }
             let row = try store.note(id: noteId)!
-            switch try NoteForEditing.open(row.fields, noteId: noteId, userId: user, keys: key) {
-            case .editable(let note):
-                let controller = NoteEditorController(note: note.note)
-                let saver = NoteAutosaver(note: note, session: controller.session, store: store, keys: { [weak self] in
+            let failSwitch = FailSwitchStore(inner: store, failing: failWrites)
+            self.failSwitch = failSwitch
+            let opening = try NoteScreenOpening.open(row.fields, noteId: noteId, userId: user, keys: key, mayEdit: true)
+            let model = NoteScreenModel(opening: opening) { [weak self] note, session in
+                NoteAutosaver(note: note, session: session, store: failSwitch, keys: {
                     guard let keys = self?.keys else { return nil }
                     return HeldKeys(keys: keys, userId: user)
                 })
-                controller.onEdit = { [weak saver] in saver?.editorDidChange() }
-                autosaver = saver
-                screen = .editing(controller)
-                runScript(controller)
-            case .readOnly(let reason):
-                screen = .message("Read-only: \(reason.rawValue). Edit this note on the web.")
-            case .locked:
-                screen = .message("Locked: this note did not open.")
             }
+            model.onClose = { [weak self] in
+                self?.screen = .closed
+                self?.refresh()
+            }
+            self.model = model
+            screen = .note(model)
+            if let controller = model.controller { runScript(controller, model: model) }
             refresh()
         } catch {
             screen = .message("Could not start: \(error)")
         }
     }
 
-    private func runScript(_ controller: NoteEditorController) {
+    private func runScript(_ controller: NoteEditorController, model: NoteScreenModel) {
         let typed = EditorGallery.argument(after: "-StoreFlowType")
         let lockAfter = EditorGallery.argument(after: "-StoreFlowLockAfter").flatMap(Double.init)
-        guard typed != nil || lockAfter != nil else { return }
+        let title = EditorGallery.argument(after: "-StoreFlowTitle")
+        let paste = EditorGallery.argument(after: "-StoreFlowPaste").flatMap { StoreFlowPaste.sources[$0] }
+        guard typed != nil || lockAfter != nil || title != nil || paste != nil else { return }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(800))
+            if let title {
+                model.titleView.becomeFirstResponder()
+                model.titleView.selectedRange = NSRange(location: 0, length: (model.titleView.text as NSString).length)
+                model.titleView.insertText(title)
+            }
+            if let paste {
+                pastedSource = paste
+                controller.placeCaretAtEnd()
+                controller.paste(.html(paste))
+            }
             if let typed {
                 controller.placeCaretAtEnd()
                 controller.textView.insertText(" " + typed)
@@ -193,9 +229,15 @@ final class StoreFlow {
         refresh()
     }
 
+    /// Close goes through the note screen, which saves first and asks when a failed
+    /// save still holds words.
     func closeEditor() {
-        autosaver?.close()
-        screen = .closed
+        guard let model else {
+            screen = .closed
+            refresh()
+            return
+        }
+        model.requestClose()
         refresh()
     }
 
@@ -218,8 +260,15 @@ private struct StoreFlowReadout: View {
             Text(verbatim: "Writes: \(flow.autosaver?.writeCount ?? 0)  Payload: \(flow.payloadHex)")
             Text(verbatim: flow.storeNote)
                 .lineLimit(2)
+            if !flow.pastedSource.isEmpty {
+                Text(verbatim: "Pasted source: \(flow.pastedSource)")
+                    .lineLimit(6)
+                    .accessibilityIdentifier("store-flow-pasted-source")
+            }
         }
         .font(.caption2.monospaced())
+        // Debug text: it stays small at the largest text sizes, so the note keeps the room.
+        .dynamicTypeSize(...DynamicTypeSize.large)
         .foregroundStyle(Theme.textSecondary)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(8)
@@ -237,5 +286,33 @@ private struct StoreFlowReadout: View {
         case .failed(let reason): return "failed: \(reason)"
         }
     }
+}
+/// A store that fails every write while `failing` is on: a full disk, for the failed
+/// save screen. It passes every other write to the real store.
+final class FailSwitchStore: NoteWriteStore {
+    struct DebugWriteFailure: Error {}
+
+    let inner: any NoteWriteStore
+    var failing: Bool
+
+    init(inner: any NoteWriteStore, failing: Bool) {
+        self.inner = inner
+        self.failing = failing
+    }
+
+    var userId: LowercaseUUID { inner.userId }
+
+    func apply(_ write: NoteWrite) throws {
+        if failing { throw DebugWriteFailure() }
+        try inner.apply(write)
+    }
+}
+
+/// Built-in pasteboard sources for `-StoreFlowPaste`, made up for the debug screen.
+enum StoreFlowPaste {
+    static let sources: [String: String] = [
+        "mixed": #"<h2 style="color:red">Pasted heading</h2><p>A <a href="javascript:alert(1)">link</a>, <b>bold</b>, <i>italic</i>, <u>underline</u> and <span style="font-family:Georgia;font-size:30px">a font</span>.</p><img src="https://example.com/a.png"><table><tr><td>cell one</td><td>cell two</td></tr></table><script>hidden()</script><style>p{}</style><ul><li>item one</li><li>item two</li></ul>"#,
+        "list": "<ol><li><p>first</p></li><li><p>second</p></li></ol>",
+    ]
 }
 #endif

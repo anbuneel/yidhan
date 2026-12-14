@@ -1,6 +1,7 @@
 import Observation
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 import YidhanCore
 
 /// A `UITextView` that is built on TextKit 2 and stays there: nothing here touches
@@ -67,9 +68,28 @@ final class NoteTextView: UITextView {
     override func toggleItalics(_ sender: Any?) { controller?.toggleMark(.italic) }
     override func toggleUnderline(_ sender: Any?) {}
 
+    /// Paste goes through the editor, which reads the pasteboard into the v1 subset
+    /// (167-5). UIKit's own paste would insert the pasteboard's fonts, links and images.
+    override func paste(_ sender: Any?) {
+        guard isEditable else { return }
+        controller?.paste(from: .general, plainTextOnly: false)
+    }
+
+    override func pasteAndMatchStyle(_ sender: Any?) {
+        guard isEditable else { return }
+        controller?.paste(from: .general, plainTextOnly: true)
+    }
+
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
         if action == #selector(toggleUnderline(_:)) { return false }
         if action == #selector(toggleBoldface(_:)) || action == #selector(toggleItalics(_:)) { return isEditable }
+        if action == #selector(paste(_:)) || action == #selector(pasteAndMatchStyle(_:)) {
+            // These ask what kinds the pasteboard holds, not its contents, so they do
+            // not show the paste banner.
+            let pasteboard = UIPasteboard.general
+            return isEditable && (pasteboard.hasStrings || pasteboard.hasURLs
+                || pasteboard.contains(pasteboardTypes: NoteEditorController.richPasteTypes))
+        }
         return super.canPerformAction(action, withSender: sender)
     }
 }
@@ -122,6 +142,11 @@ final class NoteEditorController: NSObject {
     /// typing causes do not end the run.
     @ObservationIgnored private var inTextChange = false
 
+    /// The web's Smart typography (`src/editor/SmartTypography.ts`), on by default as on
+    /// the web. iOS's own smart quotes and dashes are off, so the two never both run.
+    /// 172-4 owns the setting that turns this off.
+    @ObservationIgnored var smartTypography = true
+
     init(note: EditableNote) {
         session = EditorSession(note: note, storage: textView.textStorage)
         super.init()
@@ -133,6 +158,13 @@ final class NoteEditorController: NSObject {
         textView.alwaysBounceVertical = true
         textView.keyboardDismissMode = .interactive
         textView.allowsEditingTextAttributes = false
+        // The web's rules replace these (`smartTypography`). Autocorrect, spell check and
+        // dictation stay as the system sets them.
+        textView.smartQuotesType = .no
+        textView.smartDashesType = .no
+        textView.smartInsertDeleteType = .no
+        // A drop arrives through the paste delegate, as plain text.
+        textView.pasteDelegate = self
         textView.accessibilityIdentifier = "note-editor"
         textView.accessibilityLabel = "Note"
         textView.tintColor = EditorStyle.uiColor(Theme.accent)
@@ -223,6 +255,65 @@ final class NoteEditorController: NSObject {
             let caret = engine.insertHardBreak(replacing: textView.selectedRange)
             return NSRange(location: caret, length: 0)
         }
+    }
+
+    // MARK: Paste, drop and outside replacement (167-5)
+
+    /// Pasteboard types read as rich text, best first. HTML is what a browser puts there;
+    /// RTF and RTFD are what Notes, Pages and Mail put there. Images and files alone are
+    /// not pasted.
+    static let richPasteTypes = [UTType.html.identifier, UTType.rtfd.identifier, UTType.flatRTFD.identifier, UTType.rtf.identifier]
+
+    /// Pastes what the pasteboard holds, read into the v1 subset. One paste is one undo
+    /// step. With `plainTextOnly` (Paste and Match Style) only the text is read.
+    func paste(from pasteboard: UIPasteboard, plainTextOnly: Bool) {
+        guard textView.isEditable else { return }
+        let selection = textView.selectedRange
+        let marks = engine.pasteContextMarks(at: selection)
+        guard let slice = Self.slice(from: pasteboard, plainTextOnly: plainTextOnly, marks: marks) else { return }
+        paste(slice, name: "Paste")
+    }
+
+    /// Pastes a slice already read. The debug self-check calls this directly.
+    func paste(_ slice: PasteSlice, name: String = "Paste") {
+        guard textView.isEditable, !slice.isEmpty else { return }
+        perform(name) {
+            let selection = textView.selectedRange
+            return NSRange(location: engine.paste(slice, replacing: selection), length: 0)
+        }
+    }
+
+    static func slice(from pasteboard: UIPasteboard, plainTextOnly: Bool, marks: EditableMarks) -> PasteSlice? {
+        if !plainTextOnly {
+            if let data = pasteboard.data(forPasteboardType: UTType.html.identifier),
+               let html = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .utf16) {
+                return .html(html)
+            }
+            for (type, documentType) in [(UTType.rtfd, NSAttributedString.DocumentType.rtfd), (.flatRTFD, .rtfd), (.rtf, .rtf)] {
+                if let data = pasteboard.data(forPasteboardType: type.identifier),
+                   let text = try? NSAttributedString(data: data, options: [.documentType: documentType], documentAttributes: nil) {
+                    return .attributed(text)
+                }
+            }
+        }
+        if let string = pasteboard.string { return .pasteText(string, marks: marks) }
+        if let url = pasteboard.url { return .pasteText(url.absoluteString, marks: marks) }
+        return nil
+    }
+
+    /// Replaces the whole document with one from outside the editor (a newer copy from
+    /// sync, a restore). Undo history is cleared, so Undo cannot bring the replaced text
+    /// back, and the new note is the baseline: nothing is saved until the next edit.
+    /// The autosaver needs its own matching call (168-4); this one does not save.
+    func replaceDocument(with note: EditableNote) {
+        if textView.markedTextRange != nil { textView.unmarkText() }
+        typingRunOpen = false
+        session.replaceDocument(with: note)
+        textView.undoManager?.removeAllActions()
+        restyleAll()
+        setSelection(NSRange(location: 0, length: 0))
+        revision += 1
+        refreshState()
     }
 
     func undo() { textView.undoManager?.undo(); refreshState() }
@@ -518,6 +609,21 @@ extension NoteEditorController: UITextViewDelegate {
             press(.returnKey, at: range)
             return false
         }
+        // Backspace straight after a Smart typography rule puts back what was typed, as
+        // on the web.
+        if text.isEmpty, engine.canUndoSmartTypography(at: textView.selectedRange) {
+            press(.deleteBackward, at: textView.selectedRange)
+            return false
+        }
+        // A typed . - " or ' that completes a rule. The typing and the rule are one undo
+        // step, apart from the typing before it.
+        if smartTypography, engine.smartTypographyMatch(typing: text, over: range) != nil {
+            let marks = engine.typingState(at: range).marks
+            perform("Typing") {
+                NSRange(location: engine.typeWithSmartTypography(text, over: range, marks: marks).caret, length: 0)
+            }
+            return false
+        }
         // A tab character would be a space on save, and Tab never nests (EditorKey.tab).
         if text == "\t" {
             press(.tab, at: range)
@@ -536,8 +642,8 @@ extension NoteEditorController: UITextViewDelegate {
             return !press(.deleteBackward, at: range)
         }
         if lineBreaks || crossesParagraphs {
-            // Dictation, autocorrect or a delete across a paragraph boundary. Paste is
-            // 167-5; whatever arrives here keeps the document's structure valid.
+            // Dictation, autocorrect or a delete across a paragraph boundary. Paste does
+            // not come here (`paste(from:)`); whatever arrives keeps the structure valid.
             let normalized = text.replacingOccurrences(of: "\r\n", with: "\n")
                 .replacingOccurrences(of: "\r", with: "\n")
                 .replacingOccurrences(of: "\u{2029}", with: "\n")
@@ -572,7 +678,11 @@ extension NoteEditorController: UITextViewDelegate {
 
     func textViewDidChangeSelection(_ textView: UITextView) {
         guard !adjustingSelection else { return }
-        if !inTextChange, textView.markedTextRange == nil { typingRunOpen = false }
+        if !inTextChange, textView.markedTextRange == nil {
+            typingRunOpen = false
+            // A caret move ends the chance to undo a rule with Backspace, as on the web.
+            engine.forgetSmartTypography()
+        }
         let selection = textView.selectedRange
         if textView.markedTextRange == nil {
             let aligned = EditorText.graphemeAligned(selection, in: engine.string)
@@ -630,5 +740,40 @@ extension NoteEditorController: NSTextStorageDelegate {
             let touched = engine.normalize(editedRange)
             restyle(touched)
         }
+    }
+}
+
+// MARK: - UITextPasteDelegate
+
+/// Drops arrive here. A drop is plain text only: its text is read and pasted as a
+/// plain-text paste would be; an image or a file dropped alone inserts nothing. Paste
+/// itself goes through `NoteTextView.paste(_:)`, not here.
+extension NoteEditorController: UITextPasteDelegate {
+    func textPasteConfigurationSupporting(_ textPasteConfigurationSupporting: any UITextPasteConfigurationSupporting, transform item: any UITextPasteItem) {
+        guard textView.isEditable, item.itemProvider.canLoadObject(ofClass: NSString.self) else {
+            item.setNoResult()
+            return
+        }
+        _ = item.itemProvider.loadObject(ofClass: NSString.self) { value, _ in
+            if let text = value as? String {
+                item.setResult(string: text)
+            } else {
+                item.setNoResult()
+            }
+        }
+    }
+
+    func textPasteConfigurationSupporting(_ textPasteConfigurationSupporting: any UITextPasteConfigurationSupporting, performPasteOf attributedString: NSAttributedString, to textRange: UITextRange) -> UITextRange {
+        let start = textView.offset(from: textView.beginningOfDocument, to: textRange.start)
+        let end = textView.offset(from: textView.beginningOfDocument, to: textRange.end)
+        let range = NSRange(location: start, length: end - start)
+        guard textView.isEditable, !attributedString.string.isEmpty else { return textRange }
+        setSelection(range)
+        paste(.plainText(attributedString.string, marks: engine.pasteContextMarks(at: range)), name: "Drop")
+        return textView.selectedTextRange ?? textRange
+    }
+
+    func textPasteConfigurationSupporting(_ textPasteConfigurationSupporting: any UITextPasteConfigurationSupporting, shouldAnimatePasteOf attributedString: NSAttributedString, to textRange: UITextRange) -> Bool {
+        false
     }
 }
