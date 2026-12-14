@@ -82,9 +82,10 @@ struct SignInScreen: View {
     }
 }
 
-/// "Unlock your notes", after the web's unlock panel, without "Remember this browser"
-/// (Face ID, item 106). "Use your recovery key" swaps the passphrase form for
-/// `RecoveryKeyForm`, as on the web.
+/// "Unlock your notes", after the web's unlock panel. "Use your recovery key" swaps the
+/// passphrase form for `RecoveryKeyForm`, as on the web. When Face ID unlock is on and a
+/// key is stored, a "Unlock with Face ID" button sits above the passphrase form, which
+/// stays. The prompt never opens on its own: the reader taps the button.
 struct UnlockScreen: View {
     let notice: String?
     let lockoutSeconds: Int?
@@ -95,6 +96,9 @@ struct UnlockScreen: View {
     var onUseRecoveryKey: () -> Void = {}
     var onUsePassphrase: () -> Void = {}
     var onRecoveryKey: (_ recoveryKey: String) -> Void = { _ in }
+    /// Face ID or Touch ID, when offered.
+    var biometricOffer: BiometricKind? = nil
+    var onBiometric: () -> Void = {}
     let onSignOut: () -> Void
 
     @State private var passphrase = ""
@@ -113,7 +117,8 @@ struct UnlockScreen: View {
                 passphraseForm
             }
         }
-        .onAppear { if !usesRecoveryKey { fieldFocused = true } }
+        // With Face ID offered, the keyboard does not open over its button.
+        .onAppear { if !usesRecoveryKey, biometricOffer == nil { fieldFocused = true } }
     }
 
     private var bodyText: String {
@@ -122,6 +127,10 @@ struct UnlockScreen: View {
     }
 
     @ViewBuilder private var passphraseForm: some View {
+            if let biometricOffer {
+                BiometricUnlockButton(kind: biometricOffer, isWorking: isWorking, action: onBiometric)
+                    .padding(.bottom, 20)
+            }
             SessionField(label: UnlockCopy.fieldLabel) {
                 SecureField(UnlockCopy.placeholder, text: $passphrase, prompt: Text(UnlockCopy.placeholder).foregroundStyle(Theme.textPlaceholder))
                     .textContentType(.password)
@@ -183,6 +192,11 @@ struct NeedsWebSetupScreen: View {
 
 #Preview("Sign in, light") {
     SignInScreen(error: SignInErrorText.invalidCredentials, isWorking: false, onSignIn: { _, _ in })
+        .preferredColorScheme(.light)
+}
+
+#Preview("Unlock with Face ID, light") {
+    UnlockScreen(notice: nil, lockoutSeconds: nil, isWorking: false, onUnlock: { _ in }, biometricOffer: .faceID, onSignOut: {})
         .preferredColorScheme(.light)
 }
 

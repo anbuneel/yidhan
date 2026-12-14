@@ -13,6 +13,9 @@
 		<string>CourierPrime-Italic.ttf</string>
 		<string>CourierPrime-BoldItalic.ttf</string>
 	</array>
+	<!-- Shown once, the first time Face ID unlock is turned on in Settings (item 106). -->
+	<key>NSFaceIDUsageDescription</key>
+	<string>Yidhan uses Face ID to unlock your notes, if you turn it on in Settings.</string>
 	<!-- The Supabase project, from build settings in ios/Config/Yidhan.xcconfig and the
 	     gitignored Local.xcconfig. Empty values mean "not configured": no network call. -->
 	<key>YidhanSupabaseHost</key>
