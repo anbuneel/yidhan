@@ -16,20 +16,32 @@ public enum PassphraseSuggestion {
     public static let wordCount = 6
     public static let separator = "-"
 
-    /// The web's `PASSPHRASE_WORDS`, in its order. Empty if the bundled file is missing,
-    /// and then `make()` offers nothing.
-    public static let words: [String] = loadWords()
+    /// The length of the web's `PASSPHRASE_WORDS`. `PassphraseWordListTests` checks it
+    /// against `src/data/passphraseWords.ts`, so a change there fails until this moves.
+    public static let expectedWordCount = 1831
 
-    /// A new suggestion from the system's secure random source. Nil when the word list
-    /// did not load.
+    /// The web's `PASSPHRASE_WORDS`, in its order. Empty when the bundled file is
+    /// missing or is not the expected list, and then `make()` offers nothing and step 1
+    /// asks the reader to type their own.
+    public static let words: [String] = usable(loadWords())
+
+    /// A new suggestion from the system's secure random source. Nil when the bundled
+    /// list is missing or not the expected one.
     public static func make() -> String? {
+        // `words` is checked once, when it loads.
+        guard !words.isEmpty else { return nil }
         var generator = SystemRandomNumberGenerator()
-        return make(words: words) { UInt32.random(in: .min ... .max, using: &generator) }
+        return draw(from: words) { UInt32.random(in: .min ... .max, using: &generator) }
     }
 
-    /// A suggestion from `next`, for tests. Nil for an empty list.
+    /// A suggestion from `next`, for tests. Nil unless `words` is the expected list.
     static func make(words: [String], next: () -> UInt32) -> String? {
-        guard !words.isEmpty else { return nil }
+        // Fails closed: six words from a truncated list would still pass the policy.
+        guard !usable(words).isEmpty else { return nil }
+        return draw(from: words, next: next)
+    }
+
+    private static func draw(from words: [String], next: () -> UInt32) -> String {
         var picked: [String] = []
         for _ in 0..<wordCount {
             picked.append(words[uniformIndex(below: words.count, next: next)])
@@ -47,6 +59,17 @@ public enum PassphraseSuggestion {
             let value = UInt64(next())
             if value < limit { return Int(value % UInt64(count)) }
         }
+    }
+
+    /// `words` when it is the expected list: the exact count, each word three to eight
+    /// lowercase letters, no word twice. Otherwise empty.
+    static func usable(_ words: [String]) -> [String] {
+        guard
+            words.count == expectedWordCount,
+            Set(words).count == words.count,
+            words.allSatisfy({ $0.wholeMatch(of: /[a-z]{3,8}/) != nil })
+        else { return [] }
+        return words
     }
 
     /// One word per line. Lines that start with `#` (the licence) and blank lines are

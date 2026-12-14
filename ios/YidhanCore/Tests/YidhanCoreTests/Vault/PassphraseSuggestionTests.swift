@@ -37,7 +37,7 @@ struct PassphraseWordListTests {
     @Test func theBundledListIsTheWebsWordForWordInOrder() throws {
         let web = try RepoFiles.webWords()
         // A floor, so a parse that found nothing fails instead of comparing two empty lists.
-        #expect(web.count == 1831)
+        #expect(web.count == PassphraseSuggestion.expectedWordCount)
         #expect(PassphraseSuggestion.words.count == web.count)
         #expect(PassphraseSuggestion.words == web)
         if PassphraseSuggestion.words != web {
@@ -97,6 +97,22 @@ struct PassphraseSuggestionTests {
         #expect(source.draws == 1)
         let one = Source([UInt32.max])
         #expect(PassphraseSuggestion.uniformIndex(below: 1, next: one.next) == 0)
+    }
+
+    /// A truncated bundled file must not become a short list to draw from.
+    @Test(arguments: [1, 10, 1830])
+    func aShortListOffersNothing(count: Int) {
+        let words = Array(PassphraseSuggestion.words.prefix(count))
+        #expect(words.count == count)
+        let source = Source(Array(repeating: 3, count: 6))
+        #expect(PassphraseSuggestion.make(words: words, next: source.next) == nil)
+        #expect(source.draws == 0)
+        #expect(PassphraseSuggestion.usable(words).isEmpty)
+    }
+
+    @Test func aLongerListOffersNothingEither() {
+        let words = PassphraseSuggestion.words + ["extra"]
+        #expect(PassphraseSuggestion.make(words: words, next: { 0 }) == nil)
     }
 
     @Test func anEmptyListOffersNothing() {
