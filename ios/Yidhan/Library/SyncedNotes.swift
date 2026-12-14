@@ -33,20 +33,36 @@ final class SyncedNotes {
     let session: NoteSyncSession
     @ObservationIgnored private let keyHolder: VaultKeyHolder
     @ObservationIgnored private let registry: OpenNoteRegistry<NoteScreenModel>
+    /// Pin, tags, trash and delete (172-1).
+    let actions: NoteActions
 
     init(session: NoteSyncSession, keyHolder: VaultKeyHolder) {
         self.session = session
         self.keyHolder = keyHolder
-        registry = OpenNoteRegistry(session: session, keyHolder: keyHolder, hooks: .init(
+        let registry = OpenNoteRegistry<NoteScreenModel>(session: session, keyHolder: keyHolder, hooks: .init(
             flush: { model, reason in model.flush(reason) },
-            close: { model in model.leaveWithoutSaving() }
+            close: { model in model.leaveWithoutSaving() },
+            holdsUnsavedWords: { model in model.holdsUnsavedOrComposingWords }
         ))
+        self.registry = registry
+        actions = NoteActions(session: session, keys: { keyHolder.keys }, keyHolder: keyHolder)
+        // A trash made here saves and closes the note's screen first.
+        actions.closeOpenNote = { [weak registry] noteId in registry?.closeBeforeLocalChange(noteId) ?? true }
     }
 
     /// True once the key cleared: every model is gone and nothing opens.
     var isRetired: Bool { registry.isRetired }
 
-    func retire() { registry.retire() }
+    func retire() {
+        registry.retire()
+        actions.retire()
+    }
+
+    /// The open note was trashed or deleted on another device while its screen held
+    /// unsaved words; the screen stays open (`OpenNoteRegistry.removedWhileOpen`).
+    func removedElsewhere(_ noteId: LowercaseUUID) -> Bool {
+        registry.removedWhileOpen.contains(noteId)
+    }
 
     /// Saves every open note now. Called before the app goes to the background, so the
     /// background push carries the newest words.
@@ -81,6 +97,10 @@ final class SyncedNotes {
     /// line to "Synced" once the server confirmed.
     func storeChanged() {
         registry.settleConflicts()
+        // Trashed or deleted on another device: close the screen, as the web does,
+        // unless it holds unsaved words.
+        registry.settleRemoved()
+        actions.storeChanged()
         guard let keys = keyHolder.keys else { return }
         for noteId in registry.openIds {
             guard let model = registry.model(noteId), let store = registry.store(noteId) else { continue }
@@ -111,6 +131,16 @@ final class SyncedNotes {
     }
 }
 
+extension NoteScreenModel {
+    /// Unsaved words, counting a word still being composed. The document leaves marked
+    /// text out, so the autosaver alone would call a composing screen clean.
+    var holdsUnsavedOrComposingWords: Bool {
+        guard let saver = autosaver else { return false }
+        if titleView.markedTextRange != nil || controller?.textView.markedTextRange != nil { return true }
+        return saver.holdsUnsavedWords
+    }
+}
+
 /// Where a library row leads for the test account: the conflict screen when the note
 /// has two versions, otherwise the note screen. A locked note never gets here: its row
 /// is not a link, and the store opens it `.locked` if it ever did.
@@ -135,20 +165,45 @@ private struct SyncedNoteView: View {
     let noteId: LowercaseUUID
     @Bindable var model: NoteScreenModel
     @Environment(\.dismiss) private var dismiss
+    @State private var pickingTags = false
 
     var body: some View {
+        // Read so a pin or tag change made anywhere redraws the menu and the tag line.
+        let _ = notes.session.revision
+        let editable = model.autosaver != nil
         NoteScreen(model: model)
-            .navigationBarBackButtonHidden(model.autosaver != nil)
+            .navigationBarBackButtonHidden(editable)
             .toolbar {
-                if model.autosaver != nil {
+                if editable {
                     ToolbarItem(placement: .topBarLeading) {
                         // Closing saves first; a failed save asks before it leaves.
                         Button(LibraryCopy.title, systemImage: "chevron.backward") { model.requestClose() }
                             .labelStyle(.titleAndIcon)
                             .accessibilityIdentifier("note-close")
                     }
+                    if notes.session.databaseBehind == nil, notes.actions.offersActions(noteId: noteId) {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            NoteActionsMenu(
+                                actions: notes.actions,
+                                noteId: noteId,
+                                pinned: notes.session.storedNote(noteId)?.pinned ?? false,
+                                onTags: { pickingTags = true }
+                            )
+                        }
+                    }
                 }
             }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if editable, notes.removedElsewhere(noteId) {
+                    RemovedElsewhereBanner(
+                        inTrash: notes.session.storedNote(noteId)?.deletedAt != nil,
+                        onRestore: { notes.actions.restore(noteId: noteId) }
+                    )
+                } else if editable, notes.session.databaseBehind == nil, notes.actions.offersActions(noteId: noteId) {
+                    NoteTagLine(tags: notes.actions.tags(ofNote: noteId)) { pickingTags = true }
+                }
+            }
+            .sheet(isPresented: $pickingTags) { TagPickerSheet(actions: notes.actions, noteId: noteId) }
             .onAppear {
                 model.onClose = { [notes, noteId] in
                     notes.closed(noteId)
@@ -239,4 +294,6 @@ struct LibrarySyncActions {
     let destination: (LowercaseUUID) -> AnyView
     let databaseBehind: (applied: Int, required: Int)?
     let onCheckAgain: () -> Void
+    /// Pin, tags, trash and delete (172-1). Nil while the database is behind: no write.
+    var actions: NoteActions? = nil
 }

@@ -501,6 +501,22 @@ public final class NoteSyncSession {
         requestPush()
     }
 
+    /// Runs one local change from the library, the note screen or the faded view (172-1):
+    /// a pin, a tag change, a trash, a restore or a delete. When it changed something:
+    /// one library reload and one push request, as after a save. Nothing waits for the
+    /// network. Refused once the sync stopped (lock, auto-lock, sign-out): nothing is
+    /// written then, and nothing is sent.
+    @discardableResult
+    public func applyLocalChange<Result>(_ change: (LocalNoteDatabase) throws -> Result, changed: (Result) -> Bool) throws -> Result {
+        guard !isClosed, !syncStopped else { throw LocalChangeStopped() }
+        let result = try change(store)
+        if changed(result) {
+            storeChanged()
+            requestPush()
+        }
+        return result
+    }
+
     // MARK: Conflicts
 
     public func conflictPreview(noteId: LowercaseUUID, keys: MasterKey) throws -> NoteConflictPreview? {
@@ -545,3 +561,6 @@ public final class EditorNoteStore: NoteWriteStore {
         basedOn = contentHash
     }
 }
+
+/// A local change asked for after the sync stopped: the vault is locking or locked.
+public struct LocalChangeStopped: Error, Equatable, Sendable {}

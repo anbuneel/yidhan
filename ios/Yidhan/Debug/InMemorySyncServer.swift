@@ -7,11 +7,16 @@ import YidhanStore
 /// answers the requests `ServerSyncTransport` and `SyncPuller` make, with the database's
 /// rules that matter to them: `updated_at` set by the server on every write, an update
 /// filtered on the `updated_at` it was based on, and one row per id. It opens no socket
-/// and makes no request. Notes only: tags and links are empty.
+/// and makes no request. Tags and links follow the database too (172-1): one name per
+/// user, and a link needs its note and tag and goes when either goes.
 final class InMemorySyncServer: NoteWriteServer, NotePullServer, NoteLinkReader, @unchecked Sendable {
     let userId: LowercaseUUID
     private let lock = NSLock()
     private var rows: [String: ServerNoteRow] = [:]
+    private var tagRows: [String: ServerTagVersion] = [:]
+    private var linkRows: Set<LinkKey> = []
+    /// Each tag and link write, as `METHOD table`: to check order and count.
+    private(set) var tagWrites: [String] = []
     private var tick = 0
     private var offline = false
     private(set) var writes = 0
@@ -49,6 +54,19 @@ final class InMemorySyncServer: NoteWriteServer, NotePullServer, NoteLinkReader,
     var noteWrites: [String] { lock.withLock { writtenIds } }
 
     func row(_ id: String) -> ServerNoteRow? { lock.withLock { rows[id] } }
+
+    /// Another device changed the row's metadata (a pin, a trash): a new `updated_at`.
+    func replace(_ row: ServerNoteRow) {
+        lock.withLock {
+            var row = row
+            row.updatedAt = nextStamp()
+            rows[row.id] = row
+        }
+    }
+    func tagRow(_ id: String) -> ServerTagVersion? { lock.withLock { tagRows[id] } }
+    func hasLink(noteId: String, tagId: String) -> Bool { lock.withLock { linkRows.contains(LinkKey(noteId: noteId, tagId: tagId)) } }
+    var linkCount: Int { lock.withLock { linkRows.count } }
+    var tagAndLinkWrites: [String] { lock.withLock { tagWrites } }
 
     /// Another device saves `title` and `html` for `id`, under `keys`. Returns the row.
     @discardableResult
@@ -156,16 +174,89 @@ final class InMemorySyncServer: NoteWriteServer, NotePullServer, NoteLinkReader,
 
     func deleteNote(id: String) async throws {
         try enter(write: true)
-        _ = lock.withLock { rows.removeValue(forKey: id) }
+        lock.withLock {
+            if rows.removeValue(forKey: id) != nil { writtenIds.append(id) }
+            linkRows = linkRows.filter { $0.noteId != id }
+        }
     }
 
-    func tagStamp(id: String) async throws -> ServerTagVersion? { try enter(); return nil }
-    func tag(named name: String) async throws -> ServerTagVersion? { try enter(); return nil }
-    func insertTag(_ body: WriteBody) async throws -> ServerTagVersion? { throw SyncFailure.refused("tags are not part of the self-check") }
-    func updateTag(id: String, _ body: WriteBody) async throws -> ServerTagVersion? { throw SyncFailure.refused("tags are not part of the self-check") }
-    func deleteTag(id: String) async throws { throw SyncFailure.refused("tags are not part of the self-check") }
-    func insertNoteTag(noteId: String, tagId: String) async throws { throw SyncFailure.refused("tags are not part of the self-check") }
-    func deleteNoteTag(noteId: String, tagId: String) async throws { throw SyncFailure.refused("tags are not part of the self-check") }
+    // Tags and links. The database's unique `(user_id, name)` and the links' foreign keys,
+    // with their cascades.
+
+    func tagStamp(id: String) async throws -> ServerTagVersion? {
+        try enter()
+        return lock.withLock { tagRows[id].map { ServerTagVersion(id: $0.id, createdAt: $0.createdAt, updatedAt: $0.updatedAt) } }
+    }
+
+    func tag(named name: String) async throws -> ServerTagVersion? {
+        try enter()
+        return lock.withLock { tagRows.values.first { $0.name == name } }
+    }
+
+    func insertTag(_ body: WriteBody) async throws -> ServerTagVersion? {
+        try enter(write: true)
+        return try lock.withLock {
+            guard case .string(let id)? = body["id"], case .string(let name)? = body["name"] else { throw SyncFailure.refused("no id or name") }
+            if tagRows[id] != nil || tagRows.values.contains(where: { $0.name == name }) {
+                throw SyncFailure(code: "23505", message: "duplicate key")
+            }
+            let stamp = nextStamp()
+            let color: String? = if case .string(let text)? = body["color"] { text } else { "stone" }
+            let row = ServerTagVersion(id: id, name: name, color: color, createdAt: stamp, updatedAt: stamp)
+            tagRows[id] = row
+            tagWrites.append("POST tags")
+            return row
+        }
+    }
+
+    func updateTag(id: String, _ body: WriteBody) async throws -> ServerTagVersion? {
+        try enter(write: true)
+        return try lock.withLock {
+            guard var row = tagRows[id] else { return nil }
+            if case .string(let name)? = body["name"] {
+                if tagRows.values.contains(where: { $0.id != id && $0.name == name }) { throw SyncFailure(code: "23505", message: "duplicate key") }
+                row.name = name
+            }
+            if case .string(let color)? = body["color"] { row.color = color }
+            row.updatedAt = nextStamp()
+            tagRows[id] = row
+            tagWrites.append("PATCH tags")
+            return row
+        }
+    }
+
+    func deleteTag(id: String) async throws {
+        try enter(write: true)
+        lock.withLock {
+            tagRows.removeValue(forKey: id)
+            linkRows = linkRows.filter { $0.tagId != id }
+            tagWrites.append("DELETE tags")
+        }
+    }
+
+    func insertNoteTag(noteId: String, tagId: String) async throws {
+        try enter(write: true)
+        try lock.withLock {
+            guard rows[noteId] != nil, tagRows[tagId] != nil else { throw SyncFailure(code: "23503", message: "foreign key") }
+            let key = LinkKey(noteId: noteId, tagId: tagId)
+            if linkRows.contains(key) { throw SyncFailure(code: "23505", message: "duplicate key") }
+            linkRows.insert(key)
+            tagWrites.append("POST note_tags")
+        }
+    }
+
+    func deleteNoteTag(noteId: String, tagId: String) async throws {
+        try enter(write: true)
+        lock.withLock {
+            linkRows.remove(LinkKey(noteId: noteId, tagId: tagId))
+            tagWrites.append("DELETE note_tags")
+        }
+    }
+
+    private struct LinkKey: Hashable {
+        let noteId: String
+        let tagId: String
+    }
 
     // MARK: NotePullServer
 
@@ -191,14 +282,55 @@ final class InMemorySyncServer: NoteWriteServer, NotePullServer, NoteLinkReader,
         return lock.withLock { rows.keys.filter { afterId == nil || $0 > afterId! }.sorted().prefix(limit).map { $0 } }
     }
 
-    func tagsPage(updatedAfter: String?, after: PullPageKey?, limit: Int) async throws -> [ServerTagVersion] { try enter(); return [] }
-    func tagsPageById(afterId: String?, limit: Int) async throws -> [ServerTagVersion] { try enter(); return [] }
-    func tagIdsPage(afterId: String?, limit: Int) async throws -> [String] { try enter(); return [] }
-    func noteTagsPage(after: ServerNoteTagRow?, limit: Int) async throws -> [ServerNoteTagRow] { try enter(); return [] }
+    func tagsPage(updatedAfter: String?, after: PullPageKey?, limit: Int) async throws -> [ServerTagVersion] {
+        try enter()
+        return lock.withLock {
+            tagRows.values
+                .filter { row in
+                    let stamp = row.updatedAt ?? ""
+                    if let after { return (stamp, row.id) > (after.updatedAt, after.id) }
+                    if let updatedAfter { return stamp > updatedAfter }
+                    return true
+                }
+                .sorted { ($0.updatedAt ?? "", $0.id) < ($1.updatedAt ?? "", $1.id) }
+                .prefix(limit)
+                .map { $0 }
+        }
+    }
+
+    func tagsPageById(afterId: String?, limit: Int) async throws -> [ServerTagVersion] {
+        try enter()
+        return lock.withLock { tagRows.values.filter { afterId == nil || $0.id > afterId! }.sorted { $0.id < $1.id }.prefix(limit).map { $0 } }
+    }
+
+    func tagIdsPage(afterId: String?, limit: Int) async throws -> [String] {
+        try enter()
+        return lock.withLock { tagRows.keys.filter { afterId == nil || $0 > afterId! }.sorted().prefix(limit).map { $0 } }
+    }
+
+    func noteTagsPage(after: ServerNoteTagRow?, limit: Int) async throws -> [ServerNoteTagRow] {
+        try enter()
+        return lock.withLock {
+            linkRows
+                .filter { link in after.map { (link.noteId, link.tagId) > ($0.noteId, $0.tagId) } ?? true }
+                .sorted { ($0.noteId, $0.tagId) < ($1.noteId, $1.tagId) }
+                .prefix(limit)
+                .map { ServerNoteTagRow(noteId: $0.noteId, tagId: $0.tagId) }
+        }
+    }
 
     // MARK: NoteLinkReader
 
-    func noteTagsPage(forNote noteId: String, afterTagId: String?, limit: Int) async throws -> [ServerNoteTagRow] { try enter(); return [] }
+    func noteTagsPage(forNote noteId: String, afterTagId: String?, limit: Int) async throws -> [ServerNoteTagRow] {
+        try enter()
+        return lock.withLock {
+            linkRows
+                .filter { $0.noteId == noteId && (afterTagId == nil || $0.tagId > afterTagId!) }
+                .sorted { $0.tagId < $1.tagId }
+                .prefix(limit)
+                .map { ServerNoteTagRow(noteId: $0.noteId, tagId: $0.tagId) }
+        }
+    }
 
     // MARK: Schema
 

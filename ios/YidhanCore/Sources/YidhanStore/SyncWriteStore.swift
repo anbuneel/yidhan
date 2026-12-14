@@ -138,10 +138,18 @@ extension LocalNoteDatabase {
 
     /// A pin, trash or restore the server confirmed. The reply has no content hash, so
     /// the server version this device last saw (`lastSyncedAt`, `serverUpdatedAt`,
-    /// `serverUpdatedAtRaw`) is left alone, and a conflict stays a conflict.
-    func markNoteMetadataSynced(noteId: String) throws {
+    /// `serverUpdatedAtRaw`) is left alone, and a conflict stays a conflict. A newer
+    /// write for the note still queued (a restore after the trash being confirmed)
+    /// leaves it pending, as `adoptServerMetadata` does (172-1).
+    func markNoteMetadataSynced(noteId: String, clientMutationId: String) throws {
         try checkWritable(userId)
         try queue.write { db in
+            let newer = try Int.fetchOne(
+                db,
+                sql: "SELECT COUNT(*) FROM syncQueue WHERE entityType = 'note' AND entityId = ? AND clientMutationId <> ?",
+                arguments: [noteId, clientMutationId]
+            ) ?? 0
+            guard newer == 0 else { return }
             try db.execute(
                 sql: """
                 UPDATE notes SET syncStatus = CASE

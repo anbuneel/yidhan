@@ -708,6 +708,9 @@ final class FakeWriteServer: @unchecked Sendable {
     private func updateTag(_ request: WriteRequest, userId: String) -> Reply {
         guard let body = request.bodyObject, let id = filter(request, "id") else { return .pgError(400, code: "PGRST102", message: "bad body") }
         guard var row = tagsById[id], row.userId == userId else { return writeReply(request, row: nil, created: false) }
+        if let name = body["name"] as? String, tagsById.values.contains(where: { $0.userId == userId && $0.id != id && $0.name == name }) {
+            return .pgError(409, code: "23505", message: "duplicate key value violates unique constraint \"tags_user_id_name_key\"")
+        }
         if let name = body["name"] as? String { row.name = name }
         if let color = body["color"] as? String { row.color = color }
         row.updatedAt = stampLocked()
