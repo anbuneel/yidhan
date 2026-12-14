@@ -87,6 +87,11 @@ struct SetupAndDeletionCopyTests {
         // Both Copy buttons, the recovery key's and the suggested passphrase's, go through it.
         #expect(setup.components(separatedBy: "copyOnThisDeviceOnly(").count == 4)
         #expect(setup.contains(".localOnly: true"))
+        // The suggested passphrase has no text selection: the system's Copy from that menu
+        // writes to the general pasteboard with no expiry, around the helper.
+        let suggested = try #require(setup.range(of: "@ViewBuilder private var suggested"))
+        let buttons = try #require(setup.range(of: "@ViewBuilder private var suggestionButtons"))
+        #expect(!setup[suggested.upperBound..<buttons.lowerBound].contains(".textSelection"))
         #expect(setup.contains(".expirationDate"))
         #expect(!(try String(contentsOf: app.appending(path: "Yidhan/Settings/DeletionViews.swift"), encoding: .utf8)).contains("UIPasteboard"))
     }

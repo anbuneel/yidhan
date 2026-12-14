@@ -177,7 +177,8 @@ struct SetupPassphraseStep: View {
                 .font(.system(.body, design: .monospaced))
                 .lineSpacing(6)
                 .foregroundStyle(Theme.textPrimary)
-                .textSelection(.enabled)
+                // No text selection: the system's Copy would put it on the general
+                // pasteboard with no expiry. The Copy button is the only way out.
                 .privacySensitive()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
