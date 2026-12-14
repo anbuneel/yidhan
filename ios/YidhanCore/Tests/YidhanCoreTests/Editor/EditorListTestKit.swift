@@ -39,6 +39,7 @@ final class EditorDriver {
     func select(_ range: NSRange) {
         selection = EditorText.graphemeAligned(range, in: engine.string)
         engine.clearPendingMarks(unlessAt: selection.location)
+        engine.forgetSmartTypography()
     }
 
     func at(_ location: Int) { select(NSRange(location: location, length: 0)) }
@@ -127,6 +128,31 @@ final class EditorDriver {
         case .key(let name): press(Self.key(named: name))
         case .type(let text): type(text)
         case .command(let name): command(name)
+        case .pasteHTML(let html): paste(.html(html))
+        case .pasteText(let text): paste(.pasteText(text, marks: engine.pasteContextMarks(at: selection)))
+        case .typeKeys(let text): typeKeys(text)
+        }
+    }
+
+    /// A paste, as the app's `paste(_:)` sends it to the engine.
+    func paste(_ slice: PasteSlice) {
+        at(engine.paste(slice, replacing: selection))
+        session.contentDidChange()
+    }
+
+    /// Typing on a keyboard with Smart typography on, one character at a time, as the
+    /// app's text view delegate routes it: a character that sets off a rule goes to the
+    /// engine, anything else is typed as UIKit types it.
+    func typeKeys(_ text: String) {
+        for character in text.unicodeScalars.map(String.init) {
+            if engine.smartTypographyMatch(typing: character, over: selection) != nil {
+                let marks = engine.typingState(at: selection).marks
+                let caret = engine.typeWithSmartTypography(character, over: selection, marks: marks).caret
+                selection = NSRange(location: caret, length: 0)
+                session.contentDidChange()
+            } else {
+                type(character)
+            }
         }
     }
 
