@@ -17,16 +17,19 @@ struct SettingsScreen: View {
     let userId: LowercaseUUID?
     let onDone: () -> Void
     let start: Start
+    /// The deletion status, request and cancel (169-5). Nil: no Account section.
+    let deletion: AccountDeletionModel?
 
     @State private var exporter: ExportController
     @State private var isSharing = false
     @Environment(\.colorScheme) private var colorScheme
 
-    init(settings: AppSettings, library: Library, userId: LowercaseUUID?, start: Start = .nothing, onDone: @escaping () -> Void) {
+    init(settings: AppSettings, library: Library, userId: LowercaseUUID?, deletion: AccountDeletionModel? = nil, start: Start = .nothing, onDone: @escaping () -> Void) {
         self.settings = settings
         self.userId = userId
         self.start = start
         self.onDone = onDone
+        self.deletion = deletion
         _exporter = State(initialValue: ExportController(library: library))
     }
 
@@ -36,6 +39,9 @@ struct SettingsScreen: View {
                 appearance
                 if let userId { autoLock(for: userId) }
                 export
+                if let deletion, deletion.isAvailable {
+                    DeletionSection(deletion: deletion, now: Date())
+                }
                 about
             }
             .scrollContentBackground(.hidden)
@@ -72,6 +78,20 @@ struct SettingsScreen: View {
         .onDisappear {
             isSharing = false
             exporter.stop()
+        }
+        // "Letting go" and "Confirm it's you", over settings.
+        .sheet(isPresented: Binding(
+            get: { deletion?.step != nil },
+            set: { shown in if !shown { deletion?.close() } }
+        )) {
+            if let deletion {
+                LettingGoSheet(deletion: deletion)
+                    .appearance(settings)
+            }
+        }
+        .task {
+            guard let deletion, start == .nothing else { return }
+            await deletion.refresh()
         }
         // The App Switcher snapshot must not show this sheet either.
         .privacyCover()
@@ -237,6 +257,7 @@ struct SettingsSheetHost<Content: View>: View {
     let settings: AppSettings
     let library: Library
     let userId: LowercaseUUID?
+    var deletion: AccountDeletionModel?
     @ViewBuilder let content: (_ openSettings: @escaping () -> Void) -> Content
 
     @State private var isOpen = false
@@ -244,7 +265,7 @@ struct SettingsSheetHost<Content: View>: View {
     var body: some View {
         content { isOpen = true }
             .sheet(isPresented: $isOpen) {
-                SettingsScreen(settings: settings, library: library, userId: userId) { isOpen = false }
+                SettingsScreen(settings: settings, library: library, userId: userId, deletion: deletion) { isOpen = false }
                     .appearance(settings)
             }
     }

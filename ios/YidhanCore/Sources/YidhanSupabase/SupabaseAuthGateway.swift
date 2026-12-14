@@ -4,9 +4,11 @@ import Supabase
 import YidhanCore
 
 /// `AuthGateway` over supabase-swift: email and password sign-in, Google and GitHub
-/// sign-in with PKCE, sign-out, session restore, a fresh read of the user's metadata, the library pull, and `metadataStore`
-/// for the vault procedures. That store is the only write: there is no table write and
-/// no RPC call, and the library pull only reads.
+/// sign-in with PKCE, sign-out, session restore, a fresh read of the user's metadata, the
+/// library pull, and `metadataStore` and `accountSetupStore` for the vault procedures.
+/// Besides those stores, the only writes are the deletion request and its cancel
+/// (`SupabaseAccountDeletion`, 169-5). There is no table write, and the library pull only
+/// reads.
 ///
 /// The auth session (access and refresh token) is kept by supabase-swift in its storage,
 /// the Keychain by default, so a launch can restore it. That is the sign-in, not the
@@ -24,6 +26,8 @@ public final class SupabaseAuthGateway: AuthGateway {
     /// The browser sheet for Google and GitHub. Nil: no OAuth sign-in.
     private let webSession: (any WebAuthenticationSession)?
     private let oauthFlows = OAuthFlows()
+    /// The deletion status, re-auth, request and cancel (169-5).
+    private let deletion: SupabaseAccountDeletion
     /// Tests only: runs after the authorize URL is built and before the sheet step, so a
     /// test can cancel in that gap.
     nonisolated(unsafe) var beforeSheet: (@Sendable () async -> Void)?
@@ -78,6 +82,7 @@ public final class SupabaseAuthGateway: AuthGateway {
         )
         self.reader = reader
         metadataReader = reader
+        deletion = SupabaseAccountDeletion(client: client, baseURL: configuration.url, anonKey: configuration.anonKey, urlSession: urlSession)
         notePuller = SupabaseNotePuller(
             client: client,
             restURL: configuration.url.appending(path: "rest/v1"),
@@ -101,6 +106,24 @@ public final class SupabaseAuthGateway: AuthGateway {
             mayWrite: mayWrite
         )
     }
+
+    public func accountSetupStore(
+        for userId: LowercaseUUID,
+        mayWrite: @escaping @Sendable () async -> Bool
+    ) -> (any AccountMetadataStore)? {
+        SupabaseMetadataStore(
+            client: client,
+            reader: reader,
+            userURL: reader.userURL,
+            anonKey: configuration.anonKey,
+            urlSession: urlSession,
+            userId: userId,
+            purpose: .setup,
+            mayWrite: mayWrite
+        )
+    }
+
+    public var accountDeletion: (any AccountDeletionGateway)? { deletion }
 
     public func restoreSession() async throws -> SignedInUser? {
         // A verifier left by a flow the app never finished (a crash or a force-quit with

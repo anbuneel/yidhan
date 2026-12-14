@@ -183,11 +183,12 @@ struct OAuthRecordingTests {
         #expect(harness.hasStoredSession)
     }
 
-    @Test func anAccountWithNoVaultSeesFinishSetupAndSendsNoWrite() async {
+    @Test func anAccountWithNoVaultSeesSetupAndSendsNoWrite() async {
         let harness = OAuthHarness(accounts: ["no-salt"], signIn: "no-salt")
         await harness.session.start()
         await harness.session.signIn(with: .github)
-        #expect(harness.session.screen == .needsWebSetup)
+        // 169-5: set up on the phone, as a password account is.
+        #expect(harness.session.screen == .setUp)
         #expect(harness.recorder.violations.isEmpty, "\(harness.recorder.violations)")
         #expect(harness.recorder.requests.map(\.description) == ["POST /auth/v1/token?grant_type=pkce", "GET /auth/v1/user"])
     }

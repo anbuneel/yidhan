@@ -45,7 +45,7 @@ public enum JSONValue: Sendable, Equatable {
     }
 
     /// JavaScript truthiness, for the web's `if (metadata.encryption_salt)` checks.
-    var isTruthy: Bool {
+    public var isTruthy: Bool {
         switch self {
         case .null: false
         case .bool(let value): value

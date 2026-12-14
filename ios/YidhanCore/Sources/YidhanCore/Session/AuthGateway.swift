@@ -22,9 +22,10 @@ public enum AuthGatewayError: Error, Equatable, Sendable {
     case server(message: String)
 }
 
-/// What the app needs from the auth backend. Its one way to write is `metadataStore`,
-/// for the vault procedures: no table writes, no RPC. `YidhanSupabase` implements it
-/// over supabase-swift; tests implement it with fakes.
+/// What the app needs from the auth backend. It writes in two ways only: the metadata
+/// stores, for the vault procedures and account setup, and `accountDeletion`, for the
+/// deletion request and its cancel (169-5). No table writes. `YidhanSupabase` implements
+/// it over supabase-swift; tests implement it with fakes.
 public protocol AuthGateway: Sendable {
     /// The stored session's user, or nil when none is stored.
     ///
@@ -67,6 +68,20 @@ public protocol AuthGateway: Sendable {
         for userId: LowercaseUUID,
         mayWrite: @escaping @Sendable () async -> Bool
     ) -> (any AccountMetadataStore)?
+
+    /// A store for one new-account setup (`AccountSetup.commit`), for `userId` only. It
+    /// may also write `encryption_salt` and `encryption_version`, which no other store
+    /// writes, and like `metadataStore` it asks `mayWrite` immediately before it sends.
+    /// Nil when this gateway cannot set an account up: the app then says to finish setup
+    /// on the web.
+    func accountSetupStore(
+        for userId: LowercaseUUID,
+        mayWrite: @escaping @Sendable () async -> Bool
+    ) -> (any AccountMetadataStore)?
+
+    /// The deletion status, the re-auth, the request and the cancel (169-5). Nil when
+    /// this gateway has none.
+    var accountDeletion: (any AccountDeletionGateway)? { get }
 }
 
 extension AuthGateway {
@@ -79,6 +94,16 @@ extension AuthGateway {
     }
 
     public var notePuller: (any NotePuller)? { nil }
+
+    /// A gateway that does not say otherwise cannot set an account up.
+    public func accountSetupStore(
+        for userId: LowercaseUUID,
+        mayWrite: @escaping @Sendable () async -> Bool
+    ) -> (any AccountMetadataStore)? {
+        nil
+    }
+
+    public var accountDeletion: (any AccountDeletionGateway)? { nil }
 
     /// A gateway that does not say otherwise has no OAuth sign-in.
     public func signIn(with provider: OAuthProvider) async throws -> SignedInUser {
