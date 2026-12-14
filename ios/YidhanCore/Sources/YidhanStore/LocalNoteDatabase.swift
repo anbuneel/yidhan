@@ -7,8 +7,9 @@ import YidhanCore
 ///
 /// Ciphertext only. The notes table has no title or content column, and nothing
 /// decrypted is ever handed to SQLite, so its journal and temp files cannot hold any
-/// either. Nothing here drains the queue: the uploader, pulls and realtime are
-/// milestone 168.
+/// either. Queue operations are in `SyncQueue.swift` and the drain in
+/// `SyncDrain.swift` (168-1); the real transport, pulls and realtime are later 168
+/// sessions.
 ///
 /// One file per user: `<directory>/<userId>/notes.sqlite`. Signing in as another user
 /// opens another file, so the second user sees none of the first user's rows, and the
@@ -30,15 +31,31 @@ public final class LocalNoteDatabase: NoteWriteStore, @unchecked Sendable {
         /// The file was written by a newer build, with migrations this build does not
         /// know. It is never downgraded.
         case newerSchema
+        /// The server database is known to be behind the migration level this build
+        /// requires (`SchemaGuard`). Every write is refused until it catches up.
+        case databaseBehind(appliedVersion: Int, requiredVersion: Int)
+        /// A note create or update must go through `apply`, which writes the row and
+        /// its entry together. `enqueue` refuses it.
+        case notQueueable
+        /// An entry whose operation does not fit its entity type, or a noteTag id that
+        /// is not `<noteId>:<tagId>`.
+        case invalidEntry
+        /// The drain's transport is for another user.
+        case transportForAnotherUser
     }
 
     public let userId: LowercaseUUID
     public let databaseURL: URL
     private let testAccount: TestAccountSetting
-    private let queue: DatabaseQueue
+    let queue: DatabaseQueue
+    /// The server's schema answer. Every write checks it (`checkWritable`).
+    public let schemaGate: SchemaGate
 
     /// Tests use this to fail a write between the row and the queue entry.
     var betweenRowAndQueue: ((Database) throws -> Void)?
+    /// Tests use this to fail the write that records a send's outcome, inside its
+    /// transaction, as a crash after the send would.
+    var beforeRecordingOutcome: ((QueueEntryRow) throws -> Void)?
 
     // MARK: Opening
 
@@ -50,22 +67,27 @@ public final class LocalNoteDatabase: NoteWriteStore, @unchecked Sendable {
 
     /// Opens, creating and migrating if needed, the database for `userId`. Refused
     /// before anything touches the disk when `EditingPermission` does not allow the user.
+    ///
+    /// `schemaGate` is the app's shared schema answer. The default fails open, as the
+    /// web does before its check answers; the app passes the gate its check updates.
     public static func open(
         userId: LowercaseUUID,
         testAccount: TestAccountSetting,
-        directory: URL? = nil
+        directory: URL? = nil,
+        schemaGate: SchemaGate = SchemaGate()
     ) throws -> LocalNoteDatabase {
         guard EditingPermission.allowsEditing(userId: userId, testAccount: testAccount) else {
             throw Failure.editingNotAllowed
         }
-        return try openWithoutPermissionCheck(userId: userId, testAccount: testAccount, directory: directory)
+        return try openWithoutPermissionCheck(userId: userId, testAccount: testAccount, directory: directory, schemaGate: schemaGate)
     }
 
     /// Opens without the permission check, so tests can show that `apply` checks again.
     static func openWithoutPermissionCheck(
         userId: LowercaseUUID,
         testAccount: TestAccountSetting,
-        directory: URL?
+        directory: URL?,
+        schemaGate: SchemaGate = SchemaGate()
     ) throws -> LocalNoteDatabase {
         let root = try directory ?? defaultDirectory()
         let userDirectory = root.appendingPathComponent(userId.value, isDirectory: true)
@@ -86,14 +108,15 @@ public final class LocalNoteDatabase: NoteWriteStore, @unchecked Sendable {
         }
         try migrator.migrate(queue)
         try StoreFiles.protect(url)
-        return LocalNoteDatabase(userId: userId, url: url, testAccount: testAccount, queue: queue)
+        return LocalNoteDatabase(userId: userId, url: url, testAccount: testAccount, queue: queue, schemaGate: schemaGate)
     }
 
-    private init(userId: LowercaseUUID, url: URL, testAccount: TestAccountSetting, queue: DatabaseQueue) {
+    private init(userId: LowercaseUUID, url: URL, testAccount: TestAccountSetting, queue: DatabaseQueue, schemaGate: SchemaGate) {
         self.userId = userId
         databaseURL = url
         self.testAccount = testAccount
         self.queue = queue
+        self.schemaGate = schemaGate
     }
 
     // MARK: Writing
@@ -191,16 +214,20 @@ public final class LocalNoteDatabase: NoteWriteStore, @unchecked Sendable {
     }
     #endif
 
-    private func checkWritable(_ writeUserId: LowercaseUUID) throws {
+    /// Runs before every write: local saves, queue changes and the drain.
+    func checkWritable(_ writeUserId: LowercaseUUID) throws {
         // The same check the UI makes, here again, so a UI bug cannot write.
         guard EditingPermission.allowsEditing(userId: userId, testAccount: testAccount) else {
             throw Failure.editingNotAllowed
         }
         guard writeUserId == userId else { throw Failure.wrongUser }
+        if case .databaseBehind(let applied, let required) = schemaGate.compatibility {
+            throw Failure.databaseBehind(appliedVersion: applied, requiredVersion: required)
+        }
     }
 
     /// `createPendingSyncQueueEntry` in `offlineDb.ts`.
-    private static func insertQueueEntry(
+    static func insertQueueEntry(
         _ db: Database,
         operation: String,
         entityType: String,
@@ -355,4 +382,38 @@ public struct QueueEntryRow: Equatable, Sendable {
         blockedAt = row["blockedAt"]
         updatedAt = row["updatedAt"]
     }
+
+    /// For tests of the batch builder, which needs no database.
+    init(
+        id: Int64,
+        clientMutationId: String = UUID().uuidString.lowercased(),
+        operation: String,
+        entityType: String,
+        entityId: String,
+        payload: String = "{}",
+        createdAt: Int64 = 0,
+        retryCount: Int = 0,
+        status: String = "pending",
+        lastError: String? = nil,
+        lastAttemptAt: Int64? = nil,
+        blockedAt: Int64? = nil,
+        updatedAt: Int64 = 0
+    ) {
+        self.id = id
+        self.clientMutationId = clientMutationId
+        self.operation = operation
+        self.entityType = entityType
+        self.entityId = entityId
+        self.payload = payload
+        self.createdAt = createdAt
+        self.retryCount = retryCount
+        self.status = status
+        self.lastError = lastError
+        self.lastAttemptAt = lastAttemptAt
+        self.blockedAt = blockedAt
+        self.updatedAt = updatedAt
+    }
+
+    /// `entityType:entityId`, the key the batch builder splits on.
+    public var entityKey: String { "\(entityType):\(entityId)" }
 }
