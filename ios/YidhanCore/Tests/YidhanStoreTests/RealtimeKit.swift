@@ -18,7 +18,21 @@ final class FakeRealtimeSource: RealtimeSource, @unchecked Sendable {
     private var lastHandler: (@Sendable (RealtimeEvent) -> Void)?
     private(set) var subscribeCount = 0
     private(set) var cancelCount = 0
+    /// Every subscribe asked for, failed ones too.
+    private(set) var attempts = 0
+    private var onEnded: (@Sendable () -> Void)?
+    /// Every subscribe's `onEnded`, kept after a cancel, as a late status change would.
+    private var allEndings: [@Sendable () -> Void] = []
     var failSubscribe = false
+    /// Thrown by every subscribe while set, in place of the transport failure.
+    var subscribeError: (any Error)?
+    /// How long a subscribe takes before it answers, as joining channels does.
+    var subscribeDelay: Duration?
+    /// Holds the next subscribe until the test opens it.
+    var subscribeHold: SubscribeHold?
+    /// Runs inside a subscribe that works, after the streams are open and before the
+    /// handle is returned: a channel that ends while the subscribe is still returning.
+    var beforeReturning: (@Sendable () -> Void)?
     /// How long a cancel takes, as removing a channel over the socket does. The fake's
     /// channels are shared by name, as the real source's are: a late cancel of an old
     /// handle closes the stream a newer subscribe opened.
@@ -29,13 +43,48 @@ final class FakeRealtimeSource: RealtimeSource, @unchecked Sendable {
     }
 
     func subscribe(_ handler: @escaping @Sendable (RealtimeEvent) -> Void) async throws -> any RealtimeHandle {
+        try await subscribe(handler, onEnded: {})
+    }
+
+    func subscribe(_ handler: @escaping @Sendable (RealtimeEvent) -> Void, onEnded: @escaping @Sendable () -> Void) async throws -> any RealtimeHandle {
+        let (delay, hold): (Duration?, SubscribeHold?) = lock.withLock {
+            attempts += 1
+            defer { subscribeHold = nil }
+            return (subscribeDelay, subscribeHold)
+        }
+        if let delay { try? await Task.sleep(for: delay) }
+        await hold?.wait()
         try lock.withLock {
+            if let subscribeError { throw subscribeError }
             if failSubscribe { throw SyncFailure.transport(URLError(.cannotConnectToHost)) }
             subscribeCount += 1
             self.handler = handler
             lastHandler = handler
+            self.onEnded = onEnded
+            allEndings.append(onEnded)
         }
+        let before = lock.withLock { beforeReturning }
+        before?()
         return Handle(source: self)
+    }
+
+    /// The `onEnded` of the `index`th subscribe that worked, called late: after its
+    /// streams were cancelled or replaced.
+    func endLate(_ index: Int) {
+        let ending = lock.withLock { allEndings[index] }
+        ending()
+    }
+
+    /// The server closes the open streams: no more events, and the subscriber is told.
+    func end() {
+        let onEnded: (@Sendable () -> Void)? = lock.withLock {
+            defer {
+                handler = nil
+                self.onEnded = nil
+            }
+            return handler == nil ? nil : self.onEnded
+        }
+        onEnded?()
     }
 
     var isOpen: Bool { lock.withLock { handler != nil } }
@@ -55,6 +104,7 @@ final class FakeRealtimeSource: RealtimeSource, @unchecked Sendable {
     fileprivate func cancel() {
         lock.withLock {
             handler = nil
+            onEnded = nil
             cancelCount += 1
         }
     }
@@ -172,5 +222,51 @@ extension WriteHarness {
 
     func cursorRow(_ entity: String) throws -> Int64? {
         try store.queue.read { db in try Int64.fetchOne(db, sql: "SELECT cursor FROM pullCursors WHERE entity = ?", arguments: [entity]) }
+    }
+}
+
+/// A subscribe held until the test opens it.
+final class SubscribeHold: @unchecked Sendable {
+    private let lock = NSLock()
+    private var isOpen = false
+    private var arrived = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+    private var arrivals: [CheckedContinuation<Void, Never>] = []
+
+    func wait() async {
+        let arriving: [CheckedContinuation<Void, Never>] = lock.withLock {
+            arrived = true
+            defer { arrivals = [] }
+            return arrivals
+        }
+        arriving.forEach { $0.resume() }
+        await withCheckedContinuation { continuation in
+            let now = lock.withLock {
+                if isOpen { return true }
+                waiters.append(continuation)
+                return false
+            }
+            if now { continuation.resume() }
+        }
+    }
+
+    func untilArrived() async {
+        await withCheckedContinuation { continuation in
+            let now = lock.withLock {
+                if arrived { return true }
+                arrivals.append(continuation)
+                return false
+            }
+            if now { continuation.resume() }
+        }
+    }
+
+    func open() {
+        let waiting: [CheckedContinuation<Void, Never>] = lock.withLock {
+            isOpen = true
+            defer { waiters = [] }
+            return waiters
+        }
+        waiting.forEach { $0.resume() }
     }
 }

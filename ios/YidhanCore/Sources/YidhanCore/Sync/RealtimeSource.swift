@@ -36,6 +36,23 @@ public protocol RealtimeSource: Sendable {
     /// server sent them on each stream. Throws when the streams could not be opened;
     /// then nothing was subscribed.
     func subscribe(_ handler: @escaping @Sendable (RealtimeEvent) -> Void) async throws -> any RealtimeHandle
+
+    /// As `subscribe(_:)`, and calls `onEnded` at most once if the streams stop later
+    /// without a `cancel()`: the server closed a channel, or the channel failed. Not
+    /// called after `cancel()`. A source that cannot tell never calls it.
+    func subscribe(
+        _ handler: @escaping @Sendable (RealtimeEvent) -> Void,
+        onEnded: @escaping @Sendable () -> Void
+    ) async throws -> any RealtimeHandle
+}
+
+extension RealtimeSource {
+    public func subscribe(
+        _ handler: @escaping @Sendable (RealtimeEvent) -> Void,
+        onEnded: @escaping @Sendable () -> Void
+    ) async throws -> any RealtimeHandle {
+        try await subscribe(handler)
+    }
 }
 
 /// Open streams. `cancel()` closes them; no event is delivered after it returns.

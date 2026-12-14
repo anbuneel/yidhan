@@ -65,9 +65,11 @@ struct SearchableLibrary: View {
                 },
                 onSearchAll: filter?.isActive == true ? { filter?.clear() } : nil
             )
+            .refreshableScroll(onLoad)
         } else if notes.isEmpty, let filter, filter.isActive {
             // The filter leaves nothing, and no search runs: the way back to every note.
             SearchEmptyView(scopeLine: nil, clearTitle: TagCopy.allNotes, onClear: filter.clear, onSearchAll: nil)
+                .refreshableScroll(onLoad)
         } else {
             switch outcome {
             case .all:
@@ -78,6 +80,7 @@ struct SearchableLibrary: View {
                 SearchResultsList(notes: shown, highlights: highlights, refreshFailure: refreshFailure, now: now, onLoad: onLoad, actions: actions)
             case .pending:
                 SearchPendingView()
+                    .refreshableScroll(onLoad)
             }
         }
     }

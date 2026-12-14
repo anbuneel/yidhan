@@ -85,7 +85,10 @@ final class HostHarness {
     private(set) var localChanges = 0
     private(set) var refusals = 0
 
-    init(testAccount: TestAccountSetting = Kit.testAccount, retryPolicy: RetryPolicy = .standard) async throws {
+    /// The session's timers. Nothing fires until a test moves it.
+    let clock = FakeSyncClock()
+
+    init(testAccount: TestAccountSetting = Kit.testAccount, retryPolicy: RetryPolicy = .standard, liveUpdates: LiveUpdatesPolicy = .standard) async throws {
         let write = try await WriteHarness.make()
         self.write = write
         let source = source, reachability = reachability, partsBuilt = partsBuilt
@@ -100,7 +103,9 @@ final class HostHarness {
             },
             makeReachability: { reachability },
             background: background,
-            retryPolicy: retryPolicy
+            retryPolicy: retryPolicy,
+            clock: clock,
+            liveUpdates: liveUpdates
         )
         host.onLocalChange = { [weak self] in self?.localChanges += 1 }
         host.onSessionRefused = { [weak self] in self?.refusals += 1 }

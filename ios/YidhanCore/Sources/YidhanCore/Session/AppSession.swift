@@ -975,9 +975,16 @@ public final class AppSession {
     /// Read-only: the puller has no write path. The result is dropped when the epoch,
     /// the screen or the user changed while it ran, so a pull that returns after a lock,
     /// a sign-out or a sign-in as someone else shows and keeps nothing.
+    /// The first load, a pull to refresh, or Retry. From a list already shown or from a
+    /// failed load it is a refresh: the sync runs a full sync and waits for it. Without
+    /// that, Retry after a first sync that failed would read the same state again and
+    /// send nothing.
     public func loadLibrary() async {
         var refresh = false
-        if case .loaded = library.state { refresh = true }
+        switch library.state {
+        case .loaded, .failed: refresh = true
+        case .idle, .loading: break
+        }
         await loadLibrary(refresh: refresh)
     }
 

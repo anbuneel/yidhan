@@ -52,7 +52,11 @@ extension SyncEngine {
     /// Starts and stops run one at a time, in the order called: a start waits until the
     /// cancel before it has finished, so a lock and a quick unlock cannot lose the new
     /// subscription. Of two overlapping starts, the later one wins.
-    public func startRealtime(source: any RealtimeSource, links: any NoteLinkReader) async throws {
+    ///
+    /// Returns the generation of these streams: an end report names it
+    /// (`observeRealtimeEnded`), and `isRealtimeOpen(_:)` asks whether they are still open.
+    @discardableResult
+    public func startRealtime(source: any RealtimeSource, links: any NoteLinkReader) async throws -> Int {
         guard source.userId == store.userId, links.userId == store.userId else {
             throw LocalNoteDatabase.Failure.transportForAnotherUser
         }
@@ -70,17 +74,30 @@ extension SyncEngine {
             await previous?.cancel()
             // A later start or a stop came first: it owns realtime now.
             guard lock.withLock({ realtimeGeneration == generation }) else { return }
-            let subscription = try await source.subscribe { [weak self] event in
+            let subscription = try await source.subscribe({ [weak self] event in
                 self?.receiveRealtime(event, generation: generation)
-            }
+            }, onEnded: { [weak self] in
+                self?.realtimeEnded(generation: generation)
+            })
             let stale: Bool = lock.withLock {
                 guard realtimeGeneration == generation else { return true }
                 realtimeSubscription = subscription
                 return false
             }
             // A stop came while the streams were opening.
-            if stale { await subscription.cancel() }
+            if stale {
+                await subscription.cancel()
+            } else {
+                let hook = lock.withLock { afterRealtimeStored }
+                hook?()
+            }
         }.value
+        return generation
+    }
+
+    /// Whether the streams of `generation` are open and still the current ones.
+    public func isRealtimeOpen(_ generation: Int) -> Bool {
+        lock.withLock { realtimeGeneration == generation && realtimeSubscription != nil }
     }
 
     /// Ends realtime. Events already queued are dropped, and so is any event that
@@ -93,6 +110,31 @@ extension SyncEngine {
             return realtimeSubscription
         }
         _ = serialRealtime { await subscription?.cancel() }
+    }
+
+    /// Called when open streams stop on their own: the server closed a channel, or it
+    /// failed. Not called for a stop or a replacing start. The session tries again.
+    /// The observer is given the generation of the streams that ended. It may be told
+    /// late, after a newer start, so it checks the generation against its own.
+    public func observeRealtimeEnded(_ observer: (@Sendable (Int) -> Void)?) {
+        lock.withLock { realtimeEndedObserver = observer }
+    }
+
+    /// The streams of `generation` stopped without a cancel. When they are still the
+    /// current ones, they are dropped as a stop drops them, and the observer is told.
+    /// Streams a later start or a stop replaced are ignored.
+    private func realtimeEnded(generation: Int) {
+        let ended: (subscription: (any RealtimeHandle)?, observer: (@Sendable (Int) -> Void)?)? = lock.withLock {
+            guard realtimeGeneration == generation else { return nil }
+            // A start still opening these streams sees the new generation and cancels them.
+            realtimeGeneration += 1
+            realtimeLinks = nil
+            defer { realtimeSubscription = nil }
+            return (realtimeSubscription, realtimeEndedObserver)
+        }
+        guard let ended else { return }
+        _ = serialRealtime { await ended.subscription?.cancel() }
+        ended.observer?(generation)
     }
 
     /// Waits until every start and stop called so far has finished. For tests.

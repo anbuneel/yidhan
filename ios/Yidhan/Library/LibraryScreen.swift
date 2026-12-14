@@ -130,6 +130,7 @@ struct LibraryScreen: View {
                 isError: true,
                 action: (LibraryCopy.retry, { Task { await onLoad() } })
             )
+            .refreshableScroll(onLoad)
         case .loaded(let notes, let refreshFailure):
             if notes.isEmpty, let refreshFailure {
                 // An empty list from before, and the refresh failed: say so, or a failed
@@ -394,8 +395,9 @@ struct LibraryMessageView: View {
     }
 }
 
-private extension View {
-    /// Pull to refresh on a view that is not a list, such as the empty state.
+extension View {
+    /// Pull to refresh on a view that is not a list: the empty library, a failed load,
+    /// search with no match, the empty trash. The spinner stays until `onLoad` returns.
     func refreshableScroll(_ onLoad: @escaping () async -> Void) -> some View {
         GeometryReader { proxy in
             ScrollView {
