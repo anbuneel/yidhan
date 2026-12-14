@@ -20,6 +20,16 @@
 //   verbatim  the input as written. The web cannot store these: the script checks that
 //             the sanitizer would change each one. They test that the iOS gate refuses
 //             HTML that is not the stored form, and never repairs it.
+//   edit      a stored form, then an edit made in the editor: keys through its real
+//             keymaps, and the toolbar's list and block commands. Records what the web
+//             stores after the edit and where its caret ends. The iOS editor replays the
+//             same steps (EditorListCorpusTests.swift) and must store the same bytes.
+//             Where iOS differs on purpose, `ios` gives what it stores, `why`, and a
+//             `reason`: `outsideSubset` (the web's result is outside v1) or
+//             `trailingParagraph` (the web's TrailingNode paragraph exists before the
+//             edit; iOS adds it only on save).
+//             Places are [textblock index, offset in it]; see `EditPoint` in
+//             src/test/noteHtmlPipeline.ts.
 //
 // `expect` is "editable", or the reason the iOS gate gives for opening the note
 // read-only (`ReadOnlyReason` in ios/YidhanCore/Sources/YidhanCore/NoteHTML/).
@@ -38,6 +48,7 @@ const OUTPUT_PATH = 'ios/YidhanCore/Tests/Fixtures/web-note-html.json';
 const editor = (name, input, expect, options = {}) => ({ name, source: 'editor', input, expect, ...options });
 const imported = (name, input, expect) => ({ name, source: 'import', input, expect });
 const verbatim = (name, input, expect) => ({ name, source: 'verbatim', input, expect });
+const edit = (name, input, steps, ios) => ({ name, source: 'edit', input, expect: 'editable', steps, ...(ios ? { ios } : {}) });
 
 /** The 167-1 spike's 19 editable samples (Samples.swift on PR 332), and the two it refused that 167-3 opens. Already stored forms. */
 function spikeEditable() {
@@ -343,6 +354,181 @@ function refusals() {
   ];
 }
 
+/**
+ * List editing (167-4): what the web stores after each list key and command. Every
+ * input is already a stored form. The `ios` differences all come from v1's limit of no
+ * nesting and one paragraph per item.
+ */
+function listEdits() {
+  const at = (block, offset) => ({ at: [block, offset] });
+  const select = (from, to) => ({ select: [from, to] });
+  const key = (name) => ({ key: name });
+  const type = (text) => ({ type: text });
+  const command = (name) => ({ command: name });
+  const ul = (...items) => `<ul>${items.map((item) => `<li><p>${item}</p></li>`).join('')}</ul>`;
+  const ol = (...items) => `<ol>${items.map((item) => `<li><p>${item}</p></li>`).join('')}</ol>`;
+  const twoParagraphItem = 'The web puts two paragraphs in one item, which v1 cannot hold. iOS joins them into one.';
+  const outsideSubset = (stored, why, caret) => ({ stored, ...(caret ? { caret } : {}), why, reason: 'outsideSubset' });
+  return [
+    // Return
+    edit('list/returnInsideItem', `${ul('abcd', 'x')}<p></p>`, [at(0, 2), key('Enter')]),
+    edit('list/returnAtEndOfItem', `${ul('abcd', 'x')}<p></p>`, [at(0, 4), key('Enter')]),
+    edit('list/returnAtStartOfItem', `${ul('abcd', 'x')}<p></p>`, [at(0, 0), key('Enter')]),
+    edit('list/returnInEmptyLastItem', `${ol('a', '')}<p>z</p>`, [at(1, 0), key('Enter')]),
+    edit('list/returnInEmptyMiddleItem', `${ol('a', '', 'c')}<p></p>`, [at(1, 0), key('Enter')]),
+    edit('list/returnInEmptyFirstItem', `${ol('', 'b')}<p></p>`, [at(0, 0), key('Enter')]),
+    edit('list/returnInEmptyOnlyItem', `${ul('')}<p></p>`, [at(0, 0), key('Enter')]),
+    edit('list/returnInEmptyOnlyItemAtEnd', `<p>q</p>${ul('')}`, [at(1, 0), key('Enter')], {
+      stored: '<p>q</p><p></p>',
+      why: 'The note ends in a list, so the web added its trailing paragraph before the edit; the lifted item makes a second one. iOS adds the trailing paragraph only on save, and the lifted item already is one.',
+      reason: 'trailingParagraph',
+    }),
+    edit('list/returnTwiceLeavesTheList', `${ul('ab')}<p>z</p>`, [at(0, 2), key('Enter'), key('Enter')]),
+    edit('list/returnInsideBoldThenTyped', `${ul('<strong>abcd</strong>')}<p></p>`, [at(0, 2), key('Enter'), type('X')]),
+    edit('list/returnAtEndOfBoldThenTyped', `${ul('<strong>abcd</strong>')}<p></p>`, [at(0, 4), key('Enter'), type('X')]),
+    edit('list/returnTwiceDropsItalic', `${ul('<em>ab</em>')}<p></p>`, [at(0, 2), key('Enter'), key('Enter'), type('x')]),
+    edit('list/returnAfterHardBreak', `${ul('ab<br>cd')}<p></p>`, [at(0, 3), key('Enter')]),
+    edit('list/returnBeforeBoldHardBreak', `${ul('<strong>a<br>b</strong>')}<p></p>`, [at(0, 1), key('Enter')]),
+    edit('list/returnOverSelectionInItem', `${ul('abcd')}<p></p>`, [select([0, 1], [0, 3]), key('Enter')]),
+    edit('list/returnOverSelectionParagraphToItem', `<p>abcd</p>${ul('efgh')}<p></p>`, [select([0, 2], [1, 2]), key('Enter')]),
+    edit('list/returnOverSelectionAcrossItems', `${ul('abcd', 'efgh')}<p></p>`, [select([0, 2], [1, 2]), key('Enter')],
+      outsideSubset(`${ul('ab', 'gh')}<p></p>`, twoParagraphItem.replace('iOS joins them into one.', 'iOS deletes the selection, then splits the item.'))),
+    edit('list/returnOverSelectionItemToParagraph', `${ul('abcd')}<p>efgh</p>`, [select([0, 2], [1, 2]), key('Enter')],
+      outsideSubset(`${ul('ab', 'gh')}<p></p>`, twoParagraphItem.replace('iOS joins them into one.', 'iOS deletes the selection, then splits the item.'))),
+    edit('list/liftedThenTyped', `${ol('a', '', 'c')}<p></p>`, [at(1, 0), key('Enter'), type('x')]),
+    edit('list/liftedThenBackspace', `${ol('a', '', 'c')}<p></p>`, [at(1, 0), key('Enter'), key('Backspace')]),
+    edit('list/liftedThenDelete', `${ol('a', '', 'c')}<p></p>`, [at(1, 0), key('Enter'), key('Delete')]),
+
+    // Backspace
+    edit('list/backspaceInsideItem', `${ul('abc')}<p></p>`, [at(0, 2), key('Backspace')]),
+    edit('list/backspaceAtStartOfFirstItem', `<p>q</p>${ul('ab', 'cd')}<p></p>`, [at(1, 0), key('Backspace')]),
+    edit('list/backspaceAtStartOfFirstItemOfNote', `${ul('ab', 'cd')}<p></p>`, [at(0, 0), key('Backspace')]),
+    edit('list/backspaceAtStartOfMiddleItem', `${ol('ab', 'cd', 'ef')}<p></p>`, [at(1, 0), key('Backspace')]),
+    edit('list/backspaceAtStartOfLastItem', `${ol('ab', 'cd')}<p></p>`, [at(1, 0), key('Backspace')]),
+    edit('list/backspaceAtStartOfOnlyItem', `<p>q</p>${ul('ab')}<p></p>`, [at(1, 0), key('Backspace')]),
+    edit('list/backspaceAtStartOfOnlyItemOfNote', `${ul('ab')}<p></p>`, [at(0, 0), key('Backspace')]),
+    edit('list/backspaceInEmptyOnlyItemOfNote', `${ul('')}<p>cd</p>`, [at(0, 0), key('Backspace')]),
+    edit('list/backspaceAtStartOfEmptyMiddleItem', `${ol('ab', '', 'ef')}<p></p>`, [at(1, 0), key('Backspace')]),
+    edit('list/backspaceTwiceFromMiddleItem', `${ol('ab', 'cd', 'ef')}<p></p>`, [at(1, 0), key('Backspace'), key('Backspace')]),
+    edit('list/backspaceAtStartOfFirstItemAfterHeading', `<h2>q</h2>${ul('ab')}<p></p>`, [at(1, 0), key('Backspace')]),
+    edit('list/backspaceAtStartOfFirstItemAfterList', `${ul('a')}${ol('b', 'c')}<p></p>`, [at(1, 0), key('Backspace')]),
+    edit('list/backspaceAtStartOfFirstItemAfterSameKindList', `${ul('a')}${ul('b')}<p></p>`, [at(1, 0), key('Backspace')]),
+    edit('list/backspaceAtStartOfParagraphAfterList', `${ul('ab')}<p>cd</p>`, [at(1, 0), key('Backspace')]),
+    edit('list/backspaceAtStartOfEmptyParagraphAfterList', `${ul('ab')}<p></p><p>z</p>`, [at(1, 0), key('Backspace')]),
+    edit('list/backspaceAtStartOfHeadingAfterList', `${ul('ab')}<h2>cd</h2><p></p>`, [at(1, 0), key('Backspace')]),
+    edit('list/backspaceAtStartOfParagraphAfterEmptyItem', `${ul('')}<p>cd</p>`, [at(1, 0), key('Backspace')]),
+    edit('list/backspaceAtStartOfHeadingAfterEmptyItem', `${ul('a', '')}<h2>cd</h2><p></p>`, [at(2, 0), key('Backspace')]),
+    edit('list/backspaceAtStartOfHeadingAfterEmptyParagraph', '<p></p><h2>cd</h2><p></p>', [at(1, 0), key('Backspace')]),
+    edit('list/backspaceAtStartOfParagraphAfterEmptyHeading', '<h2></h2><p>cd</p>', [at(1, 0), key('Backspace')]),
+    edit('list/backspaceAfterHardBreakInItem', `${ul('a<br>b')}<p></p>`, [at(0, 2), key('Backspace')]),
+
+    // Forward delete
+    edit('list/deleteInsideItem', `${ol('abc')}<p></p>`, [at(0, 1), key('Delete')]),
+    edit('list/deleteAtEndOfItem', `${ol('ab', 'cd')}<p></p>`, [at(0, 2), key('Delete')]),
+    edit('list/deleteAtEndOfEmptyItem', `${ol('', 'cd')}<p></p>`, [at(0, 0), key('Delete')]),
+    edit('list/deleteAtEndOfEmptyMiddleItem', `${ul('a', '', 'b')}<p></p>`, [at(1, 0), key('Delete')]),
+    edit('list/deleteAtEndOfLastItemBeforeParagraph', `${ol('ab')}<p>cd</p>`, [at(0, 2), key('Delete')]),
+    edit('list/deleteAtEndOfLastItemBeforeEmptyParagraph', `${ol('ab')}<p></p><p>z</p>`, [at(0, 2), key('Delete')]),
+    edit('list/deleteAtEndOfLastItemBeforeParagraphWithBreak', `${ul('ab')}<p>c<br>d</p>`, [at(0, 2), key('Delete')]),
+    edit('list/deleteAtEndOfLastItemJoinsTheNextList', `${ol('ab')}<p>cd</p>${ol('ef')}<p></p>`, [at(0, 2), key('Delete')]),
+    edit('list/deleteAtEndOfLastItemKeepsOtherKindApart', `${ul('ab')}<p>cd</p>${ol('ef')}<p></p>`, [at(0, 2), key('Delete')]),
+    edit('list/deleteAtEndOfLastItemBeforeHeading', `${ol('ab')}<h2>cd</h2><p></p>`, [at(0, 2), key('Delete')]),
+    edit('list/deleteAtEndOfLastItemBeforeEmptyHeading', `${ul('ab')}<h2></h2><p>z</p>`, [at(0, 2), key('Delete')]),
+    edit('list/deleteInEmptyLastItemMovesTheCaret', `${ul('a', '')}<p>cd</p>`, [at(1, 0), key('Delete')]),
+    edit('list/deleteInEmptyOnlyItemMovesTheCaret', `${ul('')}<p>cd</p>`, [at(0, 0), key('Delete')]),
+    edit('list/deleteAtEndOfLastItemBeforeAnotherList', `${ul('ab')}${ol('cd', 'ef')}<p></p>`, [at(0, 2), key('Delete')],
+      outsideSubset(`${ul('abcd', 'ef')}<p></p>`, twoParagraphItem)),
+    edit('list/deleteAtEndOfParagraphBeforeList', `<p>ab</p>${ul('cd', 'ef')}<p></p>`, [at(0, 2), key('Delete')]),
+    edit('list/deleteAtEndOfBoldParagraphBeforeList', `<p><strong>ab</strong></p>${ul('cd')}<p></p>`, [at(0, 2), key('Delete')]),
+    edit('list/deleteAtEndOfHeadingBeforeList', `<h2>q</h2>${ul('a')}<p></p>`, [at(0, 1), key('Delete')]),
+    edit('list/deleteAtEndOfParagraphBeforeEmptyItem', `<p>q</p>${ul('')}<p></p>`, [at(0, 1), key('Delete')]),
+    edit('list/deleteInEmptyParagraphBeforeList', `<p>x</p><p></p>${ul('a', 'b')}<p></p>`, [at(1, 0), key('Delete')]),
+    edit('list/deleteInEmptyHeadingBeforeList', `<h2></h2>${ul('a')}<p></p>`, [at(0, 0), key('Delete')]),
+    edit('list/deleteInEmptyParagraphBeforeHeading', '<p></p><h2>cd</h2><p></p>', [at(0, 0), key('Delete')]),
+
+    // A selection deleted
+    edit('list/selectionAcrossItems', `${ol('abcd', 'efgh', 'ij')}<p></p>`, [select([0, 2], [1, 2]), key('Backspace')]),
+    edit('list/selectionOverAWholeItem', `${ol('abcd', 'efgh', 'ij')}<p></p>`, [select([1, 0], [2, 0]), key('Backspace')]),
+    edit('list/selectionFromItemIntoParagraph', `${ol('abcd', 'efgh')}<p>ijkl</p>`, [select([1, 2], [2, 2]), key('Backspace')]),
+    edit('list/selectionFromItemIntoParagraphByDelete', `${ol('abcd', 'efgh')}<p>ijkl</p>`, [select([1, 2], [2, 2]), key('Delete')]),
+    edit('list/selectionFromParagraphIntoList', `<p>abcd</p>${ol('efgh', 'ijkl')}<p></p>`, [select([0, 2], [1, 2]), key('Backspace')]),
+    edit('list/selectionAcrossTwoLists', `${ul('abcd', 'efgh')}${ol('ijkl', 'mnop')}<p></p>`, [select([1, 2], [2, 2]), key('Backspace')]),
+    edit('list/selectionAcrossTwoListsTypedOver', `${ul('abcd', 'efgh')}${ol('ijkl', 'mnop')}<p></p>`, [select([1, 2], [2, 2]), type('Z')]),
+    edit('list/selectionToTheStartOfTheNextList', `${ul('ab')}${ol('cd', 'ef')}<p></p>`, [select([0, 1], [1, 0]), key('Backspace')]),
+    edit('list/selectionFromTheEndOfAnItemToTheNext', `${ul('ab', 'cd')}<p></p>`, [select([0, 2], [1, 0]), key('Backspace')]),
+    edit('list/selectionFromItemIntoHeading', `${ul('ab')}<h2>cd</h2><p></p>`, [select([0, 1], [1, 1]), key('Backspace')]),
+    edit('list/selectionFromHeadingIntoList', `<h2>ab</h2>${ul('cd', 'ef')}<p></p>`, [select([0, 1], [1, 1]), key('Backspace')]),
+    edit('list/selectionFromItemStartIntoParagraph', `<p>x</p>${ol('abcd')}<p>ef</p>`, [select([1, 0], [2, 1]), key('Backspace')]),
+    edit('list/selectionFromItemStartIntoParagraphTypedOver', `<p>x</p>${ol('abcd')}<p>ef</p>`, [select([1, 0], [2, 1]), type('Q')]),
+    edit('list/selectionFromItemStartIntoItem', `${ol('abcd', 'efgh')}<p></p>`, [select([0, 0], [1, 1]), key('Backspace')]),
+    edit('list/selectionFromParagraphStartIntoItem', `<p>x</p><p>abcd</p>${ol('efgh')}<p></p>`, [select([1, 0], [2, 1]), key('Backspace')]),
+    edit('list/selectionFromItemStartToTheNextListsItem', `${ul('ab')}${ol('cd', 'ef')}<p>yz</p>`, [select([0, 0], [1, 1]), key('Backspace')]),
+    edit('list/selectionOverAWholeList', `<p>x</p>${ul('ab', 'cd')}<p>y</p>`, [select([1, 0], [2, 2]), key('Backspace')]),
+    edit('list/selectionOverAWholeListByDelete', `<p>x</p>${ul('ab', 'cd')}<p>y</p>`, [select([1, 0], [2, 2]), key('Delete')]),
+    edit('list/selectionOverAWholeListTypedOver', `<p>x</p>${ul('ab', 'cd')}<p>y</p>`, [select([1, 0], [2, 2]), type('Q')]),
+    edit('list/selectionOverAWholeListAndMore', `<p>x</p>${ul('ab', 'cd')}<p>y</p>`, [select([0, 1], [3, 0]), key('Backspace')]),
+    edit('list/selectionOverTwoWholeLists', `${ul('ab')}${ol('cd')}<p>yz</p>`, [select([0, 0], [1, 2]), key('Backspace')]),
+    edit('list/selectionFromAWholeListIntoParagraph', `<p>x</p>${ul('ab', 'cd')}<p>yz</p>`, [select([1, 0], [3, 1]), key('Backspace')]),
+    edit('list/selectionFromLaterItemStartIntoParagraph', `${ol('ab', 'cd')}<p>ef</p>`, [select([1, 0], [2, 1]), key('Backspace')]),
+    edit('list/selectionFromParagraphStartToTheEndOfAList', `<p>ab</p>${ul('cd', 'ef')}<p>z</p>`, [select([0, 0], [2, 2]), key('Backspace')]),
+    edit('list/selectionFromParagraphStartIntoTheLastItem', `<p>ab</p>${ul('cd', 'ef')}<p>z</p>`, [select([0, 0], [2, 1]), key('Backspace')]),
+    edit('list/selectionOfEverythingFromAHeading', '<h1>ab</h1><p>cd</p>', [select([0, 0], [1, 2]), key('Backspace')], {
+      stored: '<p></p>',
+      why: 'The web keeps an empty heading, its TrailingNode adds a paragraph after it, and its clear-document rule then makes the heading a paragraph: two empty paragraphs. iOS leaves one, as it does for every other note emptied this way.',
+      reason: 'trailingParagraph',
+    }),
+    edit('list/selectionOfEverything', `${ol('abcd')}<p>ef</p>`, [select([0, 0], [1, 2]), key('Backspace')]),
+    edit('list/selectionOfEverythingTypedOver', `${ol('abcd')}<p>ef</p>`, [select([0, 0], [1, 2]), type('Q')]),
+
+    // Shift-Tab and Tab
+    edit('list/shiftTabInMiddleItem', `${ul('a', 'b', 'c')}<p></p>`, [at(1, 0), key('Shift-Tab')]),
+    edit('list/shiftTabInFirstItem', `${ul('a', 'b')}<p></p>`, [at(0, 0), key('Shift-Tab')]),
+    edit('list/shiftTabOverTwoItems', `${ul('a', 'b', 'c')}<p></p>`, [select([0, 0], [1, 1]), key('Shift-Tab')]),
+    edit('list/shiftTabInParagraph', `${ul('a')}<p>b</p>`, [at(1, 0), key('Shift-Tab')]),
+    edit('list/tabInFirstItem', `${ul('a', 'b')}<p></p>`, [at(0, 0), key('Tab')]),
+    edit('list/tabInParagraph', '<p>ab</p>', [at(0, 1), key('Tab')]),
+    edit('list/tabInSecondItem', `${ul('a', 'b')}<p></p>`, [at(1, 0), key('Tab')],
+      outsideSubset(`${ul('a', 'b')}<p></p>`, 'The web nests the item. v1 has no nested lists, so Tab in a list does nothing on iOS.')),
+
+    // List commands
+    edit('list/bulletListOnParagraph', '<p>ab</p><p>cd</p>', [at(0, 1), command('bulletList')]),
+    edit('list/orderedListOnParagraph', '<p>ab</p><p>cd</p>', [at(0, 1), command('orderedList')]),
+    edit('list/bulletListOverTwoParagraphs', '<p>ab</p><p>cd</p><p>ef</p>', [select([0, 1], [1, 1]), command('bulletList')]),
+    edit('list/bulletListOnHeading', '<h2>ab</h2><p>cd</p>', [at(0, 1), command('bulletList')]),
+    edit('list/bulletListOverHeadingAndParagraph', '<h2>ab</h2><p>cd</p><p></p>', [select([0, 1], [1, 1]), command('bulletList')]),
+    edit('list/bulletListOnEmptyNote', '<p></p>', [at(0, 0), command('bulletList')]),
+    edit('list/bulletListOffMiddleItem', `${ul('a', 'b', 'c')}<p></p>`, [at(1, 0), command('bulletList')]),
+    edit('list/bulletListOffFirstItem', `${ul('a', 'b')}<p></p>`, [at(0, 0), command('bulletList')]),
+    edit('list/bulletListOffEveryItem', `${ul('a', 'b')}<p></p>`, [select([0, 0], [1, 1]), command('bulletList')]),
+    edit('list/bulletListOffEmptyOnlyItem', `${ul('')}<p></p>`, [at(0, 0), command('bulletList')]),
+    edit('list/orderedListOnBulletItem', `${ul('a', 'b', 'c')}<p></p>`, [at(1, 0), command('orderedList')]),
+    edit('list/orderedListOverTwoBulletItems', `${ul('a', 'b', 'c')}<p></p>`, [select([0, 0], [1, 1]), command('orderedList')]),
+    edit('list/orderedListOverTwoLists', `${ul('a')}${ol('b')}<p></p>`, [select([0, 0], [1, 1]), command('orderedList')]),
+    edit('list/bulletListOverTwoLists', `${ul('a')}${ol('b')}<p></p>`, [select([0, 0], [1, 1]), command('bulletList')]),
+    edit('list/bulletListJoinsTheListBefore', `${ul('a')}<p>b</p>`, [at(1, 0), command('bulletList')]),
+    edit('list/bulletListJoinsTheListAfter', `<p>a</p>${ul('b')}<p></p>`, [at(0, 0), command('bulletList')]),
+    edit('list/bulletListJoinsBothLists', `${ul('a')}<p>b</p>${ul('c')}<p></p>`, [at(1, 0), command('bulletList')]),
+    edit('list/bulletListBesideOrderedListStaysApart', `${ol('a')}<p>b</p>`, [at(1, 0), command('bulletList')]),
+    edit('list/orderedListJoinsTheListBefore', `${ol('a')}<p>b</p>`, [at(1, 0), command('orderedList')]),
+    edit('list/orderedListOnHeadingAfterList', `${ol('a')}<h1>b</h1>`, [at(1, 0), command('orderedList')]),
+    edit('list/bulletListOverItemAndParagraph', `${ul('a', 'b')}<p>c</p><p></p>`, [select([1, 0], [2, 1]), command('bulletList')]),
+    edit('list/orderedListOverItemAndParagraph', `${ul('a', 'b')}<p>c</p><p></p>`, [select([1, 0], [2, 1]), command('orderedList')]),
+    edit('list/bulletListOverParagraphAndItem', `<p>a</p>${ul('b', 'c')}<p></p>`, [select([0, 0], [1, 1]), command('bulletList')],
+      outsideSubset(`${ul('a', 'b', 'c')}<p></p>`, 'The web nests the list inside the new item. v1 has no nested lists, so iOS makes one list.')),
+    edit('list/orderedListOverParagraphAndItem', `<p>a</p>${ul('b', 'c')}<p></p>`, [select([0, 0], [1, 1]), command('orderedList')],
+      outsideSubset(`${ol('a', 'b')}${ul('c')}<p></p>`, 'The web nests the list inside the new item. v1 has no nested lists, so iOS makes both blocks numbered items.')),
+    edit('list/paragraphCommandInItem', `${ul('a', 'b', 'c')}<p></p>`, [at(1, 0), command('paragraph')]),
+    edit('list/headingCommandInItem', `${ul('a', 'b', 'c')}<p></p>`, [at(1, 0), command('heading1')]),
+    edit('list/paragraphCommandOverTwoItems', `${ul('a', 'b', 'c')}<p></p>`, [select([0, 0], [1, 1]), command('paragraph')]),
+    edit('list/headingCommandOverItemAndParagraph', `${ul('a', 'b')}<p>c</p>`, [select([1, 0], [2, 1]), command('heading2')]),
+    edit('list/paragraphCommandOverParagraphAndItem', `<p>a</p>${ul('b')}<p></p>`, [select([0, 0], [1, 1]), command('paragraph')]),
+
+    // Renumbering
+    edit('list/returnInTheMiddleOfTwelve', `${ol(...Array.from({ length: 12 }, (_, i) => `Item ${i + 1}`))}<p></p>`, [at(5, 6), key('Enter'), type('new')]),
+    edit('list/liftFromTheMiddleOfTwelve', `${ol(...Array.from({ length: 12 }, (_, i) => `Item ${i + 1}`))}<p></p>`, [at(5, 0), key('Backspace')]),
+  ];
+}
+
 export function corpusCases() {
   return [
     ...spikeEditable(),
@@ -354,6 +540,7 @@ export function corpusCases() {
     ...unicode(),
     ...whitespace(),
     ...refusals(),
+    ...listEdits(),
   ];
 }
 
@@ -364,7 +551,8 @@ export function corpusCases() {
 /** Puts a jsdom window's globals on globalThis, as Vitest's jsdom environment does. */
 async function installDom() {
   const { JSDOM } = await import('jsdom');
-  const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
+  // `pretendToBeVisual` gives requestAnimationFrame, which Tiptap's focus() uses.
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/', pretendToBeVisual: true });
   const { window } = dom;
   Object.defineProperty(globalThis, 'window', { configurable: true, value: window });
   for (const key of Object.getOwnPropertyNames(window)) {
@@ -413,6 +601,18 @@ export async function buildCorpus(root = process.cwd()) {
         // The stored form is a fixed point: loading it again changes nothing.
         assert.equal(pipeline.editorStoredForms(forms.stored).stored, forms.stored, `${entry.name}: the stored form is not stable in the editor`);
         if (entry.sameAsInput) assert.equal(forms.stored, entry.input, `${entry.name}: the spike sample is not the stored form`);
+      } else if (entry.source === 'edit') {
+        // The input must already be what the web stores, so iOS opens the same note.
+        assert.equal(pipeline.editorStoredForms(entry.input).stored, entry.input, `${entry.name}: the input is not a stored form`);
+        record.stored = entry.input;
+        record.steps = entry.steps;
+        const after = pipeline.editorStoredFormAfter(entry.input, entry.steps);
+        record.storedAfterEdit = after.stored;
+        record.caretAfterEdit = after.caret;
+        if (entry.ios) {
+          assert.notEqual(entry.ios.stored, after.stored, `${entry.name}: iOS is said to differ, but the web stores the same`);
+          record.ios = entry.ios;
+        }
       } else if (entry.source === 'import') {
         record.stored = pipeline.importStoredForm(entry.input);
       } else {
