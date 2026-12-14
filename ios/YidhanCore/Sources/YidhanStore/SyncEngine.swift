@@ -70,6 +70,9 @@ public final class SyncEngine: @unchecked Sendable {
     var realtimeObserver: (@Sendable (RealtimeEvent, RealtimeOutcome) -> Void)?
     /// Tests use this to act right after a start stored its streams, before it returns.
     var afterRealtimeStored: (@Sendable () -> Void)?
+    /// Tests use this to act right after a start, a stop or an end report took its
+    /// generation and its place on the realtime chain.
+    var afterRealtimeNumbered: (@Sendable (RealtimeStep) -> Void)?
     /// Told when open streams stopped without a cancel (`observeRealtimeEnded`).
     var realtimeEndedObserver: (@Sendable (Int) -> Void)?
 

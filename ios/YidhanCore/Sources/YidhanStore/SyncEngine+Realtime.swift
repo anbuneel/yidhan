@@ -26,6 +26,11 @@ public enum HydrationOutcome: Equatable, Sendable {
     case stopped
 }
 
+/// Which realtime call took a generation. For the test hook `afterRealtimeNumbered`.
+enum RealtimeStep: Sendable {
+    case start, stop, ended
+}
+
 /// Realtime, conflict resolves and startup hydration on the engine's queue (milestone
 /// 168, session 4).
 ///
@@ -66,6 +71,7 @@ extension SyncEngine {
             realtimeLinks = links
             return realtimeGeneration
         }
+        realtimeNumbered(.start)
         try await serialRealtime { [self] in
             let previous: (any RealtimeHandle)? = lock.withLock {
                 defer { realtimeSubscription = nil }
@@ -109,6 +115,7 @@ extension SyncEngine {
             defer { realtimeSubscription = nil }
             return realtimeSubscription
         }
+        realtimeNumbered(.stop)
         _ = serialRealtime { await subscription?.cancel() }
     }
 
@@ -133,8 +140,14 @@ extension SyncEngine {
             return (realtimeSubscription, realtimeEndedObserver)
         }
         guard let ended else { return }
+        realtimeNumbered(.ended)
         _ = serialRealtime { await ended.subscription?.cancel() }
         ended.observer?(generation)
+    }
+
+    private func realtimeNumbered(_ step: RealtimeStep) {
+        let hook = lock.withLock { afterRealtimeNumbered }
+        hook?(step)
     }
 
     /// Waits until every start and stop called so far has finished. For tests.
