@@ -10,12 +10,14 @@ import YidhanCore
 /// - read the row: `select('*').eq('note_id', id).maybeSingle()`. The web's
 ///   `getNoteShare` also filters `revoked_at is null`; this reads revoked rows too, so
 ///   the sheet can say a letter was stopped.
-/// - `createNoteShare`'s check: `select('id').eq('note_id', id).maybeSingle()`.
 /// - insert: `insert({ note_id, share_token, encrypted_payload, iv, encryption_version,
 ///   expires_at }).select().single()`. No `user_id`: the column defaults to the
 ///   session's user.
 /// - replace: `update({ share_token, encrypted_payload, iv, encryption_version,
-///   expires_at, revoked_at: null }).eq('id', rowId).select().single()`.
+///   expires_at, revoked_at: null }).eq('id', rowId).select().single()`, plus
+///   `.eq('share_token', token)`, which the web does not send: the row is replaced only
+///   while it holds the letter the sheet read. Zero rows (`PGRST116`) is `rowChanged`.
+///   The web reads the row id first; the sheet already has it, from the row it read.
 /// - revoke: `update({ revoked_at }).eq('note_id', id).is('revoked_at', null)`, plus
 ///   `.eq('share_token', token)`, which the web does not send: a letter another device
 ///   made since this one was read is not stopped by mistake.
@@ -49,22 +51,16 @@ public struct SupabaseLetterServer: LetterServer {
         try await readOne(select: "*", noteId: noteId)
     }
 
-    public func letterId(noteId: LowercaseUUID) async throws -> String? {
-        struct IdRow: Decodable { let id: String }
-        let row: IdRow? = try await readOne(select: "id", noteId: noteId)
-        return row?.id
-    }
-
     public func insertLetter(noteId: LowercaseUUID, _ write: LetterWrite) async throws -> LetterRow {
         var fields = Self.fields(write)
         fields["note_id"] = .string(noteId.value)
         return try await writeOne(method: "POST", query: [("select", "*")], body: WriteBody(fields))
     }
 
-    public func replaceLetter(id: String, _ write: LetterWrite) async throws -> LetterRow {
+    public func replaceLetter(id: String, token: String, _ write: LetterWrite) async throws -> LetterRow {
         var fields = Self.fields(write)
         fields["revoked_at"] = .null
-        return try await writeOne(method: "PATCH", query: [("id", "eq.\(id)"), ("select", "*")], body: WriteBody(fields))
+        return try await writeOne(method: "PATCH", query: [("id", "eq.\(id)"), ("share_token", "eq.\(token)"), ("select", "*")], body: WriteBody(fields))
     }
 
     public func revokeLetter(noteId: LowercaseUUID, token: String, at time: String) async throws {
@@ -150,6 +146,7 @@ public struct SupabaseLetterServer: LetterServer {
         switch error.code {
         case "23505": throw LetterFailure.alreadyExists
         case "23514": throw LetterFailure.expiryTooLong
+        case "PGRST116": throw LetterFailure.rowChanged
         default: throw LetterFailure.server
         }
     }

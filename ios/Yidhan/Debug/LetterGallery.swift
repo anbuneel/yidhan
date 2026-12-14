@@ -10,7 +10,8 @@ import YidhanCore
 ///
 /// States: create (never shared), link (just made), already-shared (live, no link on
 /// this phone), revoked, expired, stopped (after Stop sharing), refused (unsynced
-/// changes), clock-ahead (a 30-day letter refused by the cap), offline (the row could
+/// changes), refused-live (unsynced changes over a live letter, which can still be
+/// stopped), clock-ahead (a 30-day letter refused by the cap), offline (the row could
 /// not be read).
 struct LetterGallery: View {
     let state: String
@@ -33,6 +34,7 @@ struct LetterGallery: View {
             }
             .sheet(item: $model) { model in
                 LetterSheet(model: model, revision: 0) {}
+                    .privacyCover()
             }
             .task { model = await Self.prepare(state) }
     }
@@ -56,7 +58,7 @@ struct LetterGallery: View {
                       revokedAt: revoked ? iso.string(from: now) : nil, encryptedPayload: "ZmFrZQ==", iv: "ZmFrZWZha2VmYWtl", encryptionVersion: 1)
         }
         switch state {
-        case "already-shared": server.row = row()
+        case "already-shared", "refused-live": server.row = row()
         case "revoked": server.row = row(revoked: true)
         case "expired": server.row = row(ends: now.addingTimeInterval(-2 * 86_400))
         case "offline": server.failReads = true
@@ -67,7 +69,7 @@ struct LetterGallery: View {
             noteId: noteId,
             server: server,
             origin: LetterOrigin(host: "yidhan.vercel.app")!,
-            source: { state == "refused" ? .refused(.notSynced) : .ready(source) },
+            source: { state.hasPrefix("refused") ? .refused(.notSynced) : .ready(source) },
             keyHolder: nil
         )
         switch state {
@@ -109,14 +111,13 @@ private final class GalleryLetterServer: LetterServer, @unchecked Sendable {
         return row
     }
 
-    func letterId(noteId: LowercaseUUID) async throws -> String? { row?.id }
-
     func insertLetter(noteId: LowercaseUUID, _ write: LetterWrite) async throws -> LetterRow {
         try save(id: "fake-row", noteId: noteId, write)
     }
 
-    func replaceLetter(id: String, _ write: LetterWrite) async throws -> LetterRow {
-        try save(id: id, noteId: LowercaseUUID(row?.noteId ?? "") ?? LetterGalleryIds.note, write)
+    func replaceLetter(id: String, token: String, _ write: LetterWrite) async throws -> LetterRow {
+        guard row?.id == id, row?.token == token else { throw LetterFailure.rowChanged }
+        return try save(id: id, noteId: LowercaseUUID(row?.noteId ?? "") ?? LetterGalleryIds.note, write)
     }
 
     func revokeLetter(noteId: LowercaseUUID, token: String, at time: String) async throws {

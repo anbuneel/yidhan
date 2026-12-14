@@ -35,7 +35,6 @@ struct LetterSharingTests {
         #expect(harness.fake.violations.isEmpty, "\(harness.fake.violations)")
         #expect(lines(harness, names(harness, noteId, tokens: [shown.token.value: "T"])) == [
             "GET note_shares?select=*&note_id=eq.N",
-            "GET note_shares?select=id&note_id=eq.N",
             "POST note_shares?select=* Prefer:return=representation Accept:object {encrypted_payload,encryption_version,expires_at,iv,note_id,share_token}",
             "GET note_shares?select=*&note_id=eq.N",
         ])
@@ -56,9 +55,8 @@ struct LetterSharingTests {
         harness.fake.clearLog()
         await model.create()
         let second = try ShownLink(try #require(model.link))
-        #expect(lines(harness, names(harness, noteId, tokens: [second.token.value: "T2"])) == [
-            "GET note_shares?select=id&note_id=eq.N",
-            "PATCH note_shares?id=eq.R&select=* Prefer:return=representation Accept:object {encrypted_payload,encryption_version,expires_at,iv,revoked_at,share_token}",
+        #expect(lines(harness, names(harness, noteId, tokens: [first.token.value: "T1", second.token.value: "T2"])) == [
+            "PATCH note_shares?id=eq.R&share_token=eq.T1&select=* Prefer:return=representation Accept:object {encrypted_payload,encryption_version,expires_at,iv,revoked_at,share_token}",
             "GET note_shares?select=*&note_id=eq.N",
         ])
         let patch = try #require(harness.shareWrites.first?.bodyObject)
@@ -177,27 +175,34 @@ struct LetterSharingTests {
         #expect(fragments.count == 5 && tokens.count == 5 && ivs.count == 5)
     }
 
-    @Test func aTrashedNotesLetterNoLongerOpens() async throws {
-        let harness = try await HostHarness()
-        let noteId = try await harness.syncedNoteWithTags()
-        let model = try harness.letterModel(noteId)
-        await model.load()
-        await model.create()
-        let shown = try ShownLink(try #require(model.link))
-        // `fetch_shared_note` joins the note and drops a trashed one.
-        #expect(harness.fake.shares.fetchShared(token: shown.token.value, noteDeleted: { _ in true }) == nil)
-    }
-
     @Test func aRefusedNoteLoadsOnceItSyncs() async throws {
         let harness = try await HostHarness()
         let noteId = try await harness.syncedNoteWithTags()
         try harness.sql("UPDATE notes SET confirmedContentHash = NULL WHERE id = ?", [noteId.value])
         let model = try harness.letterModel(noteId)
         await model.load()
-        #expect(model.phase == .refused(.notSynced))
+        #expect(model.phase == .ready)
+        #expect(model.createRefusal == .notSynced)
         try harness.sql("UPDATE notes SET confirmedContentHash = contentHash WHERE id = ?", [noteId.value])
         await model.sourceChanged()
         #expect(model.phase == .ready)
+        #expect(model.createRefusal == nil)
+    }
+
+    /// Review finding 4 (PR #354): the share control shows only with a gateway and a
+    /// valid letter host. `SyncedNotes.sharesLetters` reads this.
+    @Test func theShareControlNeedsAGatewayAndAValidHost() async throws {
+        let harness = try await HostHarness()
+        _ = try await harness.syncedNoteWithTags()
+        let session = harness.session
+        #expect(session.letterEntry(infoDictionary: [LetterOrigin.hostKey: "letters.example.test"])?.origin.value == "https://letters.example.test")
+        for bad: Any? in [nil, "", "$(YIDHAN_LETTER_HOST)", "http://letters.example.test", "localhost", 7] {
+            let info: [String: Any]? = bad.map { [LetterOrigin.hostKey: $0] }
+            #expect(session.letterEntry(infoDictionary: info) == nil, "\(String(describing: bad))")
+        }
+        #expect(session.letterEntry(infoDictionary: nil) == nil)
+        harness.lock()
+        #expect(session.letterEntry(infoDictionary: [LetterOrigin.hostKey: "letters.example.test"]) == nil, "a closed session has no control")
     }
 
     @Test func reopeningOnALiveLetterSelectsTheWebsExpiry() async throws {

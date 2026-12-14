@@ -147,6 +147,8 @@ public enum LetterFailure: Error, Equatable, Sendable {
     case notAllowed
     /// `23505`: a row for this note already exists.
     case alreadyExists
+    /// A replace matched no row: the row no longer holds the token this sheet read.
+    case rowChanged
     /// `23514`: the expiry is more than 30 days ahead of the server's clock, or missing.
     case expiryTooLong
     /// The server refused or failed the request.
@@ -163,12 +165,11 @@ public protocol LetterServer: Sendable {
     var userId: LowercaseUUID { get }
     /// The note's row, revoked and expired included. Nil when there is none.
     func letter(noteId: LowercaseUUID) async throws -> LetterRow?
-    /// The id of the note's row, as `createNoteShare` checks before it writes.
-    func letterId(noteId: LowercaseUUID) async throws -> String?
     /// A new row. Throws `alreadyExists` when another device inserted first.
     func insertLetter(noteId: LowercaseUUID, _ write: LetterWrite) async throws -> LetterRow
-    /// Replaces the row with `id`: new token, ciphertext and expiry, `revoked_at: null`.
-    func replaceLetter(id: String, _ write: LetterWrite) async throws -> LetterRow
+    /// Replaces the row with `id` while it still holds `token`: new token, ciphertext and
+    /// expiry, `revoked_at: null`. Throws `rowChanged` when the row holds another token.
+    func replaceLetter(id: String, token: String, _ write: LetterWrite) async throws -> LetterRow
     /// Sets `revoked_at` on the note's row while it holds `token` and is not revoked.
     func revokeLetter(noteId: LowercaseUUID, token: String, at time: String) async throws
 }
@@ -193,7 +194,8 @@ public struct LetterSource: Sendable, Equatable {
     }
 }
 
-/// Why a note may not be shared now. No request is sent for any of these.
+/// Why a new letter may not be made now. No write is sent for any of these. Only
+/// `blocksReading` ones also stop the sheet from reading the row and stopping a letter.
 public enum LetterRefusal: Equatable, Sendable {
     /// The note is gone.
     case missing
@@ -204,6 +206,9 @@ public enum LetterRefusal: Equatable, Sendable {
     /// The open editor holds words that are not saved: a save failed or has not run.
     /// The stored version is not what the screen shows, so it is not shared.
     case unsavedWords
+    /// The stored version is not the one the screen shows: another device's copy
+    /// arrived and the editor did not take it.
+    case notOnScreen
     /// The note has two versions.
     case conflict
     /// The note does not open with this key.
@@ -212,11 +217,26 @@ public enum LetterRefusal: Equatable, Sendable {
     case otherUser
     /// The vault is locked or the sync session closed.
     case closed
+
+    /// Whether the sheet may not even read the row or stop a letter. Reading and
+    /// stopping need no note content: only an open session, a held key and a note
+    /// that is this user's.
+    public var blocksReading: Bool {
+        switch self {
+        case .missing, .otherUser, .closed: true
+        case .trashed, .notSynced, .unsavedWords, .notOnScreen, .conflict, .locked: false
+        }
+    }
 }
 
 public enum LetterSourceRead: Equatable, Sendable {
     case ready(LetterSource)
     case refused(LetterRefusal)
+
+    public var refusal: LetterRefusal? {
+        if case .refused(let refusal) = self { return refusal }
+        return nil
+    }
 }
 
 /// The site a letter opens on, from the `YIDHAN_LETTER_HOST` build setting. A custom

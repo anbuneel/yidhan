@@ -72,14 +72,20 @@ final class SyncedNotes {
 
     func closed(_ noteId: LowercaseUUID) { registry.remove(noteId) }
 
-    /// The "Share as letter" sheet for a note (172-3). Nil when this session has no
-    /// letter gateway or the build has no letter host.
-    func letterSheet(for noteId: LowercaseUUID, origin: LetterOrigin? = LetterOrigin(infoDictionary: Bundle.main.infoDictionary)) -> LetterSheetModel? {
-        guard !registry.isRetired, let server = session.letterServer, let origin else { return nil }
+    /// Whether the note screen shows "Share as letter": this session has a letter
+    /// gateway and the build a valid letter host.
+    var sharesLetters: Bool { !registry.isRetired && letterEntry != nil }
+
+    private var letterEntry: LetterEntry? { session.letterEntry(infoDictionary: Bundle.main.infoDictionary) }
+
+    /// The "Share as letter" sheet for a note (172-3). Nil when `sharesLetters` is false.
+    /// The letter is made only from the stored version the open screen is based on.
+    func letterSheet(for noteId: LowercaseUUID) -> LetterSheetModel? {
+        guard !registry.isRetired, let entry = letterEntry else { return nil }
         let session = session, keyHolder = keyHolder, registry = registry
-        return LetterSheetModel(noteId: noteId, server: server, origin: origin, source: {
+        return LetterSheetModel(noteId: noteId, server: entry.server, origin: entry.origin, source: {
             let unsaved = registry.model(noteId)?.autosaver?.holdsUnsavedWords ?? false
-            return session.letterSource(noteId, keys: keyHolder.keys, keysUserId: keyHolder.userId, editorHoldsUnsavedWords: unsaved)
+            return session.letterSource(noteId, keys: keyHolder.keys, keysUserId: keyHolder.userId, editor: registry.store(noteId), editorHoldsUnsavedWords: unsaved)
         }, keyHolder: keyHolder)
     }
 
@@ -159,6 +165,8 @@ private struct SyncedNoteView: View {
                             .labelStyle(.titleAndIcon)
                             .accessibilityIdentifier("note-close")
                     }
+                }
+                if model.autosaver != nil, notes.sharesLetters {
                     ToolbarItem(placement: .topBarTrailing) {
                         // 172-3. Saves the words on screen first; the sheet waits for them
                         // to sync before it shares.
@@ -173,7 +181,10 @@ private struct SyncedNoteView: View {
                 }
             }
             .sheet(item: $letter) { sheet in
+                // The root view's cover does not reach a sheet. The link's key is on
+                // screen here, so the App Switcher snapshot must not show it.
                 LetterSheet(model: sheet, revision: notes.session.revision) { letter = nil }
+                    .privacyCover()
             }
             // Lock, auto-lock and sign-out close the model: the sheet goes with it.
             .onChange(of: letter?.isClosed) { _, closed in if closed == true { letter = nil } }

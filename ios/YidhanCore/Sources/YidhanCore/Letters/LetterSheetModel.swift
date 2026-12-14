@@ -5,16 +5,23 @@ import Observation
 /// letter, stop sharing. The web's `ShareModal`, with these differences:
 ///
 /// - **Only a confirmed note is shared.** The source is the note as saved and confirmed
-///   by the server, with its tags. A note with unsynced changes, in the trash, in
-///   conflict, locked or another user's is refused before any request. The web saves the
-///   open note first and shares what it saved, synced or not.
+///   by the server, with its tags, and it must be the version the screen shows. A note
+///   with unsynced changes, in the trash, in conflict, locked or another user's gets no
+///   new letter. The web saves the open note first and shares what it saved, synced or
+///   not.
+/// - **Stopping needs no shareable note.** Reading the row and stopping a letter run
+///   whenever the session is open, the key is held and the note is this user's, so a
+///   live link can always be stopped.
 /// - **Read back before the link shows.** After the write, the row is read again and the
 ///   link is shown only if the row holds this letter's token and ciphertext. A write whose
 ///   reply was lost keeps its letter, and the next try reads the row first, so only one
 ///   key is ever in play.
-/// - **Make a new link is one write.** The web stops sharing, then creates; if the create
-///   fails, the old link is gone and there is no new one. Here the replace is one update,
-///   so a failure leaves the old link working.
+/// - **Make a new link is one write, over the row this sheet read.** The web stops
+///   sharing, then creates; if the create fails, the old link is gone and there is no new
+///   one. Here the replace is one update that names the token this sheet read, so a
+///   failure leaves the old link working, and a letter another device made since is
+///   shown, not overwritten. An insert that finds a row it did not know about does the
+///   same.
 /// - **Stop sharing names the token.** The revoke matches the row only while it holds the
 ///   token this sheet read. A letter another device made since is left alone and shown.
 /// - **No automatic retry.** A 30-day letter refused by the database cap (`23514`, a
@@ -30,11 +37,13 @@ public final class LetterSheetModel {
     public enum Phase: Equatable, Sendable {
         /// Reading the row.
         case loading
-        /// The note may not be shared now. Nothing was sent.
+        /// The row may not be read: no session, no key, or not this user's note.
+        /// Nothing was sent.
         case refused(LetterRefusal)
         /// The row could not be read.
         case loadFailed(LetterProblem)
-        /// The row is read; `row` and `link` say what there is.
+        /// The row is read; `row` and `link` say what there is. `createRefusal` says
+        /// whether a new letter may be made.
         case ready
         case creating
         case revoking
@@ -52,6 +61,9 @@ public final class LetterSheetModel {
     public private(set) var problem: LetterProblem?
     /// What the last action did.
     public private(set) var notice: LetterNotice?
+    /// Why a new letter may not be made now. Nil when it may. Stopping a live letter
+    /// does not depend on it.
+    public private(set) var createRefusal: LetterRefusal?
     /// The expiry the next letter gets.
     public var expiry: LetterExpiry = .standard
     /// Whether the next link carries the title's slug. Off by default, as on the web.
@@ -74,19 +86,30 @@ public final class LetterSheetModel {
     @ObservationIgnored private var pending: Pending?
     /// The token the shown link opens.
     @ObservationIgnored private var linkToken: String?
+    /// Bumped by every load, create and revoke. A load's reply applies only while it is
+    /// still the latest thing this sheet started.
+    @ObservationIgnored private var loadSequence = 0
+    @ObservationIgnored private var loadInFlight = false
 
     private final class Pending {
         let letter: NewLetter
         let write: LetterWrite
         let expiry: LetterExpiry
         let contentHash: String
+        let tags: [LetterTag]
         var sent = false
 
-        init(letter: NewLetter, write: LetterWrite, expiry: LetterExpiry, contentHash: String) {
+        init(letter: NewLetter, write: LetterWrite, expiry: LetterExpiry, source: LetterSource) {
             self.letter = letter
             self.write = write
             self.expiry = expiry
-            self.contentHash = contentHash
+            contentHash = source.contentHash
+            tags = source.tags
+        }
+
+        /// The same letter would be made from `source` now.
+        func matches(_ source: LetterSource, expiry wanted: LetterExpiry) -> Bool {
+            expiry == wanted && contentHash == source.contentHash && tags == source.tags && !letter.key.isWiped
         }
     }
 
@@ -127,39 +150,57 @@ public final class LetterSheetModel {
 
     // MARK: Reading
 
-    /// Reads the row, unless the note may not be shared: then nothing is sent.
+    /// Reads the row, unless the session, key or note owner rule out even that: then
+    /// nothing is sent. A note that may not get a new letter is still read, so its live
+    /// letter can be stopped. A second call while one runs does nothing.
     public func load() async {
-        guard phase != .closed, phase != .creating, phase != .revoking else { return }
-        if case .refused(let refusal) = source() {
+        guard phase != .closed, phase != .creating, phase != .revoking, !loadInFlight else { return }
+        let read = source()
+        createRefusal = read.refusal
+        if let refusal = read.refusal, refusal.blocksReading {
             phase = .refused(refusal)
             return
         }
         phase = .loading
-        let started = epoch
+        loadInFlight = true
+        loadSequence += 1
+        let started = epoch, sequence = loadSequence
         do {
-            let read = try await server.letter(noteId: noteId)
-            guard started == epoch else { return }
-            adopt(read)
+            let current = try await server.letter(noteId: noteId)
+            guard started == epoch, sequence == loadSequence else { return }
+            loadInFlight = false
+            adopt(current)
             if case .live(let ends) = state() { expiry = .covering(ends, now: now()) }
             phase = .ready
         } catch {
-            guard started == epoch else { return }
+            guard started == epoch, sequence == loadSequence else { return }
+            loadInFlight = false
             phase = .loadFailed(LetterProblem(error, action: .load))
         }
     }
 
-    /// The store changed under the sheet: a refused note that is now shareable loads its
-    /// row; a ready note that is no longer shareable is refused. A link already shown
-    /// stays.
+    /// The store changed under the sheet: a sheet that could not read loads once it
+    /// may; a ready sheet updates whether a new letter may be made. A link already
+    /// shown stays.
     public func sourceChanged() async {
         switch phase {
         case .refused:
             await load()
         case .ready:
-            if case .refused(let refusal) = source() { phase = .refused(refusal) }
+            let read = source()
+            if let refusal = read.refusal, refusal.blocksReading {
+                phase = .refused(refusal)
+            }
+            createRefusal = read.refusal
         default:
             return
         }
+    }
+
+    /// Any load still running is stale once a write starts.
+    private func endLoads() {
+        loadSequence += 1
+        loadInFlight = false
     }
 
     // MARK: Creating
@@ -168,20 +209,28 @@ public final class LetterSheetModel {
     /// second call while one runs does nothing.
     public func create() async {
         guard phase == .ready else { return }
-        guard case .ready(let note) = source() else {
-            if case .refused(let refusal) = source() { phase = .refused(refusal) }
+        let read = source()
+        guard case .ready(let note) = read else {
+            if let refusal = read.refusal {
+                createRefusal = refusal
+                if refusal.blocksReading { phase = .refused(refusal) }
+            }
             return
         }
+        createRefusal = nil
         let expiry = self.expiry
         let wasLive = state().isLive
+        // The write goes over the row this sheet read and shows, and nothing else.
+        let base = row
         problem = nil
         notice = nil
+        endLoads()
         phase = .creating
         createsStarted += 1
         let started = epoch
 
         let attempt: Pending
-        if let pending, pending.expiry == expiry, pending.contentHash == note.contentHash, !pending.letter.key.isWiped {
+        if let pending, pending.matches(note, expiry: expiry) {
             attempt = pending
         } else {
             dropPending()
@@ -189,7 +238,7 @@ public final class LetterSheetModel {
                 let sharedAt = now()
                 let letter = try makeLetter(LetterPayload(title: note.title, content: note.content, tags: note.tags, sharedAt: sharedAt))
                 let write = LetterWrite(token: letter.token, encrypted: letter.encrypted, expiresAt: expiry.expiresAt(from: sharedAt))
-                attempt = Pending(letter: letter, write: write, expiry: expiry, contentHash: note.contentHash)
+                attempt = Pending(letter: letter, write: write, expiry: expiry, source: note)
                 pending = attempt
             } catch {
                 problem = .couldNotCreate
@@ -208,7 +257,7 @@ public final class LetterSheetModel {
             }
             if stored == nil {
                 attempt.sent = true
-                try await write(attempt.write, started: started)
+                try await write(attempt.write, over: base)
                 guard started == epoch else { return }
                 let back = try await server.letter(noteId: noteId)
                 guard started == epoch else { return }
@@ -235,6 +284,20 @@ public final class LetterSheetModel {
             linkToken = attempt.write.token.value
             notice = wasLive ? .replaced : .created
             phase = .ready
+        } catch LetterFailure.alreadyExists, LetterFailure.rowChanged {
+            // The row is not the one this sheet read: another device made or replaced a
+            // letter since. Show it; overwrite nothing.
+            guard started == epoch else { return }
+            dropPending()
+            do {
+                let current = try await server.letter(noteId: noteId)
+                guard started == epoch else { return }
+                adopt(current)
+            } catch {
+                guard started == epoch else { return }
+            }
+            problem = .changedElsewhere
+            phase = .ready
         } catch {
             guard started == epoch else { return }
             let failure = error as? LetterFailure ?? .server
@@ -246,22 +309,14 @@ public final class LetterSheetModel {
         }
     }
 
-    /// `createNoteShare`'s write: replace the note's row if it has one, otherwise insert;
-    /// an insert that loses a race to another device becomes a replace.
-    private func write(_ write: LetterWrite, started: Int) async throws {
-        if let id = try await server.letterId(noteId: noteId) {
-            guard started == epoch else { throw LetterFailure.cancelled }
-            _ = try await server.replaceLetter(id: id, write)
-            return
-        }
-        guard started == epoch else { throw LetterFailure.cancelled }
-        do {
+    /// `createNoteShare`'s write, over the row this sheet read: replace it while it
+    /// still holds the token read, or insert when there was none. Either way a row
+    /// another device wrote since fails the write (`rowChanged`, `alreadyExists`).
+    private func write(_ write: LetterWrite, over base: LetterRow?) async throws {
+        if let base {
+            _ = try await server.replaceLetter(id: base.id, token: base.token, write)
+        } else {
             _ = try await server.insertLetter(noteId: noteId, write)
-        } catch LetterFailure.alreadyExists {
-            guard started == epoch else { throw LetterFailure.cancelled }
-            guard let id = try await server.letterId(noteId: noteId) else { throw LetterFailure.server }
-            guard started == epoch else { throw LetterFailure.cancelled }
-            _ = try await server.replaceLetter(id: id, write)
         }
     }
 
@@ -271,12 +326,14 @@ public final class LetterSheetModel {
     /// it is: revoked, or another device's newer letter, which is left alone.
     public func revoke() async {
         guard phase == .ready, let current = row, current.state(now: now()).isLive else { return }
-        guard case .ready = source() else {
-            if case .refused(let refusal) = source() { phase = .refused(refusal) }
+        // Stopping needs no note content: only the session, the key and the owner.
+        if let refusal = source().refusal, refusal.blocksReading {
+            phase = .refused(refusal)
             return
         }
         problem = nil
         notice = nil
+        endLoads()
         phase = .revoking
         revokesStarted += 1
         let started = epoch
@@ -309,6 +366,7 @@ public final class LetterSheetModel {
     /// and any reply still on its way changes nothing.
     public func close() {
         epoch += 1
+        endLoads()
         dropPending()
         link = nil
         linkToken = nil

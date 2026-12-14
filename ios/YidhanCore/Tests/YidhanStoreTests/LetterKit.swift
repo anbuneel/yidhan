@@ -32,11 +32,20 @@ extension HostHarness {
         return noteId
     }
 
-    func letterModel(_ noteId: LowercaseUUID, now: @escaping () -> Date = Date.init, unsavedWords: @escaping @MainActor () -> Bool = { false }, makeLetter: ((LetterPayload) throws -> NewLetter)? = nil) throws -> LetterSheetModel {
+    /// The sheet's model, wired as `SyncedNotes.letterSheet` wires it. `editor` is the
+    /// open note screen's store; by default the note is opened now, as the screen would.
+    func letterModel(
+        _ noteId: LowercaseUUID,
+        now: @escaping () -> Date = Date.init,
+        unsavedWords: @escaping @MainActor () -> Bool = { false },
+        editor: EditorNoteStore? = nil,
+        makeLetter: ((LetterPayload) throws -> NewLetter)? = nil
+    ) throws -> LetterSheetModel {
         let server = try #require(session.letterServer)
         let session = session, holder = holder
+        let shown = editor ?? session.openNote(noteId, keys: Kit.key())?.store
         let source: @MainActor () -> LetterSourceRead = {
-            session.letterSource(noteId, keys: holder.keys, keysUserId: holder.userId, editorHoldsUnsavedWords: unsavedWords())
+            session.letterSource(noteId, keys: holder.keys, keysUserId: holder.userId, editor: shown, editorHoldsUnsavedWords: unsavedWords())
         }
         if let makeLetter {
             return LetterSheetModel(noteId: noteId, server: server, origin: LetterKit.origin, source: source, keyHolder: holder, now: now, makeLetter: makeLetter)

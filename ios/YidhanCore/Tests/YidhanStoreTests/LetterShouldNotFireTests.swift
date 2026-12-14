@@ -34,7 +34,10 @@ struct LetterShouldNotFireTests {
         let noteId = LowercaseUUID(SyncKit.id())!
         write.fake.clearLog()
         await #expect(throws: LetterFailure.notAllowed) { try await server.letter(noteId: noteId) }
-        await #expect(throws: LetterFailure.notAllowed) { try await server.letterId(noteId: noteId) }
+        let letter = try LetterCipher.create(LetterPayload(title: "Fake", content: "<p>Fake</p>", tags: [], sharedAt: Date()))
+        let sent = LetterWrite(token: letter.token, encrypted: letter.encrypted, expiresAt: LetterExpiry.standard.expiresAt(from: Date()))
+        await #expect(throws: LetterFailure.notAllowed) { try await server.insertLetter(noteId: noteId, sent) }
+        await #expect(throws: LetterFailure.notAllowed) { try await server.replaceLetter(id: SyncKit.id(), token: "AAAAAAAAAAAAAAAAAAAAAA", sent) }
         await #expect(throws: LetterFailure.notAllowed) { try await server.revokeLetter(noteId: noteId, token: "AAAAAAAAAAAAAAAAAAAAAA", at: "2026-12-14T00:00:00.000Z") }
         #expect(write.fake.requests.isEmpty)
     }
@@ -51,42 +54,18 @@ struct LetterShouldNotFireTests {
 
     // MARK: Notes that may not be shared
 
-    enum Unshareable: String, CaseIterable {
-        case deleted, trashed, unsynced, pendingEdit, pendingTag, unconfirmed, conflicted, locked, otherUsers
-    }
+    /// Notes whose row this sheet may not even read: nothing is sent at all.
+    enum Unreadable: String, CaseIterable { case deleted, otherUsers }
 
-    @Test(arguments: Unshareable.allCases)
-    func aNoteThatMayNotBeSharedSendsNoRequest(_ kind: Unshareable) async throws {
+    @Test(arguments: Unreadable.allCases)
+    func aNoteThatIsGoneOrAnotherAccountsSendsNoRequest(_ kind: Unreadable) async throws {
         let harness = try await HostHarness()
-        var noteId = try await harness.syncedNoteWithTags()
+        let noteId = try await harness.syncedNoteWithTags()
         let expected: LetterRefusal
         switch kind {
         case .deleted:
             try harness.sql("DELETE FROM notes WHERE id = ?", [noteId.value])
             expected = .missing
-        case .trashed:
-            try harness.sql("UPDATE notes SET deletedAt = 1 WHERE id = ?", [noteId.value])
-            expected = .trashed
-        case .unsynced:
-            // A new note that has never reached the server.
-            noteId = LowercaseUUID(try SyncKit.createNote(in: harness.store, title: "Fake new", html: "<p>Fake new words</p>"))!
-            expected = .notSynced
-        case .pendingEdit:
-            let note = Kit.existing(LetterKit.html, title: "Fake edited", noteId: noteId)
-            try harness.store.apply(Kit.write("Fake edited", "<p>Fake edited words</p>", for: note, key: Kit.key(), at: Date()))
-            expected = .notSynced
-        case .pendingTag:
-            try harness.sql("UPDATE noteTags SET syncStatus = 'pending' WHERE noteId = ?", [noteId.value])
-            expected = .notSynced
-        case .unconfirmed:
-            try harness.sql("UPDATE notes SET confirmedContentHash = NULL WHERE id = ?", [noteId.value])
-            expected = .notSynced
-        case .conflicted:
-            try harness.sql("UPDATE notes SET syncStatus = 'conflict' WHERE id = ?", [noteId.value])
-            expected = .conflict
-        case .locked:
-            try harness.sql("UPDATE notes SET encryptedPayload = ? WHERE id = ?", [Data(repeating: 9, count: 48).base64EncodedString(), noteId.value])
-            expected = .locked
         case .otherUsers:
             try harness.sql("UPDATE notes SET userId = ? WHERE id = ?", [Kit.otherUser.value, noteId.value])
             expected = .otherUser
@@ -103,42 +82,184 @@ struct LetterShouldNotFireTests {
         #expect(model.createsStarted == 0)
     }
 
-    @Test func aNoteThatStopsBeingShareableWhileTheSheetIsOpenIsRefused() async throws {
+    /// Notes that may not get a new letter, but whose row is read so a live letter can
+    /// be stopped.
+    enum Unshareable: String, CaseIterable {
+        case trashed, unsynced, pendingEdit, pendingTagLink, pendingTag, unconfirmed, conflicted, locked
+    }
+
+    /// Puts the note in `kind`'s state. Returns the note to share and the refusal.
+    private func make(_ kind: Unshareable, _ noteId: LowercaseUUID, in harness: HostHarness) throws -> (LowercaseUUID, LetterRefusal) {
+        switch kind {
+        case .trashed:
+            try harness.sql("UPDATE notes SET deletedAt = 1 WHERE id = ?", [noteId.value])
+            return (noteId, .trashed)
+        case .unsynced:
+            // A new note that has never reached the server.
+            return (LowercaseUUID(try SyncKit.createNote(in: harness.store, title: "Fake new", html: "<p>Fake new words</p>"))!, .notSynced)
+        case .pendingEdit:
+            let note = Kit.existing(LetterKit.html, title: "Fake edited", noteId: noteId)
+            try harness.store.apply(Kit.write("Fake edited", "<p>Fake edited words</p>", for: note, key: Kit.key(), at: Date()))
+            return (noteId, .notSynced)
+        case .pendingTagLink:
+            try harness.sql("UPDATE noteTags SET syncStatus = 'pending' WHERE noteId = ?", [noteId.value])
+            return (noteId, .notSynced)
+        case .pendingTag:
+            // The link is synced; the tag row itself is not (a rename waiting to sync).
+            try harness.sql("UPDATE tags SET syncStatus = 'pending' WHERE id IN (SELECT tagId FROM noteTags WHERE noteId = ?)", [noteId.value])
+            return (noteId, .notSynced)
+        case .unconfirmed:
+            try harness.sql("UPDATE notes SET confirmedContentHash = NULL WHERE id = ?", [noteId.value])
+            return (noteId, .notSynced)
+        case .conflicted:
+            try harness.sql("UPDATE notes SET syncStatus = 'conflict' WHERE id = ?", [noteId.value])
+            return (noteId, .conflict)
+        case .locked:
+            try harness.sql("UPDATE notes SET encryptedPayload = ? WHERE id = ?", [Data(repeating: 9, count: 48).base64EncodedString(), noteId.value])
+            return (noteId, .locked)
+        }
+    }
+
+    @Test(arguments: Unshareable.allCases)
+    func aNoteThatMayNotGetANewLetterSendsNoWrite(_ kind: Unshareable) async throws {
+        let harness = try await HostHarness()
+        let (noteId, expected) = try make(kind, try await harness.syncedNoteWithTags(), in: harness)
+        harness.fake.clearLog()
+        let model = try harness.letterModel(noteId)
+        await model.load()
+        #expect(model.phase == .ready)
+        #expect(model.createRefusal == expected)
+        await model.create()
+        #expect(model.createRefusal == expected)
+        #expect(model.link == nil)
+        #expect(harness.shareWrites.isEmpty, "no note_shares write for a \(kind) note")
+        #expect(harness.shareRequests.map(\.method) == ["GET"], "only the row is read")
+        #expect(model.createsStarted == 0)
+    }
+
+    /// Review finding 5 (PR #354): stopping a live letter needs no note content. A note
+    /// that may not get a new letter can still stop the one it has.
+    @Test(arguments: Unshareable.allCases.filter { $0 != .unsynced })
+    func aLiveLetterStopsEvenWhenTheNoteMayNotGetANewOne(_ kind: Unshareable) async throws {
+        let harness = try await HostHarness()
+        let noteId = try await harness.syncedNoteWithTags()
+        let first = try harness.letterModel(noteId)
+        await first.load()
+        await first.create()
+        let shown = try ShownLink(try #require(first.link))
+        first.close()
+
+        let (_, expected) = try make(kind, noteId, in: harness)
+        let model = try harness.letterModel(noteId)
+        await model.load()
+        #expect(model.phase == .ready)
+        #expect(model.state().isLive)
+        #expect(model.createRefusal == expected)
+        await model.revoke()
+        #expect(model.notice == .stopped)
+        #expect(model.state() == .revoked)
+        #expect(harness.fake.shares.row(noteId: noteId.value)?.revokedAt != nil)
+        #expect(harness.fake.shares.fetchShared(token: shown.token.value, noteDeleted: { _ in false }) == nil)
+    }
+
+    @Test func aNoteThatStopsBeingShareableWhileTheSheetIsOpenGetsNoLetter() async throws {
         let harness = try await HostHarness()
         let noteId = try await harness.syncedNoteWithTags()
         let model = try harness.letterModel(noteId)
         await model.load()
         #expect(model.phase == .ready)
+        #expect(model.createRefusal == nil)
         try harness.sql("UPDATE notes SET deletedAt = 1 WHERE id = ?", [noteId.value])
         harness.fake.clearLog()
         await model.create()
-        #expect(model.phase == .refused(.trashed))
+        #expect(model.createRefusal == .trashed)
+        #expect(model.phase == .ready)
         #expect(harness.shareRequests.isEmpty)
     }
 
     @Test func noKeyHeldMeansNoLetter() async throws {
         let harness = try await HostHarness()
         let noteId = try await harness.syncedNoteWithTags()
-        #expect(harness.session.letterSource(noteId, keys: nil, keysUserId: Kit.testUser, editorHoldsUnsavedWords: false) == .refused(.closed))
-        #expect(harness.session.letterSource(noteId, keys: Kit.key(), keysUserId: Kit.otherUser, editorHoldsUnsavedWords: false) == .refused(.otherUser))
+        let editor = harness.session.openNote(noteId, keys: Kit.key())?.store
+        #expect(harness.session.letterSource(noteId, keys: nil, keysUserId: Kit.testUser, editor: editor, editorHoldsUnsavedWords: false) == .refused(.closed))
+        #expect(harness.session.letterSource(noteId, keys: Kit.key(), keysUserId: Kit.otherUser, editor: editor, editorHoldsUnsavedWords: false) == .refused(.otherUser))
     }
 
     /// Review finding (Codex, PR #354): a save that failed or has not run leaves the
     /// stored, synced version behind the words on screen. That version must not be shared.
-    @Test func aNoteWhoseEditorHoldsUnsavedWordsSendsNoRequest() async throws {
+    @Test func aNoteWhoseEditorHoldsUnsavedWordsSendsNoWrite() async throws {
         let harness = try await HostHarness()
         let noteId = try await harness.syncedNoteWithTags()
-        let (saver, _, _) = try harness.editor(noteId)
+        let (saver, _, store) = try harness.editor(noteId)
         saver.title = "Fake words not saved yet"
         #expect(saver.holdsUnsavedWords)
         #expect(harness.session.storedNote(noteId)?.syncStatus == "synced", "the store still holds the old, synced version")
         harness.fake.clearLog()
-        let model = try harness.letterModel(noteId, unsavedWords: { saver.holdsUnsavedWords })
+        let model = try harness.letterModel(noteId, unsavedWords: { saver.holdsUnsavedWords }, editor: store)
         await model.load()
-        #expect(model.phase == .refused(.unsavedWords))
+        #expect(model.createRefusal == .unsavedWords)
         await model.create()
-        #expect(harness.shareRequests.isEmpty)
+        #expect(harness.shareWrites.isEmpty)
         #expect(model.link == nil)
+    }
+
+    // MARK: The version on screen
+
+    /// Review finding 3 (PR #354): another device's newer copy is in the store, but the
+    /// screen did not take it (it opens read-only on this phone). The letter must not
+    /// carry words the reader is not looking at.
+    @Test func aNewerCopyTheScreenDidNotTakeIsNotShared() async throws {
+        let harness = try await HostHarness()
+        let noteId = try await harness.syncedNoteWithTags()
+        let (saver, _, store) = try harness.editor(noteId)
+        // A blockquote: outside what this phone's editor edits, so the screen keeps the
+        // old version.
+        try harness.write.otherDeviceWrites(noteId.value, title: "Fake newer title", html: "<blockquote><p>Fake newer quote</p></blockquote>")
+        harness.source.send(try harness.write.upsertEvent(noteId.value))
+        await harness.session.engine.settle()
+        #expect(harness.session.storedNote(noteId)?.syncStatus == "synced")
+        #expect(harness.session.storedNote(noteId)?.contentHash != store.basedOn, "the store holds the newer copy")
+        #expect(harness.session.newerCopy(of: noteId, basedOn: store.basedOn, keys: Kit.key()) == nil, "the screen cannot take it")
+        #expect(!saver.holdsUnsavedWords)
+
+        harness.fake.clearLog()
+        let model = try harness.letterModel(noteId, editor: store)
+        await model.load()
+        #expect(model.createRefusal == .notOnScreen)
+        await model.create()
+        #expect(harness.shareWrites.isEmpty)
+        #expect(model.link == nil)
+        #expect(harness.fake.shares.rows.isEmpty)
+    }
+
+    /// The same, when the newer copy arrives while the sheet is open. Once the screen
+    /// takes it, the letter carries it.
+    @Test func aNewerCopyArrivingWhileTheSheetIsOpenIsNotSharedUntilTheScreenTakesIt() async throws {
+        let harness = try await HostHarness()
+        let noteId = try await harness.syncedNoteWithTags()
+        let (_, _, store) = try harness.editor(noteId)
+        let model = try harness.letterModel(noteId, editor: store)
+        await model.load()
+        #expect(model.createRefusal == nil)
+
+        try harness.write.otherDeviceWrites(noteId.value, title: "Fake newer title", html: "<p>Fake newer words</p>")
+        harness.source.send(try harness.write.upsertEvent(noteId.value))
+        await harness.session.engine.settle()
+        harness.fake.clearLog()
+        await model.create()
+        #expect(model.createRefusal == .notOnScreen)
+        #expect(harness.shareWrites.isEmpty)
+        #expect(model.link == nil)
+
+        // The screen shows the newer copy (`SyncedNotes.storeChanged`).
+        let newer = try #require(harness.session.newerCopy(of: noteId, basedOn: store.basedOn, keys: Kit.key()))
+        store.adopt(contentHash: newer.contentHash)
+        await model.sourceChanged()
+        #expect(model.createRefusal == nil)
+        await model.create()
+        let shown = try ShownLink(try #require(model.link))
+        let row = try #require(harness.fake.shares.row(noteId: noteId.value))
+        #expect(try LetterCipher.decrypt(row.sealed, token: shown.token, key: shown.key).title == "Fake newer title")
     }
 
     // MARK: Expiry
@@ -250,6 +371,112 @@ struct LetterShouldNotFireTests {
         #expect(model.createsStarted == 2)
         #expect(harness.shareWrites.count == 2)
         #expect(harness.fake.shares.rows.count == 1)
+    }
+
+    /// Review finding 2 (PR #354): two "Try again" taps must not start two reads, and a
+    /// late reply must not clear a link made after it.
+    @Test func twoLoadsAtOnceSendOneReadAndNoLateReplyClearsANewLink() async throws {
+        let harness = try await HostHarness()
+        let noteId = try await harness.syncedNoteWithTags()
+        let model = try harness.letterModel(noteId)
+        harness.fake.clearLog()
+        // Holds a second row read, if one is ever sent while the loads run.
+        let gets = Counter(), disarmed = Counter()
+        let held = harness.fake.hold { request in
+            guard request.table == "note_shares", request.method == "GET", disarmed.value == 0 else { return false }
+            gets.add()
+            return gets.value == 2
+        }
+        let first = Task { await model.load() }
+        let second = Task { await model.load() }
+        await first.value
+        disarmed.add()
+        #expect(harness.shareRequests.count == 1, "one read for two taps")
+        #expect(model.phase == .ready)
+
+        await model.create()
+        let link = try #require(model.link)
+        held.open()
+        await second.value
+        #expect(model.link == link, "no older reply clears the new link")
+        #expect(model.phase == .ready)
+        #expect(model.state().isLive)
+    }
+
+    /// Review finding 6 (PR #354): "Make a new link" replaces only the letter this sheet
+    /// read. Another device's newer letter is shown, not overwritten.
+    @Test func makeANewLinkOverAnotherDevicesNewerLetterOverwritesNothing() async throws {
+        let harness = try await HostHarness()
+        let noteId = try await harness.syncedNoteWithTags()
+        let model = try harness.letterModel(noteId)
+        await model.load()
+        await model.create()
+        let mine = try ShownLink(try #require(model.link))
+        let ends = VaultTime.isoString(Date().addingTimeInterval(3 * 86_400))
+        harness.fake.shares.change(noteId: noteId.value) { $0.token = "OtherDeviceToken000000"; $0.payload = "b3RoZXI="; $0.expiresAt = ends }
+        harness.fake.clearLog()
+        await model.create()
+        #expect(model.problem == .changedElsewhere)
+        #expect(model.link == nil)
+        #expect(!model.holdsKey)
+        #expect(model.row?.token == "OtherDeviceToken000000")
+        let row = try #require(harness.fake.shares.row(noteId: noteId.value))
+        #expect(row.token == "OtherDeviceToken000000", "the other device's letter still opens")
+        #expect(row.payload == "b3RoZXI=")
+        let patch = try #require(harness.shareWrites.first)
+        #expect(patch.value("share_token") == "eq.\(mine.token.value)", "the replace names the token this sheet read")
+        #expect(harness.shareWrites.count == 1, "no second write")
+
+        // Seen now: the next tap replaces it on purpose.
+        await model.create()
+        #expect(model.link != nil)
+        #expect(model.notice == .replaced)
+    }
+
+    @Test func aCreateThatFindsALetterItDidNotKnowShowsItAndOverwritesNothing() async throws {
+        let harness = try await HostHarness()
+        let noteId = try await harness.syncedNoteWithTags()
+        let model = try harness.letterModel(noteId)
+        await model.load()
+        #expect(model.state() == .none)
+        // Another device shares the note after this sheet read the row.
+        let ends = VaultTime.isoString(Date().addingTimeInterval(3 * 86_400))
+        harness.fake.shares.put(.init(
+            id: SyncKit.id(), noteId: noteId.value, userId: Kit.testUser.value, token: "OtherDeviceToken000000",
+            payload: "b3RoZXI=", iv: "ZmFrZWZha2VmYWtl", version: 1, expiresAt: ends, revokedAt: nil, createdAt: ends
+        ))
+        harness.fake.clearLog()
+        await model.create()
+        #expect(model.problem == .changedElsewhere)
+        #expect(model.notice == nil)
+        #expect(model.link == nil)
+        #expect(model.state().isLive)
+        #expect(model.row?.token == "OtherDeviceToken000000")
+        #expect(harness.fake.shares.row(noteId: noteId.value)?.token == "OtherDeviceToken000000")
+        #expect(harness.shareWrites.map(\.method) == ["POST"], "the insert only, no replace after the 23505")
+    }
+
+    /// Review finding 7 (PR #354): a retry builds a new letter when the tags changed,
+    /// since the content hash covers the title and words only.
+    @Test func aRetryAfterTheTagsChangedCarriesTheNewTags() async throws {
+        let harness = try await HostHarness()
+        let noteId = try await harness.syncedNoteWithTags()
+        let model = try harness.letterModel(noteId)
+        await model.load()
+        harness.fake.script(.failure(URLError(.networkConnectionLost)), when: { $0.table == "note_shares" && $0.method == "POST" })
+        await model.create()
+        #expect(model.problem == .offline)
+        #expect(model.holdsKey)
+        let firstToken = try #require(harness.shareWrites.first?.bodyObject?["share_token"] as? String)
+
+        // Another device renamed a tag, and the rename synced here.
+        try harness.sql("UPDATE tags SET name = 'renamed' WHERE name = 'quiet'")
+        await model.create()
+        let shown = try ShownLink(try #require(model.link))
+        #expect(shown.token.value != firstToken, "a new letter, not the pending one")
+        let row = try #require(harness.fake.shares.row(noteId: noteId.value))
+        let payload = try LetterCipher.decrypt(row.sealed, token: shown.token, key: shown.key)
+        #expect(payload.tags.map(\.name) == ["letters", "renamed"])
     }
 
     @Test func aLostReplyAndARetryLeaveOneKeyInPlay() async throws {

@@ -74,17 +74,46 @@ extension NoteSyncSession {
         isClosed ? nil : parts.letters
     }
 
-    /// The note as a letter would carry it. `.closed` once the session closed or when
-    /// no key is held; `.otherUser` when the keys are another user's; `.unsavedWords`
-    /// when the open editor holds words the store does not have, since the stored
-    /// version would then be shared in place of the words on screen.
-    public func letterSource(_ noteId: LowercaseUUID, keys: MasterKey?, keysUserId: LowercaseUUID?, editorHoldsUnsavedWords: Bool) -> LetterSourceRead {
+    /// What the note screen's share control needs: the gateway and the site links open
+    /// on. Nil, and the control hidden, when the session has no gateway or closed, or
+    /// the build's `YIDHAN_LETTER_HOST` is empty or not a bare host name.
+    public func letterEntry(infoDictionary: [String: Any]?) -> LetterEntry? {
+        guard let server = letterServer, let origin = LetterOrigin(infoDictionary: infoDictionary) else { return nil }
+        return LetterEntry(server: server, origin: origin)
+    }
+
+    /// The note as a letter would carry it, checked against the open note screen.
+    /// - `.closed` once the session closed or when no key is held;
+    /// - the store's refusal, if it has one (`.otherUser` when the keys are another
+    ///   user's);
+    /// - `.unsavedWords` when the open editor holds words the store does not have;
+    /// - `.notOnScreen` when the stored version is not the one the editor's words are
+    ///   based on (`editor.basedOn`): another device's copy arrived and the screen did
+    ///   not take it, or no editor is open. The stored version would then be shared in
+    ///   place of the words on screen.
+    public func letterSource(
+        _ noteId: LowercaseUUID,
+        keys: MasterKey?,
+        keysUserId: LowercaseUUID?,
+        editor: EditorNoteStore?,
+        editorHoldsUnsavedWords: Bool
+    ) -> LetterSourceRead {
         guard !isClosed, let keys, let keysUserId else { return .refused(.closed) }
-        if editorHoldsUnsavedWords { return .refused(.unsavedWords) }
+        let read: LetterSourceRead
         do {
-            return try store.letterSource(noteId: noteId, keys: keys, keysUserId: keysUserId)
+            read = try store.letterSource(noteId: noteId, keys: keys, keysUserId: keysUserId)
         } catch {
             return .refused(.closed)
         }
+        guard case .ready(let source) = read else { return read }
+        if editorHoldsUnsavedWords { return .refused(.unsavedWords) }
+        guard let shown = editor?.basedOn, shown == source.contentHash else { return .refused(.notOnScreen) }
+        return read
     }
+}
+
+/// The share control's gateway and link site, for one open session.
+public struct LetterEntry: Sendable {
+    public let server: any LetterServer
+    public let origin: LetterOrigin
 }

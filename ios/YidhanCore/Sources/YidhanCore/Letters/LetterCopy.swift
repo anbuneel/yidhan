@@ -48,6 +48,7 @@ public enum LetterCopy {
         switch refusal {
         case .notSynced: "This note has changes that have not synced yet. Sharing waits until they do."
         case .unsavedWords: "This note has words that are not saved yet. Save them, then share."
+        case .notOnScreen: "This note changed on another device. Close it and open it again to see that version, then share."
         case .trashed: "This note is in the trash. Restore it to share it."
         case .conflict: "This note has two versions. Choose one before you share it."
         case .locked: "This note cannot be opened on this device, so it cannot be shared."

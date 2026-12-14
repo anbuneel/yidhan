@@ -68,11 +68,7 @@ struct LetterSheet: View {
                 .frame(maxWidth: .infinity, minHeight: 80)
                 .accessibilityIdentifier("letter-loading")
         case .refused(let refusal):
-            Text(verbatim: LetterCopy.refusal(refusal))
-                .font(SessionFonts.body)
-                .foregroundStyle(Theme.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("letter-refused")
+            refusalText(refusal)
         case .loadFailed(let problem):
             VStack(alignment: .leading, spacing: 12) {
                 SessionNotice(text: LetterCopy.problem(problem))
@@ -103,6 +99,16 @@ struct LetterSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("letter-state")
             }
+            if let refusal = model.createRefusal {
+                refusalText(refusal)
+            } else {
+                createControls
+            }
+        }
+    }
+
+    private var createControls: some View {
+        VStack(alignment: .leading, spacing: 18) {
             expiryPicker(label: LetterCopy.expiresIn)
             Toggle(LetterCopy.includeTitle, isOn: $model.includesTitle)
                 .font(SessionFonts.body)
@@ -141,13 +147,18 @@ struct LetterSheet: View {
                 .font(SessionFonts.label)
                 .foregroundStyle(Theme.textSecondary)
                 .accessibilityIdentifier("letter-expires")
-            expiryPicker(label: LetterCopy.expiresIn)
-            SessionPrimaryButton(
-                title: model.phase == .creating ? LetterCopy.creating : LetterCopy.makeNewLink,
-                isBusy: model.phase == .creating,
-                isEnabled: model.phase == .ready
-            ) { Task { await model.create() } }
-                .accessibilityIdentifier("letter-make-new")
+            // A note that may not get a new letter can still stop the live one.
+            if let refusal = model.createRefusal {
+                refusalText(refusal)
+            } else {
+                expiryPicker(label: LetterCopy.expiresIn)
+                SessionPrimaryButton(
+                    title: model.phase == .creating ? LetterCopy.creating : LetterCopy.makeNewLink,
+                    isBusy: model.phase == .creating,
+                    isEnabled: model.phase == .ready
+                ) { Task { await model.create() } }
+                    .accessibilityIdentifier("letter-make-new")
+            }
             stopButton
         }
     }
@@ -207,6 +218,14 @@ struct LetterSheet: View {
             }
             stopButton
         }
+    }
+
+    private func refusalText(_ refusal: LetterRefusal) -> some View {
+        Text(verbatim: LetterCopy.refusal(refusal))
+            .font(SessionFonts.body)
+            .foregroundStyle(Theme.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("letter-refused")
     }
 
     private var stopButton: some View {
