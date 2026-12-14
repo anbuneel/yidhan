@@ -1,0 +1,105 @@
+{
+  "about" : "Accounts as the fake auth server held them after the iOS AppSession and SupabaseMetadataStore wrote to them (169-1). Every value is fake. Written by StoreVectorTests.swift.",
+  "accounts" : [
+    {
+      "from" : "unmigrated",
+      "masterKeyHex" : "20550f3fc5ae73f32eec4688877244714ee684501959313d655600a8cb1aebe675b5250d43de552ce2402aa570638858c18c1d1932f0f537a94ab178260663b2",
+      "metadata" : {
+        "encryption_key_check" : "cxvQGfXW79VgfFLGPnBPyuu14RQL/kJy62sMWF8urKi2lVY=",
+        "encryption_key_check_iv" : "AXIgHewXvsaUUIpo",
+        "encryption_key_check_version" : 2,
+        "encryption_salt" : "5VHC+Mp9fIdPtwNNbTANYg==",
+        "encryption_version" : 1,
+        "some_future_field" : {
+          "kept" : true
+        },
+        "vault" : {
+          "kekSalt" : "iv2kn2QjkCar+J1Bk8wzUA==",
+          "keyCheck" : "xixHGtsRs5aoZ5vFutJ8ZML2kZofz3M/Gay9dBGgh0LN5cA=",
+          "keyCheckIv" : "eIaL6pmHwmv71T7w",
+          "keyCheckVersion" : 1,
+          "migratedAt" : "2026-12-14T03:27:36.171Z",
+          "version" : 1,
+          "wrapIv" : "Vx+K2kUCv8kVYxAi",
+          "wrapVersion" : 1,
+          "wrappedKey" : "wqLBe/fIij/TWrrDyfGtWHbgaIE2SCXYNuvEIKkL59s4tXGzPRvB1QhVuvF0XwOyLQPWozeHI+n7uxnY1y5aNAZUZJjIIBK7NpENNKKHgUw="
+        }
+      },
+      "name" : "migrated-by-ios",
+      "passphrase" : "fake vault passphrase 01",
+      "userId" : "0a0b0c0d-1111-4222-8333-444455556666",
+      "writes" : 1
+    },
+    {
+      "from" : "unmigrated-v1-key-check",
+      "masterKeyHex" : "20550f3fc5ae73f32eec4688877244714ee684501959313d655600a8cb1aebe675b5250d43de552ce2402aa570638858c18c1d1932f0f537a94ab178260663b2",
+      "metadata" : {
+        "encryption_key_check" : "d5cT4pKNoszmuxtacLWCcvdYl/n7YT9ry/Dd7BnsvJ7ufUs=",
+        "encryption_key_check_iv" : "oV1U5SZszsnc7zkx",
+        "encryption_key_check_version" : 2,
+        "encryption_salt" : "5VHC+Mp9fIdPtwNNbTANYg==",
+        "encryption_version" : 1,
+        "some_future_field" : {
+          "kept" : true
+        },
+        "vault" : {
+          "kekSalt" : "rR7OtOTJJcJEChjr98LxSg==",
+          "keyCheck" : "+OGDNQL/nolZbZ9zU4gxKMF82juNVpQNOB9iFiLNZEVJ/dk=",
+          "keyCheckIv" : "cN98nPV6uuxQX8Xu",
+          "keyCheckVersion" : 1,
+          "migratedAt" : "2026-12-14T03:27:36.318Z",
+          "version" : 1,
+          "wrapIv" : "Mani22MQ1CL+Sz65",
+          "wrapVersion" : 1,
+          "wrappedKey" : "UUiHMM8ONW7iLW3LlaWvXYSPXMxdXn89mVVCDSTp5YrrPdwlr+Y8zt52MCafUYOIX9QpobwNp5zCXNZpobTyX78Rzl8LVkmiVMxC3i5R6gI="
+        }
+      },
+      "name" : "key-check-upgraded-and-migrated-by-ios",
+      "passphrase" : "fake vault passphrase 01",
+      "userId" : "0a0b0c0d-1111-4222-8333-444455556666",
+      "writes" : 2
+    },
+    {
+      "from" : "recovery-reset",
+      "masterKeyHex" : "20550f3fc5ae73f32eec4688877244714ee684501959313d655600a8cb1aebe675b5250d43de552ce2402aa570638858c18c1d1932f0f537a94ab178260663b2",
+      "metadata" : {
+        "encryption_key_check" : "XPOoCAeWoQUtrNLc8DXEPzyeW3rr9QVgsI+xjjLFaf/QLDY=",
+        "encryption_key_check_iv" : "3HdZwYbmpVMQLJFu",
+        "encryption_key_check_version" : 2,
+        "encryption_salt" : "5VHC+Mp9fIdPtwNNbTANYg==",
+        "encryption_version" : 1,
+        "some_future_field" : {
+          "kept" : true
+        },
+        "vault" : {
+          "futureField" : {
+            "addedBy" : "a newer build",
+            "n" : 1
+          },
+          "kekSalt" : "i6NMZ7eOPFyrCTR8Y3m3sA==",
+          "keyCheck" : "gfXAwZn/w5LTMPbnPuHGogHyQQ4VtQo63Xi3wDcsiHsl6Vw=",
+          "keyCheckIv" : "AhTKJ9GqhZFsom1r",
+          "keyCheckVersion" : 2,
+          "migratedAt" : "2026-03-04T05:06:07.089Z",
+          "recoveryWrap" : {
+            "createdAt" : "2026-03-06T12:34:56.700Z",
+            "recoveryVersion" : 2,
+            "version" : 1,
+            "wrapIv" : "VMyczMaUeBtFKzaR",
+            "wrappedKey" : "QBL6voR/l0ASInoA78nihqPl4w3KtPy56HRIFNJ7opWn/ZlBxBr/0mFeXC32uvY3sw/4vTjyb130k1NOuxiK6Uzj9k6E0l8QnR7N4F3p5kw="
+          },
+          "version" : 1,
+          "wrapIv" : "CRsj1m9WMudZHXx1",
+          "wrapVersion" : 2,
+          "wrappedKey" : "rulhpk4n/URsxBJxAT/2YOnuKagXsqrTFdjYO6ox+TK+puJCk2A75Q5RXY4M10UJqkHtX/+Bdmc8SE5g2yxAJ4oYtrP7cWqMrtKIZ8xmn3k="
+        }
+      },
+      "name" : "rewrapped-by-ios",
+      "oldPassphrase" : "fake vault passphrase 01",
+      "passphrase" : "Fake ios passphrase 05",
+      "recoveryKeyText" : "L6VA-KQWZ-4523-KNQQ-SYPM-LMWY-TAEA-COVO-5XDX-SVZI-U7MX-M4LA-KY4Q",
+      "userId" : "0a0b0c0d-1111-4222-8333-444455556666",
+      "writes" : 1
+    }
+  ]
+}
