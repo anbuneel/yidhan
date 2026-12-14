@@ -65,6 +65,10 @@ public final class OpenNoteRegistry<Model: AnyObject> {
     public let keptDrafts: KeptDraftOffers
     private weak var keyHolder: VaultKeyHolder?
     private let now: () -> Date
+    /// The draft file whose words each open screen holds: written by its failed
+    /// background save, or restored into it. Only that file is ever replaced or deleted
+    /// for the screen; any other draft of the note is the reader's to restore or discard.
+    private var ownedDrafts: [LowercaseUUID: String] = [:]
 
     public init(session: NoteSyncSession, keyHolder: VaultKeyHolder, hooks: Hooks, drafts: KeptDrafts? = nil, now: @escaping () -> Date = Date.init) {
         self.session = session
@@ -101,7 +105,11 @@ public final class OpenNoteRegistry<Model: AnyObject> {
         entries[noteId]?.store.onSaved = nil
         entries[noteId] = nil
         removedWhileOpen.remove(noteId)
-        keptDrafts.leftScreen(noteId)
+        leftScreen(noteId)
+    }
+
+    private func leftScreen(_ noteId: LowercaseUUID) {
+        if let slot = ownedDrafts.removeValue(forKey: noteId) { keptDrafts.leftScreen(slot: slot) }
     }
 
     /// Saves every open screen. Before the app goes to the background, and at a lock.
@@ -129,16 +137,17 @@ public final class OpenNoteRegistry<Model: AnyObject> {
             keptAt: Int64((now().timeIntervalSince1970 * 1000).rounded(.down))
         )
         do {
-            try drafts.write(draft, keys: held)
-            keptDrafts.markOnScreen(noteId)
+            let slot = try drafts.write(draft, keys: held, replacing: ownedDrafts[noteId])
+            ownedDrafts[noteId] = slot
+            keptDrafts.markOnScreen(slot: slot)
         } catch {
             drafts.recordLoss()
         }
     }
 
     private func screenSaved(_ noteId: LowercaseUUID) {
-        guard keptDrafts.onScreen.contains(noteId) else { return }
-        keptDrafts.deleted(noteId)
+        guard let slot = ownedDrafts.removeValue(forKey: noteId) else { return }
+        keptDrafts.deleted(slot: slot)
     }
 
     /// Puts a kept draft into its note's open screen, as unsaved words: only on the
@@ -157,7 +166,11 @@ public final class OpenNoteRegistry<Model: AnyObject> {
             // A never-saved note's screen has no base: its first save creates the row.
             if let base = restore.draft.basedOn { entry.store.adopt(contentHash: base) }
             apply(entry.model, restore.draft, restore.note)
-            keptDrafts.markOnScreen(noteId)
+            // A draft the screen held before (its own failed background save) stays a
+            // file of its own, offered again; the screen now holds the restored one.
+            leftScreen(noteId)
+            ownedDrafts[noteId] = restore.slot
+            keptDrafts.markOnScreen(slot: restore.slot)
             _ = hooks.flush(entry.model, .checkpoint)
             return nil
         }
@@ -169,6 +182,7 @@ public final class OpenNoteRegistry<Model: AnyObject> {
         observation = nil
         for entry in entries.values { entry.store.onSaved = nil }
         entries = [:]
+        ownedDrafts = [:]
         removedWhileOpen = []
         keptDrafts.retire()
         isRetired = true
@@ -184,7 +198,7 @@ public final class OpenNoteRegistry<Model: AnyObject> {
             guard hooks.flush(entry.model, .close) else { continue }
             entries[noteId] = nil
             hooks.close(entry.model)
-            keptDrafts.leftScreen(noteId)
+            leftScreen(noteId)
             closed.append(noteId)
         }
         return closed
@@ -214,7 +228,7 @@ public final class OpenNoteRegistry<Model: AnyObject> {
             }
             entries[noteId] = nil
             hooks.close(entry.model)
-            keptDrafts.leftScreen(noteId)
+            leftScreen(noteId)
             closed.append(noteId)
         }
         return closed
@@ -228,7 +242,7 @@ public final class OpenNoteRegistry<Model: AnyObject> {
         guard hooks.flush(entry.model, .close) else { return false }
         entries[noteId] = nil
         hooks.close(entry.model)
-        keptDrafts.leftScreen(noteId)
+        leftScreen(noteId)
         return true
     }
 }

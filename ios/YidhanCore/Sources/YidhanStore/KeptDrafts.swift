@@ -5,10 +5,15 @@ import YidhanCore
 /// not store, sealed under the vault key, one small file per note.
 ///
 /// They live beside the database, not inside it, because the database may be what
-/// failed: `<directory>/<userId>/drafts/<noteId>.draft`. The folder has the database's
-/// backup exclusion and file protection. Each write is atomic and replaces the note's
-/// earlier draft. Only the sealed form is written (`KeptDraftCipher`): no title, body or
-/// other plain text reaches the disk, a log or an error, and the file name is the note id.
+/// failed: `<directory>/<userId>/drafts/<slot>.draft`. The folder has the database's
+/// backup exclusion and file protection. Each write is atomic. Only the sealed form is
+/// written (`KeptDraftCipher`): no title, body or other plain text reaches the disk, a
+/// log or an error, and the file name is the note id.
+///
+/// A slot is the note id, or `<noteId>.<n>` for a second draft of the same note. A write
+/// replaces only the slot it is given: the one whose words the screen holds. A draft the
+/// reader has not restored or discarded is never replaced by different words; those go
+/// to a free slot beside it.
 ///
 /// Sign-out deletes them with the rest of the local data (`deleteAllLocalData` removes
 /// the whole folder). A refused session and a launch with nobody signed in keep them, as
@@ -30,16 +35,27 @@ public final class KeptDrafts {
 
     /// One file found in the folder.
     public enum Entry: Equatable, Sendable {
-        case readable(KeptDraft)
+        case readable(KeptDraft, slot: String)
         /// The file is there but does not open with this key: another key, a corrupt or
         /// empty file. Never deleted silently.
-        case unreadable(noteId: LowercaseUUID)
+        case unreadable(noteId: LowercaseUUID, slot: String)
 
         public var noteId: LowercaseUUID {
             switch self {
-            case .readable(let draft): draft.noteId
-            case .unreadable(let noteId): noteId
+            case .readable(let draft, _): draft.noteId
+            case .unreadable(let noteId, _): noteId
             }
+        }
+
+        public var slot: String {
+            switch self {
+            case .readable(_, let slot), .unreadable(_, let slot): slot
+            }
+        }
+
+        public var draft: KeptDraft? {
+            if case .readable(let draft, _) = self { return draft }
+            return nil
         }
     }
 
@@ -74,22 +90,47 @@ public final class KeptDrafts {
         )
     }
 
-    private func url(for noteId: LowercaseUUID) -> URL {
-        folder.appendingPathComponent("\(noteId.value).draft", isDirectory: false)
+    private func url(slot: String) -> URL {
+        folder.appendingPathComponent("\(slot).draft", isDirectory: false)
+    }
+
+    /// The note a slot belongs to: `<noteId>` or `<noteId>.<n>` with n of 2 or more.
+    static func noteId(ofSlot slot: String) -> LowercaseUUID? {
+        let parts = slot.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 1 || parts.count == 2 else { return nil }
+        let stem = String(parts[0])
+        guard let noteId = LowercaseUUID(stem), noteId.value == stem else { return nil }
+        if parts.count == 2 {
+            guard let n = Int(parts[1]), n >= 2, String(n) == parts[1] else { return nil }
+        }
+        return noteId
+    }
+
+    /// The first slot of a note with no file in it.
+    private func freeSlot(for noteId: LowercaseUUID) -> String {
+        if !FileManager.default.fileExists(atPath: url(slot: noteId.value).path) { return noteId.value }
+        var n = 2
+        while FileManager.default.fileExists(atPath: url(slot: "\(noteId.value).\(n)").path) { n += 1 }
+        return "\(noteId.value).\(n)"
     }
 
     // MARK: Writing
 
-    /// Seals and writes a draft, replacing the note's earlier one. Atomic: a crash leaves
-    /// the old file or the new one, never half of either.
-    public func write(_ draft: KeptDraft, keys: HeldKeys) throws(Failure) {
+    /// Seals and writes a draft. With `slot`, it replaces that file: pass only the slot
+    /// whose words the screen holds. Without, it takes a free slot and never touches
+    /// another draft. Atomic: a crash leaves the old file or the new one, never half of
+    /// either. Returns the slot written.
+    @discardableResult
+    public func write(_ draft: KeptDraft, keys: HeldKeys, replacing slot: String? = nil) throws(Failure) -> String {
         guard mayWrite else { throw .notAllowed }
         guard keys.userId == userId else { throw .wrongUser }
         let sealed: SealedKeptDraft
         do { sealed = try KeptDraftCipher.seal(draft, userId: userId, keys: keys.keys) } catch { throw .cannotSeal }
         let object: [String: Any] = ["format": SealedKeptDraft.format, "iv": sealed.iv, "ciphertext": sealed.ciphertext]
         guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) else { throw .cannotSeal }
-        let target = url(for: draft.noteId)
+        if let slot, Self.noteId(ofSlot: slot) != draft.noteId { throw .cannotWrite }
+        let written = slot ?? freeSlot(for: draft.noteId)
+        let target = url(slot: written)
         do {
             try StoreFiles.prepareDirectory(folder)
             try beforeWrite?(target)
@@ -103,15 +144,13 @@ public final class KeptDrafts {
         }
         // The folder is already excluded from backup and protected; this is the file's own.
         try? StoreFiles.protect(target)
+        return written
     }
 
-    /// Deletes one note's draft. Nothing else.
-    public func delete(_ noteId: LowercaseUUID) {
-        try? FileManager.default.removeItem(at: url(for: noteId))
-    }
-
-    public func hasDraft(_ noteId: LowercaseUUID) -> Bool {
-        FileManager.default.fileExists(atPath: url(for: noteId).path)
+    /// Deletes one draft file. Nothing else.
+    public func delete(slot: String) {
+        guard Self.noteId(ofSlot: slot) != nil else { return }
+        try? FileManager.default.removeItem(at: url(slot: slot))
     }
 
     // MARK: Reading
@@ -120,24 +159,24 @@ public final class KeptDrafts {
     /// not open is listed as unreadable; nothing here throws or deletes.
     public func entries(keys: MasterKey) -> [Entry] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-        var readable: [KeptDraft] = []
-        var unreadable: [LowercaseUUID] = []
+        var readable: [(KeptDraft, String)] = []
+        var unreadable: [(LowercaseUUID, String)] = []
         for name in names where name.hasSuffix(".draft") {
-            let stem = String(name.dropLast(".draft".count))
-            guard let noteId = LowercaseUUID(stem), noteId.value == stem else { continue }
-            if let draft = open(noteId, keys: keys) {
-                readable.append(draft)
+            let slot = String(name.dropLast(".draft".count))
+            guard let noteId = Self.noteId(ofSlot: slot) else { continue }
+            if let draft = open(slot, noteId: noteId, keys: keys) {
+                readable.append((draft, slot))
             } else {
-                unreadable.append(noteId)
+                unreadable.append((noteId, slot))
             }
         }
-        readable.sort { ($0.keptAt, $0.noteId.value) > ($1.keptAt, $1.noteId.value) }
-        unreadable.sort { $0.value < $1.value }
-        return readable.map(Entry.readable) + unreadable.map { Entry.unreadable(noteId: $0) }
+        readable.sort { ($0.0.keptAt, $0.1) > ($1.0.keptAt, $1.1) }
+        unreadable.sort { $0.1 < $1.1 }
+        return readable.map { Entry.readable($0.0, slot: $0.1) } + unreadable.map { Entry.unreadable(noteId: $0.0, slot: $0.1) }
     }
 
-    private func open(_ noteId: LowercaseUUID, keys: MasterKey) -> KeptDraft? {
-        guard let data = try? Data(contentsOf: url(for: noteId)),
+    private func open(_ slot: String, noteId: LowercaseUUID, keys: MasterKey) -> KeptDraft? {
+        guard let data = try? Data(contentsOf: url(slot: slot)),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               object["format"] as? Int == SealedKeptDraft.format,
               let iv = object["iv"] as? String,

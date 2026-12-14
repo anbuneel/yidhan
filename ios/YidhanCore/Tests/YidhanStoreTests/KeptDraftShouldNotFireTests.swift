@@ -112,13 +112,13 @@ struct KeptDraftShouldNotFireTests {
         let b = KeptDrafts(userDirectory: bDirectory, userId: Kit.otherUser, mayWrite: true)
         #expect(b.entries(keys: Kit.key(9)).isEmpty, "B was offered A's draft")
         #expect(b.entries(keys: Kit.key()).isEmpty)
-        b.delete(noteId)
+        b.delete(slot: noteId.value)
         #expect(FileManager.default.fileExists(atPath: aFile.path), "B deleted A's draft")
 
         // A's sealed file copied into B's folder does not open for B, even with A's key.
         try FileManager.default.createDirectory(at: b.folder, withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: aFile, to: b.folder.appendingPathComponent(aFile.lastPathComponent))
-        #expect(b.entries(keys: Kit.key()) == [.unreadable(noteId: noteId)])
+        #expect(b.entries(keys: Kit.key()) == [.unreadable(noteId: noteId, slot: noteId.value)])
         // A key holder for B never writes into A's folder.
         let aDrafts = KeptDrafts(userDirectory: harness.draftFolder.deletingLastPathComponent(), userId: Kit.testUser, mayWrite: true)
         let draft = KeptDraft(noteId: noteId, title: "Fake", html: "<p>Fake</p>", basedOn: nil, keptAt: 2)
@@ -313,7 +313,7 @@ struct KeptDraftShouldNotFireTests {
         // The lock's flush runs; the process dies before the wipe.
         registry.flushAll(.lock)
         let entries = harness.readDrafts()
-        guard case .readable(let draft)? = entries.first else {
+        guard case .readable(let draft, _)? = entries.first else {
             Issue.record("no readable draft: \(entries)")
             return
         }
@@ -379,7 +379,7 @@ struct KeptDraftShouldNotFireTests {
             // not open as the original draft.
             #expect(registry.keptDrafts.offers.first?.draft == nil)
         } else {
-            #expect(registry.keptDrafts.offers == [.init(noteId: noteId, draft: nil)])
+            #expect(registry.keptDrafts.offers == [.init(slot: noteId.value, noteId: noteId, draft: nil)])
         }
         #expect(registry.keptDrafts.standing(noteId) == .unreadable)
         #expect(registry.keptDrafts.copyText(noteId) == nil)

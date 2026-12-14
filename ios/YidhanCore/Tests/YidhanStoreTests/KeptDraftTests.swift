@@ -118,7 +118,7 @@ struct KeptDraftTests {
         harness.lock()
         let entries = harness.readDrafts()
         #expect(entries.count == 1)
-        guard case .readable(let draft)? = entries.first else { return }
+        guard case .readable(let draft, _)? = entries.first else { return }
         #expect(draft.html == "<p>Fake first and second</p>")
     }
 
@@ -143,13 +143,47 @@ struct KeptDraftTests {
         harness.lock()
         let entries = harness.readDrafts()
         #expect(entries.count == 1)
-        guard case .readable(let draft)? = entries.first, case .readable(let first)? = firstBase else {
+        guard case .readable(let draft, _)? = entries.first, case .readable(let first, _)? = firstBase else {
             Issue.record("no readable draft")
             return
         }
         #expect(draft.html == "<p>Fake start one two</p>")
         #expect(draft.basedOn == first.basedOn, "the second draft lost the version the words were based on")
         #expect(draft.keptAt >= first.keptAt)
+    }
+
+    /// Codex review on #357: a draft the reader never restored was replaced by different
+    /// words when a later save of the same note failed too.
+    @Test func aSecondFailedLockNeverReplacesADraftTheReaderHasNotRestored() async throws {
+        let harness = try await HostHarness()
+        let id = LowercaseUUID(try harness.serverNote(title: "Fake title", html: "<p>Fake start</p>"))!
+        await harness.unlockAndSettle()
+        var registry = harness.draftRegistry()
+        var screen = try harness.open(id, in: registry)
+        Kit.typeAtEnd(" first", screen.editor)
+        try harness.makeSaveFail(.sqliteError, screen)
+        harness.lock()
+
+        // Not restored: the reader types other words, and that save fails too.
+        await harness.unlockAndSettle()
+        registry = harness.draftRegistry()
+        screen = try harness.open(id, in: registry)
+        Kit.typeAtEnd(" second", screen.editor)
+        harness.lock()
+
+        let bodies = Set(harness.readDrafts().compactMap { $0.draft?.html })
+        #expect(bodies == ["<p>Fake start first</p>", "<p>Fake start second</p>"])
+
+        // Restoring and saving one removes that one file only.
+        try harness.clearSaveFailure(.sqliteError)
+        await harness.unlockAndSettle()
+        registry = harness.draftRegistry()
+        screen = try harness.open(id, in: registry)
+        #expect(registry.keptDrafts.offers.count == 2)
+        #expect(harness.restore(id, in: registry) == nil)
+        #expect(try harness.stored(id)?.content == "<p>Fake start second</p>")
+        #expect(harness.readDrafts().compactMap { $0.draft?.html } == ["<p>Fake start first</p>"])
+        #expect(registry.keptDrafts.offers.map { $0.draft?.html } == ["<p>Fake start first</p>"])
     }
 
     @Test func whereTheNoteStandsDecidesWhetherRestoreIsOffered() async throws {

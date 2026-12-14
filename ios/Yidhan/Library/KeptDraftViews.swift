@@ -18,7 +18,7 @@ struct KeptDraftsNotice: View {
             if !offers.offers.isEmpty {
                 KeptNoticeBanner(
                     title: KeptDraftCopy.noticeTitle,
-                    message: KeptDraftCopy.noticeBody(count: offers.offers.count),
+                    message: KeptDraftCopy.noticeBody(count: Set(offers.offers.map(\.noteId)).count),
                     action: KeptDraftCopy.review,
                     identifier: "kept-drafts-notice"
                 ) { reviewing = true }
@@ -108,7 +108,7 @@ private struct KeptDraftRow: View {
     @State private var askingToDiscard = false
 
     var body: some View {
-        let standing = offers.standing(offer.noteId)
+        let standing = offers.standing(of: offer)
         VStack(alignment: .leading, spacing: 6) {
             Text(verbatim: title)
                 .font(LibraryFonts.rowTitle)
@@ -129,7 +129,7 @@ private struct KeptDraftRow: View {
                 }
                 if offer.draft != nil {
                     Button(copied ? KeptDraftCopy.copied : KeptDraftCopy.copy) {
-                        if let text = offers.copyText(offer.noteId) {
+                        if let text = offers.copyText(of: offer) {
                             UIPasteboard.general.string = text
                             copied = UIPasteboard.general.string == text
                         }
@@ -145,7 +145,7 @@ private struct KeptDraftRow: View {
         }
         .padding(.vertical, 6)
         .confirmationDialog(KeptDraftCopy.discardTitle, isPresented: $askingToDiscard, titleVisibility: .visible) {
-            Button(KeptDraftCopy.discard, role: .destructive) { offers.discard(offer.noteId) }
+            Button(KeptDraftCopy.discard, role: .destructive) { offers.discard(offer) }
             Button(KeptDraftCopy.keep, role: .cancel) {}
         } message: {
             Text(verbatim: KeptDraftCopy.discardMessage)
