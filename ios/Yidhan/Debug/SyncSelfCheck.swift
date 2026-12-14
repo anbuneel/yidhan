@@ -491,13 +491,27 @@ extension SyncSelfCheck {
         await session.syncAndWait()
         notes.storeChanged()
         try expect(!closed, "a pin from another device closed the screen")
-        // Then trashes it: the idle screen closes, as on the web.
+        // A second open note with a word still being composed (marked text).
+        let busy = try await syncedNote(lab, session, title: "Fake composing")
+        guard let busyModel = notes.model(for: busy), let busyController = busyModel.controller else { throw Failure(description: "did not open") }
+        var busyClosed = false
+        busyModel.onClose = { busyClosed = true }
+        let view = busyController.textView
+        view.selectedRange = NSRange(location: (view.text as NSString).length, length: 0)
+        view.setMarkedText("かな", selectedRange: NSRange(location: 2, length: 0))
+        try expect(view.markedTextRange != nil, "no marked text")
+        // Then another device trashes both: the idle screen closes, as on the web; the
+        // composing one stays.
         row.deletedAt = "2026-12-14T03:59:00.000000+00:00"
         lab.server.replace(row)
+        guard var busyRow = lab.server.row(busy.value) else { throw Failure(description: "no row") }
+        busyRow.deletedAt = "2026-12-14T03:59:00.000000+00:00"
+        lab.server.replace(busyRow)
         await session.syncAndWait()
         notes.storeChanged()
         try expect(closed, "the screen of a note trashed elsewhere stayed open")
-        return nil
+        try expect(!busyClosed && view.markedTextRange != nil, "a screen with a word being composed was closed")
+        return "idle screen closed; composing screen kept"
     }
 }
 

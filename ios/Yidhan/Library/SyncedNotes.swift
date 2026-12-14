@@ -42,7 +42,7 @@ final class SyncedNotes {
         let registry = OpenNoteRegistry<NoteScreenModel>(session: session, keyHolder: keyHolder, hooks: .init(
             flush: { model, reason in model.flush(reason) },
             close: { model in model.leaveWithoutSaving() },
-            holdsUnsavedWords: { model in model.autosaver?.holdsUnsavedWords ?? false }
+            holdsUnsavedWords: { model in model.holdsUnsavedOrComposingWords }
         ))
         self.registry = registry
         actions = NoteActions(session: session, keys: { keyHolder.keys })
@@ -119,6 +119,16 @@ final class SyncedNotes {
         return NoteScreenModel(opening: opening) { note, session in
             NoteAutosaver(note: note, session: session, store: store, keys: { keyHolder.heldKeys })
         }
+    }
+}
+
+extension NoteScreenModel {
+    /// Unsaved words, counting a word still being composed. The document leaves marked
+    /// text out, so the autosaver alone would call a composing screen clean.
+    var holdsUnsavedOrComposingWords: Bool {
+        guard let saver = autosaver else { return false }
+        if titleView.markedTextRange != nil || controller?.textView.markedTextRange != nil { return true }
+        return saver.holdsUnsavedWords
     }
 }
 

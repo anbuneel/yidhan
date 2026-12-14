@@ -53,6 +53,9 @@ public final class NoteActions {
     public private(set) var tags: [LibraryTag] = []
     public private(set) var faded: FadedState = .idle
     public private(set) var notice: Notice?
+    /// Moves on every store change. `tags(ofNote:)` reads it, so a view that shows a
+    /// note's tags redraws when a link changes, which `tags` alone does not show.
+    public private(set) var changes = 0
 
     /// Saves and closes the open screen of a note before this device trashes it. False
     /// when the save failed with words unsaved. Set by the app; nil closes nothing.
@@ -73,6 +76,7 @@ public final class NoteActions {
     /// After the store changed, here or from a pull or realtime: the tags again, and the
     /// faded view if it is open.
     public func storeChanged() {
+        changes += 1
         reloadTags()
         if fadedShown { loadFaded() }
     }
@@ -194,6 +198,7 @@ public final class NoteActions {
     // MARK: Tags
 
     public func tags(ofNote noteId: LowercaseUUID) -> [LibraryTag] {
+        _ = changes
         guard !session.isClosed else { return [] }
         return (try? session.store.tags(ofNote: noteId)) ?? []
     }

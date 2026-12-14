@@ -332,3 +332,27 @@ struct NoteActionsTests {
         #expect(library.notes.map(\.id.value) == [kept])
     }
 }
+
+@MainActor
+@Suite("Pin, tags, trash: observation", .serialized)
+struct NoteActionsObservationTests {
+    @Test func aViewReadingANotesTagsIsToldWhenALinkChanges() async throws {
+        // The tag picker reads `tags(ofNote:)`. A link change leaves `tags` equal, so
+        // without the change count the picker's checkmark did not move (review, PR 355).
+        let harness = try await HostHarness()
+        await harness.unlockAndSettle()
+        let noteId = LowercaseUUID(try await harness.syncedNote())!
+        let actions = harness.actions()
+        guard case .success(let tag) = actions.createTag(named: "Fake") else { return }
+        let told = Told()
+        withObservationTracking {
+            _ = actions.tags(ofNote: noteId)
+        } onChange: {
+            told.value = true
+        }
+        #expect(actions.toggleTag(tag.id, onNote: noteId))
+        #expect(told.value)
+    }
+
+    private final class Told: @unchecked Sendable { var value = false }
+}
