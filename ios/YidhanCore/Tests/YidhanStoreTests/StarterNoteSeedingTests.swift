@@ -12,8 +12,9 @@ import Testing
 @MainActor
 @Suite("Starter notes: where they should not be written", .serialized)
 struct StarterNoteSeedingShouldNotFireTests {
-    @Test(arguments: [TestAccountSetting.none, TestAccountSetting(userId: Kit.otherUser)])
-    func anotherAccountGetsNoFileNoQueueAndNoRequest(setting: TestAccountSetting) async throws {
+    /// With the editing switch read as off. Switch on: `RealAccountEditingTests`.
+    @Test(arguments: [TestAccountSetting.none.withSwitchOff, TestAccountSetting(userId: Kit.otherUser).withSwitchOff])
+    func switchOffAnotherAccountGetsNoFileNoQueueAndNoRequest(setting: TestAccountSetting) async throws {
         let harness = try await HostHarness(testAccount: setting)
         harness.fake.clearLog()
         #expect(!harness.unlock())

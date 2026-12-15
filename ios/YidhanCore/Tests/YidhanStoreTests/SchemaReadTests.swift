@@ -42,11 +42,12 @@ struct SchemaReadTests {
         #expect(!SchemaGuard.blocksWrites(SchemaGuard.classify(read)))
     }
 
-    @Test func anotherAccountSendsNothing() async throws {
+    /// With the editing switch read as off. Switch on: `RealAccountEditingTests`.
+    @Test func switchOffAnotherAccountSendsNothing() async throws {
         let harness = try await WriteHarness.make()
         harness.fake.clearLog()
         #expect(throws: SupabaseNoteWriteServer.BuildError.editingNotAllowed) {
-            _ = try harness.server(user: Kit.otherUser)
+            _ = try harness.server(user: Kit.otherUser, testAccount: Kit.testAccount.withSwitchOff)
         }
         #expect(harness.fake.restRequests.isEmpty)
     }

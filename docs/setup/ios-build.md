@@ -227,14 +227,24 @@ held in memory only. They are cleared by Lock now, by Sign out, and when the app
 back after an hour or more in the background, the web's default auto-lock time. Sign
 out ends every session of the account, as it does on the web.
 
-## Turn on editing for a test account
+## Editing and the test-account setting
 
-Editing and sync (168-5) are on for one test account only. Every other account gets
-the read-only library: no local database, no queue, no sync, no realtime and no server
-write. With no test account set, editing is off for everyone. CI builds it that way.
+Editing and sync (168-5) are on for every signed-in account:
+`EditingPermission.realAccountsMayEdit` is `true`. The owner turned it on on 2026-12-14
+with most of the two-device test below still owed (`DECISIONS.md`, 2026-12-14). The test
+is no longer a gate for the switch, but its open cases still need a run.
 
-1. Make a test account on the web. Never use your real account: nothing here has run
-   against the real server yet, and the two-device test below is what checks it.
+With the switch on, the test-account setting changes nothing: every account edits,
+whether a test account is set or not. It stays so the switch can be turned off again
+(see "The editing switch" below). With the switch off, only the account it names edits
+and syncs; every other account gets the read-only library: no local database, no queue,
+no sync, no realtime and no server write. With the switch off and no test account set,
+editing is off for everyone.
+
+To set a test account, for a build with the switch off:
+
+1. Make a test account on the web. Never use your real account for the two-device
+   test.
 2. Copy its user id: Supabase dashboard, Authentication, Users, the account's UID.
 3. In `ios/Config/Local.xcconfig` (gitignored), set:
 
@@ -259,19 +269,25 @@ xcrun simctl launch booted com.yidhan.app -EditorStoreFlow -EditorFixture editab
 
 It opens the fixture from a fresh database in the app's temporary folder, under a fake
 key, and shows the save state and the row and queue counts. Add `-StoreFlowAccount other`
-to see the reader and no database.
+to see what an account gets with the switch off: the reader and no database.
 
-### What runs for the test account
+### What runs for a signed-in account
 
-After an unlock that holds the key, the app opens the local database, runs a full sync
+This is what every account gets with the switch on, and only the test account with it
+off. After an unlock that holds the key, the app opens the local database, runs a full sync
 (hydrating on first launch), then starts realtime. It syncs again when the app comes back
 to the foreground and when the network comes back, and pushes after each save. Only one
 sync runs at a time. Nothing new starts in the background: a retry or a returning
 network waits for the foreground. A lock or auto-lock stops the sync before the key is
 wiped, then saves the open note to the local database and drops every open note screen,
 so no decrypted text stays in memory. Sign-out does the same, then deletes the
-whole local database folder, as the web's sign-out deletes IndexedDB. Like the web, it
-does not warn about unsynced work first: an edit not yet sent is lost at sign-out. A
+whole local database folder, as the web's sign-out deletes IndexedDB. Before it does,
+the reader's own Sign out (library menu, unlock screen, setup, "Finish setup on the
+web") saves the open note screens and counts the notes this phone holds that the server
+does not: a queued write, a conflict or a kept draft. It reads row ids and file names
+only, with no key, so it works on the unlock screen too. When there are any, or the
+count cannot be read, it asks first; Cancel is the default and changes nothing. With
+nothing unsent it signs out at once, as before. The web asks nothing. A
 session the server refuses goes back to sign-in but keeps the local database, so words
 not yet sent survive until the account signs in again. That includes a refusal inside
 the account deletion flow.
@@ -297,10 +313,20 @@ same fake.
 
 ### The two-device test
 
-Run this before editing is turned on for real accounts. Use the test account on the
-phone and on the web in a desktop browser. Use made-up text only.
+This test is no longer a gate for the editing switch, which the owner turned on on
+2026-12-14. Its open cases are still owed. Use a test account on the phone and on the web
+in a desktop browser, never your real account. Use made-up text only. With the switch on,
+any account edits, so no test account needs to be set.
 
-Offline edit:
+Where it stands, as of 2026-12-14:
+
+- Offline edit: the owner reports it passed on their iPhone. No date or build was
+  recorded.
+- Both sides offline, realtime, first real server (including the lock mid-sync and the
+  account switch) and the device-only file protection check: not run. Deferred by the
+  owner on 2026-12-14; still to run.
+
+Offline edit (the owner reports it passed):
 
 1. On the phone, open a note and wait for "Synced" under the title.
 2. Turn on airplane mode. Edit the note. The status says "Saved here" and the library
@@ -311,7 +337,7 @@ Offline edit:
    lists, headings, bold and italic. Open and close it on the web without editing; the
    phone must not show a change afterwards.
 
-Both sides offline:
+Both sides offline (still to run):
 
 1. Open the same note on both. Turn the phone's airplane mode on, and take the web
    offline (browser dev tools, Network, Offline).
@@ -322,7 +348,7 @@ Both sides offline:
    remain as a separate note, on the phone and, after a reload, on the web.
 5. Repeat and choose "Keep both as separate notes". Both notes must exist on both sides.
 
-Realtime:
+Realtime (still to run):
 
 1. With the phone's library open, create, edit and trash a note on the web. Each change
    shows on the phone within a few seconds, without pulling to refresh.
@@ -330,7 +356,7 @@ Realtime:
    editor shows the web's words. With unsaved words on the phone, the phone's words stay
    on screen and the next save records a conflict.
 
-First real server:
+First real server (still to run):
 
 1. An account with more than 1,000 notes loads every note on first unlock (the pull
    pages; nothing stops at 1,000).
@@ -340,15 +366,18 @@ First real server:
    duplicated and the queue empties.
 4. Sign out on the phone, sign in as another account. No note of the test account shows.
 
-On a device only (the simulator does not enforce file protection): with the phone locked
+On a device only (still to run; the simulator does not enforce file protection): with the phone locked
 since a restart and not yet unlocked, the database file must not be readable. The
 backup exclusion is checked by `swift test`.
 
-### Turning editing on for real accounts
+### The editing switch
 
-After the two-device test passes, set `EditingPermission.realAccountsMayEdit` to `true`
-(`ios/YidhanCore/Sources/YidhanCore/Store/EditingPermission.swift`) and update
-`EditingSwitchTests` in the same commit. Those tests fail until both change, on purpose.
+`EditingPermission.realAccountsMayEdit`
+(`ios/YidhanCore/Sources/YidhanCore/Store/EditingPermission.swift`) is `true`.
+`EditingSwitchTests.theSwitchIsOn` pins the value. To turn editing off again, set it to
+`false` and change that test in the same commit. The guards behind the switch keep their
+switch-off tests (the `switchOff…` tests, which read the switch as off through a
+test-only setting), so a flip back is already tested.
 
 ## Run on your own iPhone with a free Apple ID
 
@@ -385,12 +414,24 @@ on the same phone. Apple's docs say Xcode refuses a bundle id that is not unique
    ```
 
    In Xcode > Settings > Apple Accounts, sign in with your Apple ID. The team appears as
-   "(Personal Team)". Put its team id in `DEVELOPMENT_TEAM` in `Local.xcconfig`. The id
-   is shown in Xcode's account settings, or in the Signing & Capabilities pane after you
-   pick the team; if you pick it there to read the id, run
-   `git checkout ios/Yidhan.xcodeproj/project.pbxproj` afterwards. Where Xcode shows the
-   id is unconfirmed.
-2. Pair the phone. Open Device Hub in Xcode. Connect the phone by cable, tap Trust on
+   "(Personal Team)". Put its team id in `DEVELOPMENT_TEAM` in `Local.xcconfig`.
+
+   Xcode's Settings > Apple Accounts does not show a Personal Team's id, and in Xcode 27
+   `defaults read com.apple.dt.Xcode IDEProvisioningTeams` has no such key (both
+   confirmed with Xcode 27.2). Once Xcode has made an Apple Development certificate for
+   the team, this prints the id:
+
+   ```bash
+   security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject -nameopt multiline | grep organizationalUnitName
+   ```
+
+   The `organizationalUnitName` value is the team id. The code in brackets after the
+   name in the certificate's common name is not. The Signing & Capabilities pane also
+   shows the id after you pick the team there; if you do, run
+   `git checkout ios/Yidhan.xcodeproj/project.pbxproj` afterwards.
+2. Pair the phone. A phone already paired with this Mac and in Developer Mode for
+   another app needs neither step 2 nor step 3 again (confirmed 2026-12-14). Open Device
+   Hub in Xcode. Connect the phone by cable, tap Trust on
    the phone, and click Pair if it appears. On iOS 27 or later you can pair over Wi-Fi
    instead: same network, then Add Device (+) > Pair Nearby Device.
 3. Turn on Developer Mode on the phone: Settings > Privacy & Security > Developer Mode.
@@ -399,6 +440,12 @@ on the same phone. Apple's docs say Xcode refuses a bundle id that is not unique
 4. In Xcode, pick the phone as the run destination and press Run. With automatic
    signing, Xcode registers the device and makes the provisioning profile. Click
    Register if it appears under Signing.
+
+   If you edited `Local.xcconfig` with the project open, close and reopen the project
+   before Run. With Xcode 27.2, the build used the new bundle id but Run tried to launch
+   the old one and failed with CoreDevice error 10002 ("the requested application
+   com.yidhan.app is not installed"), though the app was installed. After reopening the
+   project, Run used the new id.
 5. If the phone refuses to open the app as an untrusted developer, go to Settings >
    General > VPN & Device Management, select your Apple ID's developer profile and trust
    it (unconfirmed: no readable Apple page states this step).

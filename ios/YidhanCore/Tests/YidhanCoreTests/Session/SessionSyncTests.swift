@@ -17,6 +17,7 @@ final class RecordingSync: SessionSync {
         case active
         case background
         case library(refresh: Bool)
+        case unsentAsked(LowercaseUUID)
     }
 
     private(set) var calls: [Call] = []
@@ -51,6 +52,13 @@ final class RecordingSync: SessionSync {
         return libraryAnswer
     }
 
+    /// What `unsentWork` answers, by user. Missing: nothing.
+    var unsent: [LowercaseUUID: UnsentWork] = [:]
+    func unsentWork(for userId: LowercaseUUID) -> UnsentWork {
+        calls.append(.unsentAsked(userId))
+        return unsent[userId] ?? .nothing
+    }
+
     var opens: Int { calls.filter { if case .opened = $0 { true } else { false } }.count }
     var clears: Int { calls.filter { $0 == .cleared }.count }
 }
@@ -63,6 +71,25 @@ struct SessionSyncShouldNotFireTests {
         let sync = RecordingSync()
         harness.session.attachSync(sync)
         return (harness, sync)
+    }
+
+    /// No signed-in user: the owner is never asked to open anything, so no database and
+    /// no engine, whatever the editing switch says. Then a sign-out asks for nothing more.
+    @Test func nobodySignedInStartsNothing() async {
+        let (harness, sync) = harness()
+        await harness.session.start()
+        #expect(harness.session.screen == .signIn)
+        harness.session.sceneDidChange(to: .background)
+        harness.session.sceneDidChange(to: .active)
+        await harness.session.loadLibrary()
+        #expect(sync.opens == 0)
+        await harness.signInAndUnlock("migrated")
+        let opens = sync.opens
+        await harness.session.signOut()
+        harness.session.sceneDidChange(to: .background)
+        harness.session.sceneDidChange(to: .active)
+        await harness.session.loadLibrary()
+        #expect(sync.opens == opens)
     }
 
     @Test func nothingStartsBeforeUnlockOrWhileLocked() async {

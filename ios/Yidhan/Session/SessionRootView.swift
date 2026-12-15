@@ -21,8 +21,18 @@ struct SessionRootView: View {
                 // Face ID unlock. On the first launch after an install this deletes any
                 // key an earlier install left in the Keychain.
                 session.attachBiometric(.system())
+                // Words still on an open note screen reach the store before sign-out counts
+                // what this phone would lose.
+                session.saveOpenNotes = { [synced] in synced.current?.flushAll(.background) }
                 await session.start()
             }
+            // The reader's own Sign out, when this phone holds work the server does not.
+            // Cancel is the default and changes nothing.
+            .signOutConfirmation(
+                session.signOutConfirmation,
+                onConfirm: { Task { await session.confirmSignOut() } },
+                onCancel: { session.cancelSignOut() }
+            )
             .onChange(of: scenePhase) { _, phase in
                 // The open note is saved before the sync's background push starts.
                 if phase == .background { synced.current?.flushAll(.background) }
@@ -84,7 +94,7 @@ struct SessionRootView: View {
                 onOAuth: { provider in Task { await session.signIn(with: provider) } }
             )
         case .needsWebSetup:
-            NeedsWebSetupScreen { Task { await session.signOut() } }
+            NeedsWebSetupScreen { Task { await session.requestSignOut() } }
         case .setUp:
             SetupScreen(
                 step: session.setupStep,
@@ -108,7 +118,7 @@ struct SessionRootView: View {
                 onShowAgain: { session.showRecoveryKeyAgain() },
                 onSave: { typed in Task { await session.saveSetup(typedRecoveryKey: typed) } },
                 onOpen: { session.openSetUpNotes() },
-                onSignOut: { Task { await session.signOut() } }
+                onSignOut: { Task { await session.requestSignOut() } }
             )
         case .locked:
             // Ticks once a second so a lockout counts down and clears on its own.
@@ -125,7 +135,7 @@ struct SessionRootView: View {
                     onRecoveryKey: { recoveryKey in Task { await session.unlock(recoveryKey: recoveryKey) } },
                     biometricOffer: session.biometricOffer,
                     onBiometric: { Task { await session.unlockWithBiometrics() } },
-                    onSignOut: { Task { await session.signOut() } }
+                    onSignOut: { Task { await session.requestSignOut() } }
                 )
             }
         case .newPassphrase:
@@ -148,7 +158,7 @@ struct SessionRootView: View {
                         noteForReading: { session.library.noteForReading($0) },
                         onLoad: { await session.loadLibrary() },
                         onLock: { session.lock() },
-                        onSignOut: { Task { await session.signOut() } },
+                        onSignOut: { Task { await session.requestSignOut() } },
                         search: session.library.search,
                         onSettings: openSettings,
                         sync: sync,

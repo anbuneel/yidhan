@@ -13,31 +13,35 @@ import Testing
 struct SyncWritesShouldNotFireTests {
     // MARK: Permission
 
-    @Test func noTransportIsBuiltForANonTestAccountOrWithNoTestAccount() async throws {
+    // The editing switch is on. These two read it as off (`withSwitchOff`), so a flip
+    // back finds the server's and the transport's own guards tested. The switch-on cases
+    // are in `RealAccountEditingTests`.
+
+    @Test func switchOffNoTransportIsBuiltForANonTestAccountOrWithNoTestAccount() async throws {
         let h = try WriteHarness()
         try await h.signIn(other: true)
 
-        #expect(throws: SupabaseNoteWriteServer.BuildError.editingNotAllowed) { try h.server(user: Kit.otherUser) }
-        #expect(throws: SupabaseNoteWriteServer.BuildError.editingNotAllowed) { try h.server(user: Kit.testUser, testAccount: .none) }
-        #expect(throws: SupabaseNoteWriteServer.BuildError.editingNotAllowed) { try h.server(user: Kit.otherUser, testAccount: .none) }
+        #expect(throws: SupabaseNoteWriteServer.BuildError.editingNotAllowed) { try h.server(user: Kit.otherUser, testAccount: Kit.testAccount.withSwitchOff) }
+        #expect(throws: SupabaseNoteWriteServer.BuildError.editingNotAllowed) { try h.server(user: Kit.testUser, testAccount: TestAccountSetting.none.withSwitchOff) }
+        #expect(throws: SupabaseNoteWriteServer.BuildError.editingNotAllowed) { try h.server(user: Kit.otherUser, testAccount: TestAccountSetting.none.withSwitchOff) }
         // The transport refuses a store whose user may not edit, and a server for
         // another user.
-        let unchecked = SupabaseNoteWriteServer(unchecked: h.gateway.client, configuration: h.fake.configuration, urlSession: h.urlSession, userId: Kit.otherUser, testAccount: .none)
-        #expect(throws: LocalNoteDatabase.Failure.editingNotAllowed) { try ServerSyncTransport(store: h.store, server: unchecked, testAccount: .none) }
+        let unchecked = SupabaseNoteWriteServer(unchecked: h.gateway.client, configuration: h.fake.configuration, urlSession: h.urlSession, userId: Kit.otherUser, testAccount: TestAccountSetting.none.withSwitchOff)
+        #expect(throws: LocalNoteDatabase.Failure.editingNotAllowed) { try ServerSyncTransport(store: h.store, server: unchecked, testAccount: TestAccountSetting.none.withSwitchOff) }
         #expect(throws: LocalNoteDatabase.Failure.transportForAnotherUser) { try ServerSyncTransport(store: h.store, server: unchecked, testAccount: Kit.testAccount) }
         // And the store itself does not open for them.
-        #expect(throws: LocalNoteDatabase.Failure.editingNotAllowed) { try Kit.open(h.directory, user: Kit.otherUser) }
-        #expect(throws: LocalNoteDatabase.Failure.editingNotAllowed) { try Kit.open(h.directory, setting: .none) }
+        #expect(throws: LocalNoteDatabase.Failure.editingNotAllowed) { try Kit.open(h.directory, user: Kit.otherUser, setting: Kit.testAccount.withSwitchOff) }
+        #expect(throws: LocalNoteDatabase.Failure.editingNotAllowed) { try Kit.open(h.directory, setting: TestAccountSetting.none.withSwitchOff) }
 
         #expect(h.fake.restRequests.isEmpty)
     }
 
     /// Every request checks `EditingPermission` again, so a server built around the
     /// check still sends nothing.
-    @Test func everySendChecksEditingPermission() async throws {
+    @Test func switchOffEverySendChecksEditingPermission() async throws {
         let h = try await WriteHarness.make()
         let noteId = try h.createNote()
-        for account in [TestAccountSetting.none, TestAccountSetting(userId: Kit.otherUser)] {
+        for account in [TestAccountSetting.none.withSwitchOff, TestAccountSetting(userId: Kit.otherUser).withSwitchOff] {
             let server = SupabaseNoteWriteServer(unchecked: h.gateway.client, configuration: h.fake.configuration, urlSession: h.urlSession, userId: Kit.testUser, testAccount: account)
             await #expect(throws: SyncFailure.writesNotAllowed) { try await server.noteStamp(id: noteId) }
             await #expect(throws: SyncFailure.writesNotAllowed) { try await server.insertNote(WriteBody(["id": .string(noteId)])) }

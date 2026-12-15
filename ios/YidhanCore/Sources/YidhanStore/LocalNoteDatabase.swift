@@ -20,8 +20,8 @@ import YidhanCore
 /// `src/services/encryptedNotes.ts`.
 public final class LocalNoteDatabase: NoteWriteStore, @unchecked Sendable {
     public enum Failure: Error, Equatable {
-        /// `EditingPermission` does not allow this user to write. Until 168, only the
-        /// configured test account may.
+        /// `EditingPermission` does not allow this user to write. With the editing switch
+        /// off, only the configured test account may.
         case editingNotAllowed
         /// The write is for another user.
         case wrongUser

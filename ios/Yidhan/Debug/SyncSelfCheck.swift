@@ -51,12 +51,13 @@ final class SyncLab {
     /// each lock, so every unlock holds a fresh copy.
     /// `letters`: a `note_shares` table for the session. Nil, as in most checks, means
     /// no letters and no share control.
-    init(keys seed: MasterKey, testAccount: LowercaseUUID? = SyncLab.user, retryPolicy: RetryPolicy = .standard, liveUpdates: LiveUpdatesPolicy = .standard, letters: (any LetterServer)? = nil) {
+    /// `switchOff`: read the editing switch as off, as a build with it off would.
+    init(keys seed: MasterKey, testAccount: LowercaseUUID? = SyncLab.user, switchOff: Bool = false, retryPolicy: RetryPolicy = .standard, liveUpdates: LiveUpdatesPolicy = .standard, letters: (any LetterServer)? = nil) {
         keys = Self.copy(seed)
         directory = FileManager.default.temporaryDirectory.appending(path: "sync-self-check-\(UUID().uuidString)", directoryHint: .isDirectory)
         let server = server, realtime = realtime, reachability = reachability, built = built
         host = NoteSyncHost(
-            testAccount: TestAccountSetting(userId: testAccount),
+            testAccount: switchOff ? TestAccountSetting(userId: testAccount).withSwitchOff : TestAccountSetting(userId: testAccount),
             directory: directory,
             makeParts: { _ in
                 built.add()
@@ -170,7 +171,10 @@ struct SyncSelfCheck {
             log("SYNC-SELF-CHECK FAIL keys: could not derive the fake key")
             return 1
         }
-        await check("another account gets no file, no parts and no request", keys, anotherAccount)
+        // The editing switch is on. With it read as off, another account still gets
+        // nothing; with it on, an account that is not the test account edits and syncs.
+        await check("switch off: another account gets no file, no parts and no request", keys, switchOff: true, anotherAccount)
+        await check("switch on: with no test account set, the account saves and syncs", keys, testAccount: nil, newNote)
         await check("a new note saves here, syncs, and says Synced only once confirmed", keys, newNote)
         await check("an edit made offline waits, then lands once on reconnect", keys, offlineEdit)
         await check("another device's edit reaches a clean editor by realtime", keys, realtimeEdit)
@@ -197,8 +201,8 @@ struct SyncSelfCheck {
         return tally.failed
     }
 
-    private func check(_ name: String, _ keys: MasterKey, policy: RetryPolicy = .standard, liveUpdates: LiveUpdatesPolicy = .standard, _ body: (SyncLab) async throws -> String?) async {
-        let lab = SyncLab(keys: keys, retryPolicy: policy, liveUpdates: liveUpdates)
+    private func check(_ name: String, _ keys: MasterKey, testAccount: LowercaseUUID? = SyncLab.user, switchOff: Bool = false, policy: RetryPolicy = .standard, liveUpdates: LiveUpdatesPolicy = .standard, _ body: (SyncLab) async throws -> String?) async {
+        let lab = SyncLab(keys: keys, testAccount: testAccount, switchOff: switchOff, retryPolicy: policy, liveUpdates: liveUpdates)
         do {
             let note = try await body(lab)
             tally.passed += 1
@@ -215,7 +219,7 @@ struct SyncSelfCheck {
     }
 
     func open(_ lab: SyncLab) async throws -> (NoteSyncSession, SyncedNotes) {
-        try expect(lab.unlock(), "the test account did not open")
+        try expect(lab.unlock(), "the account did not open")
         guard let session = lab.session else { throw Failure(description: "no session") }
         await session.settle()
         return (session, SyncedNotes(session: session, keyHolder: lab.holder))

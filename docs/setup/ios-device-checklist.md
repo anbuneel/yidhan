@@ -17,10 +17,11 @@ they are from the code on that date.
 - **Light and dark**: run the library, a note, the editor, Settings and the conflict
   screen in each. Settings > Appearance sets it; until one is chosen the device's
   appearance applies.
-- Editing, sync, tags, trash, letters and kept words are on only for the configured
-  test account until `EditingPermission.realAccountsMayEdit` is turned on
-  (`docs/setup/ios-build.md`, "Turn on editing for a test account"). Lines marked
-  **Test account** need it.
+- Editing, sync, tags, trash, letters and kept words are on for every account in a
+  build with `EditingPermission.realAccountsMayEdit` on, and only for the configured
+  test account in a build with it off (`docs/setup/ios-build.md`, "Editing and the
+  test-account setting"). Lines marked **Test account** need editing on: run them on a
+  test account, never the owner's real one.
 - The web side is a desktop browser on the same account.
 
 Where a line can run:
@@ -56,6 +57,7 @@ gets a GitHub issue, linked from the record. "Ran it, all good" is not a record.
 | A4 | Wrong passphrase | The unlock screen says so; nothing opens | Sim |
 | A5 | Library menu > Lock now | The unlock screen; no note visible; the passphrase is needed again | Sim |
 | A6 | Library menu > Sign out | The sign-in screen. Sign in again: nothing shows before unlock | Sim |
+| A6b | **Test account.** Airplane mode on, edit a note, then Library menu > Sign out. Cancel, then Sign out again and choose "Sign out anyway" | "Sign out of this phone?" names 1 note. Cancel leaves the library as it was. "Sign out anyway" goes to sign-in. With airplane mode off and the note synced, Sign out asks nothing | Phone |
 | A7 | Set auto-lock to the shortest time in Settings. Go to the home screen, wait past it, come back | The unlock screen, not the library | Sim |
 | A8 | With a note open, open the App Switcher | The privacy cover, not the note | Sim, Phone |
 | A9 | Start an unlock, sign out before it finishes, sign in as another account | None of the first account's notes appear | Sim |
@@ -135,15 +137,16 @@ The simulator can enrol and match a face from its menu; a real face needs a phon
 
 ## Two devices
 
-`docs/setup/ios-build.md`, "The two-device test", owns these steps. Four cases there
-have not been run yet. Run them from that section:
+`docs/setup/ios-build.md`, "The two-device test", owns these steps. They no longer
+gate the editing switch, which the owner turned on on 2026-12-14. The owner reports the
+offline-edit case passed. These are still to run, from that section:
 
-- **Offline edit**: its "Offline edit" steps.
 - **The conflict screen with both devices offline**: its "Both sides offline" steps.
 - **A lock in the middle of a sync**: "First real server", step 3.
 - **Switching accounts**: "First real server", step 4.
 
-Then the rest of that section: realtime, and the first real server.
+Then the rest of that section: realtime, the first real server, and the device-only file
+protection check.
 
 ## Covered by `swift test`, not on a screen
 

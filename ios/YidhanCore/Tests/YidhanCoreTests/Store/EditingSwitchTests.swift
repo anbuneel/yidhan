@@ -2,38 +2,71 @@ import Foundation
 import Testing
 @testable import YidhanCore
 
-// 168-5: the editing switch stays off. Nothing in the sync engine has run against a real
-// server yet, and the two-device test is the owner's. Until it passes, every account but
-// the configured test account keeps the read-only library: no local database, no queue,
-// no sync, no realtime, no server write.
+// The editing switch is on: every signed-in account edits and syncs. It was off until
+// the owner's two-device test in docs/setup/ios-build.md; the pull request that turned
+// it on waits on that test.
 //
-// To turn editing on for real accounts, after the two-device test in
-// docs/setup/ios-build.md passes: set `EditingPermission.realAccountsMayEdit` to true and
-// change the expectations below in the same commit. These tests fail until then, on
-// purpose.
+// `theSwitchIsOn` pins the value. Turning it off again means changing that test in the
+// same commit, on purpose. The off state is still checked below through the test-only
+// `withSwitchOff` setting, so a flip back finds every guard tested.
 @Suite("The editing switch")
 struct EditingSwitchTests {
     private let testUser = LowercaseUUID("0a0b0c0d-1111-4222-8333-0000000168f5")!
     private let realUser = LowercaseUUID("0a0b0c0d-1111-4222-8333-0000000168f6")!
 
-    @Test func theSwitchIsOff() {
+    @Test func theSwitchIsOn() {
         #expect(
-            EditingPermission.realAccountsMayEdit == false,
-            "Editing for real accounts turns on only after the owner's two-device test. Update this test in the same commit."
+            EditingPermission.realAccountsMayEdit == true,
+            "Editing for real accounts is on. Turning it off is a deliberate change: update this test in the same commit."
         )
     }
 
-    @Test func aRealAccountMayNotEditWhenATestAccountIsSet() {
-        #expect(!EditingPermission.allowsEditing(userId: realUser, testAccount: TestAccountSetting(userId: testUser)))
+    // MARK: Where it must not fire
+
+    @Test func noSignedInUserMayEditWhateverTheSettingOrSwitch() {
+        for setting in [TestAccountSetting.none, TestAccountSetting(userId: testUser)] {
+            #expect(!EditingPermission.allowsEditing(userId: nil, testAccount: setting))
+            #expect(!EditingPermission.allowsEditing(userId: nil, testAccount: setting.withSwitchOff))
+        }
     }
 
-    @Test func noAccountMayEditWhenNoTestAccountIsSet() {
-        #expect(!EditingPermission.allowsEditing(userId: realUser, testAccount: .none))
-        #expect(!EditingPermission.allowsEditing(userId: testUser, testAccount: .none))
+    // MARK: Switch on
+
+    @Test func aRealAccountMayEditWithNoTestAccountSet() {
+        #expect(EditingPermission.allowsEditing(userId: realUser, testAccount: .none))
     }
 
-    @Test func onlyTheTestAccountMayEdit() {
+    @Test func aRealAccountMayEditWhenAnotherAccountIsTheTestAccount() {
+        #expect(EditingPermission.allowsEditing(userId: realUser, testAccount: TestAccountSetting(userId: testUser)))
+    }
+
+    @Test func theTestAccountStillMayEdit() {
         #expect(EditingPermission.allowsEditing(userId: testUser, testAccount: TestAccountSetting(userId: testUser)))
-        #expect(!EditingPermission.allowsEditing(userId: nil, testAccount: TestAccountSetting(userId: testUser)))
+    }
+
+    @Test func theAppsSettingNeverCarriesATestOverride() {
+        let key = TestAccountSetting.infoDictionaryKey
+        for info: [String: Any]? in [nil, [:], [key: ""], [key: testUser.value]] {
+            #expect(TestAccountSetting(infoDictionary: info).realAccountsMayEditForTests == nil)
+        }
+        #expect(TestAccountSetting(userId: testUser).realAccountsMayEditForTests == nil)
+        #expect(TestAccountSetting.none.realAccountsMayEditForTests == nil)
+    }
+
+    // MARK: Switch off, as it was before
+
+    @Test func switchOffARealAccountMayNotEditWhenATestAccountIsSet() {
+        #expect(!EditingPermission.allowsEditing(userId: realUser, testAccount: TestAccountSetting(userId: testUser).withSwitchOff))
+    }
+
+    @Test func switchOffNoAccountMayEditWhenNoTestAccountIsSet() {
+        #expect(!EditingPermission.allowsEditing(userId: realUser, testAccount: TestAccountSetting.none.withSwitchOff))
+        #expect(!EditingPermission.allowsEditing(userId: testUser, testAccount: TestAccountSetting.none.withSwitchOff))
+    }
+
+    @Test func switchOffOnlyTheTestAccountMayEdit() {
+        let setting = TestAccountSetting(userId: testUser).withSwitchOff
+        #expect(EditingPermission.allowsEditing(userId: testUser, testAccount: setting))
+        #expect(!EditingPermission.allowsEditing(userId: realUser, testAccount: setting))
     }
 }

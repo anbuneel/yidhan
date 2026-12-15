@@ -18,7 +18,8 @@ import Foundation
 ///   for the user, the session uses the read-only pull, as before.
 /// - `seedStarterNotes`: once, when a setup on this device opens the notes.
 ///
-/// Only the configured test account ever gets a sync. For any other account
+/// Only an account `EditingPermission` allows gets a sync: every signed-in account with
+/// the editing switch on, the configured test account with it off. For any other account
 /// `vaultOpened` returns false and nothing is built, opened or sent.
 @MainActor
 public protocol SessionSync: AnyObject {
@@ -61,6 +62,11 @@ public protocol SessionSync: AnyObject {
     /// Whether this device writes notes for `userId` (the editing switch). Only for the
     /// wording of setup's last step.
     func writesNotes(for userId: LowercaseUUID) -> Bool
+
+    /// What this phone holds for `userId` that the server does not: read before an
+    /// explicit sign-out, which deletes it. Needs no key and decrypts nothing. Reads
+    /// only `userId`'s own files. `.unknown` when they cannot be read.
+    func unsentWork(for userId: LowercaseUUID) -> UnsentWork
 }
 
 extension SessionSync {
@@ -69,4 +75,7 @@ extension SessionSync {
     public func seedStarterNotes(userId: LowercaseUUID, keys: MasterKey) -> Bool { false }
 
     public func writesNotes(for userId: LowercaseUUID) -> Bool { false }
+
+    /// An owner that keeps no local data holds nothing unsent.
+    public func unsentWork(for userId: LowercaseUUID) -> UnsentWork { .nothing }
 }

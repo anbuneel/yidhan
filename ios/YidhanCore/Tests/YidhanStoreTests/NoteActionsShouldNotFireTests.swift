@@ -13,8 +13,9 @@ import Testing
 struct NoteActionsShouldNotFireTests {
     // MARK: Another account
 
-    @Test(arguments: [TestAccountSetting.none, TestAccountSetting(userId: Kit.otherUser)])
-    func anotherAccountGetsNoActionsNoFileAndNoRequest(setting: TestAccountSetting) async throws {
+    /// With the editing switch read as off. Switch on: `RealAccountEditingTests`.
+    @Test(arguments: [TestAccountSetting.none.withSwitchOff, TestAccountSetting(userId: Kit.otherUser).withSwitchOff])
+    func switchOffAnotherAccountGetsNoActionsNoFileAndNoRequest(setting: TestAccountSetting) async throws {
         let harness = try await HostHarness(testAccount: setting)
         harness.fake.clearLog()
         #expect(!harness.unlock())
@@ -25,11 +26,12 @@ struct NoteActionsShouldNotFireTests {
         #expect(harness.fake.restRequests.isEmpty)
     }
 
-    @Test func theStoreRefusesEveryChangeForAnotherAccountEvenIfAUIBugAsked() throws {
+    /// With the editing switch read as off.
+    @Test func switchOffTheStoreRefusesEveryChangeForAnotherAccountEvenIfAUIBugAsked() throws {
         // The store opened past the permission check, as a UI bug could only wish to.
         let directory = Kit.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let store = try LocalNoteDatabase.openWithoutPermissionCheck(userId: Kit.testUser, testAccount: .none, directory: directory)
+        let store = try LocalNoteDatabase.openWithoutPermissionCheck(userId: Kit.testUser, testAccount: TestAccountSetting.none.withSwitchOff, directory: directory)
         let note = LowercaseUUID(UUID())
         let tag = LowercaseUUID(UUID())
         let attempts: [() throws -> Void] = [

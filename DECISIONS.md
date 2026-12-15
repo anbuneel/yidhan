@@ -19,6 +19,46 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-14 — iOS editing turns on for real accounts, and sign-out asks first when the phone holds unsent work
+
+**Status:** Active
+
+**Why:** From 2026-12-14 the owner runs the app on their own iPhone with their real
+account. Until then, editing on iOS was on only for one configured test account. That
+gate existed so that no early build left queued edits on a real account before the
+uploader (168) was done. 168 is on `main`.
+
+On 2026-12-14 the owner chose to turn editing on with most of the two-device test in
+`docs/setup/ios-build.md` still owed. The owner reports that the offline-edit case passed
+on their iPhone; no date or build was recorded for it. Not run, deferred by the owner on
+2026-12-14: both sides offline (the conflict screen), realtime, the "first real server"
+items including a lock mid-sync and the account switch, and the device-only file
+protection check. They stay owed.
+
+On iOS, sign-out deletes the local store. With editing on, that would discard words not
+yet sent, and words still on screen, with no warning. `CLAUDE.md` says never to discard
+words to reach a clean state.
+
+**Decision:** Turn `EditingPermission.realAccountsMayEdit` on, so every signed-in account
+edits and syncs. The test-account setting stays, so the switch can be turned off again.
+The reader's own sign-out first saves the open note screens. It then counts the notes
+this phone holds that the server does not: a queued write, a conflict or a kept draft.
+The count reads only the signed-in account's own files, with no key. When there are any,
+or the count cannot be read, it asks before deleting. Cancel is the default and changes
+nothing. With nothing unsent it signs out at once. A session the server refused, and
+account deletion, sign out without asking, as before.
+
+The web still signs out with no confirmation. This is a known difference between the
+two apps, not a task.
+
+**Rejected:** Keeping editing to the test account until the App Store build. Matching
+the web and signing out with no question. A "sync first" flow at sign-out: offline is
+the common case there. Keeping the local store across an explicit sign-out: another
+person who signs in on the phone must find nothing of the last account. Holding the
+switch until every case of the two-device test had passed: the owner chose to use the
+app on their own phone first. The cases are covered by the package tests and the
+simulator self-checks, not yet by a real phone against the real server.
+
 ## 2026-12-14 — The Apple Developer Program waits until the owner has test-driven the app
 
 **Status:** Active

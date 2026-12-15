@@ -8,34 +8,38 @@ typealias Kit = StoreTestKit
 
 @Suite("Local store: where it must not write")
 struct LocalStoreShouldNotFireTests {
-    @Test func aUserWhoIsNotTheTestAccountCannotOpenAStore() throws {
+    // The editing switch is on. These first four run with it read as off
+    // (`withSwitchOff`), so a flip back finds the store's own guard tested. The switch-on
+    // cases are in `RealAccountEditingTests`.
+
+    @Test func switchOffAUserWhoIsNotTheTestAccountCannotOpenAStore() throws {
         let directory = Kit.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         #expect(throws: LocalNoteDatabase.Failure.editingNotAllowed) {
-            try Kit.open(directory, user: Kit.otherUser)
+            try Kit.open(directory, user: Kit.otherUser, setting: Kit.testAccount.withSwitchOff)
         }
         // Refused before anything touched the disk.
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).isEmpty)
     }
 
-    @Test func withNoTestAccountConfiguredNobodyCanOpenAStore() throws {
+    @Test func switchOffWithNoTestAccountConfiguredNobodyCanOpenAStore() throws {
         let directory = Kit.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         for user in [Kit.testUser, Kit.otherUser] {
             #expect(throws: LocalNoteDatabase.Failure.editingNotAllowed) {
-                try Kit.open(directory, user: user, setting: .none)
+                try Kit.open(directory, user: user, setting: TestAccountSetting.none.withSwitchOff)
             }
         }
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).isEmpty)
     }
 
-    @Test func theStoreChecksPermissionOnEveryWriteNotOnlyOnOpen() throws {
+    @Test func switchOffTheStoreChecksPermissionOnEveryWriteNotOnlyOnOpen() throws {
         // A store that got opened for a user who may not edit (a UI bug, say) still
         // writes nothing.
         let directory = Kit.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let key = Kit.key()
-        for setting in [TestAccountSetting.none, TestAccountSetting(userId: Kit.testUser)] {
+        for setting in [TestAccountSetting.none.withSwitchOff, Kit.testAccount.withSwitchOff] {
             let store = try LocalNoteDatabase.openWithoutPermissionCheck(userId: Kit.otherUser, testAccount: setting, directory: directory)
             let note = NoteForEditing.newNote(userId: Kit.otherUser)
             #expect(throws: LocalNoteDatabase.Failure.editingNotAllowed) {
@@ -45,11 +49,11 @@ struct LocalStoreShouldNotFireTests {
         }
     }
 
-    @MainActor @Test func aNonTestAccountsAutosaverWritesNothingOnAnyPath() throws {
+    @MainActor @Test func switchOffANonTestAccountsAutosaverWritesNothingOnAnyPath() throws {
         let directory = Kit.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let key = Kit.key()
-        let store = try LocalNoteDatabase.openWithoutPermissionCheck(userId: Kit.otherUser, testAccount: .none, directory: directory)
+        let store = try LocalNoteDatabase.openWithoutPermissionCheck(userId: Kit.otherUser, testAccount: TestAccountSetting.none.withSwitchOff, directory: directory)
         // A new note, so the only thing between it and a row is the permission check.
         let note = NoteForEditing.newNote(userId: Kit.otherUser)
         let holder = VaultKeyHolder()
@@ -294,17 +298,24 @@ struct LocalStoreWriteTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let key = Kit.key()
 
-        // First user (the test account in this build) saves an edit.
+        // First user saves an edit.
         let first = try Kit.open(directory)
         try first.apply(Kit.write("", "<p>first user</p>", for: .newNote(userId: Kit.testUser), key: key))
 
-        // Sign out, then in as another user. In this build that user may not edit, so
-        // no store opens at all.
-        #expect(throws: LocalNoteDatabase.Failure.editingNotAllowed) { try Kit.open(directory, user: Kit.otherUser) }
-        // In a build where the second user is the test account, their file is empty.
-        let second = try Kit.open(directory, user: Kit.otherUser, setting: TestAccountSetting(userId: Kit.otherUser))
-        #expect(try second.counts() == (0, 0))
-        #expect(second.databaseURL != first.databaseURL)
+        // Sign out, then in as another user. With the switch off that user may not
+        // edit, so no store opens at all.
+        #expect(throws: LocalNoteDatabase.Failure.editingNotAllowed) {
+            try Kit.open(directory, user: Kit.otherUser, setting: Kit.testAccount.withSwitchOff)
+        }
+        // With the switch on, a real account that is not the test account opens its own
+        // file, and it is empty: nothing of the first user.
+        for setting in [Kit.testAccount, TestAccountSetting.none] {
+            let second = try Kit.open(directory, user: Kit.otherUser, setting: setting)
+            #expect(try second.counts() == (0, 0))
+            #expect(try second.queueEntries().isEmpty)
+            #expect(second.databaseURL != first.databaseURL)
+            try second.close()
+        }
 
         // The first user signs back in: the queued edit is still there.
         let again = try Kit.open(directory)

@@ -1,6 +1,7 @@
 #if DEBUG
 import SwiftUI
-import YidhanCore
+// Testable: `-StoreFlowAccount other` reads the editing switch as off.
+@testable import YidhanCore
 import YidhanStore
 
 /// Debug only: the save pipeline end to end, with no network and no real account.
@@ -14,8 +15,10 @@ import YidhanStore
 /// would), opens it from the row and puts it in the editor with autosave. The readout
 /// shows the save state and the row and queue counts. "Lock" flushes, then wipes the key.
 ///
-/// With `-StoreFlowAccount other`, the fake user is not the test account: the check the
-/// store also makes says no, so the note opens in the reader and no database is made.
+/// With `-StoreFlowAccount other`, the gallery reads the editing switch as off, as a build
+/// with it off would, and the fake user is not the test account: the check the store also
+/// makes says no, so the note opens in the reader and no database is made. With the switch
+/// on, every account edits.
 ///
 /// For a scripted run: `-StoreFlowType <text>` types the text at the end of the note
 /// through the text view, and `-StoreFlowLockAfter <seconds>` presses Lock after that
@@ -123,7 +126,7 @@ final class StoreFlow {
     func start() async {
         guard case .starting = screen else { return }
         let user = StoreFlowGallery.fakeUser
-        let setting = isTestAccount ? TestAccountSetting(userId: user) : .none
+        let setting = isTestAccount ? TestAccountSetting(userId: user) : TestAccountSetting.none.withSwitchOff
         do {
             let html = try RendererFixtures.html(named: fixture)
             // The same check the store makes, on the UI side.
@@ -252,7 +255,7 @@ private struct StoreFlowReadout: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(verbatim: "Account: \(flow.isTestAccount ? "test account" : "not the test account")")
+            Text(verbatim: "Account: \(flow.isTestAccount ? "test account" : "not the test account, switch off")")
             Text(verbatim: "Save: \(stateText)")
                 .accessibilityIdentifier("store-flow-state")
             Text(verbatim: "Rows: \(flow.counts.notes)  Queue: \(flow.counts.queue)  [\(flow.lastQueue)]")

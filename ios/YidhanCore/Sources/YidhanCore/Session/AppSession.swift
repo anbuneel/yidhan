@@ -312,8 +312,54 @@ public final class AppSession {
     /// never exchanged: it changes no screen, no session and no key, and sends nothing.
     public func handleOpenURL(_ url: URL) {}
 
+    /// The sign-out confirmation on screen, with what this phone would lose. Nil when no
+    /// confirmation shows. Dropped on every epoch bump, so a confirmation never outlives
+    /// the screen it was asked from.
+    public private(set) var signOutConfirmation: UnsentWork?
+    /// The epoch the confirmation was asked under.
+    @ObservationIgnored private var signOutConfirmationEpoch: Int?
+    /// Saves the open note screens to the local store, so words still on screen are
+    /// counted before an explicit sign-out. Set by the app; a save that fails keeps the
+    /// words as a kept draft, which is counted too.
+    @ObservationIgnored public var saveOpenNotes: (@MainActor () -> Void)?
+
+    /// The reader's own Sign out, from every screen that offers it. When this phone holds
+    /// work the server does not (`UnsentWork`), it asks first and changes nothing else;
+    /// otherwise it signs out as `signOut` does.
+    public func requestSignOut() async {
+        guard gateway != nil, screen != .notConfigured, screen != .signIn else { return }
+        if screen == .unlocked { saveOpenNotes?() }
+        let work: UnsentWork = if let user, let sync { sync.unsentWork(for: user.id) } else { .nothing }
+        guard work.needsConfirmation else {
+            await signOut()
+            return
+        }
+        signOutConfirmation = work
+        signOutConfirmationEpoch = epoch
+    }
+
+    /// "Sign out anyway". Signs out only while the confirmation asked under this epoch
+    /// is still on screen; anything since (a lock, a refused session, another sign-in)
+    /// drops it, and then this does nothing.
+    public func confirmSignOut() async {
+        guard signOutConfirmation != nil, signOutConfirmationEpoch == epoch else {
+            cancelSignOut()
+            return
+        }
+        cancelSignOut()
+        await signOut()
+    }
+
+    /// Cancel: the confirmation goes, and nothing else changes.
+    public func cancelSignOut() {
+        signOutConfirmation = nil
+        signOutConfirmationEpoch = nil
+    }
+
     /// Clears the keys and the screen first, then ends the session on the server. A
-    /// sign-in started meanwhile waits until the server sign-out has finished.
+    /// sign-in started meanwhile waits until the server sign-out has finished. Asks
+    /// nothing: the reader's own Sign out goes through `requestSignOut`; account
+    /// deletion calls this directly.
     public func signOut() async {
         guard let gateway, screen != .notConfigured else { return }
         showSignIn(clearingLocalData: true)
@@ -474,6 +520,7 @@ public final class AppSession {
     /// the pending recovery keys. No bump happens while the vault should stay open, so
     /// every way out of `.unlocked` and every new sign-in or unlock attempt starts clean.
     private func dropEpochWork() {
+        if signOutConfirmation != nil || signOutConfirmationEpoch != nil { cancelSignOut() }
         if let oauthEpoch, oauthEpoch != epoch {
             self.oauthEpoch = nil
             oauthProvider = nil
