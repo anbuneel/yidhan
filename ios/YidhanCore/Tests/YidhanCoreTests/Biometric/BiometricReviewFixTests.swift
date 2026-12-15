@@ -108,15 +108,20 @@ struct BiometricFailedDeleteTests {
         #expect(keychain.itemCount == 0)
     }
 
-    @Test func aFailedDeleteOnManualLockIsNeverOfferedAndIsRetried() async {
+    // Lock now kept the item from 2026-12-15, so this uses the stale-key delete, which
+    // Lock now's delete used to share.
+    @Test func aFailedDeleteOfAStaleItemIsNeverOfferedAndIsRetried() async {
         let harness = BiometricHarness(accounts: ["migrated"])
-        await harness.enrol("migrated")
+        await harness.enrolAndAutoLock("migrated")
+        setVaultField(harness.store("migrated"), "keyCheckVersion", .integer(2))
         harness.keychain.deleteFails = true
-        harness.session.lock()
+        await harness.session.unlockWithBiometrics()
+        #expect(harness.session.screen == .locked)
         #expect(harness.keychain.itemCount == 1)
         #expect(harness.session.biometricOffer == nil)
+        let reads = harness.keychain.readCount
         await harness.session.unlockWithBiometrics()
-        #expect(harness.keychain.readCount == 0)
+        #expect(harness.keychain.readCount == reads)
 
         harness.keychain.deleteFails = false
         harness.session.lock(reason: .autoLock)

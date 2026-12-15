@@ -9,7 +9,7 @@ public enum BiometricCopy {
     }
 
     public static func settingHint(_ kind: BiometricKind) -> String {
-        "Open your notes with \(kind.name) instead of your passphrase. Only on an iPhone no one else uses. After Lock now or Sign out, you\u{2019}ll need your passphrase once."
+        "Open your notes with \(kind.name) instead of your passphrase. Only on an iPhone no one else uses. After you sign out, you\u{2019}ll need your passphrase once."
     }
 
     public static func unlockButton(_ kind: BiometricKind) -> String {

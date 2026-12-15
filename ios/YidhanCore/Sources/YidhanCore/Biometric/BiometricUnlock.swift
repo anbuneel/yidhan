@@ -29,7 +29,7 @@ public final class BiometricUnlock {
     /// nothing is offered, and the delete is tried again at each attach and offer.
     nonisolated static let pendingSweepKey = "yidhan-biometric-pending-sweep"
 
-    /// Set when deleting one user's item failed (manual lock, a stale item, a re-wrap).
+    /// Set when deleting one user's item failed (a stale item, a re-wrap).
     /// While set, that user is offered nothing, and the delete is tried again.
     nonisolated static func pendingDeleteKey(for userId: LowercaseUUID) -> String {
         "yidhan-\(userId.value)-biometric-pending-delete"
@@ -151,7 +151,7 @@ public final class BiometricUnlock {
             return .none
         }
         // The face set first, so a changed or empty set turns the setting off even when
-        // there is no item (after a manual lock, or one iOS removed).
+        // there is no item (one iOS removed).
         let availability = keychain.availability()
         if case .notEnrolled(let kind) = availability {
             // Every face or finger was removed: a `.biometryCurrentSet` item no longer opens.

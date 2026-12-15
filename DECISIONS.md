@@ -19,6 +19,35 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-15 — iOS Lock now keeps the Face ID key
+
+**Status:** Active
+
+**Why:** With Face ID on, the owner still landed on the passphrase screen. The cause was
+the library's padlock, Lock now: it deleted the Face ID key, as the web's manual lock
+clears the remembered key, so the next unlock needed the passphrase. On a phone the
+padlock reads as the way to put the app away, and it quietly cost Face ID each time.
+The entry below had rejected keeping the key across Lock now earlier the same day.
+
+**Decision:** On iOS, Lock now wipes the vault keys from memory and keeps the Face ID
+item, as auto-lock does. With Face ID on, the next unlock is a glance. Face ID does not
+start by itself right after Lock now, while the app is still in front; it starts on the
+next return to the app, or on a tap. The item is still deleted by sign-out, a passphrase
+change (the re-wrap, or a stale `keyCheckVersion` found at unlock), a changed set of
+faces, and turning the setting off. The web is unchanged: its manual lock still clears
+the remembered key.
+
+**Rejected:** Keeping the web's behaviour on iOS (the padlock became a trap for the
+reader who turned Face ID on). Removing or hiding the padlock (locking on purpose is
+still wanted, and with Face ID on it now costs a glance). Starting Face ID the moment
+Lock now is tapped (it would unlock again at once, with the phone in the same hand).
+
+The trade: anyone who can pass the phone's Face ID can open the notes after Lock now.
+With Face ID on, that was already true after auto-lock, and turning it on asks for a
+phone no one else uses.
+
+---
+
 ## 2026-12-15 — iOS Face ID starts by itself, and a passphrase unlock asks once to turn it on
 
 **Status:** Active
@@ -41,7 +70,8 @@ so it is asked at the next passphrase unlock.
 **Rejected:** Face ID on by default (it stores the vault key behind the phone's
 biometrics, which suits only a phone no one else uses; the reader should choose).
 Keeping the key across Lock now (Lock now means "ask for the passphrase", as on the web,
-where a manual lock clears every stored key). Asking after every passphrase unlock until
+where a manual lock clears every stored key). **Erratum 2026-12-15:** reversed the same
+day; Lock now keeps the key on iOS (see "iOS Lock now keeps the Face ID key", above). Asking after every passphrase unlock until
 the reader says yes (nagging).
 
 ---

@@ -733,8 +733,8 @@ Moved from `docs/roadmap.md`.
   yet.
 - Keychain items survive an uninstall. On the first launch after an install (a flag in
   `UserDefaults`, which an uninstall clears), delete them.
-- A failed or changed biometric falls back to the passphrase. Manual lock and sign-out
-  delete the item.
+- A failed or changed biometric falls back to the passphrase. Sign-out deletes the
+  item. Lock now keeps it, as auto-lock does (`DECISIONS.md`, 2026-12-15).
 - Face ID starts by itself once per arrival at the unlock screen (launch, auto-lock),
   with the app in front; a cancelled or failed prompt leaves the reader to tap. A
   passphrase unlock with the setting off asks once per account, "Use Face ID next

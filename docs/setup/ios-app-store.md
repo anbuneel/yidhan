@@ -209,7 +209,8 @@ How to reach each feature
 - Share as letter: in an open note, Share as letter. The link opens on the web.
 - Settings: the library's menu > Settings. Theme, text size, auto-lock, Face ID,
   Export (JSON), and account deletion ("Let go of Yidhan").
-- Lock: the library's menu > Lock now. Unlock asks for the passphrase again.
+- Lock: the padlock in the library > Lock now. Unlock asks for the passphrase again,
+  or Face ID when it is on.
 - Account deletion: Settings > Let go of Yidhan. It asks for the password, then
   schedules deletion in 14 days, with a way to cancel.
 ```
