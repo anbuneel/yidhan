@@ -279,7 +279,7 @@ so it stays larger than the body text.
 
 ## iOS
 
-**Draft, 2026-12-15. Not yet agreed.**
+Agreed 2026-12-15.
 
 The iPhone app keeps the web's identity and is laid out for a phone. It follows iOS
 for navigation, gestures, sheets and the keyboard, and the rules above for how things
@@ -290,20 +290,22 @@ and the theme tokens is replaced, not kept.
   buttons, choices, the search field's text. SF appears only on surfaces the system
   owns and the app cannot style: the keyboard, the share sheet, context menus, alerts.
   Every font scales with Dynamic Type through `relativeTo:`, and layouts stack at the
-  accessibility sizes.
+  accessibility sizes. `AppFonts` sets the default and the UIKit appearance at launch;
+  a bar with its own background ignores that, so its title is drawn in the view.
 - **Screens, not panels.** Sign in, unlock, setup, recovery and confirm screens sit on
   the page colour with 24pt margins. No bordered, tinted panel around them: that is the
   web's centred card on a wide window, and on a phone it reads as a box in a box. The
-  leaf mark heads sign-in and setup.
+  leaf mark heads sign-in.
 - **Choices are words.** A choice between two or three words (theme, text size, letter
   expiry) is words with the active one in `accentText` and underlined, as the tag
-  filter is. No segmented control, no filled chip.
-- **Lists and settings.** Plain rows on the page colour, split by `glassBorder`
-  hairlines. No inset-grouped white boxes. Section names are small and secondary.
+  filter is. No segmented control, no filled chip. `WordChoice` draws it.
+- **Lists and settings.** Rows on the page colour, split by hairlines. No
+  inset-grouped white boxes and no row fills. Section names are small and secondary.
 - **Sheets.** The page colour, a Newsreader title, Cancel and Done in Newsreader. The
   confirming action is `accentText`; a destructive one is `destructive` text.
 - **Buttons.** One filled CTA per screen, 8pt corner, the CTA tokens. A disabled CTA is
   the `bgTertiary` fill with a `textTertiary` label, never a faded label on green.
+  No button fades its text when off; it turns `textTertiary`.
 - **Cards.** The leaf corner is for note cards only, as on the web.
 - **Icon buttons.** SF Symbols at one weight. On iOS 26 the system's glass circles in
   the bars stay: they are how iOS draws a bar button, and they take the accent tint.
