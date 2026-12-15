@@ -96,7 +96,9 @@ struct BiometricShouldNotFireTests {
         #expect(harness.session.keyHolder.isEmpty)
     }
 
-    @Test func aItemFiledUnderUserBIsDeletedAndNeverOffered() async throws {
+    @Test func aItemFiledUnderUserBUnlocksNothingAndIsDeleted() async throws {
+        // Before the prompt only the item's presence is known (a device returns no
+        // attributes), so it is offered. The check after the prompt refuses it.
         let harness = BiometricHarness(accounts: ["migrated", "migrated-other-user"])
         await harness.enrol("migrated")
         let userA = harness.userId("migrated")
@@ -108,6 +110,9 @@ struct BiometricShouldNotFireTests {
         harness.testDefaults.defaults.set(Data([1, 2, 3]), forKey: BiometricUnlock.settingKey(for: userB))
 
         await harness.base.signIn("migrated-other-user")
+        await harness.session.unlockWithBiometrics()
+        #expect(harness.session.screen == .locked)
+        #expect(harness.session.keyHolder.isEmpty)
         #expect(harness.session.biometricOffer == nil)
         #expect(harness.keychain.item(for: userB) == nil)
     }

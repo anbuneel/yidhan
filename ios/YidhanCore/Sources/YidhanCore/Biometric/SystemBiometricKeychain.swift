@@ -14,7 +14,8 @@ import Security
 /// - Never synchronizable. Never in `UserDefaults`.
 /// - One generic-password item per user: service `com.yidhan.app.vault-key`, account the
 ///   lowercase user id. `K` is the item's data; `BiometricItemInfo` (no secret) is its
-///   generic attribute, readable without a prompt.
+///   generic attribute, returned with `K` after the prompt. Before the prompt a device
+///   says only whether the item exists (the simulator returns the attributes too).
 final class SystemBiometricKeychain: BiometricKeychain, @unchecked Sendable {
     static let service = "com.yidhan.app.vault-key"
 
@@ -53,22 +54,27 @@ final class SystemBiometricKeychain: BiometricKeychain, @unchecked Sendable {
         }
     }
 
-    func info(for userId: LowercaseUUID) -> BiometricItemInfo? {
+    func hasItem(for userId: LowercaseUUID) -> Bool {
+        Self.presence(lookupStatus(for: userId))
+    }
+
+    /// The raw status of a no-prompt lookup. On a device an item behind Face ID answers
+    /// `errSecInteractionNotAllowed`: it exists, and reading it would need the prompt.
+    /// The simulator answers `errSecSuccess`. Only `errSecItemNotFound` means none.
+    func lookupStatus(for userId: LowercaseUUID) -> OSStatus {
         var query = Self.query(for: userId)
-        query[kSecReturnAttributes as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
-        // Never a prompt here: attributes only, and no interaction allowed.
+        // Never a prompt here: no interaction allowed, and nothing returned.
         let context = LAContext()
         context.interactionNotAllowed = true
         query[kSecUseAuthenticationContext as String] = context
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-        guard
-            status == errSecSuccess,
-            let attributes = result as? [String: Any],
-            let generic = attributes[kSecAttrGeneric as String] as? Data
-        else { return nil }
-        return try? JSONDecoder().decode(BiometricItemInfo.self, from: generic)
+        return SecItemCopyMatching(query as CFDictionary, nil)
+    }
+
+    /// Any answer but "not found" counts as present: the button is offered, and the read
+    /// after the prompt decides. An item that no longer opens turns the setting off there.
+    static func presence(_ status: OSStatus) -> Bool {
+        status != errSecItemNotFound
     }
 
     func store(_ keys: MasterKey, info: BiometricItemInfo, for userId: LowercaseUUID) throws {

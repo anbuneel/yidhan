@@ -102,8 +102,11 @@ protocol BiometricKeychain: Sendable {
     /// Shows the biometric prompt with no item behind it. Used to confirm the user before
     /// turning the setting on.
     func confirmUser(reason: String) async -> BiometricPromptResult
-    /// The stored item's attributes, without a prompt. Nil when there is no item.
-    func info(for userId: LowercaseUUID) -> BiometricItemInfo?
+    /// Whether an item exists for this user, without a prompt. Only presence: on a
+    /// real iPhone the item's attributes cannot be read before the prompt (the simulator
+    /// reads them). The attributes arrive with the key, after the prompt, and every
+    /// check on them (user, `keyCheckVersion`, key check) runs there.
+    func hasItem(for userId: LowercaseUUID) -> Bool
     /// Replaces any item for this user. Shows no prompt.
     func store(_ keys: MasterKey, info: BiometricItemInfo, for userId: LowercaseUUID) throws
     /// Shows the prompt, then reads `K`. Runs the blocking Keychain call off the caller's

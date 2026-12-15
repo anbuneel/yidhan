@@ -60,8 +60,10 @@ final class FakeBiometricKeychain: BiometricKeychain, @unchecked Sendable {
         return lock.withLock { confirmResult }
     }
 
-    func info(for userId: LowercaseUUID) -> BiometricItemInfo? {
-        lock.withLock { items[userId.value]?.info }
+    /// Presence only, as a real iPhone answers before the prompt. The attributes come
+    /// back with the key, from `readKey`.
+    func hasItem(for userId: LowercaseUUID) -> Bool {
+        lock.withLock { items[userId.value] != nil }
     }
 
     func store(_ keys: MasterKey, info: BiometricItemInfo, for userId: LowercaseUUID) throws {
