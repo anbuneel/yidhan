@@ -135,6 +135,8 @@ struct SessionRootView: View {
                     onRecoveryKey: { recoveryKey in Task { await session.unlock(recoveryKey: recoveryKey) } },
                     biometricOffer: session.biometricOffer,
                     onBiometric: { Task { await session.unlockWithBiometrics() } },
+                    biometricStarting: session.biometricStarting,
+                    onShowPassphrase: { session.usePassphraseInsteadOfBiometric() },
                     onSignOut: { Task { await session.requestSignOut() } }
                 )
             }

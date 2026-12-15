@@ -134,7 +134,7 @@ The simulator can enrol and match a face from its menu; a real face needs a phon
 | I4 | Change the passphrase on the web, then open the app | Face ID unlocks nothing and the passphrase is asked for | Sim |
 | I5 | Turn on Face ID as account A, sign out, sign in as B | Face ID does not unlock B | Sim |
 | I6 | Fail Face ID | The passphrase field is offered | Sim, Phone |
-| I7 | With Face ID on, open the app | Face ID starts by itself, with no tap | Sim, Phone |
+| I7 | With Face ID on, open the app | Face ID starts by itself, with no tap. The passphrase box never shows first | Sim, Phone |
 | I8 | With Face ID on, tap the padlock (Lock now) | The unlock screen; Face ID does not start until tapped. Swipe home and open the app: Face ID starts by itself | Sim, Phone |
 | I9 | With Face ID off, unlock with the passphrase | "Use Face ID next time?", once. After either answer it is not asked again | Phone |
 
