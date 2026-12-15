@@ -154,7 +154,7 @@ struct NoteCard: View {
     }
 
     private var title: String { note.preview?.title ?? NotePreview.untitled }
-    private var preview: String { note.preview?.preview ?? "" }
+    private var preview: String { note.preview?.card ?? "" }
 }
 
 /// The test account's sync state under a card, as under a row (168-5).

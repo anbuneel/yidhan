@@ -100,24 +100,24 @@ struct LibraryTests {
 
     @Test func aTitledNoteShowsItsTitleAndBody() {
         let preview = NotePreview.make(title: "Title", content: "<p>First</p><p>Second</p>")
-        #expect(preview == NotePreview(title: "Title", preview: "First Second"))
+        #expect(shown(preview) == ["Title", "First Second"])
     }
 
     @Test func anUntitledNoteShowsItsFirstLineAndPreviewsFromTheSecond() {
         let preview = NotePreview.make(title: "", content: "<h2>Heading line</h2><p>Body <strong>text</strong></p>")
-        #expect(preview == NotePreview(title: "Heading line", preview: "Body text"))
+        #expect(shown(preview) == ["Heading line", "Body text"])
     }
 
     @Test func aHardBreakEndsTheFirstLine() {
         let preview = NotePreview.make(title: "", content: "<p>Line one<br>Line two</p>")
-        #expect(preview == NotePreview(title: "Line one", preview: "Line two"))
+        #expect(shown(preview) == ["Line one", "Line two"])
     }
 
     @Test func anEmptyNoteIsUntitledWithNoContent() {
-        #expect(NotePreview.make(title: "", content: "") == NotePreview(title: "Untitled", preview: "No content"))
-        #expect(NotePreview.make(title: "", content: "<p></p>") == NotePreview(title: "Untitled", preview: "No content"))
-        #expect(NotePreview.make(title: "T", content: "<p> </p>") == NotePreview(title: "T", preview: "No content"))
-        #expect(NotePreview.make(title: "", content: "<p>Only line</p>") == NotePreview(title: "Only line", preview: ""))
+        #expect(shown(NotePreview.make(title: "", content: "")) == ["Untitled", "No content"])
+        #expect(shown(NotePreview.make(title: "", content: "<p></p>")) == ["Untitled", "No content"])
+        #expect(shown(NotePreview.make(title: "T", content: "<p> </p>")) == ["T", "No content"])
+        #expect(shown(NotePreview.make(title: "", content: "<p>Only line</p>")) == ["Only line", ""])
     }
 
     @Test func aLongFirstLineIsCutAtAWordEnd() {
@@ -142,8 +142,41 @@ struct LibraryTests {
         #expect(preview.preview == "Quote a b Item")
     }
 
+    @Test func aCardKeepsOneBlockPerLineAndMarksListItems() {
+        let html = "<p>Vision</p><ul><li><p>Beautiful UI</p></li><li><p>World-leading UX</p></li></ul>"
+            + "<ol><li><p>First</p></li></ol>" + "<pre><code>a\nb</code></pre>"
+            + #"<ul data-type="taskList"><li data-checked="false"><label><input type="checkbox"></label><div><p>Task</p></div></li></ul>"#
+        let preview = NotePreview.make(title: "To do", content: html)
+        #expect(preview.card == "Vision\n• Beautiful UI\n• World-leading UX\n1. First\na\nb\n• Task")
+        // The one-line preview, for list rows and search, is unchanged: no marks.
+        #expect(preview.preview == "Vision Beautiful UI World-leading UX First a b Task")
+    }
+
+    @Test func anUntitledNoteStartingWithAListHasNoMarkInItsTitle() {
+        let preview = NotePreview.make(title: "", content: "<ul><li><p>First</p></li><li><p>Second</p></li></ul>")
+        #expect(preview.title == "First")
+        #expect(preview.card == "• Second")
+    }
+
+    @Test func aCardStopsAtItsLineAndCharacterCaps() {
+        let many = (1...20).map { "<p>Line \($0)</p>" }.joined()
+        #expect(NotePreview.make(title: "T", content: many).card.split(separator: "\n").count == 8)
+        let long = "<p>" + Array(repeating: "words", count: 120).joined(separator: " ") + "</p>"
+        let card = NotePreview.make(title: "T", content: long).card
+        #expect(card.hasSuffix("...") && !card.hasSuffix(" ..."))
+        #expect(card.count <= NotePreview.cardMaxCharacters + 3)
+    }
+
+    @Test func anEmptyCardFallsBackLikeThePreview() {
+        #expect(NotePreview.make(title: "T", content: "").card == "No content")
+        #expect(NotePreview.make(title: "", content: "<p>Only line</p>").card == "")
+        #expect(NotePreview(title: "T", preview: "p").card == "p")
+    }
+
     @Test func markupInTheBodyIsNeverPreviewText() {
         let preview = NotePreview.make(title: "T", content: #"<p>Safe &lt;b&gt; text</p><script>alert(1)</script>"#)
         #expect(preview.preview == "Safe <b> text")
     }
+
+    private func shown(_ preview: NotePreview) -> [String] { [preview.title, preview.preview] }
 }
