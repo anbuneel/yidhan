@@ -35,6 +35,12 @@ public final class BiometricUnlock {
         "yidhan-\(userId.value)-biometric-pending-delete"
     }
 
+    /// Set once the reader answered "Use Face ID next time?" for this account, either
+    /// way. It is never asked again on this device.
+    nonisolated static func invitedKey(for userId: LowercaseUUID) -> String {
+        "yidhan-\(userId.value)-biometric-invited"
+    }
+
     init(keychain: any BiometricKeychain, defaults: UserDefaults) {
         self.keychain = keychain
         self.defaults = defaults
@@ -92,6 +98,21 @@ public final class BiometricUnlock {
 
     private func turnOn(for userId: LowercaseUUID, state: Data?) {
         defaults.set(state ?? Data(), forKey: Self.settingKey(for: userId))
+    }
+
+    /// True when a passphrase unlock may ask, once, to turn the setting on: the device
+    /// can use Face ID now, the setting is off, this account was never asked here, and
+    /// no failed delete is waiting. Reads no item and shows no prompt.
+    func mayInvite(for userId: LowercaseUUID) -> Bool {
+        guard case .available = keychain.availability() else { return false }
+        return !isOn(for: userId)
+            && !defaults.bool(forKey: Self.invitedKey(for: userId))
+            && !defaults.bool(forKey: Self.pendingSweepKey)
+            && !defaults.bool(forKey: Self.pendingDeleteKey(for: userId))
+    }
+
+    func markInvited(for userId: LowercaseUUID) {
+        defaults.set(true, forKey: Self.invitedKey(for: userId))
     }
 
     /// Turns the setting off and deletes the item. A failed delete is tried again at

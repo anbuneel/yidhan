@@ -18,6 +18,23 @@ public enum BiometricCopy {
 
     public static let unlockButtonBusy = "Unlocking\u{2026}"
 
+    /// Asked once, after a passphrase unlock with the setting off.
+    public static func inviteTitle(_ kind: BiometricKind) -> String {
+        "Use \(kind.name) next time?"
+    }
+
+    public static func inviteMessage(_ kind: BiometricKind) -> String {
+        "Open your notes with \(kind.name) instead of typing your passphrase. Only on an iPhone no one else uses. You can change this in Settings."
+    }
+
+    public static func inviteAccept(_ kind: BiometricKind) -> String {
+        "Use \(kind.name)"
+    }
+
+    public static let inviteDecline = "Not now"
+    public static let inviteNoteTitle = "Not turned on"
+    public static let inviteNoteDismiss = "OK"
+
     /// Shown by the system with Touch ID. Face ID shows the Info.plist text instead.
     public static let promptReason = "Unlock your notes"
     /// Turning the setting on asks for a match first.

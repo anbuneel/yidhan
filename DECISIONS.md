@@ -19,6 +19,33 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-15 — iOS Face ID starts by itself, and a passphrase unlock asks once to turn it on
+
+**Status:** Active
+
+**Why:** The owner typed the passphrase on every open of the iPhone app and asked why
+Face ID was not enough. Face ID unlock existed (item 106) but was off until turned on in
+Settings, which nothing pointed to, and even when on it waited for a tap on the unlock
+screen. Most iPhone apps scan the face as soon as their lock screen appears.
+
+**Decision:** Face ID starts by itself once each time the unlock screen is reached at
+launch or after auto-lock, when the app is in front. Not after Lock now (which deletes
+the key, as before), not on the recovery-key form, not during a lockout, and not again
+after a prompt that was cancelled or failed: the reader taps from then on. After a
+passphrase unlock with the setting off, on a phone that can use Face ID, the app asks
+once, "Use Face ID next time?". Yes turns the setting on through the same path as
+Settings (prompt, fresh read, key check). Either answer is remembered per account on the
+device and the question is not asked again. A lock while it is up drops it unanswered,
+so it is asked at the next passphrase unlock.
+
+**Rejected:** Face ID on by default (it stores the vault key behind the phone's
+biometrics, which suits only a phone no one else uses; the reader should choose).
+Keeping the key across Lock now (Lock now means "ask for the passphrase", as on the web,
+where a manual lock clears every stored key). Asking after every passphrase unlock until
+the reader says yes (nagging).
+
+---
+
 ## 2026-12-15 — iOS library: cards by default, and the controls at the bottom
 
 **Status:** Active

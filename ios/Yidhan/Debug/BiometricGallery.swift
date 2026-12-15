@@ -19,6 +19,7 @@ struct BiometricGallery: View {
     let state: String
     @State private var settings = AppSettings()
     @State private var library = Library()
+    @State private var showsInvite = false
 
     private static let userId = LowercaseUUID("e0000000-0000-4000-8000-0000000000aa")!
 
@@ -54,6 +55,16 @@ struct BiometricGallery: View {
             unlock(notice: BiometricCopy.changed(.faceID), offer: nil)
         case "unlock-locked-out":
             unlock(notice: BiometricCopy.lockedOut(.faceID), offer: nil)
+        case "invite":
+            // The question `SessionRootView` asks after a passphrase unlock, over the page.
+            Theme.bgPrimary.ignoresSafeArea()
+                .task { showsInvite = true }
+                .alert(BiometricCopy.inviteTitle(.faceID), isPresented: $showsInvite) {
+                    Button(BiometricCopy.inviteAccept(.faceID)) {}
+                    Button(BiometricCopy.inviteDecline, role: .cancel) {}
+                } message: {
+                    Text(BiometricCopy.inviteMessage(.faceID))
+                }
         case let step where step.hasPrefix("check-"):
             BiometricSelfCheckView(step: String(step.dropFirst("check-".count)))
         default:
