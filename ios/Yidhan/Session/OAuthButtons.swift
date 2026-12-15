@@ -43,18 +43,19 @@ struct OAuthButton: View {
                 } else {
                     mark
                         .frame(width: markSize, height: markSize)
+                        .opacity(isEnabled ? 1 : 0.4)
                         .accessibilityHidden(true)
                     Text(provider.label)
                 }
             }
             .font(SessionFonts.button)
-            .foregroundStyle(Theme.textPrimary)
+            // Text is never faded: off is the tertiary colour; the logo mark dims instead.
+            .foregroundStyle(isEnabled ? Theme.textPrimary : Theme.textTertiary)
             .lineLimit(1)
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: 46)
             .background(Theme.bgSecondary, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.glassBorder))
-            .opacity(isEnabled ? 1 : 0.5)
             .contentShape(RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)

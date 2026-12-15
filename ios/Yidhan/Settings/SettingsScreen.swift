@@ -50,6 +50,14 @@ struct SettingsScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Theme.bgPrimary, for: .navigationBar)
             .toolbar {
+                // Drawn here: a bar with its own background ignores the title font set in
+                // `AppFonts`.
+                ToolbarItem(placement: .principal) {
+                    Text(SettingsCopy.title)
+                        .font(LibraryFonts.barTitle)
+                        .foregroundStyle(Theme.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(SettingsCopy.done, action: onDone)
                         .font(SessionFonts.button)
@@ -136,15 +144,32 @@ struct SettingsScreen: View {
 
     private func autoLock(for userId: LowercaseUUID) -> some View {
         Section {
-            Picker(selection: Binding(
-                get: { settings.autoLock(for: userId) },
-                set: { settings.setAutoLock($0, for: userId) }
-            )) {
-                ForEach(AutoLockChoice.allCases, id: \.self) { Text($0.label).tag($0) }
+            // A menu with the row drawn here, so the chosen time is Newsreader too; a
+            // `.menu` picker draws its value in SF.
+            Menu {
+                Picker(SettingsCopy.autoLock, selection: Binding(
+                    get: { settings.autoLock(for: userId) },
+                    set: { settings.setAutoLock($0, for: userId) }
+                )) {
+                    ForEach(AutoLockChoice.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.inline)
             } label: {
-                rowLabel(SettingsCopy.autoLock)
+                HStack(spacing: 6) {
+                    rowLabel(SettingsCopy.autoLock)
+                    Spacer(minLength: 8)
+                    Text(settings.autoLock(for: userId).label)
+                        .font(SessionFonts.field)
+                        .foregroundStyle(Theme.accentText)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.accentText)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
             }
-            .pickerStyle(.menu)
+            .accessibilityLabel(SettingsCopy.autoLock)
+            .accessibilityValue(settings.autoLock(for: userId).label)
             .listRowBackground(Theme.cardBg)
             BiometricSettingRow()
         } header: {

@@ -11,6 +11,10 @@ struct YidhanApp: App {
     /// Theme, reading text size and auto-lock, from `UserDefaults`.
     @State private var settings = AppSettings()
 
+    init() {
+        AppFonts.applyToSystemControls()
+    }
+
     var body: some Scene {
         WindowGroup {
             Group {
@@ -45,6 +49,8 @@ struct YidhanApp: App {
                 SessionRootView(session: session, settings: settings)
                 #endif
             }
+            // Newsreader for any text without a font of its own (`DESIGN.md`, iOS).
+            .font(AppFonts.body)
             .appearance(settings)
             // Over everything, so the App Switcher snapshot never shows a note or a title.
             .privacyCover()

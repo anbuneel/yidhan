@@ -24,6 +24,7 @@ enum LibraryFonts {
     /// at the row's size, which reads better than the web's 14px on a phone).
     static let cardTitle = Font.custom("Newsreader16pt-SemiBold", size: 20, relativeTo: .title3)
     static let cardPreview = Font.custom("Newsreader16pt-Regular", size: 15, relativeTo: .subheadline)
+    static let barTitle = Font.custom("Newsreader16pt-SemiBold", size: 18, relativeTo: .headline)
     static let chapter = Font.custom("Newsreader16pt-SemiBold", size: 14, relativeTo: .footnote)
     static let readerTitle = Font.custom("Newsreader16pt-Regular", size: 30, relativeTo: .title)
 }
@@ -179,6 +180,13 @@ struct LibraryScreen: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        // Drawn here: this bar ignores the Newsreader title set in `AppFonts`.
+        ToolbarItem(placement: .principal) {
+            Text(LibraryCopy.title)
+                .font(LibraryFonts.barTitle)
+                .foregroundStyle(Theme.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+        }
         // One row at the bottom, where the thumb is: search, then New note. Before iOS 26
         // search stays at the top (`librarySearchable`) and New note sits alone at the right.
         if #available(iOS 26.0, *) {

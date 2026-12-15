@@ -107,10 +107,11 @@ struct SessionPrimaryButton: View {
                 Text(title)
             }
             .font(SessionFonts.button)
-            .foregroundStyle(Theme.ctaText)
+            // Off reads as off, not as a faded CTA: the tinted surface and tertiary text,
+            // which stay readable (`DESIGN.md`, iOS, Buttons). Busy keeps the CTA colours.
+            .foregroundStyle(isEnabled || isBusy ? Theme.ctaText : Theme.textTertiary)
             .frame(maxWidth: .infinity, minHeight: 46)
-            .background(Theme.ctaBg, in: RoundedRectangle(cornerRadius: 8))
-            .opacity(isEnabled && !isBusy ? 1 : 0.5)
+            .background(isEnabled || isBusy ? Theme.ctaBg : Theme.bgTertiary, in: RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled || isBusy)
