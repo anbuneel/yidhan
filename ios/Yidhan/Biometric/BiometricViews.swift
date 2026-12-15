@@ -88,3 +88,44 @@ struct BiometricSettingRow: View {
         }
     }
 }
+
+/// While Face ID starts by itself: the launch logo, so the passphrase form does not
+/// flash before the prompt. If the prompt has not covered it after a moment, the Face ID
+/// button and "Use your passphrase" fade in, so the screen is never a dead end.
+struct BiometricWaitScreen: View {
+    let kind: BiometricKind
+    let isWorking: Bool
+    let onBiometric: () -> Void
+    let onUsePassphrase: () -> Void
+
+    @State private var showsChoices = false
+
+    var body: some View {
+        ZStack {
+            Theme.bgPrimary.ignoresSafeArea()
+            LogoMark()
+                .frame(width: 120, height: 120)
+                .accessibilityLabel(UnlockCopy.title)
+            VStack(spacing: 8) {
+                Spacer()
+                BiometricUnlockButton(kind: kind, isWorking: isWorking, action: onBiometric)
+                SessionQuietButton(title: UnlockCopy.usePassphrase, action: onUsePassphrase)
+                    .accessibilityIdentifier("unlock-use-passphrase")
+            }
+            .frame(maxWidth: 440)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 32)
+            .opacity(showsChoices ? 1 : 0)
+            .allowsHitTesting(showsChoices)
+            .accessibilityHidden(!showsChoices)
+        }
+        .task {
+            try? await Task.sleep(for: .seconds(Self.choicesDelay))
+            withAnimation(.easeIn(duration: 0.3)) { showsChoices = true }
+        }
+    }
+
+    /// Long enough for the prompt to cover the logo when it starts; short enough that a
+    /// prompt that never comes does not leave the reader waiting.
+    static let choicesDelay = 1.5
+}

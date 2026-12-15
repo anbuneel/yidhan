@@ -48,7 +48,7 @@ struct BiometricGallery: View {
         case "unlock-working":
             unlock(notice: nil, offer: .faceID, isWorking: true)
         case "unlock-starting":
-            unlock(notice: nil, offer: .faceID, isWorking: true, starting: true)
+            BiometricWaitScreen(kind: .faceID, isWorking: false, onBiometric: {}, onUsePassphrase: {})
         case "unlock-not-recognised":
             unlock(notice: BiometricCopy.notRecognised(.faceID), offer: .faceID)
         case "unlock-stale":
@@ -74,8 +74,8 @@ struct BiometricGallery: View {
         }
     }
 
-    private func unlock(notice: String?, offer: BiometricKind?, isWorking: Bool = false, starting: Bool = false) -> some View {
-        UnlockScreen(notice: notice, lockoutSeconds: nil, isWorking: isWorking, hasRecoveryKey: true, onUnlock: { _ in }, biometricOffer: offer, biometricStarting: starting, onSignOut: {})
+    private func unlock(notice: String?, offer: BiometricKind?, isWorking: Bool = false) -> some View {
+        UnlockScreen(notice: notice, lockoutSeconds: nil, isWorking: isWorking, hasRecoveryKey: true, onUnlock: { _ in }, biometricOffer: offer, onSignOut: {})
     }
 
     private func settingsScreen(_ state: BiometricSettingState) -> some View {

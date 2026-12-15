@@ -121,24 +121,19 @@ struct SessionRootView: View {
                 onSignOut: { Task { await session.requestSignOut() } }
             )
         case .locked:
-            // Ticks once a second so a lockout counts down and clears on its own.
-            TimelineView(.periodic(from: .now, by: 1)) { _ in
-                UnlockScreen(
-                    notice: session.unlockNoticeText,
-                    lockoutSeconds: session.lockoutSecondsRemaining,
-                    isWorking: session.isWorking,
-                    usesRecoveryKey: session.unlockMethod == .recoveryKey,
-                    hasRecoveryKey: session.hasRecoveryKey,
-                    onUnlock: { passphrase in Task { await session.unlock(passphrase: passphrase) } },
-                    onUseRecoveryKey: { session.useRecoveryKey() },
-                    onUsePassphrase: { session.usePassphrase() },
-                    onRecoveryKey: { recoveryKey in Task { await session.unlock(recoveryKey: recoveryKey) } },
-                    biometricOffer: session.biometricOffer,
-                    onBiometric: { Task { await session.unlockWithBiometrics() } },
-                    biometricStarting: session.biometricStarting,
-                    onShowPassphrase: { session.usePassphraseInsteadOfBiometric() },
-                    onSignOut: { Task { await session.requestSignOut() } }
-                )
+            Group {
+                if let kind = session.biometricOffer, session.biometricStarting {
+                    // Face ID is starting by itself: the launch logo stays up, so the
+                    // passphrase form never flashes before the prompt.
+                    BiometricWaitScreen(
+                        kind: kind,
+                        isWorking: session.isWorking,
+                        onBiometric: { Task { await session.unlockWithBiometrics() } },
+                        onUsePassphrase: { session.usePassphraseInsteadOfBiometric() }
+                    )
+                } else {
+                    lockedForm
+                }
             }
             // Face ID starts by itself once the screen is in front and the app active: a
             // prompt asked for from the background would fail. The session allows it once
@@ -211,6 +206,27 @@ struct SessionRootView: View {
 }
 
 extension SessionRootView {
+    /// The passphrase form. Ticks once a second so a lockout counts down and clears on
+    /// its own.
+    private var lockedForm: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { _ in
+            UnlockScreen(
+                notice: session.unlockNoticeText,
+                lockoutSeconds: session.lockoutSecondsRemaining,
+                isWorking: session.isWorking,
+                usesRecoveryKey: session.unlockMethod == .recoveryKey,
+                hasRecoveryKey: session.hasRecoveryKey,
+                onUnlock: { passphrase in Task { await session.unlock(passphrase: passphrase) } },
+                onUseRecoveryKey: { session.useRecoveryKey() },
+                onUsePassphrase: { session.usePassphrase() },
+                onRecoveryKey: { recoveryKey in Task { await session.unlock(recoveryKey: recoveryKey) } },
+                biometricOffer: session.biometricOffer,
+                onBiometric: { Task { await session.unlockWithBiometrics() } },
+                onSignOut: { Task { await session.requestSignOut() } }
+            )
+        }
+    }
+
     /// The library's editing and sync, when the sync host holds an open session for the
     /// signed-in user. Only the test account ever has one.
     private var syncActions: LibrarySyncActions? {

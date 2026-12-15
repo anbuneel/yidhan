@@ -111,9 +111,6 @@ struct UnlockScreen: View {
     /// Face ID or Touch ID, when offered.
     var biometricOffer: BiometricKind? = nil
     var onBiometric: () -> Void = {}
-    /// Face ID is starting by itself: the form waits, so it does not flash up first.
-    var biometricStarting = false
-    var onShowPassphrase: () -> Void = {}
     let onSignOut: () -> Void
 
     @State private var passphrase = ""
@@ -122,20 +119,11 @@ struct UnlockScreen: View {
     var body: some View {
         SessionSheet {
             SessionTitle(text: UnlockCopy.title)
-                .padding(.bottom, biometricWait == nil ? 8 : 24)
-            if let biometricWait {
-                BiometricUnlockButton(kind: biometricWait, isWorking: isWorking, action: onBiometric)
-                    .padding(.bottom, 8)
-                SessionQuietButton(title: UnlockCopy.usePassphrase, action: onShowPassphrase)
-                    .accessibilityIdentifier("unlock-use-passphrase")
-            } else {
-                SessionBody(text: bodyText)
-                    .padding(.bottom, 24)
-            }
+                .padding(.bottom, 8)
+            SessionBody(text: bodyText)
+                .padding(.bottom, 24)
 
-            if biometricWait != nil {
-                EmptyView()
-            } else if usesRecoveryKey {
+            if usesRecoveryKey {
                 RecoveryKeyForm(notice: notice, isWorking: isWorking, onSubmit: onRecoveryKey, onUsePassphrase: onUsePassphrase)
             } else {
                 passphraseForm
@@ -143,12 +131,6 @@ struct UnlockScreen: View {
         }
         // With Face ID offered, the keyboard does not open over its button.
         .onAppear { if !usesRecoveryKey, biometricOffer == nil { fieldFocused = true } }
-    }
-
-    /// The kind to wait for, while Face ID starts by itself.
-    private var biometricWait: BiometricKind? {
-        guard biometricStarting, !usesRecoveryKey else { return nil }
-        return biometricOffer
     }
 
     private var bodyText: String {
