@@ -64,10 +64,27 @@ struct TagFilterBar: View {
                     .accessibilityIdentifier("tag-filter-add")
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.leading, Self.leadingFade)
+            .padding(.trailing, Self.trailingFade)
+        }
+        // The words fade out at the edges, so a row that scrolls shows it does. At rest the
+        // first word sits past the leading fade, and scrolled to the end the last one
+        // clears the trailing fade, so a fade only ever covers words that are off screen.
+        // The page colour goes on after the mask and stays solid.
+        .mask {
+            HStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: Self.leadingFade)
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: Self.trailingFade)
+            }
         }
         .background(Theme.bgPrimary)
     }
+
+    private static let leadingFade: CGFloat = 16
+    private static let trailingFade: CGFloat = 32
 
     private func word(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
