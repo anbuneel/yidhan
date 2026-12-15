@@ -100,7 +100,9 @@ struct LibraryScreen: View {
                         if let kept = sync?.keptDrafts { KeptDraftsNotice(offers: kept) { path.append($0) } }
                     }
                 }
-                .overlay(alignment: .bottom) {
+                // An inset, not an overlay, so the notice sits above the tag row instead
+                // of covering it.
+                .safeAreaInset(edge: .bottom, spacing: 0) {
                     if let actions = sync?.actions { NoteActionNotice(actions: actions) }
                 }
         }
@@ -158,13 +160,28 @@ struct LibraryScreen: View {
         }
     }
 
+    private var canCreate: Bool { sync != nil && sync?.databaseBehind == nil }
+
+    private var newNoteButton: some View {
+        Button(SyncCopy.newNote, systemImage: "square.and.pencil") {
+            if let id = sync?.onNewNote() { path.append(id) }
+        }
+        .accessibilityIdentifier("library-new-note")
+    }
+
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        if let sync, sync.databaseBehind == nil {
-            ToolbarItem(placement: .topBarLeading) {
-                Button(SyncCopy.newNote, systemImage: "square.and.pencil") {
-                    if let id = sync.onNewNote() { path.append(id) }
-                }
-                .accessibilityIdentifier("library-new-note")
+        // One row at the bottom, where the thumb is: search, then New note. Before iOS 26
+        // search stays at the top (`librarySearchable`) and New note sits alone at the right.
+        if #available(iOS 26.0, *) {
+            DefaultToolbarItem(kind: .search, placement: .bottomBar)
+            if canCreate {
+                ToolbarSpacer(.fixed, placement: .bottomBar)
+                ToolbarItem(placement: .bottomBar) { newNoteButton }
+            }
+        } else if canCreate {
+            ToolbarItemGroup(placement: .bottomBar) {
+                Spacer()
+                newNoteButton
             }
         }
         ToolbarItem(placement: .topBarTrailing) {

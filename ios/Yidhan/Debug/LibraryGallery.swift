@@ -42,7 +42,8 @@ struct LibraryGallery: View {
         case "search-operator": screen(.loaded(notes: LibraryFixtures.notes, refreshFailure: nil), query: "tag:journal")
         case "search-empty": screen(.loaded(notes: LibraryFixtures.notes, refreshFailure: nil), query: "sundial")
         case "search-locked": screen(.loaded(notes: LibraryFixtures.notesWithLockedFirst, refreshFailure: nil), query: "the")
-        case "tag-filter": screen(.loaded(notes: LibraryFixtures.notes, refreshFailure: nil), tagFilter: LibraryFixtures.tagFilter(selecting: "Journal"))
+        case "tag-filter": screen(.loaded(notes: LibraryFixtures.notes, refreshFailure: nil), tagFilter: LibraryFixtures.tagFilter(selecting: "Journal"), sync: LibraryFixtures.newNoteOnly)
+        case "tag-filter-all": screen(.loaded(notes: LibraryFixtures.notes, refreshFailure: nil), tagFilter: LibraryFixtures.tagFilter(selecting: nil), sync: LibraryFixtures.newNoteOnly)
         default: Text(verbatim: "Unknown gallery state: \(state)")
         }
     }
@@ -57,7 +58,7 @@ struct LibraryGallery: View {
         return search
     }
 
-    private func screen(_ state: Library.State, path: [LowercaseUUID] = [], query: String = "", tagFilter: LibraryTagFilter? = nil) -> some View {
+    private func screen(_ state: Library.State, path: [LowercaseUUID] = [], query: String = "", tagFilter: LibraryTagFilter? = nil, sync: LibrarySyncActions? = nil) -> some View {
         let notes: [LibraryNote]
         if case .loaded(let loaded, _) = state { notes = loaded } else { notes = [] }
         return LibraryScreen(
@@ -74,6 +75,7 @@ struct LibraryGallery: View {
             search: Self.search(for: self.state, notes: notes, query: query),
             // Shows the Settings item, so search and the menu are seen together.
             onSettings: {},
+            sync: sync,
             tagFilter: tagFilter,
             initialPath: path
         )
@@ -81,20 +83,30 @@ struct LibraryGallery: View {
 }
 
 extension LibraryFixtures {
-    /// The fixture notes' tags as a filter bar, one tag selected and "+ Tag" shown. It
-    /// does not respond to taps: it is for a screenshot.
-    static func tagFilter(selecting name: String) -> LibraryTagFilter {
+    /// The fixture notes' tags as a filter bar, one tag selected (or none: "All notes")
+    /// and "+ Tag" shown. It does not respond to taps: it is for a screenshot.
+    static func tagFilter(selecting name: String?) -> LibraryTagFilter {
         let names = Array(Set(notes.flatMap { $0.tags.map(\.name) })).sorted()
         let tags = names.map { LibraryTag(id: "gallery-tag-\($0)", name: $0) }
         return LibraryTagFilter(
             tags: tags,
-            selected: ["gallery-tag-\(name)"],
-            visibleNotes: notes.filter { $0.tags.contains { $0.name == name } },
+            selected: name.map { ["gallery-tag-\($0)"] } ?? [],
+            visibleNotes: name.map { name in notes.filter { $0.tags.contains { $0.name == name } } } ?? notes,
             toggle: { _ in },
             clear: {},
             prune: { _ in },
             onAddTag: {},
             onEditTag: nil
+        )
+    }
+
+    /// Enough of the sync actions to show the New note button. It opens nothing.
+    static var newNoteOnly: LibrarySyncActions {
+        LibrarySyncActions(
+            onNewNote: { nil },
+            destination: { _ in AnyView(EmptyView()) },
+            databaseBehind: nil,
+            onCheckAgain: {}
         )
     }
 }

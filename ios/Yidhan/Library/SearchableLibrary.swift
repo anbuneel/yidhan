@@ -29,17 +29,21 @@ struct SearchableLibrary: View {
 
     var body: some View {
         results
-            .searchable(
+            .librarySearchable(
                 text: Binding(get: { search.query }, set: { search.setQuery($0) }),
                 isPresented: $isSearchPresented,
-                placement: .navigationBarDrawer(displayMode: .always),
                 prompt: Text(SearchCopy.prompt)
             )
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
-            .safeAreaInset(edge: .top, spacing: 0) {
+            // The tags sit at the bottom, above search and New note, within reach of the
+            // thumb. A hairline keeps the last row from running into them.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let filter, !filter.tags.isEmpty || filter.onAddTag != nil {
-                    TagFilterBar(filter: filter)
+                    VStack(spacing: 0) {
+                        Rectangle().fill(Theme.glassBorder).frame(height: 1)
+                        TagFilterBar(filter: filter)
+                    }
                 }
             }
             .onChange(of: filter?.tags.map(\.id)) { _, ids in
@@ -256,5 +260,17 @@ struct SearchPendingView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension View {
+    /// Search in the bottom toolbar from iOS 26, beside New note (`LibraryScreen` places
+    /// it there). Before iOS 26 it is pinned at the top, under the title.
+    @ViewBuilder func librarySearchable(text: Binding<String>, isPresented: Binding<Bool>, prompt: Text) -> some View {
+        if #available(iOS 26.0, *) {
+            searchable(text: text, isPresented: isPresented, placement: .toolbar, prompt: prompt)
+        } else {
+            searchable(text: text, isPresented: isPresented, placement: .navigationBarDrawer(displayMode: .always), prompt: prompt)
+        }
     }
 }
