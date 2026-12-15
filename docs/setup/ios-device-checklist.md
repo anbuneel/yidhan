@@ -137,15 +137,16 @@ The simulator can enrol and match a face from its menu; a real face needs a phon
 
 ## Two devices
 
-`docs/setup/ios-build.md`, "The two-device test", owns these steps. Four cases there
-have not been run yet. Run them from that section:
+`docs/setup/ios-build.md`, "The two-device test", owns these steps. They no longer
+gate the editing switch, which the owner turned on on 2026-12-14. The owner reports the
+offline-edit case passed. These are still to run, from that section:
 
-- **Offline edit**: its "Offline edit" steps.
 - **The conflict screen with both devices offline**: its "Both sides offline" steps.
 - **A lock in the middle of a sync**: "First real server", step 3.
 - **Switching accounts**: "First real server", step 4.
 
-Then the rest of that section: realtime, and the first real server.
+Then the rest of that section: realtime, the first real server, and the device-only file
+protection check.
 
 ## Covered by `swift test`, not on a screen
 

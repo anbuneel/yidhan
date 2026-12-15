@@ -230,9 +230,9 @@ out ends every session of the account, as it does on the web.
 ## Editing and the test-account setting
 
 Editing and sync (168-5) are on for every signed-in account:
-`EditingPermission.realAccountsMayEdit` is `true`. The pull request that turned it on
-waits on the two-device test below and is not merged until that test passes. Until it
-merges, `main` still has the switch off, and only the configured test account edits.
+`EditingPermission.realAccountsMayEdit` is `true`. The owner turned it on on 2026-12-14
+with most of the two-device test below still owed (`DECISIONS.md`, 2026-12-14). The test
+is no longer a gate for the switch, but its open cases still need a run.
 
 With the switch on, the test-account setting changes nothing: every account edits,
 whether a test account is set or not. It stays so the switch can be turned off again
@@ -313,12 +313,20 @@ same fake.
 
 ### The two-device test
 
-Run this before the pull request that turns editing on for real accounts is merged. Use a
-test account on the phone and on the web in a desktop browser, never your real account.
-Use made-up text only. Install the build from that pull request's branch: with the
-switch on, any account edits, so no test account needs to be set.
+This test is no longer a gate for the editing switch, which the owner turned on on
+2026-12-14. Its open cases are still owed. Use a test account on the phone and on the web
+in a desktop browser, never your real account. Use made-up text only. With the switch on,
+any account edits, so no test account needs to be set.
 
-Offline edit:
+Where it stands, as of 2026-12-14:
+
+- Offline edit: the owner reports it passed on their iPhone. No date or build was
+  recorded.
+- Both sides offline, realtime, first real server (including the lock mid-sync and the
+  account switch) and the device-only file protection check: not run. Deferred by the
+  owner on 2026-12-14; still to run.
+
+Offline edit (the owner reports it passed):
 
 1. On the phone, open a note and wait for "Synced" under the title.
 2. Turn on airplane mode. Edit the note. The status says "Saved here" and the library
@@ -329,7 +337,7 @@ Offline edit:
    lists, headings, bold and italic. Open and close it on the web without editing; the
    phone must not show a change afterwards.
 
-Both sides offline:
+Both sides offline (still to run):
 
 1. Open the same note on both. Turn the phone's airplane mode on, and take the web
    offline (browser dev tools, Network, Offline).
@@ -340,7 +348,7 @@ Both sides offline:
    remain as a separate note, on the phone and, after a reload, on the web.
 5. Repeat and choose "Keep both as separate notes". Both notes must exist on both sides.
 
-Realtime:
+Realtime (still to run):
 
 1. With the phone's library open, create, edit and trash a note on the web. Each change
    shows on the phone within a few seconds, without pulling to refresh.
@@ -348,7 +356,7 @@ Realtime:
    editor shows the web's words. With unsaved words on the phone, the phone's words stay
    on screen and the next save records a conflict.
 
-First real server:
+First real server (still to run):
 
 1. An account with more than 1,000 notes loads every note on first unlock (the pull
    pages; nothing stops at 1,000).
@@ -358,7 +366,7 @@ First real server:
    duplicated and the queue empties.
 4. Sign out on the phone, sign in as another account. No note of the test account shows.
 
-On a device only (the simulator does not enforce file protection): with the phone locked
+On a device only (still to run; the simulator does not enforce file protection): with the phone locked
 since a restart and not yet unlocked, the database file must not be readable. The
 backup exclusion is checked by `swift test`.
 

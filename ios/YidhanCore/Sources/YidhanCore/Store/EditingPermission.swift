@@ -60,9 +60,10 @@ public struct TestAccountSetting: Equatable, Sendable {
 ///
 /// With no signed-in user it is always off.
 public enum EditingPermission {
-    /// **The editing switch.** On: every signed-in account edits and syncs. Turned on in
-    /// its own pull request, merged only after the owner's two-device test in
-    /// `docs/setup/ios-build.md` passes. `EditingSwitchTests` pins the value, so turning
+    /// **The editing switch.** On: every signed-in account edits and syncs. Turned on by
+    /// the owner's decision on 2026-12-14, with the remaining cases of the two-device test
+    /// in `docs/setup/ios-build.md` still owed (see `DECISIONS.md`, 2026-12-14).
+    /// `EditingSwitchTests` pins the value, so turning
     /// it off again is a deliberate change to that test too.
     public static let realAccountsMayEdit = true
 

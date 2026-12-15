@@ -186,10 +186,9 @@ This doc does not decide them.
 App Review needs a working account to see the app. Make a separate review account for
 it. Never the owner's own account, and no real notes in it.
 
-Before the account can show every feature, editing must be on for every account. The
-pull request that turns `EditingPermission.realAccountsMayEdit` on is open and merges
-only after the two-device test passes (`docs/setup/ios-build.md`, "The editing
-switch"). Until then a build from `main` edits only with the configured test account.
+Before the account can show every feature, editing must be on for every account.
+`EditingPermission.realAccountsMayEdit` is on, by the owner's decision on 2026-12-14
+(`docs/setup/ios-build.md`, "The editing switch").
 
 Template. Fill the brackets in App Store Connect only, never in the repo.
 
