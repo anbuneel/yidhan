@@ -11,7 +11,7 @@ import YidhanCore
 /// States: library, locked, empty, loading, offline, server-error, unsafe, refresh-failed,
 /// empty-refresh-failed, reader, cover, and for search (172-2) search, search-operator,
 /// search-empty, search-locked, and sign-out-confirm (the sign-out confirmation, three
-/// notes not yet sent).
+/// notes not yet sent), and tag-filter (the filter bar, "Journal" selected).
 struct LibraryGallery: View {
     let state: String
 
@@ -42,6 +42,7 @@ struct LibraryGallery: View {
         case "search-operator": screen(.loaded(notes: LibraryFixtures.notes, refreshFailure: nil), query: "tag:journal")
         case "search-empty": screen(.loaded(notes: LibraryFixtures.notes, refreshFailure: nil), query: "sundial")
         case "search-locked": screen(.loaded(notes: LibraryFixtures.notesWithLockedFirst, refreshFailure: nil), query: "the")
+        case "tag-filter": screen(.loaded(notes: LibraryFixtures.notes, refreshFailure: nil), tagFilter: LibraryFixtures.tagFilter(selecting: "Journal"))
         default: Text(verbatim: "Unknown gallery state: \(state)")
         }
     }
@@ -56,7 +57,7 @@ struct LibraryGallery: View {
         return search
     }
 
-    private func screen(_ state: Library.State, path: [LowercaseUUID] = [], query: String = "") -> some View {
+    private func screen(_ state: Library.State, path: [LowercaseUUID] = [], query: String = "", tagFilter: LibraryTagFilter? = nil) -> some View {
         let notes: [LibraryNote]
         if case .loaded(let loaded, _) = state { notes = loaded } else { notes = [] }
         return LibraryScreen(
@@ -73,7 +74,27 @@ struct LibraryGallery: View {
             search: Self.search(for: self.state, notes: notes, query: query),
             // Shows the Settings item, so search and the menu are seen together.
             onSettings: {},
+            tagFilter: tagFilter,
             initialPath: path
+        )
+    }
+}
+
+extension LibraryFixtures {
+    /// The fixture notes' tags as a filter bar, one tag selected and "+ Tag" shown. It
+    /// does not respond to taps: it is for a screenshot.
+    static func tagFilter(selecting name: String) -> LibraryTagFilter {
+        let names = Array(Set(notes.flatMap { $0.tags.map(\.name) })).sorted()
+        let tags = names.map { LibraryTag(id: "gallery-tag-\($0)", name: $0) }
+        return LibraryTagFilter(
+            tags: tags,
+            selected: ["gallery-tag-\(name)"],
+            visibleNotes: notes.filter { $0.tags.contains { $0.name == name } },
+            toggle: { _ in },
+            clear: {},
+            prune: { _ in },
+            onAddTag: {},
+            onEditTag: nil
         )
     }
 }

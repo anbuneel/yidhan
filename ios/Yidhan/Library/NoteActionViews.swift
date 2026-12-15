@@ -30,18 +30,20 @@ struct LibraryTagFilter {
     }
 }
 
-/// The web's tag filter bar on a phone: "All notes", then each tag; selected ones in the
-/// accent. A long press on a tag edits it, for the test account.
+/// The web's tag filter bar on a phone: "All notes", then each tag. Tags are words, not
+/// chips (`DESIGN.md`, Tags): no fill, border or capsule. The active filter is the only
+/// coloured item, in the accent text colour with an underline. A long press on a tag
+/// edits it, for the test account.
 struct TagFilterBar: View {
     let filter: LibraryTagFilter
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                chip(TagCopy.allNotes, selected: !filter.isActive, action: filter.clear)
+            HStack(spacing: 12) {
+                word(TagCopy.allNotes, selected: !filter.isActive, action: filter.clear)
                     .accessibilityIdentifier("tag-filter-all")
                 ForEach(filter.tags, id: \.id) { tag in
-                    chip(tag.name, selected: filter.selected.contains(tag.id)) { filter.toggle(tag.id) }
+                    word(tag.name, selected: filter.selected.contains(tag.id)) { filter.toggle(tag.id) }
                         .contextMenu {
                             if let onEdit = filter.onEditTag {
                                 Button(TagCopy.editTag, systemImage: "pencil") { onEdit(tag) }
@@ -49,31 +51,44 @@ struct TagFilterBar: View {
                         }
                 }
                 if let onAdd = filter.onAddTag {
-                    Button(TagCopy.addFilterTag, action: onAdd)
-                        .font(LibraryFonts.tag)
-                        .foregroundStyle(Theme.textTertiary)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .accessibilityLabel(TagCopy.newTag)
-                        .accessibilityIdentifier("tag-filter-add")
+                    Button(action: onAdd) {
+                        Text(verbatim: TagCopy.addFilterTag)
+                            .font(LibraryFonts.filterAdd)
+                            .foregroundStyle(Theme.textTertiary)
+                            .padding(.horizontal, 4)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(TagCopy.newTag)
+                    .accessibilityIdentifier("tag-filter-add")
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 8)
         }
         .background(Theme.bgPrimary)
     }
 
-    private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+    private func word(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             // A tag name is plain text, never markup.
             Text(verbatim: title)
-                .font(LibraryFonts.tag)
-                .foregroundStyle(selected ? Theme.onAccent : Theme.textSecondary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(selected ? Theme.accent : Theme.bgSecondary, in: Capsule())
-                .overlay(Capsule().strokeBorder(selected ? Color.clear : Theme.glassBorder))
+                .font(LibraryFonts.filterTag)
+                .foregroundStyle(selected ? Theme.accentText : Theme.textSecondary)
+                // The web's underline sits 6px under the baseline; Text.underline has no
+                // offset, so the line is drawn below the text instead.
+                .overlay(alignment: .bottom) {
+                    if selected {
+                        Rectangle()
+                            .fill(Theme.accentText)
+                            .frame(height: 1)
+                            .offset(y: 4)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .padding(.horizontal, 4)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])

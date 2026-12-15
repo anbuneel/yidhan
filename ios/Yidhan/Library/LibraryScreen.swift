@@ -16,6 +16,10 @@ enum LibraryFonts {
     static let preview = Font.custom("Newsreader16pt-Regular", size: 15, relativeTo: .subheadline)
     static let date = Font.custom("Newsreader16pt-Italic", size: 13, relativeTo: .caption)
     static let tag = Font.custom("Newsreader16pt-Regular", size: 13, relativeTo: .caption)
+    /// The filter row's words, at the web's `text-sm`. "+ Tag" is weight 500 there; the
+    /// bundle has no Medium, so it takes SemiBold, as the session screens' quiet buttons do.
+    static let filterTag = Font.custom("Newsreader16pt-Regular", size: 14, relativeTo: .footnote)
+    static let filterAdd = Font.custom("Newsreader16pt-SemiBold", size: 14, relativeTo: .footnote)
     static let chapter = Font.custom("Newsreader16pt-SemiBold", size: 14, relativeTo: .footnote)
     static let readerTitle = Font.custom("Newsreader16pt-Regular", size: 30, relativeTo: .title)
 }
