@@ -99,6 +99,13 @@ public enum TagCopy {
         tags.map(\.name).joined(separator: " · ")
     }
 
+    /// A card's tags: the first two names joined with " · ", then "+N" for the rest, as
+    /// the web's card footer shows them (`TagBadgeList`, `maxDisplay` 2).
+    public static func cardLine(_ tags: [LibraryTag]) -> String {
+        let shown = tags.prefix(2).map(\.name).joined(separator: " · ")
+        return tags.count > 2 ? "\(shown) +\(tags.count - 2)" : shown
+    }
+
     /// The scoped empty search line (`ChapteredLibrary.tsx`).
     public static func nothingIn(_ scope: String, matches query: String) -> String {
         "Nothing in \(scope) matches \u{201C}\(SearchText.jsTrim(query))\u{201D}."

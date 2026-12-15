@@ -20,6 +20,10 @@ enum LibraryFonts {
     /// bundle has no Medium, so it takes SemiBold, as the session screens' quiet buttons do.
     static let filterTag = Font.custom("Newsreader16pt-Regular", size: 14, relativeTo: .footnote)
     static let filterAdd = Font.custom("Newsreader16pt-SemiBold", size: 14, relativeTo: .footnote)
+    /// The card's title and preview (`NoteCard.tsx`: `text-xl` semibold, and the preview
+    /// at the row's size, which reads better than the web's 14px on a phone).
+    static let cardTitle = Font.custom("Newsreader16pt-SemiBold", size: 20, relativeTo: .title3)
+    static let cardPreview = Font.custom("Newsreader16pt-Regular", size: 15, relativeTo: .subheadline)
     static let chapter = Font.custom("Newsreader16pt-SemiBold", size: 14, relativeTo: .footnote)
     static let readerTitle = Font.custom("Newsreader16pt-Regular", size: 30, relativeTo: .title)
 }
@@ -42,6 +46,8 @@ struct LibraryScreen: View {
     let sync: LibrarySyncActions?
     /// The tag filter (172-1). Nil: no filter bar.
     let tagFilter: LibraryTagFilter?
+    /// Cards or List, and the View menu that changes it. Nil: cards, and no menu.
+    let viewSwitch: LibraryViewSwitch?
 
     @State private var path: [LowercaseUUID] = []
     @State private var showsFaded = false
@@ -59,6 +65,7 @@ struct LibraryScreen: View {
         onSettings: (() -> Void)? = nil,
         sync: LibrarySyncActions? = nil,
         tagFilter: LibraryTagFilter? = nil,
+        viewSwitch: LibraryViewSwitch? = nil,
         initialPath: [LowercaseUUID] = []
     ) {
         self.state = state
@@ -72,6 +79,7 @@ struct LibraryScreen: View {
         self.onSettings = onSettings
         self.sync = sync
         self.tagFilter = tagFilter
+        self.viewSwitch = viewSwitch
         _path = State(initialValue: initialPath)
     }
 
@@ -154,7 +162,8 @@ struct LibraryScreen: View {
             } else {
                 SearchableLibrary(
                     notes: filter?.visibleNotes ?? notes, refreshFailure: refreshFailure, now: now, search: search, onLoad: onLoad,
-                    filter: filter, actions: sync?.actions
+                    filter: filter, actions: sync?.actions, view: viewSwitch?.current ?? .default,
+                    onOpen: { path.append($0) }
                 )
             }
         }
@@ -183,6 +192,10 @@ struct LibraryScreen: View {
                 Spacer()
                 newNoteButton
             }
+        }
+        // Where New note was: the View menu, Cards or List. Only over a library with notes.
+        if let viewSwitch, case .loaded(let notes, _) = state, !notes.isEmpty {
+            ToolbarItem(placement: .topBarLeading) { LibraryViewMenu(viewSwitch: viewSwitch) }
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
@@ -214,6 +227,10 @@ struct LibraryList: View {
     let onLoad: () async -> Void
     /// The test account's pin and delete (172-1).
     var actions: NoteActions? = nil
+    /// Cards or one line per note. Display only: the chapters and order are the same.
+    var view: LibraryViewChoice = .list
+    /// Opens a note from its card. A row is a `NavigationLink` and does not need it.
+    let onOpen: (LowercaseUUID) -> Void
 
     var body: some View {
         List {
@@ -226,7 +243,9 @@ struct LibraryList: View {
             ForEach(LibrarySection.group(notes, now: now)) { section in
                 Section {
                     ForEach(section.notes) { note in
-                        if note.decryptionFailed {
+                        if view == .cards {
+                            card(note)
+                        } else if note.decryptionFailed {
                             // Locked: nothing to open. It is not a link.
                             LockedNoteRow(note: note, now: now) { Task { await onLoad() } }
                                 .listRowBackground(Theme.bgPrimary)
@@ -251,6 +270,22 @@ struct LibraryList: View {
         .background(Theme.bgPrimary)
         .listRowSeparatorTint(Theme.glassBorder)
         .refreshable { await onLoad() }
+    }
+
+    /// A note as a card. A locked note is a card too, with nothing to open, as on the web.
+    @ViewBuilder private func card(_ note: LibraryNote) -> some View {
+        if note.decryptionFailed {
+            LockedNoteRow(note: note, now: now) { Task { await onLoad() } }
+                .noteCardSheet()
+                .cardListRow()
+        } else {
+            Button { onOpen(note.id) } label: {
+                NoteCard(note: note, now: now)
+            }
+            .buttonStyle(CardPressStyle())
+            .noteRowActions(note, actions)
+            .cardListRow()
+        }
     }
 }
 

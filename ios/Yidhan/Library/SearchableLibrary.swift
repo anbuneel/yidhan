@@ -24,6 +24,9 @@ struct SearchableLibrary: View {
     /// The tag filter (172-1): the notes above are already filtered.
     var filter: LibraryTagFilter? = nil
     var actions: NoteActions? = nil
+    var view: LibraryViewChoice = .list
+    /// Opens a note from its card.
+    let onOpen: (LowercaseUUID) -> Void
 
     @State private var isSearchPresented = false
 
@@ -77,11 +80,11 @@ struct SearchableLibrary: View {
         } else {
             switch outcome {
             case .all:
-                LibraryList(notes: notes, refreshFailure: refreshFailure, now: now, onLoad: onLoad, actions: actions)
+                LibraryList(notes: notes, refreshFailure: refreshFailure, now: now, onLoad: onLoad, actions: actions, view: view, onOpen: onOpen)
             case .filtered(let shown):
-                LibraryList(notes: shown, refreshFailure: refreshFailure, now: now, onLoad: onLoad, actions: actions)
+                LibraryList(notes: shown, refreshFailure: refreshFailure, now: now, onLoad: onLoad, actions: actions, view: view, onOpen: onOpen)
             case .ranked(let shown, let highlights):
-                SearchResultsList(notes: shown, highlights: highlights, refreshFailure: refreshFailure, now: now, onLoad: onLoad, actions: actions)
+                SearchResultsList(notes: shown, highlights: highlights, refreshFailure: refreshFailure, now: now, onLoad: onLoad, actions: actions, view: view, onOpen: onOpen)
             case .pending:
                 SearchPendingView()
                     .refreshableScroll(onLoad)
@@ -103,6 +106,8 @@ struct SearchResultsList: View {
     let now: Date
     let onLoad: () async -> Void
     var actions: NoteActions? = nil
+    var view: LibraryViewChoice = .list
+    let onOpen: (LowercaseUUID) -> Void
 
     var body: some View {
         List {
@@ -114,11 +119,22 @@ struct SearchResultsList: View {
             }
             // A locked note never reaches here: it has no text to match.
             ForEach(notes) { note in
-                NavigationLink(value: note.id) {
-                    SearchResultRow(note: note, terms: highlights[note.id] ?? [], now: now)
+                if view == .cards {
+                    // The result's marked title and snippet, on the card's sheet.
+                    Button { onOpen(note.id) } label: {
+                        SearchResultRow(note: note, terms: highlights[note.id] ?? [], now: now)
+                            .noteCardSheet()
+                    }
+                    .buttonStyle(CardPressStyle())
+                    .noteRowActions(note, actions)
+                    .cardListRow()
+                } else {
+                    NavigationLink(value: note.id) {
+                        SearchResultRow(note: note, terms: highlights[note.id] ?? [], now: now)
+                    }
+                    .noteRowActions(note, actions)
+                    .listRowBackground(Theme.bgPrimary)
                 }
-                .noteRowActions(note, actions)
-                .listRowBackground(Theme.bgPrimary)
             }
         }
         .listStyle(.plain)

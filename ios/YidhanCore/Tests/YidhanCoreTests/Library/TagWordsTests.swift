@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import YidhanCore
 
 // Tags are words, not chips (DESIGN.md, Tags; DECISIONS.md, 2026-11-26). The app target's
 // tag views have no fill, border or capsule. The web checks its buttons the same way, by
@@ -40,5 +41,25 @@ struct TagWordsTests {
         #expect(!bar.contains("struct NoteRowActions"))
         let setup = try String(contentsOf: Self.app.appending(path: "Session/SetupScreens.swift"), encoding: .utf8)
         #expect(setup.contains("Capsule()"))
+    }
+}
+
+@Suite("Tags on a card")
+struct CardTagLineTests {
+    private func tags(_ names: String...) -> [LibraryTag] {
+        names.enumerated().map { LibraryTag(id: "t\($0.offset)", name: $0.element) }
+    }
+
+    @Test func twoNamesThenTheRestAsACount() {
+        #expect(TagCopy.cardLine(tags()) == "")
+        #expect(TagCopy.cardLine(tags("Journal")) == "Journal")
+        #expect(TagCopy.cardLine(tags("Journal", "Work")) == "Journal · Work")
+        #expect(TagCopy.cardLine(tags("Journal", "Work", "Home")) == "Journal · Work +1")
+        #expect(TagCopy.cardLine(tags("a", "b", "c", "d", "e")) == "a · b +3")
+    }
+
+    /// Names show as the user typed them: no case change, nothing read as markup.
+    @Test func namesAreShownAsTyped() {
+        #expect(TagCopy.cardLine(tags("iOS", "<b>x</b>")) == "iOS · <b>x</b>")
     }
 }

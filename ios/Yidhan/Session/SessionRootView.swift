@@ -162,7 +162,8 @@ struct SessionRootView: View {
                         search: session.library.search,
                         onSettings: openSettings,
                         sync: sync,
-                        tagFilter: tagFilter(sync?.actions)
+                        tagFilter: tagFilter(sync?.actions),
+                        viewSwitch: libraryViewSwitch
                     )
                 }
             }
@@ -202,6 +203,13 @@ extension SessionRootView {
             status: notes?.status,
             keptDrafts: notes?.keptDrafts
         )
+    }
+
+    /// Cards or List, remembered for this account on this device. Read here, so the
+    /// library redraws when it changes.
+    private var libraryViewSwitch: LibraryViewSwitch? {
+        guard let user = session.user?.id else { return nil }
+        return LibraryViewSwitch(current: settings.libraryView(for: user)) { settings.setLibraryView($0, for: user) }
     }
 
     /// The tag filter (172-1). The test account lists every tag; every other account, the

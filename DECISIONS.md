@@ -19,6 +19,37 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-15 — iOS library: cards by default, and the controls at the bottom
+
+**Status:** Active
+
+**Why:** The owner found the iOS library plain next to the web. It had list rows only:
+the iOS plan chose "a native list is the natural default on iPhone". The leaf-corner card
+is where the web's library gets its look, so without it the iOS library read like any
+notes app. The owner also asked for New note and the tags within reach of the thumb.
+
+**Decision:** The iOS library shows cards by default, one column on a phone, with List as
+the other choice. The card follows the web's: card colour with the faint green at the
+foot, hairline, the leaf corner, a slight shadow in light and none in dark, a 20pt
+semibold title, up to five lines of preview, two tag names and `+N`, the date. Search
+results and locked notes take the card's sheet in card view. The choice is a View menu
+at the top left, where New note was. It is stored per account on the device under the
+web's key, `yidhan-<userId>-library-view`; an unknown value reads as cards.
+
+New note, search and the tag words move to the bottom. From iOS 26 search and New note
+share the bottom toolbar row and the tags sit above it, so the controls take two short
+rows. Before iOS 26 the bottom search placement does not exist: search stays at the top
+and New note sits alone at the bottom right.
+
+**Rejected:** List as the iOS default (the plan's choice; it left the library without
+the product's look). The web's Arrange row on iOS (a phone has no room for three choices
+above the notes, and only View is wanted now). A card preview longer than the row's 160
+characters (the card shows the same preview text; a longer one is a change to
+`NotePreview` for later). New note on its own row under the tags (two rows of controls
+where one fits).
+
+---
+
 ## 2026-12-14 — iOS editing turns on for real accounts, and sign-out asks first when the phone holds unsent work
 
 **Status:** Active

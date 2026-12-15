@@ -84,6 +84,38 @@ final class TestDefaults {
         #expect(AppSettings(defaults: store.defaults).autoLock(for: userA) == .off)
     }
 
+    // MARK: Library view
+
+    @Test func theLibraryViewIsCardsUntilChosenAndPerAccount() {
+        let store = TestDefaults()
+        let settings = AppSettings(defaults: store.defaults)
+        #expect(settings.libraryView(for: userA) == .cards)
+        #expect(settings.libraryView(for: nil) == .cards)
+
+        settings.setLibraryView(.list, for: userA)
+        #expect(settings.libraryView(for: userA) == .list)
+        // Where it must not reach: another account, and signed out.
+        #expect(settings.libraryView(for: userB) == .cards)
+        #expect(settings.libraryView(for: nil) == .cards)
+
+        #expect(store.defaults.string(forKey: "yidhan-c0000000-0000-4000-8000-00000000000a-library-view") == "list")
+        #expect(AppSettings(defaults: store.defaults).libraryView(for: userA) == .list)
+        #expect(LibraryViewChoice.allCases.map(\.label) == ["Cards", "List"])
+    }
+
+    @Test func aStrangeLibraryViewReadsAsCards() {
+        let store = TestDefaults()
+        let key = AppSettings.libraryViewKey(for: userA)
+        for stored: Any in ["List", "grid", "", " list", 1, true, ["list"]] {
+            store.defaults.set(stored, forKey: key)
+            #expect(AppSettings(defaults: store.defaults).libraryView(for: userA) == .cards, "\(stored)")
+        }
+        // Choosing a view again replaces the strange value.
+        let settings = AppSettings(defaults: store.defaults)
+        settings.setLibraryView(.list, for: userA)
+        #expect(settings.libraryView(for: userA) == .list)
+    }
+
     // MARK: With the session
 
     @Test func changingAutoLockDoesNotLockNow() async {

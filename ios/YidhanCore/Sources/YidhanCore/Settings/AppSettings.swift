@@ -66,6 +66,22 @@ public enum AutoLockChoice: Int, CaseIterable, Sendable {
     }
 }
 
+/// How the library shows its notes: cards, or one line per note. The web's choice and
+/// labels (`src/utils/libraryView.ts`). Display only: chapters and order do not change.
+public enum LibraryViewChoice: String, CaseIterable, Sendable {
+    case cards, list
+
+    /// Cards, as on the web. Also the answer for a stored value that is not a choice.
+    public static let `default` = LibraryViewChoice.cards
+
+    public var label: String {
+        switch self {
+        case .cards: "Cards"
+        case .list: "List"
+        }
+    }
+}
+
 /// The words of the settings screen. Labels and hints are the web's (`SettingsModal.tsx`,
 /// `EditorSettings.tsx`) where the phone has the same setting.
 public enum SettingsCopy {
@@ -104,6 +120,8 @@ public enum SettingsCopy {
 ///   device (`textSize.ts`).
 /// - Auto-lock: `yidhan-<userId>-vault-auto-lock-minutes`, `0`, `15` or `60`, per account
 ///   (`useVaultSettings.ts`). Signed out there is no account, so the default applies.
+/// - Library view: `yidhan-<userId>-library-view`, `cards` or `list`, per account
+///   (`useLibraryArrangement.ts`). Signed out, cards.
 ///
 /// A stored value that is not one of the choices, from a newer version or damaged, reads
 /// as the default. For auto-lock that is 1 hour, never Off: only choosing Off turns it
@@ -118,11 +136,17 @@ public final class AppSettings {
         "yidhan-\(userId.value)-vault-auto-lock-minutes"
     }
 
+    static func libraryViewKey(for userId: LowercaseUUID) -> String {
+        "yidhan-\(userId.value)-library-view"
+    }
+
     /// Nil until a theme is chosen: the device's appearance applies.
     public private(set) var theme: ThemeChoice?
     public private(set) var textSize: TextSizeChoice
     /// Bumped on each auto-lock change, so views reading `autoLock(for:)` update.
     private var autoLockRevision = 0
+    /// Bumped on each library view change, so views reading `libraryView(for:)` update.
+    private var libraryViewRevision = 0
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -158,5 +182,20 @@ public final class AppSettings {
     public func setAutoLock(_ choice: AutoLockChoice, for userId: LowercaseUUID) {
         defaults.set(String(choice.rawValue), forKey: Self.autoLockKey(for: userId))
         autoLockRevision += 1
+    }
+
+    /// The library view for an account. Nil (signed out) is the default.
+    public func libraryView(for userId: LowercaseUUID?) -> LibraryViewChoice {
+        _ = libraryViewRevision
+        guard let userId,
+              let text = defaults.object(forKey: Self.libraryViewKey(for: userId)) as? String,
+              let choice = LibraryViewChoice(rawValue: text)
+        else { return .default }
+        return choice
+    }
+
+    public func setLibraryView(_ choice: LibraryViewChoice, for userId: LowercaseUUID) {
+        defaults.set(choice.rawValue, forKey: Self.libraryViewKey(for: userId))
+        libraryViewRevision += 1
     }
 }

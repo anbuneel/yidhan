@@ -1,5 +1,5 @@
 Status: ACTIVE
-Last verified: 2026-12-14
+Last verified: 2026-12-15
 
 # iOS app in SwiftUI
 
@@ -82,9 +82,16 @@ date). The iPhone screens should behave the same way, so a note looks the same o
 - **An empty search says "No matching notes"** and offers a way to clear it.
 - **Sharing says "Stop sharing", not "Revoke".**
 - **Exports say they are not encrypted.**
-- **The web has a list view as an option**, with cards as the default. A row is the
-  title, one line of preview, one tag and the date (`docs/ui-layout.md`, List Row). A
-  native list is the natural default on iPhone; use the same row content.
+- **Cards are the default, and List is the other choice**, as on the web. A card is the
+  white sheet with the leaf corner, the title, up to five lines of preview, two tag names
+  and the date. A row is the title, one line of preview, one tag and the date
+  (`docs/ui-layout.md`, Note Card and List Row). The View menu sits in the library's top
+  bar; the choice is remembered per account on the device under the web's key
+  (`DECISIONS.md`, 2026-12-15). This replaces "a native list is the natural default on
+  iPhone".
+- **Search, New note and the tag filter sit at the bottom of the library.** From iOS 26
+  search and New note share the bottom toolbar row, with the tag words above it. Before
+  iOS 26 search stays at the top (`DECISIONS.md`, 2026-12-15).
 
 ## Architecture
 
