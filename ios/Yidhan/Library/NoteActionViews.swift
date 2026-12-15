@@ -234,10 +234,10 @@ struct NoteTagLine: View {
                     .lineLimit(1)
                 Spacer()
             }
-            .font(LibraryFonts.tag)
-            .foregroundStyle(Theme.textTertiary)
+            .font(LibraryFonts.filterTag)
+            .foregroundStyle(Theme.textSecondary)
             .padding(.horizontal, 20)
-            .padding(.vertical, 6)
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -321,30 +321,44 @@ struct TagEditorSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
+            // The page, not a stock form: the name in the app's input, its message under
+            // it, and Delete as plain destructive text (`DESIGN.md`, iOS, Sheets).
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
                     TextField(TagCopy.namePlaceholder, text: $name)
-                        .font(LibraryFonts.rowTitle)
+                        .font(SessionFonts.field)
+                        .foregroundStyle(Theme.textPrimary)
+                        .tint(Theme.accent)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 11)
+                        .background(Theme.bgPrimary, in: RoundedRectangle(cornerRadius: 8))
+                        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.inputBorder))
                         .focused($focused)
                         .textInputAutocapitalization(.words)
                         .submitLabel(.done)
                         .onSubmit(save)
+                        .accessibilityLabel(TagCopy.namePlaceholder)
                         .accessibilityIdentifier("tag-name")
-                } footer: {
                     if let error {
                         Text(verbatim: error)
+                            .font(SessionFonts.notice)
                             .foregroundStyle(Theme.error)
+                            .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("tag-name-error")
                     }
-                }
-                if case .edit(let tag) = mode {
-                    Section {
+                    if case .edit(let tag) = mode {
                         Button(TagCopy.delete, role: .destructive) {
                             if actions.deleteTag(tag) { dismiss() } else { error = TagCopy.deleteFailed }
                         }
+                        .font(SessionFonts.quietButton)
+                        .foregroundStyle(Theme.destructive)
+                        .frame(minHeight: 44)
+                        .padding(.top, 12)
                         .accessibilityIdentifier("tag-delete")
                     }
                 }
+                .padding(.horizontal, 24)
+                .padding(.top, 16)
             }
             .scrollContentBackground(.hidden)
             .background(Theme.bgPrimary)

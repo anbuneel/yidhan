@@ -23,7 +23,7 @@ struct DeletionSection: View {
                         .foregroundStyle(Theme.textSecondary)
                 }
                 .padding(.vertical, 4)
-                .listRowBackground(Theme.cardBg)
+                .listRowBackground(Theme.bgPrimary)
                 Button {
                     Task { await deletion.stay() }
                 } label: {
@@ -32,7 +32,7 @@ struct DeletionSection: View {
                         .foregroundStyle(Theme.accentText)
                 }
                 .disabled(deletion.isWorking)
-                .listRowBackground(Theme.cardBg)
+                .listRowBackground(Theme.bgPrimary)
             case .loading where deletion.step == nil:
                 HStack(spacing: 12) {
                     ProgressView()
@@ -40,7 +40,7 @@ struct DeletionSection: View {
                         .font(SessionFonts.body)
                         .foregroundStyle(Theme.textSecondary)
                 }
-                .listRowBackground(Theme.cardBg)
+                .listRowBackground(Theme.bgPrimary)
             default:
                 Button {
                     Task { await deletion.begin() }
@@ -60,16 +60,16 @@ struct DeletionSection: View {
                     }
                 }
                 .disabled(deletion.isWorking)
-                .listRowBackground(Theme.cardBg)
+                .listRowBackground(Theme.bgPrimary)
             }
             if deletion.step == nil, let error = deletion.error {
                 SessionNotice(text: error)
-                    .listRowBackground(Theme.cardBg)
+                    .listRowBackground(Theme.bgPrimary)
             } else if deletion.status == .unavailable {
                 Text(DeletionCopy.statusUnavailable)
                     .font(SessionFonts.notice)
                     .foregroundStyle(Theme.textTertiary)
-                    .listRowBackground(Theme.cardBg)
+                    .listRowBackground(Theme.bgPrimary)
             }
         } header: {
             Text(DeletionCopy.section)

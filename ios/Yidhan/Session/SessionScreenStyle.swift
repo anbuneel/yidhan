@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// Shared look for the sign-in and vault screens, after the web's auth and unlock panels:
-/// the page colour, one plain sheet (12 pt corners, the glass border), serif type, one
-/// CTA button per screen. Every colour is a theme token.
+/// Shared look for the sign-in and vault screens: the page colour with no panel, serif
+/// type, one CTA button per screen. Every colour is a theme token.
 ///
 /// Fonts: Newsreader, the faces `ReadingFonts` bundles, scaled with Dynamic Type. The bundle has
 /// regular and semibold; semibold stands in for the web's 500 on controls.
@@ -20,7 +19,10 @@ enum SessionFonts {
     static let notice = Font.custom(regular, size: 14, relativeTo: .footnote)
 }
 
-/// The page with one sheet in the middle.
+/// A full screen: the content straight on the page colour, 24 pt from the edges. No
+/// panel around it: the web's centred card suits a wide window, and on a phone it read
+/// as a box in a box (`DESIGN.md`, iOS, Screens not panels). The width stays capped, so
+/// a wide screen keeps a readable column.
 struct SessionSheet<Content: View>: View {
     @ViewBuilder var content: Content
 
@@ -31,12 +33,10 @@ struct SessionSheet<Content: View>: View {
                 VStack(alignment: .leading, spacing: 0) {
                     content
                 }
-                .padding(28)
                 .frame(maxWidth: 440, alignment: .leading)
-                .background(Theme.bgSecondary, in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.glassBorder))
-                .padding(.horizontal, 20)
-                .padding(.vertical, 40)
+                .padding(.horizontal, 24)
+                .padding(.top, 56)
+                .padding(.bottom, 32)
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)

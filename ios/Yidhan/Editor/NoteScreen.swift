@@ -188,12 +188,14 @@ private struct EditableNoteView: View {
     var body: some View {
         VStack(spacing: 0) {
             NoteTitleField(textView: model.titleView)
+            // Under the title on the left, read as part of the note's heading, not a
+            // stray word at the edge.
             HStack {
-                Spacer()
                 if let status = NoteSaveCopy.status(saver.state, holdsUnsavedWords: saver.holdsUnsavedWords, serverConfirmed: model.serverConfirmed) {
                     Text(verbatim: status)
                         .accessibilityIdentifier("note-save-status")
                 }
+                Spacer()
             }
             .font(LibraryFonts.date)
             .foregroundStyle(isFailed ? Theme.error : Theme.textSecondary)

@@ -44,6 +44,10 @@ struct SettingsScreen: View {
                 }
                 about
             }
+            // Plain rows with hairlines on the page, not the system's grouped white
+            // boxes (`DESIGN.md`, iOS, Lists).
+            .listStyle(.grouped)
+            .listSectionSpacing(28)
             .scrollContentBackground(.hidden)
             .background(Theme.bgPrimary)
             .navigationTitle(SettingsCopy.title)
@@ -111,30 +115,30 @@ struct SettingsScreen: View {
         Section {
             VStack(alignment: .leading, spacing: 10) {
                 rowLabel(SettingsCopy.theme)
-                Picker(SettingsCopy.theme, selection: Binding(
-                    get: { settings.theme ?? (colorScheme == .dark ? .dark : .light) },
-                    set: { settings.setTheme($0) }
-                )) {
-                    ForEach(ThemeChoice.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-                .pickerStyle(.segmented)
+                WordChoice(
+                    label: SettingsCopy.theme,
+                    options: ThemeChoice.allCases,
+                    selection: settings.theme ?? (colorScheme == .dark ? .dark : .light),
+                    title: { $0.label },
+                    choose: { settings.setTheme($0) }
+                )
             }
             .padding(.vertical, 4)
-            .listRowBackground(Theme.cardBg)
+            .listRowBackground(Theme.bgPrimary)
 
             VStack(alignment: .leading, spacing: 10) {
                 rowLabel(SettingsCopy.textSize)
-                Picker(SettingsCopy.textSize, selection: Binding(
-                    get: { settings.textSize },
-                    set: { settings.setTextSize($0) }
-                )) {
-                    ForEach(TextSizeChoice.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-                .pickerStyle(.segmented)
+                WordChoice(
+                    label: SettingsCopy.textSize,
+                    options: TextSizeChoice.allCases,
+                    selection: settings.textSize,
+                    title: { $0.label },
+                    choose: { settings.setTextSize($0) }
+                )
                 hint(SettingsCopy.textSizeHint)
             }
             .padding(.vertical, 4)
-            .listRowBackground(Theme.cardBg)
+            .listRowBackground(Theme.bgPrimary)
         } header: {
             header(SettingsCopy.appearance)
         } footer: {
@@ -170,7 +174,7 @@ struct SettingsScreen: View {
             }
             .accessibilityLabel(SettingsCopy.autoLock)
             .accessibilityValue(settings.autoLock(for: userId).label)
-            .listRowBackground(Theme.cardBg)
+            .listRowBackground(Theme.bgPrimary)
             BiometricSettingRow()
         } header: {
             header(SettingsCopy.onThisDevice)
@@ -190,7 +194,7 @@ struct SettingsScreen: View {
                         .font(SessionFonts.field)
                         .foregroundStyle(Theme.accentText)
                 }
-                .listRowBackground(Theme.cardBg)
+                .listRowBackground(Theme.bgPrimary)
             case .preparing:
                 HStack(spacing: 12) {
                     ProgressView()
@@ -201,7 +205,7 @@ struct SettingsScreen: View {
                     Button(ExportCopy.cancel) { exporter.stop() }
                         .font(SessionFonts.quietButton)
                 }
-                .listRowBackground(Theme.cardBg)
+                .listRowBackground(Theme.bgPrimary)
             case .ready(let result):
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array(ExportCopy.lines(result).enumerated()), id: \.offset) { index, line in
@@ -212,7 +216,7 @@ struct SettingsScreen: View {
                     }
                 }
                 .padding(.vertical, 4)
-                .listRowBackground(Theme.cardBg)
+                .listRowBackground(Theme.bgPrimary)
                 if !result.isEmpty {
                     Button {
                         isSharing = true
@@ -221,12 +225,12 @@ struct SettingsScreen: View {
                             .font(SessionFonts.button)
                             .foregroundStyle(Theme.accentText)
                     }
-                    .listRowBackground(Theme.cardBg)
+                    .listRowBackground(Theme.bgPrimary)
                 }
                 Button(ExportCopy.cancel) { exporter.stop() }
                     .font(SessionFonts.field)
                     .foregroundStyle(Theme.textSecondary)
-                    .listRowBackground(Theme.cardBg)
+                    .listRowBackground(Theme.bgPrimary)
             }
         } header: {
             header(SettingsCopy.yourNotes)
@@ -247,7 +251,7 @@ struct SettingsScreen: View {
             } label: {
                 rowLabel(SettingsCopy.version)
             }
-            .listRowBackground(Theme.cardBg)
+            .listRowBackground(Theme.bgPrimary)
         } header: {
             header(SettingsCopy.about)
         }

@@ -263,13 +263,15 @@ struct LetterSheet: View {
                     ProgressView().controlSize(.mini)
                 }
             }
-            HStack(spacing: 8) {
-                ForEach(LetterExpiry.allCases, id: \.self) { expiry in
-                    liveExpiryButton(expiry)
-                }
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(LetterCopy.liveExpiresIn)
+            WordChoice(
+                label: LetterCopy.liveExpiresIn,
+                options: LetterExpiry.allCases,
+                selection: model.expiry,
+                isEnabled: model.mayChangeExpiry,
+                identifier: { "letter-live-expiry-\($0.days)" },
+                title: { LetterCopy.days($0) },
+                choose: { expiry in Task { await model.changeExpiry(to: expiry) } }
+            )
             .accessibilityIdentifier("letter-live-expiry")
             if model.isOffline, model.problem != .offline {
                 Text(verbatim: LetterCopy.problem(.offline))
@@ -281,40 +283,19 @@ struct LetterSheet: View {
         }
     }
 
-    private func liveExpiryButton(_ expiry: LetterExpiry) -> some View {
-        let selected = model.expiry == expiry
-        let enabled = model.mayChangeExpiry
-        return Button {
-            Task { await model.changeExpiry(to: expiry) }
-        } label: {
-            Text(LetterCopy.days(expiry))
-                .font(SessionFonts.label)
-                .foregroundStyle(selected ? Theme.onAccent : Theme.textPrimary)
-                .frame(maxWidth: .infinity, minHeight: 40)
-                .background(selected ? Theme.accent : Theme.bgSecondary, in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.glassBorder))
-                .opacity(enabled ? 1 : 0.5)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-        .accessibilityLabel(LetterCopy.days(expiry))
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier("letter-live-expiry-\(expiry.days)")
-    }
-
     private func expiryPicker(label: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: label)
                 .font(SessionFonts.label)
                 .foregroundStyle(Theme.textSecondary)
-            Picker(label, selection: $model.expiry) {
-                ForEach(LetterExpiry.allCases, id: \.self) { expiry in
-                    Text(LetterCopy.days(expiry)).tag(expiry)
-                }
-            }
-            .pickerStyle(.segmented)
-            .disabled(model.isBusy)
+            WordChoice(
+                label: label,
+                options: LetterExpiry.allCases,
+                selection: model.expiry,
+                isEnabled: !model.isBusy,
+                title: { LetterCopy.days($0) },
+                choose: { model.expiry = $0 }
+            )
             .accessibilityIdentifier("letter-expiry")
         }
     }

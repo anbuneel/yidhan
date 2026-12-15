@@ -17,7 +17,7 @@ public enum LibraryFailure: Error, Equatable, Sendable {
 public enum LibraryCopy {
     public static let title = "Library"
     public static let emptyTitle = "Your notes await"
-    public static let emptyBody = "Notes you write on the web appear here."
+    public static let emptyBody = "Write a note to get started."
     public static let loading = "Opening your notes"
     public static let retry = "Try again"
     public static let lockNow = "Lock now"
