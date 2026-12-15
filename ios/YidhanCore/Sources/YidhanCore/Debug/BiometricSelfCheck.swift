@@ -42,10 +42,10 @@ public enum BiometricSelfCheck {
         return "store: stored"
     }
 
-    /// Whether an item exists, read without a prompt, and its stored version.
+    /// Whether an item exists, looked up without a prompt, with the raw status.
     public static func status() -> String {
-        guard let info = keychain.info(for: userId) else { return "item: none" }
-        return "item: present, keyCheckVersion \(info.keyCheckVersion.map(String.init) ?? "none")"
+        let status = keychain.lookupStatus(for: userId)
+        return "item: \(SystemBiometricKeychain.presence(status) ? "present" : "none") (status \(status))"
     }
 
     /// Shows the prompt and reads the key back.

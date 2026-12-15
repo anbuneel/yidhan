@@ -118,8 +118,11 @@ public final class AppSession {
     /// Face ID starts by itself once per arrival at the unlock screen, at launch and
     /// after auto-lock, and on each return to the app while it is locked. Not right after
     /// Lock now (the reader just put it away), and not again after a prompt that was
-    /// cancelled or failed until the next return. Every epoch bump clears it.
-    @ObservationIgnored private(set) var biometricAutoPromptDue = false
+    /// cancelled or failed until the next return. Every epoch bump clears it. Observed:
+    /// the unlock screen hides the passphrase form while it is set (`biometricStarting`).
+    private(set) var biometricAutoPromptDue = false
+    /// The automatic start is running: the prompt, then the checks after it.
+    private(set) var biometricAutoPromptRunning = false
     @ObservationIgnored private let puller: (any NotePuller)?
     /// The sync engine's owner (168-5). Nil until `attachSync`, and in tests that do not
     /// need it. It syncs the configured test account only.
@@ -751,8 +754,26 @@ public final class AppSession {
             biometricAutoPromptDue, screen == .locked, unlockMethod == .passphrase,
             biometricOffer != nil, !isWorking, lockoutSecondsRemaining == nil
         else { return }
+        biometricAutoPromptRunning = true
         biometricAutoPromptDue = false
+        defer { biometricAutoPromptRunning = false }
         await unlockWithBiometrics()
+    }
+
+    /// The unlock screen shows only the Face ID button and "Use your passphrase": Face ID
+    /// is about to start by itself, or is running from that start. Without this, the
+    /// passphrase form drew for a moment before the prompt covered it. A tapped prompt
+    /// keeps the full form; a cancel, a failure or a lockout brings it back.
+    public var biometricStarting: Bool {
+        screen == .locked && unlockMethod == .passphrase && biometricOffer != nil
+            && lockoutSecondsRemaining == nil
+            && (biometricAutoPromptDue || biometricAutoPromptRunning)
+    }
+
+    /// "Use your passphrase" on the Face ID wait: shows the form. Face ID does not start
+    /// by itself until the next return to the app; its button still works.
+    public func usePassphraseInsteadOfBiometric() {
+        biometricAutoPromptDue = false
     }
 
     /// The answer to "Use Face ID next time?". Either way it is not asked again on this

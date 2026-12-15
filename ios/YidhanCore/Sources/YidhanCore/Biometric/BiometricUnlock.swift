@@ -141,13 +141,14 @@ public final class BiometricUnlock {
         case changed(BiometricKind)
     }
 
-    /// What the unlock screen offers this user. Reads attributes only: no prompt.
+    /// What the unlock screen offers this user. Knows only whether an item exists: no
+    /// prompt, and no attributes (a device does not return them before the prompt).
     /// Retries any delete that failed before, and offers nothing until it succeeds.
     func offer(for userId: LowercaseUUID) -> Offer {
         guard retryPendingSweep(), retryPendingDelete(for: userId) else { return .none }
         guard isOn(for: userId) else {
             // Off: an item left by a failed delete is deleted now. Nothing is written.
-            if keychain.info(for: userId) != nil { deleteItem(for: userId) }
+            if keychain.hasItem(for: userId) { deleteItem(for: userId) }
             return .none
         }
         // The face set first, so a changed or empty set turns the setting off even when
@@ -162,11 +163,9 @@ public final class BiometricUnlock {
             turnOff(for: userId)
             return .changed(availability.kind ?? .faceID)
         }
-        guard let info = keychain.info(for: userId) else { return .none }
-        guard info.userId == userId.value else {
-            deleteItem(for: userId)
-            return .none
-        }
+        // The item is looked up by this user's id. Whose key it holds is checked after
+        // the prompt, in `decide`, with the attributes the read returns.
+        guard keychain.hasItem(for: userId) else { return .none }
         switch availability {
         case .available(let kind):
             return .offer(kind)

@@ -70,6 +70,8 @@ public enum UnlockCopy {
     /// The body while the recovery-key form shows.
     public static let bodyForRecoveryKey = "Enter your recovery key. You\u{2019}ll choose a new passphrase next."
     public static let useRecoveryKey = "Use your recovery key"
+    /// Under the Face ID button while Face ID starts by itself: shows the form.
+    public static let usePassphrase = "Use your passphrase"
     public static let fieldLabel = "Passphrase"
     public static let placeholder = "Enter your passphrase"
     public static let button = "Unlock"

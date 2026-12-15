@@ -18,7 +18,7 @@ final class MemoryKeychain: BiometricKeychain, @unchecked Sendable {
     func availability() -> BiometricAvailability { .available(.faceID) }
     func biometricState() -> Data? { Data([7]) }
     func confirmUser(reason: String) async -> BiometricPromptResult { .success }
-    func info(for userId: LowercaseUUID) -> BiometricItemInfo? { lock.withLock { items[userId.value]?.info } }
+    func hasItem(for userId: LowercaseUUID) -> Bool { lock.withLock { items[userId.value] != nil } }
 
     func store(_ keys: MasterKey, info: BiometricItemInfo, for userId: LowercaseUUID) throws {
         let key = keys.bytes

@@ -47,6 +47,8 @@ struct BiometricGallery: View {
             unlock(notice: nil, offer: .faceID)
         case "unlock-working":
             unlock(notice: nil, offer: .faceID, isWorking: true)
+        case "unlock-starting":
+            BiometricWaitScreen(kind: .faceID, isWorking: false, onBiometric: {}, onUsePassphrase: {})
         case "unlock-not-recognised":
             unlock(notice: BiometricCopy.notRecognised(.faceID), offer: .faceID)
         case "unlock-stale":
