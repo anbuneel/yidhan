@@ -85,8 +85,14 @@ public final class AppSession {
     /// What the new-passphrase screen shows under its fields.
     public private(set) var newPassphraseError: String?
     /// Face ID (or Touch ID) offered on the unlock screen, for this user. Nil: no offer.
-    /// Never prompts on its own: the reader taps it.
+    /// It starts by itself once per arrival (`autoUnlockWithBiometricsIfDue`); after
+    /// that, the reader taps it.
     public private(set) var biometricOffer: BiometricKind?
+    /// "Use Face ID next time?", asked once per account on this device, after a
+    /// passphrase unlock with the setting off. Nil: not asking.
+    public private(set) var biometricInvite: BiometricKind?
+    /// Why turning Face ID on from that question failed, shown once. Nil: nothing to say.
+    public private(set) var biometricInviteNote: String?
     /// The settings row for Face ID unlock. Nil when no biometric support is attached.
     public private(set) var biometricSetting: BiometricSettingState?
 
@@ -109,6 +115,10 @@ public final class AppSession {
     /// item alone. The first account read that succeeds afterwards checks it against the
     /// server. Cleared on the next epoch bump.
     @ObservationIgnored private(set) var unverifiedBiometricUnlock: BiometricItemInfo?
+    /// Face ID starts by itself once per arrival at the unlock screen, at launch and
+    /// after auto-lock. Not after Lock now (which deletes the key anyway), and not again
+    /// after a prompt that was cancelled or failed. Every epoch bump clears it.
+    @ObservationIgnored private(set) var biometricAutoPromptDue = false
     @ObservationIgnored private let puller: (any NotePuller)?
     /// The sync engine's owner (168-5). Nil until `attachSync`, and in tests that do not
     /// need it. It syncs the configured test account only.
@@ -420,6 +430,7 @@ public final class AppSession {
             startSyncIfAllowed()
             runFollowUps(unlocked.followUp, passphrase: passphrase, userId: user.id, epoch: started)
             refreshBiometricKey(for: user.id, epoch: started)
+            if let biometric, biometric.mayInvite(for: user.id) { biometricInvite = biometric.kind }
         case .success(.wrongPassphrase):
             recordFailedAttempt(for: user.id)
         case .failure(let error):
@@ -458,6 +469,7 @@ public final class AppSession {
         newPassphraseError = nil
         unlockMethod = .passphrase
         screen = .locked
+        biometricAutoPromptDue = reason == .autoLock
         refreshBiometricOffer()
     }
 
@@ -542,6 +554,9 @@ public final class AppSession {
         biometricTask?.cancel()
         biometricTask = nil
         unverifiedBiometricUnlock = nil
+        biometricAutoPromptDue = false
+        biometricInvite = nil
+        biometricInviteNote = nil
         if biometricSetting?.isWorking == true { biometricSetting?.isWorking = false }
         if let pending = pendingRecovery {
             pendingRecovery = nil
@@ -725,8 +740,38 @@ public final class AppSession {
         if screen == .locked { refreshBiometricOffer() }
     }
 
-    /// Unlocks with the key stored behind Face ID. The reader taps for it; it never runs
-    /// on its own.
+    /// Starts Face ID once, when the unlock screen is in front and the app is active:
+    /// at launch and after auto-lock. A no-op otherwise, and after the first call until
+    /// the next arrival, so a cancelled or failed prompt leaves the reader to tap.
+    public func autoUnlockWithBiometricsIfDue() async {
+        guard
+            biometricAutoPromptDue, screen == .locked, unlockMethod == .passphrase,
+            biometricOffer != nil, !isWorking, lockoutSecondsRemaining == nil
+        else { return }
+        biometricAutoPromptDue = false
+        await unlockWithBiometrics()
+    }
+
+    /// The answer to "Use Face ID next time?". Either way it is not asked again on this
+    /// device. Yes turns the setting on the same way settings does, prompt included; a
+    /// failure leaves it off and says why in `biometricInviteNote`.
+    public func answerBiometricInvite(useBiometric: Bool) async {
+        guard let biometric, let user, screen == .unlocked, biometricInvite != nil else { return }
+        biometricInvite = nil
+        biometric.markInvited(for: user.id)
+        guard useBiometric, !biometric.isOn(for: user.id) else { return }
+        let started = epoch
+        await setBiometricUnlock(true)
+        guard epoch == started, screen == .unlocked, biometricSetting?.isOn != true else { return }
+        biometricInviteNote = biometricSetting?.note
+    }
+
+    public func dismissBiometricInviteNote() {
+        biometricInviteNote = nil
+    }
+
+    /// Unlocks with the key stored behind Face ID: the reader's tap, or
+    /// `autoUnlockWithBiometricsIfDue`.
     ///
     /// The key goes through the same path as a passphrase unlock: a new epoch, a result
     /// dropped and wiped if the epoch, the screen or the user changed, and `hold` only
@@ -904,6 +949,8 @@ public final class AppSession {
         switch biometric.enrol(keys, for: user.id, account: account) {
         case .stored:
             biometricSetting?.isWorking = false
+            // Turned on from settings while the question was up: it has its answer.
+            biometricInvite = nil
             refreshBiometricSetting()
         case .needsMigration:
             failBiometricSetting(BiometricCopy.needsMigration(kind))
@@ -1448,6 +1495,7 @@ public final class AppSession {
         unlockMethod = .passphrase
         hasRecoveryKey = false
         screen = .locked
+        biometricAutoPromptDue = true
         refreshBiometricOffer()
         await checkSetUp(for: signedIn)
     }

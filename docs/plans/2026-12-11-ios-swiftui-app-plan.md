@@ -735,6 +735,10 @@ Moved from `docs/roadmap.md`.
   `UserDefaults`, which an uninstall clears), delete them.
 - A failed or changed biometric falls back to the passphrase. Manual lock and sign-out
   delete the item.
+- Face ID starts by itself once per arrival at the unlock screen (launch, auto-lock),
+  with the app in front; a cancelled or failed prompt leaves the reader to tap. A
+  passphrase unlock with the setting off asks once per account, "Use Face ID next
+  time?" (`DECISIONS.md`, 2026-12-15).
 
 **Done when** a cold start unlocks with Face ID; adding a new face forces the
 passphrase; a reinstall asks for the passphrase.

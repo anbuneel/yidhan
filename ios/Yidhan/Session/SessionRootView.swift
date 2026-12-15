@@ -138,6 +138,13 @@ struct SessionRootView: View {
                     onSignOut: { Task { await session.requestSignOut() } }
                 )
             }
+            // Face ID starts by itself once the screen is in front and the app active: a
+            // prompt asked for from the background would fail. The session allows it once
+            // per arrival, so the phase changes the prompt itself causes start nothing.
+            .task(id: scenePhase == .active && session.biometricOffer != nil) {
+                guard scenePhase == .active, session.biometricOffer != nil else { return }
+                await session.autoUnlockWithBiometricsIfDue()
+            }
         case .newPassphrase:
             NewPassphraseScreen(
                 error: session.newPassphraseError,
@@ -169,6 +176,30 @@ struct SessionRootView: View {
             }
             // Runs once each time the library appears: after every unlock.
             .task { await session.loadLibrary() }
+            // "Use Face ID next time?", once, after a passphrase unlock.
+            .alert(
+                session.biometricInvite.map(BiometricCopy.inviteTitle) ?? "",
+                isPresented: Binding(get: { session.biometricInvite != nil }, set: { _ in }),
+                presenting: session.biometricInvite
+            ) { kind in
+                Button(BiometricCopy.inviteAccept(kind)) {
+                    Task { await session.answerBiometricInvite(useBiometric: true) }
+                }
+                Button(BiometricCopy.inviteDecline, role: .cancel) {
+                    Task { await session.answerBiometricInvite(useBiometric: false) }
+                }
+            } message: { kind in
+                Text(BiometricCopy.inviteMessage(kind))
+            }
+            .alert(
+                BiometricCopy.inviteNoteTitle,
+                isPresented: Binding(get: { session.biometricInviteNote != nil }, set: { _ in }),
+                presenting: session.biometricInviteNote
+            ) { _ in
+                Button(BiometricCopy.inviteNoteDismiss) { session.dismissBiometricInviteNote() }
+            } message: { note in
+                Text(note)
+            }
             // The Face ID row in settings, reached through the environment.
             .environment(\.biometricSetting, session.biometricSetting.map { state in
                 BiometricSettingModel(state: state) { on in Task { await session.setBiometricUnlock(on) } }
