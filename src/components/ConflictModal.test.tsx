@@ -276,6 +276,22 @@ describe('ConflictModal', () => {
     consoleSpy.mockRestore();
   });
 
+  it('says the note was faded on another device when the server version is faded', () => {
+    const base = createMockConflict();
+    const fadedConflict = createMockConflict({
+      serverVersion: { ...base.serverVersion, deleted_at: new Date().toISOString() },
+    });
+
+    render(
+      <ConflictModal conflict={fadedConflict} onResolve={defaultProps.onResolve} onDismiss={defaultProps.onDismiss} />
+    );
+
+    expect(
+      screen.getByText('You edited this note here, but it was faded on another device. Choose which version to keep.')
+    ).toBeInTheDocument();
+    expect(screen.getByText('Keep both as separate notes')).toBeInTheDocument();
+  });
+
   it('renders delete-aware copy for hard-delete conflicts', () => {
     const base = createMockConflict();
     const hardDeleteConflict = createMockConflict({

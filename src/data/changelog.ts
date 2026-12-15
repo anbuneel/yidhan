@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.30.4', date: '2026-12-15', changes: [
+    { type: 'fix', text: 'If you are writing in a note while another device fades it, the note now stays open with your words, and you choose which version to keep. Before, it closed and moved to Faded with your newest words not yet saved to it' },
+  ] },
   { version: '3.30.3', date: '2026-12-15', changes: [
     { type: 'fix', text: 'While you write, the cursor no longer jumps to the end of the note, for example out of a list onto a new line. A copy of your previous save, sent back by the server, had been replacing the words you had just typed' },
   ] },

@@ -780,6 +780,76 @@ describe('offlineNotes', () => {
     });
   });
 
+  describe('recordRefusedSoftDelete', () => {
+    // A soft delete from another device arrives as an update. Over newer unsynced
+    // words upsertNoteFromServer refuses it, so the note must stay, as a conflict.
+    async function seedEditedNote() {
+      const local = await seedOfflineNote(TEST_USER_ID, 'Edited', '<p>new words</p>');
+      const db = getOfflineDb(TEST_USER_ID);
+      await db.notes.update(local.id, encryptedNoteFields('local-words'));
+      const stored = (await db.notes.get(local.id))!;
+      const fadedRow = {
+        id: local.id, title: '', content: '', createdAt: local.createdAt,
+        updatedAt: new Date(stored.localUpdatedAt! - 1000), tags: [], pinned: false,
+        deletedAt: new Date(stored.localUpdatedAt! - 1000),
+        ...encryptedNoteFields('server-old'),
+      };
+      return { local, db, fadedRow };
+    }
+
+    it('marks a refused soft delete over unsynced edits as a conflict and keeps the words', async () => {
+      const { upsertNoteFromServer, recordRefusedSoftDelete } = await import('./offlineNotes');
+      const { local, db, fadedRow } = await seedEditedNote();
+
+      expect(await upsertNoteFromServer(TEST_USER_ID, fadedRow)).toBe(false);
+      const result = await recordRefusedSoftDelete(TEST_USER_ID, local.id);
+
+      expect(result.conflict).toBe(true);
+      if (result.conflict) {
+        expect(result.localNote.syncStatus).toBe('conflict');
+        expect(result.localNote.encryptedPayload).toBe('ciphertext-local-words');
+      }
+      const stored = await db.notes.get(local.id);
+      expect(stored!.syncStatus).toBe('conflict');
+      expect(stored!.deletedAt).toBeNull();
+      expect(stored!.encryptedPayload).toBe('ciphertext-local-words');
+    });
+
+    it('is not a conflict when this device restored the note and the restore is queued', async () => {
+      const { softDeleteNoteOffline, restoreNoteOffline, recordRefusedSoftDelete } = await import('./offlineNotes');
+      const { local, db } = await seedEditedNote();
+      await softDeleteNoteOffline(TEST_USER_ID, local.id);
+      await restoreNoteOffline(TEST_USER_ID, local.id);
+
+      expect(await recordRefusedSoftDelete(TEST_USER_ID, local.id)).toEqual({ conflict: false });
+      expect((await db.notes.get(local.id))!.syncStatus).toBe('pending');
+    });
+
+    it('is not a conflict when this device already faded the note', async () => {
+      const { softDeleteNoteOffline, recordRefusedSoftDelete } = await import('./offlineNotes');
+      const { local, db } = await seedEditedNote();
+      await softDeleteNoteOffline(TEST_USER_ID, local.id);
+      await db.syncQueue.clear();
+
+      expect(await recordRefusedSoftDelete(TEST_USER_ID, local.id)).toEqual({ conflict: false });
+      expect((await db.notes.get(local.id))!.syncStatus).toBe('pending');
+    });
+
+    it('is not a conflict for a note IndexedDB does not hold', async () => {
+      const { recordRefusedSoftDelete } = await import('./offlineNotes');
+      expect(await recordRefusedSoftDelete(TEST_USER_ID, 'missing')).toEqual({ conflict: false });
+    });
+
+    it('lets a soft delete over a synced note apply, so there is nothing to record', async () => {
+      const { upsertNoteFromServer } = await import('./offlineNotes');
+      const { local, db, fadedRow } = await seedEditedNote();
+      await db.notes.update(local.id, { syncStatus: 'synced' });
+
+      expect(await upsertNoteFromServer(TEST_USER_ID, fadedRow)).toBe(true);
+      expect((await db.notes.get(local.id))!.deletedAt).toBe(fadedRow.deletedAt.getTime());
+    });
+  });
+
   describe('deleteNoteFromServer', () => {
     it('should remove note and tag associations from IndexedDB when local state is clean', async () => {
       const { deleteNoteFromServer } = await import('./offlineNotes');

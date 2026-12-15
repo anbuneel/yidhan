@@ -527,6 +527,48 @@ describe('resolveConflict hard-delete handling', () => {
     expect((await db.notes.get(localNote.id))?.syncStatus).toBe('pending');
   });
 
+  // A realtime soft delete refused over unsynced edits becomes a conflict whose server
+  // version is faded. Keeping this device's version must un-fade the server row too,
+  // or the server keeps the note faded while this device shows it in the library.
+  it('restores a faded server note when keeping the local version of a soft-delete conflict', async () => {
+    const { resolveConflict } = await import('./useSyncEngine');
+    const db = getOfflineDb(TEST_USER_ID);
+    const now = Date.now();
+    const localNote: LocalNote = {
+      id: 'note-soft-delete-local',
+      userId: TEST_USER_ID,
+      title: '',
+      content: '',
+      pinned: false,
+      deletedAt: null,
+      createdAt: now - 5000,
+      updatedAt: now,
+      syncStatus: 'conflict',
+      lastSyncedAt: now - 10000,
+      serverUpdatedAt: now - 10000,
+      localUpdatedAt: now,
+      encryptedPayload: 'ciphertext-soft-delete-local',
+      encryptionIv: 'iv-soft-delete-local',
+      encryptionVersion: 1,
+      contentHash: 'hash-soft-delete-local',
+    };
+    await db.notes.add(localNote);
+    const conflict = buildUpdateConflict(localNote);
+    if (conflict.entityType !== 'note') throw new Error('expected a note conflict');
+    conflict.serverVersion.deleted_at = new Date(now - 500).toISOString();
+
+    const onlineSpy = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    await resolveConflict(TEST_USER_ID, conflict, 'local', TEST_KEYS);
+    onlineSpy.mockRestore();
+
+    const writes = await db.syncQueue
+      .filter((entry) => entry.entityType === 'note' && entry.entityId === localNote.id)
+      .toArray();
+    expect(writes).toHaveLength(1);
+    expect(writes[0].payload).toMatchObject({ deleted_at: null, encrypted_payload: localNote.encryptedPayload });
+    expect((await db.notes.get(localNote.id))?.deletedAt).toBeNull();
+  });
+
   it('keeps the selected server repair pending when its direct write fails', async () => {
     const { resolveConflict } = await import('./useSyncEngine');
     const db = getOfflineDb(TEST_USER_ID);

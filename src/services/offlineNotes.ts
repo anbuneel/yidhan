@@ -1051,6 +1051,49 @@ export async function upsertNoteFromServer(
   }
 }
 
+export type RefusedSoftDeleteResult =
+  | { conflict: false }
+  | { conflict: true; localNote: LocalNote };
+
+/**
+ * Record a realtime soft delete that `upsertNoteFromServer` refused to write.
+ *
+ * The refusal means this device holds newer unsynced work. If that work is edits to a
+ * note still in the library, another device faded it underneath them: the note is
+ * marked `conflict` here, as `deleteNoteFromServer` does for a hard delete, and the
+ * caller reports the conflict instead of hiding the note.
+ *
+ * It is not a conflict when this device already faded the note, or has its own fade or
+ * restore queued: the row is then the echo of this device's fade (for example after
+ * Undo), and the queued operation decides the server's state.
+ */
+export async function recordRefusedSoftDelete(
+  userId: string,
+  noteId: string
+): Promise<RefusedSoftDeleteResult> {
+  const db = getOfflineDb(userId);
+
+  return db.transaction('rw', [db.notes, db.syncQueue], async () => {
+    const existing = await db.notes.get(noteId);
+    if (!existing || existing.deletedAt != null) {
+      return { conflict: false };
+    }
+
+    const ownFadeOrRestoreQueued = await db.syncQueue
+      .where('entityId')
+      .equals(noteId)
+      .and((entry) => entry.entityType === 'note' &&
+        (entry.operation === 'soft_delete' || entry.operation === 'restore'))
+      .count();
+    if (ownFadeOrRestoreQueued > 0) {
+      return { conflict: false };
+    }
+
+    await db.notes.update(noteId, { syncStatus: 'conflict' });
+    return { conflict: true, localNote: { ...existing, syncStatus: 'conflict' } };
+  });
+}
+
 export type DeleteNoteFromServerResult =
   | { deleted: true }
   | {

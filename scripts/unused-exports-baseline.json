@@ -22,7 +22,6 @@
     "src/services/offlineNotes.ts|exports|getSyncQueueCounts",
     "src/services/offlineNotes.ts|exports|hasOfflineDb",
     "src/services/syncEngine.ts|types|NoteConflictInfo",
-    "src/services/syncEngine.ts|types|ServerNoteVersion",
     "src/services/syncEngine.ts|types|TagConflictInfo",
     "src/test/factories.ts|types|MockSupabaseClient",
     "src/utils/serviceWorkerUpdates.ts|types|UpdateApplier"
