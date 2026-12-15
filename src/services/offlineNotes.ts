@@ -983,11 +983,16 @@ export async function getBlockedSyncCount(userId: string): Promise<number> {
  *
  * Uses server timestamp for lastSyncedAt to maintain consistent clock domain
  * with conflict detection (avoids false conflicts from client/server clock skew).
+ *
+ * Returns whether the row was written. It is not written over newer unsynced local
+ * work, such as the writer's words saved after the save this row echoes. A caller
+ * must not show a row this did not write: the screen would then hold older text
+ * than IndexedDB, and the open Editor would replace the writer's words with it.
  */
 export async function upsertNoteFromServer(
   userId: string,
   note: Note
-): Promise<void> {
+): Promise<boolean> {
   assertLaunchEncryptedAppNote(note, note.id, 'to persist server note');
 
   const db = getOfflineDb(userId);
@@ -1019,6 +1024,7 @@ export async function upsertNoteFromServer(
         confirmedContentHash: note.contentHash ?? null,
       });
     }
+    return shouldUpdate;
   } else {
     // New note from server
     const localNote: LocalNote = {
@@ -1041,6 +1047,7 @@ export async function upsertNoteFromServer(
       confirmedContentHash: note.contentHash ?? null,
     };
     await db.notes.add(localNote);
+    return true;
   }
 }
 

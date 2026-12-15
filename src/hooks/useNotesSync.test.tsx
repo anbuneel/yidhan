@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   countFadedNotesOffline: vi.fn(),
   upsertNoteFromServer: vi.fn(),
   deleteNoteFromServer: vi.fn(),
+  decryptNoteFromServer: vi.fn(),
 }));
 
 vi.mock('../services/notes', () => ({
@@ -39,7 +40,7 @@ vi.mock('../services/offlineNotes', () => ({
 }));
 vi.mock('../services/encryptedNotes', () => ({
   fetchDecryptedNotes: mocks.fetchDecryptedNotes,
-  decryptNoteFromServer: vi.fn().mockImplementation(async (note: Note) => note),
+  decryptNoteFromServer: mocks.decryptNoteFromServer,
 }));
 vi.mock('../services/offlineTags', () => ({ fetchTagsOffline: vi.fn().mockResolvedValue([]) }));
 vi.mock('../services/noteTagSync', () => ({ subscribeToNoteTags: () => vi.fn() }));
@@ -93,6 +94,7 @@ describe('useNotesSync faded count', () => {
     mocks.upsertNoteFromServer.mockImplementation(async (_userId: string, note: Note) => {
       if (note.deletedAt) mocks.fadedIds.add(note.id);
       else mocks.fadedIds.delete(note.id);
+      return true;
     });
     mocks.deleteNoteFromServer.mockResolvedValue({ deleted: true });
   });
@@ -159,6 +161,7 @@ describe('useNotesSync open-note removal', () => {
     mocks.upsertNoteFromServer.mockImplementation(async (_userId: string, note: Note) => {
       if (note.deletedAt) mocks.fadedIds.add(note.id);
       else mocks.fadedIds.delete(note.id);
+      return true;
     });
     mocks.deleteNoteFromServer.mockResolvedValue({ deleted: true });
   });
@@ -215,6 +218,54 @@ describe('useNotesSync open-note removal', () => {
     act(() => { mocks.onNoteDelete?.('open'); });
     await settleRealtimeRecount();
     expect(onOpenNoteRemoved).not.toHaveBeenCalled();
+  });
+});
+
+// A realtime update is shown only when IndexedDB took it. The server echoes each of
+// the writer's saves; an echo of an older save, arriving after newer words were saved
+// locally, is refused by upsertNoteFromServer. Showing it anyway handed the Editor the
+// older text, which replaced the document and dropped the caret to the end of the note.
+describe('useNotesSync realtime update of a note with newer local words', () => {
+  const local = { ...serverNote('open', null), content: '<ul><li><p>photo to </p></li></ul><p></p>', syncStatus: 'pending' as const };
+  const olderEcho = { ...serverNote('open', null), content: '<ul><li><p>photo to</p></li></ul><p></p>' };
+
+  beforeEach(() => {
+    vi.useRealTimers();
+    vi.clearAllMocks();
+    mocks.cleanupExpiredFadedNotes.mockResolvedValue(0);
+    mocks.countFadedNotesOffline.mockResolvedValue(0);
+    mocks.fetchDecryptedNotes.mockResolvedValue([local]);
+    mocks.onNoteUpdate = undefined;
+    mocks.decryptNoteFromServer.mockImplementation(async (note: Note) => note);
+  });
+
+  async function setup() {
+    // Stable across renders, as App's are; a new ref each render re-runs the load.
+    const openNoteIdRef = { current: 'open' };
+    const onOpenNoteRemoved = vi.fn();
+    const hook = renderHook(() => useNotesSync({
+      userId: 'faded-count-user', keys: KEYS, isHydrating: false, openNoteIdRef, onOpenNoteRemoved,
+    }));
+    await waitFor(() => expect(hook.result.current.loading).toBe(false));
+    await waitFor(() => expect(mocks.onNoteUpdate).toBeDefined());
+    return hook;
+  }
+
+  it('keeps the newer local words on screen when IndexedDB refused the server row', async () => {
+    mocks.upsertNoteFromServer.mockResolvedValue(false);
+    const { result } = await setup();
+    act(() => { mocks.onNoteUpdate?.(olderEcho); });
+    await settleRealtimeRecount();
+    expect(mocks.upsertNoteFromServer).toHaveBeenCalledTimes(1);
+    expect(result.current.notes[0].content).toBe(local.content);
+  });
+
+  it('still shows a server row that IndexedDB applied', async () => {
+    mocks.upsertNoteFromServer.mockResolvedValue(true);
+    const { result } = await setup();
+    const remote = { ...serverNote('open', null), content: '<p>from the other device</p>' };
+    act(() => { mocks.onNoteUpdate?.(remote); });
+    await waitFor(() => expect(result.current.notes[0].content).toBe(remote.content));
   });
 });
 
