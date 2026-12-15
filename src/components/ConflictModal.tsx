@@ -71,9 +71,12 @@ export function ConflictModal({ conflict, onResolve, onDismiss }: ConflictModalP
   const serverNote: NoteConflictServerVersion = conflict.serverVersion;
   const diff = paragraphChanges(paragraphs(localNote.content), paragraphs(serverNote.content));
   const isHardDeletedConflict = serverNote.hard_deleted === true;
+  const isFadedElsewhereConflict = !isHardDeletedConflict && serverNote.deleted_at != null && localNote.deletedAt == null;
   const headerText = isHardDeletedConflict
     ? 'You edited this note here, but it was deleted on another device.'
-    : 'Choose which version to keep. You can also keep both.';
+    : isFadedElsewhereConflict
+      ? 'You edited this note here, but it was faded on another device. Choose which version to keep.'
+      : 'Choose which version to keep. You can also keep both.';
   const localActionLabel = isHardDeletedConflict ? 'Restore this note' : 'Keep this';
   const localActionAriaLabel = isHardDeletedConflict ? 'Restore local note' : "Keep this device's version";
   const localResolvingLabel = isHardDeletedConflict ? 'Restoring...' : 'Keeping...';

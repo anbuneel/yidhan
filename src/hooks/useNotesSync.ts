@@ -27,6 +27,7 @@ import {
   countFadedNotesOffline,
   upsertNoteFromServer,
   deleteNoteFromServer,
+  recordRefusedSoftDelete,
   upsertTagFromServer,
   deleteTagFromServer,
 } from '../services/offlineNotes';
@@ -40,6 +41,7 @@ import {
   reportConflict,
   invalidateSyncPullCursors,
   type HardDeletedServerNoteVersion,
+  type ServerNoteVersion,
 } from '../services/syncEngine';
 import { reportReliabilityIssue } from '../utils/reliabilityTelemetry';
 
@@ -184,6 +186,23 @@ function buildDeletedServerVersion(note: LocalNote): HardDeletedServerNoteVersio
     encryption_version: note.encryptionVersion ?? null,
     content_hash: note.contentHash ?? null,
     hard_deleted: true as const,
+  };
+}
+
+/** The server row of a realtime soft delete, as a conflict's server version. */
+function buildSoftDeletedServerVersion(note: Note): ServerNoteVersion {
+  return {
+    id: note.id,
+    title: '',
+    content: '',
+    pinned: note.pinned,
+    deleted_at: (note.deletedAt ?? new Date()).toISOString(),
+    created_at: note.createdAt.toISOString(),
+    updated_at: note.updatedAt.toISOString(),
+    encrypted_payload: note.encryptedPayload ?? null,
+    encryption_iv: note.encryptionIv ?? null,
+    encryption_version: note.encryptionVersion ?? null,
+    content_hash: note.contentHash ?? null,
   };
 }
 
@@ -641,10 +660,38 @@ export function useNotesSync({
 
           // A soft delete arrives as an update carrying deletedAt.
           if (updatedNote.deletedAt) {
-            setNotes((prev) => prev.filter((n) => n.id !== updatedNote.id));
-            if (openNoteIdRef.current === updatedNote.id) {
-              onOpenNoteRemovedRef.current(updatedNote.id);
+            if (applied) {
+              setNotes((prev) => prev.filter((n) => n.id !== updatedNote.id));
+              if (openNoteIdRef.current === updatedNote.id) {
+                onOpenNoteRemovedRef.current(updatedNote.id);
+              }
+              return;
             }
+
+            // IndexedDB kept newer unsynced work, so the note stays on screen and in
+            // the editor. Edits under another device's fade become a conflict, as a
+            // refused hard delete does; the echo of this device's own fade does not.
+            let refusal: Awaited<ReturnType<typeof recordRefusedSoftDelete>>;
+            try {
+              refusal = await recordRefusedSoftDelete(userId, updatedNote.id);
+            } catch (error) {
+              console.error('Failed to record refused realtime soft delete:', error);
+              void reportRealtimePersistenceFailure('note', 'update', error);
+              return;
+            }
+            if (!refusal.conflict) return;
+
+            setNotes((prev) =>
+              prev.map((note) =>
+                note.id === updatedNote.id ? { ...note, syncStatus: 'conflict' as const } : note
+              )
+            );
+            reportConflict({
+              entityType: 'note',
+              entityId: updatedNote.id,
+              localVersion: refusal.localNote,
+              serverVersion: buildSoftDeletedServerVersion(updatedNote),
+            });
             return;
           }
 

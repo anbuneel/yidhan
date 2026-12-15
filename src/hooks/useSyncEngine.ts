@@ -546,6 +546,9 @@ async function resolveConflictWithQueueOwnership(
         title: '',
         content: '',
         pinned: localNote.pinned,
+        // Keeping this version keeps its faded state too. A conflict with a soft
+        // delete from another device would otherwise leave the server note faded.
+        deleted_at: localNote.deletedAt == null ? null : new Date(localNote.deletedAt).toISOString(),
         encrypted_payload: localNote.encryptedPayload,
         encryption_iv: localNote.encryptionIv,
         encryption_version: localNote.encryptionVersion,

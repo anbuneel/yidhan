@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   countFadedNotesOffline: vi.fn(),
   upsertNoteFromServer: vi.fn(),
   deleteNoteFromServer: vi.fn(),
+  recordRefusedSoftDelete: vi.fn(),
+  reportConflict: vi.fn(),
   decryptNoteFromServer: vi.fn(),
 }));
 
@@ -35,6 +37,7 @@ vi.mock('../services/offlineNotes', () => ({
   countFadedNotesOffline: mocks.countFadedNotesOffline,
   upsertNoteFromServer: mocks.upsertNoteFromServer,
   deleteNoteFromServer: mocks.deleteNoteFromServer,
+  recordRefusedSoftDelete: mocks.recordRefusedSoftDelete,
   upsertTagFromServer: vi.fn(),
   deleteTagFromServer: vi.fn(),
 }));
@@ -54,7 +57,7 @@ vi.mock('./useSyncEngine', () => ({
 }));
 vi.mock('../services/syncEngine', () => ({
   invalidateSyncPullCursors: vi.fn(),
-  reportConflict: vi.fn(),
+  reportConflict: mocks.reportConflict,
 }));
 vi.mock('../utils/reliabilityTelemetry', () => ({ reportReliabilityIssue: vi.fn() }));
 
@@ -239,10 +242,12 @@ describe('useNotesSync realtime update of a note with newer local words', () => 
     mocks.decryptNoteFromServer.mockImplementation(async (note: Note) => note);
   });
 
+  let onOpenNoteRemoved: ReturnType<typeof vi.fn>;
+
   async function setup() {
     // Stable across renders, as App's are; a new ref each render re-runs the load.
     const openNoteIdRef = { current: 'open' };
-    const onOpenNoteRemoved = vi.fn();
+    onOpenNoteRemoved = vi.fn();
     const hook = renderHook(() => useNotesSync({
       userId: 'faded-count-user', keys: KEYS, isHydrating: false, openNoteIdRef, onOpenNoteRemoved,
     }));
@@ -266,6 +271,56 @@ describe('useNotesSync realtime update of a note with newer local words', () => 
     const remote = { ...serverNote('open', null), content: '<p>from the other device</p>' };
     act(() => { mocks.onNoteUpdate?.(remote); });
     await waitFor(() => expect(result.current.notes[0].content).toBe(remote.content));
+  });
+
+  // A soft delete from another device, refused because this device has newer unsynced
+  // words, must not hide the note or close the editor: IndexedDB still holds the words.
+  it('keeps a refused soft delete on screen as a conflict and leaves the editor open', async () => {
+    mocks.upsertNoteFromServer.mockResolvedValue(false);
+    mocks.recordRefusedSoftDelete.mockResolvedValue({ conflict: true, localNote: {
+      id: 'open', userId: 'faded-count-user', title: '', content: '', pinned: false, deletedAt: null,
+      createdAt: 0, updatedAt: 0, syncStatus: 'conflict', encryptedPayload: 'local-ciphertext',
+    } });
+    const { result } = await setup();
+    const fadedElsewhere = new Date();
+    act(() => { mocks.onNoteUpdate?.({ ...olderEcho, deletedAt: fadedElsewhere }); });
+    await waitFor(() => expect(mocks.reportConflict).toHaveBeenCalledTimes(1));
+    expect(mocks.recordRefusedSoftDelete).toHaveBeenCalledWith('faded-count-user', 'open');
+    expect(result.current.notes).toHaveLength(1);
+    expect(result.current.notes[0].content).toBe(local.content);
+    expect(result.current.notes[0].syncStatus).toBe('conflict');
+    const conflict = mocks.reportConflict.mock.calls[0][0];
+    expect(conflict.entityId).toBe('open');
+    expect(conflict.localVersion.encryptedPayload).toBe('local-ciphertext');
+    expect(conflict.serverVersion.deleted_at).toBe(fadedElsewhere.toISOString());
+    expect(conflict.serverVersion.hard_deleted).not.toBe(true);
+    expect(conflict.serverVersion.encrypted_payload).toBe('ciphertext');
+    expect(onOpenNoteRemoved).not.toHaveBeenCalled();
+  });
+
+  // The echo of this device's own fade, arriving after Undo restored the note, is also
+  // refused. It is not a conflict, and the restored note stays where it is.
+  it('ignores a refused soft delete that is not a conflict', async () => {
+    mocks.upsertNoteFromServer.mockResolvedValue(false);
+    mocks.recordRefusedSoftDelete.mockResolvedValue({ conflict: false });
+    const { result } = await setup();
+    act(() => { mocks.onNoteUpdate?.({ ...olderEcho, deletedAt: new Date() }); });
+    await waitFor(() => expect(mocks.recordRefusedSoftDelete).toHaveBeenCalledTimes(1));
+    await settleRealtimeRecount();
+    expect(result.current.notes).toHaveLength(1);
+    expect(result.current.notes[0].syncStatus).toBe('pending');
+    expect(mocks.reportConflict).not.toHaveBeenCalled();
+    expect(onOpenNoteRemoved).not.toHaveBeenCalled();
+  });
+
+  it('still removes the note and closes the editor for a soft delete IndexedDB applied', async () => {
+    mocks.upsertNoteFromServer.mockResolvedValue(true);
+    const { result } = await setup();
+    act(() => { mocks.onNoteUpdate?.({ ...olderEcho, deletedAt: new Date() }); });
+    await waitFor(() => expect(onOpenNoteRemoved).toHaveBeenCalledWith('open'));
+    expect(result.current.notes).toHaveLength(0);
+    expect(mocks.recordRefusedSoftDelete).not.toHaveBeenCalled();
+    expect(mocks.reportConflict).not.toHaveBeenCalled();
   });
 });
 
