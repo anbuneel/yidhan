@@ -34,7 +34,7 @@ const keepMock = vi.hoisted(() => ({ keepReleasedDraft: vi.fn() }));
 vi.mock('../utils/keepReleasedDraft', () => keepMock);
 // The real helper rebuilds ProseMirror state, which the fake editor below cannot do.
 // Editor.remoteUndo.test.tsx runs it against the real Tiptap editor.
-const historyMock = vi.hoisted(() => ({ replaceContentWithFreshHistory: vi.fn() }));
+const historyMock = vi.hoisted(() => ({ replaceContentWithFreshHistory: vi.fn(), applyRemoteContent: vi.fn() }));
 vi.mock('../utils/editorHistory', () => historyMock);
 
 // Mock dependencies

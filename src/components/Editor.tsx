@@ -4,7 +4,7 @@ import type { OpenDraftState } from '../hooks/useReleasedDraft';
 import { useMenuButton } from '../hooks/useMenuButton';
 import type { DerivedKeys } from '../lib/encryption';
 import { keepReleasedDraft } from '../utils/keepReleasedDraft';
-import { replaceContentWithFreshHistory } from '../utils/editorHistory';
+import { applyRemoteContent } from '../utils/editorHistory';
 import toast from 'react-hot-toast';
 import { MAX_NOTE_TITLE_LENGTH } from '../utils/validation';
 import { fitTitle, isLongTitle } from '../utils/titleFit';
@@ -344,7 +344,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
   useEffect(() => {
     if (!editor || pendingEditorContentRef.current === null) return;
     // Another device's text: undo must not bring back what it replaced (issue #284).
-    replaceContentWithFreshHistory(editor, pendingEditorContentRef.current);
+    applyRemoteContent(editor, pendingEditorContentRef.current);
     pendingEditorContentRef.current = null;
   // note.content included so same-note remote updates also trigger this effect (not just note switches)
   }, [editor, note.id, note.content]);
@@ -1113,7 +1113,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
     committedSnapshotRef.current = incoming;
     inFlightSnapshotRef.current = null;
     if (editor) {
-      replaceContentWithFreshHistory(editor, incoming.content);
+      applyRemoteContent(editor, incoming.content);
     }
     setRemoteUpdate(null);
   }, [remoteUpdate, cancelPendingAutoSave, editor, title, content, userId, vaultKeys, note, tags, onKeptReplacedDraft]);

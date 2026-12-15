@@ -406,3 +406,127 @@ describe('undo after a remote update (issue #284)', () => {
     expect(save).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * The caret through a remote update to a clean editor. The update used to replace the
+ * whole document, which put the caret at the end of the note: out of the list being
+ * written in, onto the empty line under it. Only the part that changed is replaced
+ * now, so the caret keeps its place in the words around it.
+ */
+describe('the caret after a remote update', () => {
+  let api: { current: HarnessApi | null };
+  let save: Mock<Save>;
+  const LIST = '<ul><li><p>one</p></li><li><p>two</p></li></ul><p></p>';
+
+  async function mount() {
+    render(<Harness save={save} api={api} released={false} onKeptReplacedDraft={vi.fn()} />);
+    await waitFor(() => expect(tiptap.current).not.toBeNull());
+  }
+
+  /** Puts the caret `offset` characters into the first text block that reads `text`. */
+  function placeCaret(text: string, offset: number) {
+    act(() => {
+      const ed = editor();
+      let at = -1;
+      ed.state.doc.descendants((node, pos) => {
+        if (at === -1 && node.isTextblock && node.textContent === text) at = pos + 1 + offset;
+        return at === -1;
+      });
+      if (at === -1) throw new Error(`no block reads ${text}`);
+      ed.commands.focus(null, { scrollIntoView: false });
+      ed.commands.setTextSelection(at);
+    });
+  }
+
+  /** The caret's block text and its offset in that block. */
+  function caret() {
+    const { $from, empty } = editor().state.selection;
+    return { block: $from.parent.textContent, offset: $from.parentOffset, empty, inList: $from.node(-1)?.type.name === 'listItem' };
+  }
+
+  beforeEach(() => {
+    tiptap.current = null;
+    api = { current: null };
+    save = vi.fn<Save>().mockResolvedValue(undefined);
+    resetNoteSaveQueue();
+    resetHeldSaves();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(useAuth).mockReturnValue({ user: { id: 'user-1' } } as unknown as ReturnType<typeof useAuth>);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('stays in the list item when the other device changed text above it', async () => {
+    await mount();
+    api.current!.remote(`<p>Intro</p>${LIST}`);
+    placeCaret('two', 2);
+
+    api.current!.remote(`<p>Intro, now longer</p>${LIST}`);
+
+    expect(editor().getText()).toContain('Intro, now longer');
+    expect(caret()).toEqual({ block: 'two', offset: 2, empty: true, inList: true });
+  });
+
+  it('stays put when the other device changed text below it', async () => {
+    await mount();
+    api.current!.remote(`<p>Intro</p>${LIST}`);
+    placeCaret('one', 1);
+
+    api.current!.remote(`<p>Intro</p><ul><li><p>one</p></li><li><p>two, and three</p></li></ul><p>Below</p>`);
+
+    expect(editor().getText()).toContain('two, and three');
+    expect(caret()).toEqual({ block: 'one', offset: 1, empty: true, inList: true });
+  });
+
+  it('keeps a caret inside words the other device changed in a valid place in that block', async () => {
+    await mount();
+    api.current!.remote(`<p>Intro</p>${LIST}`);
+    placeCaret('two', 2);
+
+    api.current!.remote(`<p>Intro</p><ul><li><p>one</p></li><li><p>twelve</p></li></ul><p></p>`);
+
+    const now = caret();
+    expect(now.block).toBe('twelve');
+    expect(now.inList).toBe(true);
+    expect(editor().getHTML()).toBe(`<p>Intro</p><ul><li><p>one</p></li><li><p>twelve</p></li></ul><p></p>`);
+  });
+
+  it('leaves the document and caret alone when the remote copy is what is on screen', async () => {
+    await mount();
+    api.current!.remote(`<p>Intro</p>${LIST}`);
+    placeCaret('two', 3);
+    const before = editor().state.doc;
+
+    // Same words, as another device's save of them would carry.
+    api.current!.remote(`<p>Intro</p>${LIST}`);
+
+    expect(editor().state.doc.eq(before)).toBe(true);
+    expect(caret()).toEqual({ block: 'two', offset: 3, empty: true, inList: true });
+  });
+
+  it('does not take focus when the writer is in the title', async () => {
+    await mount();
+    api.current!.remote(`<p>Intro</p>${LIST}`);
+    const title = screen.getByDisplayValue('Shared');
+    act(() => { title.focus(); });
+
+    api.current!.remote(`<p>Intro, now longer</p>${LIST}`);
+
+    expect(document.activeElement).toBe(title);
+    expect(editor().isFocused).toBe(false);
+  });
+
+  it('a remote update that rewrites everything still lands whole, with no autosave', async () => {
+    await mount();
+    api.current!.remote(`<p>Intro</p>${LIST}`);
+    placeCaret('two', 2);
+
+    api.current!.remote('<h2>New</h2><ol><li><p>a</p></li></ol><p></p>');
+    await autosave();
+
+    expect(editor().getHTML()).toBe('<h2>New</h2><ol><li><p>a</p></li></ol><p></p>');
+    expect(save).not.toHaveBeenCalled();
+  });
+});
