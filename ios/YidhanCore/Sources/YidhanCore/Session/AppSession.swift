@@ -116,8 +116,9 @@ public final class AppSession {
     /// server. Cleared on the next epoch bump.
     @ObservationIgnored private(set) var unverifiedBiometricUnlock: BiometricItemInfo?
     /// Face ID starts by itself once per arrival at the unlock screen, at launch and
-    /// after auto-lock. Not after Lock now (which deletes the key anyway), and not again
-    /// after a prompt that was cancelled or failed. Every epoch bump clears it.
+    /// after auto-lock, and on each return to the app while it is locked. Not right after
+    /// Lock now (the reader just put it away), and not again after a prompt that was
+    /// cancelled or failed until the next return. Every epoch bump clears it.
     @ObservationIgnored private(set) var biometricAutoPromptDue = false
     @ObservationIgnored private let puller: (any NotePuller)?
     /// The sync engine's owner (168-5). Nil until `attachSync`, and in tests that do not
@@ -446,13 +447,16 @@ public final class AppSession {
     }
 
     /// "Lock now". Keeps the user signed in. Also ends a recovery that has not saved its
-    /// new passphrase. Deletes the Face ID item: the next unlock needs the passphrase.
+    /// new passphrase. Keeps the Face ID item: with Face ID on, the next unlock is a
+    /// glance, as after auto-lock (`DECISIONS.md`, 2026-12-15). Sign-out deletes it.
     public func lock() {
         lock(reason: .manual)
     }
 
-    /// Why the vault locked. As on the web, an auto-lock keeps the stored key for the
-    /// next unlock, and a manual lock deletes it.
+    /// Why the vault locked. Both keep the Face ID item. Unlike the web, where a manual
+    /// lock clears the remembered key, a phone's Lock now is how it is put away. Only
+    /// an auto-lock starts Face ID by itself on the spot: after Lock now the app is still
+    /// in front, so it waits for a tap or the next return to the app.
     enum LockReason {
         case manual
         case autoLock
@@ -461,7 +465,6 @@ public final class AppSession {
     func lock(reason: LockReason) {
         guard screen == .unlocked || screen == .locked || screen == .newPassphrase else { return }
         epoch += 1
-        if reason == .manual, let user { biometric?.deleteItem(for: user.id) }
         keyHolder.clear()
         library.clear()
         isWorking = false
@@ -1022,7 +1025,8 @@ public final class AppSession {
             return true
         case .stale, .keyCheckFailed:
             let kind = biometric?.kind ?? .faceID
-            // A manual lock: it wipes the key and deletes the item.
+            // The key is out of date: delete it, then lock.
+            if let user = self.user { biometric?.deleteItem(for: user.id) }
             lock(reason: .manual)
             unlockNotice = .message(BiometricCopy.needsPassphrase(kind))
             return false
@@ -1173,6 +1177,8 @@ public final class AppSession {
 
     /// The app went to the background.
     public func didEnterBackground() {
+        // Locked and put away: Face ID starts by itself when the app is back in front.
+        if screen == .locked { biometricAutoPromptDue = true }
         guard backgroundedAt == nil else { return }
         backgroundedAt = now()
         if let autoLockSetting {

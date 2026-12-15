@@ -33,13 +33,79 @@ struct BiometricAutoPromptTests {
         #expect(harness.keychain.readCount == 1)
     }
 
-    @Test func lockNowDoesNotStartFaceID() async {
+    @Test func lockNowDoesNotStartFaceIDOnTheSpotButATapWorks() async {
         let harness = BiometricHarness(accounts: ["migrated"])
         await harness.enrol("migrated")
-        harness.session.lock(reason: .manual)
+        harness.session.lock()
+        // The app is still in front: the reader just put it away.
         await harness.session.autoUnlockWithBiometricsIfDue()
         #expect(harness.session.screen == .locked)
         #expect(harness.keychain.readCount == 0)
+        #expect(harness.session.biometricOffer == .faceID)
+
+        await harness.session.unlockWithBiometrics()
+        #expect(harness.session.screen == .unlocked)
+    }
+
+    @Test func afterLockNowReturningToTheAppStartsFaceID() async {
+        let harness = BiometricHarness(accounts: ["migrated"])
+        await harness.enrol("migrated")
+        harness.session.lock()
+        harness.session.didEnterBackground()
+        harness.session.didBecomeActive()
+        await harness.session.autoUnlockWithBiometricsIfDue()
+        #expect(harness.session.screen == .unlocked)
+        #expect(harness.keychain.readCount == 1)
+    }
+
+    @Test func aCancelledPromptStartsAgainOnlyAfterTheNextReturn() async {
+        let harness = BiometricHarness(accounts: ["migrated"])
+        await harness.enrolAndAutoLock("migrated")
+        harness.keychain.promptResult = .cancelled
+        await harness.session.autoUnlockWithBiometricsIfDue()
+        await harness.session.autoUnlockWithBiometricsIfDue()
+        #expect(harness.keychain.readCount == 1)
+
+        harness.session.didEnterBackground()
+        harness.session.didBecomeActive()
+        harness.keychain.promptResult = .success
+        await harness.session.autoUnlockWithBiometricsIfDue()
+        #expect(harness.keychain.readCount == 2)
+        #expect(harness.session.screen == .unlocked)
+    }
+
+    @Test func goingToTheBackgroundWhileUnlockedOrSignedOutMakesNothingDue() async {
+        let harness = BiometricHarness(accounts: ["migrated"])
+        await harness.enrol("migrated")
+        // Unlocked, and back before the auto-lock time: it stays unlocked, nothing starts.
+        harness.session.didEnterBackground()
+        harness.session.didBecomeActive()
+        #expect(harness.session.screen == .unlocked)
+        #expect(harness.session.biometricAutoPromptDue == false)
+
+        await harness.session.signOut()
+        harness.session.didEnterBackground()
+        harness.session.didBecomeActive()
+        #expect(harness.session.biometricAutoPromptDue == false)
+        await harness.session.autoUnlockWithBiometricsIfDue()
+        #expect(harness.keychain.readCount == 0)
+    }
+
+    @Test func aStaleKeyFoundAfterAnOfflineUnlockIsStillDeleted() async {
+        // Lock now no longer deletes the item, so the stale-key path deletes it itself.
+        let harness = BiometricHarness(accounts: ["migrated"])
+        await harness.enrolAndAutoLock("migrated")
+        setVaultField(harness.store("migrated"), "keyCheckVersion", .integer(2))
+        harness.gateway.reads(.network)
+        await harness.session.unlockWithBiometrics()
+        #expect(harness.session.screen == .unlocked)
+
+        harness.gateway.reads(.answer)
+        await harness.session.loadLibrary()
+        #expect(harness.session.screen == .locked)
+        #expect(harness.keychain.itemCount == 0)
+        #expect(harness.session.biometricOffer == nil)
+        #expect(harness.session.unlockNoticeText == BiometricCopy.needsPassphrase(.faceID))
     }
 
     @Test func aCancelledPromptDoesNotStartAgainButATapStillWorks() async {

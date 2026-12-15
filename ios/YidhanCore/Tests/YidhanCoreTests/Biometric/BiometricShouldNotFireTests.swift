@@ -242,7 +242,7 @@ struct BiometricShouldNotFireTests {
 
     // MARK: Deletion
 
-    @Test func manualLockAndSignOutLeaveNoItemAndAutoLockLeavesIt() async {
+    @Test func lockNowAndAutoLockKeepTheItemAndSignOutDeletesIt() async {
         let harness = BiometricHarness(accounts: ["migrated"])
         let userId = harness.userId("migrated")
         await harness.enrol("migrated")
@@ -254,13 +254,14 @@ struct BiometricShouldNotFireTests {
 
         await harness.session.unlockWithBiometrics()
         #expect(harness.session.screen == .unlocked)
+        // Lock now keeps it too (`DECISIONS.md`, 2026-12-15): the next unlock is a glance.
         harness.session.lock()
-        #expect(harness.keychain.item(for: userId) == nil)
-        #expect(harness.session.biometricOffer == nil)
-
-        await harness.session.unlock(passphrase: harness.base.account("migrated").rightPassphrase)
-        await harness.session.biometricWorkFinished()
         #expect(harness.keychain.item(for: userId) != nil)
+        #expect(harness.session.biometricOffer == .faceID)
+        #expect(harness.session.keyHolder.isEmpty)
+
+        await harness.session.unlockWithBiometrics()
+        #expect(harness.session.screen == .unlocked)
         await harness.session.signOut()
         #expect(harness.keychain.itemCount == 0)
     }
