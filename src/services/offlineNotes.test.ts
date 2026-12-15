@@ -735,6 +735,27 @@ describe('offlineNotes', () => {
       expect(stored!.encryptedPayload).toBe('ciphertext-pending-server');
     });
 
+    // The realtime handler shows a server row only when this applied it. An older
+    // echo of the writer's own save, arriving over newer unsynced words, must report
+    // that it was not applied, or the screen reverts while IndexedDB keeps the words.
+    it('reports whether it applied the server row', async () => {
+      const { upsertNoteFromServer } = await import('./offlineNotes');
+      const local = await seedOfflineNote(TEST_USER_ID, 'Newer', '<p>photo to </p>');
+      const db = getOfflineDb(TEST_USER_ID);
+      const localUpdatedAt = (await db.notes.get(local.id))!.localUpdatedAt!;
+      const row = (updatedAt: number, tag: string) => ({
+        id: local.id, title: '', content: '', createdAt: local.createdAt,
+        updatedAt: new Date(updatedAt), tags: [], pinned: false, deletedAt: null,
+        ...encryptedNoteFields(tag),
+      });
+
+      expect(await upsertNoteFromServer(TEST_USER_ID, row(localUpdatedAt - 1000, 'older-echo'))).toBe(false);
+      expect((await db.notes.get(local.id))!.encryptedPayload).not.toBe('ciphertext-older-echo');
+
+      expect(await upsertNoteFromServer(TEST_USER_ID, row(localUpdatedAt + 1000, 'newer'))).toBe(true);
+      expect(await upsertNoteFromServer(TEST_USER_ID, { ...row(Date.now(), 'brand-new'), id: 'brand-new' })).toBe(true);
+    });
+
     it('should not create sync queue entries (server → local path)', async () => {
       const { upsertNoteFromServer } = await import('./offlineNotes');
 

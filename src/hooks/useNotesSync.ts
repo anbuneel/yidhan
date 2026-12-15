@@ -628,8 +628,9 @@ export function useNotesSync({
       },
       (updatedNote) => {
         void (async () => {
+          let applied: boolean;
           try {
-            await upsertNoteFromServer(userId, updatedNote);
+            applied = await upsertNoteFromServer(userId, updatedNote);
           } catch (error) {
             console.error('Failed to persist realtime note update:', error);
             void reportRealtimePersistenceFailure('note', 'update', error);
@@ -646,6 +647,12 @@ export function useNotesSync({
             }
             return;
           }
+
+          // IndexedDB kept newer unsynced words, usually because this is the echo of
+          // an earlier save. Showing it would hand the open Editor older text, which
+          // replaced the writer's words and threw the caret to the end of the note.
+          // The sync push still sends the local words; a real conflict surfaces there.
+          if (!applied) return;
 
           maybeDecrypt(updatedNote)
             .then((decrypted) => {
