@@ -431,6 +431,19 @@ export function useNoteSearchResults(
   // A background build that is not finished. It must never answer a query as it is:
   // a partial index would report notes as missing.
   const partialBuildRef = useRef<SearchIndexState | null>(null);
+  const sliceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /**
+   * Stop the background build and hand back what it has so far. The pending slice is
+   * cancelled, not just ignored: its closure holds the decrypted notes, and a hidden
+   * tab may not run it until long after the vault locked.
+   */
+  const takePartialBuild = useCallback((): SearchIndexState | null => {
+    const build = partialBuildRef.current;
+    partialBuildRef.current = null;
+    if (sliceTimerRef.current !== null) clearTimeout(sliceTimerRef.current);
+    sliceTimerRef.current = null;
+    return build;
+  }, []);
 
   const prevScopeRef = useRef<{ enabled: boolean; sessionKey: unknown }>({
     enabled,
@@ -442,7 +455,7 @@ export function useNoteSearchResults(
   ) {
     prevScopeRef.current = { enabled, sessionKey };
     stateRef.current = null;
-    partialBuildRef.current = null;
+    takePartialBuild();
     heldResultsRef.current = null;
     generationRef.current += 1;
     failedChunkAttemptRef.current = false;
@@ -479,15 +492,14 @@ export function useNoteSearchResults(
     let next = 0;
 
     const runSlice = () => {
-      // Lock, user switch, unmount, or a query that took the build over.
-      if (partialBuildRef.current !== build) return;
+      sliceTimerRef.current = null;
       const deadline = performance.now() + INDEX_SLICE_MS;
       while (next < queue.length && performance.now() < deadline) {
         const note = queue[next++];
         if (!note.decryptionFailed) reconcileNote(build, note);
       }
       if (next < queue.length) {
-        setTimeout(runSlice, 0);
+        sliceTimerRef.current = setTimeout(runSlice, 0);
         return;
       }
       // Catch up with notes created, edited or deleted during the build.
@@ -555,11 +567,11 @@ export function useNoteSearchResults(
       cancelIdleRef.current?.();
       cancelIdleRef.current = null;
       stateRef.current = null;
-      partialBuildRef.current = null;
+      takePartialBuild();
       heldResultsRef.current = null;
       generationRef.current += 1;
     };
-  }, []);
+  }, [takePartialBuild]);
 
   // Subscribe to search focus and shortcut intent only while the vault is enabled.
   useEffect(() => {
@@ -613,10 +625,9 @@ export function useNoteSearchResults(
 
     if (!hasTextQuery) return null;
 
-    if (partialBuildRef.current) {
+    const build = takePartialBuild();
+    if (build) {
       // Keep the slices already done and index the rest now.
-      const build = partialBuildRef.current;
-      partialBuildRef.current = null;
       reconcileSearchState(build, notes);
       stateRef.current = build;
       return build;

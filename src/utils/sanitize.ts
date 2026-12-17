@@ -113,7 +113,7 @@ export function sanitizeText(text: string): string {
  * unknown tag, a comment, `<script>`, `<svg>`. See htmlToPlainText.
  */
 const BEYOND_NOTE_TAGS =
-  /<(?!\/?(?:p|br|strong|b|em|i|u|s|code|pre|mark|h[1-6]|ul|ol|li|label|input|blockquote|hr|a|span|div)[\s/>])[a-z/!?]/i;
+  /<(?!\/?(?:p|br|strong|b|em|i|u|s|code|pre|mark|h[1-6]|ul|ol|li|label|input|blockquote|hr|a|span|div)[\t\n\f\r />])[a-z/!?]/i;
 
 /**
  * Convert HTML to plain text: strips tags and decodes entities.

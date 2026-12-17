@@ -389,9 +389,7 @@ describe('background index build in slices', () => {
     expect(result.current).toHaveLength(10);
     expect(parsed).toHaveLength(10);
 
-    // The pending slice finds its build taken and does nothing.
-    act(() => { vi.runAllTimers(); });
-    expect(parsed).toHaveLength(10);
+    expect(vi.getTimerCount()).toBe(0);
     rerender({ ...props, query: '"body9x"' });
     expect(ids(result.current)).toEqual(['9']);
   });
@@ -412,8 +410,11 @@ describe('background index build in slices', () => {
 
   it('stops parsing at once when the vault locks, and keeps nothing for the next unlock', () => {
     const { result, rerender, parsed, props } = setUp();
+    expect(vi.getTimerCount()).toBe(1);
     rerender({ ...props, enabled: false });
-    act(() => { vi.runAllTimers(); });
+    // A pending slice holds the decrypted notes, and a hidden tab may not run it for
+    // a long time. It must be cancelled, not left to find its build gone.
+    expect(vi.getTimerCount()).toBe(0);
     expect(parsed).toHaveLength(2);
 
     rerender({ ...props, query: 'shared' });
@@ -425,7 +426,7 @@ describe('background index build in slices', () => {
     const { result, rerender, parsed, props } = setUp();
     const other = [createMockNote({ id: 'b', title: 'Other', content: 'elsewhere' })];
     rerender({ ...props, items: other, sessionKey: 'b' });
-    act(() => { vi.runAllTimers(); });
+    expect(vi.getTimerCount()).toBe(0);
     expect(parsed).toHaveLength(2);
 
     rerender({ ...props, items: other, sessionKey: 'b', query: 'shared' });
@@ -435,7 +436,7 @@ describe('background index build in slices', () => {
   it('stops on unmount', () => {
     const { unmount, parsed } = setUp();
     unmount();
-    act(() => { vi.runAllTimers(); });
+    expect(vi.getTimerCount()).toBe(0);
     expect(parsed).toHaveLength(2);
   });
 
