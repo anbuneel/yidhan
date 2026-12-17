@@ -33,10 +33,11 @@ struct SyncPullReviewTests {
         let local = try h.createNote()
         let second = Task { try await engine.fullSync() }
         // A safety valve: if the new run waits on the held reply, it is let go after
-        // two seconds and the test fails on `released`.
+        // 30 seconds and the test fails on `released`. Cancelling the valve must not open
+        // it, so a cancelled sleep returns.
         let released = StopFlag()
         let valve = Task {
-            try? await Task.sleep(for: .seconds(2))
+            guard (try? await Task.sleep(for: .seconds(30))) != nil else { return }
             released.set()
             held.open()
         }
@@ -48,6 +49,8 @@ struct SyncPullReviewTests {
         #expect(result.push?.processed == 1)
         #expect(try h.store.note(id: LowercaseUUID(pulled)!) != nil)
         #expect(h.fake.note(local) != nil)
+        // Lets the stopped run's reply go, so `first` ends even if the stop did not end it.
+        held.open()
         if let stopped = try? await first.value { #expect(stopped.stopped) }
     }
 
