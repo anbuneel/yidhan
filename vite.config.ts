@@ -7,6 +7,13 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { NAVIGATE_FALLBACK_DENYLIST } from './src/pwa/navigateFallbackDenylist'
 import { publicPageDocumentsPlugin } from './scripts/public-page-documents.mjs'
 
+/** index.html's notes and indentation are for us. Every visitor downloads that file, so the build drops them. */
+const slimIndexHtml = {
+  name: 'yidhan-slim-index-html',
+  apply: 'build' as const,
+  transformIndexHtml: { order: 'post' as const, handler: (html: string) => html.replace(/<!--[\s\S]*?-->/g, '').replace(/\n +/g, '\n') },
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   // Sentry's tree-shaking flags (shell-size plan A7). Its packages check these at build
@@ -76,6 +83,7 @@ export default defineConfig({
     },
   },
   plugins: [
+    slimIndexHtml,
     react(),
     tailwindcss(),
     // The JavaScript-off documents for the six public pages, served by the dev server.
@@ -127,7 +135,7 @@ export default defineConfig({
       manifest: {
         name: 'Yidhan',
         short_name: 'Yidhan',
-        description: 'A calm, private place to write. Notes are encrypted on your device before they sync.',
+        description: 'A notes app that encrypts your notes on your device before they sync.',
         theme_color: '#151C18',
         background_color: '#151C18',
         display: 'standalone',

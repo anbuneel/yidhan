@@ -2,7 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppStart } from './PublicShell';
-import { Root, LANDING_HANDOFF_CLASS } from './Root';
+import { Root } from './Root';
 
 // The app shell stands in for everything Supabase-backed. If the public shell ever
 // rendered it, or imported it statically, these tests would see the marker.
@@ -41,7 +41,6 @@ function visit(url: string) {
 
 afterEach(() => {
   window.history.replaceState(null, '', '/');
-  document.documentElement.classList.remove(LANDING_HANDOFF_CLASS);
   appShellRender.mockClear();
   Object.values(preloads).forEach((spy) => spy.mockClear());
   window.localStorage.clear();
@@ -87,13 +86,12 @@ describe('Root', () => {
     const signIn = (await screen.findAllByRole('button', { name: /^sign in$/i }))[0];
     await user.click(signIn);
     expect(await screen.findByTestId('app-shell')).toHaveTextContent('from-public:login');
-    expect(document.documentElement).toHaveClass(LANDING_HANDOFF_CLASS);
   });
 
   it('hands over with the sign-up modal requested from Create an account', async () => {
     const user = userEvent.setup();
     visit('/');
-    const start = await screen.findByRole('button', { name: /create an account/i });
+    const [start] = await screen.findAllByRole('button', { name: /create an account/i });
     await user.click(start);
     expect(await screen.findByTestId('app-shell')).toHaveTextContent('from-public:signup');
   });
@@ -103,7 +101,6 @@ describe('Root', () => {
     visit('/');
     await user.click((await screen.findAllByRole('button', { name: /^try writing$/i }))[0]);
     expect(await screen.findByTestId('app-shell')).toHaveTextContent('from-public:none');
-    expect(document.documentElement).not.toHaveClass(LANDING_HANDOFF_CLASS);
     expect(window.location.pathname).toBe('/demo/new');
   });
 

@@ -175,7 +175,8 @@ the "done when" below is the summary, that document is the detail.
 | 110 | In-product hints: one per first three notes; empty search suggests an operator; no tour | days |  | Hints dismiss forever and never reappear after sign-in elsewhere · E2E |
 | 124 | Task tests for long titles, dense tags, RTL, Tamil and CJK input, zoom, real virtual keyboards | days |  | Each fixture renders without clipping or overlap · visual regression |
 | — | App icon and OG image as shippable branding assets | days |  |
-| 176 | Decide the two trials from the design review (#327): the bare marigold bookmark for pinned notes, and the landing sample that opens its note. Both are `Active (trial)` in `DECISIONS.md`, 2026-12-12 | days | Owner decision | Each entry is flipped to kept or reverted. If the bare pin is kept, its 2.11:1 contrast on the light card is accepted in writing or fixed · `DECISIONS.md` |
+| 176 | Decide the remaining trial from the design review (#327): the bare marigold bookmark for pinned notes. It is `Active (trial)` in `DECISIONS.md`, 2026-12-12. The landing half ended with the new landing page (2026-12-17) | days | Owner decision | The entry is flipped to kept or reverted. If the bare pin is kept, its 2.11:1 contrast on the light card is accepted in writing or fixed · `DECISIONS.md` |
+| 179 | Landing page wording, rewritten by the owner in their own words. The layout stays; the headline needs two short sentences, one over each half of the sheet. Every line on the page is open, and so are the link preview text, the manifest description and the share image, which still shows the headline from before 2026-12-17 | days | Owner writes the copy | The owner's text is live on the page, in the `index.html` shell and in the link previews, and the share image is regenerated to match (`scripts/brand/flatten.py`, then `npm run og:generate`) · `LandingPage.test.tsx` |
 
 ### Onboarding
 

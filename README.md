@@ -1,6 +1,6 @@
 # Yidhan
 
-A calm, private place to write. Notes are encrypted on your device before they sync.
+A notes app that encrypts your notes on your device before they sync.
 
 **Live Demo:** [https://yidhan.vercel.app](https://yidhan.vercel.app)
 
@@ -20,7 +20,7 @@ A calm, private place to write. Notes are encrypted on your device before they s
 - **Light & Dark Themes** - Light and Dark, following the device setting until you choose one
 - **Tag Organization** - Organize notes with tags and filter by multiple tags
 - **Tag Management** - Create, edit, and delete tags
-- **Landing Page** - Quiet hero that becomes a lightweight writing surface on desktop, saves the first draft into signup, and leads directly into real note cards and the privacy promise
+- **Landing Page** - Type a note and see the encrypted copy the server would get; the words carry into the practice space and sign-up
 - **Practice Space** - Full-featured demo at `/demo` without signup; notes persist in localStorage
 - **Seamless Onboarding** - Demo content auto-saves after signup, email confirmation with resend options
 - **Export/Import** - Backup notes to JSON or Markdown, restore from backups

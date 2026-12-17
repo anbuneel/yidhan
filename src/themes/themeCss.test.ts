@@ -101,14 +101,13 @@ describe('landing shell mirror (index.html)', () => {
 
   const expected = (c: ThemeColors) => ({
     '--b-bg': c.bgPrimary,
-    '--b-bg2': c.bgSecondary,
     '--b-surface': c.cardBg,
     '--b-text': c.textPrimary,
     '--b-note': c.textNote,
     '--b-note-weight': c.noteWeight,
     '--b-text2': c.textSecondary,
     '--b-text3': c.textTertiary,
-    '--b-accent': c.accent,
+    '--b-accent-text': c.accentText,
     '--b-cta-bg': c.ctaBg,
     '--b-cta-text': c.ctaText,
     '--b-border': c.glassBorder,
@@ -137,16 +136,20 @@ describe('landing shell mirror (index.html)', () => {
     expect(vars(blocks[1])['--b-shadow']).toBe(appLight);
   });
 
-  it('sets the sample title like the editor title, in its React twin too', () => {
-    expect(indexHtml).toMatch(/\.boot-manuscript h2 \{ font-family: 'Newsreader Display', 'Newsreader', Georgia, serif; font-weight: 500;/);
-    expect(read('src/components/LandingPage.tsx')).toMatch(/\.landing-manuscript-title \{\s*font-family: var\(--font-title\);\s*font-weight: 500;/);
+  it('colours our half of the sheet as the app does: the deep green, lifted in dark', () => {
+    const leafDeep = /--color-brand-leaf-deep: (#[0-9A-F]{6});/i.exec(indexCss)![1];
+    const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const lift = /\[data-theme="dark"\] \.landing-ours \{ background: color-mix\(in srgb, var\(--color-accent\) (\d+)%, var\(--color-brand-leaf-deep\)\)/.exec(indexCss)!;
+    const share = Number(lift[1]) / 100;
+    const mixed = rgb(leafDeep).map((deep, i) => deep + (rgb(dark.accent)[i] - deep) * share);
+    rgb(vars(blocks[0])['--b-ours']).forEach((channel, i) => expect(Math.abs(channel - mixed[i])).toBeLessThanOrEqual(1));
+    expect(vars(blocks[1])['--b-ours']).toBe(leafDeep);
+    expect(vars(blocks[2])['--b-ours']).toBe(leafDeep);
   });
 
   it('sets the sample note text in the note colour and weight', () => {
-    expect(indexHtml).toMatch(/\.boot-manuscript p \{[^}]*font-weight: var\(--b-note-weight\);[^}]*color: var\(--b-note\);/);
-    expect(rule(indexCss, '.landing-manuscript-text')).toMatch(/font-weight: var\(--note-weight\);\s*color: var\(--color-text-note\);/);
-    // The React rule must not set them again in the colour or weight it used before.
-    expect(read('src/components/LandingPage.tsx')).not.toMatch(/\.landing-manuscript-text \{[^}]*(font-weight|color):/);
+    expect(indexHtml).toMatch(/\.boot-note \{[^}]*font-weight: var\(--b-note-weight\);[^}]*color: var\(--b-note\);/);
+    expect([...indexCss.matchAll(/^\.landing-note \{[^}]*\}/gm)].join('')).toMatch(/font-weight: var\(--note-weight\);\s*color: var\(--color-text-note\);/);
   });
 });
 

@@ -13,9 +13,9 @@ test.describe('Landing shell', () => {
       await page.goto('/');
 
       await expect(
-        page.getByRole('heading', { name: /a calm, private place to write/i })
+        page.getByRole('heading', { name: /write anything\. we can’t read it/i })
       ).toBeVisible();
-      await expect(page.getByText(/notes are encrypted on your device before they sync/i)).toBeVisible();
+      await expect(page.getByText(/encrypts your notes on your device before they sync/i)).toBeVisible();
       await expect(page.getByRole('link', { name: /^free and open source$/i })).toHaveAttribute(
         'href',
         'https://github.com/anbuneel/yidhan/blob/main/LICENSE'
@@ -132,24 +132,86 @@ test.describe('Landing shell', () => {
     expect(copies).toBe(1);
   });
 
-  test('the landing page FAQ answers browsers/installing, free/funding, importing, and recovery', async ({ page }) => {
+  test('the shell and the page lay out the first screen the same, so nothing jumps', async ({ page }) => {
+    const boxes = (selectors: string[]) =>
+      page.evaluate(
+        (list) => list.map((selector) => {
+          const { x, y, width, height } = document.querySelector(selector)!.getBoundingClientRect();
+          return [x, y, width, height].map(Math.round);
+        }),
+        selectors
+      );
+    await page.route(/\/src\/main\.tsx/, (route) => route.abort());
     await page.goto('/');
-    const faq = page.getByRole('heading', { name: /common questions/i }).locator('..');
-    await expect(faq).toBeVisible();
-    await expect(faq).toContainText(/which browsers work, and can i install it\?/i);
-    await expect(faq).toContainText(/what is free, and how is it paid for\?/i);
-    await expect(faq).toContainText(/can i import or export my notes\?/i);
-    await expect(faq).toContainText(/what if i forget my passphrase\?/i);
+    await page.evaluate(() => document.fonts.ready);
+    const shell = await boxes(['.boot-hero h1', '.boot-manuscript', '.boot-cipher', '.boot-cta', '.boot-sub']);
+
+    await page.unroute(/\/src\/main\.tsx/);
+    await page.goto('/');
+    await expect(page.locator('.landing-sheet')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect(await boxes(['.landing-headline', '.landing-sheet', '.landing-cipher', '.landing-cta', '.landing-sub'])).toEqual(shell);
   });
 });
 
 /**
- * The sample sheet under the hero is a picture of the editor holding the hero starter.
- * Tapping it opens that same note in the Practice Space, caret at the end of its text.
- * Every "Try writing" still opens a blank draft (item 45).
+ * The sheet under the headline is a real text box. What is typed there is encrypted on
+ * the page, and goes with the visitor into the Practice Space or sign-up.
  */
-test.describe('Landing sample sheet', () => {
-  const SHEET = { name: 'Edit this note in the practice space' };
+test.describe('Landing note', () => {
+  const ownNotes = (page: Page) =>
+    page.evaluate(() => {
+      const state = JSON.parse(window.localStorage.getItem('yidhan-demo-state') ?? '{"notes":[]}') as {
+        notes: { localId: string; content: string }[];
+      };
+      return state.notes.filter((n) => !n.localId.startsWith('starter-')).map((n) => n.content);
+    });
+
+  test('typing replaces the sample, changes our copy, and opens in the editor ready to continue', async ({ page }) => {
+    await page.goto('/');
+    const note = page.getByRole('textbox', { name: /your note/i });
+    // The sample fits, so no line of it is cut off.
+    expect(await note.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
+    const before = await page.locator('.landing-cipher').textContent();
+    await note.click();
+    await page.keyboard.type('Call the <bank> & ask');
+    await expect(note).toHaveValue('Call the <bank> & ask');
+    await expect(page.locator('.landing-cipher')).not.toHaveText(before!);
+    expect(await ownNotes(page)).toEqual([]);
+
+    await page.getByRole('button', { name: 'Keep writing' }).first().click();
+    const body = page.locator('.ProseMirror').first();
+    await expect(body).toHaveText('Call the <bank> & ask');
+    await expect(body).toBeFocused();
+    await page.keyboard.type(' about fees');
+    await expect.poll(() => ownNotes(page)).toEqual(['<p>Call the &lt;bank&gt; &amp; ask about fees</p>']);
+
+    // Back on the page, the words are still there.
+    await page.goBack();
+    await expect(page.getByRole('textbox', { name: /your note/i })).toHaveValue('Call the <bank> & ask');
+  });
+
+  test('Create an account keeps the words for the new account', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('textbox', { name: /your note/i }).fill('Bring this along');
+    await page.getByRole('button', { name: 'Create an account' }).first().click();
+    await expect(page.locator('input[type="email"]')).toBeVisible();
+    expect(await ownNotes(page)).toEqual(['<p>Bring this along</p>']);
+    await expect(page.locator('.landing-note')).toHaveValue('Bring this along');
+  });
+
+  test('untouched, Try writing opens a blank note and the sample is not saved', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: /^try writing$/i }).first().click();
+    await expect(page.getByRole('textbox', { name: 'Note body' })).toBeFocused();
+    await expect(page.getByLabel('Note title')).toHaveValue('');
+    expect((await ownNotes(page)).join('')).not.toContain('Martin');
+  });
+});
+
+/** A sample card opens the note it shows in the Practice Space, caret at the end. */
+test.describe('Landing sample card', () => {
+  const CARD = { name: /^opening draft/i };
   const HERO_ID = 'starter-opening';
 
   const heroCopies = (page: Page) =>
@@ -162,7 +224,7 @@ test.describe('Landing sample sheet', () => {
 
   test('opens the note it shows, with the caret at the end of the text, ready to type', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('link', SHEET).click();
+    await page.getByRole('link', CARD).click();
 
     await expect(page.getByTestId('note-editor')).toBeVisible();
     await expect(page.getByLabel('Note title')).toHaveValue('Opening draft');
@@ -180,7 +242,7 @@ test.describe('Landing sample sheet', () => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await context.newPage();
     await page.goto('/');
-    await page.getByRole('link', SHEET).tap();
+    await page.getByRole('link', CARD).tap();
     await expect(page.getByLabel('Note title')).toHaveValue('Opening draft');
     await expect(page.locator('.ProseMirror').first()).toBeFocused();
 
@@ -193,17 +255,17 @@ test.describe('Landing sample sheet', () => {
 
   test('repeat taps reopen the same note: no duplicate, and an edit is kept', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('link', SHEET).click();
+    await page.getByRole('link', CARD).click();
     await expect(page.getByLabel('Note title')).toHaveValue('Opening draft');
     await page.getByLabel('Note title').fill('My opening');
     await expect.poll(async () => (await heroCopies(page))[0]?.title).toBe('My opening');
 
     await page.goto('/');
-    await page.getByRole('link', SHEET).click();
+    await page.getByRole('link', CARD).click();
     await expect(page.getByLabel('Note title')).toHaveValue('My opening');
 
     await page.goto('/');
-    await page.getByRole('link', SHEET).click();
+    await page.getByRole('link', CARD).click();
     await expect(page.getByLabel('Note title')).toHaveValue('My opening');
     expect(await heroCopies(page)).toHaveLength(1);
   });
@@ -225,7 +287,7 @@ test.describe('Landing sample sheet', () => {
       );
     }, now);
     await page.goto('/');
-    await page.getByRole('link', SHEET).click();
+    await page.getByRole('link', CARD).click();
     await expect(page.getByLabel('Note title')).toHaveValue('Opening draft');
 
     const ids = await page.evaluate(() =>
@@ -236,12 +298,12 @@ test.describe('Landing sample sheet', () => {
 
   test('Back returns to the landing page', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('link', SHEET).click();
+    await page.getByRole('link', CARD).click();
     await expect(page.getByLabel('Note title')).toHaveValue('Opening draft');
 
     await page.goBack();
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('heading', { name: /a calm, private place to write/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /write anything\. we can’t read it/i })).toBeVisible();
   });
 
   test('a direct load opens the note, and a refresh afterwards does not reopen it', async ({ page }) => {

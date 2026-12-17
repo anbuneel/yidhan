@@ -11,7 +11,7 @@ test.describe('Authentication', () => {
 
   test.describe('Landing Page', () => {
     test('shows landing page for unauthenticated users', async ({ page }) => {
-      await expect(page.getByRole('heading', { name: /a calm, private place to write/i })).toBeVisible();
+      await expect(page.getByRole('heading', { name: /write anything\. we can’t read it/i })).toBeVisible();
       await expect(page.getByRole('button', { name: /^try writing$/i }).first()).toBeVisible();
       await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible();
     });

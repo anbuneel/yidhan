@@ -83,7 +83,7 @@ describe('Launch review track A — public copy and polish invariants', () => {
       const viteConfig = read('vite.config.ts');
       expect(viteConfig).not.toMatch(/quiet space/i);
       expect(viteConfig).toMatch(
-        /description:\s*'A calm, private place to write\. Notes are encrypted on your device before they sync\.'/
+        /description:\s*'A notes app that encrypts your notes on your device before they sync\.'/
       );
     });
   });

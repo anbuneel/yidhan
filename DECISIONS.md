@@ -19,6 +19,40 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-17 — The landing page proves the privacy claim, on a split sheet
+
+**Status:** Active
+
+**Why:** The owner wanted more sign-ups and a design that could only be Yidhan's, and said
+the copy still read as written by an AI. The page was a centred headline over a product
+card, its headline used "calm", a word `DESIGN.md` bans, and sign-up was one small button
+under the sample note. It asserted encryption and never showed it. The owner compared the
+live page and a mock-up side by side and chose the mock-up.
+
+**Decision:** The headline is "Write anything. We can't read it." Each sentence sits over
+one half of a leaf-corner sheet: the visitor's note, and our copy of it. The note is a
+real text box. Typing encrypts it on the page with Web Crypto, in the format a synced note
+uses, with a key made there and thrown away. Below it: the library with a note open on a
+phone, six plain facts in place of the feature grid and FAQ, then a horizon with the
+logo's sun half set, and deep green ground holding what we can and can't see, sign-up and
+the footer.
+
+What is typed goes with the visitor. "Try writing" becomes "Keep writing" and opens the
+words as a Practice Space note; "Create an account" saves them the same way first, so the
+existing migration carries them into the account. Nothing is stored before that click.
+
+This reverses three earlier choices. The headline leads with privacy, though its first two
+words are still about writing. The first screen holds a text box, which 2026-09-10 rejected
+because a text box shows nothing the editor does not; here it shows the encryption. And
+marigold gains a job: the logo's sun, drawn large, twice on this page only.
+
+**Rejected:** A first version of the same hero with rules and text blocks below it: it
+never showed the app. Loading the real editor in the hero: it would pull Tiptap into the
+public shell. Saving on each keystroke: a visitor who only plays with the box has not
+asked us to keep anything.
+
+---
+
 ## 2026-12-16 — Nested lists and checklists come before the App Store release
 
 **Status:** Active
@@ -424,6 +458,10 @@ Every "Try writing" button still opens a blank note.
 pull the editor into the public shell. Renaming "Try writing" to "Start a blank note",
 which the review proposed: the buttons already do what they say. For the pin, a darker
 marigold that reaches 3:1 on white: it stops being the logo's colour.
+
+**Erratum 2026-12-17:** The landing half of this trial is over. The sample sheet it
+describes was replaced by the split sheet (entry of 2026-12-17). Each sample card still
+opens the note it shows. The bookmark trial is unchanged.
 
 ## 2026-12-12 — The Practice Space shows one account invitation, and its search takes a second row below 1024px
 
@@ -1179,7 +1217,7 @@ the phone bar too — touch has no reliable Ctrl+Z, so they stay as icons there.
 
 ## 2026-11-25 — The landing page leads with private writing, editor first
 
-**Status:** Active
+**Status:** Superseded by 2026-12-17 — The landing page proves the privacy claim, on a split sheet
 
 **Why:** Three reviews on 2026-11-24 found that leading with
 "A notes app built around writing" left encryption too low in the hierarchy and pushed
@@ -1264,7 +1302,7 @@ existing value.
 
 ## 2026-11-11 — The landing page becomes one sheet
 
-**Status:** Active
+**Status:** Superseded by 2026-12-17 — The landing page proves the privacy claim, on a split sheet
 
 **Why:** Two visual reviews found the landing used the common template: headline left,
 product card right, a trust row, three cards, two-column text, a closing call to action.

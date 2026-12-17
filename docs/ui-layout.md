@@ -2,86 +2,61 @@
 
 Detailed ASCII diagrams for UI components. Referenced from CLAUDE.md for detailed layout work.
 
-## Landing Page (One Sheet)
+## Landing Page (Your side, our side)
 
-The headline sits on the page. One leaf-corner sheet below it holds everything else at
-reading width (`DECISIONS.md`, 2026-11-11, 2026-11-25).
+A centre line splits the first screen: the visitor's note on the left, our copy of it on
+the right (`DECISIONS.md`, 2026-12-17).
 
-**Desktop (>=1024px):**
+**Desktop (>=1080px):**
 ```
 +--------------------------------------------------------------------------+
 | Yidhan                                               [theme] [Sign in]   |
 |                                                                          |
-|                 A calm, private place to write.                          |
-|      Notes are encrypted on your device before they sync. Works          |
-|                 offline. Free and open source.                           |
-|                 [ Try writing ]  Browse sample notes ->                  |
-|                  Free to use. No account needed to try.                  |
-|      +--------------------------------------------------------------+    |
-|      |  Opening draft                                               |    |
-|      |  + Add tag                                        Just now   |    |
-|      |  By nine, everyone in the building had received ...          |    |
-|      |  He checked the empty mailbox again ...                      |    |
-|      |  [Try starting with the knock. Explain the letter later.]|   |    |
-|      |  ------------------------------------------------------      |    |
-|      |  (Saved here)  Demo notes are ...  [Create an account ...]   |    |
-|      |                                                              |    |
-|      |  See what writing looks like in Yidhan.                      |    |
-|      |  Open a sample note, edit it, or start your own.             |    |
-|      |  | Why I still buy used books      -> /demo/n/starter-...    |    |
-|      |  | Revision notes / Tuesday                                  |    |
-|      |                                                              |    |
-|      |  What stays out of the way.                                  |    |
-|      |  Chapters | Search | Share as Letter | Phone and offline     |    |
-|      |                                                              |    |
-|      |  Your writing is private.                                    |    |
-|      |  With an account, ... / When you sign up, ... / Export ...   |    |
-|      |  How encryption works ->                                     |    |
-|      |                                                              |    |
-|      |  Common questions.                                           |    |
-|      |  Browsers/install | Free/maintained | Import/export | Recov. |    |
-|      |  ------------------------------------------------------      |    |
-|      |  Start with one note.                      [ Try writing ]   |    |
-|      +--------------------------------------------------------------+    |
-|        Changelog . Roadmap . GitHub . Privacy . Terms . Support          |
+|        Write anything.               We can't read it.                   |
+|    (sun)                                                                 |
+|     +--------------------------------+--------------------------------+  |
+|     |  Your note      Type over it   |  Our copy  Encrypted as you type| |
+|     |  Dear Martin, ...  (text box)  |  V5vNNjYJdYUw7tIw...  (green)  |  |
+|     +--------------------------------+--------------------------------+  |
+|        [ Try writing ] Create an        Yidhan is a notes app that      |
+|        account                          encrypts your notes ...          |
+|                                                                          |
+|        Open a note and change it.                    See all the notes   |
+|     +----------------------------------------------------+-------+       |
+|     | All notes  Journal  Ideas        (Search notes...) | phone |       |
+|     | [Opening draft]   [Why I still buy used books]     | with  |       |
+|     | [Revision notes]  [Tuesday]                        | note  |       |
+|     +----------------------------------------------------+-------+       |
+|        six facts, three to a row                                         |
+|                                                  (sun, half set)         |
+|==========================================================================|
+|        What we can and can't see.                            deep green  |
+|        We can't see: ...                We can see: ...                  |
+|        Write first. Sign up later.      [ Create an account ] Try writing|
+|        Changelog  Roadmap  GitHub  Privacy  Terms  Support               |
 +--------------------------------------------------------------------------+
 ```
 
-**Mobile:** the same order. The sheet keeps a 16px gutter and starts inside the first
-screen on both desktop (1280x800) and phone (390x844); below 768px the hero and closing
-buttons span the width. A sample preview is one line with an ellipsis.
+**Below 1080px** the phone and the search field are hidden. **Below 768px** everything is
+one column: headline, sheet (your note above our copy), buttons, then the sentence. Three
+sample cards show instead of four.
 
-- The sheet's parts are separated by their headings and space. No divider and no
-  ornament; the closing row has a hairline above it.
-- The hero leads with private writing ("A calm, private place to write."), with
-  "encrypted on your device" linking to `/security` and "Free and open source" linking
-  to the LICENSE file on GitHub (in the `index.html` shell too). The passphrase,
-  recovery key and visible metadata stay in the privacy section.
-- The privacy section claims only what `/security` backs: titles and content
-  encrypted on the device before they sync; dates, note sizes and tag names not
-  encrypted; losing both passphrase and recovery key loses the notes. Its "How
-  encryption works" link goes to `/security` (a plain click routes in-app). No absolute
-  claim ("nobody", "not even us") and no audit claim until item 104 has a report.
-- The draft at the top of the sheet is a static rendering of the real editor (title,
-  tag row, body, saved chip) with the `starter-opening` note in it. No toolbar. An
-  invisible overlay link covers the draft; clicking anywhere on it opens that same note
-  in the practice space (`/demo/n/starter-opening`), caret at the end. It is a picture
-  of the editor, not an imitation of one: there is no in-page textarea and nothing is
-  written to `yidhan-demo-content` from here.
-- Every "Try writing" (hero, closing line) routes to `/demo/new`, a blank note, at
-  every width. The account comes from inside the practice space ("Create an account")
-  or from the preview's "Create an account to keep and sync", which opens sign-up.
-- "Browse sample notes" is a real link to `/demo`; a plain click is routed in-app,
-  a modified click is left to the browser.
-- The samples are the practice space starters minus the hero note. Each is a link to `/demo/n/<id>` with a 2px accent rule on its left, the title,
-  and the first paragraph as a one-line plain-text preview. Opening a sample opens that
-  existing note (restoring that one starter if deleted or missing from older storage,
-  never duplicating an edited starter).
-- Below the samples: "What stays out of the way." (chapters, search, Share as Letter,
-  phone and offline) and "Common questions." (browsers/installing, free/maintained,
-  importing/exporting, passphrase recovery).
+- The note is a text box, up to 5,000 characters, holding a sample letter. Focus selects
+  the sample, so the first key replaces it. Each change encrypts the text on the page.
+- Nothing is stored while typing. Once the words are the visitor's own, "Try writing" reads
+  "Keep writing" and opens them at `/demo/n/<id>`; untouched, it opens a blank note at
+  `/demo/new`. "Create an account" saves them as a practice note first, then opens
+  sign-up. They stay in the box on return, and are forgotten once someone signs in
+  (`src/services/landingDraft.ts`).
+- "See all the notes" is a real link to `/demo`, and each card to `/demo/n/<id>`. A plain
+  click is routed in-app, a modified click is left to the browser. Opening a card opens
+  that existing note (restoring that one starter if deleted, never duplicating an edited
+  one).
+- The library bar and the phone are a picture, hidden from screen readers.
+- The "We can see" list claims only what `/security` says. No absolute claim ("nobody",
+  "not even us") and no audit claim until item 104 has a report.
 - Before the bundle arrives, `index.html` carries a static copy of the first screen
-  (the centred intro, the proof line and the top of the sheet with the draft) styled
+  (the headline, the sheet and the offer) laid out to the same pixel, styled
   by an inline
   block that mirrors the landing CSS and both themes. `public/boot.js` runs first: it
   sets `data-theme` the way `useAppTheme` would, and hides the shell on any path but
@@ -92,8 +67,8 @@ buttons span the width. A sample preview is one line with an ellipsis.
   shows in the OS theme, with plain links in the footer and no theme toggle or Sign
   in. With JavaScript, boot.js hides it and the app renders the page as usual. Every
   other path serves `index.html`.
-- No scroll cue, no scroll-reveal observer, no lock illustration. The hero has one
-  entrance fade and the caret blinks; both stop under `prefers-reduced-motion`.
+- No scroll cue, no scroll-reveal observer, no lock illustration. The low sun settles a
+  few pixels with the scroll, in CSS only, and not under `prefers-reduced-motion`.
 
 ## Auth Modal (OAuth-First Layout)
 

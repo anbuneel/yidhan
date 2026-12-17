@@ -42,9 +42,9 @@ end-to-end encryption), and the writing space is deliberately restrained. Neithe
 half is the claim alone: private tools are usually dense, and calm tools usually read
 your notes. Notion, Obsidian, Bear and Apple Notes cannot honestly claim both.
 
-The landing page leads with writing: what you can do and what the editor gives you.
-Privacy backs that up in one clause in the hero and in full further down. It is the
-reason to choose Yidhan, not the first thing a visitor has to read.
+The landing page leads with both at once: you can write anything, and we can't read it.
+It shows this instead of saying it, by encrypting what a visitor types on the page. What
+the app does comes next, then what we can and can't see.
 
 ## Operating context
 
@@ -52,7 +52,7 @@ reason to choose Yidhan, not the first thing a visitor has to read.
   the impulse passes, with no setup.
 - Organising is loose: tags and pinning, not folders or structure.
 - Reading happens on any device, after sync.
-- Visitors can try the editor on the landing page and in `/demo` before signing up.
+- Visitors can write on the landing page and in `/demo` before signing up, and keep it.
   Those drafts are local and labelled as not encrypted.
 - Unlocking needs the user's passphrase on each device. Losing it loses the notes;
   there is no server-side recovery.

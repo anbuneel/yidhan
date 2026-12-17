@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.31.0', date: '2026-12-17', changes: [
+    { type: 'improvement', text: 'A new landing page. Type a note on it and see the encrypted copy we would get. If you keep writing or create an account, your words come with you' },
+  ] },
   { version: '3.30.6', date: '2026-12-16', changes: [
     { type: 'improvement', text: 'A large library no longer pauses for a moment just after it opens. Search now gets ready in small steps in the background' },
   ] },
