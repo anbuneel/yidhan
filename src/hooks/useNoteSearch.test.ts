@@ -334,6 +334,119 @@ describe('lazy loading, lock lifecycle, and chunk failure recovery (A4)', () => 
   });
 });
 
+describe('background index build in slices', () => {
+  beforeEach(async () => {
+    resetMiniSearchRuntimeForTests();
+    await loadMiniSearch();
+    vi.useFakeTimers();
+  });
+
+  /**
+   * Ten notes, with a clock that moves 5 ms per parsed note, so an 8 ms slice holds
+   * two notes. Returns the ids parsed so far, in order.
+   */
+  function setUp() {
+    let clock = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    const parsed: string[] = [];
+    vi.spyOn(sanitize, 'htmlToPlainText').mockImplementation((html) => {
+      clock += 5;
+      parsed.push(html);
+      return html;
+    });
+    const notes = Array.from({ length: 10 }, (_, i) =>
+      createMockNote({ id: String(i), title: `Title ${i}`, content: `body${i}x shared` }));
+    const hook = renderHook(
+      ({ items, query, enabled, sessionKey }) =>
+        useNoteSearch(items, query, { enabled, sessionKey, preloadOnIdle: false }),
+      { initialProps: { items: notes, query: '', enabled: true, sessionKey: 'a' } }
+    );
+    const props = { items: notes, query: '', enabled: true, sessionKey: 'a' };
+    act(() => signalSearchIntent());
+    return { ...hook, notes, parsed, props };
+  }
+
+  const ids = (found: { id: string }[]) => found.map(({ id }) => id).sort();
+
+  it('yields between slices and indexes every note once', () => {
+    const { result, rerender, parsed, props } = setUp();
+    expect(parsed).toHaveLength(2);
+    act(() => { vi.advanceTimersToNextTimer(); });
+    expect(parsed).toHaveLength(4);
+    act(() => { vi.runAllTimers(); });
+    expect(parsed).toHaveLength(10);
+
+    rerender({ ...props, query: 'shared' });
+    expect(result.current).toHaveLength(10);
+    expect(parsed).toHaveLength(10);
+  });
+
+  it('answers a query typed mid-build from the whole library, without parsing a note twice', () => {
+    const { result, rerender, parsed, props } = setUp();
+    expect(parsed).toHaveLength(2);
+
+    rerender({ ...props, query: 'shared' });
+    expect(result.current).toHaveLength(10);
+    expect(parsed).toHaveLength(10);
+
+    // The pending slice finds its build taken and does nothing.
+    act(() => { vi.runAllTimers(); });
+    expect(parsed).toHaveLength(10);
+    rerender({ ...props, query: '"body9x"' });
+    expect(ids(result.current)).toEqual(['9']);
+  });
+
+  it('includes notes created, edited and deleted during the build', () => {
+    const { result, rerender, notes, props } = setUp();
+    const created = createMockNote({ id: 'new', title: 'Made mid-build', content: 'shared' });
+    // Note 0 is already indexed and is edited; note 1 is already indexed and is deleted.
+    const items = [created, { ...notes[0], content: 'rewritten' }, ...notes.slice(2)];
+    rerender({ ...props, items });
+    act(() => { vi.runAllTimers(); });
+
+    rerender({ ...props, items, query: 'shared' });
+    expect(ids(result.current)).toEqual(['2', '3', '4', '5', '6', '7', '8', '9', 'new']);
+    rerender({ ...props, items, query: 'rewritten' });
+    expect(ids(result.current)).toEqual(['0']);
+  });
+
+  it('stops parsing at once when the vault locks, and keeps nothing for the next unlock', () => {
+    const { result, rerender, parsed, props } = setUp();
+    rerender({ ...props, enabled: false });
+    act(() => { vi.runAllTimers(); });
+    expect(parsed).toHaveLength(2);
+
+    rerender({ ...props, query: 'shared' });
+    expect(result.current).toHaveLength(10);
+    expect(parsed).toHaveLength(12);
+  });
+
+  it('drops one user\'s partial build when another signs in', () => {
+    const { result, rerender, parsed, props } = setUp();
+    const other = [createMockNote({ id: 'b', title: 'Other', content: 'elsewhere' })];
+    rerender({ ...props, items: other, sessionKey: 'b' });
+    act(() => { vi.runAllTimers(); });
+    expect(parsed).toHaveLength(2);
+
+    rerender({ ...props, items: other, sessionKey: 'b', query: 'shared' });
+    expect(result.current).toEqual([]);
+  });
+
+  it('stops on unmount', () => {
+    const { unmount, parsed } = setUp();
+    unmount();
+    act(() => { vi.runAllTimers(); });
+    expect(parsed).toHaveLength(2);
+  });
+
+  it('does not start a second build when search is focused again mid-build', () => {
+    const { parsed } = setUp();
+    act(() => signalSearchIntent());
+    act(() => { vi.runAllTimers(); });
+    expect(parsed).toHaveLength(10);
+  });
+});
+
 describe('indexed search reconciliation and query semantics', () => {
   beforeAll(async () => {
     resetMiniSearchRuntimeForTests();

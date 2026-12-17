@@ -109,6 +109,13 @@ export function sanitizeText(text: string): string {
 }
 
 /**
+ * Matches any `<` that opens something other than the tags a stored note holds: an
+ * unknown tag, a comment, `<script>`, `<svg>`. See htmlToPlainText.
+ */
+const BEYOND_NOTE_TAGS =
+  /<(?!\/?(?:p|br|strong|b|em|i|u|s|code|pre|mark|h[1-6]|ul|ol|li|label|input|blockquote|hr|a|span|div)[\s/>])[a-z/!?]/i;
+
+/**
  * Convert HTML to plain text: strips tags and decodes entities.
  *
  * The result is text, not HTML. `&lt;img&gt;` comes back as `<img>`, so render it
@@ -116,6 +123,15 @@ export function sanitizeText(text: string): string {
  * it goes anywhere near innerHTML.
  */
 export function htmlToPlainText(html: string): string {
+  // The search index reads every note in the library, and a DOMPurify pass per note was
+  // half its cost. A note made only of ordinary note tags has no content to drop, so an
+  // inert parse gives the same text. Anything else goes through DOMPurify below, which
+  // owns the list of elements whose contents are not words (script, style, svg, ...).
+  // The explicit <body> keeps leading whitespace, as DOMPurify does.
+  if (!BEYOND_NOTE_TAGS.test(html)) {
+    return new DOMParser().parseFromString(`<body>${html}`, 'text/html').body.textContent ?? '';
+  }
+
   // DOMPurify.sanitize returns serialized HTML, which re-encodes `&` and `<`.
   // Read the text out of the sanitized fragment instead.
   const fragment = DOMPurify.sanitize(html, { ALLOWED_TAGS: [], RETURN_DOM_FRAGMENT: true });

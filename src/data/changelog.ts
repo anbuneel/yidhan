@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.30.6', date: '2026-12-16', changes: [
+    { type: 'improvement', text: 'A large library no longer pauses for a moment just after it opens. Search now gets ready in small steps in the background' },
+  ] },
   { version: '3.30.5', date: '2026-12-15', changes: [
     { type: 'fix', text: 'When a change from another device arrives in the note you have open, the cursor stays where you were writing. Before, it jumped to the end of the note' },
   ] },

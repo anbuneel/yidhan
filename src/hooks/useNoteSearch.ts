@@ -80,6 +80,8 @@ const SEARCH_OPTIONS = {
 
 /** Longest the post-paint idle index build waits for the main thread to go quiet. */
 const SEARCH_IDLE_TIMEOUT_MS = 1500;
+/** Longest one slice of the background index build holds the main thread. */
+const INDEX_SLICE_MS = 8;
 /** Fallback delay after paint where requestIdleCallback is unavailable (e.g. Safari). */
 const SEARCH_IDLE_FALLBACK_MS = 300;
 const FALLBACK_TOKEN_SPLIT = /[\s\p{P}]+/u;
@@ -98,45 +100,49 @@ function createSearchState(MiniSearchCtor: MiniSearchConstructor | null): Search
   };
 }
 
+/** Bring one readable note's entry up to date. Cheap when the note has not changed. */
+function reconcileNote(state: SearchIndexState, note: Note): void {
+  const previous = state.entries.get(note.id);
+  // O(1) fast path for untouched Note references. Comparing the WeakMap value
+  // against `previous` guarantees a rollback restoring an earlier Note object
+  // still reindexes instead of looking up to date.
+  if (previous && state.seenNotes.get(note) === previous) return;
+
+  const contentUnchanged = previous !== undefined && previous.contentRef === note.content;
+  if (previous && contentUnchanged) {
+    // Rebind to the current live string reference so a sync refresh does not
+    // leave an older decrypted copy pinned beside React's note list.
+    previous.contentRef = note.content;
+    if (previous.document.title === note.title) {
+      state.seenNotes.set(note, previous);
+      return;
+    }
+  }
+
+  const nextEntry: IndexedEntry = {
+    document: {
+      id: note.id,
+      title: note.title,
+      content: contentUnchanged ? previous.document.content : htmlToPlainText(note.content),
+    },
+    contentRef: note.content,
+  };
+
+  if (state.index) {
+    if (previous) state.index.remove(previous.document);
+    state.index.add(nextEntry.document);
+  }
+  state.entries.set(note.id, nextEntry);
+  state.seenNotes.set(note, nextEntry);
+}
+
 function reconcileSearchState(state: SearchIndexState, notes: Note[]): void {
   const retainedIds = new Set<string>();
 
   for (const note of notes) {
     if (note.decryptionFailed) continue;
-
     retainedIds.add(note.id);
-    const previous = state.entries.get(note.id);
-    // O(1) fast path for untouched Note references. Comparing the WeakMap value
-    // against `previous` guarantees a rollback restoring an earlier Note object
-    // still reindexes instead of looking up to date.
-    if (previous && state.seenNotes.get(note) === previous) continue;
-
-    const contentUnchanged = previous !== undefined && previous.contentRef === note.content;
-    if (previous && contentUnchanged) {
-      // Rebind to the current live string reference so a sync refresh does not
-      // leave an older decrypted copy pinned beside React's note list.
-      previous.contentRef = note.content;
-      if (previous.document.title === note.title) {
-        state.seenNotes.set(note, previous);
-        continue;
-      }
-    }
-
-    const nextEntry: IndexedEntry = {
-      document: {
-        id: note.id,
-        title: note.title,
-        content: contentUnchanged ? previous.document.content : htmlToPlainText(note.content),
-      },
-      contentRef: note.content,
-    };
-
-    if (state.index) {
-      if (previous) state.index.remove(previous.document);
-      state.index.add(nextEntry.document);
-    }
-    state.entries.set(note.id, nextEntry);
-    state.seenNotes.set(note, nextEntry);
+    reconcileNote(state, note);
   }
 
   for (const [id, entry] of state.entries) {
@@ -422,6 +428,9 @@ export function useNoteSearchResults(
   const mountedRef = useRef(true);
   const failedChunkAttemptRef = useRef(false);
   const cancelIdleRef = useRef<(() => void) | null>(null);
+  // A background build that is not finished. It must never answer a query as it is:
+  // a partial index would report notes as missing.
+  const partialBuildRef = useRef<SearchIndexState | null>(null);
 
   const prevScopeRef = useRef<{ enabled: boolean; sessionKey: unknown }>({
     enabled,
@@ -433,6 +442,7 @@ export function useNoteSearchResults(
   ) {
     prevScopeRef.current = { enabled, sessionKey };
     stateRef.current = null;
+    partialBuildRef.current = null;
     heldResultsRef.current = null;
     generationRef.current += 1;
     failedChunkAttemptRef.current = false;
@@ -456,6 +466,47 @@ export function useNoteSearchResults(
   const [chunkLoadFailed, setChunkLoadFailed] = useState(false);
   const effectiveChunkFailed = chunkLoadFailed && failedChunkAttemptRef.current;
 
+  /**
+   * Build the index a slice at a time, so a large library does not freeze the page
+   * after it paints. Only for a build no query is waiting on. A query typed before the
+   * last slice finishes the rest at once (the `searchState` memo below).
+   */
+  const buildInSlices = useCallback((MiniSearchCtor: MiniSearchConstructor) => {
+    if (partialBuildRef.current) return;
+    const build = createSearchState(MiniSearchCtor);
+    partialBuildRef.current = build;
+    const queue = latestNotesRef.current;
+    let next = 0;
+
+    const runSlice = () => {
+      // Lock, user switch, unmount, or a query that took the build over.
+      if (partialBuildRef.current !== build) return;
+      const deadline = performance.now() + INDEX_SLICE_MS;
+      while (next < queue.length && performance.now() < deadline) {
+        const note = queue[next++];
+        if (!note.decryptionFailed) reconcileNote(build, note);
+      }
+      if (next < queue.length) {
+        setTimeout(runSlice, 0);
+        return;
+      }
+      // Catch up with notes created, edited or deleted during the build.
+      reconcileSearchState(build, latestNotesRef.current);
+      partialBuildRef.current = null;
+      stateRef.current = build;
+    };
+    runSlice();
+  }, []);
+
+  const installIndex = useCallback((MiniSearchCtor: MiniSearchConstructor) => {
+    if (!stateRef.current && !hasTextQueryRef.current) {
+      buildInSlices(MiniSearchCtor);
+      return;
+    }
+    stateRef.current = attachMiniSearchIndex(stateRef.current, MiniSearchCtor, latestNotesRef.current);
+    if (hasTextQueryRef.current) setIndexRevision((rev) => rev + 1);
+  }, [buildInSlices]);
+
   const triggerIndexLoad = useCallback((isUserRetry: boolean) => {
     if (!enabledRef.current || !mountedRef.current) return;
     if (stateRef.current?.index) return;
@@ -473,14 +524,7 @@ export function useNoteSearchResults(
     if (loadedCtor) {
       failedChunkAttemptRef.current = false;
       setChunkLoadFailed(false);
-      stateRef.current = attachMiniSearchIndex(
-        stateRef.current,
-        loadedCtor,
-        latestNotesRef.current
-      );
-      if (hasTextQueryRef.current) {
-        setIndexRevision((rev) => rev + 1);
-      }
+      installIndex(loadedCtor);
       return;
     }
 
@@ -499,16 +543,9 @@ export function useNoteSearchResults(
       }
       failedChunkAttemptRef.current = false;
       setChunkLoadFailed(false);
-      stateRef.current = attachMiniSearchIndex(
-        stateRef.current,
-        MiniSearchCtor,
-        latestNotesRef.current
-      );
-      if (hasTextQueryRef.current) {
-        setIndexRevision((rev) => rev + 1);
-      }
+      installIndex(MiniSearchCtor);
     });
-  }, []);
+  }, [installIndex]);
 
   // Drop plaintext and invalidate any in-flight build on unmount.
   useEffect(() => {
@@ -518,6 +555,7 @@ export function useNoteSearchResults(
       cancelIdleRef.current?.();
       cancelIdleRef.current = null;
       stateRef.current = null;
+      partialBuildRef.current = null;
       heldResultsRef.current = null;
       generationRef.current += 1;
     };
@@ -574,6 +612,15 @@ export function useNoteSearchResults(
     }
 
     if (!hasTextQuery) return null;
+
+    if (partialBuildRef.current) {
+      // Keep the slices already done and index the rest now.
+      const build = partialBuildRef.current;
+      partialBuildRef.current = null;
+      reconcileSearchState(build, notes);
+      stateRef.current = build;
+      return build;
+    }
 
     const loadedCtor = getLoadedMiniSearch();
     stateRef.current = loadedCtor

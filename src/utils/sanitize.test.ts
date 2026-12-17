@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import DOMPurify from 'dompurify';
+import { describe, it, expect, vi } from 'vitest';
 import { sanitizeHtml, escapeHtml, sanitizeText, htmlToPlainText } from './sanitize';
 
 describe('sanitizeHtml', () => {
@@ -174,5 +175,33 @@ describe('htmlToPlainText', () => {
 
   it('returns an empty string for empty input', () => {
     expect(htmlToPlainText('')).toBe('');
+  });
+
+  it('does not call DOMPurify for a note made of ordinary tags', () => {
+    const purify = vi.spyOn(DOMPurify, 'sanitize');
+    expect(htmlToPlainText('<h2>A</h2><ul data-type="taskList"><li data-checked="true"><label><input type="checkbox"><span></span></label><div><p>b<br>c</p></div></li></ul>')).toBe('Abc');
+    expect(purify).not.toHaveBeenCalled();
+    purify.mockRestore();
+  });
+
+  it.each([
+    ['svg', '<p>a</p><svg><title>hidden</title></svg>'],
+    ['comment', '<p>a</p><!-- hidden -->'],
+    ['template', '<template>hidden</template><p>a</p>'],
+    ['upper case', '<P>a</P><SCRIPT>hidden</SCRIPT>'],
+    ['unclosed', '<p>a</p><style>hidden'],
+    ['a tag that only starts like an allowed one', '<p>a</p><picture><video>hidden</video></picture>'],
+  ])('drops hidden content: %s', (_, html) => {
+    expect(htmlToPlainText(html)).toBe('a');
+  });
+
+  it('reads the same text as DOMPurify from awkward but ordinary HTML', () => {
+    for (const html of [
+      '  leading space', '\n<p>a</p>\n<p>b</p>', 'a < b and c > d', '<p>1 &lt; 2 &amp;&amp; 3</p>', '<p>a&nbsp;b&#39;c</p>',
+      '<a href="/x?a=<b>">link</a>', '<p>unclosed <strong>bold', '<pre>\n  code\n</pre>', 'no tags &copy;', '<',
+    ]) {
+      const fragment = DOMPurify.sanitize(html, { ALLOWED_TAGS: [], RETURN_DOM_FRAGMENT: true });
+      expect(htmlToPlainText(html)).toBe(fragment.textContent);
+    }
   });
 });
