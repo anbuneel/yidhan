@@ -7,6 +7,7 @@
 
 import {
   createDefaultState,
+  DEMO_STORAGE_KEY,
   STARTER_NOTES,
   type DemoNote,
   type DemoState,
@@ -17,6 +18,7 @@ import {
 // directly: it needs the starters, not the storage code (item 61, step 5).
 export {
   createDemoStarterPreviewState,
+  DEMO_STORAGE_KEY,
   type DemoMetadata,
   type DemoNote,
   type DemoState,
@@ -27,7 +29,6 @@ export {
 // Constants
 // ============================================================================
 
-export const DEMO_STORAGE_KEY = 'yidhan-demo-state';
 export const DEMO_CONTENT_STORAGE_KEY = 'yidhan-demo-content';
 
 /**

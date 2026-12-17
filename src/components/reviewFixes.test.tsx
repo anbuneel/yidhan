@@ -60,11 +60,12 @@ describe('the leaf corner', () => {
     const allowed = ['NoteCard.tsx', 'SwipeableNoteCard.tsx', 'FadedNoteCard.tsx', 'LandingPage.tsx', 'index.css'];
     const users = sources.filter((f) => read(f).includes('var(--radius-card)'));
     expect(users.filter((f) => !allowed.some((a) => f.endsWith(a)))).toEqual([]);
-    // In the stylesheets, only the editor sheet and the landing sheet.
-    expect(indexCss.match(/var\(--radius-card\)/g)).toHaveLength(1);
-    expect(rule(indexCss, '.editor-writing-area')).toContain('var(--radius-card)');
-    expect(landing.match(/var\(--radius-card\)/g)).toHaveLength(1);
-    expect(rule(landing, '.landing-sheet')).toContain('var(--radius-card)');
+    // In the stylesheet, only the editor sheet, and the landing page's sheet, library
+    // picture and sample cards.
+    const surfaces = ['.editor-writing-area', '.landing-sheet', '.landing-library', '.landing-sample'];
+    expect(indexCss.match(/var\(--radius-card\)/g)).toHaveLength(surfaces.length);
+    surfaces.forEach((surface) => expect(rule(indexCss, surface)).toContain('var(--radius-card)'));
+    expect(landing).not.toContain('var(--radius-card)');
   });
 
   it('is not on a modal, a tag chip or a button in the page', () => {
@@ -159,19 +160,18 @@ describe('body weight', () => {
   it('is 400 for the body, card previews and the shell paragraphs', () => {
     expect(rule(indexCss, 'body')).toContain('font-weight: 400');
     expect(rule(indexCss, '.note-card-preview')).toContain('font-weight: 400');
-    expect(rule(indexHtml, '.boot-intro p')).toContain('font-weight: 400');
+    // These inherit the browser's 400, so they must not set another weight.
+    expect(rule(indexHtml, '.boot-sub')).not.toContain('font-weight');
+    expect(rule(indexHtml, '.boot-micro')).not.toContain('font-weight');
   });
 });
 
 describe('the editor glow', () => {
-  it('takes its colour from the per-theme glow token, in the editor and the landing sample', () => {
+  it('takes its colour from the per-theme glow token', () => {
     const glow = rule(indexCss, '.editor-manuscript-glow');
     expect(glow).toContain('var(--color-editor-glow)');
     expect(glow).not.toContain('--color-accent');
     expect(glow).not.toContain('--color-text-primary');
-    const landingGlow = rule(landing, '.landing-manuscript-glow');
-    expect(landingGlow).toContain('var(--color-editor-glow)');
-    expect(landingGlow).not.toContain('--color-accent');
   });
 
   it('is the brand marigold at 8% in both themes', () => {
@@ -187,15 +187,6 @@ describe('the editor glow', () => {
       expect(theme.colors.editorGlow).not.toContain('143, 199, 154');
       expect(theme.colors.editorGlow).not.toContain('230, 227, 220');
     }
-  });
-});
-
-describe('the landing sample "Saved here"', () => {
-  it('is not tinted green: roman neutral text with its tick', () => {
-    const saved = rule(landing, '.landing-saved');
-    expect(saved).not.toMatch(/--color-success|background/);
-    expect(saved).toContain('color: var(--color-text-secondary)');
-    expect(saved).not.toContain('font-style: italic');
   });
 });
 

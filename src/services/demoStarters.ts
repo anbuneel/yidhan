@@ -1,6 +1,6 @@
 /**
  * The Practice Space's starter notes and default state, apart from the storage code
- * in demoStorage.ts. The landing page hero renders these, so this module is on its
+ * in demoStorage.ts. The landing page shows these as note cards, so this module is on its
  * critical path; the reads, writes, migration and legacy-copy repair are not, and stay
  * in demoStorage.ts (item 61, step 5).
  */
@@ -49,11 +49,8 @@ export interface DemoState {
 
 const DEMO_STORAGE_VERSION = 1;
 
-/**
- * The note shown in the landing page hero. It is a starter too, so the page and the
- * Practice Space agree about what the first note looks like.
- */
-export const HERO_STARTER_NOTE_ID = 'starter-opening';
+/** Where the Practice Space keeps its notes in localStorage. */
+export const DEMO_STORAGE_KEY = 'yidhan-demo-state';
 
 /**
  * A new visitor's starters. The pinned "Welcome to Yidhan" note left this list on
@@ -62,7 +59,7 @@ export const HERO_STARTER_NOTE_ID = 'starter-opening';
  */
 export const STARTER_NOTES: DemoNote[] = [
   {
-    localId: HERO_STARTER_NOTE_ID,
+    localId: 'starter-opening',
     title: 'Opening draft',
     content: `<p>By nine, everyone in the building had received the same letter. Except Sam.</p>
 <p>He checked the empty mailbox again, then knocked on his neighbour’s door.</p>

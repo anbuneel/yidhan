@@ -14,6 +14,7 @@ import toast from 'react-hot-toast';
 import type { Tag } from '../types';
 import type { DerivedKeys } from '../lib/encryption';
 import { DEMO_CONTENT_STORAGE_KEY, hasDemoState } from '../services/demoStorage';
+import { forgetLandingDraft } from '../services/landingDraft';
 import { migrateDemoToAccount } from '../services/demoMigration';
 import { createEncryptedNote } from '../services/encryptedNotes';
 import { sanitizeText } from '../utils/sanitize';
@@ -96,6 +97,7 @@ export function useDemoMigration({
       hasMigratedDemoNotes.current = false;
       return;
     }
+    forgetLandingDraft();
     if (hasMigratedDemoNotes.current) return;
 
     // Wait for encryption keys before migrating so demo notes are encrypted.

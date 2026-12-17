@@ -18,7 +18,9 @@
  * opens sign-in or sign-up or leaves the public routes.
  *
  * public/boot.js makes the same decision before the bundle loads, to hide the static
- * landing shell whenever the app shell will start. Change both together;
+ * landing shell whenever the app shell will start, so a signed-in visitor never sees the
+ * landing page flash. It also sets the theme, as readInitialTheme in useAppTheme.ts does.
+ * It is a file because the CSP allows no inline scripts. Change both together;
  * appGate.test.ts runs boot.js against this function.
  */
 

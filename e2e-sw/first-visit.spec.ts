@@ -25,6 +25,7 @@
 
 import { test, expect, type Request } from '@playwright/test';
 import type { Server } from 'node:http';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { KB, readBudget, transferBytes } from '../scripts/bundle-budget-lib.mjs';
 import { buildForProduction, repoRoot, startStaticServer } from './productionBuild';
@@ -72,6 +73,21 @@ test.describe('first visit', () => {
 
   test.afterAll(() => {
     server?.close();
+  });
+
+  test('the built landing shell keeps the first screen the source has', async ({ browser }) => {
+    // The build strips comments and indentation from index.html (vite.config.ts). With
+    // JavaScript off, the shell is all there is.
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    const source = readFileSync(path.join(repoRoot, 'index.html'), 'utf8');
+    const letter = /<p class="boot-note">([^<]*)<\/p>/.exec(source)![1];
+    await page.goto(baseURL);
+    expect(await page.locator('.boot-note').textContent()).toBe(letter);
+    await expect(page.locator('.boot-ours')).toHaveCSS('background-color', /rgb\((22, 48, 38|51, 84, 66)\)/);
+    await expect(page.locator('.boot-cta')).toHaveCSS('border-radius', '8px');
+    expect(await page.content()).not.toContain('<!--');
+    await context.close();
   });
 
   test('the landing page loads before the service worker starts', async ({ page, context }) => {

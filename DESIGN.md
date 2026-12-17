@@ -25,7 +25,8 @@ sidebar-heavy layouts, no feature density, no tech-forward aesthetics.
 1. **Restraint over features.** Every element must earn its place. When in doubt,
    leave it out.
 2. **Quiet over bold.** No bold colour. Green is the one working colour. Marigold has
-   two jobs outside the logo: the mark on a pinned note (see Logo) and the editor glow.
+   two jobs outside the logo: the mark on a pinned note (see Logo) and the editor glow. The
+  landing page also draws the logo's sun large, twice (see Landing page).
 3. **Calm over engagement.** The interface should lower the heart rate, not raise
    it.
 4. **Craft over convention.** Sweat the details others skip.
@@ -67,7 +68,7 @@ The logo greens are `--color-brand-leaf` (the theme accent) and
 
 | Token | Value | Use |
 |---|---|---|
-| `--radius-card` | `2px 24px 4px 24px` | The leaf corner. Note cards, the editor sheet and the landing sheet only. A list row is not a card and has no corner |
+| `--radius-card` | `2px 24px 4px 24px` | The leaf corner. Note cards, the editor sheet, and the landing page's sheet and library picture only. A list row is not a card and has no corner |
 | `--radius-button` | `8px` | Every text button: Sign in, New note, Try writing, dialog and Settings actions |
 | `--radius-input` | `8px` | Inputs |
 | `--radius-plain` | `12px` | Modals, menus, toolbars, popovers, panels |
@@ -197,7 +198,7 @@ between sections. A divider in a note is a short centred hairline.
 The editor has a faint glow that follows the viewport, from `--color-editor-glow`: the
 brand marigold at 8%, in both themes. Every tint darkens the white sheet, and yellow
 darkens it least, so marigold reads as warm light where green or grey reads as a smudge.
-Do not swap it for the accent or a neutral shade. The landing sheet uses the same token. A ref-based scroll handler positions it (`CLAUDE.md`). Note
+Do not swap it for the accent or a neutral shade.  A ref-based scroll handler positions it (`CLAUDE.md`). Note
 cards carry a 3% accent tint at the bottom.
 
 ## Save and sync states
@@ -247,6 +248,25 @@ the dot of the i. Fraunces never ships as a font. Decisions: `DECISIONS.md`,
   `images/brand/export/`, retired artwork in `images/brand/archive/`.
 - **Regenerate**: `python scripts/brand/flatten.py` (needs `skia-pathops`), then
   `npm run icons:generate`, `npm run splash:generate` and `npm run og:generate`.
+
+## Landing page
+
+`DECISIONS.md`, 2026-12-17. Layout in `docs/ui-layout.md`.
+
+- **One idea: your side and ours.** The centre line splits the headline, the sheet, the
+  offer and the list of what we can see. Keep new sections on that line or on the text
+  inset.
+- **The logo at full size.** The sheet is the leaf, with the sun behind its top-left corner
+  and the logo's thin gap between them. The sun appears once more, half set, above the
+  ground. Those two are the only large marigold shapes in the product. Do not add a third.
+- **Deep green is our side and the ground.** `--color-brand-leaf-deep` in both themes, with
+  `--color-on-leaf-deep` for text on the sheet. On the dark page the sheet's half is lifted
+  with 24% of the accent, or it blends into the card beside it. The ground and the phone
+  set `data-theme="dark"`, so everything inside takes the dark tokens.
+- **The search field in the library picture is round** because the app's is. It is a
+  picture, not a control.
+- **Motion:** the low sun settles by a few pixels as it scrolls into view. Nothing else
+  moves, and it stays still under `prefers-reduced-motion`.
 
 ## Modals
 

@@ -60,8 +60,8 @@ describe('small polish (design critique K3, K6)', () => {
     expect(indicator).not.toContain('text-[11px]');
   });
 
-  it('wraps landing section bodies with text-wrap: pretty', () => {
+  it('wraps landing paragraphs with text-wrap: pretty', () => {
     const css = read('src/index.css');
-    expect(css).toMatch(/\.landing-section-body \{[^}]*text-wrap: pretty;/);
+    expect(css).toMatch(/\.landing-sub, \.landing-fact dd, \.landing-warning p \{[^}]*text-wrap: pretty;/);
   });
 });

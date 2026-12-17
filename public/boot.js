@@ -1,12 +1,5 @@
-// Runs before first paint, from index.html. Two jobs:
-// 1. Put the document in the theme the app will choose, so the landing shell and the
-//    first React render agree. Mirrors readInitialTheme in src/hooks/useAppTheme.ts.
-// 2. Hide the landing shell when it would be wrong: on any path but the home page, or
-//    whenever src/appGate.ts will start the app shell instead of the public one: a
-//    stored session, an auth callback in the URL, or share-target content. A signed-in
-//    visitor or an OAuth return never sees the landing flash. Mirrors shouldStartApp;
-//    src/appGate.test.ts runs this file to check the two agree.
-// Kept as a file rather than inline because the CSP allows only same-origin scripts.
+// Sets the theme and hides the landing shell before first paint. Mirrors src/appGate.ts,
+// which explains it, and useAppTheme.ts. Ships as written: keep notes there.
 (function () {
   var root = document.documentElement;
   var path = location.pathname.replace(/\/+$/, '') || '/';

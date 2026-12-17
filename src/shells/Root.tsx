@@ -39,9 +39,6 @@ function preloadEntryScreen(start: AppStart) {
   else if (route.name === 'notFound') void NotFoundPage.preload();
 }
 
-/** Stops the landing hero replaying its entrance when the app shell remounts it. */
-export const LANDING_HANDOFF_CLASS = 'landing-handoff';
-
 export function Root() {
   const [start, setStart] = useState<AppStart | null>(() =>
     shouldStartApp(readGateInput()) ? { fromPublicShell: false } : null
@@ -57,8 +54,6 @@ export function Root() {
   }, [initialStart]);
 
   const startApp = useCallback((next: AppStart) => {
-    // Only sign-in and sign-up remount the landing page under the auth modal.
-    if (next.authModal) document.documentElement.classList.add(LANDING_HANDOFF_CLASS);
     preloadEntryScreen(next);
     startTransition(() => {
       // Once started, the app shell owns every route; a second request changes nothing.

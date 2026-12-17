@@ -161,7 +161,7 @@ export function routeToPath(route: Route): string {
  * letter all keep it: a tab title is visible metadata, so a note's title never goes
  * there.
  */
-export const DEFAULT_DOCUMENT_TITLE = 'Yidhan — A calm, private place to write';
+export const DEFAULT_DOCUMENT_TITLE = 'Yidhan — Write anything. We can’t read it.';
 
 const PAGE_TITLES: Record<PublicPageName | 'demo' | 'notFound', string> = {
   security: 'Security',

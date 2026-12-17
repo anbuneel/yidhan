@@ -197,7 +197,7 @@ describe('the font tokens', () => {
     expect(rule).toBeDefined();
     // The title is a textarea. 16px !important beat its 2.25rem inline size, so on a
     // phone the title was the same size as the note text.
-    expect(rule).toMatch(/textarea:not\(\.editor-title\)/);
+    expect(rule).toMatch(/textarea:not\(\.editor-title, \.landing-note\)/);
     expect(rule).not.toMatch(/(^|,)\s*textarea\s*,/);
     for (const type of ['text', 'email', 'password', 'search']) {
       expect(rule).toContain(`input[type="${type}"]`);
@@ -251,7 +251,7 @@ describe('the landing shell', () => {
   });
 
   it('sets the shell headline in the display cut at 500, like the page', () => {
-    expect(style).toMatch(/\.boot-intro h1 \{ font-family: 'Newsreader Display', 'Newsreader', [^;]*; font-weight: 500;/);
+    expect(style).toMatch(/\.boot-hero h1 \{ font-family: 'Newsreader Display', 'Newsreader', [^;]*; font-weight: 500;/);
   });
 
   it('names no family that fonts.css does not declare', () => {
