@@ -204,14 +204,70 @@ describe('LandingPage', () => {
       expect(stored()!.notes[1]).toEqual(mine);
     });
 
-    it('still opens the practice space when the browser refuses storage', () => {
+    it.each([
+      ['Keep writing', 'onDemoDraftClick'],
+      ['Create an account', 'onStartWriting'],
+    ] as const)('stops once and says so when storage is refused, then %s goes on', (name, handler) => {
       const props = renderLanding();
       type('No room');
       const setItem = vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new Error('full'); });
-      fireEvent.click(screen.getAllByRole('button', { name: 'Keep writing' })[0]);
-      setItem.mockRestore();
-      expect(props.onDemoDraftClick).toHaveBeenCalledTimes(1);
+      // The lower button: the note itself is off screen, so focus has to go to it.
+      const button = () => screen.getAllByRole('button', { name }).at(-1)!;
+      fireEvent.click(button());
+
+      expect(props[handler]).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).toHaveTextContent(/can’t save your note\. copy it first/i);
+      expect(note()).toHaveFocus();
       expect(note()).toHaveValue('No room');
+      expect(note().selectionEnd! - note().selectionStart!).toBe('No room'.length);
+
+      fireEvent.click(button());
+      setItem.mockRestore();
+      expect(props[handler]).toHaveBeenCalledTimes(1);
+    });
+
+    it('a second press saves when storage is back, and new words are warned about again', () => {
+      const props = renderLanding();
+      type('Try twice');
+      const setItem = vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new Error('full'); });
+      fireEvent.click(screen.getAllByRole('button', { name: 'Create an account' })[0]);
+      type('Try twice, longer');
+      expect(screen.queryByRole('alert')).toBeNull();
+      fireEvent.click(screen.getAllByRole('button', { name: 'Create an account' })[0]);
+      expect(props.onStartWriting).not.toHaveBeenCalled();
+
+      setItem.mockRestore();
+      fireEvent.click(screen.getAllByRole('button', { name: 'Create an account' })[0]);
+      expect(ownNotes().map((n) => n.content)).toEqual(['<p>Try twice, longer</p>']);
+      expect(props.onStartWriting).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not warn over an untouched sample, whatever storage does', () => {
+      const props = renderLanding();
+      const setItem = vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new Error('full'); });
+      fireEvent.click(screen.getAllByRole('button', { name: 'Create an account' })[0]);
+      setItem.mockRestore();
+      expect(props.onStartWriting).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('stops over a damaged practice space too, and leaves it as it was', () => {
+      const props = renderLanding();
+      localStorage.setItem(DEMO_STORAGE_KEY, '{"version":1,"notes":[]}');
+      type('Keep me');
+      fireEvent.click(screen.getAllByRole('button', { name: 'Keep writing' })[0]);
+      expect(props.onDemoDraftClick).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+      expect(localStorage.getItem(DEMO_STORAGE_KEY)).toBe('{"version":1,"notes":[]}');
+    });
+
+    it('never shows the sample’s ciphertext beside other words when encryption fails', async () => {
+      renderLanding();
+      const encrypt = vi.spyOn(crypto.subtle, 'encrypt').mockRejectedValue(new Error('no crypto'));
+      type('Mine');
+      await waitFor(() => expect(screen.queryByRole('img', { name: /your note, encrypted/i })).toBeNull());
+      expect(document.body).not.toHaveTextContent(SAMPLE_CIPHERTEXT);
+      encrypt.mockRestore();
     });
 
     it('signing in forgets the words', () => {

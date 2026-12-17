@@ -48,6 +48,8 @@ sample cards show instead of four.
   `/demo/new`. "Create an account" saves them as a practice note first, then opens
   sign-up. They stay in the box on return, and are forgotten once someone signs in
   (`src/services/landingDraft.ts`).
+- If the browser refuses to store the words, the first press stops, selects the note and
+  says to copy it. A second press tries again, then goes on either way.
 - "See all the notes" is a real link to `/demo`, and each card to `/demo/n/<id>`. A plain
   click is routed in-app, a modified click is left to the browser. Opening a card opens
   that existing note (restoring that one starter if deleted, never duplicating an edited

@@ -290,16 +290,6 @@ nav {
   transform: scale(0.98);
 }
 
-/* Apply to common interactive elements on touch devices */
-@media (pointer: coarse) {
-  /* Buttons with explicit touch-press class get the effect */
-  .touch-press:active,
-  button.touch-press:active,
-  [role="button"].touch-press:active {
-    transform: scale(0.96);
-  }
-}
-
 /* ============================================
    VISUAL VIEWPORT (Keyboard Height)
    CSS variable set by useKeyboardHeight hook
@@ -307,21 +297,6 @@ nav {
 :root {
   --keyboard-height: 0px;
   --keyboard-visible: 0; /* 0 or 1, for conditional styling */
-}
-
-/* Line clamp utilities */
-.line-clamp-2 {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.line-clamp-4 {
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 /* Focus ring utility */

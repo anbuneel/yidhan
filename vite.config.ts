@@ -11,7 +11,14 @@ import { publicPageDocumentsPlugin } from './scripts/public-page-documents.mjs'
 const slimIndexHtml = {
   name: 'yidhan-slim-index-html',
   apply: 'build' as const,
-  transformIndexHtml: { order: 'post' as const, handler: (html: string) => html.replace(/<!--[\s\S]*?-->/g, '').replace(/\n +/g, '\n') },
+  transformIndexHtml: {
+    order: 'post' as const,
+    handler: (html: string) =>
+      html
+        .replace(/<!--[\s\S]*?-->/g, '')
+        .replace(/\n +/g, '\n')
+        .replace(/<style>[\s\S]*?<\/style>/g, (css) => css.replace(/([;{}]) +/g, '$1')),
+  },
 }
 
 // https://vite.dev/config/

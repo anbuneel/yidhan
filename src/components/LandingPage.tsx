@@ -85,6 +85,8 @@ export function LandingPage({
   const { isInstallable, isInstalled, triggerInstall } = useInstallPrompt();
   const [draft, setDraft] = useState(readLandingDraft);
   const [ciphertext, setCiphertext] = useState(SAMPLE_CIPHERTEXT);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const noteRef = useRef<HTMLTextAreaElement>(null);
   const justFocused = useRef(false);
 
   // The samples are the practice space's own starters, so a card opens the note it shows.
@@ -95,23 +97,28 @@ export function LandingPage({
     let isCurrent = true;
     encryptForDisplay(draft).then(
       (next) => isCurrent && setCiphertext(next),
-      () => {} // No Web Crypto here: the sample's ciphertext stays.
+      // No Web Crypto here. Show nothing, not another note's ciphertext.
+      () => isCurrent && setCiphertext('')
     );
     return () => {
       isCurrent = false;
     };
   }, [draft]);
 
-  const tryWriting = () => {
+  // When the browser refuses to store the visitor's words, stop once and say so: signing
+  // in clears the only copy. A second press tries again, then goes on either way.
+  const saveThen = (go: (noteId: string | null) => void) => () => {
     const noteId = saveLandingDraft();
-    if (noteId) onDemoNoteClick(noteId);
-    else onDemoDraftClick();
+    if (!noteId && isOwnDraft(draft) && !saveFailed) {
+      setSaveFailed(true);
+      noteRef.current?.focus();
+      noteRef.current?.select();
+      return;
+    }
+    go(noteId);
   };
-
-  const createAccount = () => {
-    saveLandingDraft();
-    onStartWriting();
-  };
+  const tryWriting = saveThen((noteId) => (noteId ? onDemoNoteClick(noteId) : onDemoDraftClick()));
+  const createAccount = saveThen(() => onStartWriting());
 
   const tryLabel = isOwnDraft(draft) ? 'Keep writing' : 'Try writing';
 
@@ -138,12 +145,14 @@ export function LandingPage({
                 </label>
                 <textarea
                   id="landing-note"
+                  ref={noteRef}
                   className="landing-note"
                   value={draft}
                   maxLength={5000}
                   onChange={(event) => {
                     writeLandingDraft(event.target.value);
                     setDraft(event.target.value);
+                    setSaveFailed(false);
                   }}
                   // The sample is selected on arrival, so the first key replaces it.
                   onFocus={(event) => {
@@ -161,9 +170,11 @@ export function LandingPage({
                 <p className="landing-half-label">
                   Our copy <span>Encrypted as you type</span>
                 </p>
-                <p className="landing-cipher" role="img" aria-label="Your note, encrypted. It can’t be read.">
-                  {ciphertext}
-                </p>
+                {ciphertext && (
+                  <p className="landing-cipher" role="img" aria-label="Your note, encrypted. It can’t be read.">
+                    {ciphertext}
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -177,7 +188,13 @@ export function LandingPage({
               <button type="button" onClick={createAccount} className="landing-text-action focus-ring">
                 Create an account
               </button>
-              <p className="landing-micro">You don’t need an account to try it.</p>
+              {saveFailed ? (
+                <p className="landing-micro" role="alert">
+                  This browser can’t save your note. Copy it first, then press the button again.
+                </p>
+              ) : (
+                <p className="landing-micro">You don’t need an account to try it.</p>
+              )}
             </div>
             <p className="landing-sub">
               Yidhan is a notes app that{' '}
@@ -327,43 +344,43 @@ export function LandingPage({
           JS entry and app-shell budgets. Rules checked by fonts.test.ts, themeCss.test.ts
           and buttonShape.test.ts stay here. */}
       <style>{`
-        .landing-canvas {
-          min-height: 100vh;
-          min-height: 100dvh;
-          display: flex;
-          flex-direction: column;
-          background: var(--page-background);
-          overflow-x: hidden;
-        }
-        .landing-headline {
-          font-family: var(--font-title);
-          font-weight: 500;
-          font-size: clamp(2.5rem, 5.5vw, 4.375rem);
-          line-height: 1.02;
-          letter-spacing: -0.025em;
-          margin: 0;
-          color: var(--color-text-primary);
-        }
-        .landing-cta {
-          font-family: var(--font-body);
-          font-size: 1.0625rem;
-          font-weight: 500;
-          background: var(--color-cta-bg);
-          color: var(--color-cta-text);
-          border: none;
-          border-radius: var(--radius-button);
-          padding: 0.8rem 2rem;
-          line-height: 1.5;
-          cursor: pointer;
-          transition: background-color 0.2s ease;
-        }
-        .landing-cta:hover { background: var(--color-cta-bg-hover); }
-        .landing-h2, .landing-close-title, .landing-fact dt, .landing-ledger-list, .landing-phone-title {
-          font-family: var(--font-title);
-          font-weight: 500;
-          letter-spacing: -0.015em;
-          color: var(--color-text-primary);
-        }
+.landing-canvas {
+min-height: 100vh;
+min-height: 100dvh;
+display: flex;
+flex-direction: column;
+background: var(--page-background);
+overflow-x: hidden;
+}
+.landing-headline {
+font-family: var(--font-title);
+font-weight: 500;
+font-size: clamp(2.5rem, 5.5vw, 4.375rem);
+line-height: 1.02;
+letter-spacing: -0.025em;
+margin: 0;
+color: var(--color-text-primary);
+}
+.landing-cta {
+font-family: var(--font-body);
+font-size: 1.0625rem;
+font-weight: 500;
+background: var(--color-cta-bg);
+color: var(--color-cta-text);
+border: none;
+border-radius: var(--radius-button);
+padding: 0.8rem 2rem;
+line-height: 1.5;
+cursor: pointer;
+transition: background-color 0.2s ease;
+}
+.landing-cta:hover { background: var(--color-cta-bg-hover); }
+.landing-h2, .landing-close-title, .landing-fact dt, .landing-ledger-list, .landing-phone-title {
+font-family: var(--font-title);
+font-weight: 500;
+letter-spacing: -0.015em;
+color: var(--color-text-primary);
+}
       `}</style>
     </div>
   );
