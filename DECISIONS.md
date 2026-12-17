@@ -19,6 +19,29 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-16 — Nested lists and checklists come before the App Store release
+
+**Status:** Active
+
+**Why:** The v1 editor opens a note read-only when it holds anything outside its subset
+(2026-12-11). On a real phone, the owner's own to-do note opened read-only because of one
+list inside a list. Indented lists and checklists are common in everyday notes, and a
+to-do list that cannot be ticked off on a phone is a gap a first user would meet.
+
+**Decision:** Editing nested lists and checklists is split out of item 171 as item 178,
+and lands before the App Store release (105). The rest of 171 still waits until after it.
+The fidelity rule does not change: a note with anything the editor cannot keep exactly
+still opens read-only.
+
+**Cost:** The release moves back by this work.
+
+**Rejected:** All of 171 before the release. It delays the release for formatting that is
+less common in short notes and can still be read on the phone.
+
+**Rejected:** Leaving lists until after the release, as first planned.
+
+---
+
 ## 2026-12-16 — iOS draws its own PDF for sharing and printing
 
 **Status:** Active

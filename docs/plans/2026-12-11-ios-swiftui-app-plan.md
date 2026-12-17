@@ -348,6 +348,8 @@ what it needs has landed; sessions with nothing between them run at the same tim
 - **Early from 172:** search (172-2) and export and settings (172-4) need only 166-2.
   Tags and trash (172-1) and letters (172-3) need 168.
 - **106** needs 166-1 and can run any time after it. **105** is last.
+- **178** (nested lists and checklists in the editor) lands before 105. It stays in
+  `docs/roadmap.md` until work on it starts (`DECISIONS.md`, 2026-12-16).
 
 **Steps that need the owner.** An agent does not do these, and a session that reaches
 one stops and says so.
@@ -467,10 +469,11 @@ HTML, edit it, and save HTML the web editor loads without changing it.
 - **v1 edits a subset of the web schema:** paragraphs, empty paragraphs, hard breaks
   (`<br>`), headings 1 to 3, bullet and ordered lists with one paragraph per item,
   bold and italic. Tiptap wraps every list item's text in `<p>`; the model does too.
-- **Read-only in v1, editable in #171:** nested lists, list items with more than one
-  paragraph, and everything else the web editor writes (`RichTextEditor.tsx`:
-  underline, strike, inline code, code blocks, blockquotes, links, horizontal rules,
-  text alignment, highlight, task lists).
+- **Read-only until #178, which lands before 105:** nested lists and task lists.
+- **Read-only in v1, editable in #171:** list items with more than one paragraph, and
+  everything else the web editor writes (`RichTextEditor.tsx`: underline, strike,
+  inline code, code blocks, blockquotes, links, horizontal rules, text alignment,
+  highlight).
 - **The corpus is decrypted stored HTML**, not `getHTML()` output. The web runs
   `getHTML()` through `validateNoteContentLength` and `sanitizeHtml` before it
   encrypts (`encryptedNotes.ts`), and the sanitizer drops attributes such as an
@@ -763,7 +766,8 @@ after signing in as user B.
 
 ## Out of scope for v1
 
-- The full editor schema: task lists, code, quotes, links, alignment, highlight (#171).
+- The full editor schema: code, quotes, links, alignment, highlight (#171). Nested lists
+  and task lists are in, as #178.
 - Encrypted backups, Markdown and account export on iOS (#173).
 - iPad and landscape layouts (#138). v1 runs on iPad as an iPhone app.
 - Widget, share extension, Siri Shortcuts (#137).
