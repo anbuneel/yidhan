@@ -67,8 +67,7 @@ struct DeletionSection: View {
                     .listRowBackground(Theme.bgPrimary)
             } else if deletion.status == .unavailable {
                 Text(DeletionCopy.statusUnavailable)
-                    .font(SessionFonts.notice)
-                    .foregroundStyle(Theme.textTertiary)
+                    .hintStyle()
                     .listRowBackground(Theme.bgPrimary)
             }
         } header: {
@@ -81,8 +80,7 @@ struct DeletionSection: View {
                 EmptyView()
             } else {
                 Text(DeletionCopy.readyToMoveOn)
-                    .font(SessionFonts.notice)
-                    .foregroundStyle(Theme.textTertiary)
+                    .hintStyle()
             }
         }
     }
@@ -142,8 +140,7 @@ struct LettingGoStep: View {
                 .font(SessionFonts.notice)
                 .foregroundStyle(Theme.textPrimary)
             Text(DeletionCopy.keepsakesBody)
-                .font(SessionFonts.notice)
-                .foregroundStyle(Theme.textTertiary)
+                .hintStyle()
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(14)

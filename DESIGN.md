@@ -292,13 +292,22 @@ and the theme tokens is replaced, not kept.
   Every font scales with Dynamic Type through `relativeTo:`, and layouts stack at the
   accessibility sizes. `AppFonts` sets the default and the UIKit appearance at launch;
   a bar with its own background ignores that, so its title is drawn in the view.
+- **Sizes.** Newsreader is set about 2pt above the size iOS would use for SF, because its
+  lowercase letters are about 19% shorter. Note text is 19, card and row previews 17,
+  settings rows and buttons 19, hints and labels 16, dates and tags 15. Nothing the app
+  draws in Newsreader goes below 15. `ReadingFonts.bodySize` is 1em for a note's margins,
+  indents and line spacing.
+- **Small text is `textSecondary`.** Text of 16pt or less never takes `textTertiary`,
+  which is for disabled controls, icons and larger quiet text. Hints that can wrap use
+  `hintStyle()`, which adds 3pt between lines.
 - **Screens, not panels.** Sign in, unlock, setup, recovery and confirm screens sit on
   the page colour with 24pt margins. No bordered, tinted panel around them: that is the
   web's centred card on a wide window, and on a phone it reads as a box in a box. The
   leaf mark heads sign-in.
 - **Choices are words.** A choice between two or three words (theme, text size, letter
   expiry) is words with the active one in `accentText` and underlined, as the tag
-  filter is. No segmented control, no filled chip. `WordChoice` draws it.
+  filter is. No segmented control, no filled chip. `WordChoice` draws it, one word per
+  line when the text is too large for a row.
 - **Lists and settings.** Rows on the page colour, split by hairlines. No
   inset-grouped white boxes and no row fills. Section names are small and secondary.
 - **Sheets.** The page colour, a Newsreader title, Cancel and Done in Newsreader. The

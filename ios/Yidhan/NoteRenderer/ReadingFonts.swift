@@ -10,10 +10,15 @@ import YidhanCore
 /// Dynamic Type scales it. If a font file fails to load, that face falls back to the
 /// matching system serif or monospaced font instead of drawing nothing.
 ///
-/// Sizes follow the web's ratios (src/index.css, `.rich-text-editor .ProseMirror`): body
-/// 1.2rem, h1 2.25rem, h2 1.75rem, h3 1.35rem, blockquote 1.35rem italic, code block
-/// 0.9rem, inline code 0.9em of its surrounding text. Scaled from iOS's 17pt body size.
+/// The body is the web's 1.2rem, about 19pt. It was 17, iOS's own body size, but
+/// Newsreader's lowercase letters are about 19% shorter than SF's, so it read like 14
+/// (`DECISIONS.md`, 2026-12-16). Headings grow less than the web's ratios would make
+/// them, so a heading 1 never passes the note's title.
 enum ReadingFonts {
+    /// The note body in points at the default Dynamic Type setting. 1em for block margins,
+    /// list indents and line spacing, in the reader and the editor.
+    static let bodySize: CGFloat = 19
+
     enum Role {
         case body, heading1, heading2, heading3, blockquote, codeBlock
 
@@ -28,15 +33,15 @@ enum ReadingFonts {
             self == .blockquote
         }
 
-        /// Base point size at the default Dynamic Type setting (17pt body = 1.2rem on web).
+        /// Base point size at the default Dynamic Type setting.
         var baseSize: CGFloat {
             switch self {
-            case .body: 17
-            case .heading1: 32       // 2.25 / 1.2 * 17
-            case .heading2: 25       // 1.75 / 1.2 * 17
-            case .heading3: 19       // 1.35 / 1.2 * 17
-            case .blockquote: 19     // 1.35 / 1.2 * 17
-            case .codeBlock: 13      // 0.9 / 1.2 * 17
+            case .body: ReadingFonts.bodySize
+            case .heading1: 32
+            case .heading2: 26
+            case .heading3: 21
+            case .blockquote: 21
+            case .codeBlock: 15
             }
         }
 

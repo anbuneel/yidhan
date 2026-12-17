@@ -274,8 +274,7 @@ struct SettingsScreen: View {
 
     private func hint(_ text: String) -> some View {
         Text(text)
-            .font(SessionFonts.notice)
-            .foregroundStyle(Theme.textTertiary)
+            .hintStyle()
     }
 }
 

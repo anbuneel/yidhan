@@ -53,7 +53,7 @@ struct NoteBlocksView: View {
 
     @Environment(\.insideTaskList) private var insideTaskList
     /// 1em of note text, scaled with Dynamic Type.
-    @ScaledMetric(relativeTo: .body) private var em: CGFloat = 17
+    @ScaledMetric(relativeTo: .body) private var em: CGFloat = ReadingFonts.bodySize
 
     var body: some View {
         if isTopLevel {

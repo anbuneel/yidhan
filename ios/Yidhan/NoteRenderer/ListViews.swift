@@ -41,7 +41,7 @@ enum ListMetrics {
     /// inside one item, sit as far apart as wrapped lines do, plus any margin. SwiftUI
     /// adds line spacing only between the lines of one text, so lists add it there.
     static func leading(_ style: NoteTextStyle, em: CGFloat) -> CGFloat {
-        style.lineSpacing * em / 17
+        style.lineSpacing * em / ReadingFonts.bodySize
     }
 
     /// The marker sits on the first line's baseline when the item opens with text; beside
@@ -66,7 +66,7 @@ struct MarkedListView: View {
     @Environment(\.noteTextStyle) private var style
     @Environment(\.insideTaskList) private var insideTaskList
     @Environment(\.readingScale) private var readingScale
-    @ScaledMetric(relativeTo: .body) private var em: CGFloat = 17
+    @ScaledMetric(relativeTo: .body) private var em: CGFloat = ReadingFonts.bodySize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -118,7 +118,7 @@ struct TaskListView: View {
     @Environment(\.noteTextStyle) private var style
     @Environment(\.noteTextStruck) private var struck
     @Environment(\.insideTaskList) private var insideTaskList
-    @ScaledMetric(relativeTo: .body) private var em: CGFloat = 17
+    @ScaledMetric(relativeTo: .body) private var em: CGFloat = ReadingFonts.bodySize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

@@ -76,15 +76,14 @@ struct BiometricSettingRow: View {
                 .tint(Theme.accent)
                 .disabled(state.isWorking)
                 Text(BiometricCopy.settingHint(state.kind))
-                    .font(SessionFonts.notice)
-                    .foregroundStyle(Theme.textTertiary)
+                    .hintStyle()
                     .fixedSize(horizontal: false, vertical: true)
                 if let note = state.note {
                     SessionNotice(text: note)
                 }
             }
             .padding(.vertical, 4)
-            .listRowBackground(Theme.cardBg)
+            .listRowBackground(Theme.bgPrimary)
         }
     }
 }

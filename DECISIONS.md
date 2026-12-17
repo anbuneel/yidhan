@@ -19,6 +19,34 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-16 — iOS sets Newsreader larger instead of changing the font
+
+**Status:** Active
+
+**Why:** A UI designer found the iPhone app hard to read and said its font was better
+suited to print. Measured, Newsreader's lowercase letters are 0.426 of the point size
+and SF's are 0.526, so they are about 19% shorter. The app used Newsreader at iOS's own
+sizes: note text at 17pt read like SF at 14, and dates and tags at 13pt like SF at 10.5.
+The smallest text was also in the lightest grey.
+
+**Decision:** Every Newsreader size on iOS goes up by about 2pt, small text moves from
+`textTertiary` to `textSecondary`, and wrapped hints get more line spacing. The owner
+chose this from screenshots of three versions. The font, and the rule that there is no
+sans-serif, do not change. The web is unchanged: its note text was already about 19px.
+
+**Rejected:** SF for settings, buttons, dates and tags, with Newsreader kept for notes
+and titles. Settings was the easiest to scan that way, but it reverses the one-serif
+decision (2026-11-09) for one person's comment. It is the next step if small text is
+still reported as hard to read at the new sizes.
+
+**Rejected:** Replacing Newsreader. The complaint was mostly about size, and the font
+carries much of the app's character.
+
+**Rejected:** Darkening `textTertiary` itself. The web shares the token, and disabled
+controls need a grey lighter than the text around them.
+
+---
+
 ## 2026-12-15 — iOS Lock now keeps the Face ID key
 
 **Status:** Active

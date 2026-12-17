@@ -116,7 +116,7 @@ private struct KeptDraftRow: View {
             if let draft = offer.draft {
                 Text(Date(timeIntervalSince1970: TimeInterval(draft.keptAt) / 1000), format: .dateTime.month().day().hour().minute())
                     .font(LibraryFonts.date)
-                    .foregroundStyle(Theme.textTertiary)
+                    .foregroundStyle(Theme.textSecondary)
             }
             Text(verbatim: KeptDraftCopy.standing(standing))
                 .font(LibraryFonts.preview)
@@ -195,7 +195,7 @@ private struct KeptDraftOfferModifier: ViewModifier {
                 .foregroundStyle(Theme.textPrimary)
             if let draft = offer.draft {
                 Text(Date(timeIntervalSince1970: TimeInterval(draft.keptAt) / 1000), format: .dateTime.month().day().hour().minute())
-                    .foregroundStyle(Theme.textTertiary)
+                    .foregroundStyle(Theme.textSecondary)
                     .accessibilityIdentifier("kept-draft-offer-time")
             }
             Text(verbatim: refusal == .unsavedWordsOnScreen ? KeptDraftCopy.unsavedOnScreen : KeptDraftCopy.standing(standing))
@@ -222,7 +222,8 @@ private struct KeptDraftOfferModifier: ViewModifier {
             .foregroundStyle(Theme.accentText)
             .buttonStyle(.borderless)
         }
-        .font(.subheadline)
+        .font(SessionFonts.notice)
+        .lineSpacing(3)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.vertical, 12)

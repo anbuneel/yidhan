@@ -182,7 +182,7 @@ struct SearchResultRow: View {
                 if let date = note.shownDate {
                     Text(verbatim: LibraryTime.relative(date, now: now))
                         .font(LibraryFonts.date)
-                        .foregroundStyle(Theme.textTertiary)
+                        .foregroundStyle(Theme.textSecondary)
                         .lineLimit(1)
                         .layoutPriority(1)
                 }
@@ -201,7 +201,7 @@ struct SearchResultRow: View {
             if let first = note.tags.first {
                 Text(verbatim: note.tags.count > 1 ? "\(first.name) +\(note.tags.count - 1)" : first.name)
                     .font(LibraryFonts.tag)
-                    .foregroundStyle(Theme.textTertiary)
+                    .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
             }
         }

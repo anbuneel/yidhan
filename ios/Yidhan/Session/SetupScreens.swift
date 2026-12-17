@@ -73,7 +73,7 @@ private struct StepLabel: View {
     var body: some View {
         Text(SetupCopy.stepLabel(step))
             .font(SessionFonts.label)
-            .foregroundStyle(Theme.textTertiary)
+            .foregroundStyle(Theme.textSecondary)
             .padding(.bottom, 8)
     }
 }
@@ -135,8 +135,7 @@ struct SetupPassphraseStep: View {
             }
 
             Text(SetupCopy.tagsNotice)
-                .font(SessionFonts.notice)
-                .foregroundStyle(Theme.textTertiary)
+                .hintStyle()
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, 10)
 
@@ -192,8 +191,7 @@ struct SetupPassphraseStep: View {
         }
         .padding(.bottom, 6)
         Text(SetupCopy.suggestionNote)
-            .font(SessionFonts.notice)
-            .foregroundStyle(Theme.textTertiary)
+            .hintStyle()
             .fixedSize(horizontal: false, vertical: true)
             .padding(.bottom, 12)
 
@@ -269,8 +267,7 @@ struct SetupPassphraseStep: View {
         .padding(.bottom, 6)
         if !confirmation.isEmpty, !passphrase.utf16.elementsEqual(confirmation.utf16) {
             Text(SetupCopy.notMatchingYet)
-                .font(SessionFonts.notice)
-                .foregroundStyle(Theme.textTertiary)
+                .hintStyle()
                 .padding(.bottom, 6)
         }
         if !PassphraseSuggestion.words.isEmpty {
@@ -437,8 +434,7 @@ struct SetupConfirmKeyStep: View {
         }
         if !typed.isEmpty, !matches {
             Text(SetupCopy.keyNotMatchingYet)
-                .font(SessionFonts.notice)
-                .foregroundStyle(Theme.textTertiary)
+                .hintStyle()
                 .padding(.bottom, 6)
         }
 

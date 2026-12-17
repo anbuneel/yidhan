@@ -343,7 +343,7 @@ struct DatabaseBehindBanner: View {
                 Spacer()
                 Text(verbatim: SyncCopy.databaseVersions(applied: applied, required: required))
                     .font(LibraryFonts.tag)
-                    .foregroundStyle(Theme.textTertiary)
+                    .foregroundStyle(Theme.textSecondary)
             }
         }
         .padding(16)

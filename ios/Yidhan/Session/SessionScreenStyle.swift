@@ -9,14 +9,14 @@ enum SessionFonts {
     private static let regular = "Newsreader16pt-Regular"
     private static let semibold = "Newsreader16pt-SemiBold"
 
-    static let title = Font.custom(regular, size: 30, relativeTo: .title)
-    static let body = Font.custom(regular, size: 16, relativeTo: .subheadline)
-    static let label = Font.custom(regular, size: 14, relativeTo: .footnote)
+    static let title = Font.custom(regular, size: 32, relativeTo: .title)
+    static let body = Font.custom(regular, size: 18, relativeTo: .subheadline)
+    static let label = Font.custom(regular, size: 16, relativeTo: .footnote)
     /// 16 pt or more, so an input never sits below the iOS minimum.
-    static let field = Font.custom(regular, size: 17, relativeTo: .body)
-    static let button = Font.custom(semibold, size: 17, relativeTo: .body)
-    static let quietButton = Font.custom(semibold, size: 14, relativeTo: .footnote)
-    static let notice = Font.custom(regular, size: 14, relativeTo: .footnote)
+    static let field = Font.custom(regular, size: 19, relativeTo: .body)
+    static let button = Font.custom(semibold, size: 19, relativeTo: .body)
+    static let quietButton = Font.custom(semibold, size: 16, relativeTo: .footnote)
+    static let notice = Font.custom(regular, size: 16, relativeTo: .footnote)
 }
 
 /// A full screen: the content straight on the page colour, 24 pt from the edges. No
@@ -132,6 +132,16 @@ struct SessionQuietButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+extension View {
+    /// A hint under a field or a setting: the notice size in `textSecondary`, with room
+    /// between its lines. Newsreader's own line height is tight at this size.
+    func hintStyle() -> some View {
+        font(SessionFonts.notice)
+            .foregroundStyle(Theme.textSecondary)
+            .lineSpacing(3)
     }
 }
 

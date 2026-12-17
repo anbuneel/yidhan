@@ -54,7 +54,7 @@ struct TagFilterBar: View {
                     Button(action: onAdd) {
                         Text(verbatim: TagCopy.addFilterTag)
                             .font(LibraryFonts.filterAdd)
-                            .foregroundStyle(Theme.textTertiary)
+                            .foregroundStyle(Theme.textSecondary)
                             .padding(.horizontal, 4)
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
@@ -536,7 +536,7 @@ private struct FadedNoteRow: View {
             }
             Text(verbatim: NoteActionCopy.countdown(daysRemaining: FadedNoteRetention.daysRemaining(deletedAt: faded.deletedAt, now: now)))
                 .font(LibraryFonts.date)
-                .foregroundStyle(Theme.textTertiary)
+                .foregroundStyle(Theme.textSecondary)
             if faded.note.syncState == .conflict {
                 Text(NoteActionCopy.resolveFirst)
                     .font(LibraryFonts.date)
