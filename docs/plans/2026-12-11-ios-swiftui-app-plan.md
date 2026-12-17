@@ -703,7 +703,8 @@ and the resend limit, and an email reaches a relay address.
   importer's limits: 1,000 notes and 10 MiB per file, titles and content within the
   title rule. A larger library splits into several files. Locked notes are left out
   and the count is shown. Single-note JSON is not offered: the web importer cannot
-  read it. Markdown, the account export and backups are #173.
+  read it. Markdown, the account export and backups are #173. One note can
+  be shared as a PDF, printed or copied as text from its share menu (2026-12-16).
 - Settings: theme, text size, auto-lock.
 
 **Done when** each bullet works on a device against production, and the web imports

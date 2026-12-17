@@ -1,7 +1,7 @@
 import Foundation
 
-/// What Copy puts on the pasteboard when a save fails: the note's words as plain text,
-/// so nothing is lost if the save never succeeds.
+/// What Copy puts on the pasteboard, after a failed save or from the share menu: the
+/// note's words as plain text.
 ///
 /// The layout follows the web's `formatNoteForClipboard` (`src/utils/noteClipboard.ts`):
 /// the title, or "Untitled", then a blank line, then the body. In the body, one line per
@@ -17,6 +17,31 @@ public enum NoteCopyText {
     public static func text(title: String, document: EditableDocument) -> String {
         let shownTitle = title.isEmpty ? NoteTitleRule.placeholder : title
         return shownTitle + "\n\n" + body(document)
+    }
+
+    /// The same layout for a note the editor does not open, which can hold more: "[x] " and
+    /// "[ ] " before a task, "> " before each line of a quote, "---" for a rule, two spaces
+    /// for each list a list sits in, and code as it is stored.
+    public static func text(title: String, document: NoteDocument) -> String {
+        let shownTitle = title.isEmpty ? NoteTitleRule.placeholder : title
+        let body = PrintedBlock.blocks(of: document).map(line).joined(separator: "\n")
+        return shownTitle + "\n\n" + NoteValidation.ecmaScriptTrim(body)
+    }
+
+    private static func line(_ block: PrintedBlock) -> String {
+        let marker = switch block.marker {
+        case .bullet?: "• "
+        case .number(let number)?: "\(number). "
+        case .checkbox(let isChecked)?: isChecked ? "[x] " : "[ ] "
+        case nil: ""
+        }
+        let indent = String(repeating: "  ", count: max(0, block.listDepth - 1))
+        let words = block.kind == .rule ? "---" : block.text
+        let quote = String(repeating: "> ", count: block.quoteDepth)
+        return (indent + marker + words)
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .map { quote + $0 }
+            .joined(separator: "\n")
     }
 
     static func body(_ document: EditableDocument) -> String {

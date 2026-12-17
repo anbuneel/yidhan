@@ -19,6 +19,31 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-16 — iOS draws its own PDF for sharing and printing
+
+**Status:** Active
+
+**Why:** The iPhone app could share a note only as a letter. People also need a file, a
+printout or plain text. All three are readable copies that leave the encrypted app, so
+where the bytes go and when the screen closes matter as much as the layout.
+
+**Decision:** The app lays the note out itself with TextKit, from the parsed note, and
+makes one PDF in memory. Share as PDF and Print use the same file. The menu says these
+copies are not encrypted. The app writes no file, and a lock closes the share sheet, the
+print panel and anything opened from them.
+
+**Rejected:** Loading the note's HTML in a web view and printing that. It needs less
+layout code, but it gives untrusted note HTML a browser engine with network access, and
+the app has none today.
+
+**Rejected:** Printing the note screen's own view. It carries the theme, Dynamic Type and
+a phone's width, and breaks lines across pages.
+
+**Rejected:** Markdown in the same menu. It is part of roadmap item 173, with backups and
+account export.
+
+---
+
 ## 2026-12-16 — iOS sets Newsreader larger instead of changing the font
 
 **Status:** Active
