@@ -208,6 +208,7 @@ private struct SyncedNoteView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var letter: LetterSheetModel?
     @State private var pickingTags = false
+    @State private var sharing: ShareRequest?
 
     var body: some View {
         // Read so a pin or tag change made anywhere redraws the menu and the tag line.
@@ -234,18 +235,9 @@ private struct SyncedNoteView: View {
                         }
                     }
                 }
-                // Not over a note trashed or deleted on another device (172-1's banner).
-                if editable, notes.sharesLetters, !notes.removedElsewhere(noteId) {
+                if !notes.isRetired, model.offersCopies {
                     ToolbarItem(placement: .topBarTrailing) {
-                        // 172-3. Saves the words on screen first; the sheet waits for them
-                        // to sync before it shares.
-                        Button(LetterCopy.menuItem, systemImage: "square.and.arrow.up") {
-                            // A failed save keeps its banner with Retry and Copy, and no
-                            // sheet opens: the stored version is not the words on screen.
-                            guard model.flush(.checkpoint) else { return }
-                            letter = notes.letterSheet(for: noteId)
-                        }
-                        .accessibilityIdentifier("note-share-letter")
+                        NoteShareMenu(model: model, onLetter: letterAction) { sharing = $0 }
                     }
                 }
             }
@@ -260,6 +252,9 @@ private struct SyncedNoteView: View {
                 }
             }
             .keptDraftOffer(notes: notes, noteId: noteId)
+            // A lock or a close takes the share sheet or print panel with it, even if
+            // this view is still on its way out.
+            .background(ShareSheet(request: notes.isRetired || model.isClosed ? nil : sharing) { sharing = nil })
             .sheet(isPresented: $pickingTags) { TagPickerSheet(actions: notes.actions, noteId: noteId) }
             .sheet(item: $letter) { sheet in
                 // The root view's cover does not reach a sheet. The link's key is on
@@ -280,6 +275,22 @@ private struct SyncedNoteView: View {
             // A read-only or locked note leaves by the system Back, which calls no close:
             // drop its model here, so a later open reads the stored copy again.
             .onDisappear { if model.autosaver == nil { notes.closed(noteId) } }
+    }
+
+    /// No letter for a read-only note, nor over a note trashed or deleted on another
+    /// device (172-1's banner). A copy of the words on screen is still fine there.
+    private var letterAction: (() -> Void)? {
+        guard model.autosaver != nil, notes.sharesLetters, !notes.removedElsewhere(noteId) else { return nil }
+        return { shareLetter() }
+    }
+
+    /// 172-3. Saves the words on screen first; the sheet waits for them to sync before it
+    /// shares.
+    private func shareLetter() {
+        // A failed save keeps its banner with Retry and Copy, and no sheet opens: the
+        // stored version is not the words on screen.
+        guard model.flush(.checkpoint) else { return }
+        letter = notes.letterSheet(for: noteId)
     }
 }
 
@@ -343,7 +354,7 @@ struct DatabaseBehindBanner: View {
                 Spacer()
                 Text(verbatim: SyncCopy.databaseVersions(applied: applied, required: required))
                     .font(LibraryFonts.tag)
-                    .foregroundStyle(Theme.textTertiary)
+                    .foregroundStyle(Theme.textSecondary)
             }
         }
         .padding(16)

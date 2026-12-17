@@ -32,7 +32,7 @@ struct SyncStatusLineView: View {
                     } else if let caption = line.caption {
                         Text(verbatim: caption)
                             .font(LibraryFonts.tag)
-                            .foregroundStyle(Theme.textTertiary)
+                            .foregroundStyle(Theme.textSecondary)
                     }
                 }
                 Spacer(minLength: 0)

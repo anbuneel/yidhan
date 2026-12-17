@@ -142,14 +142,14 @@ struct NoteCard: View {
     private func tagText(_ line: String) -> some View {
         Text(verbatim: line)
             .font(LibraryFonts.tag)
-            .foregroundStyle(Theme.textTertiary)
+            .foregroundStyle(Theme.textSecondary)
             .lineLimit(1)
     }
 
     private func dateText(_ text: String) -> some View {
         Text(verbatim: text)
             .font(LibraryFonts.date)
-            .foregroundStyle(Theme.textTertiary)
+            .foregroundStyle(Theme.textSecondary)
             .lineLimit(1)
     }
 
@@ -166,7 +166,7 @@ private struct CardSyncLine: View {
         case .pending:
             Text(verbatim: SyncCopy.pending)
                 .font(LibraryFonts.date)
-                .foregroundStyle(Theme.textTertiary)
+                .foregroundStyle(Theme.textSecondary)
                 .padding(.top, 8)
         case .conflict:
             Label(SyncCopy.conflict, systemImage: "exclamationmark.triangle")

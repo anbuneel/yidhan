@@ -14,7 +14,7 @@ enum AppFonts {
     static let semiboldName = "Newsreader16pt-SemiBold"
 
     /// The default for any `Text` with no font of its own.
-    static let body = Font.custom(regularName, size: 17, relativeTo: .body)
+    static let body = Font.custom(regularName, size: 19, relativeTo: .body)
 
     static func uiFont(_ name: String, size: CGFloat, style: UIFont.TextStyle) -> UIFont {
         // A missing face falls back to the system serif, never to nothing.
@@ -27,12 +27,12 @@ enum AppFonts {
     /// Sets the UIKit appearance the SwiftUI bars and controls draw with. Call once,
     /// before the first window.
     @MainActor static func applyToSystemControls() {
-        let title = uiFont(semiboldName, size: 18, style: .headline)
-        let largeTitle = uiFont(regularName, size: 32, style: .largeTitle)
-        let barButton = uiFont(regularName, size: 17, style: .body)
-        let segment = uiFont(regularName, size: 15, style: .subheadline)
-        let segmentSelected = uiFont(semiboldName, size: 15, style: .subheadline)
-        let field = uiFont(regularName, size: 17, style: .body)
+        let title = uiFont(semiboldName, size: 20, style: .headline)
+        let largeTitle = uiFont(regularName, size: 34, style: .largeTitle)
+        let barButton = uiFont(regularName, size: 19, style: .body)
+        let segment = uiFont(regularName, size: 17, style: .subheadline)
+        let segmentSelected = uiFont(semiboldName, size: 17, style: .subheadline)
+        let field = uiFont(regularName, size: 19, style: .body)
 
         let bar = UINavigationBar.appearance()
         bar.titleTextAttributes = [.font: title]

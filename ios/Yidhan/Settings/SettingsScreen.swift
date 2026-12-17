@@ -70,7 +70,7 @@ struct SettingsScreen: View {
         }
         .tint(Theme.accent)
         .background(
-            ExportShareSheet(files: isSharing ? exporter.files : nil) {
+            ShareSheet(request: isSharing ? .share(exporter.files.map(SharedFile.init)) : nil) {
                 // The sheet closed: let the files go. Sharing again builds them again.
                 isSharing = false
                 exporter.stop()
@@ -274,8 +274,7 @@ struct SettingsScreen: View {
 
     private func hint(_ text: String) -> some View {
         Text(text)
-            .font(SessionFonts.notice)
-            .foregroundStyle(Theme.textTertiary)
+            .hintStyle()
     }
 }
 

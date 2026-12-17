@@ -14,32 +14,39 @@ struct WordChoice<Value: Hashable>: View {
     let choose: (Value) -> Void
 
     var body: some View {
-        HStack(spacing: 20) {
-            ForEach(options, id: \.self) { option in
-                let selected = option == selection
-                Button { choose(option) } label: {
-                    Text(title(option))
-                        .font(selected ? WordChoiceFonts.selected : WordChoiceFonts.regular)
-                        .foregroundStyle(color(selected: selected))
-                        .overlay(alignment: .bottom) {
-                            if selected {
-                                Rectangle()
-                                    .fill(Theme.accentText)
-                                    .frame(height: 1)
-                                    .offset(y: 4)
-                            }
-                        }
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(!isEnabled)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-                .accessibilityIdentifier(identifier?(option) ?? "")
-            }
+        // One row, or one word per line when the text is too large for a row. A word is
+        // never broken.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 20) { words }
+            VStack(alignment: .leading, spacing: 4) { words }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
+    }
+
+    private var words: some View {
+        ForEach(options, id: \.self) { option in
+            let selected = option == selection
+            Button { choose(option) } label: {
+                Text(title(option))
+                    .font(selected ? WordChoiceFonts.selected : WordChoiceFonts.regular)
+                    .foregroundStyle(color(selected: selected))
+                    .overlay(alignment: .bottom) {
+                        if selected {
+                            Rectangle()
+                                .fill(Theme.accentText)
+                                .frame(height: 1)
+                                .offset(y: 4)
+                        }
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!isEnabled)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityIdentifier(identifier?(option) ?? "")
+        }
     }
 
     private func color(selected: Bool) -> Color {
@@ -49,6 +56,6 @@ struct WordChoice<Value: Hashable>: View {
 }
 
 enum WordChoiceFonts {
-    static let regular = Font.custom(AppFonts.regularName, size: 16, relativeTo: .callout)
-    static let selected = Font.custom(AppFonts.semiboldName, size: 16, relativeTo: .callout)
+    static let regular = Font.custom(AppFonts.regularName, size: 18, relativeTo: .callout)
+    static let selected = Font.custom(AppFonts.semiboldName, size: 18, relativeTo: .callout)
 }

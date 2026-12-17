@@ -252,7 +252,8 @@ private struct FailedSaveBanner: View {
                 .buttonStyle(BannerButtonStyle(primary: false))
                 .accessibilityIdentifier("note-save-copy")
         }
-        .font(.subheadline)
+        .font(SessionFonts.notice)
+        .lineSpacing(3)
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .background(Theme.bgSecondary, in: RoundedRectangle(cornerRadius: 10))
@@ -272,7 +273,7 @@ private struct BannerButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.subheadline.weight(.medium))
+            .font(SessionFonts.quietButton)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .foregroundStyle(primary ? Theme.ctaText : Theme.textSecondary)

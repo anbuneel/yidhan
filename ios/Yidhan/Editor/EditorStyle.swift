@@ -12,8 +12,8 @@ import YidhanCore
 struct EditorStyle {
     let traits: UITraitCollection
 
-    /// 1em of note text, scaled: the reader's `@ScaledMetric(relativeTo: .body) em = 17`.
-    var em: CGFloat { UIFontMetrics(forTextStyle: .body).scaledValue(for: 17, compatibleWith: traits) }
+    /// 1em of note text, scaled: the reader's `@ScaledMetric(relativeTo: .body) em`.
+    var em: CGFloat { UIFontMetrics(forTextStyle: .body).scaledValue(for: ReadingFonts.bodySize, compatibleWith: traits) }
 
     static let textNote = uiColor(Theme.textNote)
     static let textPrimary = uiColor(Theme.textPrimary)
@@ -42,7 +42,7 @@ struct EditorStyle {
 
     /// Line spacing in points: the reader's `NoteTextStyle.lineSpacing`, scaled.
     func lineSpacing(for kind: EditorBlockKind) -> CGFloat {
-        Self.textStyle(for: kind).lineSpacing * em / 17
+        Self.textStyle(for: kind).lineSpacing * em / ReadingFonts.bodySize
     }
 
     /// The space above a paragraph, as the reader spaces blocks: 1em between top-level

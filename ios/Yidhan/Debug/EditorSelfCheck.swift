@@ -1,4 +1,5 @@
 #if DEBUG
+import PDFKit
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -98,6 +99,12 @@ struct EditorSelfCheck {
         await check("select all, then paste plain text; undo", selectAllThenPaste)
         await check("a selection across numbered items, typed over; undo", selectionAcrossNumberedItemsTyped)
         await check("select all in an empty note, then type; undo", selectAllInEmptyNoteThenType)
+        await check("a locked, unreadable or closed note offers no copy, PDF or print", nothingToShare)
+        await check("the share menu's copy leaves the failed-save banner up", sharingAfterAFailedSave)
+        await check("a PDF holds the words on screen, every block, and only safe links", pdfContent)
+        await check("a long note's PDF keeps every line, and headings with their text", pdfPages)
+        await check("sharing writes no file", sharingWritesNoFile)
+        await check("the share sheet closes when its request or its screen goes", shareSheetGoesWithItsScreen)
         log("EDITOR-SELF-CHECK DONE passed=\(tally.passed) failed=\(tally.failed)")
         return tally.failed
     }
@@ -1219,6 +1226,171 @@ extension EditorSelfCheck {
         saver.title = "T2"
         try expect(model.showsFailedSaveBanner, "no banner after a title change")
         return nil
+    }
+
+    // MARK: Sharing
+
+    fileprivate func nothingToShare() async throws -> String? {
+        let key = try await screenKeys()
+        let other = try await fakeKey("another fake self-check passphrase")
+        let store = CountingStore(userId: Self.user)
+        let board = UIPasteboard.withUniqueName()
+        board.string = "before"
+        func refuses(_ model: NoteScreenModel, _ what: String) throws {
+            try expect(!model.offersCopies, "\(what) offers copies")
+            try expect(model.pdfFile == nil, "\(what) makes a PDF")
+            try expect(!model.copyForSharing(to: board) && board.string == "before", "\(what) reached the clipboard")
+        }
+        let locked = NoteScreenModel(opening: try opening("<p>a</p>", title: "Fake", sealedWith: other, openedWith: key)) { note, session in
+            NoteAutosaver(note: note, session: session, store: store, keys: { nil })
+        }
+        guard case .locked = locked.content else { throw Failure(description: "not locked") }
+        try refuses(locked, "a locked note")
+
+        let editable = try screenModel("<p>a</p>", title: "T", store: store, key: key)
+        try expect(editable.offersCopies, "an open note offers no copies")
+        editable.leaveWithoutSaving()
+        try refuses(editable, "a closed note")
+
+        let readOnly = try screenModel("<p><a href=\"https://example.com/\">link</a></p>", title: "T", store: store, key: key)
+        try expect(readOnly.autosaver == nil && readOnly.offersCopies && readOnly.pdfFile != nil, "a read-only note cannot be shared")
+        try expect(readOnly.copyForSharing(to: board) && board.string == "T\n\nlink", "read-only copy: \(board.string ?? "nil")")
+        try expect(store.attempts == 0, "sharing wrote the note")
+        return nil
+    }
+
+    fileprivate func sharingAfterAFailedSave() async throws -> String? {
+        let key = try await screenKeys()
+        let store = CountingStore(userId: Self.user)
+        store.failing = true
+        let model = try screenModel("<p>ab</p>", title: "T", store: store, key: key)
+        let hosting = await host(model)
+        defer { hosting.view.removeFromSuperview() }
+        guard let c = model.controller else { throw Failure(description: "not editable") }
+        c.textView.becomeFirstResponder()
+        c.textView.selectedRange = NSRange(location: 2, length: 0)
+        type("c", in: c)
+        _ = model.flush(.background)
+        let board = UIPasteboard.withUniqueName()
+        try expect(model.copyForSharing(to: board) && board.string == "T\n\nabc", "copied \(board.string ?? "nil")")
+        try expect(model.showsFailedSaveBanner, "the share menu's copy hid the banner")
+        // A word still composing is on screen, so it is in the copy and in the PDF.
+        c.textView.setMarkedText("\u{304B}", selectedRange: NSRange(location: 1, length: 0))
+        try expect(try pdfText(model.pdfFile).contains("abc\u{304B}"), "the PDF left out composing text")
+        return nil
+    }
+
+    fileprivate func pdfContent() async throws -> String? {
+        let key = try await screenKeys()
+        let html = """
+        <h1>Big heading</h1><p>Plain <strong>bold</strong> <em>slanted</em> <code>inline</code> <mark>marked</mark> \
+        <a href="https://example.com/safe">safe link</a> <a href="javascript:alert(1)">unsafe link</a></p>\
+        <blockquote><p>Quoted words</p></blockquote><ul><li><p>Bullet words</p><ul><li><p>Nested words</p></li></ul></li></ul>\
+        <ol><li><p>First</p></li><li><p>Second</p></li></ol>\
+        <ul data-type="taskList"><li data-type="taskItem" data-checked="true"><label><input type="checkbox" checked="checked"><span></span></label><div><p>Done task</p></div></li></ul>\
+        <pre><code>let code = 1\nsecond line</code></pre><hr><p>\u{BA4}\u{BAE}\u{BBF}\u{BB4}\u{BCD} last words</p>
+        """
+        let model = try screenModel(html, title: "A <b>title</b>", store: CountingStore(userId: Self.user), key: key)
+        guard let file = model.pdfFile, let pdf = PDFDocument(data: file.data) else { throw Failure(description: "no PDF") }
+        let text = try pdfText(file)
+        for words in ["A <b>title</b>", "Big heading", "bold", "slanted", "inline", "marked", "safe link", "unsafe link", "Quoted words", "Bullet words", "Nested words", "1.", "2.", "Second", "Done task", "let code = 1", "second line", "last words"] {
+            // Spaces aside: iOS 17's PDF reader drops some when it reads the text back.
+            let squeezed = text.filter { !$0.isWhitespace }
+            try expect(squeezed.contains(words.filter { !$0.isWhitespace }), "the PDF has no \"\(words)\": \(text)")
+        }
+        let links = (0..<pdf.pageCount).flatMap { pdf.page(at: $0)?.annotations ?? [] }.compactMap { ($0.action as? PDFActionURL)?.url?.absoluteString ?? $0.url?.absoluteString }
+        try expect(!links.isEmpty && Set(links) == ["https://example.com/safe"], "links: \(links)")
+        try expect(file.name == "A b title b.pdf", "name \(file.name)")
+        try expect(pdf.documentAttributes?[PDFDocumentAttribute.authorAttribute] == nil, "the PDF names an author")
+        try expect(pdf.pageCount == 1, "\(pdf.pageCount) pages")
+        // An empty note still makes one page.
+        let empty = try screenModel("<p></p>", title: "", store: CountingStore(userId: Self.user), key: key)
+        try expect(empty.pdfFile.flatMap { PDFDocument(data: $0.data) }?.pageCount == 1 && empty.pdfFile?.name == "Untitled.pdf", "the empty note")
+        return nil
+    }
+
+    fileprivate func pdfPages() async throws -> String? {
+        // A heading every third block, so some would fall at the foot of a page.
+        let blocks = (0..<1500).map { $0 % 3 == 0 ? "<h2>Head\($0)x</h2>" : "<p>Words\($0)x go on for long enough that a line wraps at least one time on a sheet of paper this wide, or nearly so.</p>" }
+        let document = try NoteHTMLParser.parse(blocks.joined())
+        let clock = ContinuousClock()
+        var data = Data()
+        let took = clock.measure { data = NotePDF.data(title: "Long", document: document, paper: NotePDF.a4) }
+        guard let pdf = PDFDocument(data: data) else { throw Failure(description: "no PDF") }
+        let pages = (0..<pdf.pageCount).map { pdf.page(at: $0)?.string ?? "" }
+        let all = pages.joined(separator: "\n")
+        for index in 0..<1500 {
+            let word = index % 3 == 0 ? "Head\(index)x" : "Words\(index)x"
+            try expect(all.components(separatedBy: word).count == 2, "\(word) is missing or printed twice")
+        }
+        for (number, page) in pages.enumerated() {
+            let lines = page.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && $0 != "\(number + 1)" }
+            try expect(!(lines.last?.hasPrefix("Head") ?? true), "page \(number + 1) ends with a heading")
+        }
+        // One paragraph longer than a page, and code with a very long line.
+        let tall = try NoteHTMLParser.parse("<p>" + (0..<3000).map { "w\($0)x" }.joined(separator: " ") + "</p><pre><code>" + String(repeating: "c", count: 4000) + "END</code></pre>")
+        let tallText = try pdfText(SharedFile(name: "", data: NotePDF.data(title: "", document: tall, paper: NotePDF.letter), type: .pdf))
+        try expect(tallText.contains("w0x") && tallText.contains("w2999x") && tallText.replacingOccurrences(of: "\n", with: "").contains("cEND"), "a tall block lost words")
+        return "\(pages.count) pages in \(took)"
+    }
+
+    fileprivate func sharingWritesNoFile() async throws -> String? {
+        let key = try await screenKeys()
+        func files() -> Set<String> {
+            let home = URL(fileURLWithPath: NSHomeDirectory())
+            let all = FileManager.default.enumerator(at: home, includingPropertiesForKeys: nil)?.compactMap { ($0 as? URL)?.path } ?? []
+            return Set(all.filter { $0.lowercased().hasSuffix(".pdf") || $0.contains("Fake file name") })
+        }
+        let before = files()
+        let model = try screenModel("<p>a</p>", title: "Fake file name", store: CountingStore(userId: Self.user), key: key)
+        guard let file = model.pdfFile, let provider = ShareSheet.providers(for: [file]).first else { throw Failure(description: "no provider") }
+        try expect(provider.suggestedName == "Fake file name.pdf" && provider.registeredTypeIdentifiers == [UTType.pdf.identifier], "\(provider)")
+        let handed = try await withCheckedThrowingContinuation { (done: CheckedContinuation<Data, Error>) in
+            _ = provider.loadDataRepresentation(forTypeIdentifier: UTType.pdf.identifier) { data, error in
+                if let data { done.resume(returning: data) } else { done.resume(throwing: error ?? CocoaError(.fileReadUnknown)) }
+            }
+        }
+        try expect(handed == file.data, "other bytes were handed out")
+        try expect(files() == before, "a file was written: \(files().subtracting(before))")
+        return nil
+    }
+
+    /// A lock either clears the request or removes the screen. Both must take the sheet.
+    fileprivate func shareSheetGoesWithItsScreen() async throws -> String? {
+        let file = SharedFile(name: "Fake.pdf", data: Data("fake".utf8), type: .pdf)
+        func presented(_ hosting: UIViewController) -> UIViewController? { hosting.view.window?.rootViewController?.presentedViewController }
+        func wait(_ done: () -> Bool) async {
+            for _ in 0..<60 where !done() { try? await Task.sleep(for: .milliseconds(100)) }
+        }
+        var closes = 0
+        for byRequest in [true, false] {
+            let hosting = UIHostingController(rootView: AnyView(ShareSheet(request: .share([file])) { closes += 1 }))
+            hosting.view.frame = CGRect(x: 0, y: 0, width: 200, height: 200)
+            guard let root = host.window?.rootViewController else { throw Failure(description: "no window") }
+            root.addChild(hosting)
+            host.addSubview(hosting.view)
+            hosting.didMove(toParent: root)
+            await wait { presented(hosting) is UIActivityViewController }
+            try expect(presented(hosting) is UIActivityViewController, "no share sheet")
+            // Something opened over the sheet, as Save to Files is, goes with it.
+            let over = UIViewController()
+            presented(hosting)?.present(over, animated: false)
+            await wait { over.presentingViewController != nil }
+            try expect(over.presentingViewController != nil, "nothing opened over the sheet")
+            hosting.rootView = byRequest ? AnyView(ShareSheet(request: nil) { closes += 1 }) : AnyView(EmptyView())
+            await wait { root.presentedViewController == nil }
+            try expect(root.presentedViewController == nil, "the sheet stayed up after \(byRequest ? "the request cleared" : "the screen went")")
+            hosting.willMove(toParent: nil)
+            hosting.view.removeFromSuperview()
+            hosting.removeFromParent()
+        }
+        try expect(closes == 0, "a sheet closed from here reported \(closes) closes")
+        return nil
+    }
+
+    private func pdfText(_ file: SharedFile?) throws -> String {
+        guard let file, let text = PDFDocument(data: file.data)?.string else { throw Failure(description: "no PDF") }
+        return text
     }
 
     /// Second review (PR 346): no rule while composing; Backspace after an Undo of a

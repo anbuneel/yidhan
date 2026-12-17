@@ -88,7 +88,7 @@ struct EditorToolbar: View {
         ToolbarButton(isActive: controller.currentBlock == kind, isDisabled: false, label: label) {
             controller.setBlock(kind)
         } content: {
-            Text(verbatim: title).font(.system(.subheadline, design: .serif).weight(.semibold))
+            Text(verbatim: title).font(SessionFonts.quietButton)
         }
     }
 

@@ -12,21 +12,21 @@ import YidhanStore
 
 /// Fonts for the library, from the bundled Newsreader faces, scaled with Dynamic Type.
 enum LibraryFonts {
-    static let rowTitle = Font.custom("Newsreader16pt-Regular", size: 18, relativeTo: .headline)
-    static let preview = Font.custom("Newsreader16pt-Regular", size: 15, relativeTo: .subheadline)
-    static let date = Font.custom("Newsreader16pt-Italic", size: 13, relativeTo: .caption)
-    static let tag = Font.custom("Newsreader16pt-Regular", size: 13, relativeTo: .caption)
+    static let rowTitle = Font.custom("Newsreader16pt-Regular", size: 20, relativeTo: .headline)
+    static let preview = Font.custom("Newsreader16pt-Regular", size: 17, relativeTo: .subheadline)
+    static let date = Font.custom("Newsreader16pt-Italic", size: 15, relativeTo: .caption)
+    static let tag = Font.custom("Newsreader16pt-Regular", size: 15, relativeTo: .caption)
     /// The filter row's words, at the web's `text-sm`. "+ Tag" is weight 500 there; the
     /// bundle has no Medium, so it takes SemiBold, as the session screens' quiet buttons do.
-    static let filterTag = Font.custom("Newsreader16pt-Regular", size: 14, relativeTo: .footnote)
-    static let filterAdd = Font.custom("Newsreader16pt-SemiBold", size: 14, relativeTo: .footnote)
+    static let filterTag = Font.custom("Newsreader16pt-Regular", size: 16, relativeTo: .footnote)
+    static let filterAdd = Font.custom("Newsreader16pt-SemiBold", size: 16, relativeTo: .footnote)
     /// The card's title and preview (`NoteCard.tsx`: `text-xl` semibold, and the preview
     /// at the row's size, which reads better than the web's 14px on a phone).
-    static let cardTitle = Font.custom("Newsreader16pt-SemiBold", size: 20, relativeTo: .title3)
-    static let cardPreview = Font.custom("Newsreader16pt-Regular", size: 15, relativeTo: .subheadline)
-    static let barTitle = Font.custom("Newsreader16pt-SemiBold", size: 18, relativeTo: .headline)
-    static let chapter = Font.custom("Newsreader16pt-SemiBold", size: 14, relativeTo: .footnote)
-    static let readerTitle = Font.custom("Newsreader16pt-Regular", size: 30, relativeTo: .title)
+    static let cardTitle = Font.custom("Newsreader16pt-SemiBold", size: 22, relativeTo: .title3)
+    static let cardPreview = Font.custom("Newsreader16pt-Regular", size: 17, relativeTo: .subheadline)
+    static let barTitle = Font.custom("Newsreader16pt-SemiBold", size: 20, relativeTo: .headline)
+    static let chapter = Font.custom("Newsreader16pt-SemiBold", size: 16, relativeTo: .footnote)
+    static let readerTitle = Font.custom("Newsreader16pt-Regular", size: 32, relativeTo: .title)
 }
 
 struct LibraryScreen: View {
@@ -332,7 +332,7 @@ struct NoteRow: View {
                 if let date = note.shownDate {
                     Text(verbatim: LibraryTime.relative(date, now: now))
                         .font(LibraryFonts.date)
-                        .foregroundStyle(Theme.textTertiary)
+                        .foregroundStyle(Theme.textSecondary)
                         .lineLimit(1)
                         .layoutPriority(1)
                 }
@@ -346,7 +346,7 @@ struct NoteRow: View {
             if let first = note.tags.first {
                 Text(verbatim: note.tags.count > 1 ? "\(first.name) +\(note.tags.count - 1)" : first.name)
                     .font(LibraryFonts.tag)
-                    .foregroundStyle(Theme.textTertiary)
+                    .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
             }
             // The test account's rows only (168-5): every other row has no sync state.
@@ -354,7 +354,7 @@ struct NoteRow: View {
             case .pending:
                 Text(verbatim: SyncCopy.pending)
                     .font(LibraryFonts.date)
-                    .foregroundStyle(Theme.textTertiary)
+                    .foregroundStyle(Theme.textSecondary)
             case .conflict:
                 Label(SyncCopy.conflict, systemImage: "exclamationmark.triangle")
                     .font(LibraryFonts.date)
@@ -399,7 +399,7 @@ struct LockedNoteRow: View {
                 if let date = note.shownDate {
                     Text(LibraryCopy.lockedSaved(LibraryTime.relative(date, now: now)))
                         .font(LibraryFonts.tag)
-                        .foregroundStyle(Theme.textTertiary)
+                        .foregroundStyle(Theme.textSecondary)
                 }
             }
         }

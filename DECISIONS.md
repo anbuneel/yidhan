@@ -19,6 +19,82 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-16 — Nested lists and checklists come before the App Store release
+
+**Status:** Active
+
+**Why:** The v1 editor opens a note read-only when it holds anything outside its subset
+(2026-12-11). On a real phone, the owner's own to-do note opened read-only because of one
+list inside a list. Indented lists and checklists are common in everyday notes, and a
+to-do list that cannot be ticked off on a phone is a gap a first user would meet.
+
+**Decision:** Editing nested lists and checklists is split out of item 171 as item 178,
+and lands before the App Store release (105). The rest of 171 still waits until after it.
+The fidelity rule does not change: a note with anything the editor cannot keep exactly
+still opens read-only.
+
+**Cost:** The release moves back by this work.
+
+**Rejected:** All of 171 before the release. It delays the release for formatting that is
+less common in short notes and can still be read on the phone.
+
+**Rejected:** Leaving lists until after the release, as first planned.
+
+---
+
+## 2026-12-16 — iOS draws its own PDF for sharing and printing
+
+**Status:** Active
+
+**Why:** The iPhone app could share a note only as a letter. People also need a file, a
+printout or plain text. All three are readable copies that leave the encrypted app, so
+where the bytes go and when the screen closes matter as much as the layout.
+
+**Decision:** The app lays the note out itself with TextKit, from the parsed note, and
+makes one PDF in memory. Share as PDF and Print use the same file. The menu says these
+copies are not encrypted. The app writes no file, and a lock closes the share sheet, the
+print panel and anything opened from them.
+
+**Rejected:** Loading the note's HTML in a web view and printing that. It needs less
+layout code, but it gives untrusted note HTML a browser engine with network access, and
+the app has none today.
+
+**Rejected:** Printing the note screen's own view. It carries the theme, Dynamic Type and
+a phone's width, and breaks lines across pages.
+
+**Rejected:** Markdown in the same menu. It is part of roadmap item 173, with backups and
+account export.
+
+---
+
+## 2026-12-16 — iOS sets Newsreader larger instead of changing the font
+
+**Status:** Active
+
+**Why:** A UI designer found the iPhone app hard to read and said its font was better
+suited to print. Measured, Newsreader's lowercase letters are 0.426 of the point size
+and SF's are 0.526, so they are about 19% shorter. The app used Newsreader at iOS's own
+sizes: note text at 17pt read like SF at 14, and dates and tags at 13pt like SF at 10.5.
+The smallest text was also in the lightest grey.
+
+**Decision:** Every Newsreader size on iOS goes up by about 2pt, small text moves from
+`textTertiary` to `textSecondary`, and wrapped hints get more line spacing. The owner
+chose this from screenshots of three versions. The font, and the rule that there is no
+sans-serif, do not change. The web is unchanged: its note text was already about 19px.
+
+**Rejected:** SF for settings, buttons, dates and tags, with Newsreader kept for notes
+and titles. Settings was the easiest to scan that way, but it reverses the one-serif
+decision (2026-11-09) for one person's comment. It is the next step if small text is
+still reported as hard to read at the new sizes.
+
+**Rejected:** Replacing Newsreader. The complaint was mostly about size, and the font
+carries much of the app's character.
+
+**Rejected:** Darkening `textTertiary` itself. The web shares the token, and disabled
+controls need a grey lighter than the text around them.
+
+---
+
 ## 2026-12-15 — iOS Lock now keeps the Face ID key
 
 **Status:** Active
