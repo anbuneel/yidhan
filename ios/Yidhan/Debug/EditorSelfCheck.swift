@@ -948,9 +948,6 @@ struct EditorSelfCheck {
     }
 
     private func trailingBoxFade() async throws -> String? {
-        let open = "<li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div>"
-        let done = "<li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div>"
-        func task(_ items: String) -> String { "<ul data-type=\"taskList\">\(items)</ul>" }
         func number(_ value: CGFloat?) -> String { value.map { String(format: "%.2f", $0) } ?? "none" }
         var readings: [String] = []
         func measure(_ name: String, _ c: NoteEditorController, faded: Bool) async throws {
@@ -983,26 +980,43 @@ struct EditorSelfCheck {
                        "\(name): the box reads \(number(chosen.box)) by \(chosen.capture.rawValue), wanted \(faded ? "faded" : "full colour") \(number(wanted)); \(detail)")
         }
 
+        do {
+            try await trailingBoxSteps(measure)
+        } catch {
+            // The readings so far, so a failed run still shows them.
+            throw Failure(description: "\(error); readings so far: \(readings.isEmpty ? "none" : readings.joined(separator: ", "))")
+        }
+        return readings.joined(separator: ", ")
+    }
+
+    private func trailingBoxSteps(_ measure: (String, NoteEditorController, Bool) async throws -> Void) async throws {
+        let open = "<li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div>"
+        let done = "<li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div>"
+        func task(_ items: String) -> String { "<ul data-type=\"taskList\">\(items)</ul>" }
+
         // Inside a ticked item: faded, like the rest of its contents.
         let inTicked = try await editor(task("\(done)<p>parent</p>\(task("\(open)<p></p></div></li>"))</div></li>"))
         try expect(inTicked.trailingMarkerLabel == EditorStyle.uncheckedLabel, "inside a ticked item: \(inTicked.trailingMarkerLabel ?? "hidden")")
-        try await measure("inside a ticked item", inTicked, faded: true)
+        try await measure("inside a ticked item", inTicked, true)
         // Unticking the parent brings it back to full colour.
         inTicked.toggleTask(at: try location(of: "parent", in: inTicked))
-        try await measure("after unticking the parent", inTicked, faded: false)
+        try await measure("after unticking the parent", inTicked, false)
 
         // Must not fire: a box in an unticked item, and one nested in an unticked item
         // beside a ticked one.
         let alone = try await editor("<p></p>")
         alone.toggleList(.task)
-        try await measure("an unticked top-level item", alone, faded: false)
+        try await measure("an unticked top-level item", alone, false)
         let beside = try await editor(task("\(done)<p>done</p></div></li>\(open)<p>open</p>\(task("\(open)<p></p></div></li>"))</div></li>"))
-        try await measure("nested in an unticked item beside a ticked one", beside, faded: false)
-        // An item's own tick does not fade its own box, as on the web.
+        try await measure("nested in an unticked item beside a ticked one", beside, false)
+        // An item's own tick does not fade its own box, as on the web. The box is placed
+        // again on the next layout, so read it after one.
         alone.toggleTask(at: 0)
-        try expect(alone.trailingMarkerLabel == EditorStyle.checkedLabel, "the empty item did not tick")
-        try await measure("a ticked top-level item's own box", alone, faded: false)
-        return readings.joined(separator: ", ")
+        await settle()
+        alone.textView.layoutIfNeeded()
+        try expect(html(alone).contains("data-checked=\"true\""), "the empty item did not tick: \(html(alone))")
+        try expect(alone.trailingMarkerLabel == EditorStyle.checkedLabel, "the empty item ticked, but its box after layout is \(alone.trailingMarkerLabel ?? "hidden")")
+        try await measure("a ticked top-level item's own box", alone, false)
     }
 
     private func listMarkedText() async throws -> String? {
