@@ -436,3 +436,152 @@ describe('setTimeoutMinutes when the Never record cannot be cleared', () => {
     expect(localStorage.getItem(key('trusted-device'))).toBeNull();
   });
 });
+
+describe('Never running out while the app stays open (issue #289)', () => {
+  const HOUR_MS = 60 * 60 * 1000;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T09:00:00Z'));
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  const chooseNeverNow = () => {
+    storeNeverRecord(new Date());
+    localStorage.setItem(key('session-timeout'), 'null');
+  };
+
+  it('does nothing on day 89', () => {
+    chooseNeverNow();
+    const { result } = renderHook(() => useSessionSettings(USER_ID));
+
+    act(() => { vi.advanceTimersByTime(89 * DAY_MS); });
+
+    expect(result.current.getEffectiveTimeout()).toBeNull();
+    expect(localStorage.getItem(key('session-timeout'))).toBe('null');
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('ends Never past day 90, once, with the notice', () => {
+    chooseNeverNow();
+    const { result } = renderHook(() => useSessionSettings(USER_ID));
+
+    act(() => { vi.advanceTimersByTime(90 * DAY_MS + 2 * HOUR_MS); });
+
+    expect(result.current.getEffectiveTimeout()).toBe(10080);
+    expect(result.current.settings.neverSince).toBeNull();
+    expect(localStorage.getItem(key('session-timeout'))).toBe('10080');
+    expect(localStorage.getItem(key('trusted-device'))).toBeNull();
+    expect(localStorage.getItem(key('trusted-at'))).toBeNull();
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining('ended after 90 days'), expect.anything());
+
+    // Later ticks and returns to the app do not repeat it.
+    act(() => {
+      vi.advanceTimersByTime(10 * DAY_MS);
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(toast).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['the app becomes visible', () => document.dispatchEvent(new Event('visibilitychange'))],
+    ['the window gains focus', () => window.dispatchEvent(new Event('focus'))],
+  ])('checks when %s, without waiting for the hourly tick', (_when, wake) => {
+    chooseNeverNow();
+    const { result } = renderHook(() => useSessionSettings(USER_ID));
+
+    // A sleeping device: the clock moves on, the timers do not run.
+    vi.setSystemTime(Date.now() + 91 * DAY_MS);
+    act(() => { wake(); });
+
+    expect(result.current.getEffectiveTimeout()).toBe(10080);
+    expect(toast).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not check when the app is hidden', () => {
+    chooseNeverNow();
+    const { result } = renderHook(() => useSessionSettings(USER_ID));
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+
+    vi.setSystemTime(Date.now() + 91 * DAY_MS);
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+
+    expect(result.current.getEffectiveTimeout()).toBeNull();
+    visibility.mockRestore();
+  });
+
+  it.each(TIMEOUT_OPTIONS.filter((o) => o.value !== null))(
+    'leaves "$label" alone, even with an old trust flag',
+    ({ value }) => {
+      storeNeverRecord(new Date());
+      localStorage.setItem(key('session-timeout'), String(value));
+      const { result } = renderHook(() => useSessionSettings(USER_ID));
+
+      act(() => {
+        vi.advanceTimersByTime(91 * DAY_MS);
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event('focus'));
+      });
+
+      expect(result.current.getEffectiveTimeout()).toBe(value);
+      expect(localStorage.getItem(key('session-timeout'))).toBe(String(value));
+      expect(toast).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does nothing with no user', () => {
+    const { result } = renderHook(() => useSessionSettings(null));
+
+    act(() => { vi.advanceTimersByTime(91 * DAY_MS); });
+
+    expect(result.current.getEffectiveTimeout()).toBe(10080);
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('keeps a Never another tab chose again since this one loaded', () => {
+    chooseNeverNow();
+    const { result } = renderHook(() => useSessionSettings(USER_ID));
+
+    act(() => { vi.advanceTimersByTime(60 * DAY_MS); });
+    const renewed = new Date().toISOString();
+    localStorage.setItem(key('trusted-at'), renewed);
+    act(() => { vi.advanceTimersByTime(31 * DAY_MS); });
+
+    expect(result.current.getEffectiveTimeout()).toBeNull();
+    expect(result.current.settings.neverSince).toBe(renewed);
+    expect(toast).not.toHaveBeenCalled();
+
+    // The renewed Never runs out on its own schedule.
+    act(() => { vi.advanceTimersByTime(60 * DAY_MS); });
+    expect(result.current.getEffectiveTimeout()).toBe(10080);
+    expect(toast).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears the interval and listeners on unmount', () => {
+    chooseNeverNow();
+    const clearIntervalSpy = vi.spyOn(globalThis, 'clearInterval');
+    const docRemove = vi.spyOn(document, 'removeEventListener');
+    const winRemove = vi.spyOn(window, 'removeEventListener');
+    const { unmount } = renderHook(() => useSessionSettings(USER_ID));
+
+    unmount();
+
+    expect(clearIntervalSpy).toHaveBeenCalled();
+    expect(docRemove).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
+    expect(winRemove).toHaveBeenCalledWith('focus', expect.any(Function));
+    expect(vi.getTimerCount()).toBe(0);
+
+    vi.setSystemTime(Date.now() + 91 * DAY_MS);
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(localStorage.getItem(key('session-timeout'))).toBe('null');
+    expect(toast).not.toHaveBeenCalled();
+    clearIntervalSpy.mockRestore();
+    docRemove.mockRestore();
+    winRemove.mockRestore();
+  });
+});

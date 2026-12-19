@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DerivedKeys } from '../lib/encryption';
-import type { Note } from '../types';
+import type { Note, Tag } from '../types';
 
 const mocks = vi.hoisted(() => ({
   fadedIds: new Set<string>(),
@@ -62,6 +62,7 @@ vi.mock('../services/syncEngine', () => ({
 vi.mock('../utils/reliabilityTelemetry', () => ({ reportReliabilityIssue: vi.fn() }));
 
 import { useNotesSync } from './useNotesSync';
+import { fetchTagsOffline } from '../services/offlineTags';
 
 const KEYS = {
   encryptionKey: {} as CryptoKey,
@@ -654,5 +655,154 @@ describe('useNotesSync loading when the keys arrive', () => {
     await waitFor(() => expect(mocks.fetchDecryptedNotes).toHaveBeenCalled());
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.notes).toEqual([]);
+  });
+});
+
+describe('useNotesSync tags reload (issue #304)', () => {
+  const FIRST_READ_REF = { current: null };
+  const FIRST_READ_ON_REMOVED = vi.fn();
+  beforeEach(() => {
+    vi.useRealTimers();
+    vi.clearAllMocks();
+    mocks.cleanupExpiredFadedNotes.mockResolvedValue(0);
+    mocks.countFadedNotesOffline.mockResolvedValue(0);
+    mocks.fetchDecryptedNotes.mockResolvedValue([]);
+    vi.mocked(fetchTagsOffline).mockResolvedValue([]);
+  });
+
+  function tag(id: string, name = id): Tag {
+    return { id, name, color: 'forest', createdAt: new Date() };
+  }
+
+  function deferred<T>() {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((r) => { resolve = r; });
+    return { promise, resolve };
+  }
+
+  async function setup(initialTags: Tag[]) {
+    vi.mocked(fetchTagsOffline).mockResolvedValue(initialTags);
+    const openNoteIdRef = { current: null };
+    const onOpenNoteRemoved = vi.fn();
+    const hook = renderHook(() => useNotesSync({
+      userId: 'faded-count-user', keys: KEYS, isHydrating: false,
+      openNoteIdRef, onOpenNoteRemoved,
+    }));
+    await waitFor(() => expect(hook.result.current.loading).toBe(false));
+    await waitFor(() => expect(names(hook.result.current.tags)).toEqual(initialTags.map((t) => t.name).sort()));
+    return hook;
+  }
+
+  const names = (tags: Tag[]) => tags.map((t) => t.name).sort();
+
+  // Starts a reload whose first tags read is held until `resolve`. Later reads
+  // return `later`, which is IndexedDB after the concurrent write.
+  async function reloadWithHeldTagsRead(
+    result: { current: ReturnType<typeof useNotesSync> },
+    later: Tag[],
+  ) {
+    const held = deferred<Tag[]>();
+    vi.mocked(fetchTagsOffline).mockReturnValueOnce(held.promise).mockResolvedValue(later);
+    const callsBefore = vi.mocked(fetchTagsOffline).mock.calls.length;
+    let reload!: Promise<unknown>;
+    act(() => { reload = result.current.reloadFromStorage(); });
+    await waitFor(() => expect(vi.mocked(fetchTagsOffline).mock.calls.length).toBe(callsBefore + 1));
+    return { held, reload };
+  }
+
+  it('keeps a tag created while the reload was reading tags', async () => {
+    const a = tag('a');
+    const created = tag('created');
+    const { result } = await setup([a]);
+    const { held, reload } = await reloadWithHeldTagsRead(result, [a, created]);
+
+    // handleSaveTag: written to IndexedDB, then added to the list.
+    act(() => { result.current.setTags((prev) => [...prev, created]); });
+    await act(async () => {
+      held.resolve([a]);
+      await reload;
+    });
+
+    expect(names(result.current.tags)).toEqual(['a', 'created']);
+  });
+
+  it('keeps a tag renamed while the reload was reading tags', async () => {
+    const a = tag('a', 'old');
+    const renamed = tag('a', 'new');
+    const { result } = await setup([a]);
+    const { held, reload } = await reloadWithHeldTagsRead(result, [renamed]);
+
+    act(() => { result.current.setTags((prev) => prev.map((t) => (t.id === 'a' ? renamed : t))); });
+    await act(async () => {
+      held.resolve([a]);
+      await reload;
+    });
+
+    expect(names(result.current.tags)).toEqual(['new']);
+  });
+
+  it('keeps a tag deleted while the reload was reading tags', async () => {
+    const a = tag('a');
+    const gone = tag('gone');
+    const { result } = await setup([a, gone]);
+    const { held, reload } = await reloadWithHeldTagsRead(result, [a]);
+
+    act(() => { result.current.setTags((prev) => prev.filter((t) => t.id !== 'gone')); });
+    await act(async () => {
+      held.resolve([a, gone]);
+      await reload;
+    });
+
+    expect(names(result.current.tags)).toEqual(['a']);
+  });
+
+  // Codex review of #379: the first read lost to the write and was dropped, so the
+  // list held only the new tag until some later refresh.
+  it('keeps every tag when one is created during the first tags read', async () => {
+    const a = tag('a');
+    const b = tag('b');
+    const created = tag('created');
+    const firstRead = deferred<Tag[]>();
+    vi.mocked(fetchTagsOffline).mockReturnValueOnce(firstRead.promise).mockResolvedValue([a, b, created]);
+    const { result } = renderHook(() => useNotesSync({
+      userId: 'faded-count-user', keys: KEYS, isHydrating: false,
+      openNoteIdRef: FIRST_READ_REF, onOpenNoteRemoved: FIRST_READ_ON_REMOVED,
+    }));
+    await waitFor(() => expect(vi.mocked(fetchTagsOffline)).toHaveBeenCalled());
+
+    act(() => { result.current.setTags((prev) => [...prev, created]); });
+    await act(async () => { firstRead.resolve([a, b]); });
+
+    await waitFor(() => expect(names(result.current.tags)).toEqual(['a', 'b', 'created']));
+  });
+
+  // Where it should not fire.
+  it('applies the tags read when no tag changed during it', async () => {
+    const a = tag('a');
+    const pulled = tag('pulled');
+    const { result } = await setup([a]);
+    const { held, reload } = await reloadWithHeldTagsRead(result, [a, pulled]);
+
+    await act(async () => {
+      held.resolve([a, pulled]);
+      await reload;
+    });
+
+    expect(names(result.current.tags)).toEqual(['a', 'pulled']);
+  });
+
+  it('does not let a note write during the read block the tags read', async () => {
+    const a = tag('a');
+    const pulled = tag('pulled');
+    const { result } = await setup([a]);
+    const { held, reload } = await reloadWithHeldTagsRead(result, [a]);
+
+    act(() => { result.current.setNotes((prev) => [...prev]); });
+    await act(async () => {
+      held.resolve([a, pulled]);
+      await reload;
+    });
+
+    expect(names(result.current.tags)).toEqual(['a', 'pulled']);
   });
 });

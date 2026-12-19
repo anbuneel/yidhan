@@ -47,6 +47,20 @@ const STORAGE_KEYS = {
   neverSince: 'trusted-at',
 };
 
+/** How often an open app re-checks whether Never has run out. */
+const NEVER_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+
+function showNeverEndedNotice() {
+  toast('“Never sign out” has ended after 90 days. You’ll now be signed out after 1 week idle. You can choose Never again in Settings.', {
+    duration: 6000,
+    style: {
+      background: 'var(--color-bg-secondary)',
+      color: 'var(--color-text-primary)',
+      border: '1px solid var(--glass-border)',
+    },
+  });
+}
+
 /** Generate storage key for a user */
 const getStorageKey = (userId: string, key: string) => `yidhan-${userId}-${key}`;
 
@@ -222,19 +236,47 @@ export function useSessionSettings(userId: string | null): UseSessionSettingsRes
 
     if (userId && result.needsRepair) repairStorage(userId, result.settings);
 
-    if (result.neverExpired) {
-      toast('“Never sign out” has ended after 90 days. You’ll now be signed out after 1 week idle. You can choose Never again in Settings.', {
-        duration: 6000,
-        style: {
-          background: 'var(--color-bg-secondary)',
-          color: 'var(--color-text-primary)',
-          border: '1px solid var(--glass-border)',
-        },
-      });
-    }
+    if (result.neverExpired) showNeverEndedNotice();
 
     if (nextSettings) setSettings(nextSettings);
   }, [userId]);
+
+  // Never can run out while the app stays open: a tab, installed PWA or Android
+  // process can outlive its 90 days (issue #289). Re-check hourly, and when the app
+  // comes back to the foreground, since timers stall while a device sleeps. One timer
+  // for the whole span does not work: setTimeout caps near 24.8 days. Once Never ends
+  // the timeout is finite, this effect cleans up, and the check stops.
+  useEffect(() => {
+    if (!userId || settings.timeoutMinutes !== null) return;
+    const neverSince = settings.neverSince;
+    let ended = false;
+    const check = () => {
+      if (ended || !isNeverExpired(neverSince)) return;
+      ended = true;
+      // Another tab may have chosen again since this one loaded. A live Never there
+      // started a new 90 days; take it. Anything else ends Never here.
+      const stored = loadSettingsFromStorage(userId);
+      if (stored.settings.timeoutMinutes === null) {
+        setSettings(stored.settings);
+        return;
+      }
+      repairStorage(userId, stored.settings);
+      setSettings(stored.settings);
+      if (stored.settings.timeoutMinutes === DEFAULT_TIMEOUT_MINUTES) showNeverEndedNotice();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') check();
+    };
+    const interval = setInterval(check, NEVER_CHECK_INTERVAL_MS);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('focus', check);
+    return () => {
+      ended = true;
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('focus', check);
+    };
+  }, [userId, settings.timeoutMinutes, settings.neverSince]);
 
   const setTimeoutMinutes = useCallback((minutes: number | null): boolean => {
     if (!userId) return false;

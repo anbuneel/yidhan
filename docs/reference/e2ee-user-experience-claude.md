@@ -122,6 +122,7 @@ Session timeout shows a zen-styled warning modal: "Your session is about to fade
 - Options: 30 minutes / 1 hour / 24 hours / 1 week (default) / Never (for 90 days)
 - The chosen timeout always applies. There is no trusted-device switch.
 - Never lasts 90 days from when it was chosen, then falls back to 1 week with a notice.
+- An app left open checks this every hour and each time it comes back to the foreground, so a tab or installed app that stays open past day 90 falls back too.
 
 ---
 
