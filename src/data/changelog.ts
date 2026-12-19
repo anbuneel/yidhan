@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.32.0', date: '2026-12-19', changes: [
+    { type: 'feature', text: 'The iPhone app can make and restore encrypted backups (.yidhan) in Settings. A backup made on the phone restores on the web, and a web backup restores on the phone. A large library is split into files the web can restore' },
+  ] },
   { version: '3.31.3', date: '2026-12-19', changes: [
     { type: 'fix', text: 'If you have unsaved words in a note and another device changes it, the other device\'s version is now kept as a new note before your words are saved over it. Before, autosave wrote over it after a moment and no copy was kept' },
   ] },

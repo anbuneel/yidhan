@@ -152,7 +152,7 @@ struct SessionRootView: View {
                 onCancel: { session.cancelRecovery() }
             )
         case .unlocked:
-            SettingsSheetHost(settings: settings, library: session.library, userId: session.user?.id, deletion: session.deletion) { openSettings in
+            SettingsSheetHost(settings: settings, library: session.library, userId: session.user?.id, deletion: session.deletion, restorer: backupRestorer) { openSettings in
                 let sync = syncActions
                 TimelineView(.everyMinute) { context in
                     LibraryScreen(
@@ -252,6 +252,14 @@ extension SessionRootView {
             status: notes?.status,
             keptDrafts: notes?.keptDrafts
         )
+    }
+
+    /// The restore, for the session that can write: the test account, with its database
+    /// not behind the server's.
+    private var backupRestorer: BackupRestorer? {
+        guard let host = session.sync as? NoteSyncHost, let user = session.user?.id, host.isOpen(for: user),
+              let syncSession = host.session, syncSession.databaseBehind == nil else { return nil }
+        return synced.update(syncSession, keyHolder: session.keyHolder)?.restorer
     }
 
     /// Cards or List, remembered for this account on this device. Read here, so the

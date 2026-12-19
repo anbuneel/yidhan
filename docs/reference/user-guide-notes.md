@@ -124,6 +124,44 @@ Click a chapter header to collapse/expand it.
 - **Download (.md)**: Save note as Markdown file
 - **Download (.json)**: Save note as JSON file
 
+### Encrypted backup on the iPhone
+
+Settings → Encrypted backup. The phone writes the same `.yidhan` file the web
+does: the full account export, sealed with a backup passphrase chosen for that
+backup (Argon2id, then AES-256-GCM). A phone backup restores on the web, and a
+web backup restores on the phone. Where the phone differs from the web:
+
+- **Large libraries are split.** The web's import screen refuses a file over
+  10 MB, and its importer takes at most 1,000 notes a file (roadmap 175). The
+  phone splits a backup so each file stays under both, and names the parts
+  `…-part-1-of-3.yidhan`. Each part is sealed on its own with the same
+  passphrase and carries the tags its notes use. Restore each part.
+- **Locked notes are left out**, as in the JSON export, and the count is shown.
+- **No profile or share list.** The phone holds neither, so a phone backup
+  writes an empty profile and no share links. The web's import reads neither.
+- **A phone backup lists only the tags its notes carry.** A web backup lists
+  every tag.
+
+Restore (Settings → Restore a backup) picks a file in Files, asks for its
+backup passphrase, shows how many notes and tags it holds, and writes nothing
+until Restore is tapped. It follows the web importer's rules: 10 MB file,
+1,000 notes, the same schema checks and messages, the same HTML sanitizer, the
+title rule and the tag name limits. Every restored note is a new note. Nothing
+is matched, merged or replaced, so restoring the same backup twice gives two
+copies, as on the web. A tag already in the account is matched by name,
+ignoring case, and left as it is.
+
+Two things differ from the web on purpose:
+
+- **All or nothing.** The phone writes the whole backup in one step. A lock,
+  sign-out or failure part way leaves the library as it was. The web imports
+  note by note and can stop part way.
+- **Dates.** The web reads any date its browser can parse. The phone reads the
+  ISO forms the export writes; any other date becomes the time of the restore.
+
+Restore is only offered where the phone can write notes. Restored notes are
+queued and sync when the phone is online.
+
 ### What Markdown import accepts
 
 Markdown written elsewhere is parsed as Markdown, including a file that opens

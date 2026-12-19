@@ -47,9 +47,18 @@ extension SwiftVectors {
             ("ascii", "fake swift backup passphrase 01"),
             ("non-latin-and-emoji", "\u{BAE}\u{BCA}\u{BB4}\u{BBF} \u{1F511} fake swift backup"),
         ]
-        let files: [[String: Any]] = try passphrases.map { entry in
+        // The third file holds the phone's own account export (`AccountBackupWriter`),
+        // not the web's payload, so the web is checked against what the phone writes.
+        let small = SwiftBackupFixtures.cases[0]
+        let phonePayload = try AccountBackupWriter.payloads(
+            small.notes, exportedAt: isoDate(backupCreatedAt), limits: .web, isCancelled: { false }
+        ).parts[0].data
+        let entries: [(name: String, passphrase: String, payload: Data)] =
+            passphrases.map { ($0.name, $0.passphrase, Data(payload)) }
+            + [("phone-account-export", "fake swift account backup passphrase 03", phonePayload)]
+        let files: [[String: Any]] = try entries.map { entry in
             let file = try EncryptedBackup.create(
-                payload: payload,
+                payload: entry.payload,
                 passphrase: entry.passphrase,
                 now: isoDate(backupCreatedAt),
                 random: .labelled("swift-backup:\(entry.name)")
@@ -58,7 +67,7 @@ extension SwiftVectors {
                 "name": entry.name,
                 "passphrase": entry.passphrase,
                 "passphraseUtf8Hex": Data(entry.passphrase.utf8).hex,
-                "payloadUtf8Hex": payload.hex,
+                "payloadUtf8Hex": entry.payload.hex,
                 "fileText": String(decoding: file, as: UTF8.self),
             ]
         }
