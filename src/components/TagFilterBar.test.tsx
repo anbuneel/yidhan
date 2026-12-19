@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { TagFilterBar, countRows } from './TagFilterBar';
+import { TagFilterBar } from './TagFilterBar';
+import { countRows } from './tagRowLayout';
 import { TagPill } from './TagPill';
 import { TAG_COLORS, type Tag, type TagColor } from '../types';
 

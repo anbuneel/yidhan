@@ -2,6 +2,7 @@ import { useRef, useState, useEffect, useCallback, useLayoutEffect, type CSSProp
 import type { Tag } from '../types';
 import { TagPill } from './TagPill';
 import { AllNotesPill, AddTagPill } from './TagFilterPills';
+import { COLLAPSED_ROWS, countRows } from './tagRowLayout';
 
 interface TagFilterBarProps {
   tags: Tag[];
@@ -11,9 +12,6 @@ interface TagFilterBarProps {
   onAddTag: () => void;
   onEditTag: (tag: Tag) => void;
 }
-
-/** Rows the bar shows before it collapses, on every width (issue #27). */
-export const COLLAPSED_ROWS = 2;
 
 /**
  * Out of the row, out of sight, out of the tab order and the accessibility tree, but
@@ -27,26 +25,6 @@ const OUT_OF_ROW: CSSProperties = {
   visibility: 'hidden',
   pointerEvents: 'none',
 };
-
-/** Sub-pixel widths can round either way; a row that fits by less is treated as full. */
-const FIT_TOLERANCE_PX = 0.5;
-
-/** Rows that items of these widths take when they wrap, as `flex-wrap` places them. */
-export function countRows(widths: number[], gap: number, available: number): number {
-  let rows = 1;
-  let x = -1;
-  for (const width of widths) {
-    if (x < 0) {
-      x = width;
-    } else if (x + gap + width > available - FIT_TOLERANCE_PX) {
-      rows += 1;
-      x = width;
-    } else {
-      x += gap + width;
-    }
-  }
-  return rows;
-}
 
 function outerWidth(el: HTMLElement): number {
   const style = getComputedStyle(el);
