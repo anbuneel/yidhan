@@ -19,6 +19,31 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-19 — The rest of the iOS editor and iOS backups start now, not after the App Store
+
+**Status:** Active
+
+**Why:** Items 171 (the rest of the editor schema) and 173 (backups, Markdown and account
+export) were gated on the app being in the App Store. The App Store release waits on the
+Apple Developer Program, which the owner put off (2026-12-14). Every other build session
+in the iOS plan has landed, so the gate left the iOS work idle. Meanwhile a note with a
+link, a quote or a code block still opens read-only on the phone.
+
+**Decision:** The owner lifted the gate on 2026-12-19. Items 171 and 173 move from
+`docs/roadmap.md` into the iOS plan and start now. They do not block item 105: when the
+membership arrives, the first App Store build ships with whatever has merged. The fidelity
+rule does not change: a note the editor cannot keep byte for byte still opens read-only.
+
+**Cost:** More to check on a real iPhone before the release, and the owner's list of
+device checks grows with each PR.
+
+**Rejected:** Waiting for the App Store, as first planned. It leaves the iOS work stopped
+for a reason that has nothing to do with the code.
+
+**Rejected:** Making 171 and 173 release blockers. The release should not wait on them.
+
+---
+
 ## 2026-12-19 — Yidhan is for general writing and note taking, not one kind of writer
 
 **Status:** Active

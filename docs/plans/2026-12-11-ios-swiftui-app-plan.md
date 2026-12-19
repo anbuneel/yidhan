@@ -56,8 +56,8 @@ spike and the first two-device sync test.
   text view). No web view anywhere in the app.
 - **The same data.** Notes, tags, vaults and letters written by iOS open on the web,
   and the reverse. One account, one database, one encryption format. An iOS export
-  imports on the web. Creating and restoring encrypted backups on iOS is #173, after
-  the App Store release; the backup format is in the contract now so nothing blocks it.
+  imports on the web. Creating and restoring encrypted backups on iOS is #173, below;
+  the backup format is in the contract, so nothing blocks it.
 - **The same design language.** Newsreader, the theme tokens, the leaf corner, sentence
   case (`DESIGN.md`). iOS navigation and gestures, but not iOS default styling.
 - **Plaintext stays off disk.** The local database holds ciphertext for notes, the
@@ -320,6 +320,8 @@ starting a session, so two sessions do not build the same thing.
 | 169 | 5 | 5 | 0 | (1) Recovery-key unlock, migration, key-check upgrade. (2) Google and GitHub. (3) Sign in with Apple, on iOS and the web. (4) The Apple code exchange function, token table and worker revocation. (5) Account setup on the phone; deletion request and cancel |
 | 172 | 4 | 1 | 3 | (1) Tags, pin, delete, trash. (2) Search. (3) Letters, as a PR. (4) Export and settings |
 | 178 | 2 | 2 | 0 | (1) Nested bullet and numbered lists: model, gate, serializer, keys, indent and outdent, as a PR. (2) Checklists: task items, tap to tick, the checklist button, nested and mixed task nesting, as a PR. 178-1 merged as #375 on 2026-12-18; 178-2 merged as #376 on 2026-12-19. Owed before 105: the device checks, and the reader's task item spacing |
+| 171 | 4 | 4 | 0 | (1) Marks: underline, strike, inline code, highlight. (2) Links. (3) Blocks: blockquotes, code blocks, horizontal rules. (4) Text alignment, and list items with more than one paragraph. Each is a PR: each changes the fidelity gate and the corpus. Started 2026-12-19 |
+| 173 | 2 | 2 | 0 | (1) Encrypted `.yidhan` backups: create and restore, as a PR. (2) Markdown and account JSON export, as a PR. Started 2026-12-19 |
 | 106 | 1 | 1 | 0 | Face ID, as one PR |
 | 105 | 1 | 0 | 1 | Privacy manifest, labels, the device checklist |
 
@@ -352,6 +354,11 @@ what it needs has landed; sessions with nothing between them run at the same tim
 - **106** needs 166-1 and can run any time after it. **105** is last.
 - **178** (nested lists and checklists in the editor) lands before 105. It moved here
   from `docs/roadmap.md` when work started on 2026-12-18 (`DECISIONS.md`, 2026-12-16).
+- **171 and 173** moved here from `docs/roadmap.md` on 2026-12-19, when the owner
+  lifted their "after the App Store" gate (`DECISIONS.md`, 2026-12-19). 171 is serial:
+  its four sessions share the text view. 173 runs beside it; 173-2 follows 173-1.
+  Neither holds 105 back: when the Apple membership arrives, 105 ships with whatever
+  has merged, since each PR leaves `main` releasable.
 
 **Steps that need the owner.** An agent does not do these, and a session that reaches
 one stops and says so.
@@ -380,8 +387,9 @@ checklist (`docs/setup/ios-device-checklist.md`).
 ## Milestones
 
 Numbers 164 to 169 and 172 are new ledger items. 105 and 106 move here from
-`docs/roadmap.md`; 105 now means the SwiftUI app on the App Store. 173 (iOS backups
-and other export formats) is in `docs/roadmap.md`, after 105. 174 (the web title fix)
+`docs/roadmap.md`; 105 now means the SwiftUI app on the App Store. 171 (the rest of
+the editor schema) and 173 (iOS backups and other export formats) moved here from
+`docs/roadmap.md` on 2026-12-19. 174 (the web title fix)
 shipped on 2026-12-12. 175 (the web backup size limit) is a web bug with no iOS dependency.
 
 ### 164 · Toolchain and first TestFlight · days (1 to 2)
@@ -777,6 +785,65 @@ changes nothing and queues no save; the first item cannot indent; Shift-Tab at t
 top level leaves the list as the flat-list code does; mixed bullet, numbered and task
 nesting round-trips; flat lists and the existing corpus pass unchanged.
 
+### 171 · The rest of the editor schema · weeks
+
+Moved from `docs/roadmap.md` on 2026-12-19 (`DECISIONS.md`, 2026-12-19). The editor
+edits everything the web editor writes (`RichTextEditor.tsx`), so a note opens
+read-only only when its bytes do not round-trip or it holds something the web editor
+does not write. Four PRs, in order. The fidelity rule does not change, and each PR
+widens the subset only as far as it can keep the stored HTML byte for byte.
+
+- **171-1, marks.** Underline, strike, inline code and highlight: the model, the
+  fidelity gate, the serializer with ProseMirror's fixed order for nested marks, the
+  toolbar, and paste coerced to the wider subset. Every key and command is recorded on
+  the web's headless Tiptap in `scripts/note-html-corpus.mjs` and replayed on iOS, as
+  in 178.
+- **171-2, links.** The stored `<a>` form exactly as the sanitizer leaves it. Add,
+  change and remove a link. A tap in the editor places the caret; opening the link is
+  a separate, explicit action. A link with a scheme the web refuses is never made
+  editable.
+- **171-3, blocks.** Blockquotes, code blocks and horizontal rules, with the web's
+  Return, Backspace and input rules recorded on headless Tiptap.
+- **171-4, alignment and long list items.** Text alignment on paragraphs and headings,
+  and list items with more than one paragraph or with a block inside.
+
+**Done when** every note in the web corpus opens editable on iOS and round-trips with
+no byte diff. Evidence: Swift round-trip tests, the corpus gate and the headless Tiptap
+gate in CI, `-EditorSelfCheck` on the simulator, and a device test by the owner.
+
+**Test where it should not fire:** after each PR, a note that uses a format from a
+later PR still opens read-only and is never written back; unknown tags, attributes,
+classes and `javascript:` links stay read-only; pasted rich text never adds a mark or
+block the web editor does not write; a mark toggled with no selection applies to the
+next typed text only; inline code takes no other mark if the web forbids it; Undo
+after a remote replacement does not bring back the replaced text; the existing corpus
+and the 178 cases pass unchanged.
+
+### 173 · Backups and other export formats on iOS · weeks
+
+Moved from `docs/roadmap.md` on 2026-12-19 (`DECISIONS.md`, 2026-12-19). The backup
+envelope and its vectors are already in the encryption contract (165-3). Two PRs.
+
+- **173-1, encrypted backups.** Create a `.yidhan` backup from Settings with its own
+  backup passphrase and hand it to the share sheet. Restore one from the Files picker.
+  A restore follows the web importer's rules (`useImport.ts`): the same limits, the
+  same schema checks, and the same handling of a note that already exists. Restored
+  notes are encrypted with the account key and queued like any other write.
+- **173-2, Markdown and account JSON.** Export the library as Markdown and as the
+  account JSON, in the web's formats, through the share sheet.
+
+**Done when** a backup made on the phone restores on the web and the reverse, and a
+Markdown export from the phone imports on the web. Evidence: Swift vector tests,
+Vitest import fixtures and a device test by the owner.
+
+**Test where it should not fire:** a wrong backup passphrase, a truncated file or a
+changed byte writes nothing; a lock during a backup or a restore stops it, leaves no
+file and no half-restored library; locked notes are left out and counted; a restore
+never overwrites unsynced local work; a backup the web's import screen would refuse
+for size is split or the writer is told before it is made; no plaintext file is left
+on disk after the share sheet closes; a weak backup passphrase is refused under the
+passphrase policy.
+
 ### 106 · Face ID unlock · days (1 to 2)
 
 Moved from `docs/roadmap.md`.
@@ -824,9 +891,9 @@ after signing in as user B.
 
 ## Out of scope for v1
 
-- The full editor schema: code, quotes, links, alignment, highlight (#171). Nested lists
-  and task lists are in, as #178.
-- Encrypted backups, Markdown and account export on iOS (#173).
+- Not a release blocker, but in this plan since 2026-12-19: the full editor schema
+  (#171) and backups, Markdown and account export on iOS (#173). The first App Store
+  build ships with whatever of them has merged.
 - iPad and landscape layouts (#138). v1 runs on iPad as an iPhone app.
 - Widget, share extension, Siri Shortcuts (#137).
 - Passkey unlock.
