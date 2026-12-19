@@ -1,5 +1,5 @@
 Status: ACTIVE
-Last verified: 2026-12-15
+Last verified: 2026-12-18
 
 # iOS app in SwiftUI
 
@@ -46,6 +46,7 @@ spike and the first two-device sync test.
 | 168 Offline store and sync | 2 to 3 weeks |
 | 169 Accounts and sign-in | 2 to 3 weeks |
 | 172 v1 features | 1.5 to 2 weeks |
+| 178 Nested lists and checklists | 1 to 2 weeks |
 | 106 Face ID | 1 to 2 days |
 | 105 App Store | 2 to 4 days of work, then Apple's review |
 
@@ -318,6 +319,7 @@ starting a session, so two sessions do not build the same thing.
 | 168 | 5 | 5 | 0 | (1) Schema guard, queue, batches, retries. (2) Note and tag writes: insert mapping, the `updated_at` filter, zero-row cases, rebuild. (3) Pulls, cursors, membership scans. (4) Realtime, conflicts, hydration. (5) Background task, sign-out, file protection, the two-device test; editing turns on for real accounts. The switch PR (#367) turns editing on for real accounts, by the owner's decision on 2026-12-14. The owner reports the offline-edit case passed; the other two-device cases are still on the owner's list |
 | 169 | 5 | 5 | 0 | (1) Recovery-key unlock, migration, key-check upgrade. (2) Google and GitHub. (3) Sign in with Apple, on iOS and the web. (4) The Apple code exchange function, token table and worker revocation. (5) Account setup on the phone; deletion request and cancel |
 | 172 | 4 | 1 | 3 | (1) Tags, pin, delete, trash. (2) Search. (3) Letters, as a PR. (4) Export and settings |
+| 178 | 2 | 2 | 0 | (1) Nested bullet and numbered lists: model, gate, serializer, keys, indent and outdent, as a PR. (2) Checklists: task items, tap to tick, the checklist button, nested and mixed task nesting, as a PR |
 | 106 | 1 | 1 | 0 | Face ID, as one PR |
 | 105 | 1 | 0 | 1 | Privacy manifest, labels, the device checklist |
 
@@ -348,8 +350,8 @@ what it needs has landed; sessions with nothing between them run at the same tim
 - **Early from 172:** search (172-2) and export and settings (172-4) need only 166-2.
   Tags and trash (172-1) and letters (172-3) need 168.
 - **106** needs 166-1 and can run any time after it. **105** is last.
-- **178** (nested lists and checklists in the editor) lands before 105. It stays in
-  `docs/roadmap.md` until work on it starts (`DECISIONS.md`, 2026-12-16).
+- **178** (nested lists and checklists in the editor) lands before 105. It moved here
+  from `docs/roadmap.md` when work started on 2026-12-18 (`DECISIONS.md`, 2026-12-16).
 
 **Steps that need the owner.** An agent does not do these, and a session that reaches
 one stops and says so.
@@ -469,7 +471,8 @@ HTML, edit it, and save HTML the web editor loads without changing it.
 - **v1 edits a subset of the web schema:** paragraphs, empty paragraphs, hard breaks
   (`<br>`), headings 1 to 3, bullet and ordered lists with one paragraph per item,
   bold and italic. Tiptap wraps every list item's text in `<p>`; the model does too.
-- **Read-only until #178, which lands before 105:** nested lists and task lists.
+- **Read-only until #178, which lands before 105:** nested lists (editable since
+  178-1) and task lists.
 - **Read-only in v1, editable in #171:** list items with more than one paragraph, and
   everything else the web editor writes (`RichTextEditor.tsx`: underline, strike,
   inline code, code blocks, blockquotes, links, horizontal rules, text alignment,
@@ -522,7 +525,7 @@ every Swift-written fixture in headless Tiptap with the app's extensions and see
 change and no update event.
 
 **Test where it should not fire:** a note with a task list, code block, link, highlight
-or nested list opens read-only and is never written back; unknown tags, attributes or
+or nested list (editable since 178-1) opens read-only and is never written back; unknown tags, attributes or
 `javascript:` links do the same; pasted rich text never adds a mark outside the subset;
 a failed save keeps the text on screen with Retry and Copy; an empty editor never
 overwrites a note that had content (a new, empty note may save as empty); switching
@@ -718,6 +721,39 @@ replaces the row, and the old link stops opening; deleted, unsynced and another 
 notes cannot be shared; a note in the trash past 30 days does not show; an export omits locked notes and says how many; an
 export at 1,000 notes and at 10 MiB imports, and one past either limit is split;
 locking during an export stops it and writes nothing.
+
+### 178 · Nested lists and checklists in the editor · weeks (1 to 2)
+
+Moved from `docs/roadmap.md`. Split from #171 to land before the App Store release.
+The editor edits nested bullet and numbered lists, and checklists with tappable
+checkboxes, nested ones included. Two PRs.
+
+- **178-1, nested lists.** A list item is still one paragraph, followed by any number
+  of bullet or numbered lists, to any depth. The text view keeps one paragraph per
+  item; each item's kind carries its path, the lists it is in from the outside.
+  `repairNesting()` keeps the flat paragraphs a valid tree after every structural
+  edit. Tab nests an item (ProseMirror's `sinkListItem`); Shift-Tab, Backspace at an
+  item's start, Return in an empty item and the list button on its own kind lift it
+  one level (`liftListItem`). The toolbar gets Indent and Outdent, since a phone
+  usually has no Tab key. Every key and command is recorded on the web's headless
+  Tiptap in `scripts/note-html-corpus.mjs` and replayed on iOS. Where the web's result
+  falls outside the subset, iOS keeps its own result and the case says why.
+- **178-2, checklists.** The stored task item form
+  (`<li data-checked="…" data-type="taskItem"><label>…</label><div><p>…</p></div></li>`),
+  a tap on the box to tick it, a checklist button, and task lists nested in and around
+  bullet and numbered lists.
+
+**Done when** a note whose only formatting outside the v1 subset is nested lists or
+checklists opens editable on iOS and round-trips with no byte diff, and a task ticked
+on the phone shows ticked on the web. Evidence: Swift round-trip tests, the corpus gate
+and the headless Tiptap gate in CI, and a device test.
+
+**Test where it should not fire:** a note that also has a link, quote, code or
+anything else outside the subset opens read-only; a list item with more than one
+paragraph stays read-only (#171); a tap on a checkbox in a read-only or locked note
+changes nothing and queues no save; the first item cannot indent; Shift-Tab at the
+top level leaves the list as the flat-list code does; mixed bullet, numbered and task
+nesting round-trips; flat lists and the existing corpus pass unchanged.
 
 ### 106 · Face ID unlock · days (1 to 2)
 

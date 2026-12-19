@@ -136,6 +136,7 @@ public final class EditorEngine {
         let endParagraph = paragraph(at: NSMaxRange(range))
         let endKind = blockKind(of: endParagraph)
         let endsInLastParagraph = endParagraph.terminator == nil
+        let crossesParagraphs = endParagraph.content.location != paragraph(at: range.location).content.location
         let inserted = NSMutableAttributedString()
         for (index, line) in text.components(separatedBy: "\n").enumerated() {
             if index > 0 { inserted.append(NSAttributedString(string: "\n", attributes: [.yidhanBlock: kind.attributeValue])) }
@@ -153,11 +154,22 @@ public final class EditorEngine {
             lastBlock = kind
         }
         normalize(NSRange(location: range.location, length: inserted.length))
-        // Across two lists, the rest of the second list joins the first, as ProseMirror
-        // joins the two list nodes when it deletes between them.
-        if kind.isListItem, endKind.isListItem, endKind != kind, let next = self.next(joined), blockKind(of: next) == endKind {
-            setKind(kind, from: next, through: endOfRun(from: next))
+        // Across two lists at the same depth, the rest of the second list joins the
+        // first, as ProseMirror joins the two list nodes when it deletes between them.
+        if let path = kind.listPath, let endPath = endKind.listPath, endPath != path, endPath.depth == path.depth,
+           let next = self.next(joined), blockKind(of: next) == endKind {
+            let end = endOfList(from: next)
+            var paragraph: EditorParagraph? = next
+            while let current = paragraph, current.content.location <= end.content.location {
+                if let levels = blockKind(of: current).listPath?.levels {
+                    let moved = path.levels + levels[path.depth...]
+                    setKind(.listItem(EditorListPath(Array(moved))), of: current)
+                }
+                paragraph = self.next(current)
+            }
         }
+        // What was nested in a paragraph this joined away moves out (`repairNesting`).
+        if crossesParagraphs { repairNesting() }
         storage.endEditing()
         pending = nil
         return caret
@@ -167,8 +179,9 @@ public final class EditorEngine {
     /// ProseMirror's `splitBlock` and `splitListItem` delete it. Then the paragraph splits
     /// at the caret; both halves keep its kind, except that Return at the end of a
     /// heading starts a paragraph, as ProseMirror does. In a list item the split makes a
-    /// new item in the same list, and Return in an empty item leaves the list instead
-    /// (`liftEmptyItem`). The marks at the caret carry on into the new paragraph, as
+    /// new item in the same list, and what is nested in the item goes with the second
+    /// half. Return in an empty item with nothing nested in it goes one level out
+    /// instead (`liftEmptyItem`). The marks at the caret carry on into the new paragraph, as
     /// Tiptap's `splitBlock` keeps bold and italic. Returns the new caret.
     @discardableResult
     public func insertParagraphBreak(replacing range: NSRange) -> Int {
@@ -179,7 +192,7 @@ public final class EditorEngine {
         let start = range.length > 0 ? deleteSelection(range) : range.location
         let original = paragraph(at: start)
         let kind = blockKind(of: original)
-        if kind.isListItem, original.content.length == 0 {
+        if kind.isListItem, original.content.length == 0, !hasNestedItems(original) {
             return liftEmptyItem(original)
         }
         let atEnd = start >= NSMaxRange(original.content)
@@ -202,10 +215,12 @@ public final class EditorEngine {
     /// anything changed.
     ///
     /// List items follow Tiptap's `setNode`, which the web's toolbar runs: with the caret
-    /// or selection in one item, the item leaves its list as this kind (and the list
-    /// splits around it). Over several blocks, items are left alone and only the blocks
-    /// outside lists change; over several items and nothing else, nothing changes. A
-    /// heading inside an item (`<li><h1>`) is never made.
+    /// or selection in one item, the item leaves every list it is in as this kind (and
+    /// the lists split around it). An item with lists nested in it stays an item: at the
+    /// top level nothing changes, and a nested one moves to the top level with what is
+    /// nested in it, as the web does. Over several blocks, items are left alone and only
+    /// the blocks outside lists change; over several items and nothing else, nothing
+    /// changes. A heading inside an item (`<li><h1>`) is never made.
     ///
     /// A selection that ends just after a `\n` does not touch the paragraph after it:
     /// UIKit's paragraph selection (a triple tap) takes the `\n` with it, and the writer
@@ -214,9 +229,27 @@ public final class EditorEngine {
     public func setTextBlock(_ kind: EditorBlockKind, for selection: NSRange) -> Bool {
         precondition(!kind.isListItem, "list commands are toggleList")
         let selected = selectedParagraphs(selection)
-        if selected.count == 1, blockKind(of: selected[0]).isListItem {
+        if selected.count == 1, let path = blockKind(of: selected[0]).listPath {
+            let item = selected[0]
+            if hasNestedItems(item) {
+                guard path.depth > 1 else { return false }
+                storage.beginEditing()
+                let end = subtreeEnd(of: item)
+                var paragraph: EditorParagraph? = item
+                while let current = paragraph, current.content.location <= end.content.location {
+                    if let levels = blockKind(of: current).listPath?.levels {
+                        setKind(.listItem(EditorListPath(Array(levels[(path.depth - 1)...]))), of: current)
+                    }
+                    paragraph = next(current)
+                }
+                repairNesting()
+                storage.endEditing()
+                pending = nil
+                return true
+            }
             storage.beginEditing()
-            lift([selected[0]], to: kind)
+            lift([item], to: kind)
+            repairNesting()
             storage.endEditing()
             pending = nil
             return true

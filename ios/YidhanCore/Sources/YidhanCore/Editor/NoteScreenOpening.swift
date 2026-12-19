@@ -69,7 +69,6 @@ public enum NoteScreenCopy {
             case .horizontalRule: return "This note has a divider line."
             case .headingLevel: return "This note has a small heading."
             case .textAlign: return "This note has centred or aligned text."
-            case .nestedList: return "This note has a list inside a list."
             case .listItemContent: return "This note has a list item with more than one paragraph."
             case .underline: return "This note has underlined text."
             case .strike: return "This note has struck-through text."

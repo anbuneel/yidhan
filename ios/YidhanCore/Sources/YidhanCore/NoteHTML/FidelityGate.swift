@@ -6,6 +6,7 @@
 public enum ReadOnlyReason: String, CaseIterable, Codable, Sendable {
     /// SwiftSoup could not parse the HTML.
     case unparseable
+    /// A task list, at the top level or inside a list item.
     case taskList
     case codeBlock
     case blockquote
@@ -14,10 +15,8 @@ public enum ReadOnlyReason: String, CaseIterable, Codable, Sendable {
     case headingLevel
     /// `style="text-align: …"` on a paragraph or heading.
     case textAlign
-    /// A list inside a list item, of any kind.
-    case nestedList
-    /// A list item that is not exactly one paragraph: two paragraphs, a heading, a
-    /// blockquote, bare text, or nothing.
+    /// A list item that is not one paragraph followed by bullet or ordered lists: two
+    /// paragraphs, a heading, a blockquote, a list first, bare text, or nothing.
     case listItemContent
     /// `<ul></ul>` or `<ol></ol>`. ProseMirror would not keep it.
     case emptyList
@@ -137,17 +136,26 @@ enum EditableConversion {
         var items: [EditableListItem] = []
         for item in list.items {
             if !item.attributes.isEmpty { throw Refusal(.attribute) }
-            let hasList = item.blocks.contains { block in
-                switch block {
-                case .bulletList, .orderedList, .taskList: true
-                default: false
-                }
-            }
-            if hasList { throw Refusal(.nestedList) }
-            guard item.blocks.count == 1, case .paragraph(let paragraph) = item.blocks[0] else {
+            guard case .paragraph(let paragraph)? = item.blocks.first else {
+                if case .taskList? = item.blocks.first { throw Refusal(.taskList) }
                 throw Refusal(.listItemContent)
             }
-            items.append(EditableListItem(content: try paragraphContent(paragraph)))
+            let content = try paragraphContent(paragraph)
+            // After the paragraph, only lists: the editor holds nothing else in an item.
+            var lists: [EditableNestedList] = []
+            for block in item.blocks.dropFirst() {
+                switch block {
+                case .bulletList(let nested):
+                    lists.append(EditableNestedList(kind: .bullet, items: try listItems(nested)))
+                case .orderedList(let nested):
+                    lists.append(EditableNestedList(kind: .ordered, items: try listItems(nested)))
+                case .taskList:
+                    throw Refusal(.taskList)
+                default:
+                    throw Refusal(.listItemContent)
+                }
+            }
+            items.append(EditableListItem(content: content, lists: lists))
         }
         return items
     }

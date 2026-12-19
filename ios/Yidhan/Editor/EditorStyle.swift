@@ -27,7 +27,7 @@ struct EditorStyle {
     static func textStyle(for kind: EditorBlockKind) -> NoteTextStyle {
         switch kind {
         case .heading(let level): .heading(level: level.rawValue)
-        case .paragraph, .bulletItem, .orderedItem: .body
+        case .paragraph, .listItem: .body
         }
     }
 
@@ -47,13 +47,17 @@ struct EditorStyle {
 
     /// The space above a paragraph, as the reader spaces blocks: 1em between top-level
     /// blocks, or a larger margin that collapses with it; list items sit `itemGap` plus
-    /// a line's spacing apart. TextKit 2 puts a paragraph's own line spacing above its
-    /// first line (measured against the reader on the simulator), so that is taken off.
+    /// a line's spacing apart. Inside one top-level list, a nested list sits a list's
+    /// margin (0.75em) from the item above it, and so does the item after one, as the
+    /// reader collapses the margins of the blocks inside an item. TextKit 2 puts a
+    /// paragraph's own line spacing above its first line (measured against the reader on
+    /// the simulator), so that is taken off.
     func spacingBefore(_ kind: EditorBlockKind, after previous: EditorBlockKind?) -> CGFloat {
         guard let previous else { return 0 }
         let gap: CGFloat
-        if previous.isListItem, previous == kind {
-            gap = ListMetrics.itemGap * em + lineSpacing(for: kind)
+        if let path = kind.listPath, let previousPath = previous.listPath, path.levels[0] == previousPath.levels[0] {
+            let margin = previous == kind ? ListMetrics.itemGap : Self.topMargin(kind)
+            gap = margin * em + lineSpacing(for: kind)
         } else {
             gap = max(1, Self.bottomMargin(previous), Self.topMargin(kind)) * em
         }
@@ -66,7 +70,7 @@ struct EditorStyle {
         case .heading(.one): 32 / 19.2
         case .heading(.two): 28 / 19.2
         case .heading(.three): 24 / 19.2
-        case .bulletItem, .orderedItem: 12 / 19.2
+        case .listItem: 12 / 19.2
         case .paragraph: 0
         }
     }
@@ -75,15 +79,25 @@ struct EditorStyle {
     static func bottomMargin(_ kind: EditorBlockKind) -> CGFloat {
         switch kind {
         case .heading: 8 / 19.2
-        case .bulletItem, .orderedItem: 12 / 19.2
+        case .listItem: 12 / 19.2
         case .paragraph: 0
         }
     }
 
-    /// Where an item's text starts: the reader's marker column, as wide as the widest
-    /// marker in the list plus its gap, and never narrower than the web's indent.
+    /// How far one list indents its items: the reader's marker column, as wide as the
+    /// widest marker in the list plus its gap, and never narrower than the web's indent.
     func listIndent(kind: EditorBlockKind, itemCount: Int) -> CGFloat {
         max(ListMetrics.indent(em: em), markerWidth(kind: kind, itemCount: itemCount) + ListMetrics.markerGap(em: em))
+    }
+
+    /// Where a nested item's text starts: each list it is in indents it by that list's
+    /// own marker column, as the reader nests one list's column inside the item of the
+    /// list around it. `itemCounts` holds how many items each list has.
+    func listIndent(path: EditorListPath, itemCounts: [EditorListLevel: Int]) -> CGFloat {
+        path.levels.reduce(0) { total, level in
+            let kind: EditorBlockKind = level.kind == .bullet ? .bulletItem(list: level.number) : .orderedItem(list: level.number)
+            return total + listIndent(kind: kind, itemCount: itemCounts[level] ?? 1)
+        }
     }
 
     /// The marker's right edge: the indent less the gap, as the reader pads it.
@@ -94,7 +108,7 @@ struct EditorStyle {
     /// The label for the item at `ordinal` (from 1). Stored HTML has no `start`, so
     /// numbers always begin at 1.
     static func markerLabel(kind: EditorBlockKind, ordinal: Int) -> String {
-        if case .orderedItem = kind { return "\(ordinal)." }
+        if kind.listKind == .ordered { return "\(ordinal)." }
         return "\u{2022}"
     }
 

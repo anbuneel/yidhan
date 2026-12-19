@@ -2,7 +2,8 @@
 /// after `sanitizeHtml`, byte for byte. Each rule comes from the web code and is pinned
 /// by the corpus (`scripts/note-html-corpus.mjs`, `web-note-html.json`):
 ///
-/// - Tags: `<p>`, `<h1>` to `<h3>`, `<ul>`, `<ol>`, `<li><p>…</p></li>`, `<strong>`,
+/// - Tags: `<p>`, `<h1>` to `<h3>`, `<ul>`, `<ol>`, `<li><p>…</p></li>`, with nested
+///   lists after the item's paragraph (`<li><p>…</p><ul>…</ul></li>`), `<strong>`,
 ///   `<em>`, and `<br>` with no slash. No attributes. Nothing between tags.
 /// - Text escaping: `&`, `<`, `>` and U+00A0 become `&amp;`, `&lt;`, `&gt;` and
 ///   `&nbsp;`. Quotes stay as they are. This is the HTML fragment serialization
@@ -49,7 +50,11 @@ public enum NoteHTMLSerializer {
         for item in items {
             out += "<li><p>"
             writeInline(item.content, into: &out)
-            out += "</p></li>"
+            out += "</p>"
+            for list in item.lists {
+                writeList(tag: list.kind == .bullet ? "ul" : "ol", items: list.items, into: &out)
+            }
+            out += "</li>"
         }
         out += "</\(tag)>"
     }
@@ -151,9 +156,9 @@ extension EditableDocument {
             case .heading(let level, let content):
                 .heading(level, Self.settlingWhitespace(content))
             case .bulletList(let items):
-                .bulletList(items.map { EditableListItem(content: Self.settlingWhitespace($0.content)) })
+                .bulletList(items.map(Self.settlingWhitespace))
             case .orderedList(let items):
-                .orderedList(items.map { EditableListItem(content: Self.settlingWhitespace($0.content)) })
+                .orderedList(items.map(Self.settlingWhitespace))
             }
         }
         if case .paragraph? = blocks.last {} else {
@@ -168,6 +173,13 @@ extension EditableDocument {
         case "\t", "\n", "\r", "\u{0C}", "\u{2028}", "\u{2029}": true
         default: false
         }
+    }
+
+    private static func settlingWhitespace(_ item: EditableListItem) -> EditableListItem {
+        EditableListItem(
+            content: settlingWhitespace(item.content),
+            lists: item.lists.map { EditableNestedList(kind: $0.kind, items: $0.items.map(settlingWhitespace)) }
+        )
     }
 
     private static func settlingWhitespace(_ content: [EditableInline]) -> [EditableInline] {

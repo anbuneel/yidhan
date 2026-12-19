@@ -56,18 +56,45 @@ import Testing
 
     // MARK: Tab and Shift-Tab
 
-    @Test(arguments: [
-        "<ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>",
-        "<ol><li><p>a</p></li><li><p>b</p></li></ol><p></p>",
-        "<p>ab</p>",
-        "<h2>ab</h2>",
-    ])
-    func tabNeverChangesTheNote(html: String) throws {
+    @Test(arguments: ["<p>ab</p>", "<h2>ab</h2>", "<p>a</p><h1>b</h1><p>c</p>"])
+    func tabOutsideAListNeverChangesTheNote(html: String) throws {
         let driver = try EditorDriver(html)
         for location in 0...driver.engine.string.length {
             #expect(driver.engine.press(.tab, at: NSRange(location: location, length: 0)) == .unchanged)
         }
         #expect(driver.engine.press(.tab, at: NSRange(location: 0, length: driver.engine.string.length)) == .unchanged)
+        #expect(!driver.session.isChanged)
+    }
+
+    /// The first item of a list has no item before it to go into, at any depth. Nor does
+    /// a selection that starts in one.
+    @Test(arguments: [
+        ("<ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>", [0]),
+        ("<ol><li><p>a</p></li><li><p>b</p></li></ol><p></p>", [0]),
+        ("<ul><li><p>a</p><ol><li><p>b</p></li><li><p>c</p></li></ol></li></ul><p></p>", [0, 1]),
+    ])
+    func tabInAFirstItemNeverChangesTheNote(html: String, firstItems: [Int]) throws {
+        let driver = try EditorDriver(html)
+        for first in firstItems {
+            for offset in 0...1 {
+                #expect(driver.engine.press(.tab, at: NSRange(location: driver.offset([first, offset]), length: 0)) == .unchanged)
+            }
+        }
+        #expect(driver.engine.press(.tab, at: NSRange(location: 0, length: driver.engine.string.length)) == .unchanged)
+        #expect(!driver.session.isChanged)
+    }
+
+    /// A selection from a paragraph into a list, or across two top-level lists, is in no
+    /// one list, so Tab does nothing, as `sinkListItem` finds no range.
+    @Test(arguments: [
+        "<p>q</p><ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>",
+        "<ul><li><p>a</p></li><li><p>b</p></li></ul><ol><li><p>c</p></li><li><p>d</p></li></ol><p></p>",
+    ])
+    func tabOverASelectionInNoOneListChangesNothing(html: String) throws {
+        let driver = try EditorDriver(html)
+        let paragraphs = EditorText.paragraphs(in: driver.engine.string)
+        let range = NSRange(location: 0, length: NSMaxRange(paragraphs[paragraphs.count - 2].content))
+        #expect(driver.engine.press(.tab, at: range) == .unchanged)
         #expect(!driver.session.isChanged)
     }
 
@@ -247,9 +274,11 @@ import Testing
 
     /// Random keys, typing and commands over every editable corpus note. After every
     /// step: the save passes the fidelity gate and serializes back to its own bytes,
-    /// reopening it saves the same bytes, and each list number covers one unbroken run.
-    /// The gate refuses a nested list, an item with two paragraphs, an empty `<ul>` or
-    /// `<ol>`, and item text outside one `<p>`, so passing it rules all of those out.
+    /// reopening it saves the same bytes, the paragraphs are a tree, and each list number
+    /// covers one unbroken stretch. The gate refuses an item with two paragraphs, a
+    /// paragraph after a nested list, an empty `<ul>` or `<ol>`, and item text outside
+    /// one `<p>`, so passing it rules all of those out. The corpus notes include nested
+    /// lists (178), so Tab and Shift-Tab run at every depth.
     @Test func randomListEditsAlwaysSaveAnEditableNote() throws {
         #expect(Self.documents.count > 200)
         let keys: [EditorKey] = [.returnKey, .deleteBackward, .deleteForward, .tab, .shiftTab]
@@ -298,19 +327,22 @@ import Testing
         }
         let reopened = try EditorDriver(saved)
         #expect(reopened.saved == saved, "\(context): reopening changed the save")
-        // Each list number is one unbroken run, so a later join can never merge two lists.
-        var seen: Set<String> = []
-        var previous: String?
+        // The paragraphs are a tree: an item opens at most one level past the item before
+        // it. And each list number is one unbroken stretch, so a later join can never
+        // merge two lists.
+        var seen: Set<EditorListLevel> = []
+        var open: [EditorListLevel] = []
         for paragraph in EditorText.paragraphs(in: driver.engine.string) {
-            let kind = driver.engine.blockKind(of: paragraph)
-            guard kind.isListItem else { previous = nil; continue }
-            let value = kind.attributeValue
-            if value != previous {
-                #expect(!seen.contains(value), "\(context): list \(value) is split in two")
-                seen.insert(value)
+            guard let path = driver.engine.blockKind(of: paragraph).listPath else { open = []; continue }
+            let parents = Array(path.levels.dropLast())
+            #expect(parents == Array(open.prefix(parents.count)), "\(context): \(path) hangs from nothing")
+            for level in path.levels where !open.contains(level) {
+                #expect(!seen.contains(level), "\(context): list \(level) is split in two")
             }
-            previous = value
+            seen.formUnion(path.levels)
+            open = path.levels
         }
+        #expect(driver.engine.lastListNumber >= (seen.map(\.number).max() ?? 0), "\(context): a list number can be handed out twice")
     }
 }
 

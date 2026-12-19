@@ -17,7 +17,7 @@ struct EditorPublicSurfaceTests {
         "<pre><code>x</code></pre>",
         "<p><a href=\"javascript:alert(1)\">x</a></p>",
         "<p>a<br />b</p>",
-        "<ul><li><p>a</p><ul><li><p>b</p></li></ul></li></ul>",
+        "<ul><li><p>a</p><ul><li><p>b</p><p>c</p></li></ul></li></ul>",
     ])
     func aRefusedNoteGivesNothingTheEditorCanTake(html: String) {
         switch FidelityGate.open(html) {
