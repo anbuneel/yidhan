@@ -755,10 +755,10 @@ checkboxes, nested ones included. Two PRs.
   on the box's own `<input>`. An empty last task item inside a ticked item draws its
   box faded, like the rest of that item.
 - **Still owed for 178:** the device test in **Done when** (a task ticked on the phone
-  shows ticked on the web), and other checks on a real iPhone, run by the owner; and a
-  reader's task item spacing: about 4 pt per item more than the web's CSS gives (task
-  items 0.35rem apart, list items 0.25rem, a 1.6 px difference; the editor matches it, the
-  reader adds about 5.5 pt). On the simulator (`-EditorGallery -EditorBesideReader
+  shows ticked on the web), and other checks on a real iPhone, run by the owner. The
+  reader's task items sat about 4 pt further apart than the web's CSS gives, because the
+  box symbol set the row's height; the box now takes no height (PR pending simulator
+  measurement). On the simulator (`-EditorGallery -EditorBesideReader
   checklist`), #377 brought the editor's boxes in line with the reader's in colour,
   weight, height and fade; nested task lists still sit 1 to 2 pt further right in the
   editor, left as negligible. `-EditorSelfCheck` passes 49 of 49 and compares the empty

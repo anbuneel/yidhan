@@ -84,6 +84,7 @@ struct EditorSelfCheck {
         await check("a tap on a task box ticks it in one undo step; a tap on the text does not", checkboxTap)
         await check("checklists: the toolbar button, boxes in the margin, ticked text struck", checklistLook)
         await check("an empty last task item is faded inside a ticked item, and only there", trailingBoxFade)
+        await check("reader task items sit a list item's spacing plus 0.1rem apart; the box sets no height", readerTaskSpacing)
         await check("Return in the middle of a 2,000-item list", longList)
         await check("paste reads HTML, RTF and text into the v1 subset in one undo step", pasteFromPasteboard)
         await check("paste and drop into a view that is not editable change nothing", pasteWhenNotEditable)
@@ -855,6 +856,76 @@ struct EditorSelfCheck {
         readOnly.toggleTask(at: try location(of: "two", in: readOnly))
         try expect(html(readOnly) == stored && !readOnly.session.isChanged, "a view that is not editable was ticked")
         return nil
+    }
+
+    /// The reader's list rows, measured offscreen. A task item is 0.35rem from the next
+    /// and a list item 0.25rem, so task items sit 0.1rem (1.6px, about 1.6pt) further
+    /// apart, as the editor spaces them. The box is a symbol taller than a line of
+    /// text: it must not set a row's height, at any text size.
+    private func readerTaskSpacing() async throws -> String? {
+        func task(_ text: String, checked: Bool = false, _ more: String = "") -> String {
+            let box = checked ? "<input type=\"checkbox\" checked=\"\" disabled=\"\">" : "<input type=\"checkbox\" disabled=\"\">"
+            return "<li data-checked=\"\(checked)\" data-type=\"taskItem\"><label>\(box)<span></span></label><div>\(text)\(more)</div></li>"
+        }
+        func tasks(_ items: String...) -> String { "<ul data-type=\"taskList\">\(items.joined())</ul>" }
+        func bullets(_ items: String...) -> String { "<ul>" + items.map { "<li>\($0)</li>" }.joined() + "</ul>" }
+        func numbers(_ items: String...) -> String { "<ol>" + items.map { "<li>\($0)</li>" }.joined() + "</ol>" }
+        func p(_ text: String) -> String { "<p>\(text)</p>" }
+
+        var notes: [String] = []
+        for size in [DynamicTypeSize.large, .accessibility5] {
+            func height(_ html: String) throws -> CGFloat {
+                let document = try NoteHTMLParser.parse(html)
+                let hosting = UIHostingController(rootView: NoteBlocksView(blocks: document.blocks).dynamicTypeSize(size))
+                return hosting.sizeThatFits(in: CGSize(width: 390, height: CGFloat.greatestFiniteMagnitude)).height
+            }
+            func near(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) < 0.6 }
+            let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
+            let em = UIFontMetrics(forTextStyle: .body).scaledValue(for: ReadingFonts.bodySize, compatibleWith: traits)
+            let label = "\(size)"
+
+            // One line, one row: the box sets no height.
+            let bulletRow = try height(bullets(p("Item")))
+            let taskRow = try height(tasks(task(p("Item"))))
+            try expect(near(taskRow, bulletRow), "\(label): a task row is \(taskRow)pt tall, a bullet row \(bulletRow)pt")
+
+            // Baseline to baseline: a list item's spacing, plus 0.1rem for a task item.
+            let bulletPitch = try height(bullets(p("Item"), p("Item"))) - bulletRow
+            let numberPitch = try height(numbers(p("Item"), p("Item"))) - (try height(numbers(p("Item"))))
+            let taskPitch = try height(tasks(task(p("Item")), task(p("Item")))) - taskRow
+            let extra = (ListMetrics.taskItemGap - ListMetrics.itemGap) * em
+            try expect(near(numberPitch, bulletPitch), "\(label): numbered \(numberPitch)pt apart, bullets \(bulletPitch)pt")
+            try expect(near(taskPitch, bulletPitch + extra), "\(label): tasks \(taskPitch)pt apart, want \(bulletPitch + extra)pt")
+
+            // A wrapped item keeps its line height: its second line adds what a bullet's does.
+            let bulletWrap = try height(bullets(p("One<br>Two"))) - bulletRow
+            let taskWrap = try height(tasks(task(p("One<br>Two")))) - taskRow
+            try expect(near(taskWrap, bulletWrap), "\(label): a task's second line adds \(taskWrap)pt, a bullet's \(bulletWrap)pt")
+
+            // Ticked items: struck and faded, the same height, nested ticks included.
+            let unticked = try height(tasks(task(p("A")), task(p("B"), tasks(task(p("C")), task(p("D"))))))
+            let ticked = try height(tasks(task(p("A"), checked: true), task(p("B"), checked: true, tasks(task(p("C"), checked: true), task(p("D"))))))
+            try expect(near(ticked, unticked), "\(label): ticked \(ticked)pt, unticked \(unticked)pt")
+
+            // Mixed nesting: a task list in a bullet, and bullets in a task, as tall as bullets.
+            let bulletInBullet = try height(bullets(p("Outer") + bullets(p("Inner"))))
+            let taskInBullet = try height(bullets(p("Outer") + tasks(task(p("Inner")))))
+            let bulletInTask = try height(tasks(task(p("Outer"), bullets(p("Inner")))))
+            try expect(near(taskInBullet, bulletInBullet), "\(label): a task list in a bullet \(taskInBullet)pt, bullets \(bulletInBullet)pt")
+            try expect(near(bulletInTask, bulletInBullet), "\(label): bullets in a task \(bulletInTask)pt, in a bullet \(bulletInBullet)pt")
+            // A task list in a task list takes 0.25rem margins, not 0.75rem.
+            let taskInTask = try height(tasks(task(p("Outer"), tasks(task(p("Inner"))))))
+            try expect(near(taskInTask, bulletInTask - 8 / 19.2 * em), "\(label): a task list in a task \(taskInTask)pt, want \(bulletInTask - 8 / 19.2 * em)pt")
+
+            // An item that opens with a heading or a code block is as tall as a bullet's.
+            for first in ["<h2>Heading</h2>", "<pre><code>let a = 1</code></pre>"] {
+                let b = try height(bullets(first))
+                let t = try height(tasks(task(first)))
+                try expect(near(t, b), "\(label): a task opening with \(first) is \(t)pt, a bullet \(b)pt")
+            }
+            notes.append("\(label): bullets \(String(format: "%.1f", bulletPitch)), tasks \(String(format: "%.1f", taskPitch))")
+        }
+        return notes.joined(separator: "; ")
     }
 
     private func checklistLook() async throws -> String? {
