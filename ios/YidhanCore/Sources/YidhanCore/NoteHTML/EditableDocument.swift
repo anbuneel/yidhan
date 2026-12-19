@@ -1,6 +1,7 @@
-// The part of the note schema the iOS editor edits in v1 (milestone 167): paragraphs,
-// empty paragraphs, hard breaks, headings 1 to 3, bullet and ordered lists with one
-// paragraph per item, bold and italic.
+// The part of the note schema the iOS editor edits (milestone 167, and 178 for nesting):
+// paragraphs, empty paragraphs, hard breaks, headings 1 to 3, bullet and ordered lists
+// whose items hold one paragraph followed by any number of nested bullet or ordered
+// lists, bold and italic.
 //
 // This is a second model beside `NoteDocument`, not a change to it. `NoteDocument` keeps
 // whatever stored HTML holds, so the read-only renderer can draw any note. This model can
@@ -22,7 +23,7 @@ public struct EditableDocument: Equatable, Sendable {
     }
 }
 
-/// A top-level block. There is no nesting: a list item holds one paragraph's content.
+/// A top-level block. A list item holds one paragraph's content and the lists nested in it.
 public enum EditableBlock: Equatable, Sendable {
     /// `<p>`. Empty content is an empty paragraph, `<p></p>`.
     case paragraph([EditableInline])
@@ -39,12 +40,30 @@ public enum HeadingLevel: Int, CaseIterable, Sendable {
     case one = 1, two = 2, three = 3
 }
 
-/// `<li><p>…</p></li>`: Tiptap wraps every item's text in a paragraph.
+/// `<li><p>…</p></li>`: Tiptap wraps every item's text in a paragraph. Lists nested in
+/// the item follow the paragraph: `<li><p>…</p><ul>…</ul><ol>…</ol></li>` (178). Tiptap's
+/// list item allows any blocks after its first paragraph; the editor holds only lists
+/// there, so a second paragraph, a heading or a quote in an item still opens read-only.
 public struct EditableListItem: Equatable, Sendable {
     public var content: [EditableInline]
+    /// The lists inside the item, in order. Two neighbours of the same kind stay two lists,
+    /// as ProseMirror keeps them.
+    public var lists: [EditableNestedList]
 
-    public init(content: [EditableInline]) {
+    public init(content: [EditableInline], lists: [EditableNestedList] = []) {
         self.content = content
+        self.lists = lists
+    }
+}
+
+/// A bullet or ordered list inside a list item. Never empty when it comes from the gate.
+public struct EditableNestedList: Equatable, Sendable {
+    public var kind: EditorListKind
+    public var items: [EditableListItem]
+
+    public init(kind: EditorListKind, items: [EditableListItem]) {
+        self.kind = kind
+        self.items = items
     }
 }
 

@@ -31,16 +31,29 @@ extension NSAttributedString.Key {
 public enum EditorBlockKind: Hashable, Sendable {
     case paragraph
     case heading(HeadingLevel)
-    /// An item of a bullet list. Items with the same `list` that sit next to each other
-    /// are one list; the number only keeps two adjacent lists apart.
-    case bulletItem(list: Int)
-    case orderedItem(list: Int)
+    /// A list item, and the lists it is in (178).
+    case listItem(EditorListPath)
+
+    /// An item of a top-level bullet list. Items with the same `list` that sit next to
+    /// each other are one list; the number only keeps two adjacent lists apart.
+    public static func bulletItem(list: Int) -> EditorBlockKind {
+        .listItem(EditorListPath([EditorListLevel(kind: .bullet, number: list)]))
+    }
+
+    /// An item of a top-level ordered list.
+    public static func orderedItem(list: Int) -> EditorBlockKind {
+        .listItem(EditorListPath([EditorListLevel(kind: .ordered, number: list)]))
+    }
 
     public var isListItem: Bool {
-        switch self {
-        case .bulletItem, .orderedItem: true
-        case .paragraph, .heading: false
-        }
+        if case .listItem = self { return true }
+        return false
+    }
+
+    /// The lists this item is in, outermost first; nil for a paragraph or heading.
+    public var listPath: EditorListPath? {
+        if case .listItem(let path) = self { return path }
+        return nil
     }
 
     /// A string, so `NSAttributedString` compares runs with `isEqual:` reliably.
@@ -48,8 +61,7 @@ public enum EditorBlockKind: Hashable, Sendable {
         switch self {
         case .paragraph: "p"
         case .heading(let level): "h\(level.rawValue)"
-        case .bulletItem(let list): "ul \(list)"
-        case .orderedItem(let list): "ol \(list)"
+        case .listItem(let path): path.levels.map(\.attributeValue).joined(separator: "/")
         }
     }
 
@@ -60,14 +72,69 @@ public enum EditorBlockKind: Hashable, Sendable {
         case "h2": self = .heading(.two)
         case "h3": self = .heading(.three)
         default:
-            let parts = value.split(separator: " ")
-            guard parts.count == 2, let list = Int(parts[1]) else { return nil }
-            switch parts[0] {
-            case "ul": self = .bulletItem(list: list)
-            case "ol": self = .orderedItem(list: list)
-            default: return nil
+            var levels: [EditorListLevel] = []
+            for part in value.split(separator: "/", omittingEmptySubsequences: false) {
+                guard let level = EditorListLevel(attributeValue: part) else { return nil }
+                levels.append(level)
             }
+            guard !levels.isEmpty else { return nil }
+            self = .listItem(EditorListPath(levels))
         }
+    }
+}
+
+/// One list an item is in: its kind, and a number that names it. Two lists never share a
+/// number, so items with the same path are items of the same list, wherever they are.
+public struct EditorListLevel: Hashable, Sendable {
+    public var kind: EditorListKind
+    public var number: Int
+
+    public init(kind: EditorListKind, number: Int) {
+        self.kind = kind
+        self.number = number
+    }
+
+    var attributeValue: String { "\(kind == .bullet ? "ul" : "ol") \(number)" }
+
+    init?(attributeValue value: Substring) {
+        let parts = value.split(separator: " ")
+        guard parts.count == 2, let number = Int(parts[1]) else { return nil }
+        switch parts[0] {
+        case "ul": kind = .bullet
+        case "ol": kind = .ordered
+        default: return nil
+        }
+        self.number = number
+    }
+}
+
+/// The lists a list item is in, outermost first; never empty. The last level is the
+/// item's own list, so `depth` 1 is a top-level item. The text view holds the tree flat:
+/// an item whose path is its neighbour's plus one level is the first item of a list
+/// nested in that neighbour (or in the item that neighbour is nested in).
+public struct EditorListPath: Hashable, Sendable {
+    public var levels: [EditorListLevel]
+
+    public init(_ levels: [EditorListLevel]) {
+        precondition(!levels.isEmpty, "a list path names at least one list")
+        self.levels = levels
+    }
+
+    public var depth: Int { levels.count }
+    /// The item's own list.
+    public var list: EditorListLevel { levels[levels.count - 1] }
+
+    /// Whether `other` is this path with more levels after it: an item of a list nested
+    /// somewhere inside an item of this one.
+    func isPrefix(of other: EditorListPath) -> Bool {
+        other.levels.count > levels.count && Array(other.levels[0..<levels.count]) == levels
+    }
+
+    /// How many levels, from the outside, two paths share.
+    func sharedDepth(with other: EditorListPath) -> Int {
+        var count = 0
+        while count < levels.count, count < other.levels.count, levels[count] == other.levels[count] { count += 1 }
+        return count
     }
 }
 
@@ -107,6 +174,17 @@ public enum EditorText {
     public static func content(for document: EditableDocument) -> Content {
         var paragraphs: [(kind: EditorBlockKind, inlines: [EditableInline])] = []
         var list = 0
+        // Every list, nested ones too, gets its own number, in document order.
+        func flatten(_ items: [EditableListItem], kind: EditorListKind, parents: [EditorListLevel]) {
+            list += 1
+            let path = parents + [EditorListLevel(kind: kind, number: list)]
+            for item in items {
+                paragraphs.append((.listItem(EditorListPath(path)), item.content))
+                for nested in item.lists {
+                    flatten(nested.items, kind: nested.kind, parents: path)
+                }
+            }
+        }
         for block in document.blocks {
             switch block {
             case .paragraph(let content):
@@ -114,11 +192,9 @@ public enum EditorText {
             case .heading(let level, let content):
                 paragraphs.append((.heading(level), content))
             case .bulletList(let items):
-                list += 1
-                paragraphs += items.map { (.bulletItem(list: list), $0.content) }
+                flatten(items, kind: .bullet, parents: [])
             case .orderedList(let items):
-                list += 1
-                paragraphs += items.map { (.orderedItem(list: list), $0.content) }
+                flatten(items, kind: .ordered, parents: [])
             }
         }
 
@@ -167,43 +243,19 @@ public enum EditorText {
                 return EditableDocument(blocks: emptyIsNoBlocks ? [] : [.paragraph([])])
             case .heading(let level):
                 return EditableDocument(blocks: [.heading(level, [])])
-            case .bulletItem:
-                return EditableDocument(blocks: [.bulletList([EditableListItem(content: [])])])
-            case .orderedItem:
-                return EditableDocument(blocks: [.orderedList([EditableListItem(content: [])])])
+            case .listItem:
+                var builder = ListTreeBuilder()
+                builder.add(lastBlock, [])
+                return EditableDocument(blocks: builder.finish())
             }
         }
 
-        var blocks: [EditableBlock] = []
-        var openList: (kind: EditorBlockKind, items: [EditableListItem])?
-
-        func closeList() {
-            guard let list = openList else { return }
-            switch list.kind {
-            case .bulletItem: blocks.append(.bulletList(list.items))
-            default: blocks.append(.orderedList(list.items))
-            }
-            openList = nil
-        }
-
+        var builder = ListTreeBuilder()
         for paragraph in paragraphs(in: string) {
             let kind = blockKind(of: paragraph, in: text, lastBlock: lastBlock)
-            let inlines = inlineContent(of: paragraph.content, in: text)
-            switch kind {
-            case .paragraph:
-                closeList()
-                blocks.append(.paragraph(inlines))
-            case .heading(let level):
-                closeList()
-                blocks.append(.heading(level, inlines))
-            case .bulletItem, .orderedItem:
-                if openList?.kind != kind { closeList() }
-                if openList == nil { openList = (kind, []) }
-                openList?.items.append(EditableListItem(content: inlines))
-            }
+            builder.add(kind, inlineContent(of: paragraph.content, in: text))
         }
-        closeList()
-        return EditableDocument(blocks: blocks)
+        return EditableDocument(blocks: builder.finish())
     }
 
     /// A paragraph's kind: from its `\n`, or `lastBlock` for the last paragraph.
@@ -302,5 +354,69 @@ public enum EditorText {
             if enclosing.location < end { end = NSMaxRange(enclosing) }
         }
         return NSRange(location: start, length: max(0, end - start))
+    }
+}
+
+/// Builds the model's list tree from the text view's flat paragraphs, in order.
+///
+/// An item opens the lists of its path that are not open yet. A path that skips a level
+/// (an item two levels deeper than the one before it, or a nested item right after a
+/// paragraph) cannot come from the engine, which repairs every edit
+/// (`EditorEngine.repairNesting`). If one comes anyway, the missing levels are left
+/// out, so the model stays one the serializer can write, and the gate would refuse
+/// nothing: the item lands as deep as it can.
+struct ListTreeBuilder {
+    private final class OpenList {
+        let level: EditorListLevel
+        var items: [EditableListItem] = []
+        init(level: EditorListLevel) { self.level = level }
+    }
+
+    private var blocks: [EditableBlock] = []
+    /// The lists open now, outermost first. Each one past the first belongs to the last
+    /// item of the list before it.
+    private var open: [OpenList] = []
+
+    mutating func add(_ kind: EditorBlockKind, _ inlines: [EditableInline]) {
+        guard case .listItem(let path) = kind else {
+            closeAll()
+            switch kind {
+            case .heading(let level): blocks.append(.heading(level, inlines))
+            default: blocks.append(.paragraph(inlines))
+            }
+            return
+        }
+        // Keep the lists this item shares with the one before it; close the rest.
+        var shared = 0
+        while shared < open.count, shared < path.depth, open[shared].level == path.levels[shared] { shared += 1 }
+        close(downTo: shared)
+        // Open the rest. A level that would have no item to hang from is skipped. The
+        // first level always opens when nothing is open, so `open` is never empty after.
+        for level in path.levels[shared...] {
+            if !open.isEmpty, open[open.count - 1].items.isEmpty { continue }
+            open.append(OpenList(level: level))
+        }
+        open[open.count - 1].items.append(EditableListItem(content: inlines))
+    }
+
+    mutating func finish() -> [EditableBlock] {
+        closeAll()
+        return blocks
+    }
+
+    private mutating func closeAll() { close(downTo: 0) }
+
+    /// Closes open lists until `count` are left. A nested list joins the last item of
+    /// the list around it; a top-level list becomes a block.
+    private mutating func close(downTo count: Int) {
+        while open.count > count {
+            let list = open.removeLast()
+            if let parent = open.last {
+                let nested = EditableNestedList(kind: list.level.kind, items: list.items)
+                parent.items[parent.items.count - 1].lists.append(nested)
+            } else {
+                blocks.append(list.level.kind == .bullet ? .bulletList(list.items) : .orderedList(list.items))
+            }
+        }
     }
 }

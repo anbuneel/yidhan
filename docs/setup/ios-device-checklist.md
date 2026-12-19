@@ -80,12 +80,23 @@ gets a GitHub issue, linked from the record. "Ran it, all good" is not a record.
 
 | ID | Do | See | Where |
 |---|---|---|---|
-| E1 | Open a note with a task list, code block, link, highlight or nested list | It opens read-only with "Edit this note on the web". Close it; the web shows no change | Sim |
+| E1 | Open a note with a task list, code block, link or highlight | It opens read-only with "Edit this note on the web". Close it; the web shows no change | Sim |
 | E2 | Paste rich text from Safari or Notes | Only the v1 subset stays: paragraphs, headings, bold, italic, lists | Sim |
 | E3 | Type in a note, then at once go back and open another note | The words are in the first note, not the second | Sim |
 | E4 | Edit a note, wait for "Synced" under the title | "Synced" shows only after the server confirms | Sim |
 | E5 | Lock while words are unsaved and the network is off | After unlock, the words are in the note or under "Kept words"; none lost | Sim |
 | E6 | With the note open and no unsaved words, edit it on the web. Then press Undo on the phone | The phone shows the web's words; Undo does not bring back the old words | Sim |
+
+## Nested lists (178-1), Test account
+
+| ID | Do | See | Where |
+|---|---|---|---|
+| N1 | On the web, write a note with bullet and numbered lists nested three deep. Open it on the phone, then close it with no edit | It opens editable. Markers and indents match the web. The web shows no change | Sim, Phone, Both sizes |
+| N2 | In the second item of a list, tap Indent, then Outdent | The item nests under the one above, then comes back. In the first item, and in a paragraph, Indent is dimmed | Phone |
+| N3 | With a hardware keyboard, press Tab and Shift-Tab in a list item | The same as Indent and Outdent. No tab character is typed, and focus stays in the note | Phone |
+| N4 | In a nested item: Return in an empty item, Backspace at its start, Delete at the end of the item above it | Return and Backspace take the item one level out; Delete joins the next item's text to it | Phone |
+| N5 | Edit the nested lists on the phone, wait for "Synced", open the note on the web | The web shows the same nesting and numbers, and does not autosave on open | Phone |
+| N6 | A list six levels deep on the narrowest iPhone | Text wraps inside the screen; markers are not clipped | Phone |
 
 ## Offline and sync (168), Test account
 

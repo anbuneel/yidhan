@@ -114,6 +114,7 @@ extension EditorEngine {
             lastBlock = lastKind
         }
         normalize(NSRange(location: target.content.location, length: newCaret - target.content.location + tail.length))
+        repairNesting()
         return newCaret
     }
 

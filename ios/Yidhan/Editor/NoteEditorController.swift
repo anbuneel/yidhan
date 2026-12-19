@@ -34,11 +34,12 @@ final class NoteTextView: UITextView {
         hardBreak.wantsPriorityOverSystemBehavior = true
         let bold = UIKeyCommand(title: "Bold", action: #selector(toggleBoldface(_:)), input: "b", modifierFlags: .command)
         let italic = UIKeyCommand(title: "Italic", action: #selector(toggleItalics(_:)), input: "i", modifierFlags: .command)
-        // Tab is taken here so it neither types nor moves focus out of the note; the
-        // engine decides it does nothing (`EditorKey.tab`). Shift-Tab lifts list items.
-        let tab = UIKeyCommand(title: "Tab", action: #selector(pressTab), input: "\t", modifierFlags: [])
+        // Tab is taken here so it neither types nor moves focus out of the note. In a list
+        // it nests the item; anywhere else the engine does nothing (`EditorKey.tab`).
+        // Shift-Tab takes list items a level out.
+        let tab = UIKeyCommand(title: "Indent", action: #selector(pressTab), input: "\t", modifierFlags: [])
         tab.wantsPriorityOverSystemBehavior = true
-        let shiftTab = UIKeyCommand(title: "Lift List Item", action: #selector(pressShiftTab), input: "\t", modifierFlags: .shift)
+        let shiftTab = UIKeyCommand(title: "Outdent", action: #selector(pressShiftTab), input: "\t", modifierFlags: .shift)
         shiftTab.wantsPriorityOverSystemBehavior = true
         return [hardBreak, bold, italic, tab, shiftTab] + (super.keyCommands ?? [])
     }
@@ -114,6 +115,8 @@ final class NoteEditorController: NSObject {
     private(set) var activeMarks: EditableMarks = []
     private(set) var canUndo = false
     private(set) var canRedo = false
+    /// Whether Indent would nest the items at the selection (Tab on a keyboard).
+    private(set) var canIndent = false
     /// Goes up on every change to the note's content, committed or not.
     private(set) var revision = 0
 
@@ -231,7 +234,8 @@ final class NoteEditorController: NSObject {
         switch key {
         case .returnKey: "Return"
         case .deleteBackward, .deleteForward: "Delete"
-        case .tab, .shiftTab: "Lift List Item"
+        case .tab: "Indent"
+        case .shiftTab: "Outdent"
         }
     }
 
@@ -424,6 +428,7 @@ final class NoteEditorController: NSObject {
         let selection = textView.selectedRange
         let state = engine.typingState(at: selection)
         currentBlock = state.block
+        canIndent = state.block.isListItem && engine.canSinkListItems(for: selection)
         if selection.length == 0 {
             activeMarks = state.marks
         } else {
@@ -452,11 +457,10 @@ final class NoteEditorController: NSObject {
         let style = self.style
         attributes[.font] = style.font(for: state.block, marks: state.marks)
         attributes[.foregroundColor] = style.color(for: state.block)
-        let itemCount = state.block.isListItem ? listLength(from: engine.paragraph(at: selection.location), kind: state.block) : 0
         attributes[.paragraphStyle] = style.paragraphStyle(
             for: state.block,
             after: previous,
-            listIndent: style.listIndent(kind: state.block, itemCount: itemCount)
+            listIndent: state.block.listPath.map { style.listIndent(path: $0, itemCounts: listLayout(around: paragraph).itemCounts) } ?? 0
         )
         textView.typingAttributes = attributes
     }
@@ -470,9 +474,10 @@ final class NoteEditorController: NSObject {
 
     /// Derives fonts, colours, paragraph styles and list markers for the paragraphs a
     /// range touches, the paragraph after them (its gap depends on the one before), and
-    /// every item of any list they are in (a list's numbers and marker width depend on
-    /// its items). Paragraphs outside the range are written only where something
-    /// changed, so typing in a long list does not lay out every item again.
+    /// every item of the run of list items they are in (a list's numbers and marker
+    /// width depend on its items, and a nested item's indent on the lists around it).
+    /// Paragraphs outside the range are written only where something changed, so typing
+    /// in a long list does not lay out every item again.
     private func restyle(_ range: NSRange) {
         let storage = textView.textStorage
         let string = engine.string
@@ -480,62 +485,94 @@ final class NoteEditorController: NSObject {
         guard var first = paragraphs.first, var last = paragraphs.last else { return }
         let touchedStart = first.content.location
         let touchedEnd = NSMaxRange(last.full)
-        // Back to the start of a list.
+        // Back to the start of a run of list items.
         while first.content.location > 0 {
             let previous = engine.paragraph(at: first.content.location - 1)
-            let kind = engine.blockKind(of: first)
-            guard kind.isListItem, engine.blockKind(of: previous) == kind else { break }
+            guard engine.blockKind(of: first).isListItem, engine.blockKind(of: previous).isListItem else { break }
             first = previous
         }
-        // On past the next paragraph, and to the end of a list.
+        // On past the next paragraph, and to the end of a run of list items.
         var extendedOnce = false
         while let terminator = last.terminator {
             let next = engine.paragraph(at: terminator + 1)
-            let kind = engine.blockKind(of: last)
-            if extendedOnce, !(kind.isListItem && engine.blockKind(of: next) == kind) { break }
+            if extendedOnce, !(engine.blockKind(of: last).isListItem && engine.blockKind(of: next).isListItem) { break }
             last = next
             extendedOnce = true
         }
         paragraphs = EditorText.paragraphs(touching: NSRange(location: first.content.location, length: NSMaxRange(last.full) - first.content.location), in: string)
 
         let kinds = paragraphs.map(engine.blockKind(of:))
+        let layout = Self.listLayout(kinds)
         var previous: EditorBlockKind? = first.content.location > 0 ? engine.blockKind(of: engine.paragraph(at: first.content.location - 1)) : nil
         let style = self.style
-        var index = 0
-        while index < paragraphs.count {
-            // One run of paragraphs of the same kind: a list, or a single block.
-            let kind = kinds[index]
-            var end = index + 1
-            if kind.isListItem {
-                while end < paragraphs.count, kinds[end] == kind { end += 1 }
-            }
-            let itemCount = kind.isListItem ? listLength(from: paragraphs[index], kind: kind) : 0
-            let listIndent = kind.isListItem ? style.listIndent(kind: kind, itemCount: itemCount) : 0
-            for position in index..<end {
-                let paragraph = paragraphs[position]
-                defer { previous = kind }
-                guard paragraph.full.length > 0 else { continue }
-                let paragraphStyle = style.paragraphStyle(for: kind, after: previous, listIndent: listIndent)
-                let marker = kind.isListItem ? EditorStyle.markerLabel(kind: kind, ordinal: position - index + 1) : nil
-                let touched = paragraph.full.location < touchedEnd && NSMaxRange(paragraph.full) > touchedStart
-                if !touched,
-                   (storage.attribute(.paragraphStyle, at: paragraph.full.location, effectiveRange: nil) as? NSParagraphStyle) == paragraphStyle,
-                   storage.attribute(.yidhanListMarker, at: paragraph.full.location, effectiveRange: nil) as? String == marker {
-                    continue
-                }
-                storage.addAttributes([.paragraphStyle: paragraphStyle, .foregroundColor: style.color(for: kind)], range: paragraph.full)
-                if let marker {
-                    storage.addAttribute(.yidhanListMarker, value: marker, range: paragraph.full)
+        var indents: [EditorListPath: CGFloat] = [:]
+        for (position, paragraph) in paragraphs.enumerated() {
+            let kind = kinds[position]
+            defer { previous = kind }
+            guard paragraph.full.length > 0 else { continue }
+            var listIndent: CGFloat = 0
+            if let path = kind.listPath {
+                if let known = indents[path] {
+                    listIndent = known
                 } else {
-                    storage.removeAttribute(.yidhanListMarker, range: paragraph.full)
-                }
-                storage.enumerateAttribute(.yidhanMarks, in: paragraph.full, options: []) { value, run, _ in
-                    let marks = (value as? NSNumber).map { EditableMarks(rawValue: $0.uint8Value) } ?? []
-                    storage.addAttribute(.font, value: style.font(for: kind, marks: marks), range: run)
+                    listIndent = style.listIndent(path: path, itemCounts: layout.itemCounts)
+                    indents[path] = listIndent
                 }
             }
-            index = end
+            let paragraphStyle = style.paragraphStyle(for: kind, after: previous, listIndent: listIndent)
+            let marker = kind.isListItem ? EditorStyle.markerLabel(kind: kind, ordinal: layout.ordinals[position]) : nil
+            let touched = paragraph.full.location < touchedEnd && NSMaxRange(paragraph.full) > touchedStart
+            if !touched,
+               (storage.attribute(.paragraphStyle, at: paragraph.full.location, effectiveRange: nil) as? NSParagraphStyle) == paragraphStyle,
+               storage.attribute(.yidhanListMarker, at: paragraph.full.location, effectiveRange: nil) as? String == marker {
+                continue
+            }
+            storage.addAttributes([.paragraphStyle: paragraphStyle, .foregroundColor: style.color(for: kind)], range: paragraph.full)
+            if let marker {
+                storage.addAttribute(.yidhanListMarker, value: marker, range: paragraph.full)
+            } else {
+                storage.removeAttribute(.yidhanListMarker, range: paragraph.full)
+            }
+            storage.enumerateAttribute(.yidhanMarks, in: paragraph.full, options: []) { value, run, _ in
+                let marks = (value as? NSNumber).map { EditableMarks(rawValue: $0.uint8Value) } ?? []
+                storage.addAttribute(.font, value: style.font(for: kind, marks: marks), range: run)
+            }
         }
+    }
+
+    /// Each item's number in its own list (from 1), and how many items each list has.
+    /// Items of lists nested in between do not count. Lists never share a number, so
+    /// counting by `EditorListLevel` keeps every list apart.
+    static func listLayout(_ kinds: [EditorBlockKind]) -> (ordinals: [Int], itemCounts: [EditorListLevel: Int]) {
+        var counts: [EditorListLevel: Int] = [:]
+        var ordinals: [Int] = []
+        for kind in kinds {
+            guard let path = kind.listPath else { ordinals.append(0); continue }
+            let ordinal = (counts[path.list] ?? 0) + 1
+            counts[path.list] = ordinal
+            ordinals.append(ordinal)
+        }
+        return (ordinals, counts)
+    }
+
+    /// The list layout of the run of list items around a paragraph.
+    private func listLayout(around paragraph: EditorParagraph) -> (ordinal: Int, itemCounts: [EditorListLevel: Int]) {
+        var first = paragraph
+        while first.content.location > 0 {
+            let previous = engine.paragraph(at: first.content.location - 1)
+            guard engine.blockKind(of: previous).isListItem else { break }
+            first = previous
+        }
+        var kinds: [EditorBlockKind] = []
+        var index = 0
+        var current: EditorParagraph? = first
+        while let item = current, engine.blockKind(of: item).isListItem || item == paragraph {
+            if item == paragraph { index = kinds.count }
+            kinds.append(engine.blockKind(of: item))
+            current = item.terminator.map { engine.paragraph(at: $0 + 1) }
+        }
+        let layout = Self.listLayout(kinds)
+        return (layout.ordinals[index], layout.itemCounts)
     }
 
     /// Places the marker of an empty last list item. That paragraph has no characters (its
@@ -551,14 +588,8 @@ final class NoteEditorController: NSObject {
             trailingMarker.isHidden = true
             return
         }
-        var ordinal = 1
-        var current = last
-        while current.content.location > 0 {
-            let previous = engine.paragraph(at: current.content.location - 1)
-            guard engine.blockKind(of: previous) == kind else { break }
-            ordinal += 1
-            current = previous
-        }
+        let layout = listLayout(around: last)
+        let ordinal = layout.ordinal
         let style = self.style
         let font = style.markerFont(for: kind)
         trailingMarker.attributedText = NSAttributedString(
@@ -570,22 +601,10 @@ final class NoteEditorController: NSObject {
         // descender is the baseline. A label's baseline sits one ascender below its top.
         let caret = textView.caretRect(for: end)
         let baseline = caret.maxY + style.font(for: kind, marks: []).descender
-        let trailingEdge = textView.textContainerInset.left + style.markerTrailingEdge(listIndent: style.listIndent(kind: kind, itemCount: ordinal))
+        let indent = kind.listPath.map { style.listIndent(path: $0, itemCounts: layout.itemCounts) } ?? 0
+        let trailingEdge = textView.textContainerInset.left + style.markerTrailingEdge(listIndent: indent)
         trailingMarker.frame.origin = CGPoint(x: trailingEdge - trailingMarker.bounds.width, y: baseline - font.ascender)
         trailingMarker.isHidden = false
-    }
-
-    /// The number of items in the list that starts at or contains this paragraph.
-    private func listLength(from paragraph: EditorParagraph, kind: EditorBlockKind) -> Int {
-        var count = 1
-        var current = paragraph
-        while let terminator = current.terminator {
-            let next = engine.paragraph(at: terminator + 1)
-            guard engine.blockKind(of: next) == kind else { break }
-            count += 1
-            current = next
-        }
-        return count
     }
 
     // MARK: Keeping the caret visible
@@ -661,7 +680,7 @@ extension NoteEditorController: UITextViewDelegate {
             }
             return false
         }
-        // A tab character would be a space on save, and Tab never nests (EditorKey.tab).
+        // A tab character would be a space on save: Tab nests a list item or does nothing.
         if text == "\t" {
             press(.tab, at: range)
             return false

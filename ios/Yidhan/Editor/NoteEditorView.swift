@@ -29,8 +29,9 @@ struct NoteTextViewRepresentable: UIViewRepresentable {
     func updateUIView(_ view: NoteTextView, context: Context) {}
 }
 
-/// Paragraph, headings 1 to 3, bullet and numbered lists, bold, italic, line break,
-/// undo and redo. Active states use the on-accent pair (DESIGN.md, "Button and accent
+/// Paragraph, headings 1 to 3, bullet and numbered lists, indent and outdent, bold,
+/// italic, line break, undo and redo. Indent and outdent are Tab and Shift-Tab, for a
+/// phone with no keyboard; they work only in a list item. Active states use the on-accent pair (DESIGN.md, "Button and accent
 /// taxonomy"). In a list item the paragraph and heading buttons take the item out of
 /// its list, as on the web.
 struct EditorToolbar: View {
@@ -46,6 +47,16 @@ struct EditorToolbar: View {
                 divider
                 listButton(.bullet, symbol: "list.bullet", label: "Bullet list")
                 listButton(.ordered, symbol: "list.number", label: "Numbered list")
+                ToolbarButton(isActive: false, isDisabled: !controller.canIndent, label: "Indent") {
+                    controller.press(.tab)
+                } content: {
+                    Image(systemName: "increase.indent")
+                }
+                ToolbarButton(isActive: false, isDisabled: !controller.currentBlock.isListItem, label: "Outdent") {
+                    controller.press(.shiftTab)
+                } content: {
+                    Image(systemName: "decrease.indent")
+                }
                 divider
                 markButton(.bold, symbol: "bold", label: "Bold")
                 markButton(.italic, symbol: "italic", label: "Italic")

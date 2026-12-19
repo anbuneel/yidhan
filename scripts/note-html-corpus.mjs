@@ -87,10 +87,12 @@ function spikeEditable() {
     editor('spike/endsInEmptyListItem', '<ul><li><p>a</p></li><li><p></p></li></ul>', 'editable', same),
     imported('spike/emptyString', '', 'editable'),
     editor('spike/long', long, 'editable', same),
+    // Read-only until 178: the editor now holds lists inside list items.
+    editor('spike/nestedList', '<ul><li><p>outer</p><ul><li><p>inner</p></li></ul></li></ul><p></p>', 'editable', same),
   ];
 }
 
-/** The spike's other 23 samples, which must open read-only. */
+/** The spike's other 22 samples, which must open read-only. */
 function spikeNotEditable() {
   return [
     editor('spike/taskList', '<ul data-type="taskList"><li data-checked="false" data-type="taskItem"><label><input type="checkbox" disabled=""><span></span></label><div><p>todo</p></div></li></ul><p></p>', 'taskList'),
@@ -105,7 +107,6 @@ function spikeNotEditable() {
     editor('spike/horizontalRule', '<p>a</p><hr><p>b</p>', 'horizontalRule'),
     imported('spike/heading4', '<h4>four</h4>', 'headingLevel'),
     editor('spike/textAlign', '<p style="text-align: center;">centred</p>', 'textAlign'),
-    editor('spike/nestedList', '<ul><li><p>outer</p><ul><li><p>inner</p></li></ul></li></ul><p></p>', 'nestedList'),
     editor('spike/twoParagraphItem', '<ul><li><p>one</p><p>two</p></li></ul><p></p>', 'listItemContent'),
     verbatim('spike/orderedStart', '<ol start="3"><li><p>three</p></li></ol><p></p>', 'notStoredForm'),
     imported('spike/unknownTag', '<p><span>x</span></p>', 'otherElement'),
@@ -320,11 +321,56 @@ function whitespace() {
   ];
 }
 
+/**
+ * Lists inside list items (178). Tiptap's list item is a paragraph followed by any
+ * blocks; the iOS editor holds a paragraph followed by bullet or numbered lists, at any
+ * depth. Anything else in an item still opens read-only.
+ */
+function nestedLists() {
+  const li = (text, ...lists) => `<li><p>${text}</p>${lists.join('')}</li>`;
+  const ul = (...items) => `<ul>${items.join('')}</ul>`;
+  const ol = (...items) => `<ol>${items.join('')}</ol>`;
+  const task = (text) => `<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>${text}</p></li></ul>`;
+  return [
+    editor('nested/orderedInBullet', `${ul(li('a', ol(li('b'))))}<p></p>`, 'editable'),
+    editor('nested/bulletInOrdered', `${ol(li('a', ul(li('b'), li('c'))), li('d'))}<p></p>`, 'editable'),
+    editor('nested/threeLevels', `${ul(li('a', ul(li('b', ul(li('c'))))), li('d'))}<p></p>`, 'editable'),
+    editor('nested/mixedThreeLevels', `${ol(li('a', ul(li('b', ol(li('c'), li('d'))))))}<p></p>`, 'editable'),
+    editor('nested/sixLevels', `${ul(li('1', ul(li('2', ul(li('3', ul(li('4', ul(li('5', ul(li('6'))))))))))))}<p></p>`, 'editable'),
+    editor('nested/twoListsInOneItem', `${ul(li('a', ol(li('b')), ul(li('c'))))}<p></p>`, 'editable'),
+    editor('nested/twoBulletListsInOneItem', `${ul(li('a', ul(li('b')), ul(li('c'))))}<p></p>`, 'editable'),
+    editor('nested/everyItemNested', `${ol(li('a', ol(li('a1'))), li('b', ol(li('b1'))))}<p></p>`, 'editable'),
+    editor('nested/emptyItems', `${ul(li('', ul(li(''))), li(''))}<p></p>`, 'editable'),
+    editor('nested/marksAndBreaks', `${ul(li('<strong>a</strong>', ul(li('b<br><em>c</em>'))))}<p></p>`, 'editable'),
+    editor('nested/endsInNestedList', `<p>a</p>${ul(li('b', ul(li('c'))))}`, 'editable'),
+    editor('nested/endsInEmptyNestedItem', `${ul(li('b', ul(li(''))))}`, 'editable'),
+    editor('nested/spacesInNestedItem', `${ul(li('a', ul(li('b&nbsp; c&nbsp;'))))}<p></p>`, 'editable'),
+    // The editor fills an item that starts with a list with an empty paragraph.
+    editor('nested/itemStartsWithListByEditor', '<ul><li><ul><li><p>b</p></li></ul></li></ul><p></p>', 'editable'),
+    imported('nested/itemStartsWithList', '<ul><li><ul><li><p>b</p></li></ul></li></ul><p></p>', 'listItemContent'),
+    // Still read-only: what else an item can hold, and what the nested items hold.
+    editor('nested/taskListInOrdered', `${ol(li('a', task('b')))}<p></p>`, 'taskList'),
+    editor('nested/bulletInTaskItem', '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>a</p><ul><li><p>b</p></li></ul></li></ul><p></p>', 'taskList'),
+    editor('nested/paragraphAfterNestedList', `${ul('<li><p>a</p><ul><li><p>b</p></li></ul><p>c</p></li>')}<p></p>`, 'listItemContent'),
+    editor('nested/twoParagraphsThenList', `${ul('<li><p>a</p><p>b</p><ul><li><p>c</p></li></ul></li>')}<p></p>`, 'listItemContent'),
+    editor('nested/twoParagraphsInNestedItem', `${ul(li('a', ul('<li><p>b</p><p>c</p></li>')))}<p></p>`, 'listItemContent'),
+    editor('nested/blockquoteInNestedItem', `${ul(li('a', ul('<li><p>b</p><blockquote><p>q</p></blockquote></li>')))}<p></p>`, 'listItemContent'),
+    editor('nested/headingAfterNestedList', `${ul('<li><p>a</p><ul><li><p>b</p></li></ul><h2>h</h2></li>')}<p></p>`, 'listItemContent'),
+    editor('nested/linkInNestedItem', `${ul(li('a', ul(li('<a href="https://example.com">b</a>'))))}<p></p>`, 'link'),
+    editor('nested/codeInNestedItem', `${ul(li('a', ul(li('<code>b</code>'))))}<p></p>`, 'inlineCode'),
+    editor('nested/codeBlockInNestedItem', `${ul(li('a', ul('<li><p>b</p><pre><code>c</code></pre></li>')))}<p></p>`, 'listItemContent'),
+    editor('nested/underlineInNestedItem', `${ul(li('a', ul(li('<u>b</u>'))))}<p></p>`, 'underline'),
+    editor('nested/alignedNestedItem', `${ul(li('a', ul('<li><p style="text-align: center;">b</p></li>')))}<p></p>`, 'textAlign'),
+    imported('nested/emptyNestedList', '<ul><li><p>a</p><ul></ul></li></ul><p></p>', 'emptyList'),
+    imported('nested/attributeOnNestedList', '<ul><li><p>a</p><ul data-type="x"><li><p>b</p></li></ul></li></ul><p></p>', 'attribute'),
+    imported('nested/newlineInNestedList', '<ul><li><p>a</p>\n<ul><li><p>b</p></li></ul></li></ul><p></p>', 'notStoredForm'),
+  ];
+}
+
 /** HTML the gate must refuse rather than repair. */
 function refusals() {
   return [
-    editor('refuse/nestedOrderedInBullet', '<ul><li><p>a</p><ol><li><p>b</p></li></ol></li></ul><p></p>', 'nestedList'),
-    editor('refuse/nestedTaskInBullet', '<ul><li><p>a</p><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>b</p></li></ul></li></ul><p></p>', 'nestedList'),
+    editor('refuse/nestedTaskInBullet', '<ul><li><p>a</p><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>b</p></li></ul></li></ul><p></p>', 'taskList'),
     // The editor lifts the heading out of the item and leaves an empty paragraph there.
     editor('refuse/headingInListItemByEditor', '<ul><li><h2>head</h2></li></ul><p></p>', 'editable'),
     imported('refuse/headingInListItem', '<ul><li><h2>head</h2></li></ul><p></p>', 'listItemContent'),
@@ -359,8 +405,8 @@ function refusals() {
 
 /**
  * List editing (167-4): what the web stores after each list key and command. Every
- * input is already a stored form. The `ios` differences all come from v1's limit of no
- * nesting and one paragraph per item.
+ * input is already a stored form. The `ios` differences all come from the editor's limit
+ * of one paragraph per item (nesting came with 178).
  */
 function listEdits() {
   const at = (block, offset) => ({ at: [block, offset] });
@@ -490,8 +536,7 @@ function listEdits() {
     edit('list/shiftTabInParagraph', `${ul('a')}<p>b</p>`, [at(1, 0), key('Shift-Tab')]),
     edit('list/tabInFirstItem', `${ul('a', 'b')}<p></p>`, [at(0, 0), key('Tab')]),
     edit('list/tabInParagraph', '<p>ab</p>', [at(0, 1), key('Tab')]),
-    edit('list/tabInSecondItem', `${ul('a', 'b')}<p></p>`, [at(1, 0), key('Tab')],
-      outsideSubset(`${ul('a', 'b')}<p></p>`, 'The web nests the item. v1 has no nested lists, so Tab in a list does nothing on iOS.')),
+    edit('list/tabInSecondItem', `${ul('a', 'b')}<p></p>`, [at(1, 0), key('Tab')]),
 
     // List commands
     edit('list/bulletListOnParagraph', '<p>ab</p><p>cd</p>', [at(0, 1), command('bulletList')]),
@@ -516,10 +561,8 @@ function listEdits() {
     edit('list/orderedListOnHeadingAfterList', `${ol('a')}<h1>b</h1>`, [at(1, 0), command('orderedList')]),
     edit('list/bulletListOverItemAndParagraph', `${ul('a', 'b')}<p>c</p><p></p>`, [select([1, 0], [2, 1]), command('bulletList')]),
     edit('list/orderedListOverItemAndParagraph', `${ul('a', 'b')}<p>c</p><p></p>`, [select([1, 0], [2, 1]), command('orderedList')]),
-    edit('list/bulletListOverParagraphAndItem', `<p>a</p>${ul('b', 'c')}<p></p>`, [select([0, 0], [1, 1]), command('bulletList')],
-      outsideSubset(`${ul('a', 'b', 'c')}<p></p>`, 'The web nests the list inside the new item. v1 has no nested lists, so iOS makes one list.')),
-    edit('list/orderedListOverParagraphAndItem', `<p>a</p>${ul('b', 'c')}<p></p>`, [select([0, 0], [1, 1]), command('orderedList')],
-      outsideSubset(`${ol('a', 'b')}${ul('c')}<p></p>`, 'The web nests the list inside the new item. v1 has no nested lists, so iOS makes both blocks numbered items.')),
+    edit('list/bulletListOverParagraphAndItem', `<p>a</p>${ul('b', 'c')}<p></p>`, [select([0, 0], [1, 1]), command('bulletList')]),
+    edit('list/orderedListOverParagraphAndItem', `<p>a</p>${ul('b', 'c')}<p></p>`, [select([0, 0], [1, 1]), command('orderedList')]),
     edit('list/paragraphCommandInItem', `${ul('a', 'b', 'c')}<p></p>`, [at(1, 0), command('paragraph')]),
     edit('list/headingCommandInItem', `${ul('a', 'b', 'c')}<p></p>`, [at(1, 0), command('heading1')]),
     edit('list/paragraphCommandOverTwoItems', `${ul('a', 'b', 'c')}<p></p>`, [select([0, 0], [1, 1]), command('paragraph')]),
@@ -529,6 +572,124 @@ function listEdits() {
     // Renumbering
     edit('list/returnInTheMiddleOfTwelve', `${ol(...Array.from({ length: 12 }, (_, i) => `Item ${i + 1}`))}<p></p>`, [at(5, 6), key('Enter'), type('new')]),
     edit('list/liftFromTheMiddleOfTwelve', `${ol(...Array.from({ length: 12 }, (_, i) => `Item ${i + 1}`))}<p></p>`, [at(5, 0), key('Backspace')]),
+  ];
+}
+
+/**
+ * Editing lists inside list items (178): what the web stores after each key and command
+ * in a nested list. Every input is already a stored form. Places count textblocks in
+ * document order, so a nested item is the textblock after its parent's.
+ */
+function nestedListEdits() {
+  const outsideSubset = (stored, why, caret) => ({ stored, ...(caret ? { caret } : {}), why, reason: 'outsideSubset' });
+  const at = (block, offset) => ({ at: [block, offset] });
+  const select = (from, to) => ({ select: [from, to] });
+  const key = (name) => ({ key: name });
+  const type = (text) => ({ type: text });
+  const command = (name) => ({ command: name });
+  const li = (text, ...lists) => `<li><p>${text}</p>${lists.join('')}</li>`;
+  const ul = (...items) => `<ul>${items.map((item) => (item.startsWith('<li>') ? item : li(item))).join('')}</ul>`;
+  const ol = (...items) => `<ol>${items.map((item) => (item.startsWith('<li>') ? item : li(item))).join('')}</ol>`;
+  return [
+    // Tab
+    edit('nested/tabInSecondItem', `${ul('a', 'b', 'c')}<p></p>`, [at(1, 0), key('Tab')]),
+    edit('nested/tabInSecondItemOfOrdered', `${ol('a', 'b', 'c')}<p></p>`, [at(1, 1), key('Tab')]),
+    edit('nested/tabInLastItem', `${ul('a', 'b')}<p></p>`, [at(1, 1), key('Tab')]),
+    edit('nested/tabJoinsTheSublistBefore', `${ul(li('a', ul('b')), 'c')}<p></p>`, [at(2, 0), key('Tab')]),
+    edit('nested/tabBesideASublistOfTheOtherKind', `${ul(li('a', ol('b')), 'c')}<p></p>`, [at(2, 0), key('Tab')]),
+    edit('nested/tabTakesTheChildren', `${ul('a', li('b', ul('c')))}<p></p>`, [at(1, 0), key('Tab')]),
+    edit('nested/tabTwice', `${ul('a', 'b', 'c')}<p></p>`, [at(2, 0), key('Tab'), key('Tab')]),
+    edit('nested/tabInFirstNestedItem', `${ul(li('a', ul('b', 'c')))}<p></p>`, [at(1, 0), key('Tab')]),
+    edit('nested/tabInSecondNestedItem', `${ul(li('a', ul('b', 'c')))}<p></p>`, [at(2, 0), key('Tab')]),
+    edit('nested/tabOverTwoItems', `${ul('a', 'b', 'c')}<p></p>`, [select([1, 0], [2, 1]), key('Tab')]),
+    edit('nested/tabOverFirstAndSecondItems', `${ul('a', 'b', 'c')}<p></p>`, [select([0, 0], [1, 1]), key('Tab')]),
+    edit('nested/tabFromParagraphIntoList', `<p>q</p>${ul('a', 'b')}<p></p>`, [select([0, 0], [2, 1]), key('Tab')]),
+    edit('nested/tabInOrderedInsideBullet', `${ul(li('a', ol('b', 'c')))}<p></p>`, [at(2, 0), key('Tab')]),
+
+    // Shift-Tab
+    edit('nested/shiftTabInOnlyNestedItem', `${ul(li('a', ul('b')), 'c')}<p></p>`, [at(1, 0), key('Shift-Tab')]),
+    edit('nested/shiftTabInFirstNestedItem', `${ul(li('a', ul('b', 'c')))}<p></p>`, [at(1, 0), key('Shift-Tab')]),
+    edit('nested/shiftTabInMiddleNestedItem', `${ul(li('a', ul('b', 'c', 'd')))}<p></p>`, [at(2, 0), key('Shift-Tab')]),
+    edit('nested/shiftTabInLastNestedItem', `${ol(li('a', ol('b', 'c')), 'd')}<p></p>`, [at(2, 1), key('Shift-Tab')]),
+    edit('nested/shiftTabInMixedNestedItem', `${ol(li('a', ul('b', 'c')), 'd')}<p></p>`, [at(1, 0), key('Shift-Tab')]),
+    edit('nested/shiftTabFromThirdLevel', `${ul(li('a', ul(li('b', ul('c')))))}<p></p>`, [at(2, 0), key('Shift-Tab')]),
+    edit('nested/shiftTabTakesTheChildren', `${ul(li('a', ul(li('b', ul('c')))))}<p></p>`, [at(1, 0), key('Shift-Tab')]),
+    edit('nested/shiftTabTopItemWithChildren', `${ul(li('a', ul('b')), 'c')}<p></p>`, [at(0, 0), key('Shift-Tab')]),
+    edit('nested/shiftTabOverTwoNestedItems', `${ul(li('a', ul('b', 'c', 'd')))}<p></p>`, [select([1, 0], [2, 1]), key('Shift-Tab')]),
+    edit('nested/shiftTabOverParentAndChild', `${ul(li('a', ul('b')), 'c')}<p></p>`, [select([0, 0], [1, 1]), key('Shift-Tab')]),
+    edit('nested/tabThenShiftTab', `${ul('a', 'b', 'c')}<p></p>`, [at(1, 0), key('Tab'), key('Shift-Tab')]),
+
+    // Return
+    edit('nested/returnAtEndOfNestedItem', `${ul(li('a', ul('b')), 'c')}<p></p>`, [at(1, 1), key('Enter'), type('x')]),
+    edit('nested/returnInsideNestedItem', `${ul(li('a', ul('bc')))}<p></p>`, [at(1, 1), key('Enter')]),
+    edit('nested/returnAtEndOfParentItem', `${ul(li('a', ul('b')))}<p></p>`, [at(0, 1), key('Enter'), type('x')]),
+    edit('nested/returnInsideParentItem', `${ul(li('ab', ul('c')))}<p></p>`, [at(0, 1), key('Enter')]),
+    edit('nested/returnAtStartOfParentItem', `${ul(li('ab', ul('c')))}<p></p>`, [at(0, 0), key('Enter')]),
+    edit('nested/returnInEmptyLastNestedItem', `${ul(li('a', ul('b', '')), 'c')}<p></p>`, [at(2, 0), key('Enter')]),
+    edit('nested/returnInEmptyOnlyNestedItem', `${ol(li('a', ol('')), 'c')}<p></p>`, [at(1, 0), key('Enter')]),
+    edit('nested/returnInEmptyMiddleNestedItem', `${ul(li('a', ul('b', '', 'd')))}<p></p>`, [at(2, 0), key('Enter')],
+      outsideSubset(`${ul(li('a', ul('b')), li('', ul('d')))}<p></p>`, 'The web leaves an empty paragraph inside the item, between two lists, which the editor cannot hold. iOS lifts the item a level, as the web does for the last item of a nested list.')),
+    edit('nested/returnInEmptyFirstNestedItem', `${ul(li('a', ul('', 'c')))}<p></p>`, [at(1, 0), key('Enter')],
+      outsideSubset(`${ul('a', li('', ul('c')))}<p></p>`, 'The web leaves a second paragraph inside the item, which the editor cannot hold. iOS lifts the item a level, as the web does for the last item of a nested list.')),
+    edit('nested/returnInEmptyThirdLevelItem', `${ul(li('a', ul(li('b', ul('')))))}<p></p>`, [at(2, 0), key('Enter')]),
+    edit('nested/returnTwiceInNestedItem', `${ul(li('a', ul('b')), 'c')}<p></p>`, [at(1, 1), key('Enter'), key('Enter'), type('x')]),
+    edit('nested/returnInEmptyNestedItemWithChildren', `${ul(li('a', ul(li('', ul('c')))))}<p></p>`, [at(1, 0), key('Enter')]),
+    edit('nested/returnInEmptyParentItem', `${ul(li('', ul('b')))}<p></p>`, [at(0, 0), key('Enter')]),
+    edit('nested/returnInTwelveNested', `${ul(li('a', ol(...Array.from({ length: 12 }, (_, i) => `Item ${i + 1}`))))}<p></p>`, [at(6, 6), key('Enter'), type('new')]),
+
+    // Backspace
+    edit('nested/backspaceAtStartOfOnlyNestedItem', `${ul(li('a', ul('b')), 'c')}<p></p>`, [at(1, 0), key('Backspace')]),
+    edit('nested/backspaceAtStartOfFirstNestedItem', `${ul(li('a', ul('b', 'c')))}<p></p>`, [at(1, 0), key('Backspace')]),
+    edit('nested/backspaceAtStartOfMiddleNestedItem', `${ul(li('a', ul('b', 'c', 'd')))}<p></p>`, [at(2, 0), key('Backspace')]),
+    edit('nested/backspaceAtStartOfNestedItemWithChildren', `${ul(li('a', ul(li('b', ul('c')), 'd')))}<p></p>`, [at(1, 0), key('Backspace')]),
+    edit('nested/backspaceAtStartOfSecondNestedItem', `${ul(li('a', ul('b', 'c')))}<p></p>`, [at(2, 0), key('Backspace')]),
+    edit('nested/backspaceAtStartOfEmptyNestedItem', `${ul(li('a', ul('b', '')))}<p></p>`, [at(2, 0), key('Backspace')]),
+    edit('nested/backspaceAtStartOfItemAfterNestedList', `${ul(li('a', ul('b')), 'c')}<p></p>`, [at(2, 0), key('Backspace')]),
+    edit('nested/backspaceAtStartOfParentItem', `${ul(li('a', ul('b')))}<p></p>`, [at(0, 0), key('Backspace')]),
+    edit('nested/backspaceAtStartOfSecondParentItem', `${ul('q', li('a', ul('b')))}<p></p>`, [at(1, 0), key('Backspace')]),
+    edit('nested/backspaceAtStartOfThirdLevelItem', `${ul(li('a', ul(li('b', ul('c')))))}<p></p>`, [at(2, 0), key('Backspace')]),
+    edit('nested/backspaceAtStartOfParagraphAfterNested', `${ul(li('a', ul('b')))}<p>c</p>`, [at(2, 0), key('Backspace')]),
+
+    // Delete
+    edit('nested/deleteAtEndOfParentItem', `${ul(li('a', ul('b')))}<p></p>`, [at(0, 1), key('Delete')],
+      outsideSubset(`${ul('ab')}<p></p>`, 'The web moves the nested item into the item as a second paragraph, which the editor cannot hold. iOS joins the two into one.')),
+    edit('nested/deleteAtEndOfItemWithChildrenBeforeSibling', `${ul(li('a', ul('b')), 'c')}<p></p>`, [at(1, 1), key('Delete')]),
+    edit('nested/deleteAtEndOfEmptyNestedItem', `${ul(li('a', ul('', 'c')))}<p></p>`, [at(1, 0), key('Delete')]),
+    edit('nested/deleteAtEndOfNestedItem', `${ul(li('a', ul('b', 'c')))}<p></p>`, [at(1, 1), key('Delete')]),
+    edit('nested/deleteAtEndOfLastNestedItem', `${ul(li('a', ul('b')), 'c')}<p></p>`, [at(1, 1), key('Delete')]),
+    edit('nested/deleteAtEndOfNestedItemBeforeParagraph', `${ul(li('a', ul('b')))}<p>c</p>`, [at(1, 1), key('Delete')]),
+
+    // A selection deleted
+    edit('nested/selectionAcrossLevels', `${ul(li('ab', ul('cd')), 'ef')}<p></p>`, [select([0, 1], [1, 1]), key('Backspace')]),
+    edit('nested/selectionFromNestedToOuter', `${ul(li('ab', ul('cd')), 'ef')}<p></p>`, [select([1, 1], [2, 1]), key('Backspace')]),
+    edit('nested/selectionOverANestedList', `${ul(li('ab', ul('cd', 'ef')), 'gh')}<p></p>`, [select([1, 0], [2, 2]), key('Backspace')]),
+    edit('nested/selectionOverParentAndChildren', `${ul('q', li('ab', ul('cd')), 'ef')}<p></p>`, [select([1, 0], [2, 2]), key('Backspace')]),
+    edit('nested/selectionOverTwoWholeMiddleItems', `${ul('ab', 'cd', 'ef', 'gh')}<p></p>`, [select([1, 0], [2, 2]), key('Backspace')]),
+    edit('nested/selectionOverWholeNestedItemAndChild', `${ul(li('ab', ul(li('cd', ul('ef')), 'gh')))}<p></p>`, [select([1, 0], [2, 2]), key('Backspace')]),
+    edit('nested/selectionTypedOver', `${ul(li('ab', ul('cd')), 'ef')}<p></p>`, [select([0, 1], [2, 1]), type('Z')]),
+
+    // List commands
+    edit('nested/orderedListOnNestedBulletItem', `${ul(li('a', ul('b', 'c')))}<p></p>`, [at(1, 0), command('orderedList')]),
+    edit('nested/bulletListOnNestedOrderedItem', `${ol(li('a', ol('b')), 'c')}<p></p>`, [at(1, 0), command('bulletList')]),
+    edit('nested/bulletListOffNestedBulletItem', `${ul(li('a', ul('b', 'c')))}<p></p>`, [at(1, 0), command('bulletList')]),
+    edit('nested/bulletListOffOnlyNestedItem', `${ul(li('a', ul('b')), 'c')}<p></p>`, [at(1, 0), command('bulletList')]),
+    edit('nested/bulletListOffParentItem', `${ul(li('a', ul('b')), 'c')}<p></p>`, [at(0, 0), command('bulletList')]),
+    edit('nested/orderedListOnParentItem', `${ul(li('a', ul('b')), 'c')}<p></p>`, [at(0, 0), command('orderedList')]),
+    edit('nested/orderedListOverParentAndChild', `${ul(li('a', ul('b')))}<p></p>`, [select([0, 0], [1, 1]), command('orderedList')]),
+    edit('nested/paragraphCommandInNestedItem', `${ul(li('a', ul('b', 'c')))}<p></p>`, [at(1, 0), command('paragraph')]),
+    edit('nested/headingCommandInNestedItem', `${ul(li('a', ul('b')))}<p></p>`, [at(1, 0), command('heading2')]),
+    edit('nested/paragraphCommandInParentItem', `${ul(li('a', ul('b')))}<p></p>`, [at(0, 0), command('paragraph')]),
+    edit('nested/headingCommandInParentItem', `${ul(li('a', ul('b')), 'c')}<p></p>`, [at(0, 0), command('heading1')]),
+    edit('nested/paragraphCommandInNestedParentItem', `${ul(li('a', ul(li('b', ul('c')))))}<p></p>`, [at(1, 0), command('paragraph')]),
+    edit('nested/paragraphCommandInLastNestedItemBeforeOuterItem', `${ul(li('a', ul('b')), 'c')}<p></p>`, [at(1, 0), command('paragraph')]),
+    edit('nested/bulletListOverParagraphAndNestedList', `<p>q</p>${ul(li('a', ol('b')))}<p></p>`, [select([0, 0], [2, 1]), command('bulletList')]),
+
+    // Paste into a nested item
+    edit('nested/pasteParagraphsIntoNestedItem', `${ul(li('a', ul('bc')))}<p></p>`, [at(1, 1), { pasteHTML: '<p>x</p><p>y</p>' }],
+      outsideSubset(`${ul(li('a', ul('bx', 'yc')))}<p></p>`, 'The web puts the pasted paragraphs inside the item, as a second paragraph, which the editor cannot hold. iOS makes each one an item of the same list, as in a list that is not nested.')),
+    edit('nested/pasteListIntoNestedItem', `${ul(li('a', ul('bc')))}<p></p>`, [at(1, 1), { pasteHTML: '<ul><li>x</li><li>y</li></ul>' }]),
+    edit('nested/pasteTextLinesIntoNestedItem', `${ol(li('a', ol('bc')))}<p></p>`, [at(1, 2), { pasteText: 'x\ny' }],
+      outsideSubset(`${ol(li('a', ol('bcx', 'y')))}<p></p>`, 'The web puts the second line inside the item, as a second paragraph, which the editor cannot hold. iOS makes it an item of the same list, as in a list that is not nested.')),
   ];
 }
 
@@ -704,7 +865,9 @@ export function corpusCases() {
     ...unicode(),
     ...whitespace(),
     ...refusals(),
+    ...nestedLists(),
     ...listEdits(),
+    ...nestedListEdits(),
     ...pasteEdits(),
     ...typingEdits(),
   ];
@@ -772,7 +935,12 @@ export async function buildCorpus(root = process.cwd()) {
         assert.equal(pipeline.editorStoredForms(entry.input).stored, entry.input, `${entry.name}: the input is not a stored form`);
         record.stored = entry.input;
         record.steps = entry.steps;
-        const after = pipeline.editorStoredFormAfter(entry.input, entry.steps);
+        let after;
+        try {
+          after = pipeline.editorStoredFormAfter(entry.input, entry.steps);
+        } catch (error) {
+          throw new Error(`${entry.name}: ${error.message}`, { cause: error });
+        }
         record.storedAfterEdit = after.stored;
         record.caretAfterEdit = after.caret;
         if (entry.ios) {

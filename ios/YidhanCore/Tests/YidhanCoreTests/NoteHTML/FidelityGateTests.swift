@@ -30,7 +30,11 @@ private func model(_ html: String) -> EditableDocument? {
         ("<p style=\"text-align: center;\">centred</p>", .textAlign),
         ("<h2 style=\"text-align: right;\">right</h2><p></p>", .textAlign),
         ("<h4>four</h4>", .headingLevel),
-        ("<ul><li><p>outer</p><ul><li><p>inner</p></li></ul></li></ul><p></p>", .nestedList),
+        ("<ul><li><p>outer</p><ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>inner</p></div></li></ul></li></ul><p></p>", .taskList),
+        ("<ul><li><p>outer</p><ul><li><p>one</p><p>two</p></li></ul></li></ul><p></p>", .listItemContent),
+        ("<ul><li><p>outer</p><ul><li><p>inner</p></li></ul><p>after</p></li></ul><p></p>", .listItemContent),
+        ("<ul><li><p>outer</p><ul><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">inner</a></p></li></ul></li></ul><p></p>", .link),
+        ("<ul><li><p>outer</p><ul><li><p>inner</p><blockquote><p>q</p></blockquote></li></ul></li></ul><p></p>", .listItemContent),
         ("<ul><li><p>one</p><p>two</p></li></ul><p></p>", .listItemContent),
     ])
     func featureOutsideTheSubsetIsReadOnly(html: String, expected: ReadOnlyReason) {

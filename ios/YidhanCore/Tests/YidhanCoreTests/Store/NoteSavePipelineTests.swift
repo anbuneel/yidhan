@@ -144,7 +144,7 @@ struct NoteForEditingTests {
 
     @Test func aNoteTheGateRefusesIsReadOnly() throws {
         let id = LowercaseUUID(UUID())
-        for html in ["<ul data-type=\"taskList\"><li><p>x</p></li></ul>", "<pre><code>x</code></pre>", "<p><a href=\"https://a.example\">x</a></p>", "<p><mark>x</mark></p>", "<ul><li><p>a</p><ul><li><p>b</p></li></ul></li></ul>"] {
+        for html in ["<ul data-type=\"taskList\"><li><p>x</p></li></ul>", "<pre><code>x</code></pre>", "<p><a href=\"https://a.example\">x</a></p>", "<p><mark>x</mark></p>", "<ul><li><p>a</p><ul><li><p>b</p></li></ul><p>c</p></li></ul>"] {
             let opening = try NoteForEditing.open(row(title: "", content: html, noteId: id), noteId: id, userId: StoreKit.userId, keys: key)
             guard case .readOnly = opening else {
                 Issue.record("\(html) opened for editing")

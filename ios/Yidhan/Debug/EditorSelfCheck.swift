@@ -73,7 +73,8 @@ struct EditorSelfCheck {
         await check("lists edited only in a paragraph come back byte for byte", listsUntouched)
         await check("a 5,000-paragraph note keeps the caret visible while typing", longNote)
         await check("list keys through the keyboard's paths", listKeys)
-        await check("Tab does nothing and Shift-Tab lifts, from the hardware keys", tabKeys)
+        await check("Tab nests and Shift-Tab lifts, from the hardware keys", tabKeys)
+        await check("nested lists: markers, indent, and the Indent and Outdent buttons", nestedLists)
         await check("list commands from the toolbar", listCommands)
         await check("every list key and command undoes in one step, byte for byte", listUndo)
         await check("markers renumber after insert, delete, split and join", listMarkers)
@@ -532,20 +533,72 @@ struct EditorSelfCheck {
         let view = c.textView
         var edits = 0
         c.onEdit = { edits += 1 }
-        for location in 0...view.textStorage.length {
+        // In the first item and in a paragraph, Tab changes nothing and types nothing.
+        for location in [0, 1, 6, 7] {
             view.selectedRange = NSRange(location: location, length: 0)
             view.pressTab()
             try expect(!c.textView(view, shouldChangeTextIn: view.selectedRange, replacementText: "\t"), "a tab was typed at \(location)")
         }
         try expect(html(c) == stored && edits == 0, "Tab changed the note: \(html(c))")
         try expect(view.keyCommands?.contains { $0.input == "\t" && $0.modifierFlags.isEmpty } == true, "no Tab key command")
+        // Tab in the second item nests it under the first; Shift-Tab takes it back out.
         view.selectedRange = NSRange(location: 2, length: 0)
+        view.pressTab()
+        try expect(html(c) == "<ul><li><p>a</p><ul><li><p>b</p></li></ul></li><li><p>c</p></li></ul><p>d</p>", "Tab: \(html(c))")
+        try expect(!c.textView(view, shouldChangeTextIn: view.selectedRange, replacementText: "\t"), "a tab was typed in a list")
+        view.pressShiftTab()
+        try expect(html(c) == stored, "Shift-Tab after Tab: \(html(c))")
         view.pressShiftTab()
         try expect(html(c) == "<ul><li><p>a</p></li></ul><p>b</p><ul><li><p>c</p></li></ul><p>d</p>", "Shift-Tab: \(html(c))")
         view.selectedRange = NSRange(location: view.textStorage.length, length: 0)
         view.pressShiftTab()
         try expect(html(c) == "<ul><li><p>a</p></li></ul><p>b</p><ul><li><p>c</p></li></ul><p>d</p>", "Shift-Tab in a paragraph: \(html(c))")
         return nil
+    }
+
+    private func nestedLists() async throws -> String? {
+        let stored = "<ol><li><p>one</p><ul><li><p>dot</p></li><li><p>dot2</p></li></ul></li><li><p>two</p></li></ol><p>para</p>"
+        let c = try await editor(stored)
+        let view = c.textView
+        try expect(markers(c) == ["1.", "\u{2022}", "\u{2022}", "2."], "on open: \(markers(c))")
+        try expect(!c.session.isChanged, "drawing nested markers changed the note")
+        func caretX(_ text: String) throws -> CGFloat {
+            guard let position = view.position(from: view.beginningOfDocument, offset: try location(of: text, in: c)) else { throw Failure(description: "no position for \(text)") }
+            return view.caretRect(for: position).minX
+        }
+        // A nested item's text starts one bullet column in from its parent's text.
+        let step = try caretX("dot") - caretX("one")
+        let bulletColumn = c.style.listIndent(kind: .bulletItem(list: 1), itemCount: 1)
+        try expect(abs(step - bulletColumn) < 1, "nested text starts \(step) pt in from its parent, expected \(bulletColumn)")
+        try expect(abs(try caretX("two") - caretX("one")) < 1, "the parent's next item is not back at its column")
+        // Toolbar state: the first item cannot indent; the second can; a paragraph cannot outdent.
+        view.selectedRange = NSRange(location: try location(of: "one", in: c), length: 0)
+        await settle()
+        try expect(!c.canIndent && c.currentBlock.isListItem, "first item: canIndent \(c.canIndent)")
+        view.selectedRange = NSRange(location: try location(of: "para", in: c), length: 0)
+        await settle()
+        try expect(!c.canIndent && !c.currentBlock.isListItem, "paragraph: canIndent \(c.canIndent)")
+        view.selectedRange = NSRange(location: try location(of: "two", in: c), length: 0)
+        await settle()
+        try expect(c.canIndent, "second item cannot indent")
+        // Indent: a numbered item under a bulleted list nests as its own numbered list.
+        c.press(.tab)
+        try expect(html(c) == "<ol><li><p>one</p><ul><li><p>dot</p></li><li><p>dot2</p></li></ul><ol><li><p>two</p></li></ol></li></ol><p>para</p>", "indent: \(html(c))")
+        try expect(markers(c) == ["1.", "\u{2022}", "\u{2022}", "1."], "after indent: \(markers(c))")
+        c.press(.shiftTab)
+        try expect(html(c) == stored, "outdent: \(html(c))")
+        try expect(markers(c) == ["1.", "\u{2022}", "\u{2022}", "2."], "after outdent: \(markers(c))")
+        // Indent the second bullet: it nests under the first and the numbers do not move.
+        view.selectedRange = NSRange(location: try location(of: "dot2", in: c), length: 0)
+        c.press(.tab)
+        try expect(html(c) == "<ol><li><p>one</p><ul><li><p>dot</p><ul><li><p>dot2</p></li></ul></li></ul></li><li><p>two</p></li></ol><p>para</p>", "indent bullet: \(html(c))")
+        try expect(markers(c) == ["1.", "\u{2022}", "\u{2022}", "2."], "after a bullet indent: \(markers(c))")
+        let deeper = try caretX("dot2") - caretX("dot")
+        try expect(abs(deeper - bulletColumn) < 1, "third level starts \(deeper) pt in from the second")
+        let undo = try requireUndo(view)
+        undo.undo()
+        try expect(html(c) == stored, "undo of indent: \(html(c))")
+        return "nested text \(Int(step.rounded())) pt in from its parent"
     }
 
     private func listCommands() async throws -> String? {

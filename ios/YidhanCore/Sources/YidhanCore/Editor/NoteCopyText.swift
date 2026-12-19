@@ -51,12 +51,25 @@ public enum NoteCopyText {
             case .paragraph(let content), .heading(_, let content):
                 lines.append(line(content))
             case .bulletList(let items):
-                lines += items.map { "• " + line($0.content) }
+                listLines(items, kind: .bullet, depth: 1, into: &lines)
             case .orderedList(let items):
-                lines += items.enumerated().map { "\($0.offset + 1). " + line($0.element.content) }
+                listLines(items, kind: .ordered, depth: 1, into: &lines)
             }
         }
         return NoteValidation.ecmaScriptTrim(lines.joined(separator: "\n"))
+    }
+
+    /// A list's items, each nested list two spaces further in, as `line(_:)` indents a
+    /// printed list.
+    private static func listLines(_ items: [EditableListItem], kind: EditorListKind, depth: Int, into lines: inout [String]) {
+        let indent = String(repeating: "  ", count: depth - 1)
+        for (index, item) in items.enumerated() {
+            let marker = kind == .bullet ? "• " : "\(index + 1). "
+            lines.append(indent + marker + line(item.content))
+            for list in item.lists {
+                listLines(list.items, kind: list.kind, depth: depth + 1, into: &lines)
+            }
+        }
     }
 
     private static func line(_ content: [EditableInline]) -> String {
