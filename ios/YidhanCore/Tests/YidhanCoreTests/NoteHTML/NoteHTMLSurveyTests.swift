@@ -8,8 +8,8 @@ import Testing
     private static let notes = [
         "<p>\(marker) editable</p>",
         "<h1>\(marker)</h1>",
-        "<p><u>\(marker)</u></p>",
-        "<p><u>\(marker) again</u></p>",
+        "<blockquote><p>\(marker)</p></blockquote>",
+        "<blockquote><p>\(marker) again</p></blockquote>",
         "<p><a href=\"https://example.com/\(marker)\">\(marker)</a></p>",
         "<p>\(marker)<br />b</p>",
         "<p>\(marker)  spaced</p>",
@@ -23,7 +23,7 @@ import Testing
         // The heading gains a paragraph; the double space becomes a no-break space; the
         // empty note becomes one empty paragraph.
         #expect(result.editableChangedBySave == 3)
-        #expect(result.readOnly == [.underline: 2, .link: 1, .notStoredForm: 1])
+        #expect(result.readOnly == [.blockquote: 2, .link: 1, .notStoredForm: 1])
         #expect(result.byteDiffFailures == 1)
         #expect(result.readOnlyTotal == 4)
     }

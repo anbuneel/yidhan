@@ -18,12 +18,9 @@ public enum ReadOnlyReason: String, CaseIterable, Codable, Sendable {
     case listItemContent
     /// `<ul></ul>`, `<ol></ol>` or an empty task list. ProseMirror would not keep it.
     case emptyList
-    case underline
-    case strike
-    /// The `code` mark.
-    case inlineCode
+    /// Underline, strike, inline code and highlight were reasons here until 171-1 made
+    /// them editable. Links still are, until 171-2.
     case link
-    case highlight
     /// Any element outside the schema: `div`, `span`, `label`, an unknown tag.
     case otherElement
     /// An attribute on an element the editor writes without one.
@@ -35,7 +32,8 @@ public enum ReadOnlyReason: String, CaseIterable, Codable, Sendable {
     case whitespace
     /// Inside the subset, but the serializer does not reproduce the stored bytes: a
     /// `<br />`, `&quot;`, marks in another order, split marks, a dropped attribute,
-    /// whitespace between blocks. Never repaired.
+    /// whitespace between blocks, inline code with another mark on it (the web's editor
+    /// drops the other mark; only an import can store both). Never repaired.
     case notStoredForm
 }
 
@@ -199,17 +197,23 @@ enum EditableConversion {
                 switch element.mark.kind {
                 case .bold: added = .bold
                 case .italic: added = .italic
-                case .underline: throw Refusal(.underline)
-                case .strike: throw Refusal(.strike)
-                case .code: throw Refusal(.inlineCode)
-                case .highlight: throw Refusal(.highlight)
+                case .underline: added = .underline
+                case .strike: added = .strike
+                case .code: added = .code
+                case .highlight: added = .highlight
                 case .link: throw Refusal(.link)
                 case .other: throw Refusal(.otherElement)
                 }
-                // `<b>` and `<i>` map to bold and italic here; the serializer writes
-                // `<strong>` and `<em>`, so the byte compare refuses them.
+                // `<b>`, `<i>`, `<del>` and `<strike>` map to bold, italic and strike
+                // here; the serializer writes `<strong>`, `<em>` and `<s>`, so the byte
+                // compare refuses them. So does an attribute the parser does not keep,
+                // such as a highlight's colour (`data-color`) or a class.
                 if !element.mark.attributes.isEmpty { throw Refusal(.attribute) }
-                try flatten(element.content, marks: marks.union(added), into: &result)
+                let combined = marks.union(added)
+                // The web's editor never stores code with another mark (code excludes
+                // them all), and the model cannot hold it.
+                if combined.contains(.code), combined != .code { throw Refusal(.notStoredForm) }
+                try flatten(element.content, marks: combined, into: &result)
             }
         }
     }

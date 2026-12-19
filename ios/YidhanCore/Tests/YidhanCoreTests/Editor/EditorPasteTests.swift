@@ -133,7 +133,9 @@ import Testing
             Issue.record("\(banned) reached the note after \(label): \(saved)")
         }
         for block in slice.blocks {
-            for inline in block.inlines where !inline.marks.isSubset(of: [.bold, .italic]) {
+            // The editor's marks, and inline code only alone (171-1).
+            for inline in block.inlines where !inline.marks.isSubset(of: [.bold, .italic, .underline, .strike, .code, .highlight])
+                || (inline.marks.contains(.code) && inline.marks != .code) {
                 Issue.record("a mark outside the subset: \(label)")
             }
         }
@@ -141,13 +143,15 @@ import Testing
 
     // MARK: Attributed text
 
-    @Test func attributedTextKeepsBoldItalicAndLinesOnly() throws {
+    @Test func attributedTextKeepsTheEditorsMarksAndLinesOnly() throws {
         let text = NSMutableAttributedString()
         text.append(NSAttributedString(string: "plain ", attributes: [PasteSlice.fontKey: PasteFuzz.font(bold: false, italic: false)]))
-        text.append(NSAttributedString(string: "bold", attributes: [PasteSlice.fontKey: PasteFuzz.font(bold: true, italic: false), .link: URL(string: "https://example.com/")!]))
+        // A link's underline is the link's, not the text's: neither comes along.
+        text.append(NSAttributedString(string: "bold", attributes: [PasteSlice.fontKey: PasteFuzz.font(bold: true, italic: false), .link: URL(string: "https://example.com/")!, NSAttributedString.Key("NSUnderline"): 1]))
         text.append(NSAttributedString(string: "\nitalic\u{2028}next\u{FFFC}", attributes: [PasteSlice.fontKey: PasteFuzz.font(bold: false, italic: true), NSAttributedString.Key("NSUnderline"): 1]))
+        text.append(NSAttributedString(string: " struck", attributes: [NSAttributedString.Key("NSStrikethrough"): 1, NSAttributedString.Key("NSBackgroundColor"): 1]))
         let saved = try Self.pasted(.attributed(text), into: "<p></p>", at: NSRange(location: 0, length: 0))
-        #expect(saved == "<p>plain <strong>bold</strong></p><p><em>italic<br>next</em></p>")
+        #expect(saved == "<p>plain <strong>bold</strong></p><p><em><u>italic<br>next</u></em><s> struck</s></p>")
     }
 
     @Test func attributedListMarkersBecomeItems() throws {
@@ -206,7 +210,7 @@ enum PasteFuzz {
     /// text, so finding one means markup or hidden content got through.
     static let banned = [
         "<a", "href", "javascript", "<img", "<table", "<td", "<script", "<style", "style=",
-        "class=", "<span", "<u>", "<s>", "<code", "<mark", "<hr", "<blockquote", "<pre", "<div",
+        "class=", "<span", "<del", "<strike", "<hr", "<blockquote", "<pre", "<div",
         "<font", "<h4", "<input", "<iframe", "<label", "data-", "hiddenscript", "hiddenstyle",
         "<sub", "<sup", "target=", "rel=", "<li data", "checked",
     ]

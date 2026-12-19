@@ -76,6 +76,18 @@ enum ReadingFonts {
             }
         }
 
+        /// `inlineCodeTextStyle` for the editor's `UIFont`.
+        var uiInlineCodeTextStyle: UIFont.TextStyle {
+            switch self {
+            case .body: .subheadline
+            case .heading1: .title2
+            case .heading2: .title3
+            case .heading3: .body
+            case .blockquote: .body
+            case .codeBlock: .subheadline
+            }
+        }
+
         var inlineCodeTextStyle: Font.TextStyle {
             switch self {
             case .body: .subheadline
@@ -141,19 +153,21 @@ enum ReadingFonts {
         )
     }
 
-    /// The same face and size as `font(_:style:)` for a run that is not code, as a
-    /// `UIFont` for the editor's text view (`ios/Yidhan/Editor/`). Scaled with Dynamic
-    /// Type for `traits` along the same curve as `Font.custom(_:size:relativeTo:)`, so a
-    /// note looks the same read and edited.
-    static func uiFont(_ role: Role, bold: Bool, italic: Bool, traits: UITraitCollection) -> UIFont {
-        let family: Family = role == .codeBlock ? .mono : .serif
+    /// The same face and size as `font(_:style:)`, as a `UIFont` for the editor's text
+    /// view (`ios/Yidhan/Editor/`). Inline code is Courier Prime at 0.9em of its block.
+    /// Scaled with Dynamic Type for `traits` along the same curve as
+    /// `Font.custom(_:size:relativeTo:)`, so a note looks the same read and edited.
+    static func uiFont(_ role: Role, bold: Bool, italic: Bool, code: Bool = false, traits: UITraitCollection) -> UIFont {
+        let family: Family = role == .codeBlock || code ? .mono : .serif
         let isBold = role.isBold || bold
         let isItalic = role.isItalic || italic
-        let metrics = UIFontMetrics(forTextStyle: role.uiTextStyle)
-        if let base = UIFont(name: family.postScriptName(bold: isBold, italic: isItalic), size: role.baseSize) {
+        let size = code ? role.inlineCodeSize : role.baseSize
+        let textStyle = code ? role.uiInlineCodeTextStyle : role.uiTextStyle
+        let metrics = UIFontMetrics(forTextStyle: textStyle)
+        if let base = UIFont(name: family.postScriptName(bold: isBold, italic: isItalic), size: size) {
             return metrics.scaledFont(for: base, compatibleWith: traits)
         }
-        var descriptor = UIFontDescriptor.preferredFontDescriptor(withTextStyle: role.uiTextStyle, compatibleWith: traits)
+        var descriptor = UIFontDescriptor.preferredFontDescriptor(withTextStyle: textStyle, compatibleWith: traits)
         descriptor = descriptor.withDesign(family == .mono ? .monospaced : .serif) ?? descriptor
         var symbolic = descriptor.symbolicTraits
         if isBold { symbolic.insert(.traitBold) }

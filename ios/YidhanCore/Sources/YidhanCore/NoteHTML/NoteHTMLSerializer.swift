@@ -4,14 +4,15 @@
 ///
 /// - Tags: `<p>`, `<h1>` to `<h3>`, `<ul>`, `<ol>`, `<li><p>…</p></li>`, with nested
 ///   lists after the item's paragraph (`<li><p>…</p><ul>…</ul></li>`), `<strong>`,
-///   `<em>`, and `<br>` with no slash. No attributes, except on a checklist, which is
+///   `<code>`, `<em>`, `<s>`, `<u>`, `<mark>`, and `<br>` with no slash. No attributes, except on a checklist, which is
 ///   written exactly as `taskItemOpen` gives it. Nothing between tags.
 /// - Text escaping: `&`, `<`, `>` and U+00A0 become `&amp;`, `&lt;`, `&gt;` and
 ///   `&nbsp;`. Quotes stay as they are. This is the HTML fragment serialization
 ///   algorithm, which `getHTML()` and DOMPurify both run.
 /// - Marks: ProseMirror's `DOMSerializer` opens a text node's marks in the schema's mark
 ///   order (link, bold, code, italic, strike, underline, highlight), so bold is always
-///   outside italic. A mark stays open across neighbours that share it.
+///   outside italic and highlight always innermost. A mark stays open across neighbours
+///   that share it. Code never shares a run with another mark.
 ///
 /// `serialize` writes the model exactly; the fidelity gate compares its output with the
 /// stored bytes. `serializeForSave` first applies the rules for what iOS writes
@@ -80,7 +81,11 @@ public enum NoteHTMLSerializer {
     /// The editable marks in the schema's order, outermost first.
     private static let markOrder: [(mark: EditableMarks, open: String, close: String)] = [
         (.bold, "<strong>", "</strong>"),
+        (.code, "<code>", "</code>"),
         (.italic, "<em>", "</em>"),
+        (.strike, "<s>", "</s>"),
+        (.underline, "<u>", "</u>"),
+        (.highlight, "<mark>", "</mark>"),
     ]
 
     /// ProseMirror's `DOMSerializer.serializeFragment` mark algorithm: keep the longest
@@ -127,22 +132,27 @@ public enum NoteHTMLSerializer {
         out.unicodeScalars.append(contentsOf: scalars)
     }
 
-    /// ProseMirror's own invariant for inline content: no empty text, and neighbouring
-    /// text with the same marks is one node.
+    /// ProseMirror's own invariants for inline content: no empty text, neighbouring text
+    /// with the same marks is one node, and code holds no other mark (its `excludes`).
     static func normalized(_ content: [EditableInline]) -> [EditableInline] {
         var result: [EditableInline] = []
         for node in content {
-            guard case .text(let text, let marks) = node else {
-                result.append(node)
+            guard case .text(let text, let rawMarks) = node else {
+                if case .hardBreak(let marks) = node, marks.contains(.code), marks != .code {
+                    result.append(.hardBreak(.code))
+                } else {
+                    result.append(node)
+                }
                 continue
             }
+            let marks: EditableMarks = rawMarks.contains(.code) ? .code : rawMarks
             if text.unicodeScalars.isEmpty { continue }
             if case .text(let previous, let previousMarks)? = result.last, previousMarks == marks {
                 var joined = previous
                 joined.unicodeScalars.append(contentsOf: text.unicodeScalars)
                 result[result.count - 1] = .text(joined, marks)
             } else {
-                result.append(node)
+                result.append(.text(text, marks))
             }
         }
         return result

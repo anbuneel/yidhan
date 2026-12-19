@@ -1,7 +1,8 @@
 // The part of the note schema the iOS editor edits (milestone 167, and 178 for nesting
 // and checklists): paragraphs, empty paragraphs, hard breaks, headings 1 to 3, bullet,
 // ordered and task lists whose items hold one paragraph followed by any number of nested
-// lists of any of the three kinds, bold and italic.
+// lists of any of the three kinds, and the marks bold, italic, underline, strike, inline
+// code and highlight (171-1).
 //
 // This is a second model beside `NoteDocument`, not a change to it. `NoteDocument` keeps
 // whatever stored HTML holds, so the read-only renderer can draw any note. This model can
@@ -110,6 +111,10 @@ extension EditableInline: Equatable {
 
 /// The marks of a run. A set, so the order the writer applied them in cannot matter:
 /// the serializer writes them in the schema's order.
+///
+/// Inline code excludes every other mark, as Tiptap's Code mark does (`excludes: "_"`):
+/// a run never holds code with anything else. Add a mark with `adding(_:)`, which keeps
+/// that rule, never with `union` or `insert`.
 public struct EditableMarks: OptionSet, Hashable, Sendable {
     public let rawValue: UInt8
 
@@ -119,4 +124,24 @@ public struct EditableMarks: OptionSet, Hashable, Sendable {
 
     public static let bold = EditableMarks(rawValue: 1 << 0)
     public static let italic = EditableMarks(rawValue: 1 << 1)
+    /// `<u>` (171-1).
+    public static let underline = EditableMarks(rawValue: 1 << 2)
+    /// `<s>` (171-1).
+    public static let strike = EditableMarks(rawValue: 1 << 3)
+    /// `<code>` (171-1). Never with another mark.
+    public static let code = EditableMarks(rawValue: 1 << 4)
+    /// `<mark>`, with no colour: the web's Highlight is single-colour (171-1).
+    public static let highlight = EditableMarks(rawValue: 1 << 5)
+
+    /// Every mark the editor holds, each on its own, in the schema's order (outermost
+    /// first): bold, code, italic, strike, underline, highlight.
+    public static let schemaOrder: [EditableMarks] = [.bold, .code, .italic, .strike, .underline, .highlight]
+
+    /// These marks with `mark` added, as ProseMirror's `Mark.addToSet` adds one: code
+    /// replaces every other mark, and nothing is added to code.
+    public func adding(_ mark: EditableMarks) -> EditableMarks {
+        if mark == .code { return .code }
+        if contains(.code) { return self }
+        return union(mark)
+    }
 }

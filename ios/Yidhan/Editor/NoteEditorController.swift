@@ -34,6 +34,14 @@ final class NoteTextView: UITextView {
         hardBreak.wantsPriorityOverSystemBehavior = true
         let bold = UIKeyCommand(title: "Bold", action: #selector(toggleBoldface(_:)), input: "b", modifierFlags: .command)
         let italic = UIKeyCommand(title: "Italic", action: #selector(toggleItalics(_:)), input: "i", modifierFlags: .command)
+        // The web's shortcuts for the other marks (Tiptap's `addKeyboardShortcuts`).
+        let underline = UIKeyCommand(title: "Underline", action: #selector(toggleUnderline(_:)), input: "u", modifierFlags: .command)
+        let strike = UIKeyCommand(title: "Strikethrough", action: #selector(toggleStrike), input: "s", modifierFlags: [.command, .shift])
+        strike.wantsPriorityOverSystemBehavior = true
+        let code = UIKeyCommand(title: "Inline Code", action: #selector(toggleCode), input: "e", modifierFlags: .command)
+        code.wantsPriorityOverSystemBehavior = true
+        let highlight = UIKeyCommand(title: "Highlight", action: #selector(toggleHighlight), input: "h", modifierFlags: [.command, .shift])
+        highlight.wantsPriorityOverSystemBehavior = true
         // Tab is taken here so it neither types nor moves focus out of the note. In a list
         // it nests the item; anywhere else the engine does nothing (`EditorKey.tab`).
         // Shift-Tab takes list items a level out.
@@ -41,7 +49,7 @@ final class NoteTextView: UITextView {
         tab.wantsPriorityOverSystemBehavior = true
         let shiftTab = UIKeyCommand(title: "Outdent", action: #selector(pressShiftTab), input: "\t", modifierFlags: .shift)
         shiftTab.wantsPriorityOverSystemBehavior = true
-        return [hardBreak, bold, italic, tab, shiftTab] + (super.keyCommands ?? [])
+        return [hardBreak, bold, italic, underline, strike, code, highlight, tab, shiftTab] + (super.keyCommands ?? [])
     }
 
     override func layoutSubviews() {
@@ -52,6 +60,34 @@ final class NoteTextView: UITextView {
     @objc func insertLineBreak() { controller?.insertHardBreak() }
     @objc func pressTab() { controller?.press(.tab) }
     @objc func pressShiftTab() { controller?.press(.shiftTab) }
+    @objc func toggleStrike() { controller?.toggleMark(.strike) }
+    @objc func toggleCode() { controller?.toggleMark(.code) }
+    @objc func toggleHighlight() { controller?.toggleMark(.highlight) }
+
+    /// The right arrow key, pressed at the very end of a paragraph that ends in inline
+    /// code, types a plain space after the code, as the web's code mark does
+    /// (`exitable`). Anywhere else the arrow moves the caret as usual.
+    private var arrowTakenByEditor: Set<UIKeyboardHIDUsage> = []
+
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if presses.count == 1, let key = presses.first?.key, key.keyCode == .keyboardRightArrow,
+           key.modifierFlags.isDisjoint(with: [.shift, .control, .alternate, .command]),
+           markedTextRange == nil, controller?.exitCode() == true {
+            arrowTakenByEditor.insert(key.keyCode)
+            return
+        }
+        super.pressesBegan(presses, with: event)
+    }
+
+    override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if let code = presses.first?.key?.keyCode, presses.count == 1, arrowTakenByEditor.remove(code) != nil { return }
+        super.pressesEnded(presses, with: event)
+    }
+
+    override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if let code = presses.first?.key?.keyCode, presses.count == 1, arrowTakenByEditor.remove(code) != nil { return }
+        super.pressesCancelled(presses, with: event)
+    }
 
     /// At the very start of the note there is nothing to delete, so UIKit never asks the
     /// delegate; a first list item still has to leave its list (167-1 spike).
@@ -63,11 +99,11 @@ final class NoteTextView: UITextView {
         super.deleteBackward()
     }
 
-    // The system's bold and italic actions would set font traits directly, which the
-    // model never reads. They go through the editor instead.
+    // The system's bold, italic and underline actions would set font traits and
+    // attributes directly, which the model never reads. They go through the editor.
     override func toggleBoldface(_ sender: Any?) { controller?.toggleMark(.bold) }
     override func toggleItalics(_ sender: Any?) { controller?.toggleMark(.italic) }
-    override func toggleUnderline(_ sender: Any?) {}
+    override func toggleUnderline(_ sender: Any?) { controller?.toggleMark(.underline) }
 
     /// Paste goes through the editor, which reads the pasteboard into the v1 subset
     /// (167-5). UIKit's own paste would insert the pasteboard's fonts, links and images.
@@ -82,8 +118,10 @@ final class NoteTextView: UITextView {
     }
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-        if action == #selector(toggleUnderline(_:)) { return false }
-        if action == #selector(toggleBoldface(_:)) || action == #selector(toggleItalics(_:)) { return isEditable }
+        if action == #selector(toggleBoldface(_:)) || action == #selector(toggleItalics(_:)) || action == #selector(toggleUnderline(_:))
+            || action == #selector(toggleStrike) || action == #selector(toggleCode) || action == #selector(toggleHighlight) {
+            return isEditable
+        }
         if action == #selector(paste(_:)) || action == #selector(pasteAndMatchStyle(_:)) {
             // These ask what kinds the pasteboard holds, not its contents, so they do
             // not show the paste banner.
@@ -254,9 +292,37 @@ final class NoteEditorController: NSObject {
             refreshState()
             return
         }
-        perform(mark == .bold ? "Bold" : "Italic") {
+        let before = engine.snapshot()
+        perform(Self.undoName(for: mark)) {
             engine.toggleMark(mark, at: selection)
-            return selection
+            // Bold over code alone changes nothing (code takes no other mark): no undo
+            // step for it.
+            return before.text.isEqual(to: engine.storage) ? nil : selection
+        }
+    }
+
+    /// ArrowRight at the end of a paragraph that ends in inline code: a plain space after
+    /// the code (`EditorEngine.exitCode`), as one typing step. False anywhere else.
+    func exitCode() -> Bool {
+        guard textView.isEditable else { return false }
+        let selection = textView.selectedRange
+        var exited = false
+        perform("Typing") {
+            guard let caret = engine.exitCode(at: selection) else { return nil }
+            exited = true
+            return NSRange(location: caret, length: 0)
+        }
+        return exited
+    }
+
+    static func undoName(for mark: EditableMarks) -> String {
+        switch mark {
+        case .bold: "Bold"
+        case .italic: "Italic"
+        case .underline: "Underline"
+        case .strike: "Strikethrough"
+        case .code: "Inline Code"
+        default: "Highlight"
         }
     }
 
@@ -454,7 +520,7 @@ final class NoteEditorController: NSObject {
             activeMarks = state.marks
         } else {
             var marks: EditableMarks = []
-            for mark in [EditableMarks.bold, .italic] where engine.rangeHasMark(mark, in: selection) {
+            for mark in EditableMarks.schemaOrder where engine.rangeHasMark(mark, in: selection) {
                 marks.insert(mark)
             }
             activeMarks = marks
@@ -529,8 +595,9 @@ final class NoteEditorController: NSObject {
         let previous = paragraph.content.location > 0 ? engine.blockKind(of: engine.paragraph(at: paragraph.content.location - 1)) : nil
         var attributes = engine.typingAttributes(at: selection)
         let style = self.style
-        attributes[.font] = style.font(for: state.block, marks: state.marks)
-        attributes[.foregroundColor] = style.color(for: state.block)
+        // The colour and strike of a ticked item come with the restyle after the typing.
+        let marks = style.markAttributes(engine.typingMarks(replacing: selection), kind: state.block, color: style.color(for: state.block), struckBlock: false)
+        attributes.merge(marks) { _, new in new }
         attributes[.paragraphStyle] = style.paragraphStyle(
             for: state.block,
             after: previous,
@@ -606,19 +673,14 @@ final class NoteEditorController: NSObject {
                (storage.attribute(.yidhanMarkerFaded, at: paragraph.full.location, effectiveRange: nil) as? Int ?? 0) == ancestors {
                 continue
             }
-            let color = style.color(for: kind)
             // The item's own tick fades its text once more, but not its box.
             let textFade = ancestors + (kind.isChecked ? 1 : 0)
-            storage.addAttributes([.paragraphStyle: paragraphStyle, .foregroundColor: EditorStyle.faded(color, levels: textFade)], range: paragraph.full)
+            let color = EditorStyle.faded(style.color(for: kind), levels: textFade)
+            storage.addAttribute(.paragraphStyle, value: paragraphStyle, range: paragraph.full)
             if let marker {
                 storage.addAttribute(.yidhanListMarker, value: marker, range: paragraph.full)
             } else {
                 storage.removeAttribute(.yidhanListMarker, range: paragraph.full)
-            }
-            if struck {
-                storage.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: paragraph.full)
-            } else {
-                storage.removeAttribute(.strikethroughStyle, range: paragraph.full)
             }
             if ancestors > 0 {
                 storage.addAttribute(.yidhanMarkerFaded, value: ancestors, range: paragraph.full)
@@ -627,7 +689,7 @@ final class NoteEditorController: NSObject {
             }
             storage.enumerateAttribute(.yidhanMarks, in: paragraph.full, options: []) { value, run, _ in
                 let marks = (value as? NSNumber).map { EditableMarks(rawValue: $0.uint8Value) } ?? []
-                storage.addAttribute(.font, value: style.font(for: kind, marks: marks), range: run)
+                style.apply(marks, kind: kind, color: color, struckBlock: struck, to: storage, range: run)
             }
         }
     }
@@ -768,7 +830,7 @@ extension NoteEditorController: UITextViewDelegate {
         // step, apart from the typing before it.
         // Text with a line break in it (dictation) never runs a rule.
         if smartTypography, !text.contains("\n"), engine.smartTypographyMatch(typing: text, over: range) != nil {
-            let marks = engine.typingState(at: range).marks
+            let marks = engine.typingMarks(replacing: range)
             perform("Typing") {
                 NSRange(location: engine.typeWithSmartTypography(text, over: range, marks: marks).caret, length: 0)
             }
@@ -794,12 +856,15 @@ extension NoteEditorController: UITextViewDelegate {
         if lineBreaks || crossesParagraphs {
             // Dictation, autocorrect or a delete across a paragraph boundary. Paste does
             // not come here (`paste(from:)`); whatever arrives keeps the structure valid.
-            let marks = engine.typingState(at: range).marks
+            let marks = engine.typingMarks(replacing: range)
             perform("Typing") {
                 NSRange(location: engine.replace(range, with: text, marks: marks), length: 0)
             }
             return false
         }
+        // Deleting a selection inside one paragraph: the next typed text keeps the marks
+        // of its first character, as on the web.
+        if text.isEmpty, range == textView.selectedRange { engine.keepMarksOfDeletedSelection(range) }
         openTypingRun()
         inTextChange = true
         return true

@@ -139,7 +139,9 @@ describe('Swift export files, read by the web importer', () => {
       const testCase = caseNamed(name);
       const imported = testCase.files.flatMap((f) => parseImportedJSON(textOf(f)).notes);
       expect(imported).toEqual(testCase.expectedNotes);
-      const tags = testCase.files.flatMap((f) => parseImportedJSON(textOf(f)).tags);
+      // Each file lists the tags its notes carry, so a tag can appear in more than one
+      // file once a case passes 1,000 notes. The importer links them by name.
+      const tags = [...new Map(testCase.files.flatMap((f) => parseImportedJSON(textOf(f)).tags).map((t) => [t.name, t])).values()];
       expect(tags).toEqual(testCase.expectedTags);
     }
   });

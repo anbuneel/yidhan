@@ -83,13 +83,19 @@ export function editorStoredForms(input: string): EditorStoredForms {
  */
 export type EditPoint = [block: number, offset: number];
 
+/** The marks the toolbar toggles, by their schema names. */
+type EditMark = 'bold' | 'italic' | 'underline' | 'strike' | 'code' | 'highlight';
+
 /** One step of an edit, as a writer makes it. */
 export type EditStep =
   | { at: EditPoint }
   | { select: [EditPoint, EditPoint] }
-  | { key: 'Enter' | 'Backspace' | 'Delete' | 'Tab' | 'Shift-Tab' }
+  /** `Mod-` is the platform's command key, as Tiptap's keymaps read it (`pressKey`). */
+  | { key: 'Enter' | 'Backspace' | 'Delete' | 'Tab' | 'Shift-Tab' | 'ArrowRight' | 'Mod-b' | 'Mod-i' | 'Mod-u' | 'Mod-e' | 'Mod-Shift-s' | 'Mod-Shift-h' }
   | { type: string }
   | { command: 'bulletList' | 'orderedList' | 'taskList' | 'paragraph' | 'heading1' | 'heading2' | 'heading3' }
+  /** A mark button on the toolbar (171-1): Tiptap's `toggle…` command, as `editorCommands.tsx` runs it. */
+  | { mark: EditMark }
   /** A click on the box of the task item whose paragraph is textblock n (178-2). */
   | { check: number }
   /** A paste whose clipboard holds this HTML (and plain text the editor does not use). */
@@ -168,9 +174,21 @@ function clickTaskBox(editor: Editor, block: number): void {
   box.click();
 }
 
+/** How prosemirror-keymap reads `Mod`: Command on a Mac (Node's own `navigator`), Control elsewhere (jsdom's). */
+const modIsMeta = typeof navigator !== 'undefined' && /Mac|iP(hone|[oa]d)/.test(navigator.platform);
+
 function pressKey(editor: Editor, key: string): void {
-  const [modifier, name] = key.startsWith('Shift-') ? ['shift', key.slice(6)] : ['', key];
-  const event = new KeyboardEvent('keydown', { key: name, shiftKey: modifier === 'shift', bubbles: true, cancelable: true });
+  const parts = key.split('-');
+  const name = parts[parts.length - 1];
+  const modifiers = new Set(parts.slice(0, -1));
+  const event = new KeyboardEvent('keydown', {
+    key: name,
+    shiftKey: modifiers.has('Shift'),
+    ctrlKey: modifiers.has('Mod') && !modIsMeta,
+    metaKey: modifiers.has('Mod') && modIsMeta,
+    bubbles: true,
+    cancelable: true,
+  });
   const handled = editor.view.someProp('handleKeyDown', (handler) => handler(editor.view, event));
   // ProseMirror's own Backspace and Delete fall back to the browser, which deletes one
   // character. No browser here, so do what it would.
@@ -200,6 +218,16 @@ export function runEditSteps(editor: Editor, steps: EditStep[]): EditPoint {
       editor.view.dispatch(editor.state.tr.insertText(step.type));
     } else if ('check' in step) {
       clickTaskBox(editor, step.check);
+    } else if ('mark' in step) {
+      const chain = editor.chain().focus();
+      switch (step.mark) {
+        case 'bold': chain.toggleBold().run(); break;
+        case 'italic': chain.toggleItalic().run(); break;
+        case 'underline': chain.toggleUnderline().run(); break;
+        case 'strike': chain.toggleStrike().run(); break;
+        case 'code': chain.toggleCode().run(); break;
+        case 'highlight': chain.toggleHighlight().run(); break;
+      }
     } else if ('pasteHTML' in step) {
       editor.view.pasteHTML(step.pasteHTML, clipboardEvent({ html: step.pasteHTML }));
     } else if ('pasteText' in step) {
