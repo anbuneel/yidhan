@@ -799,13 +799,26 @@ export function useNotesSync({
 
     if (isHydrating) return;
 
-    // The first read loses to a tag write made while it ran, as a reload's does.
-    const tagsVersionAtRead = tagsVersionRef.current;
-    fetchTagsOffline(userId)
-      .then((initialTags) => {
-        if (tagsVersionAtRead === tagsVersionRef.current) setTagsState(initialTags);
-      })
-      .catch(console.error);
+    // The first read loses to a tag write made while it ran, as a reload's does, and
+    // reads again: the write is in IndexedDB by then. Dropping it instead would leave
+    // the list holding only the new tag. If writes keep landing, a later refresh reads.
+    let tagsReadCancelled = false;
+    void (async () => {
+      try {
+        for (let read = 0; read < MAX_REFRESH_READS; read++) {
+          const tagsVersionAtRead = tagsVersionRef.current;
+          const initialTags = await fetchTagsOffline(userId);
+          if (tagsReadCancelled) return;
+          if (tagsVersionAtRead === tagsVersionRef.current) {
+            setTagsState(initialTags);
+            return;
+          }
+        }
+        scheduleSyncRefresh();
+      } catch (error) {
+        console.error(error);
+      }
+    })();
 
     const unsubscribeTags = subscribeToTags(
       userId,
@@ -849,7 +862,10 @@ export function useNotesSync({
       }
     );
 
-    return () => unsubscribeTags();
+    return () => {
+      tagsReadCancelled = true;
+      unsubscribeTags();
+    };
   }, [
     userId,
     isHydrating,

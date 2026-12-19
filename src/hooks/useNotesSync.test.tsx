@@ -659,6 +659,8 @@ describe('useNotesSync loading when the keys arrive', () => {
 });
 
 describe('useNotesSync tags reload (issue #304)', () => {
+  const FIRST_READ_REF = { current: null };
+  const FIRST_READ_ON_REMOVED = vi.fn();
   beforeEach(() => {
     vi.useRealTimers();
     vi.clearAllMocks();
@@ -752,6 +754,26 @@ describe('useNotesSync tags reload (issue #304)', () => {
     });
 
     expect(names(result.current.tags)).toEqual(['a']);
+  });
+
+  // Codex review of #379: the first read lost to the write and was dropped, so the
+  // list held only the new tag until some later refresh.
+  it('keeps every tag when one is created during the first tags read', async () => {
+    const a = tag('a');
+    const b = tag('b');
+    const created = tag('created');
+    const firstRead = deferred<Tag[]>();
+    vi.mocked(fetchTagsOffline).mockReturnValueOnce(firstRead.promise).mockResolvedValue([a, b, created]);
+    const { result } = renderHook(() => useNotesSync({
+      userId: 'faded-count-user', keys: KEYS, isHydrating: false,
+      openNoteIdRef: FIRST_READ_REF, onOpenNoteRemoved: FIRST_READ_ON_REMOVED,
+    }));
+    await waitFor(() => expect(vi.mocked(fetchTagsOffline)).toHaveBeenCalled());
+
+    act(() => { result.current.setTags((prev) => [...prev, created]); });
+    await act(async () => { firstRead.resolve([a, b]); });
+
+    await waitFor(() => expect(names(result.current.tags)).toEqual(['a', 'b', 'created']));
   });
 
   // Where it should not fire.
