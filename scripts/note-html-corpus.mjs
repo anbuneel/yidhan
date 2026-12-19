@@ -671,6 +671,11 @@ function nestedListEdits() {
     // List commands
     edit('nested/orderedListOnNestedBulletItem', `${ul(li('a', ul('b', 'c')))}<p></p>`, [at(1, 0), command('orderedList')]),
     edit('nested/bulletListOnNestedOrderedItem', `${ol(li('a', ol('b')), 'c')}<p></p>`, [at(1, 0), command('bulletList')]),
+    // The list command joins the sublist it changes to a same-kind sublist before it,
+    // with the outer list at the start of the note and after a paragraph.
+    edit('nested/orderedListOnSecondSublistAtNoteStart', `${ul(li('a', ol('b'), ul('c')))}<p></p>`, [at(2, 0), command('orderedList')]),
+    edit('nested/orderedListOnSecondSublistAfterParagraph', `<p>q</p>${ul(li('a', ol('b'), ul('c')))}<p></p>`, [at(3, 0), command('orderedList')]),
+    edit('nested/bulletListOnSecondSublistAtNoteStart', `${ol(li('a', ul('b'), ol('c')))}<p></p>`, [at(2, 0), command('bulletList')]),
     edit('nested/bulletListOffNestedBulletItem', `${ul(li('a', ul('b', 'c')))}<p></p>`, [at(1, 0), command('bulletList')]),
     edit('nested/bulletListOffOnlyNestedItem', `${ul(li('a', ul('b')), 'c')}<p></p>`, [at(1, 0), command('bulletList')]),
     edit('nested/bulletListOffParentItem', `${ul(li('a', ul('b')), 'c')}<p></p>`, [at(0, 0), command('bulletList')]),

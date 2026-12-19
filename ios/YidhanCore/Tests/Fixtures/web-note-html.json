@@ -7507,6 +7507,78 @@
       "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e613c2f703e3c6f6c3e3c6c693e3c703e623c2f703e3c2f6c693e3c2f6f6c3e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
     },
     {
+      "name": "nested/orderedListOnSecondSublistAtNoteStart",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p><ol><li><p>b</p></li></ol><ul><li><p>c</p></li></ul></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p><ol><li><p>b</p></li></ol><ul><li><p>c</p></li></ul></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            2,
+            0
+          ]
+        },
+        {
+          "command": "orderedList"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p><ol><li><p>b</p></li><li><p>c</p></li></ol></li></ul><p></p>",
+      "caretAfterEdit": [
+        2,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c6f6c3e3c6c693e3c703e623c2f703e3c2f6c693e3c2f6f6c3e3c756c3e3c6c693e3c703e633c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "nested/orderedListOnSecondSublistAfterParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>q</p><ul><li><p>a</p><ol><li><p>b</p></li></ol><ul><li><p>c</p></li></ul></li></ul><p></p>",
+      "stored": "<p>q</p><ul><li><p>a</p><ol><li><p>b</p></li></ol><ul><li><p>c</p></li></ul></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            3,
+            0
+          ]
+        },
+        {
+          "command": "orderedList"
+        }
+      ],
+      "storedAfterEdit": "<p>q</p><ul><li><p>a</p><ol><li><p>b</p></li><li><p>c</p></li></ol></li></ul><p></p>",
+      "caretAfterEdit": [
+        3,
+        0
+      ],
+      "storedUtf8Hex": "3c703e713c2f703e3c756c3e3c6c693e3c703e613c2f703e3c6f6c3e3c6c693e3c703e623c2f703e3c2f6c693e3c2f6f6c3e3c756c3e3c6c693e3c703e633c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "nested/bulletListOnSecondSublistAtNoteStart",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>a</p><ul><li><p>b</p></li></ul><ol><li><p>c</p></li></ol></li></ol><p></p>",
+      "stored": "<ol><li><p>a</p><ul><li><p>b</p></li></ul><ol><li><p>c</p></li></ol></li></ol><p></p>",
+      "steps": [
+        {
+          "at": [
+            2,
+            0
+          ]
+        },
+        {
+          "command": "bulletList"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>a</p><ul><li><p>b</p></li><li><p>c</p></li></ul></li></ol><p></p>",
+      "caretAfterEdit": [
+        2,
+        0
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e613c2f703e3c756c3e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e633c2f703e3c2f6c693e3c2f6f6c3e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
       "name": "nested/bulletListOffNestedBulletItem",
       "source": "edit",
       "expect": "editable",

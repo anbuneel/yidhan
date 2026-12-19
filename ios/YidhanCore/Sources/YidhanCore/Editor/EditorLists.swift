@@ -591,10 +591,12 @@ extension EditorEngine {
     }
 
     /// Joins lists of the same kind that touch at the same depth in the same item (or at
-    /// the top level), from the block before `first` to the end of `last`'s list, as
-    /// Tiptap joins a list with its neighbours after a list command.
+    /// the top level), from the block before `first`'s top-level list (or that list's
+    /// first item, at the start of the note) to the end of `last`'s list, as Tiptap joins
+    /// a list with its neighbours after a list command.
     func mergeAdjacentLists(from first: EditorParagraph, through last: EditorParagraph) {
-        var current = previous(startOfList(from: topLevelItem(of: first))) ?? first
+        let start = startOfList(from: topLevelItem(of: first))
+        var current = previous(start) ?? start
         let end = NSMaxRange(endOfList(from: topLevelItem(of: last)).full)
         while current.content.location < end, let after = next(current) {
             if let currentPath = path(of: current), let afterPath = path(of: after), afterPath.depth <= currentPath.depth {
