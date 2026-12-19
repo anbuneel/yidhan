@@ -979,6 +979,53 @@ function checklistCommandEdits() {
   ];
 }
 
+/**
+ * A list button over a selection that starts in a nested list and ends in a later outer
+ * item, or the reverse. Tiptap's `toggleList` acts on the list the selection starts in
+ * (`findParentNode` from `$from`), not on the list both ends share, so an outer item the
+ * command does not target keeps its kind and its tick. Outer items are ticked where
+ * they can be.
+ */
+function nestedSelectionEdits() {
+  const select = (from, to) => ({ select: [from, to] });
+  const li = (text, ...lists) => `<li><p>${text}</p>${lists.join('')}</li>`;
+  const lists = {
+    task: { name: 'Task', outer: (text, ...nested) => doneItem(text, ...nested), list: (...items) => taskList(...items), inner: () => taskList(doneItem('b'), 'c') },
+    bullet: { name: 'Bullet', outer: li, list: (...items) => `<ul>${items.join('')}</ul>`, inner: () => `<ul>${li('b')}${li('c')}</ul>` },
+    ordered: { name: 'Ordered', outer: li, list: (...items) => `<ol>${items.join('')}</ol>`, inner: () => `<ol>${li('b')}${li('c')}</ol>` },
+  };
+  const pairs = [['task', 'bullet'], ['task', 'ordered'], ['bullet', 'task'], ['task', 'task'], ['bullet', 'ordered'], ['ordered', 'bullet']];
+  const commands = [['bulletList', 'bulletList'], ['orderedList', 'orderedList'], ['taskList', 'checklist']];
+  const cases = [];
+  for (const [outerKind, innerKind] of pairs) {
+    const outer = lists[outerKind];
+    const inner = lists[innerKind];
+    // a, then b and c nested in it, then d: blocks 0 to 3.
+    const input = `${outer.list(outer.outer('a', inner.inner()), outer.outer('d'))}<p></p>`;
+    for (const [command, label] of commands) {
+      for (const [direction, from, to] of [['FromNested', [1, 0], [3, 1]], ['FromOuter', [0, 0], [2, 1]]]) {
+        const name = `checklist/${label}${direction}${inner.name}In${outer.name}`;
+        const steps = [select(from, to), { command }];
+        cases.push(command === 'taskList' ? { ...edit(name, input, steps), source: 'checklistEdit' } : edit(name, input, steps));
+      }
+    }
+    // The neighbours: Tab and Shift-Tab over the same selections.
+    for (const key of ['Tab', 'Shift-Tab']) {
+      for (const [direction, from, to] of [['FromNested', [1, 0], [3, 1]], ['FromOuter', [0, 0], [2, 1]]]) {
+        const name = `checklist/${key === 'Tab' ? 'tab' : 'shiftTab'}${direction}${inner.name}In${outer.name}`;
+        cases.push(edit(name, input, [select(from, to), { key }]));
+      }
+    }
+  }
+  // A box tap with a selection from a nested list into an outer item changes only the
+  // item tapped.
+  const input = `${taskList(doneItem('a', taskList(doneItem('b'), 'c')), doneItem('d'))}<p></p>`;
+  for (const block of [0, 1, 2, 3]) {
+    cases.push({ ...edit(`checklist/tickItem${block}WithANestedSelection`, input, [select([1, 0], [3, 1]), { check: block }]), source: 'checklistEdit' });
+  }
+  return cases;
+}
+
 /** Runs a `checklistEdit` case: the checklist button and box taps here, the rest in the pipeline. */
 function runChecklistEdit(pipeline, Editor, input, steps) {
   const editor = new Editor({ element: document.createElement('div'), extensions: pipeline.noteSchemaExtensions(), content: input });
@@ -1199,7 +1246,7 @@ export function corpusCases() {
     ...nestedListEdits(),
     ...checklists(),
     ...checklistKeyEdits(),
-    ...checklistCommandEdits(),
+    ...checklistCommandEdits(), ...nestedSelectionEdits(),
     ...pasteEdits(),
     ...typingEdits(),
   ];

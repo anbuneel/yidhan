@@ -128,6 +128,34 @@ import Testing
         #expect(driver.saved == "<ul><li><p>a</p><ul><li><p>b</p></li></ul></li></ul><p></p>")
     }
 
+    // MARK: A list command acts on the list the selection starts in
+
+    /// Codex's finding on PR 376: ticked A holding bullets B and C, then ticked D. A
+    /// selection from B to D is in the checklist too, but Tiptap's `toggleList` acts on
+    /// the bullet list it starts in, so A and D keep their kind and their tick.
+    @Test func aListCommandFromANestedListLeavesTheOuterChecklistAlone() throws {
+        let html = Self.checklist(Self.item("a", checked: true, "<ul><li><p>b</p></li><li><p>c</p></li></ul>"), Self.item("d", checked: true)) + "<p></p>"
+        let driver = try EditorDriver(html)
+        let selection = NSRange(location: driver.offset([1, 0]), length: driver.offset([3, 1]) - driver.offset([1, 0]))
+
+        // Bullet list on a bullet list lifts, but no bullet list holds both ends.
+        #expect(!driver.engine.toggleList(.bullet, for: selection))
+        driver.session.contentDidChange()
+        #expect(driver.saved == html)
+        #expect(!driver.session.isChanged)
+
+        // Numbered list changes only the bullet list.
+        #expect(driver.engine.toggleList(.ordered, for: selection))
+        driver.session.contentDidChange()
+        #expect(driver.saved == Self.checklist(Self.item("a", checked: true, "<ol><li><p>b</p></li><li><p>c</p></li></ol>"), Self.item("d", checked: true)) + "<p></p>")
+
+        // Checklist converts only the nested list; A and D keep their ticks.
+        let again = try EditorDriver(html)
+        #expect(again.engine.toggleList(.task, for: selection))
+        again.session.contentDidChange()
+        #expect(again.saved == Self.checklist(Self.item("a", checked: true, Self.checklist(Self.item("b"), Self.item("c"))), Self.item("d", checked: true)) + "<p></p>")
+    }
+
     // MARK: Note start
 
     @Test func aChecklistAsTheFirstBlockTicksAndLifts() throws {

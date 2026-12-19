@@ -325,8 +325,11 @@ extension EditorEngine {
 
     /// The bullet list, numbered list and checklist buttons, as Tiptap's
     /// `toggleBulletList`, `toggleOrderedList` and `toggleTaskList` do within the subset.
-    /// Over items that share a list (the innermost list they are all in, of any kind):
-    /// - that list is already this kind: the items go one level out (`liftListItems`);
+    /// Over items that share a list, the command acts on the list the selection starts in,
+    /// as Tiptap's `toggleList` does (`findParentNode` from `$from`):
+    /// - that list is already this kind: the items of the innermost list of this item
+    ///   type (task, or bullet and numbered) that holds the whole selection go one level
+    ///   out, as `liftListItem` does; with no such list nothing changes;
     /// - otherwise that list changes kind, whole. Between bullet and numbered, lists nested
     ///   in it keep their kinds; to or from a checklist every list nested in it changes too,
     ///   as Tiptap rebuilds the items as the other item type. New task items are unticked.
@@ -347,19 +350,25 @@ extension EditorEngine {
         pending = nil
         defer { repairNesting() }
         if paths.count == selected.count {
-            if let items = itemRange(selected) {
-                let own = blockKind(of: items[0]).listPath!
+            if itemRange(selected) != nil {
+                // Tiptap acts on the list the selection starts in (`findParentNode` from
+                // `$from`), not on the list both ends share. So a selection from a nested
+                // list into a later outer item leaves the outer list, and its ticks, alone.
+                let own = path(of: selected[0])!
                 if own.list.kind == list {
+                    // `liftListItem` lifts the items of the innermost list of the command's
+                    // item type that holds both ends; with none, nothing changes.
+                    guard let items = itemRange(selected, tasks: list.isTask) else { return false }
                     liftOneLevel(items)
                     return true
                 }
-                changeKind(of: startOfList(from: items[0]), to: list)
+                changeKind(of: selected[0], to: list)
                 if own.list.kind.isTask != list.isTask {
                     // Tiptap joins only the list it rebuilt with its neighbours; sublists
                     // that now share a kind stay apart.
-                    joinNeighbours(ofListAt: items[0])
+                    joinNeighbours(ofListAt: selected[0])
                 } else {
-                    mergeAdjacentLists(from: items[0], through: items[items.count - 1])
+                    mergeAdjacentLists(from: selected[0], through: selected[selected.count - 1])
                 }
                 return true
             }

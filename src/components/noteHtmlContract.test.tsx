@@ -72,7 +72,6 @@ async function mountEditor(content: string) {
   return { editor: ready.mock.calls[0][0], onChange, unmount: view.unmount };
 }
 
-/** A transaction with no edit, then a caret move to the end: what opening a note does. */
 /**
  * `sanitizeHtml` rewrites a task item's checkbox: Tiptap writes `checked="checked"` and no
  * `disabled`, the stored form has `checked=""` and `disabled=""`. So for a task list the
@@ -87,6 +86,7 @@ function checkboxStoredForm(raw: string): string {
 
 const hasTaskList = (html: string) => html.includes('data-type="taskList"');
 
+/** A transaction with no edit, then a caret move to the end: what opening a note does. */
 function touch(editor: Editor): void {
   editor.view.dispatch(editor.state.tr.setMeta('noteHtmlContract', 'no edit'));
   editor.view.dispatch(editor.state.tr.setSelection(TextSelection.atEnd(editor.state.doc)));

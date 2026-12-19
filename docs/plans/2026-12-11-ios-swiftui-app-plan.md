@@ -745,9 +745,9 @@ checkboxes, nested ones included. Two PRs.
   in the text form, `/x` when ticked. A tap on the box changes only that kind, so it is
   one undo step that moves no character, caret or selection. The checklist button is
   Tiptap's `toggleTaskList`: crossing between task and bullet or numbered lists
-  converts the nested lists too and clears every tick. Tiptap's keymap order is kept:
+  converts the nested lists too and clears every tick. A list button acts on the list the selection starts in, as Tiptap's `toggleList` does, so an outer checklist the selection only ends in keeps its ticks. Tiptap's keymap order is kept:
   Tab and Shift-Tab act on the nearest task item first, and Backspace and Delete may
-  run both the list item and the task item rule. 120 key, tick and command cases are
+  run both the list item and the task item rule. 184 key, tick and command cases are
   recorded on headless Tiptap; 14 keep their own iOS result because the web's falls
   outside the subset, each with a reason. Tick and checklist-button cases use the
   corpus source `checklistEdit`: the corpus script runs them on headless Tiptap, but
