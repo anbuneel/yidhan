@@ -135,6 +135,11 @@ function isBlank(title: string, content: string): boolean {
   return title.trim() === '' && /^(?:\s|<p>(?:\s|<br\s*\/?>)*<\/p>)*$/.test(content);
 }
 
+// The title of a note that keeps one side of a clash, within the title limit.
+function copyTitle(title: string, suffix: string): string {
+  return (title.slice(0, MAX_NOTE_TITLE_LENGTH - suffix.length).replace(/[\uD800-\uDBFF]$/, '') + suffix).trim();
+}
+
 // Names each Editor instance, so a held save belongs to the instance that held it.
 let editorInstanceCount = 0;
 
@@ -291,6 +296,15 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
   // Track the last dismissed remote version so the detection effect
   // doesn't re-show the banner after the next sync rehydration
   const dismissedRemoteRef = useRef<NoteSnapshot | null>(null);
+  // The banner's remote version, for saves that run after an await or after unmount.
+  // Written in the layout effect below, never during render.
+  const remoteUpdateRef = useRef<NoteSnapshot | null>(null);
+  // The remote version already kept as a new note (issue #307), so a retried save
+  // does not keep it twice.
+  const keptRemoteRef = useRef<NoteSnapshot | null>(null);
+  // What keeping a copy needs, read by the save without making it change on every
+  // App render (`onKeptReplacedDraft` is an inline function there).
+  const keepCopyRef = useRef({ userId, vaultKeys, tags, onKeptReplacedDraft });
 
   // Detect remote updates to the currently open note (2B)
   // When the note prop changes (from sync rehydration) while the same note is open:
@@ -307,7 +321,10 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
     const titleOrContentChangedAgainstInFlight =
       activeInFlightSnapshot === null || !sameTitleAndContent(incomingSnapshot, activeInFlightSnapshot);
 
-    if (!titleOrContentChangedAgainstCommitted) {
+    if (note.decryptionFailed) {
+      // A note this device cannot read has no text to show or keep. The app closes
+      // it; until then the screen stays as it is and nothing saves over it.
+    } else if (!titleOrContentChangedAgainstCommitted) {
       if (!sameSnapshot(committedSnapshot, incomingSnapshot)) {
         committedSnapshotRef.current = incomingSnapshot;
       }
@@ -533,6 +550,9 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
     // device let go, or one that no longer exists. Report "not saved" so Back and
     // Escape keep the writer here; the released banner offers the ways out.
     if (releasedElsewhere) return false;
+    // Never write over a note this device cannot read: an empty save would destroy
+    // ciphertext another device can still open.
+    if (note.decryptionFailed) return false;
 
     // The vault session this save belongs to. If the vault locks or the user changes
     // while it waits, it must not write, or hold its words, in the next session.
@@ -606,6 +626,23 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
 
       let saved = false;
       try {
+        // Another device's edit is on the banner and the writer has not chosen
+        // (issue #307). These words would replace it, so keep it as a new note first.
+        // A loop: a newer edit may arrive while the copy is written. If the copy
+        // fails, nothing is written and the save fails with the words on screen.
+        for (
+          let remote = remoteUpdateRef.current;
+          remote !== null && !sameTitleAndContent(remote, keptRemoteRef.current) && !sameTitleAndContent(remote, draftSnapshot);
+          remote = remoteUpdateRef.current
+        ) {
+          const keepCopy = keepCopyRef.current;
+          const kept = await keepReleasedDraft(
+            keepCopy.userId, keepCopy.vaultKeys, copyTitle(remote.title, ' (other device)'), remote.content,
+            { ...note, pinned: false }, keepCopy.tags, 'The other device\'s version was kept as a new note.',
+          );
+          keptRemoteRef.current = remote;
+          keepCopy.onKeptReplacedDraft?.(kept);
+        }
         await onUpdate({
           ...note,
           title: draftSnapshot.title,
@@ -692,6 +729,8 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
   useLayoutEffect(() => {
     performSaveRef.current = performSave;
     draftRef.current = { title, content };
+    remoteUpdateRef.current = remoteUpdate;
+    keepCopyRef.current = { userId, vaultKeys, tags, onKeptReplacedDraft };
     releasedRef.current = releasedElsewhere;
     onUpdateRef.current = onUpdate;
   });
@@ -733,7 +772,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
   // Auto-save when content changes (debounced)
   useEffect(() => {
     // Don't auto-save if nothing changed, or if the note was released elsewhere
-    if (releasedElsewhere || isLoadingRemote) return;
+    if (releasedElsewhere || isLoadingRemote || note.decryptionFailed) return;
     if (title === note.title && content === note.content) return;
 
     // Clear any existing auto-save timeout
@@ -751,7 +790,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
         clearTimeout(autoSaveTimeoutRef.current);
       }
     };
-  }, [title, content, note.title, note.content, performSave, releasedElsewhere, isLoadingRemote]);
+  }, [title, content, note.title, note.content, note.decryptionFailed, performSave, releasedElsewhere, isLoadingRemote]);
 
   // Leaving the note (issue #288): switch, Back, browser Back, or the note closing.
   // The Editor is keyed by note id, so this is the one path for all of them. It saves
@@ -1083,16 +1122,15 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
     setIsLoadingRemote(true);
     try {
       if (worthKeeping) {
-        const suffix = ' (my version)';
-        const copyTitle = (dropped.title.slice(0, MAX_NOTE_TITLE_LENGTH - suffix.length).replace(/[\uD800-\uDBFF]$/, '') + suffix).trim();
-        const kept = await keepReleasedDraft(userId, vaultKeys, copyTitle, dropped.content, { ...note, pinned: false }, tags, 'Your version was kept as a new note.');
+        const kept = await keepReleasedDraft(userId, vaultKeys, copyTitle(dropped.title, ' (my version)'), dropped.content, { ...note, pinned: false }, tags, 'Your version was kept as a new note.');
         onKeptReplacedDraft?.(kept);
       }
       // A save already running would land after the remote text and write the old
       // words over it. Wait for it; the check below sees what it changed.
       if (inFlightSaveRef.current) await inFlightSaveRef.current;
     } catch (error) {
-      // The words stay on screen, and autosave resumes over the remote edit (#307).
+      // The words stay on screen. Autosave resumes, keeping the remote edit as a new
+      // note before it saves over it (#307).
       console.error('Failed to keep the replaced draft as a new note:', error);
       toast.error('Your version could not be kept, so nothing was replaced.');
       return;

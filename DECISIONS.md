@@ -19,6 +19,35 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-19 — The web editor keeps another device's edit as a new note before saving over it
+
+**Status:** Active
+
+**Why:** Issue #307. When the open note had unsaved words and another device's edit
+arrived, the editor showed "Updated on another device". Autosave fired about 800 ms later
+and wrote the screen over that edit, and the banner closed. Leaving the note or blurring
+the editor did the same. No copy was kept. Holding autosave until the writer chooses
+would leave their words only in memory, which is worse.
+
+**Decision:** `performSave` in `Editor.tsx` is the one path for autosave, leave, blur, the
+checkpoint and the page-hide flush. Before it writes the writer's words, it keeps the
+banner's version as a new note titled "… (other device)". It uses the same encrypted
+create as "Load changes" (`keepReleasedDraft`). The writer's words then go into the open
+note and the banner closes. The other device's text sits in the library, and a toast says
+so. This is how conflict resolution keeps the losing side. If the copy fails, nothing is
+written and the save fails with the words on screen.
+
+**Rejected:**
+- A base check in the offline store, as iOS does: there, `applyEditorSave(basedOn:)`
+  records a conflict when the stored copy is not the one the words were based on. The web
+  store has no save-with-base path. Adding one touches `offlineNotes.ts` and the
+  conflict flow, and the Editor already holds the version on the banner.
+- Keeping the banner up after the copy. "Load changes" would then make a third version,
+  and the writer would have two copies to sort out.
+- Pausing autosave while the banner is up. The words would live only in memory.
+
+---
+
 ## 2026-12-19 — Two bundle limits rise once, on main, ahead of five open PRs
 
 **Status:** Active

@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.31.3', date: '2026-12-19', changes: [
+    { type: 'fix', text: 'If you have unsaved words in a note and another device changes it, the other device\'s version is now kept as a new note before your words are saved over it. Before, autosave wrote over it after a moment and no copy was kept' },
+  ] },
   { version: '3.31.2', date: '2026-12-19', changes: [
     { type: 'improvement', text: 'With many tags, the tag row above your notes now shows two rows on a phone too, with +N to show the rest. A tag you have selected always stays in view' },
     { type: 'fix', text: 'On a computer, the +N button that shows more tags was hidden, and the second row of tags could be cut in half. It now always shows at the end of the second row' },
