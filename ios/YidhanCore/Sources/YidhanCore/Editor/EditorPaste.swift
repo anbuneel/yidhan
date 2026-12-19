@@ -50,7 +50,9 @@ extension EditorEngine {
     ///   between keep their own kinds.
     /// - In a list item every block becomes an item of that list. The web puts a pasted
     ///   paragraph or heading inside the item as a second paragraph, which v1 cannot hold
-    ///   (`outsideSubset` in the corpus); pasted list items join the list on both.
+    ///   (`outsideSubset` in the corpus); pasted list items join the list on both. In a
+    ///   checklist the new items are unticked, unless they were pasted as ticked task items.
+    /// - Pasted task items keep their ticks (178-2).
     /// - An empty slice changes nothing, not even the selection.
     @discardableResult
     public func paste(_ slice: PasteSlice, replacing selection: NSRange) -> Int {
@@ -69,12 +71,19 @@ extension EditorEngine {
         // Each list of the slice gets one fresh number; in a list item, everything joins it.
         var numbers: [Int: Int] = [:]
         func kind(for block: PasteSlice.Block) -> EditorBlockKind {
-            if targetKind.isListItem { return targetKind }
+            if case .listItem(var path) = targetKind {
+                path.checked = path.isTaskItem && block.kind.isChecked
+                return .listItem(path)
+            }
             guard let listKind = block.kind.listKind, let number = block.kind.listNumber else { return block.kind }
-            if let fresh = numbers[number] { return listKind.item(list: fresh) }
-            let fresh = newListNumber()
-            numbers[number] = fresh
-            return listKind.item(list: fresh)
+            let fresh: Int
+            if let known = numbers[number] {
+                fresh = known
+            } else {
+                fresh = newListNumber()
+                numbers[number] = fresh
+            }
+            return listKind == .task ? .taskItem(list: fresh, checked: block.kind.isChecked) : listKind.item(list: fresh)
         }
         let kinds = slice.blocks.map(kind(for:))
         let firstKind = atStart ? kinds[0] : targetKind

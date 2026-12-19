@@ -137,6 +137,9 @@ final class NoteEditorController: NSObject {
         return label
     }()
 
+    /// The label `trailingMarker` shows ("3.", or a task box's label), for the self-check.
+    @ObservationIgnored private(set) var trailingMarkerLabel: String?
+
     @ObservationIgnored private var adjustingSelection = false
     /// A run of typing is one undo step, as in UIKit: it ends when the caret moves for
     /// another reason or the editor makes an edit of its own.
@@ -173,6 +176,9 @@ final class NoteEditorController: NSObject {
         textView.tintColor = EditorStyle.uiColor(Theme.accent)
         textView.textLayoutManager?.delegate = self
         textView.addSubview(trailingMarker)
+        let checkboxTap = UITapGestureRecognizer(target: self, action: #selector(tapCheckbox(_:)))
+        checkboxTap.delegate = self
+        textView.addGestureRecognizer(checkboxTap)
         restyleAll()
         textView.textStorage.delegate = self
         textView.selectedRange = NSRange(location: 0, length: 0)
@@ -252,6 +258,21 @@ final class NoteEditorController: NSObject {
             engine.toggleMark(mark, at: selection)
             return selection
         }
+    }
+
+    /// Ticks or unticks the task item at `location`, as a tap on its box does. One undo
+    /// step; the caret, the selection and the scroll position stay where they are. Does
+    /// nothing outside a task item or in a view that is not editable.
+    func toggleTask(at location: Int) {
+        guard textView.isEditable else { return }
+        if textView.markedTextRange != nil { textView.unmarkText() }
+        typingRunOpen = false
+        let before = engine.snapshot()
+        let selection = textView.selectedRange
+        guard engine.toggleTask(at: location) else { return }
+        registerUndo(before, selection: selection, name: "Check")
+        contentChanged()
+        updateTypingAttributes()
     }
 
     func insertHardBreak() {
@@ -438,11 +459,64 @@ final class NoteEditorController: NSObject {
             }
             activeMarks = marks
         }
+        updateCheckAction(for: state.block, at: selection.location)
         canUndo = textView.undoManager?.canUndo ?? false
         canRedo = textView.undoManager?.canRedo ?? false
         // A list command on the empty last paragraph changes only `lastBlock`, which the
         // storage never sees, so the trailing marker is placed again on the next layout.
         textView.setNeedsLayout()
+    }
+
+    // MARK: Task boxes
+
+    /// VoiceOver cannot reach a box drawn in the margin, so the note offers Check or
+    /// Uncheck as an action while the caret is in a task item.
+    private func updateCheckAction(for block: EditorBlockKind, at location: Int) {
+        guard block.listKind == .task, textView.isEditable else {
+            if textView.accessibilityCustomActions?.isEmpty == false { textView.accessibilityCustomActions = nil }
+            return
+        }
+        let name = block.isChecked ? "Uncheck" : "Check"
+        if textView.accessibilityCustomActions?.first?.name == name { return }
+        textView.accessibilityCustomActions = [UIAccessibilityCustomAction(name: name) { [weak self] _ in
+            guard let self else { return false }
+            toggleTask(at: textView.selectedRange.location)
+            return true
+        }]
+    }
+
+    @objc private func tapCheckbox(_ recognizer: UITapGestureRecognizer) {
+        guard recognizer.state == .ended, let location = checkboxLocation(at: recognizer.location(in: textView)) else { return }
+        toggleTask(at: location)
+    }
+
+    /// The task item whose box is at `point`, in the text view's coordinates, or nil.
+    /// The target reaches a little past the box, but never onto the item's text, so a
+    /// tap on the text places the caret as it does anywhere else.
+    func checkboxLocation(at point: CGPoint) -> Int? {
+        guard textView.isEditable else { return nil }
+        let style = self.style
+        func target(_ box: CGRect) -> CGRect {
+            let gap = ListMetrics.checkboxGap(em: style.em) / 2
+            return CGRect(x: box.minX - 12, y: box.minY - 6, width: box.width + 12 + gap, height: box.height + 12)
+        }
+        if !trailingMarker.isHidden, let label = trailingMarkerLabel, EditorStyle.isCheckbox(label),
+           target(trailingMarker.frame).contains(point) {
+            return engine.string.length
+        }
+        guard let layout = textView.textLayoutManager, let content = layout.textContentManager else { return nil }
+        let inset = textView.textContainerInset
+        let local = CGPoint(x: point.x - inset.left, y: point.y - inset.top)
+        let start = layout.textViewportLayoutController.viewportRange?.location ?? layout.documentRange.location
+        var found: Int?
+        layout.enumerateTextLayoutFragments(from: start, options: []) { fragment in
+            if fragment.layoutFragmentFrame.minY > local.y + 22 { return false }
+            guard let item = fragment as? ListItemLayoutFragment, item.isCheckbox, let box = item.markerFrame,
+                  target(box).contains(local), let range = item.textElement?.elementRange else { return true }
+            found = content.offset(from: layout.documentRange.location, to: range.location)
+            return false
+        }
+        return found
     }
 
     // MARK: Styling
@@ -506,9 +580,22 @@ final class NoteEditorController: NSObject {
         var previous: EditorBlockKind? = first.content.location > 0 ? engine.blockKind(of: engine.paragraph(at: first.content.location - 1)) : nil
         let style = self.style
         var indents: [EditorListPath: CGFloat] = [:]
+        // Whether the item at each depth is ticked, for the items nested in it.
+        var tickedAtDepth: [Bool] = []
         for (position, paragraph) in paragraphs.enumerated() {
             let kind = kinds[position]
             defer { previous = kind }
+            var insideTicked = false
+            if let path = kind.listPath {
+                let depth = path.levels.count
+                tickedAtDepth = Array(tickedAtDepth.prefix(depth - 1))
+                insideTicked = tickedAtDepth.contains(true)
+                while tickedAtDepth.count < depth - 1 { tickedAtDepth.append(false) }
+                tickedAtDepth.append(kind.isChecked)
+            } else {
+                tickedAtDepth = []
+            }
+            let struck = insideTicked || kind.isChecked
             guard paragraph.full.length > 0 else { continue }
             var listIndent: CGFloat = 0
             if let path = kind.listPath {
@@ -524,14 +611,27 @@ final class NoteEditorController: NSObject {
             let touched = paragraph.full.location < touchedEnd && NSMaxRange(paragraph.full) > touchedStart
             if !touched,
                (storage.attribute(.paragraphStyle, at: paragraph.full.location, effectiveRange: nil) as? NSParagraphStyle) == paragraphStyle,
-               storage.attribute(.yidhanListMarker, at: paragraph.full.location, effectiveRange: nil) as? String == marker {
+               storage.attribute(.yidhanListMarker, at: paragraph.full.location, effectiveRange: nil) as? String == marker,
+               (storage.attribute(.strikethroughStyle, at: paragraph.full.location, effectiveRange: nil) != nil) == struck,
+               (storage.attribute(.yidhanMarkerFaded, at: paragraph.full.location, effectiveRange: nil) != nil) == insideTicked {
                 continue
             }
-            storage.addAttributes([.paragraphStyle: paragraphStyle, .foregroundColor: style.color(for: kind)], range: paragraph.full)
+            let color = style.color(for: kind)
+            storage.addAttributes([.paragraphStyle: paragraphStyle, .foregroundColor: struck ? EditorStyle.faded(color) : color], range: paragraph.full)
             if let marker {
                 storage.addAttribute(.yidhanListMarker, value: marker, range: paragraph.full)
             } else {
                 storage.removeAttribute(.yidhanListMarker, range: paragraph.full)
+            }
+            if struck {
+                storage.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: paragraph.full)
+            } else {
+                storage.removeAttribute(.strikethroughStyle, range: paragraph.full)
+            }
+            if insideTicked {
+                storage.addAttribute(.yidhanMarkerFaded, value: true, range: paragraph.full)
+            } else {
+                storage.removeAttribute(.yidhanMarkerFaded, range: paragraph.full)
             }
             storage.enumerateAttribute(.yidhanMarks, in: paragraph.full, options: []) { value, run, _ in
                 let marks = (value as? NSNumber).map { EditableMarks(rawValue: $0.uint8Value) } ?? []
@@ -586,23 +686,23 @@ final class NoteEditorController: NSObject {
         guard last.content.length == 0, kind.isListItem, textView.markedTextRange == nil,
               let end = textView.position(from: textView.beginningOfDocument, offset: length) else {
             trailingMarker.isHidden = true
+            trailingMarkerLabel = nil
             return
         }
         let layout = listLayout(around: last)
         let ordinal = layout.ordinal
         let style = self.style
         let font = style.markerFont(for: kind)
-        trailingMarker.attributedText = NSAttributedString(
-            string: EditorStyle.markerLabel(kind: kind, ordinal: ordinal),
-            attributes: [.font: font, .foregroundColor: EditorStyle.marker]
-        )
+        let label = EditorStyle.markerLabel(kind: kind, ordinal: ordinal)
+        trailingMarkerLabel = label
+        trailingMarker.attributedText = style.markerString(label, kind: kind, faded: false)
         trailingMarker.sizeToFit()
         // The caret spans the line's ascender to descender, so its bottom less the
         // descender is the baseline. A label's baseline sits one ascender below its top.
         let caret = textView.caretRect(for: end)
         let baseline = caret.maxY + style.font(for: kind, marks: []).descender
         let indent = kind.listPath.map { style.listIndent(path: $0, itemCounts: layout.itemCounts) } ?? 0
-        let trailingEdge = textView.textContainerInset.left + style.markerTrailingEdge(listIndent: indent)
+        let trailingEdge = textView.textContainerInset.left + style.markerTrailingEdge(listIndent: indent, kind: kind)
         trailingMarker.frame.origin = CGPoint(x: trailingEdge - trailingMarker.bounds.width, y: baseline - font.ascender)
         trailingMarker.isHidden = false
     }
@@ -776,14 +876,30 @@ extension NoteEditorController: @preconcurrency NSTextLayoutManagerDelegate {
         }
         let style = self.style
         let indent = (paragraph.attributedString.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)?.headIndent ?? 0
+        let faded = paragraph.attributedString.attribute(.yidhanMarkerFaded, at: 0, effectiveRange: nil) != nil
         let fragment = ListItemLayoutFragment(textElement: textElement, range: textElement.elementRange)
         fragment.marker = ListItemLayoutFragment.Marker(
             label: label,
+            string: style.markerString(label, kind: kind, faded: faded),
             font: style.markerFont(for: kind),
-            color: EditorStyle.marker,
-            trailingEdge: style.markerTrailingEdge(listIndent: indent)
+            color: faded ? EditorStyle.faded(EditorStyle.marker) : EditorStyle.marker,
+            trailingEdge: style.markerTrailingEdge(listIndent: indent, kind: kind)
         )
         return fragment
+    }
+}
+
+// MARK: - UIGestureRecognizerDelegate
+
+/// The box tap begins only on a box; the text view's own taps wait for it to fail, so a
+/// tap on a box neither moves the caret nor brings up the keyboard.
+extension NoteEditorController: UIGestureRecognizerDelegate {
+    func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+        checkboxLocation(at: recognizer.location(in: textView)) != nil
+    }
+
+    func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        other is UITapGestureRecognizer
     }
 }
 

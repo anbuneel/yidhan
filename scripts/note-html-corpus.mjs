@@ -33,6 +33,12 @@
 //             The paste cases (167-5) paste HTML or plain text through the editor's own
 //             paste handling; the typing cases type one character at a time with
 //             SmartTypography on, its default. iOS replays them in the same test.
+//   checklistEdit
+//             an edit case with a step the shared pipeline has no step for: the
+//             checklist button (`{ command: 'taskList' }`) or a tap on a task item's box
+//             (`{ check: n }`, n a textblock index). The script runs those on the same
+//             headless editor (`runChecklistEdit`); see `checklistCommandEdits`. iOS
+//             replays them with the edit cases.
 //
 // `expect` is "editable", or the reason the iOS gate gives for opening the note
 // read-only (`ReadOnlyReason` in ios/YidhanCore/Sources/YidhanCore/NoteHTML/).
@@ -95,7 +101,7 @@ function spikeEditable() {
 /** The spike's other 22 samples, which must open read-only. */
 function spikeNotEditable() {
   return [
-    editor('spike/taskList', '<ul data-type="taskList"><li data-checked="false" data-type="taskItem"><label><input type="checkbox" disabled=""><span></span></label><div><p>todo</p></div></li></ul><p></p>', 'taskList'),
+    editor('spike/taskList', '<ul data-type="taskList"><li data-checked="false" data-type="taskItem"><label><input type="checkbox" disabled=""><span></span></label><div><p>todo</p></div></li></ul><p></p>', 'editable'),
     editor('spike/codeBlock', '<pre><code>let x = 1</code></pre><p></p>', 'codeBlock'),
     editor('spike/inlineCode', '<p>use <code>x</code></p>', 'inlineCode'),
     editor('spike/link', '<p><a target="_blank" rel="noopener noreferrer nofollow" href="https://example.com">link</a></p>', 'link'),
@@ -135,9 +141,9 @@ function everyNodeAndMark() {
     editor('node/orderedListTwelve', `<ol>${Array.from({ length: 12 }, (_, i) => `<li><p>Item ${i + 1}</p></li>`).join('')}</ol><p></p>`, 'editable'),
     editor('node/orderedStartDroppedBySanitizer', '<ol start="3"><li><p>three</p></li></ol><p></p>', 'editable'),
     editor('node/hardBreak', '<p>a<br>b</p>', 'editable'),
-    editor('node/taskListChecked', '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>done</p></li></ul><p></p>', 'taskList'),
-    editor('node/taskListUnchecked', '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>open</p></li></ul><p></p>', 'taskList'),
-    editor('node/taskListNested', '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>outer</p><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>inner</p></li></ul></li></ul><p></p>', 'taskList'),
+    editor('node/taskListChecked', '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>done</p></li></ul><p></p>', 'editable'),
+    editor('node/taskListUnchecked', '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>open</p></li></ul><p></p>', 'editable'),
+    editor('node/taskListNested', '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>outer</p><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>inner</p></li></ul></li></ul><p></p>', 'editable'),
     editor('node/codeBlock', '<pre><code>line one\nline two</code></pre><p></p>', 'codeBlock'),
     editor('node/codeBlockLanguage', '<pre><code class="language-js">const a = 1;</code></pre><p></p>', 'codeBlock'),
     editor('node/blockquote', '<blockquote><p>Quoted</p></blockquote><p></p>', 'blockquote'),
@@ -348,9 +354,10 @@ function nestedLists() {
     // The editor fills an item that starts with a list with an empty paragraph.
     editor('nested/itemStartsWithListByEditor', '<ul><li><ul><li><p>b</p></li></ul></li></ul><p></p>', 'editable'),
     imported('nested/itemStartsWithList', '<ul><li><ul><li><p>b</p></li></ul></li></ul><p></p>', 'listItemContent'),
+    // Task lists nest too (178-2).
+    editor('nested/taskListInOrdered', `${ol(li('a', task('b')))}<p></p>`, 'editable'),
+    editor('nested/bulletInTaskItem', '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>a</p><ul><li><p>b</p></li></ul></li></ul><p></p>', 'editable'),
     // Still read-only: what else an item can hold, and what the nested items hold.
-    editor('nested/taskListInOrdered', `${ol(li('a', task('b')))}<p></p>`, 'taskList'),
-    editor('nested/bulletInTaskItem', '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>a</p><ul><li><p>b</p></li></ul></li></ul><p></p>', 'taskList'),
     editor('nested/paragraphAfterNestedList', `${ul('<li><p>a</p><ul><li><p>b</p></li></ul><p>c</p></li>')}<p></p>`, 'listItemContent'),
     editor('nested/twoParagraphsThenList', `${ul('<li><p>a</p><p>b</p><ul><li><p>c</p></li></ul></li>')}<p></p>`, 'listItemContent'),
     editor('nested/twoParagraphsInNestedItem', `${ul(li('a', ul('<li><p>b</p><p>c</p></li>')))}<p></p>`, 'listItemContent'),
@@ -370,7 +377,7 @@ function nestedLists() {
 /** HTML the gate must refuse rather than repair. */
 function refusals() {
   return [
-    editor('refuse/nestedTaskInBullet', '<ul><li><p>a</p><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>b</p></li></ul></li></ul><p></p>', 'taskList'),
+    editor('refuse/nestedTaskInBullet', '<ul><li><p>a</p><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>b</p></li></ul></li></ul><p></p>', 'editable'),
     // The editor lifts the heading out of the item and leaves an empty paragraph there.
     editor('refuse/headingInListItemByEditor', '<ul><li><h2>head</h2></li></ul><p></p>', 'editable'),
     imported('refuse/headingInListItem', '<ul><li><h2>head</h2></li></ul><p></p>', 'listItemContent'),
@@ -698,6 +705,324 @@ function nestedListEdits() {
   ];
 }
 
+/** Task items in the stored form, for the checklist cases (178-2). */
+const taskItem = (checked, text, ...lists) => `<li data-checked="${checked}" data-type="taskItem"><label><input type="checkbox"${checked ? ' checked=""' : ''} disabled=""><span></span></label><div><p>${text}</p>${lists.join('')}</div></li>`;
+/** An open item: a string, or an item already written. */
+const openItem = (item) => (item.startsWith('<li') ? item : taskItem(false, item));
+const taskList = (...items) => `<ul data-type="taskList">${items.map(openItem).join('')}</ul>`;
+const doneItem = (text, ...lists) => taskItem(true, text, ...lists);
+
+/** Checklists (178-2): task lists the editor opens, and the ones it still refuses. */
+function checklists() {
+  const li = (text, ...lists) => `<li><p>${text}</p>${lists.join('')}</li>`;
+  const ul = (...items) => `<ul>${items.map((item) => (item.startsWith('<li') ? item : li(item))).join('')}</ul>`;
+  const ol = (...items) => `<ol>${items.map((item) => (item.startsWith('<li') ? item : li(item))).join('')}</ol>`;
+  // As Tiptap's own HTML input: no label, no div. The editor writes the stored form.
+  const t = (checked, text, ...lists) => `<li data-type="taskItem" data-checked="${checked}"><p>${text}</p>${lists.join('')}</li>`;
+  const tl = (...items) => `<ul data-type="taskList">${items.join('')}</ul>`;
+  return [
+    editor('checklist/flat', `${tl(t(false, 'a'), t(true, 'b'), t(false, 'c'))}<p></p>`, 'editable'),
+    editor('checklist/allTicked', `${tl(t(true, 'a'), t(true, 'b'))}<p></p>`, 'editable'),
+    editor('checklist/afterParagraph', `<p>q</p>${tl(t(false, 'a'))}<p>r</p>`, 'editable'),
+    editor('checklist/twoChecklists', `${tl(t(false, 'a'))}<p>q</p>${tl(t(true, 'b'))}<p></p>`, 'editable'),
+    editor('checklist/besideBulletList', `${tl(t(false, 'a'))}${ul('b')}${tl(t(true, 'c'))}<p></p>`, 'editable'),
+    editor('checklist/emptyItems', `${tl(t(false, ''), t(true, ''))}<p></p>`, 'editable'),
+    editor('checklist/endsInChecklist', `<p>q</p>${tl(t(false, 'a'), t(true, 'b'))}`, 'editable'),
+    editor('checklist/endsInEmptyTickedItem', `${tl(t(false, 'a'), t(true, ''))}`, 'editable'),
+    editor('checklist/marksAndBreaks', `${tl(t(true, '<strong>a</strong> b<br><em>c</em>'))}<p></p>`, 'editable'),
+    editor('checklist/spaces', `${tl(t(false, 'a&nbsp; b&nbsp;'))}<p></p>`, 'editable'),
+    editor('checklist/taskInTask', `${tl(t(false, 'a', tl(t(true, 'b'), t(false, 'c'))), t(true, 'd'))}<p></p>`, 'editable'),
+    editor('checklist/threeLevels', `${tl(t(false, 'a', tl(t(false, 'b', tl(t(true, 'c'))))))}<p></p>`, 'editable'),
+    editor('checklist/bulletInTask', `${tl(t(true, 'a', ul('b', 'c')))}<p></p>`, 'editable'),
+    editor('checklist/orderedInTask', `${tl(t(false, 'a', ol('b')))}<p></p>`, 'editable'),
+    editor('checklist/taskInBullet', `${ul(li('a', tl(t(true, 'b'))))}<p></p>`, 'editable'),
+    editor('checklist/mixedThreeLevels', `${ol(li('a', tl(t(false, 'b', ul(li('c', tl(t(true, 'd'))))))))}<p></p>`, 'editable'),
+    editor('checklist/twoListsInOneTaskItem', `${tl(t(false, 'a', tl(t(true, 'b')), ul('c')))}<p></p>`, 'editable'),
+    editor('checklist/endsInNestedTaskItem', `${tl(t(false, 'a', tl(t(true, ''))))}`, 'editable'),
+    // Note-start cases: a task sublist as the first thing in the first item. The editor
+    // fills the item with an empty paragraph first.
+    editor('checklist/itemStartsWithTaskListByEditor', `${tl('<li data-type="taskItem" data-checked="false"><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>b</p></li></ul></li>')}<p></p>`, 'editable'),
+    editor('checklist/bulletItemStartsWithTaskListByEditor', `<ul><li>${tl(t(false, 'b'))}</li></ul><p></p>`, 'editable'),
+    imported('checklist/itemStartsWithTaskList', `${taskList(taskItem(false, 'a').replace('<p>a</p>', taskList(doneItem('b'))))}<p></p>`, 'listItemContent'),
+    imported('checklist/bulletItemStartsWithTaskList', `<ul><li>${taskList('b')}</li></ul><p></p>`, 'listItemContent'),
+
+    // Still read-only: a checklist does not open a note that holds anything else outside
+    // the subset (item 171), and a task item holds what a list item holds.
+    editor('checklist/withLink', `${tl(t(false, 'a'))}<p><a href="https://example.com">l</a></p>`, 'link'),
+    editor('checklist/withQuote', `${tl(t(false, 'a'))}<blockquote><p>q</p></blockquote><p></p>`, 'blockquote'),
+    editor('checklist/withCodeBlock', `${tl(t(false, 'a'))}<pre><code>c</code></pre><p></p>`, 'codeBlock'),
+    editor('checklist/withUnderline', `${tl(t(false, 'a'))}<p><u>u</u></p>`, 'underline'),
+    editor('checklist/withAlignedParagraph', `${tl(t(false, 'a'))}<p style="text-align: center;">c</p>`, 'textAlign'),
+    editor('checklist/withTwoParagraphItem', `${tl(t(false, 'a'))}${ul('<li><p>b</p><p>c</p></li>')}<p></p>`, 'listItemContent'),
+    editor('checklist/linkInTaskItem', `${tl(t(false, '<a href="https://example.com">a</a>'))}<p></p>`, 'link'),
+    editor('checklist/codeInTaskItem', `${tl(t(true, '<code>a</code>'))}<p></p>`, 'inlineCode'),
+    editor('checklist/highlightInTaskItem', `${tl(t(false, '<mark>a</mark>'))}<p></p>`, 'highlight'),
+    editor('checklist/strikeInTaskItem', `${tl(t(true, '<s>a</s>'))}<p></p>`, 'strike'),
+    editor('checklist/alignedTaskItem', `${tl('<li data-type="taskItem" data-checked="false"><p style="text-align: right;">a</p></li>')}<p></p>`, 'textAlign'),
+    editor('checklist/twoParagraphsInTaskItem', `${tl('<li data-type="taskItem" data-checked="false"><p>a</p><p>b</p></li>')}<p></p>`, 'listItemContent'),
+    editor('checklist/paragraphAfterTaskSublist', `${tl(t(false, 'a', tl(t(false, 'b'))).replace('</p></li></ul></li>', '</p></li></ul><p>c</p></li>'))}<p></p>`, 'listItemContent'),
+    editor('checklist/quoteInTaskItem', `${tl('<li data-type="taskItem" data-checked="false"><p>a</p><blockquote><p>q</p></blockquote></li>')}<p></p>`, 'listItemContent'),
+    editor('checklist/codeBlockInNestedTaskItem', `${tl(t(false, 'a', tl('<li data-type="taskItem" data-checked="true"><p>b</p><pre><code>c</code></pre></li>')))}<p></p>`, 'listItemContent'),
+    editor('checklist/linkInTaskItemInBullet', `${ul(li('a', tl(t(false, '<a href="https://example.com">b</a>'))))}<p></p>`, 'link'),
+    // What only an import or a hand-written note holds. The gate refuses, never repairs.
+    imported('checklist/emptyTaskList', '<ul data-type="taskList"></ul><p></p>', 'emptyList'),
+    imported('checklist/noCheckbox', `${tl(t(false, 'a'))}<p></p>`, 'notStoredForm'),
+    imported('checklist/emptyDataChecked', taskList('a').replace('data-checked="false"', 'data-checked=""') + '<p></p>', 'notStoredForm'),
+    imported('checklist/boxDisagreesWithItem', taskList('a').replace('type="checkbox"', 'type="checkbox" checked=""') + '<p></p>', 'notStoredForm'),
+    imported('checklist/extraAttributeOnTaskItem', taskList('a').replace('<li data-checked', '<li checked="" data-checked') + '<p></p>', 'attribute'),
+    imported('checklist/extraAttributeOnTaskList', taskList('a').replace('<ul data-type="taskList">', '<ul data-type="taskList" data-checked="true">') + '<p></p>', 'attribute'),
+    imported('checklist/bulletItemInTaskList', '<ul data-type="taskList"><li><p>a</p></li></ul><p></p>', 'notStoredForm'),
+    imported('checklist/newlineBetweenTaskItems', `<ul data-type="taskList">${taskItem(false, 'a')}\n${taskItem(true, 'b')}</ul><p></p>`, 'notStoredForm'),
+  ];
+}
+
+/**
+ * Keys in task items (178-2): Return, Backspace, Delete, Tab and Shift-Tab, and the
+ * bullet and numbered list buttons on a checklist. Plain `edit` cases, so the contract
+ * test replays each one in the real editor too.
+ */
+function checklistKeyEdits() {
+  const at = (block, offset) => ({ at: [block, offset] });
+  const select = (from, to) => ({ select: [from, to] });
+  const key = (name) => ({ key: name });
+  const type = (text) => ({ type: text });
+  const command = (name) => ({ command: name });
+  const li = (text, ...lists) => `<li><p>${text}</p>${lists.join('')}</li>`;
+  const ul = (...items) => `<ul>${items.map((item) => (item.startsWith('<li') ? item : li(item))).join('')}</ul>`;
+  const ol = (...items) => `<ol>${items.map((item) => (item.startsWith('<li') ? item : li(item))).join('')}</ol>`;
+  const tl = taskList;
+  const done = doneItem;
+  const open = (text, ...lists) => taskItem(false, text, ...lists);
+  const outsideSubset = (stored, why, caret) => ({ stored, ...(caret ? { caret } : {}), why, reason: 'outsideSubset' });
+  const secondParagraph = 'The web leaves a second paragraph inside an item, which the editor cannot hold.';
+  const liftedItem = (where) => `The web leaves an empty paragraph inside the ${where}, after its sublist, which the editor cannot hold. iOS lifts the item a level, as the web does in a sublist of the same kind.`;
+  const joined = `${secondParagraph} iOS joins the two into one.`;
+  return [
+    // Return
+    edit('checklist/returnAtEndOfItem', `${tl('a', 'b')}<p></p>`, [at(0, 1), key('Enter'), type('x')]),
+    edit('checklist/returnAtEndOfTickedItem', `${tl(done('a'), 'b')}<p></p>`, [at(0, 1), key('Enter'), type('x')]),
+    edit('checklist/returnInsideTickedItem', `${tl(done('ab'))}<p></p>`, [at(0, 1), key('Enter')]),
+    edit('checklist/returnAtStartOfTickedItem', `${tl(done('ab'))}<p></p>`, [at(0, 0), key('Enter')]),
+    edit('checklist/returnInEmptyLastItem', `${tl('a', '')}<p></p>`, [at(1, 0), key('Enter')]),
+    edit('checklist/returnInEmptyTickedLastItem', `${tl('a', done(''))}<p></p>`, [at(1, 0), key('Enter')]),
+    edit('checklist/returnInEmptyMiddleItem', `${tl('a', '', done('c'))}<p></p>`, [at(1, 0), key('Enter')]),
+    edit('checklist/returnInEmptyOnlyItem', `<p>q</p>${tl('')}<p></p>`, [at(1, 0), key('Enter')]),
+    edit('checklist/returnAtEndOfItemWithChildren', `${tl(done('a', tl('b')))}<p></p>`, [at(0, 1), key('Enter'), type('x')]),
+    edit('checklist/returnAtEndOfNestedItem', `${tl(open('a', tl(done('b'))), 'c')}<p></p>`, [at(1, 1), key('Enter'), type('x')]),
+    edit('checklist/returnInEmptyLastNestedItem', `${tl(open('a', tl('b', '')), 'c')}<p></p>`, [at(2, 0), key('Enter')]),
+    edit('checklist/returnInEmptyTickedLastNestedItem', `${tl(open('a', tl('b', done(''))), 'c')}<p></p>`, [at(2, 0), key('Enter')]),
+    edit('checklist/returnInTaskItemInBullet', `${ul(li('a', tl(done('b'))))}<p></p>`, [at(1, 1), key('Enter'), type('x')]),
+    edit('checklist/returnInEmptyTaskItemInBullet', `${ul(li('a', tl('b', '')))}<p></p>`, [at(2, 0), key('Enter')],
+      outsideSubset(`${ul(li('a', tl('b')), '')}<p></p>`, liftedItem('bullet item'))),
+    edit('checklist/returnInBulletItemInTask', `${tl(done('a', ul('b')))}<p></p>`, [at(1, 1), key('Enter'), type('x')]),
+    edit('checklist/returnInEmptyBulletItemInTask', `${tl(open('a', ul('b', '')))}<p></p>`, [at(2, 0), key('Enter')],
+      outsideSubset(`${tl(open('a', ul('b')), '')}<p></p>`, liftedItem('task item'))),
+    edit('checklist/returnOverSelectionInTwoItems', `${tl(done('ab'), 'cd')}<p></p>`, [select([0, 1], [1, 1]), key('Enter')],
+      outsideSubset(`${tl(done('a'), 'd')}<p></p>`, `${secondParagraph} iOS deletes the selection, then splits the item.`)),
+
+    // Backspace
+    edit('checklist/backspaceAtStartOfFirstItem', `${tl(done('a'), 'b')}<p></p>`, [at(0, 0), key('Backspace')]),
+    edit('checklist/backspaceAtStartOfMiddleItem', `${tl('a', done('b'), 'c')}<p></p>`, [at(1, 0), key('Backspace')]),
+    edit('checklist/backspaceAtStartOfLastItem', `${tl('a', done('b'))}<p></p>`, [at(1, 0), key('Backspace')]),
+    edit('checklist/backspaceAtStartOfItemAfterParagraph', `<p>q</p>${tl(done('a'))}<p></p>`, [at(1, 0), key('Backspace')]),
+    edit('checklist/backspaceAtStartOfEmptyItem', `${tl('a', '')}<p></p>`, [at(1, 0), key('Backspace')]),
+    edit('checklist/backspaceAtStartOfNestedItem', `${tl(open('a', tl(done('b'))), 'c')}<p></p>`, [at(1, 0), key('Backspace')]),
+    edit('checklist/backspaceAtStartOfSecondNestedItem', `${tl(open('a', tl('b', done('c'))))}<p></p>`, [at(2, 0), key('Backspace')]),
+    edit('checklist/backspaceAtStartOfItemWithChildren', `${tl('q', open('a', tl('b')))}<p></p>`, [at(1, 0), key('Backspace')]),
+    edit('checklist/backspaceAtStartOfItemAfterNestedList', `${tl(open('a', tl('b')), done('c'))}<p></p>`, [at(2, 0), key('Backspace')]),
+    edit('checklist/backspaceAtStartOfParagraphAfterChecklist', `${tl(done('a'))}<p>b</p>`, [at(1, 0), key('Backspace')]),
+    edit('checklist/backspaceAtStartOfTaskItemInBullet', `${ul(li('a', tl(done('b'))))}<p></p>`, [at(1, 0), key('Backspace')],
+      outsideSubset(`${ul('a', 'b')}<p></p>`, `${secondParagraph} iOS lifts the item a level, so it becomes an item of the bullet list.`)),
+    edit('checklist/backspaceAtStartOfBulletItemInTask', `${tl(done('a', ul('b')))}<p></p>`, [at(1, 0), key('Backspace')],
+      outsideSubset(`${tl(done('a'), 'b')}<p></p>`, `${secondParagraph} iOS lifts the item a level, so it becomes an item of the checklist.`)),
+    edit('checklist/backspaceAtStartOfItemAfterBulletList', `${ul('a')}${tl('b')}<p></p>`, [at(1, 0), key('Backspace')]),
+    edit('checklist/backspaceAtStartOfBulletItemAfterChecklist', `${tl('a')}${ul('b')}<p></p>`, [at(1, 0), key('Backspace')]),
+    edit('checklist/backspaceAtStartOfTaskItemAfterNestedBullet', `${tl(open('a', ul('b')), done('c'))}<p></p>`, [at(2, 0), key('Backspace')]),
+    edit('checklist/backspaceAtStartOfBulletItemAfterNestedTask', `${ul(li('a', tl('b')), 'c')}<p></p>`, [at(2, 0), key('Backspace')]),
+    edit('checklist/backspaceAtStartOfOrderedItemAfterNestedChecklist', `${tl(open('a', tl(done('b'))))}${ol('c', 'd')}<p></p>`, [at(2, 0), key('Backspace')]),
+    edit('checklist/backspaceOverSelectionInTwoItems', `${tl('ab', done('cd'))}<p></p>`, [select([0, 1], [1, 1]), key('Backspace')]),
+    edit('checklist/backspaceFromBulletItemIntoChecklist', `${ul('ab')}${tl('cd', done('ef'))}<p></p>`, [select([0, 1], [1, 1]), key('Backspace')]),
+    edit('checklist/backspaceFromChecklistIntoBulletItem', `${tl(done('ab'))}${ul('cd', 'ef')}<p></p>`, [select([0, 1], [1, 1]), key('Backspace')]),
+    edit('checklist/backspaceOverWholeChecklist', `<p>q</p>${tl('ab', done('cd'))}<p>r</p>`, [select([1, 0], [2, 2]), key('Backspace')]),
+
+    // Delete
+    edit('checklist/deleteAtEndOfItem', `${tl('a', done('b'))}<p></p>`, [at(0, 1), key('Delete')]),
+    edit('checklist/deleteAtEndOfLastItemBeforeParagraph', `${tl(done('a'))}<p>b</p>`, [at(0, 1), key('Delete')]),
+    edit('checklist/deleteAtEndOfParagraphBeforeChecklist', `<p>q</p>${tl(done('a'))}<p></p>`, [at(0, 1), key('Delete')]),
+    edit('checklist/deleteAtEndOfItemBeforeBulletList', `${tl('a')}${ul('b')}<p></p>`, [at(0, 1), key('Delete')]),
+    edit('checklist/deleteAtEndOfBulletItemBeforeChecklist', `${ul('a')}${tl(done('b'))}<p></p>`, [at(0, 1), key('Delete')]),
+    edit('checklist/deleteAtEndOfNestedItem', `${tl(open('a', tl('b', done('c'))))}<p></p>`, [at(1, 1), key('Delete')]),
+    edit('checklist/deleteAtEndOfLastNestedItem', `${tl(open('a', tl(done('b'))), 'c')}<p></p>`, [at(1, 1), key('Delete')]),
+    edit('checklist/deleteAtEndOfTaskItemBeforeBulletSublist', `${tl(open('a', ul('b')))}<p></p>`, [at(0, 1), key('Delete')],
+      outsideSubset(`${tl('ab')}<p></p>`, joined)),
+    edit('checklist/deleteAtEndOfBulletItemBeforeTaskSublist', `${ul(li('a', tl(done('b'))))}<p></p>`, [at(0, 1), key('Delete')],
+      outsideSubset(`${ul('ab')}<p></p>`, joined)),
+    edit('checklist/deleteAtEndOfNestedBulletItemBeforeTaskItem', `${tl(open('a', ul('b')), done('c'))}<p></p>`, [at(1, 1), key('Delete')],
+      outsideSubset(`${tl(open('a', ul('bc')))}<p></p>`, joined)),
+    edit('checklist/deleteAtEndOfNestedTaskItemBeforeBulletItem', `${ul(li('a', tl(done('b'))), 'c')}<p></p>`, [at(1, 1), key('Delete')],
+      outsideSubset(`${ul(li('a', tl(done('bc'))))}<p></p>`, joined)),
+    edit('checklist/deleteAtEndOfParentItem', `${tl(open('a', tl(done('b'))))}<p></p>`, [at(0, 1), key('Delete')],
+      outsideSubset(`${tl('ab')}<p></p>`, joined)),
+
+    // Tab
+    edit('checklist/tabInSecondItem', `${tl('a', done('b'), 'c')}<p></p>`, [at(1, 0), key('Tab')]),
+    edit('checklist/tabInFirstItem', `${tl('a', 'b')}<p></p>`, [at(0, 0), key('Tab')]),
+    edit('checklist/tabInLastItem', `${tl(done('a'), 'b')}<p></p>`, [at(1, 1), key('Tab')]),
+    edit('checklist/tabJoinsTheTaskSublistBefore', `${tl(open('a', tl('b')), done('c'))}<p></p>`, [at(2, 0), key('Tab')]),
+    edit('checklist/tabBesideABulletSublist', `${tl(open('a', ul('b')), 'c')}<p></p>`, [at(2, 0), key('Tab')]),
+    edit('checklist/tabTakesTheChildren', `${tl('a', open('b', tl(done('c'))))}<p></p>`, [at(1, 0), key('Tab')]),
+    edit('checklist/tabTwice', `${tl('a', 'b', 'c')}<p></p>`, [at(2, 0), key('Tab'), key('Tab')]),
+    edit('checklist/tabOverTwoItems', `${tl('a', done('b'), 'c')}<p></p>`, [select([1, 0], [2, 1]), key('Tab')]),
+    edit('checklist/tabInTaskItemInBullet', `${ul(li('a', tl('b', done('c'))))}<p></p>`, [at(2, 0), key('Tab')]),
+    edit('checklist/tabInBulletItemInTask', `${tl(open('a', ul('b', 'c')))}<p></p>`, [at(2, 0), key('Tab')]),
+    edit('checklist/tabInFirstTaskItemInBullet', `${ul('q', li('a', tl('b')))}<p></p>`, [at(2, 0), key('Tab')]),
+    edit('checklist/tabInFirstBulletItemInTask', `${tl('q', open('a', ul('b')))}<p></p>`, [at(2, 0), key('Tab')]),
+    // Tiptap runs the task item's Tab before the list item's: in a bullet item nested in a
+    // task item, Tab nests the task item when it can.
+    edit('checklist/tabInSecondBulletItemInSecondTaskItem', `${tl('q', open('a', ul('b', 'c')))}<p></p>`, [at(3, 0), key('Tab')]),
+    edit('checklist/tabInParagraphAfterChecklist', `${tl('a')}<p>b</p><p></p>`, [at(1, 0), key('Tab')],
+      outsideSubset(`${tl('a')}<p>b</p><p></p>`, 'The web moves the paragraph into the last item, as a second paragraph, which the editor cannot hold. iOS leaves it, as Tab in a paragraph does nothing.')),
+    edit('checklist/deleteAtEndOfEmptyItemBeforeBulletList', `${tl('a', '')}${ul('b')}<p></p>`, [at(1, 0), key('Delete')]),
+    edit('checklist/tabInBulletItemAfterTaskSublist', `${ul(li('a', tl('b')), 'c')}<p></p>`, [at(2, 0), key('Tab')]),
+
+    // Shift-Tab
+    edit('checklist/shiftTabInTopItem', `${tl('a', done('b'), 'c')}<p></p>`, [at(1, 0), key('Shift-Tab')]),
+    edit('checklist/shiftTabInOnlyNestedItem', `${tl(open('a', tl(done('b'))), 'c')}<p></p>`, [at(1, 0), key('Shift-Tab')]),
+    edit('checklist/shiftTabInFirstNestedItem', `${tl(open('a', tl('b', done('c'))))}<p></p>`, [at(1, 0), key('Shift-Tab')]),
+    edit('checklist/shiftTabInMiddleNestedItem', `${tl(open('a', tl('b', done('c'), 'd')))}<p></p>`, [at(2, 0), key('Shift-Tab')]),
+    edit('checklist/shiftTabTakesTheChildren', `${tl(open('a', tl(open('b', tl(done('c'))))))}<p></p>`, [at(1, 0), key('Shift-Tab')]),
+    edit('checklist/shiftTabInTaskItemInBullet', `${ul(li('a', tl(done('b'))), 'c')}<p></p>`, [at(1, 0), key('Shift-Tab')],
+      outsideSubset(`${ul('a', 'b', 'c')}<p></p>`, `${secondParagraph} iOS lifts the item a level, so it becomes an item of the bullet list.`)),
+    edit('checklist/shiftTabInBulletItemInTask', `${tl(done('a', ul('b')), 'c')}<p></p>`, [at(1, 0), key('Shift-Tab')]),
+    edit('checklist/shiftTabInTaskItemInOrdered', `${ol(li('a', tl('b', done('c'))))}<p></p>`, [at(1, 0), key('Shift-Tab')],
+      outsideSubset(`${ol('a', li('b', tl(done('c'))))}<p></p>`, `${secondParagraph} iOS lifts the item a level, so it becomes an item of the numbered list, and the items after it nest in it.`)),
+    edit('checklist/shiftTabOverTwoNestedItems', `${tl(open('a', tl('b', done('c'), 'd')))}<p></p>`, [select([1, 0], [2, 1]), key('Shift-Tab')]),
+
+    // The bullet and numbered list buttons on a checklist
+    edit('checklist/bulletListOnChecklist', `${tl(done('a'), 'b')}<p></p>`, [at(0, 0), command('bulletList')]),
+    edit('checklist/orderedListOnChecklist', `${tl('a', done('b'))}<p></p>`, [at(1, 0), command('orderedList')]),
+    edit('checklist/bulletListOnChecklistWithSublists', `${tl(open('a', tl(done('b')), ol('c')))}<p></p>`, [at(0, 0), command('bulletList')]),
+    edit('checklist/bulletListOnNestedTaskItem', `${tl(open('a', tl(done('b'), 'c')))}<p></p>`, [at(1, 0), command('bulletList')]),
+    edit('checklist/bulletListOnTaskItemInBullet', `${ul(li('a', tl(done('b'))))}<p></p>`, [at(1, 0), command('bulletList')]),
+    edit('checklist/bulletListOnChecklistAfterBulletList', `${ul('q')}${tl(done('a'))}<p></p>`, [at(1, 0), command('bulletList')]),
+    // From a list into a paragraph, the web clears the blocks out of their lists before
+    // it wraps them, so the result is flat.
+    edit('checklist/bulletListOverListParagraphAndList', `${ul('a')}<p>q</p>${ol('b')}<p></p>`, [select([0, 0], [2, 1]), command('bulletList')]),
+    edit('checklist/bulletListOverChecklistAndParagraph', `${tl(done('a'))}<p>q</p>`, [select([0, 0], [1, 1]), command('bulletList')]),
+    edit('checklist/paragraphCommandInTaskItem', `${tl('a', done('b'), 'c')}<p></p>`, [at(1, 0), command('paragraph')]),
+    edit('checklist/headingCommandInTaskItem', `${tl(done('a'))}<p></p>`, [at(0, 0), command('heading2')]),
+  ];
+}
+
+/**
+ * The checklist button and a tap on a box (178-2). The shared pipeline's `runEditSteps`
+ * has no step for either, so the script runs these two on the same headless editor
+ * (`runChecklistEdit` below) and leaves every other step to it: `{ command: 'taskList' }`
+ * runs `toggleTaskList()` as the toolbar does, and `{ check: n }` ticks or unticks the
+ * task item whose paragraph is textblock n, as the box's node view does. The contract
+ * test does not yet replay these in the real editor; that needs both steps in
+ * `src/test/noteHtmlPipeline.ts`.
+ */
+function checklistCommandEdits() {
+  const at = (block, offset) => ({ at: [block, offset] });
+  const select = (from, to) => ({ select: [from, to] });
+  const checklist = { command: 'taskList' };
+  const tick = (block) => ({ check: block });
+  const type = (text) => ({ type: text });
+  const li = (text, ...lists) => `<li><p>${text}</p>${lists.join('')}</li>`;
+  const ul = (...items) => `<ul>${items.map((item) => (item.startsWith('<li') ? item : li(item))).join('')}</ul>`;
+  const ol = (...items) => `<ol>${items.map((item) => (item.startsWith('<li') ? item : li(item))).join('')}</ol>`;
+  const tl = taskList;
+  const done = doneItem;
+  const open = (text, ...lists) => taskItem(false, text, ...lists);
+  const listEdit = (name, input, steps, ios) => ({ ...edit(name, input, steps, ios), source: 'checklistEdit' });
+  return [
+    // Ticking
+    listEdit('checklist/tickAnItem', `${tl('a', 'b')}<p></p>`, [at(1, 1), tick(0)]),
+    listEdit('checklist/untickAnItem', `${tl(done('a'), 'b')}<p></p>`, [at(1, 0), tick(0)]),
+    listEdit('checklist/tickTheItemWithTheCaret', `${tl('ab')}<p></p>`, [at(0, 1), tick(0)]),
+    listEdit('checklist/tickWithASelection', `<p>qr</p>${tl('ab', 'cd')}<p></p>`, [select([0, 1], [2, 1]), tick(2)]),
+    listEdit('checklist/tickANestedItem', `${tl(open('a', tl('b', done('c'))))}<p></p>`, [at(0, 0), tick(1)]),
+    listEdit('checklist/tickTheParentOfTickedItems', `${tl(open('a', tl(done('b'))))}<p></p>`, [at(0, 0), tick(0)]),
+    listEdit('checklist/tickATaskItemInBullet', `${ul(li('a', tl('b')))}<p></p>`, [at(0, 1), tick(1)]),
+    listEdit('checklist/tickAnItemWithABulletSublist', `${tl(open('a', ul('b')))}<p></p>`, [at(1, 1), tick(0)]),
+    listEdit('checklist/tickTwiceIsUnticked', `${tl('a')}<p></p>`, [at(0, 1), tick(0), tick(0)]),
+    listEdit('checklist/tickInSecondChecklist', `${tl(done('a'), 'b')}<p>q</p>${tl('c', done('d'))}<p></p>`, [at(2, 0), tick(3)]),
+    listEdit('checklist/tickAnEmptyItem', `${tl('a', '')}`, [at(0, 1), tick(1)]),
+    listEdit('checklist/tickThenType', `${tl('ab')}<p></p>`, [at(0, 2), tick(0), type('c')]),
+
+    // The checklist button
+    listEdit('checklist/checklistOnParagraph', '<p>a</p><p></p>', [at(0, 0), checklist]),
+    listEdit('checklist/checklistOnEmptyParagraph', '<p></p>', [at(0, 0), checklist]),
+    listEdit('checklist/checklistOnTwoParagraphs', '<p>a</p><p>b</p><p></p>', [select([0, 0], [1, 1]), checklist]),
+    listEdit('checklist/checklistOnHeading', '<h2>a</h2><p></p>', [at(0, 1), checklist]),
+    listEdit('checklist/checklistOnParagraphAfterChecklist', `${tl(done('a'))}<p>b</p><p></p>`, [at(1, 0), checklist]),
+    listEdit('checklist/checklistOnParagraphBeforeChecklist', `<p>a</p>${tl(done('b'))}<p></p>`, [at(0, 0), checklist]),
+    listEdit('checklist/checklistOnParagraphBetweenChecklists', `${tl('a')}<p>b</p>${tl(done('c'))}<p></p>`, [at(1, 0), checklist]),
+    listEdit('checklist/checklistOffChecklist', `${tl(done('a'), 'b')}<p></p>`, [at(0, 0), checklist]),
+    listEdit('checklist/checklistOffMiddleItem', `${tl('a', done('b'), 'c')}<p></p>`, [at(1, 0), checklist]),
+    listEdit('checklist/checklistOffNestedItem', `${tl(open('a', tl(done('b'), 'c')))}<p></p>`, [at(1, 0), checklist]),
+    listEdit('checklist/checklistOffParentItem', `${tl(open('a', tl(done('b'))), 'c')}<p></p>`, [at(0, 0), checklist]),
+    listEdit('checklist/checklistOffTaskItemInBullet', `${ul(li('a', tl(done('b'))), 'c')}<p></p>`, [at(1, 0), checklist],
+      { stored: `${ul('a', 'b', 'c')}<p></p>`, why: 'The web lifts the item out of its checklist into the bullet item as a second paragraph, which the editor cannot hold. iOS lifts it a level, so it becomes an item of the bullet list.', reason: 'outsideSubset' }),
+    listEdit('checklist/checklistOnBulletList', `${ul('a', 'b')}<p></p>`, [at(0, 0), checklist]),
+    listEdit('checklist/checklistOnOrderedList', `${ol('a', 'b')}<p></p>`, [at(1, 1), checklist]),
+    listEdit('checklist/checklistOnBulletListWithSublists', `${ul(li('a', ol('b'), ul('c')))}<p></p>`, [at(0, 0), checklist]),
+    listEdit('checklist/checklistOnNestedBulletItem', `${ul(li('a', ul('b', 'c')))}<p></p>`, [at(1, 0), checklist]),
+    listEdit('checklist/checklistOnNestedBulletItemInTask', `${tl(done('a', ul('b')))}<p></p>`, [at(1, 0), checklist]),
+    listEdit('checklist/checklistOnBulletListAfterChecklist', `${tl(done('a'))}${ul('b')}<p></p>`, [at(1, 0), checklist]),
+    listEdit('checklist/checklistOnParagraphAndBulletList', `<p>q</p>${ul('a')}<p></p>`, [select([0, 0], [1, 1]), checklist]),
+    listEdit('checklist/checklistOverParentAndChild', `${tl(open('a', tl(done('b'))))}<p></p>`, [select([0, 0], [1, 1]), checklist]),
+    listEdit('checklist/checklistOverTwoLists', `${ul('a')}<p>q</p>${ol('b')}<p></p>`, [select([0, 0], [2, 1]), checklist]),
+    listEdit('checklist/checklistOverListParagraphAndList', `${tl(open('a', tl('b')))}<p>q</p>${ol('c')}<p></p>`, [select([0, 0], [3, 1]), checklist]),
+    listEdit('checklist/checklistThenType', '<p></p>', [at(0, 0), checklist, type('a')]),
+  ];
+}
+
+/** Runs a `checklistEdit` case: the checklist button and box taps here, the rest in the pipeline. */
+function runChecklistEdit(pipeline, Editor, input, steps) {
+  const editor = new Editor({ element: document.createElement('div'), extensions: pipeline.noteSchemaExtensions(), content: input });
+  try {
+    for (const step of steps) {
+      if ('check' in step) {
+        tickTaskItem(editor, step.check);
+      } else if (step.command === 'taskList') {
+        // The toolbar's command (`src/editor/editorCommands.tsx`).
+        editor.chain().focus().toggleTaskList().run();
+      } else {
+        pipeline.runEditSteps(editor, [step]);
+      }
+    }
+    const caret = pipeline.runEditSteps(editor, []);
+    return { stored: pipeline.importStoredForm(editor.getHTML()), caret };
+  } finally {
+    editor.destroy();
+  }
+}
+
+/** What the box's `change` handler in Tiptap's TaskItem node view does. */
+function tickTaskItem(editor, block) {
+  let index = 0;
+  let itemPos = -1;
+  editor.state.doc.descendants((node, pos) => {
+    if (itemPos >= 0) return false;
+    if (!node.isTextblock) return true;
+    if (index === block) {
+      const $pos = editor.state.doc.resolve(pos);
+      assert.equal($pos.parent.type.name, 'taskItem', `textblock ${block} is not a task item's paragraph`);
+      itemPos = $pos.before($pos.depth);
+    }
+    index += 1;
+    return false;
+  });
+  assert.ok(itemPos >= 0, `no textblock ${block}`);
+  const checked = !editor.state.doc.nodeAt(itemPos).attrs.checked;
+  editor.chain().focus(undefined, { scrollIntoView: false }).command(({ tr }) => {
+    tr.setNodeMarkup(itemPos, undefined, { ...tr.doc.nodeAt(itemPos).attrs, checked });
+    return true;
+  }).run();
+}
+
 /** Paste and drop (167-5): what the web stores after a paste, from HTML or plain text. */
 function pasteEdits() {
   const at = (block, offset) => ({ at: [block, offset] });
@@ -821,8 +1146,7 @@ function pasteEdits() {
       outsideSubset('<p>asee site and codeb</p>', markText('link and the code'))),
     edit('paste/markdownQuoteAndRule', '<p>ab</p>', [at(0, 2), text('> quoted\n\n---\n\nafter')],
       outsideSubset('<p>abquoted</p><p>after</p>', 'The web keeps the divider line. v1 has none, so iOS drops it.')),
-    edit('paste/markdownTaskList', '<p>ab</p>', [at(0, 2), text('- [ ] todo\n- [x] done')],
-      outsideSubset(`<p>abtodo</p>${ul('done')}<p></p>`, 'The web keeps the task list. v1 has none, so iOS makes the item a bullet item.')),
+    edit('paste/markdownTaskList', '<p>ab</p>', [at(0, 2), text('- [ ] todo\n- [x] done')]),
     edit('paste/markdownBoldIntoAListItem', `${ul('ab')}<p></p>`, [at(0, 1), text('**x**')]),
   ];
 }
@@ -873,6 +1197,9 @@ export function corpusCases() {
     ...nestedLists(),
     ...listEdits(),
     ...nestedListEdits(),
+    ...checklists(),
+    ...checklistKeyEdits(),
+    ...checklistCommandEdits(),
     ...pasteEdits(),
     ...typingEdits(),
   ];
@@ -908,7 +1235,8 @@ async function loadPipeline(root) {
     optimizeDeps: { noDiscovery: true, include: [] },
   });
   const pipeline = await server.ssrLoadModule('/src/test/noteHtmlPipeline.ts');
-  return { pipeline, close: () => server.close() };
+  const { Editor } = await server.ssrLoadModule('@tiptap/core');
+  return { pipeline, Editor, close: () => server.close() };
 }
 
 function toAsciiJson(value) {
@@ -920,7 +1248,7 @@ const utf8Hex = (text) => Buffer.from(text, 'utf8').toString('hex');
 
 export async function buildCorpus(root = process.cwd()) {
   const closeDom = await installDom();
-  const { pipeline, close } = await loadPipeline(root);
+  const { pipeline, Editor, close } = await loadPipeline(root);
   try {
     const cases = corpusCases();
     const names = new Set();
@@ -946,6 +1274,18 @@ export async function buildCorpus(root = process.cwd()) {
         } catch (error) {
           throw new Error(`${entry.name}: ${error.message}`, { cause: error });
         }
+        record.storedAfterEdit = after.stored;
+        record.caretAfterEdit = after.caret;
+        if (entry.ios) {
+          assert.notEqual(entry.ios.stored, after.stored, `${entry.name}: iOS is said to differ, but the web stores the same`);
+          record.ios = entry.ios;
+        }
+      } else if (entry.source === 'checklistEdit') {
+        assert.equal(pipeline.editorStoredForms(entry.input).stored, entry.input, `${entry.name}: the input is not a stored form`);
+        assert.ok(entry.steps.some((step) => 'check' in step || step.command === 'taskList'), `${entry.name}: the pipeline can run every step, so make it an edit case`);
+        record.stored = entry.input;
+        record.steps = entry.steps;
+        const after = runChecklistEdit(pipeline, Editor, entry.input, entry.steps);
         record.storedAfterEdit = after.stored;
         record.caretAfterEdit = after.caret;
         if (entry.ios) {

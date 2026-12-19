@@ -98,6 +98,17 @@ gets a GitHub issue, linked from the record. "Ran it, all good" is not a record.
 | N5 | Edit the nested lists on the phone, wait for "Synced", open the note on the web | The web shows the same nesting and numbers, and does not autosave on open | Phone |
 | N6 | A list six levels deep on the narrowest iPhone | Text wraps inside the screen; markers are not clipped | Phone |
 
+## Checklists (178-2), Test account
+
+| ID | Do | See | Where |
+|---|---|---|---|
+| C1 | On the web, write a checklist with ticked and unticked items, one nested inside another and one inside a bullet list. Open it on the phone, then close it with no edit | It opens editable. Boxes, ticks, strike-through and indents match the reader. The web shows no change | Sim, Phone, Both sizes |
+| C2 | Tap a box, then tap Undo | The box ticks, the text is struck through, the caret does not move and the keyboard does not come up. Undo unticks it | Phone |
+| C3 | Tap the item's text just right of the box | The caret goes there; the box does not change | Phone |
+| C4 | Select two paragraphs and tap the checklist button, then tap it again | They become unticked task items, then paragraphs again | Phone |
+| C5 | Tick an item on the phone, wait for "Synced", open the note on the web | The web shows it ticked and does not autosave on open | Phone |
+| C6 | With VoiceOver on, put the caret in a task item and swipe to the actions | Check (or Uncheck) is offered and works | Phone |
+
 ## Offline and sync (168), Test account
 
 | ID | Do | See | Where |

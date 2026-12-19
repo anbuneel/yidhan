@@ -45,6 +45,11 @@ public enum EditorBlockKind: Hashable, Sendable {
         .listItem(EditorListPath([EditorListLevel(kind: .ordered, number: list)]))
     }
 
+    /// An item of a top-level checklist (178-2).
+    public static func taskItem(list: Int, checked: Bool = false) -> EditorBlockKind {
+        .listItem(EditorListPath([EditorListLevel(kind: .task, number: list)], checked: checked))
+    }
+
     public var isListItem: Bool {
         if case .listItem = self { return true }
         return false
@@ -56,12 +61,16 @@ public enum EditorBlockKind: Hashable, Sendable {
         return nil
     }
 
-    /// A string, so `NSAttributedString` compares runs with `isEqual:` reliably.
+    /// A string, so `NSAttributedString` compares runs with `isEqual:` reliably. A list
+    /// item is its levels joined by `/`, with `/x` after them when its box is ticked. Only
+    /// a task item has a box, so a tick on any other item is never written: an item lifted
+    /// out of a checklist leaves its tick behind.
     public var attributeValue: String {
         switch self {
         case .paragraph: "p"
         case .heading(let level): "h\(level.rawValue)"
-        case .listItem(let path): path.levels.map(\.attributeValue).joined(separator: "/")
+        case .listItem(let path):
+            path.levels.map(\.attributeValue).joined(separator: "/") + (path.isTaskItem && path.checked ? "/x" : "")
         }
     }
 
@@ -72,13 +81,16 @@ public enum EditorBlockKind: Hashable, Sendable {
         case "h2": self = .heading(.two)
         case "h3": self = .heading(.three)
         default:
+            var parts = value.split(separator: "/", omittingEmptySubsequences: false)
+            let checked = parts.last == "x"
+            if checked { parts.removeLast() }
             var levels: [EditorListLevel] = []
-            for part in value.split(separator: "/", omittingEmptySubsequences: false) {
+            for part in parts {
                 guard let level = EditorListLevel(attributeValue: part) else { return nil }
                 levels.append(level)
             }
-            guard !levels.isEmpty else { return nil }
-            self = .listItem(EditorListPath(levels))
+            guard !levels.isEmpty, !checked || levels[levels.count - 1].kind == .task else { return nil }
+            self = .listItem(EditorListPath(levels, checked: checked))
         }
     }
 }
@@ -94,7 +106,13 @@ public struct EditorListLevel: Hashable, Sendable {
         self.number = number
     }
 
-    var attributeValue: String { "\(kind == .bullet ? "ul" : "ol") \(number)" }
+    var attributeValue: String {
+        switch kind {
+        case .bullet: "ul \(number)"
+        case .ordered: "ol \(number)"
+        case .task: "tl \(number)"
+        }
+    }
 
     init?(attributeValue value: Substring) {
         let parts = value.split(separator: " ")
@@ -102,6 +120,7 @@ public struct EditorListLevel: Hashable, Sendable {
         switch parts[0] {
         case "ul": kind = .bullet
         case "ol": kind = .ordered
+        case "tl": kind = .task
         default: return nil
         }
         self.number = number
@@ -112,13 +131,29 @@ public struct EditorListLevel: Hashable, Sendable {
 /// item's own list, so `depth` 1 is a top-level item. The text view holds the tree flat:
 /// an item whose path is its neighbour's plus one level is the first item of a list
 /// nested in that neighbour (or in the item that neighbour is nested in).
+///
+/// It also carries the item's tick (178-2), so the tick moves with the item through every
+/// structural edit, as the kind does. Two items of one list can differ in `checked`, so
+/// a question about where an item sits compares `levels`, never whole paths.
 public struct EditorListPath: Hashable, Sendable {
     public var levels: [EditorListLevel]
+    /// Whether the item's box is ticked. Only an item of a task list has a box;
+    /// `repairNesting` clears it on any other item.
+    public var checked: Bool
 
-    public init(_ levels: [EditorListLevel]) {
+    public init(_ levels: [EditorListLevel], checked: Bool = false) {
         precondition(!levels.isEmpty, "a list path names at least one list")
         self.levels = levels
+        self.checked = checked
     }
+
+    /// The same item, tick and all, in other lists.
+    func replacingLevels(_ levels: [EditorListLevel]) -> EditorListPath {
+        EditorListPath(levels, checked: checked)
+    }
+
+    /// Whether the item has a box: its own list is a checklist.
+    public var isTaskItem: Bool { list.kind == .task }
 
     public var depth: Int { levels.count }
     /// The item's own list.
@@ -179,7 +214,7 @@ public enum EditorText {
             list += 1
             let path = parents + [EditorListLevel(kind: kind, number: list)]
             for item in items {
-                paragraphs.append((.listItem(EditorListPath(path)), item.content))
+                paragraphs.append((.listItem(EditorListPath(path, checked: kind == .task && item.checked)), item.content))
                 for nested in item.lists {
                     flatten(nested.items, kind: nested.kind, parents: path)
                 }
@@ -195,6 +230,8 @@ public enum EditorText {
                 flatten(items, kind: .bullet, parents: [])
             case .orderedList(let items):
                 flatten(items, kind: .ordered, parents: [])
+            case .taskList(let items):
+                flatten(items, kind: .task, parents: [])
             }
         }
 
@@ -396,7 +433,7 @@ struct ListTreeBuilder {
             if !open.isEmpty, open[open.count - 1].items.isEmpty { continue }
             open.append(OpenList(level: level))
         }
-        open[open.count - 1].items.append(EditableListItem(content: inlines))
+        open[open.count - 1].items.append(EditableListItem(content: inlines, checked: path.isTaskItem && path.checked))
     }
 
     mutating func finish() -> [EditableBlock] {
@@ -415,7 +452,11 @@ struct ListTreeBuilder {
                 let nested = EditableNestedList(kind: list.level.kind, items: list.items)
                 parent.items[parent.items.count - 1].lists.append(nested)
             } else {
-                blocks.append(list.level.kind == .bullet ? .bulletList(list.items) : .orderedList(list.items))
+                switch list.level.kind {
+                case .bullet: blocks.append(.bulletList(list.items))
+                case .ordered: blocks.append(.orderedList(list.items))
+                case .task: blocks.append(.taskList(list.items))
+                }
             }
         }
     }

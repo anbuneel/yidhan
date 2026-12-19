@@ -4,7 +4,8 @@
 ///
 /// - Tags: `<p>`, `<h1>` to `<h3>`, `<ul>`, `<ol>`, `<li><p>…</p></li>`, with nested
 ///   lists after the item's paragraph (`<li><p>…</p><ul>…</ul></li>`), `<strong>`,
-///   `<em>`, and `<br>` with no slash. No attributes. Nothing between tags.
+///   `<em>`, and `<br>` with no slash. No attributes, except on a checklist, which is
+///   written exactly as `taskItemOpen` gives it. Nothing between tags.
 /// - Text escaping: `&`, `<`, `>` and U+00A0 become `&amp;`, `&lt;`, `&gt;` and
 ///   `&nbsp;`. Quotes stay as they are. This is the HTML fragment serialization
 ///   algorithm, which `getHTML()` and DOMPurify both run.
@@ -31,9 +32,11 @@ public enum NoteHTMLSerializer {
                 writeInline(content, into: &out)
                 out += "</h\(level.rawValue)>"
             case .bulletList(let items):
-                writeList(tag: "ul", items: items, into: &out)
+                writeList(.bullet, items: items, into: &out)
             case .orderedList(let items):
-                writeList(tag: "ol", items: items, into: &out)
+                writeList(.ordered, items: items, into: &out)
+            case .taskList(let items):
+                writeList(.task, items: items, into: &out)
             }
         }
         return out
@@ -45,18 +48,33 @@ public enum NoteHTMLSerializer {
         serialize(document.applyingSaveRules())
     }
 
-    private static func writeList(tag: String, items: [EditableListItem], into out: inout String) {
-        out += "<\(tag)>"
+    private static func writeList(_ kind: EditorListKind, items: [EditableListItem], into out: inout String) {
+        switch kind {
+        case .bullet: out += "<ul>"
+        case .ordered: out += "<ol>"
+        case .task: out += "<ul data-type=\"taskList\">"
+        }
         for item in items {
-            out += "<li><p>"
+            out += kind == .task ? taskItemOpen(checked: item.checked) : "<li>"
+            out += "<p>"
             writeInline(item.content, into: &out)
             out += "</p>"
             for list in item.lists {
-                writeList(tag: list.kind == .bullet ? "ul" : "ol", items: list.items, into: &out)
+                writeList(list.kind, items: list.items, into: &out)
             }
-            out += "</li>"
+            out += kind == .task ? "</div></li>" : "</li>"
         }
-        out += "</\(tag)>"
+        out += kind == .ordered ? "</ol>" : "</ul>"
+    }
+
+    /// The start of a task item as the web stores it: Tiptap's `renderHTML` for TaskItem
+    /// (`data-checked` before `data-type`, the box in a label with an empty span, the
+    /// content in a div), after `sanitizeHtml`, which writes `checked=""` and adds
+    /// `disabled=""` to the box. Pinned by the `checklist/` corpus cases.
+    static func taskItemOpen(checked: Bool) -> String {
+        checked
+            ? "<li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div>"
+            : "<li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div>"
     }
 
     /// The editable marks in the schema's order, outermost first.
@@ -159,6 +177,8 @@ extension EditableDocument {
                 .bulletList(items.map(Self.settlingWhitespace))
             case .orderedList(let items):
                 .orderedList(items.map(Self.settlingWhitespace))
+            case .taskList(let items):
+                .taskList(items.map(Self.settlingWhitespace))
             }
         }
         if case .paragraph? = blocks.last {} else {
@@ -178,7 +198,8 @@ extension EditableDocument {
     private static func settlingWhitespace(_ item: EditableListItem) -> EditableListItem {
         EditableListItem(
             content: settlingWhitespace(item.content),
-            lists: item.lists.map { EditableNestedList(kind: $0.kind, items: $0.items.map(settlingWhitespace)) }
+            lists: item.lists.map { EditableNestedList(kind: $0.kind, items: $0.items.map(settlingWhitespace)) },
+            checked: item.checked
         )
     }
 

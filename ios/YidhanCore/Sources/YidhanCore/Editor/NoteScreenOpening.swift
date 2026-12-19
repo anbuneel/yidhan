@@ -63,7 +63,6 @@ public enum NoteScreenCopy {
             return "Editing on iPhone is not on for this account yet."
         case .outsideSubset(let reason):
             switch reason {
-            case .taskList: return "This note has a task list."
             case .codeBlock, .inlineCode: return "This note has code formatting."
             case .blockquote: return "This note has a quote."
             case .horizontalRule: return "This note has a divider line."

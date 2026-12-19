@@ -42,8 +42,10 @@ struct WebNoteCorpus: Decodable {
         case pasteHTML(String)
         case pasteText(String)
         case typeKeys(String)
+        /// A tap on the box of the task item whose paragraph is this textblock (178-2).
+        case check(Int)
 
-        private enum Keys: String, CodingKey { case at, select, key, type, command, pasteHTML, pasteText, typeKeys }
+        private enum Keys: String, CodingKey { case at, select, key, type, command, pasteHTML, pasteText, typeKeys, check }
 
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: Keys.self)
@@ -61,6 +63,8 @@ struct WebNoteCorpus: Decodable {
                 self = .pasteText(text)
             } else if let text = try container.decodeIfPresent(String.self, forKey: .typeKeys) {
                 self = .typeKeys(text)
+            } else if let block = try container.decodeIfPresent(Int.self, forKey: .check) {
+                self = .check(block)
             } else {
                 self = .command(try container.decode(String.self, forKey: .command))
             }

@@ -1,0 +1,182 @@
+import Foundation
+import Testing
+@testable import YidhanCore
+
+/// Checklists (178-2). What each key, command and box tap stores is checked against the
+/// web case by case in `EditorListCorpusTests` (the `checklist/` cases); these test where
+/// the rules must not fire, undo, and the text form of a tick.
+@Suite("Editor lists: checklists") struct EditorChecklistTests {
+    static func item(_ text: String, checked: Bool = false, _ lists: String = "") -> String {
+        NoteHTMLSerializer.taskItemOpen(checked: checked) + "<p>\(text)</p>\(lists)</div></li>"
+    }
+
+    static func checklist(_ items: String...) -> String { "<ul data-type=\"taskList\">\(items.joined())</ul>" }
+
+    // MARK: Opening
+
+    @Test func aChecklistOpensEditableAndRoundTripsByteForByte() throws {
+        let html = Self.checklist(Self.item("a"), Self.item("b", checked: true, Self.checklist(Self.item("c", checked: true))), Self.item(""))
+            + "<ul><li><p>d</p>\(Self.checklist(Self.item("e")))</li></ul><p></p>"
+        guard case .editable(let document) = FidelityGate.check(html) else {
+            Issue.record("not editable")
+            return
+        }
+        #expect(NoteHTMLSerializer.serialize(document) == html)
+        let driver = try EditorDriver(html)
+        #expect(driver.saved == html)
+        #expect(!driver.session.isChanged)
+    }
+
+    @Test func aTickIsPartOfTheKindAndSurvivesTheTextForm() throws {
+        let kind = EditorBlockKind.taskItem(list: 3, checked: true)
+        #expect(kind.attributeValue == "tl 3/x")
+        #expect(EditorBlockKind(attributeValue: "tl 3/x") == kind)
+        #expect(EditorBlockKind(attributeValue: "tl 3") == .taskItem(list: 3))
+        // A tick is only ever read on a task item.
+        #expect(EditorBlockKind(attributeValue: "ul 3/x") == nil)
+        var lifted = EditorListPath([EditorListLevel(kind: .bullet, number: 1)], checked: true)
+        #expect(EditorBlockKind.listItem(lifted).attributeValue == "ul 1", "a bullet item never writes a tick")
+        lifted.checked = false
+        #expect(EditorBlockKind.listItem(lifted).attributeValue == "ul 1")
+    }
+
+    // MARK: Ticking
+
+    @Test func tickingChangesOnlyTheItemAndNotTheText() throws {
+        let other = "<ol><li><p>x</p>\(Self.checklist(Self.item("y", checked: true)))</li></ol>"
+        let html = "\(other)<p>q</p>\(Self.checklist(Self.item("a"), Self.item("b")))<p>r</p>\(other)<p></p>"
+        let driver = try EditorDriver(html)
+        let text = driver.engine.string as String
+        driver.select(NSRange(location: 1, length: 3))
+        #expect(driver.tick(4))
+        #expect(driver.engine.string as String == text, "a tick changes no character")
+        #expect(driver.selection == NSRange(location: 1, length: 3), "a tick leaves the selection")
+        #expect(driver.saved == "\(other)<p>q</p>\(Self.checklist(Self.item("a"), Self.item("b", checked: true)))<p>r</p>\(other)<p></p>")
+    }
+
+    @Test func aTickIsOneUndoStep() throws {
+        let html = Self.checklist(Self.item("a"), Self.item("b", checked: true)) + "<p></p>"
+        let driver = try EditorDriver(html)
+        let before = driver.engine.snapshot()
+        driver.tick(0)
+        #expect(driver.session.isChanged)
+        driver.engine.restore(before)
+        driver.session.contentDidChange()
+        #expect(!driver.session.isChanged)
+        #expect(driver.saved == html)
+    }
+
+    @Test func aTickOnTheLastParagraphKeepsItsKind() throws {
+        let html = Self.checklist(Self.item("a"), Self.item(""))
+        let driver = try EditorDriver(html)
+        driver.tick(1)
+        #expect(driver.engine.lastBlock.isChecked)
+        #expect(driver.saved == Self.checklist(Self.item("a"), Self.item("", checked: true)) + "<p></p>")
+    }
+
+    @Test(arguments: [
+        "<p>a</p><p></p>",
+        "<h2>a</h2><p></p>",
+        "<ul><li><p>a</p></li></ul><p></p>",
+        "<ol><li><p>a</p>\(checklist(item("b")))</li></ol><p></p>",
+    ])
+    func aTickOutsideATaskItemChangesNothing(html: String) throws {
+        let driver = try EditorDriver(html)
+        #expect(!driver.tick(0))
+        #expect(!driver.session.isChanged)
+        #expect(driver.saved == NoteHTMLSerializer.serializeForSave(try #require(model(html))))
+    }
+
+    @Test func aTickNeverMakesAReadOnlyNoteEditable() throws {
+        // A note with a checklist and a link stays read-only (item 171), so it never
+        // reaches an editor session, and nothing can tick it there.
+        let html = Self.checklist(Self.item("a")) + "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">l</a></p>"
+        #expect(FidelityGate.check(html) == .readOnly(.link))
+        guard case .readOnly = FidelityGate.open(html) else {
+            Issue.record("opened editable")
+            return
+        }
+    }
+
+    // MARK: A tick through structural edits
+
+    @Test func aTickStaysWithItsItemThroughTabAndShiftTab() throws {
+        let driver = try EditorDriver(Self.checklist(Self.item("a"), Self.item("b", checked: true)) + "<p></p>")
+        driver.at(driver.offset([1, 0]))
+        driver.press(.tab)
+        #expect(driver.saved == Self.checklist(Self.item("a", Self.checklist(Self.item("b", checked: true)))) + "<p></p>")
+        driver.press(.shiftTab)
+        #expect(driver.saved == Self.checklist(Self.item("a"), Self.item("b", checked: true)) + "<p></p>")
+    }
+
+    @Test func aTickDoesNotComeBackWhenAListBecomesAChecklistAgain() throws {
+        let driver = try EditorDriver(Self.checklist(Self.item("a", checked: true)) + "<p></p>")
+        driver.at(0)
+        driver.command("bulletList")
+        #expect(driver.saved == "<ul><li><p>a</p></li></ul><p></p>")
+        driver.command("taskList")
+        #expect(driver.saved == Self.checklist(Self.item("a")) + "<p></p>")
+    }
+
+    @Test func aTickedItemLiftedOutOfItsChecklistIsSavedWithoutATick() throws {
+        // Shift-Tab in a ticked item nested in a bullet item makes it a bullet item.
+        let driver = try EditorDriver("<ul><li><p>a</p>\(Self.checklist(Self.item("b", checked: true)))</li></ul><p></p>")
+        driver.at(driver.offset([1, 0]))
+        driver.press(.shiftTab)
+        #expect(driver.saved == "<ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>")
+        driver.press(.tab)
+        #expect(driver.saved == "<ul><li><p>a</p><ul><li><p>b</p></li></ul></li></ul><p></p>")
+    }
+
+    // MARK: Note start
+
+    @Test func aChecklistAsTheFirstBlockTicksAndLifts() throws {
+        let driver = try EditorDriver(Self.checklist(Self.item("a"), Self.item("b")) + "<p></p>")
+        driver.at(0)
+        driver.tick(0)
+        #expect(driver.saved == Self.checklist(Self.item("a", checked: true), Self.item("b")) + "<p></p>")
+        #expect(driver.engine.press(.tab, at: NSRange(location: 0, length: 0)) == .unchanged, "the first item cannot nest")
+        driver.press(.deleteBackward)
+        #expect(driver.saved == "<p>a</p>" + Self.checklist(Self.item("b")) + "<p></p>")
+    }
+
+    @Test func aTaskSublistFirstInTheFirstItemAtNoteStart() throws {
+        let html = Self.checklist(Self.item("", Self.checklist(Self.item("b", checked: true)))) + "<p></p>"
+        let driver = try EditorDriver(html)
+        #expect(driver.saved == html)
+        driver.at(driver.offset([1, 0]))
+        driver.press(.shiftTab)
+        #expect(driver.saved == Self.checklist(Self.item(""), Self.item("b", checked: true)) + "<p></p>")
+        driver.at(0)
+        driver.command("bulletList")
+        #expect(driver.saved == "<ul><li><p></p></li><li><p>b</p></li></ul><p></p>")
+    }
+
+    @Test func backspaceInABulletItemAtNoteStartDoesNotJoinAnything() throws {
+        let driver = try EditorDriver("<ul><li><p>a</p></li></ul>" + Self.checklist(Self.item("b")) + "<p></p>")
+        driver.at(0)
+        driver.press(.deleteBackward)
+        #expect(driver.saved == "<p>a</p>" + Self.checklist(Self.item("b")) + "<p></p>")
+    }
+
+    @Test func theChecklistButtonAtNoteStartJoinsOnlyTheListAfter() throws {
+        let driver = try EditorDriver("<ul><li><p>a</p><ul><li><p>b</p></li></ul><ol><li><p>c</p></li></ol></li></ul>" + Self.checklist(Self.item("d", checked: true)) + "<p></p>")
+        driver.at(0)
+        driver.command("taskList")
+        #expect(driver.saved == Self.checklist(Self.item("a", Self.checklist(Self.item("b")) + Self.checklist(Self.item("c"))), Self.item("d", checked: true)) + "<p></p>")
+    }
+
+    // MARK: Return
+
+    @Test func returnInATickedEmptyItemWithChildrenSplitsAndTheNewItemIsUnticked() throws {
+        let driver = try EditorDriver(Self.checklist(Self.item("", checked: true, Self.checklist(Self.item("b")))) + "<p></p>")
+        driver.at(0)
+        driver.press(.returnKey)
+        #expect(driver.saved == Self.checklist(Self.item(""), Self.item("", checked: true, Self.checklist(Self.item("b")))) + "<p></p>")
+    }
+
+    private func model(_ html: String) -> EditableDocument? {
+        if case .editable(let document) = FidelityGate.check(html) { return document }
+        return nil
+    }
+}

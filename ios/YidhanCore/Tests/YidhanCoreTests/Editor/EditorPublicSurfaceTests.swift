@@ -13,7 +13,8 @@ import YidhanCore
 @Suite("Editor: the public surface")
 struct EditorPublicSurfaceTests {
     @Test(arguments: [
-        "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>x</p></div></li></ul>",
+        "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>x</p><p>y</p></div></li></ul>",
+        "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p><code>x</code></p></div></li></ul>",
         "<pre><code>x</code></pre>",
         "<p><a href=\"javascript:alert(1)\">x</a></p>",
         "<p>a<br />b</p>",

@@ -5,7 +5,9 @@ import SwiftSoup
 /// with the web editor's schema, kept to the v1 subset.
 ///
 /// What it keeps:
-/// - `p`, `h1` to `h3`, `ul`, `ol`, `li`, `br`.
+/// - `p`, `h1` to `h3`, `ul`, `ol`, `li`, `br`, and checklists: a `ul` with
+///   `data-type="taskList"` holds task items, ticked when the `li`'s `data-checked` is
+///   empty or "true" (Tiptap's TaskList and TaskItem `parseHTML`, 178-2).
 /// - Bold from `strong`, from `b` unless its style says `font-weight: normal`, and from a
 ///   `font-weight` of `bold`, `bolder` or 500 to 900; `font-weight: 400` clears it.
 /// - Italic from `em`, from `i` unless its style says `font-style: normal`, and from
@@ -138,8 +140,8 @@ enum PasteHTMLReader {
                 closeBlock()
                 pendingItem = nil
                 listCount += 1
-                let isOrdered = tag == "ol"
-                lists.append((isOrdered ? .ordered : .bullet, listCount))
+                let kind: EditorListKind = tag == "ol" ? .ordered : (element.dataType == "taskList" ? .task : .bullet)
+                lists.append((kind, listCount))
                 visit(children: element.getChildNodes(), marks: styled(element, marks))
                 closeBlock()
                 pendingItem = nil
@@ -185,7 +187,12 @@ enum PasteHTMLReader {
 
         mutating func visitItem(_ element: Element, marks: EditableMarks) {
             guard let list = lists.last else { return }
-            pendingItem = list.kind.item(list: list.number)
+            if list.kind == .task {
+                let checked = (try? element.attr("data-checked")).map { $0 == "" || $0 == "true" } ?? false
+                pendingItem = .taskItem(list: list.number, checked: element.hasAttr("data-checked") && checked)
+            } else {
+                pendingItem = list.kind.item(list: list.number)
+            }
             let before = blocks.count
             visit(children: element.getChildNodes(), marks: styled(element, marks))
             if pendingItem != nil, blocks.count == before, open == nil {
@@ -316,4 +323,8 @@ enum PasteHTMLReader {
             return result
         }
     }
+}
+
+private extension Element {
+    var dataType: String? { hasAttr("data-type") ? try? attr("data-type") : nil }
 }

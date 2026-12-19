@@ -6,7 +6,8 @@ import Foundation
 /// The layout follows the web's `formatNoteForClipboard` (`src/utils/noteClipboard.ts`):
 /// the title, or "Untitled", then a blank line, then the body. In the body, one line per
 /// paragraph, heading and list item; a hard break starts a new line; a bullet item starts
-/// with "• " and a numbered item with its number, "1. ", counted within its list.
+/// with "• ", a numbered item with its number, "1. ", counted within its list, and a task
+/// item with "[x] " or "[ ] ", as a note the editor does not open is copied.
 ///
 /// Where it differs from the web, on purpose: the web reads the body with `textContent`,
 /// which runs paragraphs together with no line break between them, and counts numbered
@@ -54,6 +55,8 @@ public enum NoteCopyText {
                 listLines(items, kind: .bullet, depth: 1, into: &lines)
             case .orderedList(let items):
                 listLines(items, kind: .ordered, depth: 1, into: &lines)
+            case .taskList(let items):
+                listLines(items, kind: .task, depth: 1, into: &lines)
             }
         }
         return NoteValidation.ecmaScriptTrim(lines.joined(separator: "\n"))
@@ -64,7 +67,11 @@ public enum NoteCopyText {
     private static func listLines(_ items: [EditableListItem], kind: EditorListKind, depth: Int, into lines: inout [String]) {
         let indent = String(repeating: "  ", count: depth - 1)
         for (index, item) in items.enumerated() {
-            let marker = kind == .bullet ? "• " : "\(index + 1). "
+            let marker = switch kind {
+            case .bullet: "• "
+            case .ordered: "\(index + 1). "
+            case .task: item.checked ? "[x] " : "[ ] "
+            }
             lines.append(indent + marker + line(item.content))
             for list in item.lists {
                 listLines(list.items, kind: list.kind, depth: depth + 1, into: &lines)

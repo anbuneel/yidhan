@@ -282,7 +282,7 @@ import Testing
     @Test func randomListEditsAlwaysSaveAnEditableNote() throws {
         #expect(Self.documents.count > 200)
         let keys: [EditorKey] = [.returnKey, .deleteBackward, .deleteForward, .tab, .shiftTab]
-        let commands = ["bulletList", "orderedList", "paragraph", "heading1", "heading3"]
+        let commands = ["bulletList", "orderedList", "taskList", "paragraph", "heading1", "heading3"]
         var steps = 0
         for (index, html) in Self.documents.enumerated() {
             var random = Random(state: UInt64(index) &* 7919 &+ 167_4)
@@ -302,8 +302,14 @@ import Testing
                 case 7, 8:
                     driver.command(commands[random.below(commands.count)])
                 default:
-                    driver.engine.toggleMark(.bold, at: driver.selection)
-                    driver.session.contentDidChange()
+                    if random.below(2) == 0 {
+                        driver.engine.toggleMark(.bold, at: driver.selection)
+                        driver.session.contentDidChange()
+                    } else {
+                        // A tap on a box, or beside one: only a task item ticks (178-2).
+                        let paragraphs = EditorText.paragraphs(in: driver.engine.string)
+                        driver.tick(random.below(paragraphs.count))
+                    }
                 }
                 steps += 1
                 try Self.checkShape(driver, context: "document \(index), step \(step)")
@@ -321,7 +327,7 @@ import Testing
         #expect(NoteHTMLSerializer.serialize(document) == saved, "\(context)")
         for block in document.blocks {
             switch block {
-            case .bulletList(let items), .orderedList(let items): #expect(!items.isEmpty, "\(context)")
+            case .bulletList(let items), .orderedList(let items), .taskList(let items): #expect(!items.isEmpty, "\(context)")
             case .paragraph, .heading: break
             }
         }
