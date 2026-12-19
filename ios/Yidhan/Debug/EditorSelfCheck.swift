@@ -894,61 +894,93 @@ struct EditorSelfCheck {
         return nil
     }
 
-    /// The most opaque pixel of `view` as it is on screen, from 0 to 1. Drawn into an
-    /// RGBA context of 8 bits a component set up here, so alpha is every fourth byte from
-    /// 3 whatever format the device prefers. Box colours are opaque, so a box reads about
-    /// 1 at full colour and about 0.6 faded; a view that draws nothing reads 0.
-    private func mostOpaquePixel(of view: UIView) throws -> CGFloat {
+    /// Ways to read what a box looks like. `screen` is the view as composited on screen
+    /// (`drawHierarchy`), `layer` the layer's own drawing (`render(in:)`), `string` the
+    /// label's attributed string drawn directly, with no view in between.
+    private enum BoxCapture: String, CaseIterable { case screen, layer, string }
+
+    /// How far the most distinct pixel of `view` is from its corner pixel (the
+    /// background), as RGBA distance from 0 to 2. Drawn into an RGBA context of 8 bits a
+    /// component set up here, so the byte layout is known. A box faded to 60% reads about
+    /// 0.6 of the full box, whether the capture keeps alpha (a transparent corner) or
+    /// composites over an opaque background (an opaque corner). A view that draws
+    /// nothing reads 0.
+    private func contrast(of view: UIView, by capture: BoxCapture) -> CGFloat? {
         let scale: CGFloat = 3
         let width = Int(ceil(view.bounds.width * scale)), height = Int(ceil(view.bounds.height * scale))
         guard width > 0, height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space,
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else {
-            throw Failure(description: "no bitmap for a view of \(view.bounds.size)")
-        }
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else { return nil }
         context.translateBy(x: 0, y: CGFloat(height))
         context.scaleBy(x: scale, y: -scale)
         UIGraphicsPushContext(context)
-        let drawn = view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
+        switch capture {
+        case .screen: _ = view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
+        case .layer: view.layer.render(in: context)
+        case .string: (view as? UILabel)?.attributedText?.draw(at: .zero)
+        }
         UIGraphicsPopContext()
-        try expect(drawn, "the view did not draw")
-        guard let data = context.data else { throw Failure(description: "no pixels") }
+        guard let data = context.data else { return nil }
         let bytes = data.bindMemory(to: UInt8.self, capacity: width * height * 4)
-        var most: UInt8 = 0
-        for index in stride(from: 3, to: width * height * 4, by: 4) { most = max(most, bytes[index]) }
-        return CGFloat(most) / 255
+        let corner = (0..<4).map { CGFloat(bytes[$0]) }
+        var most: CGFloat = 0
+        for pixel in stride(from: 0, to: width * height * 4, by: 4) {
+            var sum: CGFloat = 0
+            for component in 0..<4 {
+                let difference = CGFloat(bytes[pixel + component]) - corner[component]
+                sum += difference * difference
+            }
+            most = max(most, sum)
+        }
+        return most.squareRoot() / 255
     }
 
-    /// A box as `markerString` draws it, in a label of its own beside the editor's, read
-    /// the same way: what the editor's box must match.
-    private func referenceBox(_ label: String, kind: EditorBlockKind, faded: Bool, in c: NoteEditorController) throws -> CGFloat {
+    /// A box as `markerString` draws it, in a label of its own on the editor's empty last
+    /// line, `fromRight` points from its right edge: the same background as the editor's
+    /// box, and no text behind it.
+    private func referenceBox(_ label: String, kind: EditorBlockKind, faded: Bool, beside box: UILabel, fromRight: CGFloat, in c: NoteEditorController) -> UILabel {
         let reference = UILabel()
         reference.attributedText = c.style.markerString(label, kind: kind, faded: faded)
         reference.sizeToFit()
+        reference.frame.origin = CGPoint(x: c.textView.bounds.width - fromRight - reference.bounds.width, y: box.frame.minY)
         c.textView.addSubview(reference)
-        defer { reference.removeFromSuperview() }
-        return try mostOpaquePixel(of: reference)
+        return reference
     }
 
     private func trailingBoxFade() async throws -> String? {
         let open = "<li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div>"
         let done = "<li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div>"
         func task(_ items: String) -> String { "<ul data-type=\"taskList\">\(items)</ul>" }
+        func number(_ value: CGFloat?) -> String { value.map { String(format: "%.2f", $0) } ?? "none" }
         var readings: [String] = []
         func measure(_ name: String, _ c: NoteEditorController, faded: Bool) async throws {
             await settle()
             c.textView.layoutIfNeeded()
             let box = c.trailingMarker
-            guard !box.isHidden, let label = c.trailingMarkerLabel else { throw Failure(description: "\(name): no box on the empty last item") }
+            let state = "box hidden=\(box.isHidden) bounds=\(box.bounds) frame=\(box.frame) label=\(c.trailingMarkerLabel ?? "none")"
+            guard !box.isHidden, let label = c.trailingMarkerLabel else { throw Failure(description: "\(name): no box on the empty last item; \(state)") }
             let kind = c.engine.blockKind(of: c.engine.paragraph(at: c.engine.string.length))
-            // The measurement tells the two apart on this device, or the check proves nothing.
-            let full = try referenceBox(label, kind: kind, faded: false, in: c)
-            let dim = try referenceBox(label, kind: kind, faded: true, in: c)
-            try expect(full > 0.9 && dim > 0.3 && dim < 0.75, "\(name): the reference boxes read \(full) at full colour and \(dim) faded")
-            let alpha = try mostOpaquePixel(of: box)
-            let wanted = faded ? dim : full
-            readings.append("\(name) \(String(format: "%.2f", alpha))")
-            try expect(abs(alpha - wanted) < 0.05, "\(name): the box reads \(alpha), wanted \(faded ? "faded" : "full colour") (\(wanted)); full colour reads \(full), faded \(dim)")
+            let full = referenceBox(label, kind: kind, faded: false, beside: box, fromRight: 48, in: c)
+            let dim = referenceBox(label, kind: kind, faded: true, beside: box, fromRight: 12, in: c)
+            defer { full.removeFromSuperview(); dim.removeFromSuperview() }
+            // Every capture, so one run shows which can tell faded from full colour.
+            var report: [String] = []
+            var chosen: (capture: BoxCapture, full: CGFloat, dim: CGFloat, box: CGFloat)?
+            for capture in BoxCapture.allCases {
+                let values = (contrast(of: full, by: capture), contrast(of: dim, by: capture), contrast(of: box, by: capture))
+                report.append("\(capture.rawValue): full \(number(values.0)) faded \(number(values.1)) box \(number(values.2))")
+                if chosen == nil, let f = values.0, let d = values.1, let b = values.2, f > 0.2, d / f > 0.3, d / f < 0.85 {
+                    chosen = (capture, f, d, b)
+                }
+            }
+            let detail = "\(state); \(report.joined(separator: "; "))"
+            // The measurement must tell the two references apart, or the check proves nothing.
+            guard let chosen else { throw Failure(description: "\(name): no capture tells the faded reference from the full one; \(detail)") }
+            let wanted = faded ? chosen.dim : chosen.full
+            let other = faded ? chosen.full : chosen.dim
+            readings.append("\(name) \(chosen.capture.rawValue) \(number(chosen.box))")
+            try expect(abs(chosen.box - wanted) < 0.1 * chosen.full && abs(chosen.box - wanted) < abs(chosen.box - other),
+                       "\(name): the box reads \(number(chosen.box)) by \(chosen.capture.rawValue), wanted \(faded ? "faded" : "full colour") \(number(wanted)); \(detail)")
         }
 
         // Inside a ticked item: faded, like the rest of its contents.
