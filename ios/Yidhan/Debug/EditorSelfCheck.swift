@@ -555,6 +555,16 @@ struct EditorSelfCheck {
         view.selectedRange = NSRange(location: 1, length: 2)
         c.toggleMark(.bold)
         try expect(html(c) == "<p>a<code>bc</code>d</p>" && !(view.undoManager?.canUndo ?? true), "bold over code: \(html(c))")
+        // The same in a ticked task item and beside struck text, where the restyle makes
+        // new colour objects: still no undo step and no edit.
+        let ticked = "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p><s>buy</s> <code>milk</code></p></div></li></ul><p></p>"
+        let t = try await editor(ticked)
+        var tickedEdits = 0
+        t.onEdit = { tickedEdits += 1 }
+        t.textView.selectedRange = NSRange(location: try location(of: "milk", in: t), length: 4)
+        t.toggleMark(.bold)
+        try expect(html(t) == ticked && !(t.textView.undoManager?.canUndo ?? true) && tickedEdits == 0, "bold over code in a ticked item: \(html(t)), edits \(tickedEdits)")
+        t.textView.removeFromSuperview()
         view.selectedRange = NSRange(location: 2, length: 0)
         c.toggleMark(.italic)
         type("x", in: c)

@@ -292,19 +292,31 @@ final class NoteEditorController: NSObject {
             refreshState()
             return
         }
-        let before = engine.snapshot()
+        let before = Self.marks(of: engine.storage)
         perform(Self.undoName(for: mark)) {
             engine.toggleMark(mark, at: selection)
             // Bold over code alone changes nothing (code takes no other mark): no undo
-            // step for it.
-            return before.text.isEqual(to: engine.storage) ? nil : selection
+            // step for it. Only the marks are compared: a restyle makes new colour
+            // objects, which never compare equal.
+            return Self.marks(of: engine.storage) == before ? nil : selection
         }
     }
 
+    /// Each run of `.yidhanMarks` in the storage, for telling whether a toggle changed
+    /// anything.
+    private static func marks(of storage: NSAttributedString) -> [NSRange: UInt8] {
+        var runs: [NSRange: UInt8] = [:]
+        storage.enumerateAttribute(.yidhanMarks, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
+            if let number = value as? NSNumber { runs[range] = number.uint8Value }
+        }
+        return runs
+    }
+
     /// ArrowRight at the end of a paragraph that ends in inline code: a plain space after
-    /// the code (`EditorEngine.exitCode`), as one typing step. False anywhere else.
+    /// the code (`EditorEngine.exitCode`), as one typing step. False anywhere else, with
+    /// nothing touched: an open typing run stays open.
     func exitCode() -> Bool {
-        guard textView.isEditable else { return false }
+        guard textView.isEditable, engine.canExitCode(at: textView.selectedRange) else { return false }
         let selection = textView.selectedRange
         var exited = false
         perform("Typing") {
@@ -669,7 +681,9 @@ final class NoteEditorController: NSObject {
             if !touched,
                (storage.attribute(.paragraphStyle, at: paragraph.full.location, effectiveRange: nil) as? NSParagraphStyle) == paragraphStyle,
                storage.attribute(.yidhanListMarker, at: paragraph.full.location, effectiveRange: nil) as? String == marker,
-               (storage.attribute(.strikethroughStyle, at: paragraph.full.location, effectiveRange: nil) != nil) == struck,
+               // The `\n` carries no marks, so its strike is the item's tick alone. The
+               // last paragraph has none, and its first character stands in.
+               (storage.attribute(.strikethroughStyle, at: paragraph.terminator ?? paragraph.full.location, effectiveRange: nil) != nil) == struck,
                (storage.attribute(.yidhanMarkerFaded, at: paragraph.full.location, effectiveRange: nil) as? Int ?? 0) == ancestors {
                 continue
             }

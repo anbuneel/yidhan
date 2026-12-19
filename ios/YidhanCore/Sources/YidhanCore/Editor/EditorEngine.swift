@@ -402,12 +402,17 @@ public final class EditorEngine {
     /// off, so what comes next is plain. Returns the caret after the space, or nil when
     /// this is not that place and the arrow should move the caret as usual.
     public func exitCode(at selection: NSRange) -> Int? {
-        guard selection.length == 0 else { return nil }
-        let paragraph = self.paragraph(at: selection.location)
-        guard selection.location == NSMaxRange(paragraph.content), paragraph.content.length > 0,
-              EditorText.marks(at: selection.location - 1, in: storage).contains(.code) else { return nil }
+        guard canExitCode(at: selection) else { return nil }
         let marks = typingState(at: selection).marks.subtracting(.code)
         return replace(selection, with: " ", marks: marks)
+    }
+
+    /// Whether `exitCode` would type its space here.
+    public func canExitCode(at selection: NSRange) -> Bool {
+        guard selection.length == 0 else { return false }
+        let paragraph = self.paragraph(at: selection.location)
+        return selection.location == NSMaxRange(paragraph.content) && paragraph.content.length > 0
+            && EditorText.marks(at: selection.location - 1, in: storage).contains(.code)
     }
 
     /// A fresh number for a list made by a command or split off by one, so it never
