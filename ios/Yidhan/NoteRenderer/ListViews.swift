@@ -124,8 +124,15 @@ struct TaskListView: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(list.items.indices, id: \.self) { index in
                 let item = list.items[index]
-                HStack(alignment: ListMetrics.markerAlignment(for: item.blocks), spacing: ListMetrics.checkboxGap(em: em)) {
+                let alignment = ListMetrics.markerAlignment(for: item.blocks)
+                HStack(alignment: alignment, spacing: ListMetrics.checkboxGap(em: em)) {
+                    // The box is a symbol about 4pt taller than a line of text. On the
+                    // first line's baseline it would set the row's height and push task
+                    // items apart, so it takes no height there: a zero-height frame keeps
+                    // its baseline and its width, and the box draws past the frame, as the
+                    // editor draws it in the margin.
                     TaskCheckbox(isChecked: item.isChecked, role: style.role)
+                        .frame(height: alignment == .firstTextBaseline ? 0 : nil)
                     NoteBlocksView(blocks: item.blocks, leading: ListMetrics.leading(style, em: em))
                         .environment(\.noteTextStruck, struck || item.isChecked)
                         .opacity(item.isChecked ? 0.6 : 1)
@@ -144,7 +151,8 @@ struct TaskListView: View {
 
 /// The task box: an outlined square in the tertiary text colour, or an accent square with
 /// a check in the on-accent colour. It is a symbol in the text's font, so it sits on the
-/// first line's baseline and scales with Dynamic Type. VoiceOver reads it as "Task,
+/// first line's baseline and scales with Dynamic Type. `TaskListView` keeps it from
+/// setting the row's height. VoiceOver reads it as "Task,
 /// checked" or "Task, not checked"; it has no button trait because it does nothing.
 struct TaskCheckbox: View {
     let isChecked: Bool
