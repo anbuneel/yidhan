@@ -756,12 +756,12 @@ checkboxes, nested ones included. Two PRs.
   box faded, like the rest of that item.
 - **Still owed for 178:** the device test in **Done when** (a task ticked on the phone
   shows ticked on the web), and other checks on a real iPhone, run by the owner; and a
-  screenshot comparison of box size and position in the editor against the reader. On
-  the iPhone 18 Pro simulator (iOS 27.2), `-EditorSelfCheck` passes 49 of 49 at #377,
-  including the box tap, the checklist look and the faded empty last box. The faded-box
-  check reads the label's attributed string, not the pixels on screen, so it proves the
-  label is given the faded box, not how the screen shows it. The rule behind the fade
-  (`EditorBlockKind.insideTicked`) has unit tests.
+  screenshot comparison of box size and position in the editor against the reader
+  (`-EditorGallery -EditorBesideReader checklist`). The first comparison found the empty
+  last box drawn in the text colour and the boxes thinner and lower than the reader's;
+  #377 fixes those and needs the comparison again. The fade rule
+  (`EditorBlockKind.tickedAncestors`) has unit tests; `-EditorSelfCheck` compares the empty
+  last box with a drawn box on screen.
 
 **Done when** a note whose only formatting outside the v1 subset is nested lists or
 checklists opens editable on iOS and round-trips with no byte diff, and a task ticked

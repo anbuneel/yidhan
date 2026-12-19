@@ -786,6 +786,16 @@ struct EditorSelfCheck {
     /// view's coordinates, and where that item's text starts.
     private func box(of text: String, in c: NoteEditorController) throws -> (box: CGPoint, text: CGPoint) {
         let view = c.textView
+        let frame = try boxFrame(of: text, in: c)
+        guard let position = view.position(from: view.beginningOfDocument, offset: try location(of: text, in: c)) else { throw Failure(description: "no position for \(text)") }
+        let caret = view.caretRect(for: position)
+        return (CGPoint(x: frame.midX, y: frame.midY), CGPoint(x: caret.maxX + 2, y: caret.midY))
+    }
+
+    /// Where the fragment draws the marker of the item whose text starts with `text`, in
+    /// the text view's coordinates.
+    private func boxFrame(of text: String, in c: NoteEditorController) throws -> CGRect {
+        let view = c.textView
         guard let layout = view.textLayoutManager, let content = layout.textContentManager else { throw Failure(description: "no layout") }
         let offset = try location(of: text, in: c)
         var frame: CGRect?
@@ -795,10 +805,8 @@ struct EditorSelfCheck {
             frame = (fragment as? ListItemLayoutFragment)?.markerFrame
             return false
         }
-        guard let frame, let position = view.position(from: view.beginningOfDocument, offset: offset) else { throw Failure(description: "no box for \(text)") }
-        let inset = CGPoint(x: view.textContainerInset.left, y: view.textContainerInset.top)
-        let caret = view.caretRect(for: position)
-        return (CGPoint(x: frame.midX + inset.x, y: frame.midY + inset.y), CGPoint(x: caret.maxX + 2, y: caret.midY))
+        guard let frame else { throw Failure(description: "no box for \(text)") }
+        return frame.offsetBy(dx: view.textContainerInset.left, dy: view.textContainerInset.top)
     }
 
     private func checkboxTap() async throws -> String? {
@@ -891,97 +899,123 @@ struct EditorSelfCheck {
         await settle()
         e.textView.layoutIfNeeded()
         try expect(e.trailingMarkerLabel == EditorStyle.checkedLabel && html(e).contains("data-checked=\"true\""), "empty item after the tap: \(html(e))")
+
+        // The fade compounds, as the web's nested opacity does: text in a ticked item
+        // inside a ticked one is at 36%, its box at 60%, an unticked sibling's text at 60%.
+        let n = try await editor("<ul data-type=\"taskList\">\(done)<p>outer</p><ul data-type=\"taskList\">\(done)<p>inner</p></div></li>\(open)<p>sibling</p></div></li></ul></div></li></ul><p></p>")
+        let nested = n.textView.textStorage
+        func alpha(_ text: String) throws -> CGFloat {
+            let color = nested.attribute(.foregroundColor, at: try location(of: text, in: n), effectiveRange: nil) as? UIColor
+            return color?.resolvedColor(with: n.textView.traitCollection).cgColor.alpha ?? -1
+        }
+        func fadeLevels(_ text: String) throws -> Int { nested.attribute(.yidhanMarkerFaded, at: try location(of: text, in: n), effectiveRange: nil) as? Int ?? 0 }
+        let alphas = (try alpha("outer"), try alpha("inner"), try alpha("sibling"))
+        try expect(abs(alphas.0 - 0.6) < 0.01 && abs(alphas.1 - 0.36) < 0.01 && abs(alphas.2 - 0.6) < 0.01, "text alpha: outer, inner, sibling = \(alphas)")
+        let levels = (try fadeLevels("outer"), try fadeLevels("inner"), try fadeLevels("sibling"))
+        try expect(levels == (0, 1, 1), "box fade levels: outer, inner, sibling = \(levels)")
         return nil
     }
 
-    /// Ways to read what a box looks like. `screen` is the view as composited on screen
-    /// (`drawHierarchy`), `layer` the layer's own drawing (`render(in:)`), `string` the
-    /// label's attributed string drawn directly, with no view in between.
-    private enum BoxCapture: String, CaseIterable { case screen, layer, string }
+    /// The text view as it is on screen (`drawHierarchy`), in an RGBA bitmap of 8 bits a
+    /// component set up here, so the byte layout is known.
+    private struct Screen {
+        let bytes: [UInt8]
+        let width: Int
+        let height: Int
+        let scale: CGFloat
+        let origin: CGPoint
 
-    /// How far the most distinct pixel of `view` is from its corner pixel (the
-    /// background), as RGBA distance from 0 to 2. Drawn into an RGBA context of 8 bits a
-    /// component set up here, so the byte layout is known. A box faded to 60% reads about
-    /// 0.6 of the full box, whether the capture keeps alpha (a transparent corner) or
-    /// composites over an opaque background (an opaque corner). A view that draws
-    /// nothing reads 0.
-    private func contrast(of view: UIView, by capture: BoxCapture) -> CGFloat? {
+        struct Ink: CustomStringConvertible {
+            /// The pixel most distinct from the background, as RGBA from 0 to 1.
+            let color: [CGFloat]
+            /// How far that pixel is from the background, RGBA distance from 0 to 2.
+            let contrast: CGFloat
+            /// How many pixels are at least half as far: the stroke's weight.
+            let coverage: Int
+            var description: String {
+                "rgba(\(color.map { String(format: "%.2f", $0) }.joined(separator: ","))) contrast \(String(format: "%.2f", contrast)) coverage \(coverage)"
+            }
+        }
+
+        /// What is drawn in `rect` (text view coordinates) against its top-left pixel.
+        func ink(in rect: CGRect) -> Ink? {
+            let local = rect.offsetBy(dx: -origin.x, dy: -origin.y)
+            let x0 = max(0, Int(local.minX * scale)), x1 = min(width, Int(local.maxX * scale))
+            let y0 = max(0, Int(local.minY * scale)), y1 = min(height, Int(local.maxY * scale))
+            guard x1 > x0, y1 > y0 else { return nil }
+            func pixel(_ x: Int, _ y: Int) -> [CGFloat] { (0..<4).map { CGFloat(bytes[(y * width + x) * 4 + $0]) / 255 } }
+            let background = pixel(x0, y0)
+            var distances: [CGFloat] = []
+            var most: (distance: CGFloat, color: [CGFloat]) = (0, background)
+            for y in y0..<y1 {
+                for x in x0..<x1 {
+                    let color = pixel(x, y)
+                    let distance = zip(color, background).map { ($0 - $1) * ($0 - $1) }.reduce(0, +).squareRoot()
+                    distances.append(distance)
+                    if distance > most.distance { most = (distance, color) }
+                }
+            }
+            return Ink(color: most.color, contrast: most.distance, coverage: distances.filter { $0 >= most.distance / 2 && $0 > 0 }.count)
+        }
+    }
+
+    private func screen(of view: UIView) throws -> Screen {
         let scale: CGFloat = 3
         let width = Int(ceil(view.bounds.width * scale)), height = Int(ceil(view.bounds.height * scale))
         guard width > 0, height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space,
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else { return nil }
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else {
+            throw Failure(description: "no bitmap for \(view.bounds.size)")
+        }
+        // Row 0 of the bitmap is the top of the view.
         context.translateBy(x: 0, y: CGFloat(height))
         context.scaleBy(x: scale, y: -scale)
         UIGraphicsPushContext(context)
-        switch capture {
-        case .screen: _ = view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
-        case .layer: view.layer.render(in: context)
-        case .string: (view as? UILabel)?.attributedText?.draw(at: .zero)
-        }
+        let drawn = view.drawHierarchy(in: CGRect(origin: .zero, size: view.bounds.size), afterScreenUpdates: true)
         UIGraphicsPopContext()
-        guard let data = context.data else { return nil }
-        let bytes = data.bindMemory(to: UInt8.self, capacity: width * height * 4)
-        let corner = (0..<4).map { CGFloat(bytes[$0]) }
-        var most: CGFloat = 0
-        for pixel in stride(from: 0, to: width * height * 4, by: 4) {
-            var sum: CGFloat = 0
-            for component in 0..<4 {
-                let difference = CGFloat(bytes[pixel + component]) - corner[component]
-                sum += difference * difference
-            }
-            most = max(most, sum)
-        }
-        return most.squareRoot() / 255
+        try expect(drawn, "the text view did not draw")
+        guard let data = context.data else { throw Failure(description: "no pixels") }
+        let bytes = Array(UnsafeBufferPointer(start: data.bindMemory(to: UInt8.self, capacity: width * height * 4), count: width * height * 4))
+        return Screen(bytes: bytes, width: width, height: height, scale: scale, origin: view.bounds.origin)
     }
 
-    /// A box as `markerString` draws it, in a label of its own on the editor's empty last
-    /// line, `fromRight` points from its right edge: the same background as the editor's
-    /// box, and no text behind it.
-    private func referenceBox(_ label: String, kind: EditorBlockKind, faded: Bool, beside box: UILabel, fromRight: CGFloat, in c: NoteEditorController) -> UILabel {
-        let reference = UILabel()
-        reference.attributedText = c.style.markerString(label, kind: kind, faded: faded)
-        reference.sizeToFit()
-        reference.frame.origin = CGPoint(x: c.textView.bounds.width - fromRight - reference.bounds.width, y: box.frame.minY)
-        c.textView.addSubview(reference)
-        return reference
-    }
-
+    /// The empty last item's box, on screen, against the box the fragment draws for the
+    /// item `reference` in the same state. Every note here puts that item just above the
+    /// empty one, in the same list.
     private func trailingBoxFade() async throws -> String? {
-        func number(_ value: CGFloat?) -> String { value.map { String(format: "%.2f", $0) } ?? "none" }
         var readings: [String] = []
-        func measure(_ name: String, _ c: NoteEditorController, faded: Bool) async throws {
+        var contrasts: [String: CGFloat] = [:]
+        func measure(_ name: String, _ c: NoteEditorController, reference: String) async throws {
             await settle()
             c.textView.layoutIfNeeded()
             let box = c.trailingMarker
-            let state = "box hidden=\(box.isHidden) bounds=\(box.bounds) frame=\(box.frame) label=\(c.trailingMarkerLabel ?? "none")"
-            guard !box.isHidden, let label = c.trailingMarkerLabel else { throw Failure(description: "\(name): no box on the empty last item; \(state)") }
-            let kind = c.engine.blockKind(of: c.engine.paragraph(at: c.engine.string.length))
-            let full = referenceBox(label, kind: kind, faded: false, beside: box, fromRight: 48, in: c)
-            let dim = referenceBox(label, kind: kind, faded: true, beside: box, fromRight: 12, in: c)
-            defer { full.removeFromSuperview(); dim.removeFromSuperview() }
-            // Every capture, so one run shows which can tell faded from full colour.
-            var report: [String] = []
-            var chosen: (capture: BoxCapture, full: CGFloat, dim: CGFloat, box: CGFloat)?
-            for capture in BoxCapture.allCases {
-                let values = (contrast(of: full, by: capture), contrast(of: dim, by: capture), contrast(of: box, by: capture))
-                report.append("\(capture.rawValue): full \(number(values.0)) faded \(number(values.1)) box \(number(values.2))")
-                if chosen == nil, let f = values.0, let d = values.1, let b = values.2, f > 0.2, d / f > 0.3, d / f < 0.85 {
-                    chosen = (capture, f, d, b)
-                }
+            let state = "box hidden=\(box.isHidden) frame=\(box.frame) label=\(c.trailingMarkerLabel ?? "none")"
+            guard !box.isHidden, c.trailingMarkerLabel != nil else { throw Failure(description: "\(name): no box on the empty last item; \(state)") }
+            let screen = try screen(of: c.textView)
+            let referenceFrame = try boxFrame(of: reference, in: c)
+            guard let trailing = screen.ink(in: box.frame.insetBy(dx: -2, dy: -2)),
+                  let drawn = screen.ink(in: referenceFrame.insetBy(dx: -2, dy: -2)) else {
+                throw Failure(description: "\(name): a box is off screen; \(state), reference at \(referenceFrame)")
             }
-            let detail = "\(state); \(report.joined(separator: "; "))"
-            // The measurement must tell the two references apart, or the check proves nothing.
-            guard let chosen else { throw Failure(description: "\(name): no capture tells the faded reference from the full one; \(detail)") }
-            let wanted = faded ? chosen.dim : chosen.full
-            let other = faded ? chosen.full : chosen.dim
-            readings.append("\(name) \(chosen.capture.rawValue) \(number(chosen.box))")
-            try expect(abs(chosen.box - wanted) < 0.1 * chosen.full && abs(chosen.box - wanted) < abs(chosen.box - other),
-                       "\(name): the box reads \(number(chosen.box)) by \(chosen.capture.rawValue), wanted \(faded ? "faded" : "full colour") \(number(wanted)); \(detail)")
+            let detail = "\(state); empty item's box \(trailing); \(reference)'s box at \(referenceFrame) \(drawn)"
+            readings.append("\(name): \(String(format: "%.2f", trailing.contrast)) against \(String(format: "%.2f", drawn.contrast))")
+            contrasts[name] = trailing.contrast
+            try expect(drawn.contrast > 0.1, "\(name): the reference box draws nothing; \(detail)")
+            let colour = zip(trailing.color, drawn.color).map { abs($0 - $1) }.max() ?? 1
+            let contrast = trailing.contrast / drawn.contrast
+            let coverage = CGFloat(trailing.coverage) / CGFloat(max(drawn.coverage, 1))
+            try expect(colour < 0.08 && contrast > 0.85 && contrast < 1.15 && coverage > 0.7 && coverage < 1.4,
+                       "\(name): the empty item's box is not drawn as the item's above (colour off by \(String(format: "%.2f", colour)), contrast ratio \(String(format: "%.2f", contrast)), coverage ratio \(String(format: "%.2f", coverage))); \(detail)")
+            try expect(abs(box.frame.minX - referenceFrame.minX) < 1 && abs(box.frame.width - referenceFrame.width) < 1,
+                       "\(name): the empty item's box is not in line with the item's above; \(detail)")
         }
-
         do {
             try await trailingBoxSteps(measure)
+            // On screen, faded must read lighter than full colour, or the comparisons above
+            // say nothing about the fade.
+            if let faded = contrasts["inside a ticked item"], let full = contrasts["after unticking the parent"] {
+                try expect(faded / full > 0.4 && faded / full < 0.8, "faded reads \(faded) and full colour \(full) on screen")
+            }
         } catch {
             // The readings so far, so a failed run still shows them.
             throw Failure(description: "\(error); readings so far: \(readings.isEmpty ? "none" : readings.joined(separator: ", "))")
@@ -989,34 +1023,36 @@ struct EditorSelfCheck {
         return readings.joined(separator: ", ")
     }
 
-    private func trailingBoxSteps(_ measure: (String, NoteEditorController, Bool) async throws -> Void) async throws {
+    private func trailingBoxSteps(_ measure: (String, NoteEditorController, String) async throws -> Void) async throws {
         let open = "<li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div>"
         let done = "<li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div>"
         func task(_ items: String) -> String { "<ul data-type=\"taskList\">\(items)</ul>" }
+        let reference = "\(open)<p>ref</p></div></li>"
+        let empty = "\(open)<p></p></div></li>"
 
-        // Inside a ticked item: faded, like the rest of its contents.
-        let inTicked = try await editor(task("\(done)<p>parent</p>\(task("\(open)<p></p></div></li>"))</div></li>"))
-        try expect(inTicked.trailingMarkerLabel == EditorStyle.uncheckedLabel, "inside a ticked item: \(inTicked.trailingMarkerLabel ?? "hidden")")
-        try await measure("inside a ticked item", inTicked, true)
-        // Unticking the parent brings it back to full colour.
+        // Inside a ticked item: faded, like the box above it.
+        let inTicked = try await editor(task("\(done)<p>parent</p>\(task(reference + empty))</div></li>"))
+        try await measure("inside a ticked item", inTicked, "ref")
+        // Unticking the parent brings both back to full colour.
         inTicked.toggleTask(at: try location(of: "parent", in: inTicked))
-        try await measure("after unticking the parent", inTicked, false)
+        try await measure("after unticking the parent", inTicked, "ref")
 
         // Must not fire: a box in an unticked item, and one nested in an unticked item
         // beside a ticked one.
-        let alone = try await editor("<p></p>")
-        alone.toggleList(.task)
-        try await measure("an unticked top-level item", alone, false)
-        let beside = try await editor(task("\(done)<p>done</p></div></li>\(open)<p>open</p>\(task("\(open)<p></p></div></li>"))</div></li>"))
-        try await measure("nested in an unticked item beside a ticked one", beside, false)
+        let alone = try await editor(task(reference + empty))
+        try await measure("an unticked top-level item", alone, "ref")
+        let beside = try await editor(task("\(done)<p>done</p></div></li>\(open)<p>open</p>\(task(reference + empty))</div></li>"))
+        try await measure("nested in an unticked item beside a ticked one", beside, "ref")
+
         // An item's own tick does not fade its own box, as on the web. The box is placed
         // again on the next layout, so read it after one.
-        alone.toggleTask(at: 0)
+        alone.toggleTask(at: try location(of: "ref", in: alone))
+        alone.toggleTask(at: alone.engine.string.length)
         await settle()
         alone.textView.layoutIfNeeded()
-        try expect(html(alone).contains("data-checked=\"true\""), "the empty item did not tick: \(html(alone))")
+        try expect(html(alone).components(separatedBy: "data-checked=\"true\"").count == 3, "the two items did not tick: \(html(alone))")
         try expect(alone.trailingMarkerLabel == EditorStyle.checkedLabel, "the empty item ticked, but its box after layout is \(alone.trailingMarkerLabel ?? "hidden")")
-        try await measure("a ticked top-level item's own box", alone, false)
+        try await measure("a ticked top-level item's own box", alone, "ref")
     }
 
     private func listMarkedText() async throws -> String? {

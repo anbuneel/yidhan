@@ -17,8 +17,9 @@ import YidhanCore
 /// `-EditorSelfCheck` runs `EditorSelfCheck` on a real text view instead, prints the
 /// result and exits.
 ///
-/// `-EditorBesideReader lists` (or `hundred`, `emptyLast` or `checklist`) shows one note in the editor
-/// above and the reader below, to compare list drawing (167-4) and task boxes (178).
+/// `-EditorGallery -EditorBesideReader lists` (or `hundred`, `emptyLast` or `checklist`) shows one
+/// note in the editor above and the reader below, to compare list drawing (167-4) and task
+/// boxes (178). Without `-EditorGallery` the app opens as usual.
 struct EditorGallery: View {
     static var isRequested: Bool {
         let arguments = ProcessInfo.processInfo.arguments
