@@ -9,8 +9,11 @@ public enum BackupCopy {
     public static let hint = "Every note, encrypted with a passphrase you choose. It restores here or on the web."
     public static let hintWithRestore = "Every note, encrypted with a passphrase you choose. It restores here or on the web. A restore adds notes and never replaces any."
     public static let restoreAction = "Restore a backup"
-    public static let createTitle = "Choose a backup passphrase"
-    public static let createBody = "Your backup is encrypted with this passphrase before it leaves the app. It is separate from your account passphrase on purpose, so the backup keeps opening even if you change or rotate that one. We cannot recover it \u{2014} if you lose it, the backup cannot be opened."
+    /// Shorter than the web's ("Choose a backup passphrase" and four sentences): on a
+    /// phone, with the keyboard up, the web's words pushed the second field out of view.
+    /// The two facts stay: it is not the account passphrase, and it cannot be recovered.
+    public static let createTitle = "Choose a passphrase"
+    public static let createBody = "Separate from your account passphrase. We cannot recover it: if you lose it, the backup cannot be opened."
     public static let passphraseLabel = "Backup passphrase"
     public static let confirmLabel = "Confirm backup passphrase"
     public static let mismatch = "The two passphrases do not match."
