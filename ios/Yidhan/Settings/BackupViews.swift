@@ -146,6 +146,10 @@ struct BackupPassphraseSheet: View {
                 .hintStyle()
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, 12)
+        }
+        // Pinned above the keyboard: with both fields up, the explanation pushes the
+        // button under the keyboard, and the refusal with it.
+        .pinnedActions {
             if let error {
                 SessionNotice(text: error)
                     .padding(.bottom, 12)
@@ -235,6 +239,16 @@ struct RestoreSheet: View {
                 SessionPrimaryButton(title: RestoreCopy.done) { restorer.cancel() }
             }
         }
+        .pinnedActions {
+            switch restorer.state {
+            case .needsPassphrase(_, let error):
+                passphraseActions(error: error, isWorking: false)
+            case .opening:
+                passphraseActions(error: nil, isWorking: true)
+            default:
+                EmptyView()
+            }
+        }
         .onDisappear { passphrase = "" }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { passphrase = "" }
@@ -265,6 +279,10 @@ struct RestoreSheet: View {
         }
         .padding(.bottom, 12)
         .onAppear { focused = true }
+    }
+
+    @ViewBuilder
+    private func passphraseActions(error: String?, isWorking: Bool) -> some View {
         if let error {
             SessionNotice(text: error)
                 .padding(.bottom, 12)
@@ -318,6 +336,24 @@ struct RestoreSheet: View {
     private func cancel() {
         passphrase = ""
         restorer.cancel()
+    }
+}
+
+extension View {
+    /// The sheet's error and buttons, held at the bottom of the sheet and above the
+    /// keyboard, so they show without a scroll. The content scrolls above them.
+    func pinnedActions<Actions: View>(@ViewBuilder _ actions: () -> Actions) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                actions()
+            }
+            .frame(maxWidth: 440, alignment: .leading)
+            .padding(.horizontal, 24)
+            .padding(.top, 12)
+            .padding(.bottom, 8)
+            .frame(maxWidth: .infinity)
+            .background(Theme.bgPrimary)
+        }
     }
 }
 
