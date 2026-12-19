@@ -240,7 +240,7 @@ A recovery key is planned; account recovery is not an omission.
 
 The issue tracker is authoritative for open work. Tracked here for orientation
 only, as of 2026-12-05: #207 (two-account RLS test, a launch gate), #210 (closes with
-item 153), #211, #215, #27, and #249, which gathers the P3 review debt deferred from
+item 153), #211, #215, and #249, which gathers the P3 review debt deferred from
 the spring reviews, #29 included. #257 and #258 (focus traps and reduced motion) were
 fixed by #282 and are closed. Issues that duplicated roadmap items were closed with a pointer
 to the item.

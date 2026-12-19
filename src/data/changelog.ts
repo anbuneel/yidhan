@@ -7,6 +7,10 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.31.2', date: '2026-12-19', changes: [
+    { type: 'improvement', text: 'With many tags, the tag row above your notes now shows two rows on a phone too, with +N to show the rest. A tag you have selected always stays in view' },
+    { type: 'fix', text: 'On a computer, the +N button that shows more tags was hidden, and the second row of tags could be cut in half. It now always shows at the end of the second row' },
+  ] },
   { version: '3.31.1', date: '2026-12-19', changes: [
     { type: 'fix', text: 'A tag you create, rename or delete no longer flips back for a moment when your notes refresh at the same time' },
     { type: 'fix', text: '“Never sign out” now ends after 90 days even if the app stays open the whole time. Before, a tab or installed app left open kept it past day 90' },

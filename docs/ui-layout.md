@@ -363,22 +363,22 @@ with `aria-describedby`. A full-library JSON export stays in the header menu.
 
 ## Tag Filter Bar (below header)
 
-**Desktop (2 rows collapsed, expandable):**
+**Every width (2 rows collapsed, expandable):**
 ```
-All notes  |  Tag 1 ✏   Tag 2 ✏   Tag 3 ✏   Tag 4 ✏   Tag 5 ✏
-              Tag 6 ✏   Tag 7 ✏   + Tag   +3 ▼
-                                          ↑ Expand button (if >2 rows)
-```
-
-**Mobile (all tags visible, wrapped):**
-```
-All notes  |  Tag 1   Tag 2
-              Tag 3   Tag 4   + Tag
+All notes   Tag 1 ✏   Tag 2 ✏   Tag 3 ✏   Tag 4 ✏   Tag 5 ✏
+Tag 6 ✏   Tag 7 ✏   + Tag   +3 ▾
+                            ↑ Show more (only when tags are hidden)
 ```
 - Tags are plain words, not chips: no border or fill (`DESIGN.md`, Tags). The active
   filter is the only coloured item, underlined
-- Mobile shows all tags in wrapping layout (no collapse)
-- Desktop shows 2 rows by default with expand/collapse if more tags exist
+- Phone and desktop alike show 2 rows, then "+N" to show the rest. Expanded, the same
+  button ends the list with ▴ and collapses it; it keeps focus either way
+- The rows are computed from each item's width, not clipped at a height, so "+N"
+  always ends the second row. Collapsed tags leave the layout, the tab order and the
+  accessibility tree (`TagFilterBar.tsx`, issue #27)
+- A selected tag always shows, even when collapsed: it takes the place of an earlier
+  tag in the second row
+- "+N" and ▴ are at least 44 by 44 px on a phone
 - Edit button appears on hover (desktop only)
 
 ## Arrange Row (above the chapters)
