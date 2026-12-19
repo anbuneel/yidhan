@@ -51,6 +51,28 @@ extension EditorBlockKind {
     /// Whether this is a task item whose box is ticked.
     public var isChecked: Bool { listPath.map { $0.isTaskItem && $0.checked } ?? false }
 
+    /// How many ticked task items each block sits inside. Inside one, its text is struck
+    /// through and faded, and so is its marker, as on the web
+    /// (`li[data-checked="true"] > div`); the fade compounds for each, as the web's nested
+    /// opacity does. An item's own tick does not count, so its own box is not faded by it.
+    /// `kinds` must start at the start of a run of list items, or before it.
+    public static func tickedAncestors(_ kinds: [EditorBlockKind]) -> [Int] {
+        // Whether the item at each depth is ticked, for the items nested in it.
+        var tickedAtDepth: [Bool] = []
+        return kinds.map { kind in
+            guard let path = kind.listPath else {
+                tickedAtDepth = []
+                return 0
+            }
+            let depth = path.levels.count
+            tickedAtDepth = Array(tickedAtDepth.prefix(depth - 1))
+            let inside = tickedAtDepth.filter { $0 }.count
+            while tickedAtDepth.count < depth - 1 { tickedAtDepth.append(false) }
+            tickedAtDepth.append(kind.isChecked)
+            return inside
+        }
+    }
+
     /// The same kind with the box unticked: what a new task item starts as.
     var unchecked: EditorBlockKind {
         guard case .listItem(var path) = self else { return self }

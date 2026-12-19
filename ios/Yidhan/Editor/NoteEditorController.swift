@@ -129,12 +129,12 @@ final class NoteEditorController: NSObject {
     @ObservationIgnored private(set) var lastLayoutMilliseconds: Double = 0
 
     /// The marker of an empty last list item (see `updateTrailingMarker`).
-    @ObservationIgnored let trailingMarker: UILabel = {
-        let label = UILabel()
-        label.isUserInteractionEnabled = false
-        label.isAccessibilityElement = false
-        label.isHidden = true
-        return label
+    @ObservationIgnored let trailingMarker: MarkerView = {
+        let view = MarkerView()
+        view.isUserInteractionEnabled = false
+        view.isAccessibilityElement = false
+        view.isHidden = true
+        return view
     }()
 
     /// The label `trailingMarker` shows ("3.", or a task box's label), for the self-check.
@@ -580,22 +580,12 @@ final class NoteEditorController: NSObject {
         var previous: EditorBlockKind? = first.content.location > 0 ? engine.blockKind(of: engine.paragraph(at: first.content.location - 1)) : nil
         let style = self.style
         var indents: [EditorListPath: CGFloat] = [:]
-        // Whether the item at each depth is ticked, for the items nested in it.
-        var tickedAtDepth: [Bool] = []
+        let tickedAncestors = EditorBlockKind.tickedAncestors(kinds)
         for (position, paragraph) in paragraphs.enumerated() {
             let kind = kinds[position]
             defer { previous = kind }
-            var insideTicked = false
-            if let path = kind.listPath {
-                let depth = path.levels.count
-                tickedAtDepth = Array(tickedAtDepth.prefix(depth - 1))
-                insideTicked = tickedAtDepth.contains(true)
-                while tickedAtDepth.count < depth - 1 { tickedAtDepth.append(false) }
-                tickedAtDepth.append(kind.isChecked)
-            } else {
-                tickedAtDepth = []
-            }
-            let struck = insideTicked || kind.isChecked
+            let ancestors = tickedAncestors[position]
+            let struck = ancestors > 0 || kind.isChecked
             guard paragraph.full.length > 0 else { continue }
             var listIndent: CGFloat = 0
             if let path = kind.listPath {
@@ -613,11 +603,13 @@ final class NoteEditorController: NSObject {
                (storage.attribute(.paragraphStyle, at: paragraph.full.location, effectiveRange: nil) as? NSParagraphStyle) == paragraphStyle,
                storage.attribute(.yidhanListMarker, at: paragraph.full.location, effectiveRange: nil) as? String == marker,
                (storage.attribute(.strikethroughStyle, at: paragraph.full.location, effectiveRange: nil) != nil) == struck,
-               (storage.attribute(.yidhanMarkerFaded, at: paragraph.full.location, effectiveRange: nil) != nil) == insideTicked {
+               (storage.attribute(.yidhanMarkerFaded, at: paragraph.full.location, effectiveRange: nil) as? Int ?? 0) == ancestors {
                 continue
             }
             let color = style.color(for: kind)
-            storage.addAttributes([.paragraphStyle: paragraphStyle, .foregroundColor: struck ? EditorStyle.faded(color) : color], range: paragraph.full)
+            // The item's own tick fades its text once more, but not its box.
+            let textFade = ancestors + (kind.isChecked ? 1 : 0)
+            storage.addAttributes([.paragraphStyle: paragraphStyle, .foregroundColor: EditorStyle.faded(color, levels: textFade)], range: paragraph.full)
             if let marker {
                 storage.addAttribute(.yidhanListMarker, value: marker, range: paragraph.full)
             } else {
@@ -628,8 +620,8 @@ final class NoteEditorController: NSObject {
             } else {
                 storage.removeAttribute(.strikethroughStyle, range: paragraph.full)
             }
-            if insideTicked {
-                storage.addAttribute(.yidhanMarkerFaded, value: true, range: paragraph.full)
+            if ancestors > 0 {
+                storage.addAttribute(.yidhanMarkerFaded, value: ancestors, range: paragraph.full)
             } else {
                 storage.removeAttribute(.yidhanMarkerFaded, range: paragraph.full)
             }
@@ -656,7 +648,7 @@ final class NoteEditorController: NSObject {
     }
 
     /// The list layout of the run of list items around a paragraph.
-    private func listLayout(around paragraph: EditorParagraph) -> (ordinal: Int, itemCounts: [EditorListLevel: Int]) {
+    private func listLayout(around paragraph: EditorParagraph) -> (ordinal: Int, itemCounts: [EditorListLevel: Int], tickedAncestors: Int) {
         var first = paragraph
         while first.content.location > 0 {
             let previous = engine.paragraph(at: first.content.location - 1)
@@ -672,7 +664,7 @@ final class NoteEditorController: NSObject {
             current = item.terminator.map { engine.paragraph(at: $0 + 1) }
         }
         let layout = Self.listLayout(kinds)
-        return (layout.ordinals[index], layout.itemCounts)
+        return (layout.ordinals[index], layout.itemCounts, EditorBlockKind.tickedAncestors(kinds)[index])
     }
 
     /// Places the marker of an empty last list item. That paragraph has no characters (its
@@ -692,18 +684,20 @@ final class NoteEditorController: NSObject {
         let layout = listLayout(around: last)
         let ordinal = layout.ordinal
         let style = self.style
-        let font = style.markerFont(for: kind)
         let label = EditorStyle.markerLabel(kind: kind, ordinal: ordinal)
         trailingMarkerLabel = label
-        trailingMarker.attributedText = style.markerString(label, kind: kind, faded: false)
+        // Drawn as `ListItemLayoutFragment` draws the markers of the items with text, and
+        // faded the same inside a ticked item.
+        let drawing = style.markerDrawing(label, kind: kind, fadeLevels: layout.tickedAncestors)
+        trailingMarker.drawing = drawing
         trailingMarker.sizeToFit()
         // The caret spans the line's ascender to descender, so its bottom less the
-        // descender is the baseline. A label's baseline sits one ascender below its top.
+        // descender is the baseline. The drawing's baseline sits `ascent` below its top.
         let caret = textView.caretRect(for: end)
         let baseline = caret.maxY + style.font(for: kind, marks: []).descender
         let indent = kind.listPath.map { style.listIndent(path: $0, itemCounts: layout.itemCounts) } ?? 0
         let trailingEdge = textView.textContainerInset.left + style.markerTrailingEdge(listIndent: indent, kind: kind)
-        trailingMarker.frame.origin = CGPoint(x: trailingEdge - trailingMarker.bounds.width, y: baseline - font.ascender)
+        trailingMarker.frame.origin = CGPoint(x: trailingEdge - trailingMarker.bounds.width, y: baseline - drawing.ascent)
         trailingMarker.isHidden = false
     }
 
@@ -876,13 +870,13 @@ extension NoteEditorController: @preconcurrency NSTextLayoutManagerDelegate {
         }
         let style = self.style
         let indent = (paragraph.attributedString.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)?.headIndent ?? 0
-        let faded = paragraph.attributedString.attribute(.yidhanMarkerFaded, at: 0, effectiveRange: nil) != nil
+        let fadeLevels = paragraph.attributedString.attribute(.yidhanMarkerFaded, at: 0, effectiveRange: nil) as? Int ?? 0
         let fragment = ListItemLayoutFragment(textElement: textElement, range: textElement.elementRange)
         fragment.marker = ListItemLayoutFragment.Marker(
             label: label,
-            string: style.markerString(label, kind: kind, faded: faded),
+            drawing: style.markerDrawing(label, kind: kind, fadeLevels: fadeLevels),
             font: style.markerFont(for: kind),
-            color: faded ? EditorStyle.faded(EditorStyle.marker) : EditorStyle.marker,
+            color: EditorStyle.faded(EditorStyle.marker, levels: fadeLevels),
             trailingEdge: style.markerTrailingEdge(listIndent: indent, kind: kind)
         )
         return fragment

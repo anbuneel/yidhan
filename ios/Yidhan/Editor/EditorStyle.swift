@@ -24,7 +24,7 @@ struct EditorStyle {
     static let onAccent = uiColor(Theme.onAccent)
 
     /// The marker labels of a task item, as `.yidhanListMarker` holds them. The box is
-    /// drawn as the reader's symbol, not as these characters (`markerString`).
+    /// drawn as the reader's symbol, not as these characters (`markerDrawing`).
     nonisolated static let uncheckedLabel = "\u{2610}"
     nonisolated static let checkedLabel = "\u{2611}"
 
@@ -34,8 +34,15 @@ struct EditorStyle {
     /// 60% opacity, as on the web (`li[data-checked="true"] > div`).
     static let checkedOpacity: CGFloat = 0.6
 
-    static func faded(_ color: UIColor) -> UIColor {
-        UIColor { traits in color.resolvedColor(with: traits).withAlphaComponent(checkedOpacity) }
+    /// `color` faded once for each ticked item it is inside: the web's `opacity: 0.6`
+    /// compounds, so text in a ticked item inside a ticked item is at 36%.
+    static func faded(_ color: UIColor, levels: Int = 1) -> UIColor {
+        guard levels > 0 else { return color }
+        let alpha = pow(checkedOpacity, CGFloat(levels))
+        return UIColor { traits in
+            let resolved = color.resolvedColor(with: traits)
+            return resolved.withAlphaComponent(resolved.cgColor.alpha * alpha)
+        }
     }
 
     static func uiColor(_ color: Color) -> UIColor {
@@ -166,31 +173,30 @@ struct EditorStyle {
     /// The width of the widest marker in a list of this length.
     func markerWidth(kind: EditorBlockKind, itemCount: Int) -> CGFloat {
         let label = Self.markerLabel(kind: kind, ordinal: max(itemCount, 1))
-        return ceil(markerString(label, kind: kind, faded: false).size().width)
+        return ceil(markerDrawing(label, kind: kind, fadeLevels: 0).size.width)
     }
 
     /// The marker as drawn: its label in the marker font and the accent colour, or for a
     /// task item the reader's box (`TaskCheckbox`): an outlined square in the tertiary
-    /// text colour, or an accent square with an on-accent check, semibold, sized by the
-    /// text's font and sitting on its baseline. `faded` is for an item inside a ticked one.
-    func markerString(_ label: String, kind: EditorBlockKind, faded: Bool) -> NSAttributedString {
+    /// text colour, or an accent square with an on-accent check, semibold, at the text's
+    /// size, its baseline on the text's. `fadeLevels` is how many ticked items the item is
+    /// inside; an item's own tick does not fade its own box, as on the web.
+    func markerDrawing(_ label: String, kind: EditorBlockKind, fadeLevels: Int) -> MarkerDrawing {
         let font = markerFont(for: kind)
         guard Self.isCheckbox(label) else {
-            let color = faded ? Self.faded(Self.marker) : Self.marker
-            return NSAttributedString(string: label, attributes: [.font: font, .foregroundColor: color])
+            let color = Self.faded(Self.marker, levels: fadeLevels)
+            return MarkerDrawing(text: NSAttributedString(string: label, attributes: [.font: font, .foregroundColor: color]), font: font)
         }
         let checked = label == Self.checkedLabel
-        let colors = checked ? [Self.onAccent, Self.marker] : [Self.checkbox]
-        let shape = UIImage.SymbolConfiguration(font: font).applying(UIImage.SymbolConfiguration(weight: .semibold))
-        let configuration = shape.applying(UIImage.SymbolConfiguration(paletteColors: colors.map { faded ? Self.faded($0) : $0 }))
+        let colors = (checked ? [Self.onAccent, Self.marker] : [Self.checkbox]).map { Self.faded($0, levels: fadeLevels) }
+        // The point size and weight are set apart: a configuration made from the font
+        // keeps the custom font's regular weight, and the box drew thinner than the reader's.
+        let shape = UIImage.SymbolConfiguration(pointSize: font.pointSize, weight: .semibold)
+        let configuration = shape.applying(UIImage.SymbolConfiguration(paletteColors: colors))
         guard let image = UIImage(systemName: checked ? "checkmark.square.fill" : "square", withConfiguration: configuration) else {
-            return NSAttributedString(string: label, attributes: [.font: font])
+            return MarkerDrawing(text: NSAttributedString(string: label, attributes: [.font: font]), font: font)
         }
-        let attachment = NSTextAttachment(image: image)
-        attachment.bounds = CGRect(x: 0, y: -(image.baselineOffsetFromBottom ?? 0), width: image.size.width, height: image.size.height)
-        let string = NSMutableAttributedString(attachment: attachment)
-        string.addAttribute(.font, value: font, range: NSRange(location: 0, length: string.length))
-        return string
+        return MarkerDrawing(box: image)
     }
 
     /// A list item's text is indented by `listIndent`, on every line; the marker is

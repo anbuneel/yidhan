@@ -264,7 +264,12 @@ final class BuildProbe: @unchecked Sendable {
     var build: ExportController.Build {
         { [self] _, _, isCancelled in
             lock.withLock { started = true }
-            let deadline = Date().addingTimeInterval(5)
+            // A hang guard, not the property: the property is that cancellation arrives,
+            // and a build that never sees it still fails the test. The cancellation reaches
+            // here through main-actor hops (lock, the library's observation, `stop`), which
+            // wait behind every other test in a parallel run. On CI 5 seconds was not
+            // enough under that load; 60 is, and still ends a real hang.
+            let deadline = Date().addingTimeInterval(60)
             while Date() < deadline {
                 if isCancelled() {
                     lock.withLock { cancelled = true }

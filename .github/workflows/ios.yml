@@ -137,9 +137,20 @@ jobs:
       # verdict, and swift-note-html.json is checked against what the serializer writes.
       # The web side of swift-vectors.json is src/lib/__tests__/swiftVectors.test.ts, in
       # ci.yml's test run.
+      #
+      # SearchScaleTests is skipped here and runs alone in the next step. It measures a
+      # keystroke against a wall-clock limit on the main thread (50 ms), and in this
+      # parallel run the OS can deschedule that thread for longer whatever the code does:
+      # it failed there at 91 ms while the runner was busy with the other suites.
       - name: Test YidhanCore
         working-directory: ios/YidhanCore
-        run: swift test
+        run: swift test --skip SearchScaleTests
+
+      # The search timing tests on their own, so a keystroke's time is the search's and
+      # not the runner's load.
+      - name: Test search timing alone
+        working-directory: ios/YidhanCore
+        run: swift test --filter SearchScaleTests --no-parallel
 
       - name: Build the app for the simulator
         run: |

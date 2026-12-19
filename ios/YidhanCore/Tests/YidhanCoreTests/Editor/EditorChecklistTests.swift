@@ -12,6 +12,41 @@ import Testing
 
     static func checklist(_ items: String...) -> String { "<ul data-type=\"taskList\">\(items.joined())</ul>" }
 
+    // MARK: Inside a ticked item
+
+    /// `tickedAncestors` for kinds written in the text form ("tl 1/x", "tl 1/ul 2"), or "p".
+    static func tickedAncestors(_ kinds: String...) -> [Int] {
+        EditorBlockKind.tickedAncestors(kinds.map { $0 == "p" ? .paragraph : EditorBlockKind(attributeValue: $0)! })
+    }
+
+    @Test func everythingNestedInATickedItemIsInsideIt() {
+        // A ticked item, a task item and a bullet item nested in it, two levels down, then
+        // the next item of the outer list.
+        #expect(Self.tickedAncestors("tl 1/x", "tl 1/tl 2", "tl 1/tl 2/ul 3", "tl 1/ul 4", "tl 1") == [0, 1, 1, 1, 0])
+        // Ticked two levels up, with an unticked item in between.
+        #expect(Self.tickedAncestors("tl 1/x", "tl 1/tl 2", "tl 1/tl 2/tl 3") == [0, 1, 1])
+        // A ticked item nested in an unticked one: only its own children.
+        #expect(Self.tickedAncestors("tl 1", "tl 1/tl 2/x", "tl 1/tl 2/tl 3", "tl 1/tl 4") == [0, 0, 1, 0])
+    }
+
+    @Test func aTickedItemInsideATickedItemCountsTwice() {
+        // The web's opacity compounds: what sits in two ticked items is faded twice.
+        #expect(Self.tickedAncestors("tl 1/x", "tl 1/tl 2/x", "tl 1/tl 2/tl 3", "tl 1/tl 2/tl 3/ul 4", "tl 1/tl 2") == [0, 1, 2, 2, 1])
+    }
+
+    @Test func tickedAncestorsDoesNotFireOutsideATickedItem() {
+        // An item's own tick: its own box is not faded.
+        #expect(Self.tickedAncestors("tl 1/x") == [0])
+        // Nested in an unticked item beside a ticked one.
+        #expect(Self.tickedAncestors("tl 1/x", "tl 1", "tl 1/tl 2") == [0, 0, 0])
+        // Back out of a ticked item, then into a new unticked one.
+        #expect(Self.tickedAncestors("tl 1/x", "tl 1/tl 2", "tl 1", "tl 1/tl 3") == [0, 1, 0, 0])
+        // A paragraph ends the run; a ticked item before it fades nothing after it.
+        #expect(Self.tickedAncestors("tl 1/x", "p", "tl 2", "tl 2/tl 3") == [0, 0, 0, 0])
+        // Bullet and numbered lists have no ticks.
+        #expect(Self.tickedAncestors("ul 1", "ul 1/ol 2", "p") == [0, 0, 0])
+    }
+
     // MARK: Opening
 
     @Test func aChecklistOpensEditableAndRoundTripsByteForByte() throws {

@@ -10,7 +10,9 @@
  *    as in the headless pipeline, so the list edits iOS is checked against are the web's.
  *    The paste and typing cases (167-5) run the same way: a paste goes through the real
  *    editor's `handlePaste` and paste rules, and typing through its SmartTypography input
- *    rules, so the headless copies of them cannot drift.
+ *    rules, so the headless copies of them cannot drift. The `checklistEdit` cases (178-2)
+ *    do too: the checklist button, and a click on a task item's box, which the corpus
+ *    script records with its own copy of TaskItem's handler.
  * 4. Every document in `swift-note-html.json`, which the Swift tests write with
  *    `serializeForSave`, loads in the real `RichTextEditor` with no change to its HTML
  *    and no update event, even after a transaction. A note iOS saves is one the web
@@ -42,7 +44,7 @@ import {
 
 interface WebCase {
   name: string;
-  source: 'editor' | 'import' | 'verbatim' | 'edit';
+  source: 'editor' | 'import' | 'verbatim' | 'edit' | 'checklistEdit';
   expect: string;
   input: string;
   stored: string;
@@ -157,6 +159,19 @@ describe('web-note-html.json is what the web stores', () => {
   });
 });
 
+/** Replays an edit case in the real editor and in the headless pipeline. */
+async function replayEdit(entry: WebCase) {
+  const { editor, unmount } = await mountEditor(entry.input);
+  try {
+    const caret = runEditSteps(editor, entry.steps ?? []);
+    expect(sanitizeHtml(editor.getHTML())).toBe(entry.storedAfterEdit);
+    expect(caret).toEqual(entry.caretAfterEdit);
+    expect(editorStoredFormAfter(entry.input, entry.steps ?? [])).toEqual({ stored: entry.storedAfterEdit, caret: entry.caretAfterEdit });
+  } finally {
+    unmount();
+  }
+}
+
 describe('the edits in web-note-html.json (lists, paste, typing) are what the real editor does', () => {
   const edits = webCorpus.cases.filter((entry) => entry.source === 'edit');
 
@@ -164,13 +179,55 @@ describe('the edits in web-note-html.json (lists, paste, typing) are what the re
     expect(edits.length).toBeGreaterThan(100);
   });
 
-  it.each(edits)('$name', async (entry) => {
-    const { editor, unmount } = await mountEditor(entry.input);
+  it.each(edits)('$name', replayEdit);
+});
+
+describe('the checklist edits in web-note-html.json are what the real editor does', () => {
+  const edits = webCorpus.cases.filter((entry) => entry.source === 'checklistEdit');
+
+  it('has checklist cases, each with the checklist button or a box tick', () => {
+    expect(edits.length).toBeGreaterThan(30);
+    for (const entry of edits) {
+      expect(entry.steps?.some((step) => 'check' in step || ('command' in step && step.command === 'taskList')), entry.name).toBe(true);
+    }
+  });
+
+  it.each(edits)('$name', replayEdit);
+});
+
+describe('a box tick in the real editor', () => {
+  const box = (checked: boolean, text: string) =>
+    `<li data-checked="${checked}" data-type="taskItem"><label><input type="checkbox"${checked ? ' checked=""' : ''} disabled=""><span></span></label><div><p>${text}</p></div></li>`;
+  const note = `<ul data-type="taskList">${box(false, 'one')}${box(false, 'two')}</ul><p>end</p>`;
+
+  it('ticks only the item clicked, and a second click unticks it', async () => {
+    const { editor, unmount } = await mountEditor(note);
     try {
-      const caret = runEditSteps(editor, entry.steps ?? []);
-      expect(sanitizeHtml(editor.getHTML())).toBe(entry.storedAfterEdit);
-      expect(caret).toEqual(entry.caretAfterEdit);
-      expect(editorStoredFormAfter(entry.input, entry.steps ?? [])).toEqual({ stored: entry.storedAfterEdit, caret: entry.caretAfterEdit });
+      runEditSteps(editor, [{ check: 1 }]);
+      expect(sanitizeHtml(editor.getHTML())).toBe(`<ul data-type="taskList">${box(false, 'one')}${box(true, 'two')}</ul><p>end</p>`);
+      runEditSteps(editor, [{ check: 1 }]);
+      expect(sanitizeHtml(editor.getHTML())).toBe(note);
+    } finally {
+      unmount();
+    }
+  });
+
+  it('is refused for a paragraph that is not in a task item', async () => {
+    const { editor, unmount } = await mountEditor(note);
+    try {
+      expect(() => runEditSteps(editor, [{ check: 2 }])).toThrow(/not a task item/);
+      expect(sanitizeHtml(editor.getHTML())).toBe(note);
+    } finally {
+      unmount();
+    }
+  });
+
+  it('changes nothing in an editor that is not editable', async () => {
+    const { editor, unmount } = await mountEditor(note);
+    try {
+      editor.setEditable(false);
+      runEditSteps(editor, [{ check: 0 }]);
+      expect(sanitizeHtml(editor.getHTML())).toBe(note);
     } finally {
       unmount();
     }

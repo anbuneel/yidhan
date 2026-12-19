@@ -4,6 +4,10 @@ import Testing
 
 // 5,000 made-up notes: the index builds off the main actor in reasonable time, and a
 // keystroke does not wait for the index or for the search.
+//
+// The limits are wall-clock time, so CI runs this suite alone, after the rest
+// (`.github/workflows/ios.yml`): in the parallel run a busy runner made a keystroke
+// take 91 ms with no change to the code.
 
 @MainActor
 @Suite("Search: a large library", .serialized)

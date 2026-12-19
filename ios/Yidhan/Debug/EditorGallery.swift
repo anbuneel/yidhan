@@ -17,8 +17,9 @@ import YidhanCore
 /// `-EditorSelfCheck` runs `EditorSelfCheck` on a real text view instead, prints the
 /// result and exits.
 ///
-/// `-EditorBesideReader lists` (or `hundred`, or `emptyLast`) shows one note in the editor above and the
-/// reader below, to compare list drawing (167-4).
+/// `-EditorGallery -EditorBesideReader lists` (or `hundred`, `emptyLast` or `checklist`) shows one
+/// note in the editor above and the reader below, to compare list drawing (167-4) and task
+/// boxes (178). Without `-EditorGallery` the app opens as usual.
 struct EditorGallery: View {
     static var isRequested: Bool {
         let arguments = ProcessInfo.processInfo.arguments
@@ -139,7 +140,10 @@ private struct EditorWithReadout: View {
 
 /// The same note in the editor (top) and the reader (bottom). `lists` has a bullet
 /// list and a twelve-item numbered list; `hundred` is a 101-item numbered list shown
-/// at its end, for three-digit numbers.
+/// at its end, for three-digit numbers; `emptyLast` ends in an empty numbered item.
+/// `checklist` has unticked and ticked task items, one that wraps, a ticked item with a
+/// nested task list, a task list in a bullet item and a bullet list in a task item, and
+/// ends in an empty task item inside a ticked one, whose box is drawn faded.
 struct EditorBesideReaderScreen: View {
     let variant: String
     @State private var controller: NoteEditorController?
@@ -148,12 +152,37 @@ struct EditorBesideReaderScreen: View {
         if variant == "emptyLast" {
             return "<p>The last item is empty.</p><ol>" + (1...9).map { "<li><p>Item \($0)</p></li>" }.joined() + "<li><p></p></li></ol>"
         }
+        if variant == "checklist" {
+            return Self.checklistHTML
+        }
         if variant == "hundred" {
             return "<p>Numbers past 99.</p><ol>" + (1...101).map { "<li><p>Step \($0)</p></li>" }.joined() + "</ol><p></p>"
         }
         let bullets = ["Bread and butter", "A long item that wraps onto a second line, so the indent of both lines shows", "Tea"]
         return "<p>Lists in the editor and the reader.</p><ul>" + bullets.map { "<li><p>\($0)</p></li>" }.joined()
             + "</ul><ol>" + (1...12).map { "<li><p>Item \($0)</p></li>" }.joined() + "</ol><p></p>"
+    }
+
+    /// The `checklist` note, in the stored form, so the editor opens it editable.
+    static var checklistHTML: String {
+        func item(_ text: String, checked: Bool = false, _ lists: String = "") -> String {
+            let box = checked ? "<input type=\"checkbox\" checked=\"\" disabled=\"\">" : "<input type=\"checkbox\" disabled=\"\">"
+            return "<li data-checked=\"\(checked)\" data-type=\"taskItem\"><label>\(box)<span></span></label><div><p>\(text)</p>\(lists)</div></li>"
+        }
+        func tasks(_ items: String...) -> String { "<ul data-type=\"taskList\">\(items.joined())</ul>" }
+        return "<p>Checklists in the editor and the reader.</p>"
+            + tasks(
+                item("Unticked"),
+                item("Ticked", checked: true),
+                item("A long item that wraps onto a second line, so the box sits on the first line"),
+                item("Ticked, with a nested list", checked: true, tasks(item("Nested, unticked"), item("Nested, ticked", checked: true)))
+            )
+            + "<p>Mixed nesting.</p>"
+            + "<ul><li><p>A bullet holding a checklist</p>\(tasks(item("A task in a bullet")))</li></ul>"
+            + "<p>And the other way.</p>"
+            + tasks(item("A task holding bullets", checked: false, "<ul><li><p>A bullet in a task</p></li></ul>"))
+            + "<p>An empty last item inside a ticked one.</p>"
+            + tasks(item("Ticked, ending in an empty item", checked: true, tasks(item(""))))
     }
 
     var body: some View {
