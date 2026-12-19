@@ -1,7 +1,7 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { TagFilterBar } from './TagFilterBar';
+import { TagFilterBar, countRows } from './TagFilterBar';
 import { TagPill } from './TagPill';
 import { TAG_COLORS, type Tag, type TagColor } from '../types';
 
@@ -117,7 +117,7 @@ describe('TagFilterBar', () => {
     try {
       const { props } = renderBar();
 
-      // Mobile never renders desktop collapse controls, keeping all tags and "+ Tag" on one row.
+      // Three tags fit, so there is nothing to collapse and no control.
       expect(screen.queryByRole('button', { name: /Show \d+ more tags/i })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Collapse tags' })).toBeNull();
 
@@ -165,56 +165,6 @@ describe('TagFilterBar', () => {
     }
   });
 
-  it('preserves desktop two-row collapse and expand behaviour when tags overflow', async () => {
-    const user = userEvent.setup({ delay: null });
-    const originalWidth = window.innerWidth;
-    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1024 });
-    const getRectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      if (this.hasAttribute('data-tag-pill')) {
-        // Place the third tag beyond the 2-row 108px desktop threshold.
-        const isOverflow = this.textContent?.includes('Reading');
-        return {
-          top: isOverflow ? 116 : 0,
-          bottom: isOverflow ? 148 : 36,
-          left: 0,
-          right: 80,
-          width: 80,
-          height: 36,
-          x: 0,
-          y: isOverflow ? 116 : 0,
-          toJSON: () => ({}),
-        } as DOMRect;
-      }
-      return {
-        top: 0,
-        bottom: 150,
-        left: 0,
-        right: 900,
-        width: 900,
-        height: 150,
-        x: 0,
-        y: 0,
-        toJSON: () => ({}),
-      } as DOMRect;
-    });
-
-    try {
-      renderBar();
-      const expandButton = await screen.findByRole('button', { name: 'Show 1 more tags' });
-      expect(expandButton).toHaveAttribute('aria-expanded', 'false');
-
-      await user.click(expandButton);
-      const collapseButton = screen.getByRole('button', { name: 'Collapse tags' });
-      expect(collapseButton).toHaveAttribute('aria-expanded', 'true');
-
-      await user.click(collapseButton);
-      expect(await screen.findByRole('button', { name: 'Show 1 more tags' })).toBeInTheDocument();
-    } finally {
-      getRectSpy.mockRestore();
-      Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: originalWidth });
-    }
-  });
-
   it('keeps TagPill remove control full-size and directly interactive below 640px', async () => {
     const user = userEvent.setup({ delay: null });
     const onRemove = vi.fn();
@@ -228,5 +178,131 @@ describe('TagFilterBar', () => {
     await user.click(removeButton);
     expect(onRemove).toHaveBeenCalledTimes(1);
     expect(onClick).not.toHaveBeenCalled();
+  });
+});
+
+describe('countRows', () => {
+  it('wraps as flex-wrap does', () => {
+    expect(countRows([], 8, 100)).toBe(1);
+    expect(countRows([40, 40], 10, 100)).toBe(1);
+    expect(countRows([40, 40, 40], 10, 100)).toBe(2);
+    // An item wider than the row still takes a row of its own.
+    expect(countRows([150, 40], 10, 100)).toBe(2);
+  });
+
+  it('treats a row that fits by less than half a pixel as full', () => {
+    expect(countRows([50, 49.7], 0, 100)).toBe(2);
+    expect(countRows([50, 49], 0, 100)).toBe(1);
+  });
+});
+
+// jsdom lays nothing out, so each test gives the row a width and every item 80px:
+// five items to a 410px row, ten in the two collapsed rows.
+describe('TagFilterBar collapse (issue #27)', () => {
+  const ROW_WIDTH = 410;
+  const ITEM_WIDTH = 80;
+  const many = Array.from({ length: 25 }, (_, i) => tag(`t${i + 1}`, `tag${i + 1}`, 'forest'));
+  const originalWidth = window.innerWidth;
+
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('flex-wrap') ? ROW_WIDTH : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+      () => ({ width: ITEM_WIDTH, height: 36, top: 0, left: 0, right: ITEM_WIDTH, bottom: 36, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect,
+    );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: originalWidth });
+  });
+
+  const setWidth = (width: number) =>
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: width });
+  const shownTags = () => screen.queryAllByRole('button', { name: /^Filter by/ }).map((b) => b.textContent);
+
+  describe.each([
+    ['a phone', 390],
+    ['desktop', 1024],
+  ])('on %s', (_where, width) => {
+    beforeEach(() => setWidth(width));
+
+    it('shows no control when the tags fit', () => {
+      renderBar();
+      expect(shownTags()).toEqual(['Journal', 'Ideas', 'Reading']);
+      expect(screen.queryByRole('button', { name: /more tags|Collapse tags/ })).toBeNull();
+    });
+
+    it('collapses 25 tags to two rows, then expands and collapses again', async () => {
+      const user = userEvent.setup({ delay: null });
+      renderBar([], { tags: many });
+
+      // All notes, 7 tags, + Tag and the control: ten items, two rows.
+      expect(shownTags()).toEqual(many.slice(0, 7).map((t) => t.name));
+      const control = screen.getByRole('button', { name: 'Show 18 more tags' });
+      expect(control).toHaveAttribute('aria-expanded', 'false');
+      expect(control).toHaveTextContent('+18');
+      expect(screen.getByRole('button', { name: 'Add tag' })).toBeInTheDocument();
+
+      await user.click(control);
+      expect(shownTags()).toHaveLength(25);
+      expect(control).toHaveAttribute('aria-expanded', 'true');
+      expect(control).toHaveAccessibleName('Collapse tags');
+      // The same button, so focus stays on it.
+      expect(control).toHaveFocus();
+
+      await user.keyboard('{Enter}');
+      expect(shownTags()).toHaveLength(7);
+      expect(control).toHaveAccessibleName('Show 18 more tags');
+      expect(control).toHaveFocus();
+    });
+
+    it('keeps collapsed tags out of the tab order', async () => {
+      const user = userEvent.setup({ delay: null });
+      const { container } = renderBar([], { tags: many });
+      const collapsed = container.querySelectorAll('[data-collapsed-tag]');
+      expect(collapsed).toHaveLength(18);
+      for (const wrapper of collapsed) {
+        expect(wrapper).toHaveAttribute('inert');
+        expect(wrapper).toHaveStyle({ visibility: 'hidden', position: 'absolute' });
+      }
+
+      screen.getByRole('button', { name: 'Add tag' }).focus();
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Show 18 more tags' })).toHaveFocus();
+    });
+
+    it('shows a selected tag from the collapsed part', () => {
+      renderBar(['t20'], { tags: many });
+      // It takes the place of the seventh tag.
+      expect(shownTags()).toEqual([...many.slice(0, 6).map((t) => t.name), 'tag20']);
+      expect(screen.getByRole('button', { name: 'Filter by tag20' })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('button', { name: 'Show 18 more tags' })).toBeInTheDocument();
+    });
+  });
+
+  it('gives the control a 44px touch target on a phone', () => {
+    setWidth(390);
+    renderBar([], { tags: many });
+    const control = screen.getByRole('button', { name: /more tags/ });
+    expect(control.className).toMatch(/(^|\s)min-h-11(\s|$)/);
+    expect(control.className).toMatch(/(^|\s)min-w-11(\s|$)/);
+  });
+
+  it('drops the control when tags are deleted down to what fits', () => {
+    const { rerender, props } = renderBar([], { tags: many });
+    expect(screen.getByRole('button', { name: 'Show 18 more tags' })).toBeInTheDocument();
+
+    rerender(<TagFilterBar {...props} tags={many.slice(0, 4)} />);
+    expect(shownTags()).toHaveLength(4);
+    expect(screen.queryByRole('button', { name: /more tags|Collapse tags/ })).toBeNull();
+  });
+
+  it('shows every tag when the row cannot be measured', () => {
+    vi.mocked(Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')!.get!).mockReturnValue(0);
+    renderBar([], { tags: many });
+    expect(shownTags()).toHaveLength(25);
+    expect(screen.queryByRole('button', { name: /more tags/ })).toBeNull();
   });
 });
