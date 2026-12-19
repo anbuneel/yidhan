@@ -268,7 +268,16 @@ export function useNotesSync({
   const loading =
     loadingState ||
     (Boolean(userId) && keys !== null && (loadedFor?.userId !== userId || loadedFor?.keys !== keys));
-  const [tags, setTags] = useState<Tag[]>([]);
+  const [tags, setTagsState] = useState<Tag[]>([]);
+  // Counts every change to the tag list except a reload's read, as `listVersionRef`
+  // does for notes. A reload applies its tags read only if the count did not move
+  // during it; otherwise the read predates a tag created, renamed or deleted
+  // meanwhile, and applying it would undo that change on screen (issue #304).
+  const tagsVersionRef = useRef(0);
+  const setTags = useCallback<Dispatch<SetStateAction<Tag[]>>>((action) => {
+    tagsVersionRef.current += 1;
+    setTagsState(action);
+  }, []);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [fadedNotesCount, setFadedNotesCount] = useState(0);
   const [hydrationBypassed, setHydrationBypassed] = useState(false);
@@ -376,10 +385,19 @@ export function useNotesSync({
     if (result.status === 'deferred') deferRefreshRef.current();
     // Tags do not race with the list, so they refresh even when the notes deferred.
     // A failed tags read does not undo the notes that applied, so it is not thrown.
+    // A tags read that loses to a tag write is retried: the write reached IndexedDB
+    // before it reached the list, so a fresh read includes it.
     try {
-      const refreshedTags = await fetchTagsOffline(userId);
-      if (ended()) return ENDED;
-      if (refreshId === refreshIdRef.current) setTags(refreshedTags);
+      for (let read = 0; read < MAX_REFRESH_READS; read++) {
+        const tagsVersionAtRead = tagsVersionRef.current;
+        const refreshedTags = await fetchTagsOffline(userId);
+        if (ended()) return ENDED;
+        if (refreshId !== refreshIdRef.current) break;
+        if (tagsVersionAtRead === tagsVersionRef.current) {
+          setTagsState(refreshedTags);
+          break;
+        }
+      }
     } catch (error) {
       console.error(error);
     }
@@ -781,7 +799,13 @@ export function useNotesSync({
 
     if (isHydrating) return;
 
-    fetchTagsOffline(userId).then(setTags).catch(console.error);
+    // The first read loses to a tag write made while it ran, as a reload's does.
+    const tagsVersionAtRead = tagsVersionRef.current;
+    fetchTagsOffline(userId)
+      .then((initialTags) => {
+        if (tagsVersionAtRead === tagsVersionRef.current) setTagsState(initialTags);
+      })
+      .catch(console.error);
 
     const unsubscribeTags = subscribeToTags(
       userId,
@@ -832,6 +856,7 @@ export function useNotesSync({
     reportRealtimePersistenceFailure,
     scheduleSyncRefresh,
     scheduleFadedNotesCountRefresh,
+    setTags,
   ]);
 
   // --- Faded count ----------------------------------------------------------
