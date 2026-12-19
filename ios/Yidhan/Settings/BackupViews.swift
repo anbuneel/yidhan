@@ -142,16 +142,18 @@ struct BackupPassphraseSheet: View {
                     .onSubmit(create)
             }
             .padding(.bottom, 12)
-            Text(BackupCopy.strengthHint(passphrase))
-                .hintStyle()
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.bottom, 12)
         }
         // Pinned above the keyboard: with both fields up, the explanation pushes the
-        // button under the keyboard, and the refusal with it.
+        // button under the keyboard, and the refusal with it. The strength line sits in
+        // the bar too, where the refusal replaces it, so neither is cut by the bar.
         .pinnedActions {
             if let error {
                 SessionNotice(text: error)
+                    .padding(.bottom, 12)
+            } else {
+                Text(BackupCopy.strengthHint(passphrase))
+                    .hintStyle()
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 12)
             }
             SessionPrimaryButton(title: BackupCopy.create, action: create)
