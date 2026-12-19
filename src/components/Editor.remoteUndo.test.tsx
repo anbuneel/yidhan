@@ -71,6 +71,14 @@ type Save = (note: Note) => Promise<void>;
 interface HarnessApi {
   /** Another device's copy of the open note arriving through sync. */
   remote: (content: string) => void;
+  /** Another device's copy, with any fields it changed. */
+  remoteNote: (patch: Partial<Note>) => void;
+  /** Leave the note: the Editor unmounts, as on Back or a switch. */
+  leave: () => void;
+  /** Open the note again in a new Editor. */
+  reopen: () => void;
+  /** The list's copy of the note now. */
+  stored: () => Note;
 }
 
 /** As the app: a save updates the list's copy at once, so its echo is the prop. */
@@ -81,13 +89,23 @@ function Harness({ save, api, released, onKeptReplacedDraft }: {
   onKeptReplacedDraft: (note: Note) => void;
 }) {
   const [note, setNote] = useState(base);
+  const [open, setOpen] = useState(true);
+  const [mounts, setMounts] = useState(0);
   const onUpdate = useCallback(async (updated: Note) => {
     setNote(updated);
     await save(updated);
   }, [save]);
-  api.current = { remote: (content) => act(() => setNote((prev) => ({ ...prev, content }))) };
+  api.current = {
+    remote: (content) => act(() => setNote((prev) => ({ ...prev, content }))),
+    remoteNote: (patch) => act(() => setNote((prev) => ({ ...prev, ...patch }))),
+    leave: () => act(() => setOpen(false)),
+    reopen: () => act(() => { setOpen(true); setMounts((n) => n + 1); }),
+    stored: () => note,
+  };
+  if (!open) return null;
   return (
     <Editor
+      key={mounts}
       note={note}
       tags={[]}
       userId="user-1"
@@ -404,6 +422,56 @@ describe('undo after a remote update (issue #284)', () => {
     await autosave();
 
     expect(save).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * The banner does not hold autosave (issue #307). A save of the writer's words over
+ * another device's edit first keeps that edit as a new note.
+ */
+describe('saving over another device\'s edit while the banner is up (issue #307)', () => {
+  let api: { current: HarnessApi | null };
+  let save: Mock<Save>;
+  let onKeptReplacedDraft: Mock<(note: Note) => void>;
+  const remoteCopy = createMockNote({ id: 'note-remote-copy', title: 'Shared (other device)', content: '<p>Remote words</p>' });
+  const KEPT_REMOTE = 'The other device\'s version was kept as a new note.';
+
+  async function mount() {
+    render(<Harness save={save} api={api} released={false} onKeptReplacedDraft={onKeptReplacedDraft} />);
+    await waitFor(() => expect(tiptap.current).not.toBeNull());
+  }
+
+  /** The other device's text, wherever the writer can still reach it. */
+  function reachableCopies(): string[] {
+    const kept = keep.keepReleasedDraft.mock.calls.map((call) => call[3] as string);
+    return [api.current!.stored().content, ...kept];
+  }
+
+  beforeEach(() => {
+    tiptap.current = null;
+    api = { current: null };
+    save = vi.fn<Save>().mockResolvedValue(undefined);
+    onKeptReplacedDraft = vi.fn();
+    keep.keepReleasedDraft.mockReset().mockResolvedValue(remoteCopy);
+    resetNoteSaveQueue();
+    resetHeldSaves();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(useAuth).mockReturnValue({ user: { id: 'user-1' } } as unknown as ReturnType<typeof useAuth>);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('autosave keeps the other device\'s text when it saves the writer\'s words', async () => {
+    await mount();
+
+    typeText(' unsaved');
+    api.current!.remote('<p>Remote words</p>');
+    expect(screen.getByText('Updated on another device')).toBeInTheDocument();
+    await autosave();
+
+    expect(reachableCopies()).toContain('<p>Remote words</p>');
   });
 });
 
