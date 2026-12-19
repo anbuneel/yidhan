@@ -13,6 +13,7 @@
     "The editor batch (Esc in the note, New note button, page width, spellcheck) raised precache 1006.8 -> 1007.8 KB, limit raised to 1009 (DECISIONS.md, 2026-12-06). The target is unchanged.",
     "The design review work (PR #327: list view, first-line titles, focus return, empty search) raised appShellJs 279.7 -> 282.9 KB, limit raised to 284, and precache 1008.2 -> 1013.1 KB, limit raised to 1015 (DECISIONS.md, 2026-12-12, owner confirmed). Targets are unchanged; appShellJs is now 2.1 KB under its 285 KB target.",
     "Literata's latin roman and italic, a writing font the writer can pick (75 KB of woff2), raised precache 1014.5 -> 1089.5 KB, limit raised to 1091 (DECISIONS.md, 2026-12-12, owner approved). The target is unchanged.",
+    "A batch of five PRs open on 2026-12-19 (#379 tags reload and Never expiry, #381 the update banner copy, #382 the tag filter row, and the release notes of the iOS PRs #383 and #384) found main exactly on two limits: appShellJs 283.9 KB of 284, precache 1091.0 KB of 1091. Raised once on main, ahead of the batch, so the PRs do not each carry a raise: appShellJs to 285, its target, for a measured 284.4 KB with #379 and #382 together; precache to 1094, for about 1092.2 KB with all five, rounded up, plus 1 KB (DECISIONS.md, 2026-12-19, owner approved). Targets are unchanged. Lower precache to the measurement plus 1 KB if the batch lands smaller. The app shell has about 0.6 KB left under its target: the next change there needs a trim or a decision on the target.",
     "landingPageTotal: the browser spec counts every request until network idle; the build check can only count what index.html names, so it measures less.",
     "landingPageTotal and precache were raised on 2026-11-09 for the Newsreader display cut the owner chose for big titles (DECISIONS.md). Both targets moved with the limits, so the rule above still holds.",
     "precache.forbidden also keeps every HTML file but index.html out: the JavaScript-off documents for the public pages (item 60) serve only visitors who cannot run the worker."
@@ -30,7 +31,7 @@
     "reachesTargetWith": "step 5 (reached: 290.9 KB in the browser); raised for the display cut on 2026-11-09 (measured: 307.8 KB)"
   },
   "appShellJs": {
-    "limitKB": 284,
+    "limitKB": 285,
     "targetKB": 285,
     "measures": "JS to render the unlocked library, Editor excluded (gzip): the entry path, the app shell (lazy since step 5) and what it imports, and Sentry, which loads after load since step 2. Session Replay was removed (shell-size plan D2)",
     "reachesTargetWith": "shell-size PR 2 (reached: 278.8 KB, A1c); shell-size PR 5 measured 276.0 KB (A4, C20); PR #327 measured 282.9 KB. The 285 KB target was set after PR 2; the earlier 330 KB target was reached with step 7 (325.4 KB)"
@@ -42,7 +43,7 @@
     "reachesTargetWith": "step 5 (reached: 136.4 KB); shell-size PR 1 measured 116.1 KB; PR #320 measured 137.7 KB"
   },
   "precache": {
-    "limitKB": 1091,
+    "limitKB": 1094,
     "targetKB": 1108,
     "measures": "Precache transfer: every URL in dist/sw.js, counted once",
     "maxPngKB": 100,

@@ -19,6 +19,37 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-19 — Two bundle limits rise once, on main, ahead of five open PRs
+
+**Status:** Active
+
+**Why:** `main` sat exactly on two size limits: 283.9 KB of 284 for the app shell, and
+1091.0 KB of 1091 for the precache. Any PR that added web code or a release note failed
+`fast-checks`. Five PRs were open at once (#379, #381, #382, #383, #384). Three of them
+each raised the limits in their own commit, with their own entry here, and would have
+conflicted with each other at merge. One, an iOS PR, failed on its release note alone.
+
+**Decision:** The owner approved one raise on `main`, before the PRs merge. The PRs drop
+their own raises and rebase.
+
+- `appShellJs.limitKB` goes from 284 to 285, its target. #379 and #382 together measure
+  about 284.4 KB.
+- `precache.limitKB` goes from 1091 to 1094. All five together measure about 1092.2 KB;
+  that rounds up to 1093, plus the usual 1 KB of headroom. The target stays 1108.
+
+The app shell now has about 0.6 KB left under its 285 KB target. The next change to the
+shell needs a trim or a decision on the target; the limit cannot rise again without one.
+If the batch lands smaller than estimated, the precache limit drops to the measurement
+plus 1 KB.
+
+**Rejected:** Letting each PR carry its own raise. Three entries for one decision, three
+conflicts in the same lines, and a limit that depends on merge order.
+
+**Rejected:** Trimming instead. `main` had 0.1 KB of headroom, less than any of the fixes,
+and one failure came from a release note with no code behind it.
+
+---
+
 ## 2026-12-19 — The rest of the iOS editor and iOS backups start now, not after the App Store
 
 **Status:** Active
