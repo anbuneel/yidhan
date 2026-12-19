@@ -146,6 +146,18 @@ struct BackupRestoreTests {
         #expect(try harness.libraryNotes().first?.tags.map(\.id) == [existing.id])
     }
 
+    @Test func tagsThatDifferOnlyInCaseRestoreOntoTheTagTheAccountHas() async throws {
+        let harness = try await HostHarness()
+        await harness.unlockAndSettle()
+        let existing = try harness.store.createTag(name: "work", at: Kit.now)
+        let restorer = harness.restorer(payload: RestoreKit.payload(count: 1, tags: ["Work", "work"]))
+        await harness.reviewed(restorer)
+        restorer.confirm()
+        await restorer.waitForRun()
+        #expect(restorer.state == .done(RestoreWriteResult(notes: 1, newTags: 0, links: 1)))
+        #expect(try harness.store.tagList().map(\.id) == [existing.id])
+    }
+
     @Test func restoringTheSameBackupTwiceGivesTwoCopiesAsOnTheWeb() async throws {
         let harness = try await HostHarness()
         await harness.unlockAndSettle()

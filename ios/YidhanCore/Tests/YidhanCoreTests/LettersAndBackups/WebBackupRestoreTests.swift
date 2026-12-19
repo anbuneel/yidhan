@@ -149,7 +149,9 @@ enum WebBackupRestore {
         #expect(fixture.refused.count >= 20)
         for entry in fixture.refused {
             do {
-                _ = try BackupRestorePlan.read(payload: entry.payloadData, now: WebBackupRestore.now)
+                // The fixture's importer writes into an account with no tags.
+                let plan = try BackupRestorePlan.read(payload: entry.payloadData, now: WebBackupRestore.now)
+                _ = try BackupRestorePlan.resolveTags(plan.tags, existingNames: [])
                 Issue.record("\(entry.name) was read")
             } catch let refusal as BackupRestorePlan.Refusal {
                 #expect(refusal.message == entry.message, "\(entry.name)")

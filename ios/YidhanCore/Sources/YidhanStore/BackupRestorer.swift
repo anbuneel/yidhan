@@ -197,8 +197,23 @@ public final class BackupRestorer {
                     self.state = .failed(RestoreCopy.nothingInIt)
                     return
                 }
+                // The web's import stops at a new tag whose name the account already has;
+                // say so now, before the review offers a restore that cannot be written.
+                let existing = ((try? self.session.store.tagList()) ?? []).map(\.name)
+                let resolved: [Int?]
+                do {
+                    resolved = try BackupRestorePlan.resolveTags(plan.tags, existingNames: existing)
+                } catch let refusal as BackupRestorePlan.Refusal {
+                    self.drop()
+                    self.state = .failed(RestoreCopy.refused(refusal))
+                    return
+                } catch {
+                    self.drop()
+                    self.state = .failed(RestoreCopy.notSaved)
+                    return
+                }
                 self.plan = plan
-                self.state = .review(self.summary(of: plan, file: file))
+                self.state = .review(self.summary(of: plan, file: file, newTagCount: resolved.filter { $0 == nil }.count))
             case .failure(let failure as EncryptedBackup.Failure) where failure == .wrongPassphrase:
                 self.state = .needsPassphrase(fileName: file.name, error: failure.message)
             case .failure(let failure as EncryptedBackup.Failure):
@@ -244,6 +259,10 @@ public final class BackupRestorer {
                 let written = try self.session.applyLocalChange({ try $0.restoreBackup(prepared, at: self.now()) }, changed: { $0.notes > 0 })
                 self.drop()
                 self.state = .done(written)
+            } catch let refusal as BackupRestorePlan.Refusal {
+                // A tag made on another device since the review can still collide.
+                self.drop()
+                self.state = .failed(RestoreCopy.refused(refusal))
             } catch {
                 self.drop()
                 self.state = .failed(RestoreCopy.notSaved)
@@ -296,10 +315,8 @@ public final class BackupRestorer {
         plan = nil
     }
 
-    private func summary(of plan: BackupRestorePlan, file: (name: String, data: Data, createdAt: Date?)) -> Summary {
-        let existing = Set(((try? session.store.tagList()) ?? []).map { $0.name.lowercased() })
-        let newTags = Set(plan.tags.map { $0.key.lowercased() }).subtracting(existing).count
-        return Summary(fileName: file.name, noteCount: plan.notes.count, tagCount: plan.tags.count, newTagCount: newTags, createdAt: file.createdAt)
+    private func summary(of plan: BackupRestorePlan, file: (name: String, data: Data, createdAt: Date?), newTagCount: Int) -> Summary {
+        Summary(fileName: file.name, noteCount: plan.notes.count, tagCount: plan.tags.count, newTagCount: newTagCount, createdAt: file.createdAt)
     }
 
     private static func startsAsJSONObject(_ data: Data) -> Bool {

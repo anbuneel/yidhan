@@ -149,7 +149,9 @@ until Restore is tapped. It follows the web importer's rules: 10 MB file,
 title rule and the tag name limits. Every restored note is a new note. Nothing
 is matched, merged or replaced, so restoring the same backup twice gives two
 copies, as on the web. A tag already in the account is matched by name,
-ignoring case, and left as it is.
+ignoring case, and left as it is. A new tag whose name the account already has,
+or that an earlier tag in the file already took, ignoring case, refuses the
+restore with the web's words ("A tag with this name already exists").
 
 Two things differ from the web on purpose:
 

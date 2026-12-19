@@ -74,7 +74,7 @@ public struct BackupRestorePlan: Equatable, Sendable {
     public static func read(payload: Data, now: Date, isCancelled: () -> Bool = { Task.isCancelled }) throws -> BackupRestorePlan {
         let object: Any
         do {
-            object = try JSONSerialization.jsonObject(with: payload, options: [.fragmentsAllowed])
+            object = try JSONSerialization.jsonObject(with: replacingLoneSurrogateEscapes(payload), options: [.fragmentsAllowed])
         } catch {
             throw Refusal.invalid("Invalid JSON format")
         }
@@ -140,14 +140,9 @@ public struct BackupRestorePlan: Equatable, Sendable {
             }
         }
 
-        // `importFile` creates the tags first. `createTagOffline` refuses a name another
-        // tag has, ignoring case, so two such tags in one file stop the web's import.
-        var seen: Set<String> = []
-        for tag in tags where !seen.insert(tag.name.lowercased()).inserted {
-            throw Refusal.cannotWrite("A tag with this name already exists")
-        }
-
-        let keys = Set(tags.map(\.key))
+        // Whether the tags can be written depends on the account's tags: see
+        // `resolveTags`, run at review and again in the write.
+        let keys = Set(tags.map { Array($0.key.utf16) })
         var notes: [Note] = []
         notes.reserveCapacity(parsed.count)
         for entry in parsed {
@@ -165,13 +160,92 @@ public struct BackupRestorePlan: Equatable, Sendable {
             notes.append(Note(
                 title: title,
                 content: try sanitize(once),
-                tagKeys: entry.tags.filter { keys.contains($0) },
+                // A JS `Map` lookup: code units, not canonical equivalence.
+                tagKeys: entry.tags.filter { keys.contains(Array($0.utf16)) },
                 pinned: entry.pinned,
                 createdAt: date(entry.created),
                 updatedAt: date(entry.updated)
             ))
         }
         return BackupRestorePlan(version: version, notes: notes, tags: tags)
+    }
+
+    /// Which account tag each of the file's tags becomes, as `importFile` decides: a tag
+    /// whose key matches one of `existingNames`, ignoring case, is that tag (its index);
+    /// any other is created (nil). `createTagOffline` refuses a name that the account or
+    /// an earlier created tag already has, ignoring case, and the web's import stops
+    /// there; this throws that refusal instead, before anything is written. Strings are
+    /// compared by UTF-16 code units, as JS compares them.
+    public static func resolveTags(_ tags: [Tag], existingNames: [String]) throws -> [Int?] {
+        let existing = existingNames.map(lowerUnits)
+        var taken = existing
+        var result: [Int?] = []
+        result.reserveCapacity(tags.count)
+        for tag in tags {
+            if let match = existing.firstIndex(of: lowerUnits(tag.key)) {
+                result.append(match)
+                continue
+            }
+            let name = lowerUnits(tag.name)
+            guard !taken.contains(name) else { throw Refusal.cannotWrite("A tag with this name already exists") }
+            taken.append(name)
+            result.append(nil)
+        }
+        return result
+    }
+
+    private static func lowerUnits(_ text: String) -> [UInt16] {
+        Array(text.lowercased().utf16)
+    }
+
+    /// `JSON.parse` takes a lone surrogate escape (`"\ud83c"`), and the web can write one:
+    /// its import cuts a tag name at 20 UTF-16 units, which can split an emoji, and its
+    /// export escapes the half. `JSONSerialization` refuses the whole file for it. Each
+    /// lone one becomes U+FFFD, as a Swift `String` would hold it anyway.
+    static func replacingLoneSurrogateEscapes(_ data: Data) -> Data {
+        let bytes = [UInt8](data)
+        let backslash = UInt8(ascii: "\\"), u = UInt8(ascii: "u")
+        func unit(at index: Int) -> UInt16? {
+            guard index + 6 <= bytes.count, bytes[index] == backslash, bytes[index + 1] == u else { return nil }
+            var value: UInt16 = 0
+            for byte in bytes[(index + 2)..<(index + 6)] {
+                guard let digit = UInt16(String(UnicodeScalar(byte)), radix: 16) else { return nil }
+                value = value << 4 | digit
+            }
+            return value
+        }
+        guard bytes.contains(backslash) else { return data }
+        let replacement = Array("\\ufffd".utf8)
+        var out: [UInt8] = []
+        out.reserveCapacity(bytes.count)
+        var changed = false
+        var index = 0
+        while index < bytes.count {
+            guard bytes[index] == backslash, index + 1 < bytes.count else {
+                out.append(bytes[index])
+                index += 1
+                continue
+            }
+            guard let value = unit(at: index) else {
+                // Any other escape, `\\` included: copied whole, so its second byte is
+                // never read as the start of another.
+                out.append(contentsOf: bytes[index..<(index + 2)])
+                index += 2
+                continue
+            }
+            if (0xD800...0xDBFF).contains(value), let next = unit(at: index + 6), (0xDC00...0xDFFF).contains(next) {
+                out.append(contentsOf: bytes[index..<(index + 12)])
+                index += 12
+            } else if (0xD800...0xDFFF).contains(value) {
+                out.append(contentsOf: replacement)
+                changed = true
+                index += 6
+            } else {
+                out.append(contentsOf: bytes[index..<(index + 6)])
+                index += 6
+            }
+        }
+        return changed ? Data(out) : data
     }
 
     private static func sanitize(_ html: String) throws -> String {

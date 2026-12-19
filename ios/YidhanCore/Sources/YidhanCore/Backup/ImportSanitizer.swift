@@ -65,8 +65,11 @@ public enum ImportSanitizer {
         guard html.utf8.contains(0x3C) else { return html }
         // The HTML parser's input preprocessing: CR LF and lone CR become LF.
         let html = html.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
-        // DOMPurify parses `<remove></remove>` + the input as a whole document and reads
-        // the body. A body fragment is the same tree for the body's content.
+        // DOMPurify 3.5.1 parses the input as a whole document and reads the body. A body
+        // fragment gives the same tree for ordinary body content. Content a browser would
+        // hoist into the head, a leading comment or a stray end tag can come out with a
+        // little more kept or a differently nested tree; nothing unsafe, since the output
+        // is rebuilt from allowed tags and escaped text only.
         let document = try SwiftSoup.parseBodyFragment(html)
         guard let body = document.body() else { return "" }
         var out = ""

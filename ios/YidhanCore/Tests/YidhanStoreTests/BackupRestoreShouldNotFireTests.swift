@@ -51,6 +51,31 @@ struct BackupRestoreShouldNotFireTests {
         #expect(try harness.snapshot() == before)
     }
 
+    @Test func aNewTagWhoseNameIsTakenIsRefusedAtReviewAndAgainAtTheWrite() async throws {
+        let harness = try await HostHarness()
+        await harness.unlockAndSettle()
+        let restorer = harness.restorer(payload: RestoreKit.payload(count: 1, tags: ["Home", "home"]))
+        await harness.reviewed(restorer)
+        #expect(restorer.state.failure == "Nothing was restored. Import failed: A tag with this name already exists")
+
+        // A name cut to 20 units can end in a space: the key keeps it and matches no
+        // tag here, but the trimmed name is taken. The store refuses too, so a tag made
+        // after the review cannot slip a duplicate past it.
+        let nineteen = String(repeating: "a", count: 19)
+        _ = try harness.store.createTag(name: nineteen, at: Kit.now)
+        let before = try harness.snapshot()
+        let payload = RestoreKit.payload(count: 1, tags: [nineteen + " bcd"])
+        let trailing = harness.restorer(payload: payload)
+        await harness.reviewed(trailing)
+        #expect(trailing.state.failure == "Nothing was restored. Import failed: A tag with this name already exists")
+        let plan = try BackupRestorePlan.read(payload: payload, now: Kit.now)
+        let prepared = try PreparedRestore.prepare(plan, userId: Kit.testUser, keys: Kit.key())
+        #expect(throws: BackupRestorePlan.Refusal.cannotWrite("A tag with this name already exists")) {
+            try harness.store.restoreBackup(prepared, at: Kit.now)
+        }
+        #expect(try harness.snapshot() == before)
+    }
+
     @Test func aBackupWithNoNotesSaysSoAndWritesNothing() async throws {
         let harness = try await HostHarness()
         await harness.unlockAndSettle()
