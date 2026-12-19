@@ -83,6 +83,7 @@ struct EditorSelfCheck {
         await check("an empty last list item shows its marker", trailingMarker)
         await check("a tap on a task box ticks it in one undo step; a tap on the text does not", checkboxTap)
         await check("checklists: the toolbar button, boxes in the margin, ticked text struck", checklistLook)
+        await check("an empty last task item is faded inside a ticked item, and only there", trailingBoxFade)
         await check("Return in the middle of a 2,000-item list", longList)
         await check("paste reads HTML, RTF and text into the v1 subset in one undo step", pasteFromPasteboard)
         await check("paste and drop into a view that is not editable change nothing", pasteWhenNotEditable)
@@ -891,6 +892,62 @@ struct EditorSelfCheck {
         e.textView.layoutIfNeeded()
         try expect(e.trailingMarkerLabel == EditorStyle.checkedLabel && html(e).contains("data-checked=\"true\""), "empty item after the tap: \(html(e))")
         return nil
+    }
+
+    /// The most opaque pixel of the empty last item's box, as drawn: about 1 at full colour,
+    /// about 0.6 faded. The box colours are opaque, so only the fade lowers it.
+    private func trailingBoxAlpha(_ c: NoteEditorController) throws -> CGFloat {
+        let label = c.trailingMarker
+        try expect(!label.isHidden && label.bounds.width > 0, "no box on the empty last item")
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 3
+        let image = UIGraphicsImageRenderer(bounds: label.bounds, format: format).image { label.layer.render(in: $0.cgContext) }
+        guard let cg = image.cgImage, let data = cg.dataProvider?.data, let bytes = CFDataGetBytePtr(data) else { throw Failure(description: "no pixels") }
+        let alphaOffset: Int
+        switch cg.alphaInfo {
+        case .premultipliedFirst, .first, .noneSkipFirst: alphaOffset = 0
+        default: alphaOffset = 3
+        }
+        var most: UInt8 = 0
+        for y in 0..<cg.height {
+            for x in 0..<cg.width { most = max(most, bytes[y * cg.bytesPerRow + x * 4 + alphaOffset]) }
+        }
+        return CGFloat(most) / 255
+    }
+
+    private func trailingBoxFade() async throws -> String? {
+        let open = "<li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div>"
+        let done = "<li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div>"
+        func task(_ items: String) -> String { "<ul data-type=\"taskList\">\(items)</ul>" }
+        var alphas: [String] = []
+        func measure(_ name: String, _ c: NoteEditorController, faded: Bool) async throws {
+            await settle()
+            c.textView.layoutIfNeeded()
+            let alpha = try trailingBoxAlpha(c)
+            alphas.append("\(name) \(String(format: "%.2f", alpha))")
+            try expect(faded ? alpha < 0.75 : alpha > 0.9, "\(name): the box's most opaque pixel is \(alpha), wanted \(faded ? "faded" : "full colour")")
+        }
+
+        // Inside a ticked item: faded, like the rest of its contents.
+        let inTicked = try await editor(task("\(done)<p>parent</p>\(task("\(open)<p></p></div></li>"))</div></li>"))
+        try expect(inTicked.trailingMarkerLabel == EditorStyle.uncheckedLabel, "inside a ticked item: \(inTicked.trailingMarkerLabel ?? "hidden")")
+        try await measure("inside a ticked item", inTicked, faded: true)
+        // Unticking the parent brings it back to full colour.
+        inTicked.toggleTask(at: try location(of: "parent", in: inTicked))
+        try await measure("after unticking the parent", inTicked, faded: false)
+
+        // Must not fire: a box in an unticked item, and one nested in an unticked item
+        // beside a ticked one.
+        let alone = try await editor("<p></p>")
+        alone.toggleList(.task)
+        try await measure("an unticked top-level item", alone, faded: false)
+        let beside = try await editor(task("\(done)<p>done</p></div></li>\(open)<p>open</p>\(task("\(open)<p></p></div></li>"))</div></li>"))
+        try await measure("nested in an unticked item beside a ticked one", beside, faded: false)
+        // An item's own tick does not fade its own box, as on the web.
+        alone.toggleTask(at: 0)
+        try expect(alone.trailingMarkerLabel == EditorStyle.checkedLabel, "the empty item did not tick")
+        try await measure("a ticked top-level item's own box", alone, faded: false)
+        return alphas.joined(separator: ", ")
     }
 
     private func listMarkedText() async throws -> String? {

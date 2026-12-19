@@ -319,7 +319,7 @@ starting a session, so two sessions do not build the same thing.
 | 168 | 5 | 5 | 0 | (1) Schema guard, queue, batches, retries. (2) Note and tag writes: insert mapping, the `updated_at` filter, zero-row cases, rebuild. (3) Pulls, cursors, membership scans. (4) Realtime, conflicts, hydration. (5) Background task, sign-out, file protection, the two-device test; editing turns on for real accounts. The switch PR (#367) turns editing on for real accounts, by the owner's decision on 2026-12-14. The owner reports the offline-edit case passed; the other two-device cases are still on the owner's list |
 | 169 | 5 | 5 | 0 | (1) Recovery-key unlock, migration, key-check upgrade. (2) Google and GitHub. (3) Sign in with Apple, on iOS and the web. (4) The Apple code exchange function, token table and worker revocation. (5) Account setup on the phone; deletion request and cancel |
 | 172 | 4 | 1 | 3 | (1) Tags, pin, delete, trash. (2) Search. (3) Letters, as a PR. (4) Export and settings |
-| 178 | 2 | 2 | 0 | (1) Nested bullet and numbered lists: model, gate, serializer, keys, indent and outdent, as a PR. (2) Checklists: task items, tap to tick, the checklist button, nested and mixed task nesting, as a PR. 178-1 merged as #375 on 2026-12-18; 178-2 opened as a PR on 2026-12-19 |
+| 178 | 2 | 2 | 0 | (1) Nested bullet and numbered lists: model, gate, serializer, keys, indent and outdent, as a PR. (2) Checklists: task items, tap to tick, the checklist button, nested and mixed task nesting, as a PR. 178-1 merged as #375 on 2026-12-18; 178-2 merged as #376 on 2026-12-19. Owed before 105: the device test |
 | 106 | 1 | 1 | 0 | Face ID, as one PR |
 | 105 | 1 | 0 | 1 | Privacy manifest, labels, the device checklist |
 
@@ -750,9 +750,12 @@ checkboxes, nested ones included. Two PRs.
   run both the list item and the task item rule. 184 key, tick and command cases are
   recorded on headless Tiptap; 14 keep their own iOS result because the web's falls
   outside the subset, each with a reason. Tick and checklist-button cases use the
-  corpus source `checklistEdit`: the corpus script runs them on headless Tiptap, but
-  the contract test does not yet replay them in the real `RichTextEditor`, which needs
-  a `src/test/noteHtmlPipeline.ts` change.
+  corpus source `checklistEdit`: the corpus script records them on headless Tiptap, and
+  the contract test replays them in the real `RichTextEditor`, where a tick is a click
+  on the box's own `<input>`. An empty last task item inside a ticked item draws its
+  box faded, like the rest of that item.
+- **Still owed for 178:** the device test in **Done when** (a task ticked on the phone
+  shows ticked on the web), run by the owner.
 
 **Done when** a note whose only formatting outside the v1 subset is nested lists or
 checklists opens editable on iOS and round-trips with no byte diff, and a task ticked

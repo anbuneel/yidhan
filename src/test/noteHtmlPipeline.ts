@@ -89,7 +89,9 @@ export type EditStep =
   | { select: [EditPoint, EditPoint] }
   | { key: 'Enter' | 'Backspace' | 'Delete' | 'Tab' | 'Shift-Tab' }
   | { type: string }
-  | { command: 'bulletList' | 'orderedList' | 'paragraph' | 'heading1' | 'heading2' | 'heading3' }
+  | { command: 'bulletList' | 'orderedList' | 'taskList' | 'paragraph' | 'heading1' | 'heading2' | 'heading3' }
+  /** A click on the box of the task item whose paragraph is textblock n (178-2). */
+  | { check: number }
   /** A paste whose clipboard holds this HTML (and plain text the editor does not use). */
   | { pasteHTML: string }
   /** A paste whose clipboard holds only this plain text. */
@@ -147,6 +149,25 @@ function positionOf(editor: Editor, [block, offset]: EditPoint): number {
   return found;
 }
 
+/**
+ * Clicks the box of the task item whose paragraph is textblock `block`, as a writer
+ * does. The click reaches the `<input>` that TaskItem's node view draws, so its own
+ * `change` handler makes the edit, in the headless editor and the real one alike.
+ */
+function clickTaskBox(editor: Editor, block: number): void {
+  const paragraph = positionOf(editor, [block, 0]);
+  const $paragraph = editor.state.doc.resolve(paragraph);
+  const item = $paragraph.node($paragraph.depth - 1);
+  if (item.type.name !== 'taskItem') throw new Error(`textblock ${block} is not a task item's paragraph`);
+  const dom = editor.view.nodeDOM($paragraph.before($paragraph.depth - 1));
+  const box = dom instanceof HTMLElement ? dom.querySelector(':scope > label > input[type="checkbox"]') : null;
+  if (!(box instanceof HTMLInputElement)) throw new Error(`no box for textblock ${block}`);
+  // A click on a box outside the document flips it but fires no `change` (HTML's
+  // checkbox activation behaviour), so TaskItem would never hear it.
+  if (!box.isConnected) throw new Error('the editor is not in the document, so a click on a box does nothing');
+  box.click();
+}
+
 function pressKey(editor: Editor, key: string): void {
   const [modifier, name] = key.startsWith('Shift-') ? ['shift', key.slice(6)] : ['', key];
   const event = new KeyboardEvent('keydown', { key: name, shiftKey: modifier === 'shift', bubbles: true, cancelable: true });
@@ -164,7 +185,8 @@ function pressKey(editor: Editor, key: string): void {
 /**
  * Makes an edit in a loaded editor, as a writer would. The keys run through the
  * editor's real keymaps (StarterKit's list keymap included); commands run as the
- * toolbar runs them (`src/editor/editorCommands.tsx`). Returns where the caret ends.
+ * toolbar runs them (`src/editor/editorCommands.tsx`); a box is ticked by a click on
+ * it. Returns where the caret ends.
  */
 export function runEditSteps(editor: Editor, steps: EditStep[]): EditPoint {
   for (const step of steps) {
@@ -176,6 +198,8 @@ export function runEditSteps(editor: Editor, steps: EditStep[]): EditPoint {
       pressKey(editor, step.key);
     } else if ('type' in step) {
       editor.view.dispatch(editor.state.tr.insertText(step.type));
+    } else if ('check' in step) {
+      clickTaskBox(editor, step.check);
     } else if ('pasteHTML' in step) {
       editor.view.pasteHTML(step.pasteHTML, clipboardEvent({ html: step.pasteHTML }));
     } else if ('pasteText' in step) {
@@ -196,6 +220,7 @@ export function runEditSteps(editor: Editor, steps: EditStep[]): EditPoint {
       switch (step.command) {
         case 'bulletList': chain.toggleBulletList().run(); break;
         case 'orderedList': chain.toggleOrderedList().run(); break;
+        case 'taskList': chain.toggleTaskList().run(); break;
         case 'paragraph': chain.setParagraph().run(); break;
         case 'heading1': chain.toggleHeading({ level: 1 }).run(); break;
         case 'heading2': chain.toggleHeading({ level: 2 }).run(); break;
@@ -208,8 +233,10 @@ export function runEditSteps(editor: Editor, steps: EditStep[]): EditPoint {
 
 /** Loads `input` in a headless editor, makes the edit, and returns what the web would store. */
 export function editorStoredFormAfter(input: string, steps: EditStep[]): { stored: string; caret: EditPoint } {
+  // In the document, so a click on a task box fires `change` (see `clickTaskBox`).
+  const element = document.body.appendChild(document.createElement('div'));
   const editor = new Editor({
-    element: document.createElement('div'),
+    element,
     // SmartTypography adds input rules only; the schema is unchanged.
     extensions: [...noteSchemaExtensions(), SmartTypography],
     content: input,
@@ -220,6 +247,7 @@ export function editorStoredFormAfter(input: string, steps: EditStep[]): { store
     return { stored: toStoredForm(editor.getHTML()), caret };
   } finally {
     editor.destroy();
+    element.remove();
   }
 }
 

@@ -38,7 +38,8 @@
 //             checklist button (`{ command: 'taskList' }`) or a tap on a task item's box
 //             (`{ check: n }`, n a textblock index). The script runs those on the same
 //             headless editor (`runChecklistEdit`); see `checklistCommandEdits`. iOS
-//             replays them with the edit cases.
+//             replays them with the edit cases, and the contract test in the web's real
+//             editor.
 //
 // `expect` is "editable", or the reason the iOS gate gives for opening the note
 // read-only (`ReadOnlyReason` in ios/YidhanCore/Sources/YidhanCore/NoteHTML/).
@@ -920,8 +921,8 @@ function checklistKeyEdits() {
  * (`runChecklistEdit` below) and leaves every other step to it: `{ command: 'taskList' }`
  * runs `toggleTaskList()` as the toolbar does, and `{ check: n }` ticks or unticks the
  * task item whose paragraph is textblock n, as the box's node view does. The contract
- * test does not yet replay these in the real editor; that needs both steps in
- * `src/test/noteHtmlPipeline.ts`.
+ * test (`src/components/noteHtmlContract.test.tsx`) replays them in the real editor, where
+ * `runEditSteps` clicks the box itself, so this copy of the handler cannot drift.
  */
 function checklistCommandEdits() {
   const at = (block, offset) => ({ at: [block, offset] });
