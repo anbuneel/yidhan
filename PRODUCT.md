@@ -8,9 +8,9 @@ what is deferred see `docs/roadmap.md`.
 
 ## What this is
 
-A calm, distraction-free note-taking app. Named from Tamil origins meaning
-"Bright Spring". Thoughts are encrypted end-to-end, stored offline-first, and
-synced across devices. Live at https://yidhan.vercel.app.
+A calm, distraction-free app for writing and taking notes, for general use. Named
+from Tamil origins meaning "Bright Spring". Thoughts are encrypted end-to-end,
+stored offline-first, and synced across devices. Live at https://yidhan.vercel.app.
 
 ## Platform
 
@@ -26,14 +26,18 @@ iOS default styling.
 
 ## Who it is for
 
-Reflective writers and minimalist professionals, roughly 25–50, who value
-aesthetics as much as function. They write for personal reflection, not
-productivity optimisation. They are overwhelmed by feature-rich tools (Notion,
-Obsidian) and are looking for a calm, intentional space. They capture quickly,
-organise loosely, and read from any device.
+Anyone who writes things down and wants them kept private: notes, lists, drafts,
+journals, schoolwork and work notes. That includes high-school and college students
+as much as working adults (`DECISIONS.md`, 2026-12-19). No age range and no one kind
+of writing is assumed.
 
-They are **not** teams, not knowledge-base builders, and not people who want to
-configure things.
+What they share is how they want to work, not who they are. They want a calm place
+with little to learn and nothing to set up. They capture quickly, organise loosely,
+and read from any device, including one they do not own, such as a school laptop.
+
+General purpose describes the range of writing, not the range of features. It is one
+person's app: they are **not** teams, not knowledge-base builders, and not people who
+want to configure things. The permanent non-goals below still hold.
 
 ## Positioning
 

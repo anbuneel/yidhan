@@ -151,6 +151,7 @@ the "done when" below is the summary, that document is the detail.
 | 88 | Letters carry attachments; Markdown zip includes an `attachments/` folder; encrypted backup includes them | days | Needs #34, #38 | A shared letter shows its images; a restored backup restores them · E2E |
 | 131 | PDFs as attachments | weeks | Start when #34 shipped | A PDF attached offline syncs and opens on another device · E2E |
 | 132 | Local OCR for images and PDFs | a month or more | Start when #131 shipped and search for image text is requested by the cohort | Text in an attached image is searchable without leaving the device · unit test with a fixture image |
+| 180 | A sketch block: draw with a finger or a stylus inside a note. Strokes (points, pressure, colour, width) are stored in our own format as an encrypted attachment, with a rendered image beside them for the reader, letters and exports. Pointer Events on a canvas on the web and Android; PencilKit or a touch canvas on iOS, converting to the shared format. A new block in the note HTML, so the contract the web and iOS share changes. One block in a note, not a handwriting-first canvas; handwriting is not searchable | a month or more | Start when #34 shipped and the cohort asks for drawing | A sketch drawn on the web opens and can be edited on the iPhone, and the other way round; the server holds only ciphertext; a letter and a Markdown export show the image · E2E, corpus cases and a storage-bucket assertion |
 
 ### Phone
 

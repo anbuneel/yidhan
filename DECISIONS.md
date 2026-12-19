@@ -19,6 +19,34 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-19 — Yidhan is for general writing and note taking, not one kind of writer
+
+**Status:** Active
+
+**Why:** `PRODUCT.md` named the audience as reflective writers and minimalist
+professionals, roughly 25 to 50, writing for personal reflection. The owner's daughter, a
+student who writes in Google Docs, suggested making the app friendly for high-school and
+college students. Under the old audience that was a positioning question before it was a
+feature list: students were outside it, so every student feature had to argue its way in.
+The owner decided the audience was too narrow.
+
+**Decision:** Yidhan is a general-purpose app for writing and taking notes. `PRODUCT.md`
+now names anyone who writes things down and wants them private, students included, with no
+age range and no one kind of writing assumed. What defines the audience is how they want
+to work: calm, quick to capture, loosely organised, any device.
+
+General purpose is the range of writing, not the range of features. This entry changes the
+audience only. The hard constraints, the product principles and the permanent non-goals
+are unchanged: it is still one person's app, the server still cannot read a note, and
+restraint is still the product.
+
+**Rejected:** Keeping the narrow audience and pitching only to the students who already
+fit it, the essay and journal writers. That was the agent's recommendation; the owner
+chose the wider audience. Rebuilding the app around students: the request was general
+purpose, and a student edition would be a second product.
+
+---
+
 ## 2026-12-17 — The landing page proves the privacy claim, on a split sheet
 
 **Status:** Active
