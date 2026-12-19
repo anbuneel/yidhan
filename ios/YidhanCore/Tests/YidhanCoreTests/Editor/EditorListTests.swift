@@ -284,6 +284,12 @@ import Testing
         let keys: [EditorKey] = [.returnKey, .deleteBackward, .deleteForward, .tab, .shiftTab]
         let commands = ["bulletList", "orderedList", "taskList", "paragraph", "heading1", "heading3"]
         var steps = 0
+        // The checks on a save depend only on its bytes, so each distinct save is checked
+        // once. A caret move or a selection leaves the save as it was, and edits often
+        // come back to an earlier one. Since 178-2 the corpus holds four times the text,
+        // and checking every step's save again held a test thread for tens of seconds on
+        // CI, starving the timing tests that ran beside it.
+        var checkedSaves: Set<String> = []
         for (index, html) in Self.documents.enumerated() {
             var random = Random(state: UInt64(index) &* 7919 &+ 167_4)
             let driver = try EditorDriver(html)
@@ -312,27 +318,29 @@ import Testing
                     }
                 }
                 steps += 1
-                try Self.checkShape(driver, context: "document \(index), step \(step)")
+                try Self.checkShape(driver, context: "document \(index), step \(step)", checkedSaves: &checkedSaves)
             }
         }
         #expect(steps > 8_000)
     }
 
-    static func checkShape(_ driver: EditorDriver, context: String) throws {
+    static func checkShape(_ driver: EditorDriver, context: String, checkedSaves: inout Set<String>) throws {
         let saved = driver.saved
-        guard case .editable(let document) = FidelityGate.check(saved) else {
-            Issue.record("\(context): the save is not editable: \(saved)")
-            throw CancellationError()
-        }
-        #expect(NoteHTMLSerializer.serialize(document) == saved, "\(context)")
-        for block in document.blocks {
-            switch block {
-            case .bulletList(let items), .orderedList(let items), .taskList(let items): #expect(!items.isEmpty, "\(context)")
-            case .paragraph, .heading: break
+        if checkedSaves.insert(saved).inserted {
+            guard case .editable(let document) = FidelityGate.check(saved) else {
+                Issue.record("\(context): the save is not editable: \(saved)")
+                throw CancellationError()
             }
+            #expect(NoteHTMLSerializer.serialize(document) == saved, "\(context)")
+            for block in document.blocks {
+                switch block {
+                case .bulletList(let items), .orderedList(let items), .taskList(let items): #expect(!items.isEmpty, "\(context)")
+                case .paragraph, .heading: break
+                }
+            }
+            let reopened = try EditorDriver(saved)
+            #expect(reopened.saved == saved, "\(context): reopening changed the save")
         }
-        let reopened = try EditorDriver(saved)
-        #expect(reopened.saved == saved, "\(context): reopening changed the save")
         // The paragraphs are a tree: an item opens at most one level past the item before
         // it. And each list number is one unbroken stretch, so a later join can never
         // merge two lists.
