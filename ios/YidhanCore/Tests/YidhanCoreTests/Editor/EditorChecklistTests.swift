@@ -12,6 +12,36 @@ import Testing
 
     static func checklist(_ items: String...) -> String { "<ul data-type=\"taskList\">\(items.joined())</ul>" }
 
+    // MARK: Inside a ticked item
+
+    /// `insideTicked` for kinds written in the text form ("tl 1/x", "tl 1/ul 2"), or "p".
+    static func insideTicked(_ kinds: String...) -> [Bool] {
+        EditorBlockKind.insideTicked(kinds.map { $0 == "p" ? .paragraph : EditorBlockKind(attributeValue: $0)! })
+    }
+
+    @Test func everythingNestedInATickedItemIsInsideIt() {
+        // A ticked item, a task item and a bullet item nested in it, two levels down, then
+        // the next item of the outer list.
+        #expect(Self.insideTicked("tl 1/x", "tl 1/tl 2", "tl 1/tl 2/ul 3", "tl 1/ul 4", "tl 1") == [false, true, true, true, false])
+        // Ticked two levels up, with an unticked item in between.
+        #expect(Self.insideTicked("tl 1/x", "tl 1/tl 2", "tl 1/tl 2/tl 3") == [false, true, true])
+        // A ticked item nested in an unticked one: only its own children.
+        #expect(Self.insideTicked("tl 1", "tl 1/tl 2/x", "tl 1/tl 2/tl 3", "tl 1/tl 4") == [false, false, true, false])
+    }
+
+    @Test func insideTickedDoesNotFireOutsideATickedItem() {
+        // An item's own tick: its own box is not faded.
+        #expect(Self.insideTicked("tl 1/x") == [false])
+        // Nested in an unticked item beside a ticked one.
+        #expect(Self.insideTicked("tl 1/x", "tl 1", "tl 1/tl 2") == [false, false, false])
+        // Back out of a ticked item, then into a new unticked one.
+        #expect(Self.insideTicked("tl 1/x", "tl 1/tl 2", "tl 1", "tl 1/tl 3") == [false, true, false, false])
+        // A paragraph ends the run; a ticked item before it fades nothing after it.
+        #expect(Self.insideTicked("tl 1/x", "p", "tl 2", "tl 2/tl 3") == [false, false, false, false])
+        // Bullet and numbered lists have no ticks.
+        #expect(Self.insideTicked("ul 1", "ul 1/ol 2", "p") == [false, false, false])
+    }
+
     // MARK: Opening
 
     @Test func aChecklistOpensEditableAndRoundTripsByteForByte() throws {

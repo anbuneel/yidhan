@@ -152,6 +152,12 @@ xcrun simctl launch booted com.yidhan.app
 
 Device names vary by runtime; `xcrun simctl list devices available` lists them.
 
+The bundle id depends on where you build. A build from a checkout with
+`ios/Config/Local.xcconfig` (the main checkout, usually) is `com.yidhan.app.dev`; a
+worktree has no `Local.xcconfig`, so its build is `com.yidhan.app`. Launch the id you
+just installed. After a main-checkout build, `simctl launch booted com.yidhan.app` runs
+an older install, and a self-check run that way tests stale code.
+
 ## Theme colours
 
 `npm run theme:generate` reads `src/themes/light.ts` and `dark.ts` and writes two files:

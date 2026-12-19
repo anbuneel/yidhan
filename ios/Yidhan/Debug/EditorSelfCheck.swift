@@ -894,38 +894,61 @@ struct EditorSelfCheck {
         return nil
     }
 
-    /// The most opaque pixel of the empty last item's box, as drawn: about 1 at full colour,
-    /// about 0.6 faded. The box colours are opaque, so only the fade lowers it.
-    private func trailingBoxAlpha(_ c: NoteEditorController) throws -> CGFloat {
-        let label = c.trailingMarker
-        try expect(!label.isHidden && label.bounds.width > 0, "no box on the empty last item")
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 3
-        let image = UIGraphicsImageRenderer(bounds: label.bounds, format: format).image { label.layer.render(in: $0.cgContext) }
-        guard let cg = image.cgImage, let data = cg.dataProvider?.data, let bytes = CFDataGetBytePtr(data) else { throw Failure(description: "no pixels") }
-        let alphaOffset: Int
-        switch cg.alphaInfo {
-        case .premultipliedFirst, .first, .noneSkipFirst: alphaOffset = 0
-        default: alphaOffset = 3
+    /// The most opaque pixel of `view` as it is on screen, from 0 to 1. Drawn into an
+    /// RGBA context of 8 bits a component set up here, so alpha is every fourth byte from
+    /// 3 whatever format the device prefers. Box colours are opaque, so a box reads about
+    /// 1 at full colour and about 0.6 faded; a view that draws nothing reads 0.
+    private func mostOpaquePixel(of view: UIView) throws -> CGFloat {
+        let scale: CGFloat = 3
+        let width = Int(ceil(view.bounds.width * scale)), height = Int(ceil(view.bounds.height * scale))
+        guard width > 0, height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else {
+            throw Failure(description: "no bitmap for a view of \(view.bounds.size)")
         }
+        context.translateBy(x: 0, y: CGFloat(height))
+        context.scaleBy(x: scale, y: -scale)
+        UIGraphicsPushContext(context)
+        let drawn = view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
+        UIGraphicsPopContext()
+        try expect(drawn, "the view did not draw")
+        guard let data = context.data else { throw Failure(description: "no pixels") }
+        let bytes = data.bindMemory(to: UInt8.self, capacity: width * height * 4)
         var most: UInt8 = 0
-        for y in 0..<cg.height {
-            for x in 0..<cg.width { most = max(most, bytes[y * cg.bytesPerRow + x * 4 + alphaOffset]) }
-        }
+        for index in stride(from: 3, to: width * height * 4, by: 4) { most = max(most, bytes[index]) }
         return CGFloat(most) / 255
+    }
+
+    /// A box as `markerString` draws it, in a label of its own beside the editor's, read
+    /// the same way: what the editor's box must match.
+    private func referenceBox(_ label: String, kind: EditorBlockKind, faded: Bool, in c: NoteEditorController) throws -> CGFloat {
+        let reference = UILabel()
+        reference.attributedText = c.style.markerString(label, kind: kind, faded: faded)
+        reference.sizeToFit()
+        c.textView.addSubview(reference)
+        defer { reference.removeFromSuperview() }
+        return try mostOpaquePixel(of: reference)
     }
 
     private func trailingBoxFade() async throws -> String? {
         let open = "<li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div>"
         let done = "<li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div>"
         func task(_ items: String) -> String { "<ul data-type=\"taskList\">\(items)</ul>" }
-        var alphas: [String] = []
+        var readings: [String] = []
         func measure(_ name: String, _ c: NoteEditorController, faded: Bool) async throws {
             await settle()
             c.textView.layoutIfNeeded()
-            let alpha = try trailingBoxAlpha(c)
-            alphas.append("\(name) \(String(format: "%.2f", alpha))")
-            try expect(faded ? alpha < 0.75 : alpha > 0.9, "\(name): the box's most opaque pixel is \(alpha), wanted \(faded ? "faded" : "full colour")")
+            let box = c.trailingMarker
+            guard !box.isHidden, let label = c.trailingMarkerLabel else { throw Failure(description: "\(name): no box on the empty last item") }
+            let kind = c.engine.blockKind(of: c.engine.paragraph(at: c.engine.string.length))
+            // The measurement tells the two apart on this device, or the check proves nothing.
+            let full = try referenceBox(label, kind: kind, faded: false, in: c)
+            let dim = try referenceBox(label, kind: kind, faded: true, in: c)
+            try expect(full > 0.9 && dim > 0.3 && dim < 0.75, "\(name): the reference boxes read \(full) at full colour and \(dim) faded")
+            let alpha = try mostOpaquePixel(of: box)
+            let wanted = faded ? dim : full
+            readings.append("\(name) \(String(format: "%.2f", alpha))")
+            try expect(abs(alpha - wanted) < 0.05, "\(name): the box reads \(alpha), wanted \(faded ? "faded" : "full colour") (\(wanted)); full colour reads \(full), faded \(dim)")
         }
 
         // Inside a ticked item: faded, like the rest of its contents.
@@ -947,7 +970,7 @@ struct EditorSelfCheck {
         alone.toggleTask(at: 0)
         try expect(alone.trailingMarkerLabel == EditorStyle.checkedLabel, "the empty item did not tick")
         try await measure("a ticked top-level item's own box", alone, faded: false)
-        return alphas.joined(separator: ", ")
+        return readings.joined(separator: ", ")
     }
 
     private func listMarkedText() async throws -> String? {

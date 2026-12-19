@@ -580,7 +580,7 @@ final class NoteEditorController: NSObject {
         var previous: EditorBlockKind? = first.content.location > 0 ? engine.blockKind(of: engine.paragraph(at: first.content.location - 1)) : nil
         let style = self.style
         var indents: [EditorListPath: CGFloat] = [:]
-        let insideTickedItems = Self.insideTicked(kinds)
+        let insideTickedItems = EditorBlockKind.insideTicked(kinds)
         for (position, paragraph) in paragraphs.enumerated() {
             let kind = kinds[position]
             defer { previous = kind }
@@ -645,26 +645,6 @@ final class NoteEditorController: NSObject {
         return (ordinals, counts)
     }
 
-    /// Whether each paragraph sits inside a ticked task item: its text is struck through
-    /// and faded, and so is its marker. An item's own tick does not count. `kinds` starts
-    /// at the start of a run of list items.
-    static func insideTicked(_ kinds: [EditorBlockKind]) -> [Bool] {
-        // Whether the item at each depth is ticked, for the items nested in it.
-        var tickedAtDepth: [Bool] = []
-        return kinds.map { kind in
-            guard let path = kind.listPath else {
-                tickedAtDepth = []
-                return false
-            }
-            let depth = path.levels.count
-            tickedAtDepth = Array(tickedAtDepth.prefix(depth - 1))
-            let inside = tickedAtDepth.contains(true)
-            while tickedAtDepth.count < depth - 1 { tickedAtDepth.append(false) }
-            tickedAtDepth.append(kind.isChecked)
-            return inside
-        }
-    }
-
     /// The list layout of the run of list items around a paragraph.
     private func listLayout(around paragraph: EditorParagraph) -> (ordinal: Int, itemCounts: [EditorListLevel: Int], insideTicked: Bool) {
         var first = paragraph
@@ -682,7 +662,7 @@ final class NoteEditorController: NSObject {
             current = item.terminator.map { engine.paragraph(at: $0 + 1) }
         }
         let layout = Self.listLayout(kinds)
-        return (layout.ordinals[index], layout.itemCounts, Self.insideTicked(kinds)[index])
+        return (layout.ordinals[index], layout.itemCounts, EditorBlockKind.insideTicked(kinds)[index])
     }
 
     /// Places the marker of an empty last list item. That paragraph has no characters (its
