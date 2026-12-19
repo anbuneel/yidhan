@@ -98,6 +98,7 @@ final class EditorDriver {
         switch name {
         case "bulletList": changed = engine.toggleList(.bullet, for: selection)
         case "orderedList": changed = engine.toggleList(.ordered, for: selection)
+        case "taskList": changed = engine.toggleList(.task, for: selection)
         case "paragraph": changed = engine.setTextBlock(.paragraph, for: selection)
         case "heading1": changed = engine.setTextBlock(.heading(.one), for: selection)
         case "heading2": changed = engine.setTextBlock(.heading(.two), for: selection)
@@ -131,7 +132,19 @@ final class EditorDriver {
         case .pasteHTML(let html): paste(.html(html))
         case .pasteText(let text): paste(.pasteText(text, marks: engine.pasteContextMarks(at: selection)))
         case .typeKeys(let text): typeKeys(text)
+        case .check(let block): tick(block)
         }
+    }
+
+    /// A tap on a task item's box, as the app sends it: the engine flips the tick and the
+    /// selection stays where it was.
+    @discardableResult
+    func tick(_ block: Int) -> Bool {
+        let paragraphs = EditorText.paragraphs(in: engine.string)
+        precondition(block < paragraphs.count, "no paragraph \(block)")
+        let changed = engine.toggleTask(at: paragraphs[block].content.location)
+        if changed { session.contentDidChange() }
+        return changed
     }
 
     /// A paste, as the app's `paste(_:)` sends it to the engine.

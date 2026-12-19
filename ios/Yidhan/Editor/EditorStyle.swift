@@ -19,6 +19,24 @@ struct EditorStyle {
     static let textPrimary = uiColor(Theme.textPrimary)
     /// List markers take the accent colour, as in the reader.
     static let marker = uiColor(Theme.accent)
+    /// An empty task box takes the tertiary text colour, as in the reader (`TaskCheckbox`).
+    static let checkbox = uiColor(Theme.textTertiary)
+    static let onAccent = uiColor(Theme.onAccent)
+
+    /// The marker labels of a task item, as `.yidhanListMarker` holds them. The box is
+    /// drawn as the reader's symbol, not as these characters (`markerString`).
+    nonisolated static let uncheckedLabel = "\u{2610}"
+    nonisolated static let checkedLabel = "\u{2611}"
+
+    nonisolated static func isCheckbox(_ label: String) -> Bool { label == uncheckedLabel || label == checkedLabel }
+
+    /// The text of a ticked task item, and everything nested in it, is struck through at
+    /// 60% opacity, as on the web (`li[data-checked="true"] > div`).
+    static let checkedOpacity: CGFloat = 0.6
+
+    static func faded(_ color: UIColor) -> UIColor {
+        UIColor { traits in color.resolvedColor(with: traits).withAlphaComponent(checkedOpacity) }
+    }
 
     static func uiColor(_ color: Color) -> UIColor {
         UIColor { traits in UIColor(color).resolvedColor(with: traits) }
@@ -56,7 +74,9 @@ struct EditorStyle {
         guard let previous else { return 0 }
         let gap: CGFloat
         if let path = kind.listPath, let previousPath = previous.listPath, path.levels[0] == previousPath.levels[0] {
-            let margin = previous == kind ? ListMetrics.itemGap : Self.topMargin(kind)
+            // A tick is not part of which list an item is in.
+            let sibling = path.levels == previousPath.levels
+            let margin = sibling ? (path.isTaskItem ? ListMetrics.taskItemGap : ListMetrics.itemGap) : Self.topMargin(kind)
             gap = margin * em + lineSpacing(for: kind)
         } else {
             gap = max(1, Self.bottomMargin(previous), Self.topMargin(kind)) * em
@@ -70,9 +90,15 @@ struct EditorStyle {
         case .heading(.one): 32 / 19.2
         case .heading(.two): 28 / 19.2
         case .heading(.three): 24 / 19.2
-        case .listItem: 12 / 19.2
+        case .listItem(let path): nestedTaskList(path) ? 4 / 19.2 : 12 / 19.2
         case .paragraph: 0
         }
+    }
+
+    /// A task list inside another task list takes a smaller margin and an extra indent
+    /// (`ul[data-type="taskList"] ul[data-type="taskList"]`, a descendant rule).
+    static func nestedTaskList(_ path: EditorListPath) -> Bool {
+        path.isTaskItem && path.levels.dropLast().contains { $0.kind == .task }
     }
 
     /// `BlockMargins.bottom`, for the editor's kinds.
@@ -87,27 +113,43 @@ struct EditorStyle {
     /// How far one list indents its items: the reader's marker column, as wide as the
     /// widest marker in the list plus its gap, and never narrower than the web's indent.
     func listIndent(kind: EditorBlockKind, itemCount: Int) -> CGFloat {
-        max(ListMetrics.indent(em: em), markerWidth(kind: kind, itemCount: itemCount) + ListMetrics.markerGap(em: em))
+        if kind.listPath?.isTaskItem == true {
+            // The reader's task row: the box, then the checkbox gap, with no minimum.
+            return markerWidth(kind: kind, itemCount: itemCount) + ListMetrics.checkboxGap(em: em)
+        }
+        return max(ListMetrics.indent(em: em), markerWidth(kind: kind, itemCount: itemCount) + ListMetrics.markerGap(em: em))
     }
 
     /// Where a nested item's text starts: each list it is in indents it by that list's
     /// own marker column, as the reader nests one list's column inside the item of the
     /// list around it. `itemCounts` holds how many items each list has.
     func listIndent(path: EditorListPath, itemCounts: [EditorListLevel: Int]) -> CGFloat {
-        path.levels.reduce(0) { total, level in
-            let kind: EditorBlockKind = level.kind == .bullet ? .bulletItem(list: level.number) : .orderedItem(list: level.number)
-            return total + listIndent(kind: kind, itemCount: itemCounts[level] ?? 1)
+        var total: CGFloat = 0
+        var insideTaskList = false
+        for level in path.levels {
+            let kind: EditorBlockKind = switch level.kind {
+            case .bullet: .bulletItem(list: level.number)
+            case .ordered: .orderedItem(list: level.number)
+            case .task: .taskItem(list: level.number)
+            }
+            // A task list inside another is indented 1.25rem more, as the reader pads it.
+            if level.kind == .task, insideTaskList { total += ListMetrics.indent(em: em) }
+            if level.kind == .task { insideTaskList = true }
+            total += listIndent(kind: kind, itemCount: itemCounts[level] ?? 1)
         }
+        return total
     }
 
-    /// The marker's right edge: the indent less the gap, as the reader pads it.
-    func markerTrailingEdge(listIndent: CGFloat) -> CGFloat {
-        listIndent - ListMetrics.markerGap(em: em)
+    /// The marker's right edge: the indent less the gap, as the reader pads it. A task
+    /// box sits the checkbox gap from its text.
+    func markerTrailingEdge(listIndent: CGFloat, kind: EditorBlockKind) -> CGFloat {
+        listIndent - (kind.listPath?.isTaskItem == true ? ListMetrics.checkboxGap(em: em) : ListMetrics.markerGap(em: em))
     }
 
     /// The label for the item at `ordinal` (from 1). Stored HTML has no `start`, so
     /// numbers always begin at 1.
     static func markerLabel(kind: EditorBlockKind, ordinal: Int) -> String {
+        if kind.listKind == .task { return kind.isChecked ? checkedLabel : uncheckedLabel }
         if kind.listKind == .ordered { return "\(ordinal)." }
         return "\u{2022}"
     }
@@ -124,7 +166,31 @@ struct EditorStyle {
     /// The width of the widest marker in a list of this length.
     func markerWidth(kind: EditorBlockKind, itemCount: Int) -> CGFloat {
         let label = Self.markerLabel(kind: kind, ordinal: max(itemCount, 1))
-        return ceil((label as NSString).size(withAttributes: [.font: markerFont(for: kind)]).width)
+        return ceil(markerString(label, kind: kind, faded: false).size().width)
+    }
+
+    /// The marker as drawn: its label in the marker font and the accent colour, or for a
+    /// task item the reader's box (`TaskCheckbox`): an outlined square in the tertiary
+    /// text colour, or an accent square with an on-accent check, semibold, sized by the
+    /// text's font and sitting on its baseline. `faded` is for an item inside a ticked one.
+    func markerString(_ label: String, kind: EditorBlockKind, faded: Bool) -> NSAttributedString {
+        let font = markerFont(for: kind)
+        guard Self.isCheckbox(label) else {
+            let color = faded ? Self.faded(Self.marker) : Self.marker
+            return NSAttributedString(string: label, attributes: [.font: font, .foregroundColor: color])
+        }
+        let checked = label == Self.checkedLabel
+        let colors = checked ? [Self.onAccent, Self.marker] : [Self.checkbox]
+        let shape = UIImage.SymbolConfiguration(font: font).applying(UIImage.SymbolConfiguration(weight: .semibold))
+        let configuration = shape.applying(UIImage.SymbolConfiguration(paletteColors: colors.map { faded ? Self.faded($0) : $0 }))
+        guard let image = UIImage(systemName: checked ? "checkmark.square.fill" : "square", withConfiguration: configuration) else {
+            return NSAttributedString(string: label, attributes: [.font: font])
+        }
+        let attachment = NSTextAttachment(image: image)
+        attachment.bounds = CGRect(x: 0, y: -(image.baselineOffsetFromBottom ?? 0), width: image.size.width, height: image.size.height)
+        let string = NSMutableAttributedString(attachment: attachment)
+        string.addAttribute(.font, value: font, range: NSRange(location: 0, length: string.length))
+        return string
     }
 
     /// A list item's text is indented by `listIndent`, on every line; the marker is

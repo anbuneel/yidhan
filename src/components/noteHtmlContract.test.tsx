@@ -14,7 +14,8 @@
  * 4. Every document in `swift-note-html.json`, which the Swift tests write with
  *    `serializeForSave`, loads in the real `RichTextEditor` with no change to its HTML
  *    and no update event, even after a transaction. A note iOS saves is one the web
- *    opens without rewriting or autosaving.
+ *    opens without rewriting or autosaving. A note with a task list is compared after
+ *    `sanitizeHtml`, as the web stores every note (see `checkboxStoredForm`).
  *
  * Every case in both files is synthetic.
  */
@@ -70,6 +71,20 @@ async function mountEditor(content: string) {
   await waitFor(() => expect(ready).toHaveBeenCalled());
   return { editor: ready.mock.calls[0][0], onChange, unmount: view.unmount };
 }
+
+/**
+ * `sanitizeHtml` rewrites a task item's checkbox: Tiptap writes `checked="checked"` and no
+ * `disabled`, the stored form has `checked=""` and `disabled=""`. So for a task list the
+ * raw `getHTML()` never equals the stored form, on the web's own notes too, and those
+ * cases compare after sanitizing. This is the only rewrite allowed; the test checks it.
+ */
+function checkboxStoredForm(raw: string): string {
+  return raw
+    .replaceAll('<input type="checkbox" checked="checked">', '<input type="checkbox" checked="" disabled="">')
+    .replaceAll('<input type="checkbox">', '<input type="checkbox" disabled="">');
+}
+
+const hasTaskList = (html: string) => html.includes('data-type="taskList"');
 
 /** A transaction with no edit, then a caret move to the end: what opening a note does. */
 function touch(editor: Editor): void {
@@ -165,15 +180,25 @@ describe('the edits in web-note-html.json (lists, paste, typing) are what the re
 describe('swift-note-html.json: what iOS saves loads unchanged in the web editor', () => {
   it('has cases, with their byte check right', () => {
     expect(swiftCases.length).toBeGreaterThan(100);
+    expect(swiftCases.filter((entry) => hasTaskList(entry.html)).length).toBeGreaterThan(100);
     for (const entry of swiftCases) expect(utf8Hex(entry.html), entry.name).toBe(entry.htmlUtf8Hex);
   });
 
   it.each(swiftCases)('$name', async (entry) => {
     const { editor, onChange, unmount } = await mountEditor(entry.html);
     try {
-      expect(editor.getHTML()).toBe(entry.html);
-      touch(editor);
-      expect(editor.getHTML()).toBe(entry.html);
+      if (hasTaskList(entry.html)) {
+        // Raw output differs from the stored form only in the checkbox attributes.
+        expect(editor.getHTML()).not.toBe(entry.html);
+        expect(checkboxStoredForm(editor.getHTML())).toBe(entry.html);
+        expect(sanitizeHtml(editor.getHTML())).toBe(entry.html);
+        touch(editor);
+        expect(checkboxStoredForm(editor.getHTML())).toBe(entry.html);
+      } else {
+        expect(editor.getHTML()).toBe(entry.html);
+        touch(editor);
+        expect(editor.getHTML()).toBe(entry.html);
+      }
       expect(sanitizeHtml(editor.getHTML())).toBe(entry.html);
       expect(onChange).not.toHaveBeenCalled();
     } finally {

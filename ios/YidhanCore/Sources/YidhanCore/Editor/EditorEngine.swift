@@ -155,15 +155,18 @@ public final class EditorEngine {
         }
         normalize(NSRange(location: range.location, length: inserted.length))
         // Across two lists at the same depth, the rest of the second list joins the
-        // first, as ProseMirror joins the two list nodes when it deletes between them.
-        if let path = kind.listPath, let endPath = endKind.listPath, endPath != path, endPath.depth == path.depth,
-           let next = self.next(joined), blockKind(of: next) == endKind {
+        // first, as ProseMirror joins the two list nodes when it deletes between them. A
+        // checklist and a bullet or numbered list hold different item types and never
+        // join (178-2).
+        if let path = kind.listPath, let endPath = endKind.listPath, endPath.levels != path.levels,
+           endPath.depth == path.depth, endPath.isTaskItem == path.isTaskItem,
+           let next = self.next(joined), blockKind(of: next).listPath?.levels == endPath.levels {
             let end = endOfList(from: next)
             var paragraph: EditorParagraph? = next
             while let current = paragraph, current.content.location <= end.content.location {
-                if let levels = blockKind(of: current).listPath?.levels {
-                    let moved = path.levels + levels[path.depth...]
-                    setKind(.listItem(EditorListPath(Array(moved))), of: current)
+                if let currentPath = blockKind(of: current).listPath {
+                    let moved = path.levels + currentPath.levels[path.depth...]
+                    setKind(.listItem(currentPath.replacingLevels(Array(moved))), of: current)
                 }
                 paragraph = self.next(current)
             }
@@ -183,6 +186,10 @@ public final class EditorEngine {
     /// half. Return in an empty item with nothing nested in it goes one level out
     /// instead (`liftEmptyItem`). The marks at the caret carry on into the new paragraph, as
     /// Tiptap's `splitBlock` keeps bold and italic. Returns the new caret.
+    ///
+    /// A task item's tick stays with the item that was there (178-2): the new item after
+    /// the split starts unticked, or, at the very start of the item, the new empty item
+    /// before it does (Tiptap's `splitListItem`, `keepOnSplit: false`).
     @discardableResult
     public func insertParagraphBreak(replacing range: NSRange) -> Int {
         let marks = typingState(at: range).marks
@@ -196,9 +203,14 @@ public final class EditorEngine {
             return liftEmptyItem(original)
         }
         let atEnd = start >= NSMaxRange(original.content)
+        let atStart = start == original.content.location
         let caret = replace(NSRange(location: start, length: 0), with: "\n", marks: [])
         if case .heading = kind, atEnd {
             setKind(.paragraph, of: paragraph(at: caret))
+        }
+        if kind.isChecked {
+            let fresh = atStart ? paragraph(at: start) : paragraph(at: caret)
+            setKind(kind.unchecked, of: fresh)
         }
         if !marks.isEmpty { pending = (caret, marks) }
         return caret
@@ -237,8 +249,8 @@ public final class EditorEngine {
                 let end = subtreeEnd(of: item)
                 var paragraph: EditorParagraph? = item
                 while let current = paragraph, current.content.location <= end.content.location {
-                    if let levels = blockKind(of: current).listPath?.levels {
-                        setKind(.listItem(EditorListPath(Array(levels[(path.depth - 1)...]))), of: current)
+                    if let currentPath = blockKind(of: current).listPath {
+                        setKind(.listItem(currentPath.replacingLevels(Array(currentPath.levels[(path.depth - 1)...]))), of: current)
                     }
                     paragraph = next(current)
                 }
@@ -264,6 +276,21 @@ public final class EditorEngine {
         }
         storage.endEditing()
         return changed
+    }
+
+    /// Ticks or unticks the box of the task item at `location`: a tap on the box (178-2).
+    /// Only the item's kind changes, never its text, so the caret and the selection stay
+    /// where they are and nothing else in the note moves. Returns false, changing
+    /// nothing, when `location` is not in a task item.
+    @discardableResult
+    public func toggleTask(at location: Int) -> Bool {
+        let item = paragraph(at: location)
+        guard case .listItem(var path) = blockKind(of: item), path.isTaskItem else { return false }
+        path.checked.toggle()
+        storage.beginEditing()
+        setKind(.listItem(path), of: item)
+        storage.endEditing()
+        return true
     }
 
     func setKind(_ kind: EditorBlockKind, of paragraph: EditorParagraph) {

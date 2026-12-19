@@ -4,12 +4,15 @@ extension NSAttributedString.Key {
     /// A list item's marker label ("•" or "12."), set by the controller's restyle on
     /// every character of the item. Visual only, like fonts: never read into the model.
     static let yidhanListMarker = NSAttributedString.Key("YidhanListMarker")
+    /// Set on a list item inside a ticked task item, whose marker is drawn at the
+    /// ticked text's opacity. Visual only.
+    static let yidhanMarkerFaded = NSAttributedString.Key("YidhanMarkerFaded")
 }
 
 /// Draws a list item's marker in the margin the item's indent leaves, as the reader
 /// draws it (`MarkedListView`): right-aligned in a column as wide as the list's widest
 /// marker, on the first line's baseline, in the accent colour, with digits of one width
-/// so numbers line up.
+/// so numbers line up. A task item's marker is its box (`EditorStyle.markerString`).
 ///
 /// The editor does not use `NSTextList`. On the iOS 27.2 simulator TextKit 2 placed
 /// list text and markers itself, ignored the paragraph's indents, and drew the marker
@@ -19,6 +22,8 @@ extension NSAttributedString.Key {
 final class ListItemLayoutFragment: NSTextLayoutFragment {
     struct Marker {
         let label: String
+        /// The label as drawn: text, or a task item's box.
+        let string: NSAttributedString
         let font: UIFont
         let color: UIColor
         /// Where the marker's right edge sits, from the text container's left edge.
@@ -27,10 +32,10 @@ final class ListItemLayoutFragment: NSTextLayoutFragment {
 
     var marker: Marker?
 
-    private var markerString: NSAttributedString? {
-        guard let marker else { return nil }
-        return NSAttributedString(string: marker.label, attributes: [.font: marker.font, .foregroundColor: marker.color])
-    }
+    private var markerString: NSAttributedString? { marker?.string }
+
+    /// Whether the marker is a task item's box, which a tap ticks.
+    var isCheckbox: Bool { marker.map { EditorStyle.isCheckbox($0.label) } ?? false }
 
     private func markerRect() -> CGRect? {
         guard let marker, let string = markerString, let line = textLineFragments.first else { return nil }

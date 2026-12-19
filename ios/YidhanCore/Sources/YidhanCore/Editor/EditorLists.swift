@@ -18,17 +18,27 @@ import Foundation
 // does. Every structural edit ends with `repairNesting`, which keeps the flat paragraphs
 // a tree the model can hold.
 
-/// The two kinds of list v1 edits.
+/// The kinds of list the editor edits: bullet and ordered (167-4), and checklists (178-2).
+///
+/// Tiptap keys a list by its item node: bullet and ordered lists hold `listItem`, a
+/// checklist holds `taskItem`. Tab, Shift-Tab and the list commands look for the
+/// innermost list of one family, so a key in a bullet item nested in a task item can act
+/// on the task item. `isTask` names the family.
 public enum EditorListKind: Hashable, Sendable {
     case bullet
     case ordered
+    case task
 
     public func item(list: Int) -> EditorBlockKind {
         switch self {
         case .bullet: .bulletItem(list: list)
         case .ordered: .orderedItem(list: list)
+        case .task: .taskItem(list: list)
         }
     }
+
+    /// Whether this list holds task items rather than list items.
+    public var isTask: Bool { self == .task }
 }
 
 extension EditorBlockKind {
@@ -37,6 +47,16 @@ extension EditorBlockKind {
     public var listKind: EditorListKind? { listPath?.list.kind }
 
     var listNumber: Int? { listPath?.list.number }
+
+    /// Whether this is a task item whose box is ticked.
+    public var isChecked: Bool { listPath.map { $0.isTaskItem && $0.checked } ?? false }
+
+    /// The same kind with the box unticked: what a new task item starts as.
+    var unchecked: EditorBlockKind {
+        guard case .listItem(var path) = self else { return self }
+        path.checked = false
+        return .listItem(path)
+    }
 }
 
 /// The keys whose rules live here. The app maps UIKit's events to them.
@@ -70,7 +90,9 @@ extension EditorEngine {
     /// - Backspace and Delete: across a paragraph boundary, or over a selection that
     ///   crosses one, the rules below. Inside one paragraph, UIKit deletes as usual.
     /// - Tab: in a list, the items go one level in (`sinkListItems`). Anywhere else,
-    ///   nothing: a tab character would be saved as a space, so Tab never types.
+    ///   nothing: a tab character would be saved as a space, so Tab never types. (After a
+    ///   checklist the web moves the paragraph into the last item as a second paragraph,
+    ///   which the editor cannot hold.)
     /// - Shift-Tab: items go one level out, as on the web (`liftListItems`).
     public func press(_ key: EditorKey, at selection: NSRange) -> EditorKeyOutcome {
         let caret = { (location: Int) in EditorKeyOutcome.edited(NSRange(location: location, length: 0)) }
@@ -106,15 +128,25 @@ extension EditorEngine {
     ///   its own. First, middle, last and only item alike, and at the start of the
     ///   document too.
     /// - At the start of any other block: it joins the block before (`join`).
+    ///
+    /// Tiptap's list keymap runs its Backspace for list items and then for task items,
+    /// each on what the one before left. So a bullet or numbered item that leaves its list
+    /// as a paragraph right after a checklist then joins the checklist's last item, as a
+    /// paragraph after a checklist does (178-2).
     func deleteBackward(at caret: Int) -> EditorKeyOutcome {
         let current = paragraph(at: caret)
         guard caret == current.content.location else { return .system }
-        if blockKind(of: current).isListItem {
+        if let path = blockKind(of: current).listPath {
             storage.beginEditing()
             liftOneLevel([current])
             repairNesting()
             storage.endEditing()
             pending = nil
+            let lifted = paragraph(at: caret)
+            if !path.isTaskItem, path.depth == 1, let before = previous(lifted),
+               blockKind(of: before).listPath?.levels[0].kind == .task {
+                return .edited(NSRange(location: join(before, lifted), length: 0))
+            }
             return .edited(NSRange(location: caret, length: 0))
         }
         guard let before = previous(current) else { return .system }
@@ -134,6 +166,9 @@ extension EditorEngine {
     ///   and a list of the same kind right after it joins too. An empty last item only
     ///   moves the caret to that paragraph, as the web does;
     /// - a paragraph or heading with text before an item: the item leaves its list;
+    /// - a top-level item before a top-level item of the other family (a checklist and a
+    ///   bullet or numbered list): as a paragraph before it, since Tiptap joins items of
+    ///   one type only (178-2);
     /// - anything else: the two blocks join.
     func deleteForward(at caret: Int) -> EditorKeyOutcome {
         let current = paragraph(at: caret)
@@ -142,12 +177,23 @@ extension EditorEngine {
         let afterKind = blockKind(of: after)
         let stay = EditorKeyOutcome.edited(NSRange(location: caret, length: 0))
         if let path = kind.listPath {
+            if let afterPath = afterKind.listPath, path.depth == 1, afterPath.depth == 1,
+               path.isTaskItem != afterPath.isTaskItem {
+                if current.content.length == 0 { return .moved(NSRange(location: after.content.location, length: 0)) }
+                storage.beginEditing()
+                setKind(.paragraph, of: after)
+                repairNesting()
+                storage.endEditing()
+                pending = nil
+                return stay
+            }
             if afterKind.isListItem { return .edited(NSRange(location: join(current, after), length: 0)) }
             if case .heading = afterKind { return .edited(NSRange(location: join(current, after), length: 0)) }
             if path.depth > 1 { return .edited(NSRange(location: join(current, after), length: 0)) }
             if current.content.length == 0 { return .moved(NSRange(location: after.content.location, length: 0)) }
             storage.beginEditing()
-            setKind(kind, of: after)
+            // The paragraph becomes a new item, so its box starts unticked.
+            setKind(kind.unchecked, of: after)
             mergeAdjacentLists(around: after)
             storage.endEditing()
             pending = nil
@@ -223,7 +269,7 @@ extension EditorEngine {
         if fromStartOfTopBlock, firstKind.isListItem, endsAParagraph, endOfList(from: first) == last {
             return deleteParagraphs(from: first, through: last)
         }
-        let sameList = firstKind.isListItem && blockKind(of: last) == firstKind
+        let sameList = firstKind.isListItem && blockKind(of: last).listPath?.levels == firstKind.listPath?.levels
         let reachesEndOfLastTopBlock = endsAParagraph && (!blockKind(of: last).isListItem || lastRunEnd == last)
         if fromStartOfTopBlock, !sameList, !reachesEndOfLastTopBlock {
             storage.deleteCharacters(in: range)
@@ -264,8 +310,12 @@ extension EditorEngine {
     /// In an empty nested item that is not the last of its list, the web puts an empty
     /// paragraph inside the item around it, outside the subset; iOS lifts it as it lifts
     /// the last one.
+    ///
+    /// A lifted task item starts unticked: Tiptap makes a new item there.
     func liftEmptyItem(_ item: EditorParagraph) -> Int {
         liftOneLevel([item])
+        let lifted = paragraph(at: item.content.location)
+        if blockKind(of: lifted).isChecked { setKind(blockKind(of: lifted).unchecked, of: lifted) }
         repairNesting()
         pending = nil
         return item.content.location
@@ -273,11 +323,16 @@ extension EditorEngine {
 
     // MARK: Commands
 
-    /// The bullet list or numbered list button, as Tiptap's `toggleBulletList` and
-    /// `toggleOrderedList` do within the subset. Over items that share a list (the
-    /// innermost list they are all in):
-    /// - that list is already this kind: the items go one level out (`liftListItems`);
-    /// - otherwise that list changes kind, whole. Lists nested in it keep theirs.
+    /// The bullet list, numbered list and checklist buttons, as Tiptap's
+    /// `toggleBulletList`, `toggleOrderedList` and `toggleTaskList` do within the subset.
+    /// Over items that share a list, the command acts on the list the selection starts in,
+    /// as Tiptap's `toggleList` does (`findParentNode` from `$from`):
+    /// - that list is already this kind: the items of the innermost list of this item
+    ///   type (task, or bullet and numbered) that holds the whole selection go one level
+    ///   out, as `liftListItem` does; with no such list nothing changes;
+    /// - otherwise that list changes kind, whole. Between bullet and numbered, lists nested
+    ///   in it keep their kinds; to or from a checklist every list nested in it changes too,
+    ///   as Tiptap rebuilds the items as the other item type. New task items are unticked.
     /// Over items of several top-level lists: if every one is an item of this kind, each
     /// goes one level out; otherwise each top-level list they are in changes kind.
     /// Over anything else, every paragraph or heading becomes an item of this kind (a
@@ -295,14 +350,26 @@ extension EditorEngine {
         pending = nil
         defer { repairNesting() }
         if paths.count == selected.count {
-            if let items = itemRange(selected) {
-                let own = blockKind(of: items[0]).listPath!
+            if itemRange(selected) != nil {
+                // Tiptap acts on the list the selection starts in (`findParentNode` from
+                // `$from`), not on the list both ends share. So a selection from a nested
+                // list into a later outer item leaves the outer list, and its ticks, alone.
+                let own = path(of: selected[0])!
                 if own.list.kind == list {
+                    // `liftListItem` lifts the items of the innermost list of the command's
+                    // item type that holds both ends; with none, nothing changes.
+                    guard let items = itemRange(selected, tasks: list.isTask) else { return false }
                     liftOneLevel(items)
                     return true
                 }
-                changeKind(of: startOfList(from: items[0]), to: list)
-                mergeAdjacentLists(from: items[0], through: items[items.count - 1])
+                changeKind(of: selected[0], to: list)
+                if own.list.kind.isTask != list.isTask {
+                    // Tiptap joins only the list it rebuilt with its neighbours; sublists
+                    // that now share a kind stay apart.
+                    joinNeighbours(ofListAt: selected[0])
+                } else {
+                    mergeAdjacentLists(from: selected[0], through: selected[selected.count - 1])
+                }
                 return true
             }
             if paths.allSatisfy({ $0.list.kind == list }) {
@@ -323,6 +390,14 @@ extension EditorEngine {
             return true
         }
         let target = EditorListLevel(kind: list, number: newListNumber())
+        if blockKind(of: selected[0]).isListItem {
+            // From a list into other blocks, the web cannot wrap (an item starts with a
+            // paragraph), so it clears every block out of its list first: each becomes a
+            // top-level item of the new list, in order.
+            for paragraph in selected { setKind(.listItem(EditorListPath([target])), of: paragraph) }
+            mergeAdjacentLists(from: selected[0], through: selected[selected.count - 1])
+            return true
+        }
         var wrapped: EditorParagraph?
         var handledUpTo = -1
         for paragraph in selected where paragraph.content.location > handledUpTo {
@@ -350,10 +425,14 @@ extension EditorEngine {
     /// what is nested in them. Over items of several top-level lists, every item it
     /// touches goes one level out. Paragraphs and headings are left alone. Returns
     /// whether anything changed.
+    ///
+    /// As on the web, the innermost checklist the selection is in goes first: Shift-Tab in
+    /// a bullet item nested in a task item lifts the task item (178-2).
     @discardableResult
     public func liftListItems(for selection: NSRange) -> Bool {
         let selected = selectedParagraphs(selection)
-        let items = itemRange(selected) ?? selected.filter { blockKind(of: $0).isListItem }
+        let items = itemRange(selected, tasks: true) ?? itemRange(selected, tasks: false)
+            ?? selected.filter { blockKind(of: $0).isListItem }
         guard !items.isEmpty else { return false }
         storage.beginEditing()
         liftOneLevel(items)
@@ -365,20 +444,32 @@ extension EditorEngine {
 
     /// Whether Tab would nest anything at this selection: the toolbar's Indent button.
     public func canSinkListItems(for selection: NSRange) -> Bool {
-        guard let items = itemRange(selectedParagraphs(selection)), let first = items.first else { return false }
-        return previousSibling(of: first) != nil
+        sinkableItems(selectedParagraphs(selection)) != nil
+    }
+
+    /// The items Tab nests: those of the innermost checklist the selection is in, else of
+    /// the innermost bullet or numbered list, as Tiptap runs the task item's Tab before
+    /// the list item's. A family whose first selected item is the first of its list
+    /// cannot nest, and the other one is tried.
+    private func sinkableItems(_ selected: [EditorParagraph]) -> [EditorParagraph]? {
+        for tasks in [true, false] {
+            if let items = itemRange(selected, tasks: tasks), let first = items.first, previousSibling(of: first) != nil {
+                return items
+            }
+        }
+        return nil
     }
 
     /// Tab: the items the selection covers go one level in, as Tiptap's `sinkListItem`
-    /// does: those of the innermost list the selection is all in, with what is nested in
-    /// them. They join the list nested last in the item before them when it is the
-    /// same kind as their own list, or start a new one of that kind. Nothing changes
-    /// when the first of them is the first item of its list, or the selection is not
-    /// all in one list. Returns whether anything changed.
+    /// does: those of the innermost list the selection is all in (a checklist first, see
+    /// `sinkableItems`), with what is nested in them. They join the list nested last in
+    /// the item before them when it is the same kind as their own list, or start a new
+    /// one of that kind. Nothing changes when the first of them is the first item of its
+    /// list, or the selection is not all in one list. Returns whether anything changed.
     @discardableResult
     public func sinkListItems(for selection: NSRange) -> Bool {
         let selected = selectedParagraphs(selection)
-        guard let items = itemRange(selected), let first = items.first, previousSibling(of: first) != nil,
+        guard let items = sinkableItems(selected), let first = items.first,
               let path = blockKind(of: first).listPath, let before = previous(first),
               let beforePath = blockKind(of: before).listPath else { return false }
         let depth = path.depth
@@ -392,9 +483,10 @@ extension EditorEngine {
         var paragraph: EditorParagraph? = first
         let end = subtreeEnd(of: items[items.count - 1])
         while let current = paragraph, current.content.location <= end.content.location {
-            if var levels = blockKind(of: current).listPath?.levels {
+            if let currentPath = blockKind(of: current).listPath {
+                var levels = currentPath.levels
                 levels.insert(into, at: depth)
-                setKind(.listItem(EditorListPath(levels)), of: current)
+                setKind(.listItem(currentPath.replacingLevels(levels)), of: current)
             }
             paragraph = next(current)
         }
@@ -472,7 +564,7 @@ extension EditorEngine {
         while let candidate = before, let candidatePath = path(of: candidate), own.isPrefix(of: candidatePath) {
             before = previous(candidate)
         }
-        guard let candidate = before, path(of: candidate) == own else { return nil }
+        guard let candidate = before, path(of: candidate)?.levels == own.levels else { return nil }
         return candidate
     }
 
@@ -487,10 +579,17 @@ extension EditorEngine {
     /// of the innermost list every selected paragraph is in, from the one holding the
     /// first paragraph to the one holding the last. Nil when a paragraph or heading is
     /// selected, or the selection spans two top-level lists.
-    func itemRange(_ selected: [EditorParagraph]) -> [EditorParagraph]? {
+    ///
+    /// `tasks` limits the list to one family, as a key's `blockRange` looks only for a
+    /// list of its own item type: true for the innermost checklist, false for the
+    /// innermost bullet or numbered list, nil for the innermost list of any kind.
+    func itemRange(_ selected: [EditorParagraph], tasks: Bool? = nil) -> [EditorParagraph]? {
         let paths = selected.compactMap(path(of:))
         guard paths.count == selected.count, let firstPath = paths.first else { return nil }
-        let depth = paths.reduce(firstPath.depth) { min($0, firstPath.sharedDepth(with: $1)) }
+        var depth = paths.reduce(firstPath.depth) { min($0, firstPath.sharedDepth(with: $1)) }
+        if let tasks {
+            while depth >= 1, firstPath.levels[depth - 1].kind.isTask != tasks { depth -= 1 }
+        }
         guard depth >= 1 else { return nil }
         let list = Array(firstPath.levels[0..<depth])
         func holder(of paragraph: EditorParagraph) -> EditorParagraph {
@@ -542,7 +641,7 @@ extension EditorEngine {
                     if levels.count >= depth, levels[depth - 1] == itemPath.list { levels[depth - 1] = nestedList }
                 }
             }
-            setKind(.listItem(EditorListPath(Array(itemPath.levels.dropLast()))), of: item)
+            setKind(.listItem(itemPath.replacingLevels(Array(itemPath.levels.dropLast()))), of: item)
         }
     }
 
@@ -554,15 +653,30 @@ extension EditorEngine {
         }
     }
 
-    /// Changes the kind of the list an item is in, for every item of it. Lists nested in
-    /// it keep their own kinds.
+    /// Changes the kind of the list an item is in, for every item of it. Between bullet
+    /// and numbered, lists nested in it keep their own kinds (`setNodeMarkup`). To or from
+    /// a checklist, every list nested in it takes the new kind too, as Tiptap's
+    /// `convertListItems` rebuilds them; the items come out unticked.
     private func changeKind(of item: EditorParagraph, to kind: EditorListKind) {
         guard let own = path(of: item) else { return }
         let depth = own.depth
+        let convertsNested = own.list.kind.isTask != kind.isTask
         var level = own.list
         level.kind = kind
-        rewriteLevels(from: startOfList(from: item), through: endOfList(from: item)) { levels in
-            if levels.count >= depth, levels[depth - 1] == own.list { levels[depth - 1] = level }
+        var paragraph: EditorParagraph? = startOfList(from: item)
+        let end = endOfList(from: item)
+        while let current = paragraph, current.content.location <= end.content.location {
+            if let currentPath = path(of: current), currentPath.depth >= depth, currentPath.levels[depth - 1] == own.list {
+                var levels = currentPath.levels
+                levels[depth - 1] = level
+                if convertsNested {
+                    for index in depth..<levels.count { levels[index].kind = kind }
+                }
+                var changed = currentPath.replacingLevels(levels)
+                if convertsNested { changed.checked = false }
+                if changed != currentPath { setKind(.listItem(changed), of: current) }
+            }
+            paragraph = next(current)
         }
     }
 
@@ -581,10 +695,10 @@ extension EditorEngine {
     private func rewriteLevels(from first: EditorParagraph, through last: EditorParagraph, _ change: (inout [EditorListLevel]) -> Void) {
         var paragraph: EditorParagraph? = first
         while let current = paragraph, current.content.location <= last.content.location {
-            if var levels = path(of: current)?.levels {
-                let before = levels
+            if let currentPath = path(of: current) {
+                var levels = currentPath.levels
                 change(&levels)
-                if levels != before { setKind(.listItem(EditorListPath(levels)), of: current) }
+                if levels != currentPath.levels { setKind(.listItem(currentPath.replacingLevels(levels)), of: current) }
             }
             paragraph = next(current)
         }
@@ -614,6 +728,33 @@ extension EditorEngine {
         }
     }
 
+    /// Joins the list an item is in with a list of the same kind right before or after it,
+    /// at the same depth in the same item, as Tiptap's `joinListBackwards` and
+    /// `joinListForwards` join the list a command made. Lists nested in it are left alone.
+    func joinNeighbours(ofListAt item: EditorParagraph) {
+        guard let own = path(of: item) else { return }
+        let depth = own.depth
+        let parent = own.levels[0..<(depth - 1)]
+        func sibling(_ paragraph: EditorParagraph?) -> EditorListLevel? {
+            guard let paragraph, let other = path(of: paragraph), other.depth >= depth,
+                  other.levels[0..<(depth - 1)] == parent, other.levels[depth - 1] != own.list,
+                  other.levels[depth - 1].kind == own.list.kind else { return nil }
+            return other.levels[depth - 1]
+        }
+        let start = startOfList(from: item)
+        let end = endOfList(from: item)
+        if let after = next(end), let level = sibling(after) {
+            rewriteLevels(from: after, through: endOfList(from: after)) { levels in
+                if levels.count >= depth, levels[depth - 1] == level { levels[depth - 1] = own.list }
+            }
+        }
+        if let before = previous(start), let level = sibling(before) {
+            rewriteLevels(from: start, through: endOfList(from: start)) { levels in
+                if levels.count >= depth, levels[depth - 1] == own.list { levels[depth - 1] = level }
+            }
+        }
+    }
+
     func mergeAdjacentLists(around paragraph: EditorParagraph) {
         mergeAdjacentLists(from: paragraph, through: paragraph)
         repairNesting()
@@ -626,8 +767,9 @@ extension EditorEngine {
     /// ProseMirror lifts content out of a list item it removes. A list that comes back
     /// after it was closed is a new list: it gets a fresh number, or, nested under an
     /// item whose last list is the same kind, it joins that list, as ProseMirror's
-    /// `liftListItem` joins the items after a lifted one to its nested list.
-    /// Running it on a tree changes nothing.
+    /// `liftListItem` joins the items after a lifted one to its nested list. An item
+    /// that is no longer in a checklist loses its tick, so a tick never comes back when a
+    /// list is made a checklist again. Running it on a tree changes nothing.
     public func repairNesting() {
         var open: [EditorListLevel] = []
         var seen: Set<EditorListLevel> = []
@@ -659,7 +801,9 @@ extension EditorEngine {
                     levels.append(fresh)
                 }
             }
-            if levels != path.levels { setKind(.listItem(EditorListPath(levels)), of: current) }
+            var repaired = path.replacingLevels(levels)
+            if repaired.checked, !repaired.isTaskItem { repaired.checked = false }
+            if repaired != path { setKind(.listItem(repaired), of: current) }
             open = levels
             seen.formUnion(levels)
         }

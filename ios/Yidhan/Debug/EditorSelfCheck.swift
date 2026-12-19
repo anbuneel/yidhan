@@ -81,6 +81,8 @@ struct EditorSelfCheck {
         await check("list text inset and marker colour match the reader", listInsetAndColour)
         await check("marked text in a list item is not split until committed", listMarkedText)
         await check("an empty last list item shows its marker", trailingMarker)
+        await check("a tap on a task box ticks it in one undo step; a tap on the text does not", checkboxTap)
+        await check("checklists: the toolbar button, boxes in the margin, ticked text struck", checklistLook)
         await check("Return in the middle of a 2,000-item list", longList)
         await check("paste reads HTML, RTF and text into the v1 subset in one undo step", pasteFromPasteboard)
         await check("paste and drop into a view that is not editable change nothing", pasteWhenNotEditable)
@@ -776,6 +778,118 @@ struct EditorSelfCheck {
         let after = drawnFrames()
         try expect(label.isHidden && after.count == 3, "after typing: \(after.count) drawn, label \(label.isHidden ? "hidden" : "shown")")
         try expect(abs(after[2].maxX - labelFrame.maxX) < 0.5 && abs(after[2].minY - labelFrame.minY) < 1.5, "label was at \(labelFrame), the drawn marker is at \(after[2])")
+        return nil
+    }
+
+    /// The centre of the box drawn for the item whose text starts with `text`, in the text
+    /// view's coordinates, and where that item's text starts.
+    private func box(of text: String, in c: NoteEditorController) throws -> (box: CGPoint, text: CGPoint) {
+        let view = c.textView
+        guard let layout = view.textLayoutManager, let content = layout.textContentManager else { throw Failure(description: "no layout") }
+        let offset = try location(of: text, in: c)
+        var frame: CGRect?
+        layout.enumerateTextLayoutFragments(from: layout.documentRange.location, options: [.ensuresLayout]) { fragment in
+            guard let range = fragment.textElement?.elementRange,
+                  content.offset(from: layout.documentRange.location, to: range.location) == offset else { return true }
+            frame = (fragment as? ListItemLayoutFragment)?.markerFrame
+            return false
+        }
+        guard let frame, let position = view.position(from: view.beginningOfDocument, offset: offset) else { throw Failure(description: "no box for \(text)") }
+        let inset = CGPoint(x: view.textContainerInset.left, y: view.textContainerInset.top)
+        let caret = view.caretRect(for: position)
+        return (CGPoint(x: frame.midX + inset.x, y: frame.midY + inset.y), CGPoint(x: caret.maxX + 2, y: caret.midY))
+    }
+
+    private func checkboxTap() async throws -> String? {
+        let stored = "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>one</p></div></li><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>two</p></div></li></ul><ul><li><p>dot</p></li></ul><p>end</p>"
+        let ticked = stored.replacingOccurrences(
+            of: "<li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>two",
+            with: "<li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>two"
+        )
+        let c = try await editor(stored)
+        let view = c.textView
+        view.layoutIfNeeded()
+        let two = try location(of: "two", in: c)
+        let selection = NSRange(location: try location(of: "end", in: c) + 1, length: 2)
+        view.selectedRange = selection
+        let scroll = view.contentOffset
+        let (boxPoint, textPoint) = try box(of: "two", in: c)
+
+        // Where a tap must not tick: on the item's text, on a bullet's marker, on a paragraph.
+        try expect(c.checkboxLocation(at: textPoint) == nil, "a tap on the text at \(textPoint) hits a box")
+        let dot = try box(of: "dot", in: c)
+        try expect(c.checkboxLocation(at: dot.box) == nil, "a bullet's marker is taken for a box")
+        try expect(c.checkboxLocation(at: try box(of: "one", in: c).text) == nil, "the first item's text hits a box")
+
+        try expect(c.checkboxLocation(at: boxPoint) == two, "the box at \(boxPoint) is not item two's: \(String(describing: c.checkboxLocation(at: boxPoint)))")
+        let undoBefore = view.undoManager?.canUndo ?? false
+        c.toggleTask(at: two)
+        await settle()
+        try expect(html(c) == ticked, "after the tap: \(html(c))")
+        try expect(view.selectedRange == selection && view.contentOffset == scroll, "the tap moved the selection to \(view.selectedRange) or scrolled")
+        try expect(c.session.isChanged && !undoBefore && view.undoManager?.canUndo == true, "the tick is not a change with an undo step")
+        try expect(markers(c) == [EditorStyle.uncheckedLabel, EditorStyle.checkedLabel, "\u{2022}"], "markers: \(markers(c))")
+        c.undo()
+        await settle()
+        try expect(html(c) == stored && !c.session.isChanged && view.undoManager?.canUndo == false, "one undo does not bring back the opened note: \(html(c))")
+        try expect(view.selectedRange == selection, "undo moved the selection to \(view.selectedRange)")
+        c.redo()
+        await settle()
+        try expect(html(c) == ticked, "redo: \(html(c))")
+
+        // Not editable: the box takes no tap and nothing changes.
+        let readOnly = try await editor(stored, focus: false)
+        readOnly.textView.isEditable = false
+        readOnly.textView.layoutIfNeeded()
+        let readOnlyBox = try box(of: "two", in: readOnly).box
+        try expect(readOnly.checkboxLocation(at: readOnlyBox) == nil, "a view that is not editable offers a box")
+        readOnly.toggleTask(at: try location(of: "two", in: readOnly))
+        try expect(html(readOnly) == stored && !readOnly.session.isChanged, "a view that is not editable was ticked")
+        return nil
+    }
+
+    private func checklistLook() async throws -> String? {
+        let c = try await editor("<p>first</p><p>second</p><p></p>")
+        let view = c.textView
+        view.selectedRange = NSRange(location: 0, length: 8)
+        c.toggleList(.task)
+        await settle()
+        let open = "<li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div>"
+        try expect(html(c) == "<ul data-type=\"taskList\">\(open)<p>first</p></div></li>\(open)<p>second</p></div></li></ul><p></p>", "checklist button: \(html(c))")
+        try expect(c.currentBlock.listKind == .task, "the toolbar does not show the checklist")
+        c.toggleList(.task)
+        await settle()
+        try expect(html(c) == "<p>first</p><p>second</p><p></p>", "checklist off: \(html(c))")
+
+        // A ticked item and the item nested in it are struck through and faded; the item
+        // after is not. Boxes sit in the margin, left of the text.
+        let done = "<li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div>"
+        let d = try await editor("<ul data-type=\"taskList\">\(done)<p>parent</p><ul><li><p>child</p></li></ul></div></li>\(open)<p>after</p></div></li></ul><p></p>")
+        let storage = d.textView.textStorage
+        func struck(_ text: String) throws -> Bool { storage.attribute(.strikethroughStyle, at: try location(of: text, in: d), effectiveRange: nil) != nil }
+        let struckNow = (try struck("parent"), try struck("child"), try struck("after"))
+        try expect(struckNow == (true, true, false), "struck: parent, child, after = \(struckNow)")
+        d.toggleTask(at: try location(of: "parent", in: d))
+        await settle()
+        try expect(try !struck("parent") && !struck("child"), "still struck after unticking")
+        d.textView.layoutIfNeeded()
+        for text in ["parent", "after"] {
+            let (boxPoint, textPoint) = try box(of: text, in: d)
+            try expect(boxPoint.x < textPoint.x && boxPoint.x > 0, "\(text): box at \(boxPoint.x), text at \(textPoint.x)")
+        }
+
+        // An empty last task item shows its box, and the box ticks.
+        let e = try await editor("<p></p>")
+        e.toggleList(.task)
+        await settle()
+        e.textView.layoutIfNeeded()
+        try expect(!e.trailingMarker.isHidden && e.trailingMarkerLabel == EditorStyle.uncheckedLabel, "empty task item: \(e.trailingMarkerLabel ?? "hidden")")
+        let center = CGPoint(x: e.trailingMarker.frame.midX, y: e.trailingMarker.frame.midY)
+        try expect(e.checkboxLocation(at: center) == 0, "the empty item's box takes no tap")
+        e.toggleTask(at: 0)
+        await settle()
+        e.textView.layoutIfNeeded()
+        try expect(e.trailingMarkerLabel == EditorStyle.checkedLabel && html(e).contains("data-checked=\"true\""), "empty item after the tap: \(html(e))")
         return nil
     }
 

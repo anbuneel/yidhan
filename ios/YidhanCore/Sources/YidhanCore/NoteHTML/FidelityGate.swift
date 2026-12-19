@@ -6,8 +6,6 @@
 public enum ReadOnlyReason: String, CaseIterable, Codable, Sendable {
     /// SwiftSoup could not parse the HTML.
     case unparseable
-    /// A task list, at the top level or inside a list item.
-    case taskList
     case codeBlock
     case blockquote
     case horizontalRule
@@ -15,10 +13,10 @@ public enum ReadOnlyReason: String, CaseIterable, Codable, Sendable {
     case headingLevel
     /// `style="text-align: …"` on a paragraph or heading.
     case textAlign
-    /// A list item that is not one paragraph followed by bullet or ordered lists: two
-    /// paragraphs, a heading, a blockquote, a list first, bare text, or nothing.
+    /// A list or task item that is not one paragraph followed by lists: two paragraphs, a
+    /// heading, a blockquote, a list first, bare text, or nothing.
     case listItemContent
-    /// `<ul></ul>` or `<ol></ol>`. ProseMirror would not keep it.
+    /// `<ul></ul>`, `<ol></ol>` or an empty task list. ProseMirror would not keep it.
     case emptyList
     case underline
     case strike
@@ -109,8 +107,8 @@ enum EditableConversion {
             return .bulletList(try listItems(list))
         case .orderedList(let list):
             return .orderedList(try listItems(list))
-        case .taskList:
-            throw Refusal(.taskList)
+        case .taskList(let list):
+            return .taskList(try taskItems(list))
         case .codeBlock:
             throw Refusal(.codeBlock)
         case .blockquote:
@@ -136,28 +134,49 @@ enum EditableConversion {
         var items: [EditableListItem] = []
         for item in list.items {
             if !item.attributes.isEmpty { throw Refusal(.attribute) }
-            guard case .paragraph(let paragraph)? = item.blocks.first else {
-                if case .taskList? = item.blocks.first { throw Refusal(.taskList) }
-                throw Refusal(.listItemContent)
-            }
-            let content = try paragraphContent(paragraph)
-            // After the paragraph, only lists: the editor holds nothing else in an item.
-            var lists: [EditableNestedList] = []
-            for block in item.blocks.dropFirst() {
-                switch block {
-                case .bulletList(let nested):
-                    lists.append(EditableNestedList(kind: .bullet, items: try listItems(nested)))
-                case .orderedList(let nested):
-                    lists.append(EditableNestedList(kind: .ordered, items: try listItems(nested)))
-                case .taskList:
-                    throw Refusal(.taskList)
-                default:
-                    throw Refusal(.listItemContent)
-                }
-            }
+            let (content, lists) = try itemContent(item.blocks)
             items.append(EditableListItem(content: content, lists: lists))
         }
         return items
+    }
+
+    /// A checklist (178-2). The `data-type` that made it one is its only attribute; an
+    /// item has `data-checked` and `data-type` and no other. Their values, the label, the
+    /// box and the `div` are checked by the byte compare, which refuses any form the
+    /// serializer does not write.
+    private static func taskItems(_ list: TaskList) throws(Refusal) -> [EditableListItem] {
+        if list.attributes.contains(where: { $0.name != "data-type" }) { throw Refusal(.attribute) }
+        if list.items.isEmpty { throw Refusal(.emptyList) }
+        var items: [EditableListItem] = []
+        for item in list.items {
+            if item.attributes.contains(where: { $0.name != "data-checked" && $0.name != "data-type" }) {
+                throw Refusal(.attribute)
+            }
+            let (content, lists) = try itemContent(item.blocks)
+            items.append(EditableListItem(content: content, lists: lists, checked: item.isChecked))
+        }
+        return items
+    }
+
+    /// An item's blocks: one paragraph, then only lists. The editor holds nothing else in
+    /// an item, so a list first, a second paragraph or a quote is refused.
+    private static func itemContent(_ blocks: [NoteBlock]) throws(Refusal) -> ([EditableInline], [EditableNestedList]) {
+        guard case .paragraph(let paragraph)? = blocks.first else { throw Refusal(.listItemContent) }
+        let content = try paragraphContent(paragraph)
+        var lists: [EditableNestedList] = []
+        for block in blocks.dropFirst() {
+            switch block {
+            case .bulletList(let nested):
+                lists.append(EditableNestedList(kind: .bullet, items: try listItems(nested)))
+            case .orderedList(let nested):
+                lists.append(EditableNestedList(kind: .ordered, items: try listItems(nested)))
+            case .taskList(let nested):
+                lists.append(EditableNestedList(kind: .task, items: try taskItems(nested)))
+            default:
+                throw Refusal(.listItemContent)
+            }
+        }
+        return (content, lists)
     }
 
     private static func inlineContent(_ content: [NoteInline]) throws(Refusal) -> [EditableInline] {

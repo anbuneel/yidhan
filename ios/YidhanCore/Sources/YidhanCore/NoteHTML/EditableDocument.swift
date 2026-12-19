@@ -1,7 +1,7 @@
-// The part of the note schema the iOS editor edits (milestone 167, and 178 for nesting):
-// paragraphs, empty paragraphs, hard breaks, headings 1 to 3, bullet and ordered lists
-// whose items hold one paragraph followed by any number of nested bullet or ordered
-// lists, bold and italic.
+// The part of the note schema the iOS editor edits (milestone 167, and 178 for nesting
+// and checklists): paragraphs, empty paragraphs, hard breaks, headings 1 to 3, bullet,
+// ordered and task lists whose items hold one paragraph followed by any number of nested
+// lists of any of the three kinds, bold and italic.
 //
 // This is a second model beside `NoteDocument`, not a change to it. `NoteDocument` keeps
 // whatever stored HTML holds, so the read-only renderer can draw any note. This model can
@@ -33,6 +33,8 @@ public enum EditableBlock: Equatable, Sendable {
     case bulletList([EditableListItem])
     /// `<ol>`, always counted from 1: the web sanitizer drops `start`.
     case orderedList([EditableListItem])
+    /// `<ul data-type="taskList">`, a checklist (178-2). Each item carries its tick.
+    case taskList([EditableListItem])
 }
 
 /// The heading levels the web editor is configured for (`RichTextEditor.tsx`).
@@ -44,19 +46,26 @@ public enum HeadingLevel: Int, CaseIterable, Sendable {
 /// the item follow the paragraph: `<li><p>…</p><ul>…</ul><ol>…</ol></li>` (178). Tiptap's
 /// list item allows any blocks after its first paragraph; the editor holds only lists
 /// there, so a second paragraph, a heading or a quote in an item still opens read-only.
+///
+/// A task item is the same, in the web's task item form: `<li data-checked="…"
+/// data-type="taskItem"><label>…</label><div><p>…</p>…lists…</div></li>` (178-2).
 public struct EditableListItem: Equatable, Sendable {
     public var content: [EditableInline]
     /// The lists inside the item, in order. Two neighbours of the same kind stay two lists,
     /// as ProseMirror keeps them.
     public var lists: [EditableNestedList]
+    /// Whether the item's box is ticked (`data-checked="true"`). Only an item of a task
+    /// list has a box; in a bullet or ordered list this is false and never written.
+    public var checked: Bool
 
-    public init(content: [EditableInline], lists: [EditableNestedList] = []) {
+    public init(content: [EditableInline], lists: [EditableNestedList] = [], checked: Bool = false) {
         self.content = content
         self.lists = lists
+        self.checked = checked
     }
 }
 
-/// A bullet or ordered list inside a list item. Never empty when it comes from the gate.
+/// A bullet, ordered or task list inside a list item. Never empty when it comes from the gate.
 public struct EditableNestedList: Equatable, Sendable {
     public var kind: EditorListKind
     public var items: [EditableListItem]

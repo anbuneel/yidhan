@@ -18,8 +18,7 @@ private func model(_ html: String) -> EditableDocument? {
 @Suite struct FidelityGateShouldNotFire {
     /// Every feature outside the v1 subset, as the web stores it.
     @Test(arguments: [
-        ("<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>todo</p></div></li></ul><p></p>", ReadOnlyReason.taskList),
-        ("<pre><code>let x = 1</code></pre><p></p>", .codeBlock),
+        ("<pre><code>let x = 1</code></pre><p></p>", ReadOnlyReason.codeBlock),
         ("<p>use <code>x</code></p>", .inlineCode),
         ("<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">link</a></p>", .link),
         ("<p><mark>marked</mark></p>", .highlight),
@@ -30,7 +29,8 @@ private func model(_ html: String) -> EditableDocument? {
         ("<p style=\"text-align: center;\">centred</p>", .textAlign),
         ("<h2 style=\"text-align: right;\">right</h2><p></p>", .textAlign),
         ("<h4>four</h4>", .headingLevel),
-        ("<ul><li><p>outer</p><ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>inner</p></div></li></ul></li></ul><p></p>", .taskList),
+        ("<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>todo</p><p>two</p></div></li></ul><p></p>", .listItemContent),
+        ("<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p><u>done</u></p></div></li></ul><p></p>", .underline),
         ("<ul><li><p>outer</p><ul><li><p>one</p><p>two</p></li></ul></li></ul><p></p>", .listItemContent),
         ("<ul><li><p>outer</p><ul><li><p>inner</p></li></ul><p>after</p></li></ul><p></p>", .listItemContent),
         ("<ul><li><p>outer</p><ul><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">inner</a></p></li></ul></li></ul><p></p>", .link),

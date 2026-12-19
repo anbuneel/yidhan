@@ -2,11 +2,12 @@ import Foundation
 import Testing
 @testable import YidhanCore
 
-/// Every `edit` case in `web-note-html.json`: the same note, the same keys and commands,
-/// and iOS must store what the web stores, byte for byte, with the caret in the same
-/// place. Where iOS differs on purpose the case says what iOS stores and why.
+/// Every `edit` and `checklistEdit` case in `web-note-html.json`: the same note, the same
+/// keys, commands and box taps, and iOS must store what the web stores, byte for byte,
+/// with the caret in the same place. Where iOS differs on purpose the case says what iOS
+/// stores and why.
 @Suite struct EditorListCorpusTests {
-    static let cases = WebNoteCorpus.loaded.cases.filter { $0.source == "edit" }
+    static let cases = WebNoteCorpus.loaded.cases.filter { $0.source == "edit" || $0.source == "checklistEdit" }
 
     @Test func thereAreListEditCases() {
         #expect(Self.cases.count >= 100)

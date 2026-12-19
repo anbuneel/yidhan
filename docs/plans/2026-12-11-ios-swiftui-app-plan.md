@@ -1,5 +1,5 @@
 Status: ACTIVE
-Last verified: 2026-12-18
+Last verified: 2026-12-19
 
 # iOS app in SwiftUI
 
@@ -319,7 +319,7 @@ starting a session, so two sessions do not build the same thing.
 | 168 | 5 | 5 | 0 | (1) Schema guard, queue, batches, retries. (2) Note and tag writes: insert mapping, the `updated_at` filter, zero-row cases, rebuild. (3) Pulls, cursors, membership scans. (4) Realtime, conflicts, hydration. (5) Background task, sign-out, file protection, the two-device test; editing turns on for real accounts. The switch PR (#367) turns editing on for real accounts, by the owner's decision on 2026-12-14. The owner reports the offline-edit case passed; the other two-device cases are still on the owner's list |
 | 169 | 5 | 5 | 0 | (1) Recovery-key unlock, migration, key-check upgrade. (2) Google and GitHub. (3) Sign in with Apple, on iOS and the web. (4) The Apple code exchange function, token table and worker revocation. (5) Account setup on the phone; deletion request and cancel |
 | 172 | 4 | 1 | 3 | (1) Tags, pin, delete, trash. (2) Search. (3) Letters, as a PR. (4) Export and settings |
-| 178 | 2 | 2 | 0 | (1) Nested bullet and numbered lists: model, gate, serializer, keys, indent and outdent, as a PR. (2) Checklists: task items, tap to tick, the checklist button, nested and mixed task nesting, as a PR |
+| 178 | 2 | 2 | 0 | (1) Nested bullet and numbered lists: model, gate, serializer, keys, indent and outdent, as a PR. (2) Checklists: task items, tap to tick, the checklist button, nested and mixed task nesting, as a PR. 178-1 merged as #375 on 2026-12-18; 178-2 opened as a PR on 2026-12-19 |
 | 106 | 1 | 1 | 0 | Face ID, as one PR |
 | 105 | 1 | 0 | 1 | Privacy manifest, labels, the device checklist |
 
@@ -472,7 +472,7 @@ HTML, edit it, and save HTML the web editor loads without changing it.
   (`<br>`), headings 1 to 3, bullet and ordered lists with one paragraph per item,
   bold and italic. Tiptap wraps every list item's text in `<p>`; the model does too.
 - **Read-only until #178, which lands before 105:** nested lists (editable since
-  178-1) and task lists.
+  178-1) and task lists (editable since 178-2).
 - **Read-only in v1, editable in #171:** list items with more than one paragraph, and
   everything else the web editor writes (`RichTextEditor.tsx`: underline, strike,
   inline code, code blocks, blockquotes, links, horizontal rules, text alignment,
@@ -524,8 +524,8 @@ paragraphs, empty notes, and composed and decomposed Unicode; and a Vitest gate 
 every Swift-written fixture in headless Tiptap with the app's extensions and sees no
 change and no update event.
 
-**Test where it should not fire:** a note with a task list, code block, link, highlight
-or nested list (editable since 178-1) opens read-only and is never written back; unknown tags, attributes or
+**Test where it should not fire:** a note with a code block, link or highlight
+(nested lists and task lists are editable since 178) opens read-only and is never written back; unknown tags, attributes or
 `javascript:` links do the same; pasted rich text never adds a mark outside the subset;
 a failed save keeps the text on screen with Retry and Copy; an empty editor never
 overwrites a note that had content (a new, empty note may save as empty); switching
@@ -741,7 +741,18 @@ checkboxes, nested ones included. Two PRs.
 - **178-2, checklists.** The stored task item form
   (`<li data-checked="…" data-type="taskItem"><label>…</label><div><p>…</p></div></li>`),
   a tap on the box to tick it, a checklist button, and task lists nested in and around
-  bullet and numbered lists.
+  bullet and numbered lists. A task item's kind is its path with a tick: `tl N` levels
+  in the text form, `/x` when ticked. A tap on the box changes only that kind, so it is
+  one undo step that moves no character, caret or selection. The checklist button is
+  Tiptap's `toggleTaskList`: crossing between task and bullet or numbered lists
+  converts the nested lists too and clears every tick. A list button acts on the list the selection starts in, as Tiptap's `toggleList` does, so an outer checklist the selection only ends in keeps its ticks. Tiptap's keymap order is kept:
+  Tab and Shift-Tab act on the nearest task item first, and Backspace and Delete may
+  run both the list item and the task item rule. 184 key, tick and command cases are
+  recorded on headless Tiptap; 14 keep their own iOS result because the web's falls
+  outside the subset, each with a reason. Tick and checklist-button cases use the
+  corpus source `checklistEdit`: the corpus script runs them on headless Tiptap, but
+  the contract test does not yet replay them in the real `RichTextEditor`, which needs
+  a `src/test/noteHtmlPipeline.ts` change.
 
 **Done when** a note whose only formatting outside the v1 subset is nested lists or
 checklists opens editable on iOS and round-trips with no byte diff, and a task ticked

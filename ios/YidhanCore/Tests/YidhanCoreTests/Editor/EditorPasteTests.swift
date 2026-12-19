@@ -122,7 +122,13 @@ import Testing
             return
         }
         #expect(Array(NoteHTMLSerializer.serialize(document).utf8) == Array(saved.utf8), "\(label)")
-        let lower = saved.lowercased()
+        // A checklist's own markup is the one place these tags and attributes may appear
+        // (178-2). Take exactly that out, so anything else still counts.
+        var scaffolding = saved
+        for piece in [NoteHTMLSerializer.taskItemOpen(checked: true), NoteHTMLSerializer.taskItemOpen(checked: false), "<ul data-type=\"taskList\">", "</div></li>"] {
+            scaffolding = scaffolding.replacingOccurrences(of: piece, with: "")
+        }
+        let lower = scaffolding.lowercased()
         for banned in PasteFuzz.banned where lower.contains(banned) {
             Issue.record("\(banned) reached the note after \(label): \(saved)")
         }
