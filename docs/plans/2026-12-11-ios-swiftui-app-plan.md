@@ -757,8 +757,9 @@ checkboxes, nested ones included. Two PRs.
 - **Still owed for 178:** the device test in **Done when** (a task ticked on the phone
   shows ticked on the web), and other checks on a real iPhone, run by the owner. The
   reader's task items sat about 4 pt further apart than the web's CSS gives, because the
-  box symbol set the row's height; the box now takes no height (PR pending simulator
-  measurement). On the simulator (`-EditorGallery -EditorBesideReader
+  box symbol set the row's height. The box now takes no height (#378): on the simulator,
+  reader task items are 33.3 to 33.7 pt apart against the editor's 33.3, and plain lists
+  stay at 32.0 in both. On the simulator (`-EditorGallery -EditorBesideReader
   checklist`), #377 brought the editor's boxes in line with the reader's in colour,
   weight, height and fade; nested task lists still sit 1 to 2 pt further right in the
   editor, left as negligible. `-EditorSelfCheck` passes 49 of 49 and compares the empty
