@@ -72,7 +72,7 @@ afterEach(() => {
 
 describe('Swift account exports, read by the web', () => {
   it('has every case', () => {
-    expect(fixture.account.map((c) => c.name)).toEqual(['full', 'bare']);
+    expect(fixture.account.map((c) => c.name)).toEqual(['full', 'bare', 'empty', 'only-locked']);
   });
 
   for (const testCase of fixture.account) {
@@ -98,6 +98,15 @@ describe('Swift account exports, read by the web', () => {
         expect(data.notes.length).toBe(testCase.notes.filter((note) => !note.decryptionFailed).length);
         expect(data.notes.length).toBeLessThanOrEqual(MAX_IMPORT_NOTES);
         expect(data.tags.map((tag) => tag.name)).toEqual(testCase.tags.map((tag) => tag.name));
+      });
+
+      it('imports what the web imports for the same account', () => {
+        // useImport hands parseImportedJSON's notes and tags to the importer: an account
+        // with no note to export gives no notes and its tags.
+        const data = parseImportedJSON(testCase.files[0].text);
+        expect(data.notes.map((note) => note.title)).toEqual(
+          testCase.notes.filter((note) => !note.decryptionFailed).map((note) => note.title),
+        );
       });
     });
   }

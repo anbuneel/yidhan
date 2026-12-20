@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.40.2', date: '2026-12-20', changes: [
+    { type: 'fix', text: 'On iPhone, Full backup (JSON) now makes a file when you have no notes, or none this phone can open. It holds your email, tags and letter links, as the web\'s backup does' },
+  ] },
   { version: '3.40.1', date: '2026-12-20', changes: [
     { type: 'fix', text: 'A Markdown export now imports back whole when a note has a code block with an empty line in it. Before, the code block stopped at the empty line and the rest of the note came back as raw text' },
   ] },

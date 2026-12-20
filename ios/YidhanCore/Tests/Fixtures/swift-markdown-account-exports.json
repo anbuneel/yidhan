@@ -1491,6 +1491,37 @@
       "files": [
         { "name": "yidhan-full-backup-2026-12-13-093000.json", "noteCount": 1, "byteCount": 382, "text": "{\u000a  \"version\": 2,\u000a  \"exportedAt\": \"2026-12-13T09:30:00.000Z\",\u000a  \"profile\": {\u000a    \"displayName\": null,\u000a    \"email\": \"\"\u000a  },\u000a  \"notes\": [\u000a    {\u000a      \"title\": \"Only note\",\u000a      \"content\": \"<p>Only.</p>\",\u000a      \"tags\": [],\u000a      \"pinned\": false,\u000a      \"createdAt\": \"2026-09-21T14:13:20.123Z\",\u000a      \"updatedAt\": \"2026-11-18T11:06:40.987Z\"\u000a    }\u000a  ],\u000a  \"tags\": [],\u000a  \"shareLinks\": []\u000a}" }
       ]
+    },
+    {
+      "name": "empty",
+      "about": "No notes: the profile, an account tag and an empty note list, as the web writes for an account with none.",
+      "notes": [
+
+      ],
+      "profile": { "displayName": "Made-up Empty", "email": "empty@example.invalid" },
+      "tags": [{ "name": "Unused made-up tag", "color": "stone" }],
+      "shareLinks": [
+
+      ],
+      "files": [
+        { "name": "yidhan-full-backup-2026-12-13-093000.json", "noteCount": 0, "byteCount": 278, "text": "{\u000a  \"version\": 2,\u000a  \"exportedAt\": \"2026-12-13T09:30:00.000Z\",\u000a  \"profile\": {\u000a    \"displayName\": \"Made-up Empty\",\u000a    \"email\": \"empty@example.invalid\"\u000a  },\u000a  \"notes\": [],\u000a  \"tags\": [\u000a    {\u000a      \"name\": \"Unused made-up tag\",\u000a      \"color\": \"stone\"\u000a    }\u000a  ],\u000a  \"shareLinks\": []\u000a}" }
+      ]
+    },
+    {
+      "name": "only-locked",
+      "about": "Every note locked: none is written, and a share link to a locked note is \"Untitled\".",
+      "notes": [
+        { "id": "b0000000-0000-4000-8000-000000000001", "title": "", "content": "", "tags": [], "pinned": false, "decryptionFailed": true, "createdAt": "2026-11-30T00:53:20.000Z", "updatedAt": "2026-11-30T00:53:20.000Z" },
+        { "id": "b0000000-0000-4000-8000-000000000002", "title": "", "content": "", "tags": [], "pinned": false, "decryptionFailed": true, "createdAt": "2026-11-30T00:53:20.000Z", "updatedAt": "2026-11-30T00:53:20.000Z" }
+      ],
+      "profile": { "displayName": null, "email": "locked@example.invalid" },
+      "tags": [{ "name": "work", "color": "sage" }],
+      "shareLinks": [
+        { "noteId": "b0000000-0000-4000-8000-000000000002", "token": "ZmFrZS10b2tlbi1maXZl", "expiresAt": null, "createdAt": "2026-12-14T09:00:00+00:00" }
+      ],
+      "files": [
+        { "name": "yidhan-full-backup-2026-12-13-093000.json", "noteCount": 0, "byteCount": 466, "text": "{\u000a  \"version\": 2,\u000a  \"exportedAt\": \"2026-12-13T09:30:00.000Z\",\u000a  \"profile\": {\u000a    \"displayName\": null,\u000a    \"email\": \"locked@example.invalid\"\u000a  },\u000a  \"notes\": [],\u000a  \"tags\": [\u000a    {\u000a      \"name\": \"work\",\u000a      \"color\": \"sage\"\u000a    }\u000a  ],\u000a  \"shareLinks\": [\u000a    {\u000a      \"noteTitle\": \"Untitled\",\u000a      \"noteId\": \"b0000000-0000-4000-8000-000000000002\",\u000a      \"token\": \"ZmFrZS10b2tlbi1maXZl\",\u000a      \"expiresAt\": null,\u000a      \"createdAt\": \"2026-12-14T09:00:00+00:00\"\u000a    }\u000a  ]\u000a}" }
+      ]
     }
   ]
 }
