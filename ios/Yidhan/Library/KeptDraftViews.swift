@@ -56,11 +56,11 @@ private struct KeptNoticeBanner: View {
                 .font(LibraryFonts.rowTitle)
                 .foregroundStyle(Theme.textPrimary)
             Text(verbatim: message)
-                .font(LibraryFonts.preview)
+                .font(LibraryFonts.hint)
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button(action, action: onAction)
-                .font(LibraryFonts.preview)
+                .font(LibraryFonts.hint)
                 .foregroundStyle(Theme.accentText)
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("\(identifier)-action")
@@ -119,7 +119,7 @@ private struct KeptDraftRow: View {
                     .foregroundStyle(Theme.textSecondary)
             }
             Text(verbatim: KeptDraftCopy.standing(standing))
-                .font(LibraryFonts.preview)
+                .font(LibraryFonts.hint)
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 20) {
@@ -143,7 +143,7 @@ private struct KeptDraftRow: View {
                     .foregroundStyle(Theme.error)
                     .accessibilityIdentifier("kept-draft-discard")
             }
-            .font(LibraryFonts.preview)
+            .font(LibraryFonts.hint)
             .buttonStyle(.borderless)
         }
         .padding(.vertical, 6)

@@ -32,7 +32,7 @@ struct ReaderScreen: View {
         if !note.title.isEmpty {
             Text(verbatim: note.title)
                 // `LibraryFonts.readerTitle` at the reading text size.
-                .font(.custom(AppFonts.regularName, size: AppFonts.noteTitleSize * readingScale, relativeTo: .title))
+                .font(AppFont.serif(size: AppFonts.noteTitleSize * readingScale, relativeTo: .title))
                 .foregroundStyle(Theme.textPrimary)
                 .accessibilityAddTraits(.isHeader)
                 .fixedSize(horizontal: false, vertical: true)
@@ -41,7 +41,7 @@ struct ReaderScreen: View {
 
     private var unavailable: some View {
         Text(LibraryCopy.lockedTitle)
-            .font(LibraryFonts.preview)
+            .font(LibraryFonts.hint)
             .foregroundStyle(Theme.textSecondary)
             .padding()
     }

@@ -1,5 +1,5 @@
 Status: ACTIVE
-Last verified: 2026-12-19
+Last verified: 2026-12-20
 
 # Type: Piazzolla for notes, Commissioner for the interface
 
@@ -21,12 +21,16 @@ hold.
   browser 190.7 to 157.9 KB (limit now 159); precache 1092.4 to 1068.8 KB (limit now
   1070). Piazzolla's average letter is 0.66 of the width of "0", so the public pages
   cap at 45ch. The files Google serves have no small capitals, though upstream does.
-- Step 4, serif half (Piazzolla replaces Newsreader, iOS): built, in a PR. The four
-  bundled faces are Piazzolla at optical size 18, weights 400 and 600, roman and
-  italic, with every script upstream has. Sizes went back 2pt to iOS's own (note text
-  17), chosen by the owner from simulator screenshots on 2026-12-20. Lines are set to
-  19/17 of the size, the height Newsreader gave them, because Piazzolla's own line is
-  1.42 em. The interface font on iOS waits on open question 1.
+- Step 4, serif half (Piazzolla replaces Newsreader, iOS): merged as #387 on
+  2026-12-20. The four bundled faces are Piazzolla at optical size 18, weights 400 and
+  600, roman and italic, with every script upstream has. Sizes went back 2pt to iOS's
+  own (note text 17), chosen by the owner from simulator screenshots on 2026-12-20.
+  Lines are set to 19/17 of the size, the height Newsreader gave them, because
+  Piazzolla's own line is 1.42 em.
+- Step 4, interface (Commissioner on iOS): built, in a PR. Open question 1 was answered
+  on 2026-12-20 with the recommendation: bundle Commissioner. Two faces, 400 and 600,
+  roman only, the plain design, 175 KB each. Its own line, 1.22 em, is kept; only
+  Piazzolla takes the 19/17 line. Dates lose their italic on iOS here, ahead of step 3.
 - Steps 2 and 3: not started. They follow step 1.
 
 ## Why
@@ -204,7 +208,7 @@ This step is shippable alone and already fixes most of the readability complaint
 - Revisit the sizes. They were raised about 2pt on 2026-12-16 because of Newsreader's
   short lowercase; Piazzolla is 14% taller, so some may come back down. Choose from
   simulator screenshots at the default and the largest Dynamic Type sizes.
-- Interface font on iOS: see open question 1.
+- Interface font on iOS: Commissioner, bundled (open question 1, answered 2026-12-20).
 - PDF export (`NotePDF.swift`) follows the note font.
 
 **5. Docs, in the PR that ships each change.**
@@ -291,9 +295,7 @@ locked note card, the conflict screen.
 
 ## Open questions for the owner
 
-1. **Which interface font on iOS?** Recommended: bundle Commissioner, so both apps look
-   like the same product. The system font is the cheaper option and the one the
-   2026-12-16 entry considered, but it is the font every other iOS app uses.
+1. Answered 2026-12-20: iOS bundles Commissioner (`DECISIONS.md`, same date).
 2. **Landing body copy: serif or sans?** Decide from screenshots in step 3.
 3. **One more look at Atkinson?** Only if it turns out to have a plain zero.
 

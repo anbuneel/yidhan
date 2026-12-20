@@ -66,6 +66,10 @@ struct NoteBlocksView: View {
     private var rows: some View {
         ForEach(blocks.indices, id: \.self) { index in
             NoteBlockView(block: blocks[index])
+                // The reader sets Piazzolla through plain fonts (`ReadingFonts`), so the
+                // serif's line is set here, wherever the blocks are shown. A code block
+                // sets Courier Prime's own line inside.
+                .serifLines()
                 .padding(.top, index == 0 ? 0 : gap(after: blocks[index - 1], before: blocks[index]))
         }
     }

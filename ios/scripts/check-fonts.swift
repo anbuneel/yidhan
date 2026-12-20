@@ -11,6 +11,10 @@
 // - a Swift file other than `AppFonts.swift` writes a font's name as a string, so a
 //   name could drift from the file without this check seeing it;
 // - a `Font.custom` call has no `relativeTo:`, so its text would not follow Dynamic Type;
+// - a `Font.custom` call is outside `AppFonts.swift` and `ReadingFonts.swift`, so a font
+//   could be set without the line height its family needs (`AppFont`);
+// - a file that sets the writer's words (the reader, the editor, the title field, the
+//   PDF) names the sans, which is for the interface only;
 // - a font's licence is not in the app beside it.
 
 import CoreText
@@ -84,6 +88,12 @@ for (name, file) in bundled.sorted(by: { $0.key < $1.key }) where !asked.contain
     fail("\(file) is registered as \(name), which AppFonts does not ask for")
 }
 
+/// The files that set the writer's words. The sans must not reach them.
+let noteFiles: Set<String> = ["ReadingFonts.swift", "InlineText.swift", "NoteDocumentView.swift", "ListViews.swift",
+                              "EditorStyle.swift", "NoteTitleField.swift", "ListMarkerLayout.swift", "NotePDF.swift"]
+let sansMention = try! NSRegularExpression(pattern: #"\bsans\w*Name\b|AppFont\.sans\b|sansNames\b"#)
+let customFontFiles: Set<String> = ["AppFonts.swift", "ReadingFonts.swift"]
+
 // A name written anywhere else is one this check cannot hold to the file.
 let literalFont = try! NSRegularExpression(pattern: #"(UIFont\(name:|\.custom\()\s*""#)
 if let walker = files.enumerator(at: sources, includingPropertiesForKeys: nil) {
@@ -98,13 +108,20 @@ if let walker = files.enumerator(at: sources, includingPropertiesForKeys: nil) {
             if url.lastPathComponent != "AppFonts.swift", literalFont.firstMatch(in: line, range: range) != nil || namesAFace {
                 fail("\(url.lastPathComponent):\(index + 1) writes a font name as a string; use AppFonts")
             }
+            let code = !line.trimmingCharacters(in: .whitespaces).hasPrefix("//")
+            if code, line.contains(".custom("), !customFontFiles.contains(url.lastPathComponent) {
+                fail("\(url.lastPathComponent):\(index + 1) sets a custom font itself; use an AppFont, which carries its line height")
+            }
+            if code, noteFiles.contains(url.lastPathComponent), sansMention.firstMatch(in: line, range: range) != nil {
+                fail("\(url.lastPathComponent):\(index + 1) sets the sans on the writer's words")
+            }
         }
     }
 }
 
 // MARK: - Licences
 
-let licences = ["Piazzolla": "piazzolla-OFL.txt", "CourierPrime": "courier-prime-OFL.txt"]
+let licences = ["Piazzolla": "piazzolla-OFL.txt", "Commissioner": "commissioner-OFL.txt", "CourierPrime": "courier-prime-OFL.txt"]
 for name in bundled.keys.sorted() {
     guard let licence = licences.first(where: { name.hasPrefix($0.key) })?.value else {
         fail("\(name) has no licence listed in check-fonts.swift")

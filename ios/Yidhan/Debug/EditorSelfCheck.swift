@@ -71,6 +71,7 @@ struct EditorSelfCheck {
         await check("toolbar heading, bold and italic", toolbarCommands)
         await check("every named font is in the bundle, and scales with Dynamic Type", bundledFonts)
         await check("serif lines are Newsreader's height, in the reader, the editor and the title; code keeps its own", serifLines)
+        await check("the writer's words and headings are the serif, the interface the sans, each with its own line", fontRoles)
         await check("list bullets are Newsreader's disc in the accent colour; numbers keep the text's size and lining digits", bulletsAndNumbers)
         await check("underline, strike, inline code and highlight: drawn as the reader draws them", marksDrawn)
         await check("the four marks from the toolbar and the shortcuts, one undo step each", marksToolbarAndShortcuts)
@@ -135,7 +136,7 @@ struct EditorSelfCheck {
     /// must not reach: code is still Courier Prime, and every face still grows with
     /// Dynamic Type.
     private func bundledFonts() async throws -> String? {
-        for name in AppFonts.serifNames + AppFonts.monoNames {
+        for name in AppFonts.serifNames + AppFonts.sansNames + AppFonts.monoNames {
             guard let font = UIFont(name: name, size: 19) else { throw Failure(description: "\(name) is not in the bundle") }
             try expect(font.fontName == name, "asked for \(name), got \(font.fontName)")
         }
@@ -157,7 +158,7 @@ struct EditorSelfCheck {
         try expect(title.fontName == AppFonts.regularName, "the title field draws in \(title.fontName)")
         let bar = AppFonts.uiFont(AppFonts.semiboldName, size: AppFonts.barTitleSize, style: .headline)
         try expect(bar.fontName == AppFonts.semiboldName, "the bar title draws in \(bar.fontName)")
-        return "\(AppFonts.serifNames.count + AppFonts.monoNames.count) faces"
+        return "\(AppFonts.serifNames.count + AppFonts.sansNames.count + AppFonts.monoNames.count) faces"
     }
 
     /// Piazzolla's bullet is 0.176 em across, against Newsreader's 0.248, so it is drawn
@@ -238,8 +239,9 @@ struct EditorSelfCheck {
         for size in [DynamicTypeSize.large, .accessibility5] {
             let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
             let points = UIFontMetrics(forTextStyle: .body).scaledValue(for: AppFonts.bodySize, compatibleWith: traits)
-            let one = height(Text(verbatim: "Hello").font(AppFonts.body).serifLines().dynamicTypeSize(size))
-            let three = height(Text(verbatim: long).font(AppFonts.body).lineLimit(3).serifLines().dynamicTypeSize(size))
+            let serif = AppFont.serif(size: AppFonts.bodySize, relativeTo: .body)
+            let one = height(Text(verbatim: "Hello").font(serif).dynamicTypeSize(size))
+            let three = height(Text(verbatim: long).font(serif).lineLimit(3).dynamicTypeSize(size))
             try expect(abs(one - points * line) < 1.5, "\(size): one line is \(one)pt, want \(points * line)")
             try expect(abs((three - one) / 2 - points * line) < 1.5, "\(size): lines are \((three - one) / 2)pt apart, want \(points * line)")
             // Should not reach: Courier Prime keeps its own line.
@@ -286,6 +288,100 @@ struct EditorSelfCheck {
         try expect(titleCaret.height <= titleLine + 1, "the title caret is \(titleCaret.height)pt, the line \(titleLine)")
         notes.append("editor \(pitch)pt apart, caret \(caret.height)pt; title \(titleHeight)pt")
         return notes.joined(separator: "; ")
+    }
+
+    /// Which words get which font (`DESIGN.md`, iOS, Type). A SwiftUI font cannot be
+    /// read back from a drawn view, so each role is drawn one line high and measured:
+    /// the serif's line is 19/17 em and Commissioner's is its own 1.22 em, about 1.4pt
+    /// apart at 13pt, and the serif's multiple would cut a sans line to 1 em. A role drawn in the wrong family, or with the other family's line,
+    /// comes out the wrong height. Should not fire: the writer's words never get the
+    /// sans, controls never get the serif, a sans label inside a serif view keeps its
+    /// own line and the reverse, and the editor, the title field and the system controls
+    /// built in UIKit keep their families. Every failure is reported in one line.
+    private func fontRoles() async throws -> String? {
+        var failures: [String] = []
+        func want(_ condition: Bool, _ message: @autoclosure () -> String) {
+            if !condition { failures.append(message()) }
+        }
+        func height(_ view: some View) -> CGFloat {
+            UIHostingController(rootView: view).sizeThatFits(in: CGSize(width: 390, height: CGFloat.greatestFiniteMagnitude)).height
+        }
+        func line(_ role: AppFont, as family: AppFont.Family? = nil) -> CGFloat {
+            (family ?? role.family) == .serif
+                ? role.size * AppFonts.serifLineHeight
+                : (UIFont(name: AppFonts.sansRegularName, size: role.size)?.lineHeight ?? 0)
+        }
+        /// Drawn at its own family's line: within a point of it, and nearer it than the
+        /// other family's line at the same size. Lines are rounded to pixels, so a role a
+        /// third of a point off is still its family's.
+        func drawnAsItsFamily(_ drawn: CGFloat, _ role: AppFont) -> Bool {
+            let own = line(role), other = line(role, as: role.family == .serif ? .sans : .serif)
+            return abs(drawn - own) < 1 && abs(drawn - own) < abs(drawn - other)
+        }
+        let serif: [(String, AppFont)] = [
+            ("row title", LibraryFonts.rowTitle), ("excerpt", LibraryFonts.preview),
+            ("card title", LibraryFonts.cardTitle), ("card excerpt", LibraryFonts.cardPreview),
+            ("note title", LibraryFonts.readerTitle), ("section heading", LibraryFonts.chapter),
+            ("bar title", LibraryFonts.barTitle), ("screen heading", SessionFonts.title),
+        ]
+        let sans: [(String, AppFont)] = [
+            ("default text", AppFonts.body), ("button", SessionFonts.button), ("quiet button", SessionFonts.quietButton),
+            ("tag", LibraryFonts.tag), ("tag row", LibraryFonts.tagRow), ("filter tag", LibraryFonts.filterTag),
+            ("add tag", LibraryFonts.filterAdd), ("date", LibraryFonts.date), ("hint", LibraryFonts.hint),
+            ("settings row", SessionFonts.field), ("form text", SessionFonts.body), ("label", SessionFonts.label),
+            ("notice", SessionFonts.notice), ("word choice", WordChoiceFonts.regular), ("chosen word", WordChoiceFonts.selected),
+        ]
+        for (label, role) in serif {
+            want(role.family == .serif && AppFonts.serifNames.contains(role.name), "\(label) is \(role.name)")
+        }
+        for (label, role) in sans {
+            want(role.family == .sans && AppFonts.sansNames.contains(role.name), "\(label) is \(role.name)")
+        }
+        want(!LibraryFonts.date.name.contains("Italic"), "dates are italic")
+        // Drawn, at the default size: each role's one line is its family's line.
+        for (label, role) in serif + sans {
+            let drawn = height(Text(verbatim: "Hello").font(role).dynamicTypeSize(.large))
+            want(drawnAsItsFamily(drawn, role), "\(label) draws \(drawn)pt high, its \(role.family) line is \(line(role))pt")
+        }
+        // Nested: the inner role's line wins either way round.
+        let date = LibraryFonts.date
+        let dateInSerif = height(VStack { Text(verbatim: "3 days ago").font(date) }.font(LibraryFonts.rowTitle).dynamicTypeSize(.large))
+        want(drawnAsItsFamily(dateInSerif, date), "a date inside a serif row draws \(dateInSerif)pt, want \(line(date))pt")
+        let excerpt = LibraryFonts.preview
+        let excerptInSans = height(VStack { Text(verbatim: "Words").font(excerpt) }.font(AppFonts.body).dynamicTypeSize(.large))
+        want(drawnAsItsFamily(excerptInSans, excerpt), "an excerpt inside sans text draws \(excerptInSans)pt, want \(line(excerpt))pt")
+        let inReader = height(Text(verbatim: "Tap").font(SessionFonts.button).serifLines().dynamicTypeSize(.large))
+        want(drawnAsItsFamily(inReader, SessionFonts.button), "a button inside the reader's lines draws \(inReader)pt")
+        // The sans follows Dynamic Type.
+        for (label, role) in [("button", SessionFonts.button), ("date", LibraryFonts.date), ("settings row", SessionFonts.field)] {
+            let large = height(Text(verbatim: "Hello").font(role).dynamicTypeSize(.large))
+            let largest = height(Text(verbatim: "Hello").font(role).dynamicTypeSize(.accessibility5))
+            want(largest > large * 1.6, "\(label) is \(largest)pt at accessibility5 against \(large)pt")
+        }
+        // UIKit: the writer's words are Piazzolla or Courier Prime, never Commissioner.
+        let traits = UITraitCollection(preferredContentSizeCategory: .large)
+        for role in [ReadingFonts.Role.body, .heading1, .heading2, .heading3, .blockquote] {
+            for (bold, italic) in [(false, false), (true, false), (false, true), (true, true)] {
+                let font = ReadingFonts.uiFont(role, bold: bold, italic: italic, traits: traits)
+                want(font.fontName.hasPrefix("Piazzolla"), "\(role) draws in \(font.fontName)")
+            }
+        }
+        want(NoteTitleTextView.titleFont.fontName.hasPrefix("Piazzolla"), "the title field draws in \(NoteTitleTextView.titleFont.fontName)")
+        // The system controls, as `AppFonts.applyToSystemControls` set them at launch.
+        func family(_ attributes: [NSAttributedString.Key: Any]?) -> String {
+            (attributes?[.font] as? UIFont)?.fontName ?? "none"
+        }
+        let bar = UINavigationBar.appearance()
+        want(family(bar.titleTextAttributes).hasPrefix("Piazzolla"), "a bar title draws in \(family(bar.titleTextAttributes))")
+        want(family(bar.largeTitleTextAttributes).hasPrefix("Piazzolla"), "a large title draws in \(family(bar.largeTitleTextAttributes))")
+        let barButton = family(UIBarButtonItem.appearance().titleTextAttributes(for: .normal))
+        want(barButton.hasPrefix("Commissioner"), "a bar button draws in \(barButton)")
+        let segment = family(UISegmentedControl.appearance().titleTextAttributes(for: .normal))
+        want(segment.hasPrefix("Commissioner"), "a segment draws in \(segment)")
+        let field = UISearchTextField.appearance().font?.fontName ?? "none"
+        want(field.hasPrefix("Commissioner"), "the search field draws in \(field)")
+        if !failures.isEmpty { throw Failure(description: failures.joined(separator: " | ")) }
+        return "\(serif.count) serif and \(sans.count) sans roles"
     }
 
     private func check(_ name: String, _ body: () async throws -> String?) async {

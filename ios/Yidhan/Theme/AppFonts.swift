@@ -2,11 +2,14 @@ import CoreText
 import SwiftUI
 import UIKit
 
-/// Piazzolla for the text the app draws but does not style view by view: the default
-/// SwiftUI font, navigation titles, bar buttons, segmented choices and the search field
-/// (`DESIGN.md`, iOS, Type). Before this, those fell back to SF, so most screens mixed
-/// two typefaces. Surfaces the system owns (keyboard, menus, alerts, the share sheet)
-/// stay SF: the app cannot style them.
+/// Two families, by what the words are (`DESIGN.md`, iOS, Type). Piazzolla, the serif,
+/// sets the writer's words and headings: note title and text, card and row titles and
+/// excerpts, the reader, section and screen headings, navigation titles, and the PDF.
+/// Commissioner, the sans, sets what you press or scan: buttons, tags, dates, counts,
+/// save and sync words, the search field, forms, settings rows, hints, banners, errors
+/// and toolbar labels. The sans is the default, so a view that names no font is sans.
+/// Surfaces the system owns (keyboard, menus, alerts, the share sheet) stay SF: the app
+/// cannot style them.
 ///
 /// Every face scales with Dynamic Type. The UIKit fonts are scaled once, at launch; a
 /// text size changed while the app runs applies to them from the next launch.
@@ -20,6 +23,8 @@ enum AppFonts {
     static let italicName = "PiazzollaItalic-Italic"
     static let semiboldName = "PiazzollaRoman-SemiBold"
     static let semiboldItalicName = "PiazzollaItalic-SemiBoldItalic"
+    static let sansRegularName = "Commissioner-Regular"
+    static let sansSemiboldName = "Commissioner-SemiBold"
     static let monoRegularName = "CourierPrime-Regular"
     static let monoItalicName = "CourierPrime-Italic"
     static let monoBoldName = "CourierPrime-Bold"
@@ -27,6 +32,7 @@ enum AppFonts {
 
     /// Every face the app asks for by name.
     static let serifNames = [regularName, italicName, semiboldName, semiboldItalicName]
+    static let sansNames = [sansRegularName, sansSemiboldName]
     static let monoNames = [monoRegularName, monoItalicName, monoBoldName, monoBoldItalicName]
 
     static func serifName(bold: Bool, italic: Bool) -> String {
@@ -55,7 +61,7 @@ enum AppFonts {
     // or in `ReadingFonts`, `LibraryFonts`, `SessionFonts` and `WordChoiceFonts`. They
     // are iOS's own sizes: Piazzolla's lowercase is tall enough at them, so the 2pt
     // added for Newsreader came back off on 2026-12-20 (`DECISIONS.md`, 2026-12-16).
-    /// The default text, bar buttons and the search field.
+    /// The default text, bar buttons and the search field, all sans.
     static let bodySize: CGFloat = 17
     /// A navigation bar's title, here and where a view draws its own (`LibraryFonts.barTitle`).
     static let barTitleSize: CGFloat = 18
@@ -123,13 +129,14 @@ enum AppFonts {
         return style
     }
 
-    /// The default for any `Text` with no font of its own.
-    static let body = Font.custom(regularName, size: bodySize, relativeTo: .body)
+    /// The default for any `Text` with no font of its own: the sans.
+    static let body = AppFont.sans(size: bodySize, relativeTo: .body)
 
     static func uiFont(_ name: String, size: CGFloat, style: UIFont.TextStyle) -> UIFont {
-        // A missing face falls back to the system serif, never to nothing.
+        // A missing face falls back to the system font of its kind, never to nothing.
+        let design: UIFontDescriptor.SystemDesign = sansNames.contains(name) ? .default : .serif
         let base = UIFont(name: name, size: size)
-            ?? UIFont.systemFont(ofSize: size).fontDescriptor.withDesign(.serif).map { UIFont(descriptor: $0, size: size) }
+            ?? UIFont.systemFont(ofSize: size).fontDescriptor.withDesign(design).map { UIFont(descriptor: $0, size: size) }
             ?? .systemFont(ofSize: size)
         return UIFontMetrics(forTextStyle: style).scaledFont(for: base)
     }
@@ -137,12 +144,13 @@ enum AppFonts {
     /// Sets the UIKit appearance the SwiftUI bars and controls draw with. Call once,
     /// before the first window.
     @MainActor static func applyToSystemControls() {
+        // A bar's title is a heading: serif. What you press or type in is sans.
         let title = uiFont(semiboldName, size: barTitleSize, style: .headline)
         let largeTitle = uiFont(regularName, size: largeTitleSize, style: .largeTitle)
-        let barButton = uiFont(regularName, size: bodySize, style: .body)
-        let segment = uiFont(regularName, size: segmentSize, style: .subheadline)
-        let segmentSelected = uiFont(semiboldName, size: segmentSize, style: .subheadline)
-        let field = uiFont(regularName, size: bodySize, style: .body)
+        let barButton = uiFont(sansRegularName, size: bodySize, style: .body)
+        let segment = uiFont(sansRegularName, size: segmentSize, style: .subheadline)
+        let segmentSelected = uiFont(sansSemiboldName, size: segmentSize, style: .subheadline)
+        let field = uiFont(sansRegularName, size: bodySize, style: .body)
 
         let bar = UINavigationBar.appearance()
         bar.titleTextAttributes = [.font: title]
@@ -156,15 +164,53 @@ enum AppFonts {
     }
 }
 
+/// A font and its family. The family decides the line: Piazzolla's own line is 1.42 em
+/// and is set to `AppFonts.serifLineHeight`; Commissioner's is 1.22 em, close to SF's,
+/// and is kept. Set through `View.font(_: AppFont)`, which sets both, so no view can take
+/// the font without its line. Every face scales with Dynamic Type through `relativeTo`.
+struct AppFont {
+    enum Family { case serif, sans }
+
+    let family: Family
+    /// The face's PostScript name, and its size at the default Dynamic Type setting.
+    let name: String
+    let size: CGFloat
+    let font: Font
+
+    private init(family: Family, name: String, size: CGFloat, relativeTo style: Font.TextStyle) {
+        self.family = family
+        self.name = name
+        self.size = size
+        font = .custom(name, size: size, relativeTo: style)
+    }
+
+    static func serif(size: CGFloat, relativeTo style: Font.TextStyle, semibold: Bool = false, italic: Bool = false) -> AppFont {
+        AppFont(family: .serif, name: AppFonts.serifName(bold: semibold, italic: italic), size: size, relativeTo: style)
+    }
+
+    /// The sans has no italic: nothing in the interface is set in one, dates included.
+    static func sans(size: CGFloat, relativeTo style: Font.TextStyle, semibold: Bool = false) -> AppFont {
+        AppFont(family: .sans, name: semibold ? AppFonts.sansSemiboldName : AppFonts.sansRegularName, size: size, relativeTo: style)
+    }
+
+    /// The `_lineHeightMultiple` this family's text takes.
+    var lineMultiple: CGFloat { family == .serif ? AppFonts.serifLineMultiple : 1 }
+}
+
 extension View {
-    /// The serif's line height (`AppFonts.serifLineHeight`) for every `Text` inside.
-    /// Set once at the app's root, beside the default font.
+    /// Sets `appFont` and its family's line height on everything inside.
+    func font(_ appFont: AppFont) -> some View {
+        font(appFont.font).environment(\._lineHeightMultiple, appFont.lineMultiple)
+    }
+
+    /// The serif's line height (`AppFonts.serifLineHeight`) for every `Text` inside,
+    /// for a view that sets Piazzolla through a plain `Font`: the reader's blocks.
     func serifLines() -> some View {
         environment(\._lineHeightMultiple, AppFonts.serifLineMultiple)
     }
 
-    /// The font's own line height, for text that is not the serif: Courier Prime and
-    /// the system fonts. The serif's multiple would cut their lines.
+    /// The font's own line height, for text that is not the serif inside a view that
+    /// sets the serif's line: Courier Prime and the system fonts.
     func naturalLines() -> some View {
         environment(\._lineHeightMultiple, 1)
     }
