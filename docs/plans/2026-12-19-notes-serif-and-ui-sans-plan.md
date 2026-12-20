@@ -27,7 +27,7 @@ hold.
   17), chosen by the owner from simulator screenshots on 2026-12-20. Lines are set to
   19/17 of the size, the height Newsreader gave them, because Piazzolla's own line is
   1.42 em. The interface font on iOS waits on open question 1.
-- [x] Step 2 (split the tokens): in #391. `--font-note` and `--font-ui`
+- [x] Step 2 (split the tokens): merged as #391 on 2026-12-20. `--font-note` and `--font-ui`
   replace `--font-body`, both still the serif; `body` defaults to `--font-ui`. 36
   screenshots (landing, library in cards and list, editor, editor in Courier Prime,
   sign-in, privacy, changelog, 404; laptop and phone; light and dark) are identical

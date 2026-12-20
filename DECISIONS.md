@@ -27,14 +27,15 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 paints labels and "Try writing" in it above the fold, so its latin file is preloaded
 beside Piazzolla's. Measured locally: the landing page total in the browser rose
 157.9 -> 191.0 KB (Commissioner latin roman is 32.8 KB). Precache rose 1069.2 ->
-1203.8 KB: the six Commissioner files are 132.4 KB in all. The owner approved raising
-both budgets for the sans, relayed by the coordinating session on 2026-12-20 ("keep
-going until the plan is complete").
+1203.8 KB: the six Commissioner files are 132.4 KB in all. Raised by the coordinating
+session under the owner's instruction to complete the plan (2026-12-20). The owner was
+told the rule, the measurement plus 1 KB, and has not yet confirmed the numbers.
 
 **Decision:** `landingPageTotal` limit 159 -> 192; its 309 KB target is unchanged.
 `precache` limit 1070 -> 1205, each the measurement rounded up plus 1 KB. The precache
 target moves 1108 -> 1205 with it: the budget file's rule keeps a limit at or under its
-target, so the approved raise cannot take effect otherwise. To keep the raise small,
+target, so the raise cannot take effect otherwise. Moving the target is part of what
+the owner has not yet confirmed. To keep the raise small,
 Commissioner ships roman only (the interface sets no italic), variable weight 400 to
 700 with its flare, volume and slant axes at their defaults, in the six subsets Google
 has: Latin, Latin-extended, Vietnamese, Cyrillic, Cyrillic-extended and Greek.
