@@ -127,6 +127,7 @@ extension EditorEngine {
             return rule.content.location
         }
         if let before = previous(rule), let terminator = before.terminator {
+            lastAlign = align(of: before)
             lastBlock = blockKind(of: before)
             lastQuotes = quotes(of: before)
             storage.deleteCharacters(in: NSRange(location: terminator, length: storage.length - terminator))
@@ -135,6 +136,7 @@ extension EditorEngine {
             return terminator
         }
         lastBlock = .paragraph
+        lastAlign = nil
         storage.deleteCharacters(in: NSRange(location: 0, length: storage.length))
         return 0
     }
@@ -156,6 +158,7 @@ extension EditorEngine {
             storage.insert(NSAttributedString(string: "\n", attributes: [.yidhanBlock: blockValue(of: paragraph)]), at: end)
             lastBlock = .paragraph
             lastQuotes = quotes
+            lastAlign = nil
         } else {
             storage.insert(NSAttributedString(string: "\n", attributes: [.yidhanBlock: EditorText.blockValue(.paragraph, quotes: quotes)]), at: end + 1)
         }
@@ -463,6 +466,7 @@ extension EditorEngine {
             } else {
                 lastBlock = .horizontalRule
                 lastQuotes = quotes
+                lastAlign = nil
             }
         }
         normalize(NSRange(location: current.content.location, length: rule - current.content.location + 1))

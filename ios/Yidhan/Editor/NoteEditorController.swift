@@ -61,7 +61,15 @@ final class NoteTextView: UITextView {
         quote.wantsPriorityOverSystemBehavior = true
         let codeBlock = UIKeyCommand(title: "Code Block", action: #selector(toggleCodeBlock), input: "c", modifierFlags: [.command, .alternate])
         codeBlock.wantsPriorityOverSystemBehavior = true
-        return [hardBreak, bold, italic, underline, strike, code, highlight, link, quote, codeBlock, tab, shiftTab] + (super.keyCommands ?? [])
+        // TextAlign's shortcuts (171-4): Mod-Shift-L, E, R and J set left, center, right
+        // and justify; none clears an alignment. Only Center has a button, as on the web.
+        let aligns = [("l", "Align Left", #selector(alignLeft)), ("e", "Align Center", #selector(alignCenter)),
+                      ("r", "Align Right", #selector(alignRight)), ("j", "Justify", #selector(alignJustify))].map { input, title, action in
+            let command = UIKeyCommand(title: title, action: action, input: input, modifierFlags: [.command, .shift])
+            command.wantsPriorityOverSystemBehavior = true
+            return command
+        }
+        return [hardBreak, bold, italic, underline, strike, code, highlight, link, quote, codeBlock, tab, shiftTab] + aligns + (super.keyCommands ?? [])
     }
 
     override func layoutSubviews() {
@@ -79,6 +87,10 @@ final class NoteTextView: UITextView {
     @objc func editLink() { controller?.beginLink() }
     @objc func toggleQuote() { controller?.toggleBlockquote() }
     @objc func toggleCodeBlock() { controller?.toggleCodeBlock() }
+    @objc func alignLeft() { controller?.setAlignment(.left) }
+    @objc func alignCenter() { controller?.setAlignment(.center) }
+    @objc func alignRight() { controller?.setAlignment(.right) }
+    @objc func alignJustify() { controller?.setAlignment(.justify) }
 
     /// The right arrow key, pressed at the very end of a paragraph that ends in inline
     /// code or a link, types a plain space after it, as the web's code and link marks do
@@ -177,6 +189,9 @@ final class NoteEditorController: NSObject {
     private(set) var isInQuote = false
     private(set) var isInCodeBlock = false
     private(set) var canInsertRule = true
+    /// Whether Align center is on, and whether it can act here (171-4).
+    private(set) var isCentred = false
+    private(set) var canAlign = true
     /// The Link sheet, while it is open (171-2).
     var linkRequest: LinkSheetRequest?
     /// Goes up on every change to the note's content, committed or not.
@@ -308,6 +323,23 @@ final class NoteEditorController: NSObject {
             let selection = textView.selectedRange
             guard engine.toggleCodeBlock(for: selection) else { return nil }
             return NSRange(location: min(selection.location, engine.string.length), length: 0)
+        }
+    }
+
+    /// The Align center button (171-4): centres the blocks the selection touches, or
+    /// clears their alignment when the selection is centred, as the web's command does.
+    func toggleCenter() {
+        perform("Alignment") {
+            let selection = textView.selectedRange
+            return engine.toggleCenter(for: selection) ? selection : nil
+        }
+    }
+
+    /// A hardware keyboard's alignment shortcut (171-4): sets this alignment.
+    func setAlignment(_ align: TextAlign) {
+        perform("Alignment") {
+            let selection = textView.selectedRange
+            return engine.setAlignment(align, for: selection) ? selection : nil
         }
     }
 
@@ -667,6 +699,8 @@ final class NoteEditorController: NSObject {
         isInQuote = engine.isInQuote(selection)
         isInCodeBlock = engine.isInCodeBlock(selection)
         canInsertRule = engine.canInsertRule(at: selection)
+        canAlign = engine.canSetAlignment(for: selection)
+        isCentred = canAlign && engine.isAlignmentActive(.center, for: selection)
         if selection.length == 0 {
             activeMarks = state.marks
         } else {
@@ -756,6 +790,7 @@ final class NoteEditorController: NSObject {
         attributes[.paragraphStyle] = style.paragraphStyle(
             for: state.block,
             quotes: quotes,
+            align: engine.align(of: paragraph),
             after: previous,
             previousQuotes: previousParagraph.map(engine.quotes(of:)) ?? [],
             listIndent: state.block.listPath.map { style.listIndent(path: $0, itemCounts: listLayout(around: paragraph).itemCounts, quoted: quoted) } ?? 0
@@ -835,7 +870,7 @@ final class NoteEditorController: NSObject {
                     indents[path] = listIndent
                 }
             }
-            let paragraphStyle = style.paragraphStyle(for: kind, quotes: quotes, after: previous, previousQuotes: previousQuotes, listIndent: listIndent)
+            let paragraphStyle = style.paragraphStyle(for: kind, quotes: quotes, align: engine.align(of: paragraph), after: previous, previousQuotes: previousQuotes, listIndent: listIndent)
             let marker = kind.isListItem ? EditorStyle.markerLabel(kind: kind, ordinal: layout.ordinals[position]) : nil
             let touched = paragraph.full.location < touchedEnd && NSMaxRange(paragraph.full) > touchedStart
             if !touched,

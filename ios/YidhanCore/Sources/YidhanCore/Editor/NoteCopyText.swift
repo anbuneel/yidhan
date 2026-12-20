@@ -56,7 +56,7 @@ public enum NoteCopyText {
     private static func blockLines(_ blocks: [EditableBlock], into lines: inout [String]) {
         for block in blocks {
             switch block {
-            case .paragraph(let content), .heading(_, let content):
+            case .paragraph(let content, _), .heading(_, let content, _):
                 lines.append(line(content))
             case .bulletList(let items):
                 listLines(items, kind: .bullet, depth: 1, into: &lines)

@@ -310,7 +310,7 @@
     {
       "name": "spike/textAlign",
       "source": "editor",
-      "expect": "textAlign",
+      "expect": "editable",
       "input": "<p style=\"text-align: center;\">centred</p>",
       "stored": "<p style=\"text-align: center;\">centred</p>",
       "storedAfterFirstTransaction": "<p style=\"text-align: center;\">centred</p>",
@@ -793,7 +793,7 @@
     {
       "name": "align/p-left",
       "source": "editor",
-      "expect": "textAlign",
+      "expect": "editable",
       "input": "<p style=\"text-align: left;\">aligned</p>",
       "stored": "<p style=\"text-align: left;\">aligned</p>",
       "storedAfterFirstTransaction": "<p style=\"text-align: left;\">aligned</p>",
@@ -802,7 +802,7 @@
     {
       "name": "align/h1-left",
       "source": "editor",
-      "expect": "textAlign",
+      "expect": "editable",
       "input": "<h1 style=\"text-align: left;\">aligned</h1><p></p>",
       "stored": "<h1 style=\"text-align: left;\">aligned</h1><p></p>",
       "storedAfterFirstTransaction": "<h1 style=\"text-align: left;\">aligned</h1><p></p>",
@@ -811,7 +811,7 @@
     {
       "name": "align/p-center",
       "source": "editor",
-      "expect": "textAlign",
+      "expect": "editable",
       "input": "<p style=\"text-align: center;\">aligned</p>",
       "stored": "<p style=\"text-align: center;\">aligned</p>",
       "storedAfterFirstTransaction": "<p style=\"text-align: center;\">aligned</p>",
@@ -820,7 +820,7 @@
     {
       "name": "align/h1-center",
       "source": "editor",
-      "expect": "textAlign",
+      "expect": "editable",
       "input": "<h1 style=\"text-align: center;\">aligned</h1><p></p>",
       "stored": "<h1 style=\"text-align: center;\">aligned</h1><p></p>",
       "storedAfterFirstTransaction": "<h1 style=\"text-align: center;\">aligned</h1><p></p>",
@@ -829,7 +829,7 @@
     {
       "name": "align/p-right",
       "source": "editor",
-      "expect": "textAlign",
+      "expect": "editable",
       "input": "<p style=\"text-align: right;\">aligned</p>",
       "stored": "<p style=\"text-align: right;\">aligned</p>",
       "storedAfterFirstTransaction": "<p style=\"text-align: right;\">aligned</p>",
@@ -838,7 +838,7 @@
     {
       "name": "align/h1-right",
       "source": "editor",
-      "expect": "textAlign",
+      "expect": "editable",
       "input": "<h1 style=\"text-align: right;\">aligned</h1><p></p>",
       "stored": "<h1 style=\"text-align: right;\">aligned</h1><p></p>",
       "storedAfterFirstTransaction": "<h1 style=\"text-align: right;\">aligned</h1><p></p>",
@@ -847,7 +847,7 @@
     {
       "name": "align/p-justify",
       "source": "editor",
-      "expect": "textAlign",
+      "expect": "editable",
       "input": "<p style=\"text-align: justify;\">aligned</p>",
       "stored": "<p style=\"text-align: justify;\">aligned</p>",
       "storedAfterFirstTransaction": "<p style=\"text-align: justify;\">aligned</p>",
@@ -856,7 +856,7 @@
     {
       "name": "align/h1-justify",
       "source": "editor",
-      "expect": "textAlign",
+      "expect": "editable",
       "input": "<h1 style=\"text-align: justify;\">aligned</h1><p></p>",
       "stored": "<h1 style=\"text-align: justify;\">aligned</h1><p></p>",
       "storedAfterFirstTransaction": "<h1 style=\"text-align: justify;\">aligned</h1><p></p>",
@@ -865,7 +865,7 @@
     {
       "name": "align/h2-center",
       "source": "editor",
-      "expect": "textAlign",
+      "expect": "editable",
       "input": "<h2 style=\"text-align: center;\">aligned</h2><p></p>",
       "stored": "<h2 style=\"text-align: center;\">aligned</h2><p></p>",
       "storedAfterFirstTransaction": "<h2 style=\"text-align: center;\">aligned</h2><p></p>",
@@ -874,7 +874,7 @@
     {
       "name": "align/h3-right",
       "source": "editor",
-      "expect": "textAlign",
+      "expect": "editable",
       "input": "<h3 style=\"text-align: right;\">aligned</h3><p></p>",
       "stored": "<h3 style=\"text-align: right;\">aligned</h3><p></p>",
       "storedAfterFirstTransaction": "<h3 style=\"text-align: right;\">aligned</h3><p></p>",
@@ -891,7 +891,7 @@
     {
       "name": "mixed/everything",
       "source": "editor",
-      "expect": "textAlign",
+      "expect": "editable",
       "input": "<h1>Title</h1><p>Some <strong>bold</strong>, <em>italic</em>, <u>under</u>, <s>struck</s>, <code>code</code>, <mark>marked</mark> and <a href=\"https://example.com\">a link</a>.</p><ul><li><p>bullet</p></li></ul><ol><li><p>ordered</p></li></ol><ul data-type=\"taskList\"><li data-type=\"taskItem\" data-checked=\"true\"><p>task</p></li></ul><blockquote><p>quote</p></blockquote><pre><code>code</code></pre><hr><p style=\"text-align: center;\">centred</p>",
       "stored": "<h1>Title</h1><p>Some <strong>bold</strong>, <em>italic</em>, <u>under</u>, <s>struck</s>, <code>code</code>, <mark>marked</mark> and <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">a link</a>.</p><ul><li><p>bullet</p></li></ul><ol><li><p>ordered</p></li></ol><ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>task</p></div></li></ul><blockquote><p>quote</p></blockquote><pre><code>code</code></pre><hr><p style=\"text-align: center;\">centred</p>",
       "storedAfterFirstTransaction": "<h1>Title</h1><p>Some <strong>bold</strong>, <em>italic</em>, <u>under</u>, <s>struck</s>, <code>code</code>, <mark>marked</mark> and <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">a link</a>.</p><ul><li><p>bullet</p></li></ul><ol><li><p>ordered</p></li></ol><ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>task</p></div></li></ul><blockquote><p>quote</p></blockquote><pre><code>code</code></pre><hr><p style=\"text-align: center;\">centred</p>",
@@ -2277,7 +2277,7 @@
     {
       "name": "refuse/singleQuotedAttribute",
       "source": "verbatim",
-      "expect": "textAlign",
+      "expect": "notStoredForm",
       "input": "<p style='text-align: center;'>x</p>",
       "stored": "<p style='text-align: center;'>x</p>",
       "storedUtf8Hex": "3c70207374796c653d27746578742d616c69676e3a2063656e7465723b273e783c2f703e"
@@ -2440,7 +2440,7 @@
     {
       "name": "refuse/underlineAligned",
       "source": "editor",
-      "expect": "textAlign",
+      "expect": "editable",
       "input": "<p style=\"text-align: center;\"><u>a</u></p>",
       "stored": "<p style=\"text-align: center;\"><u>a</u></p>",
       "storedAfterFirstTransaction": "<p style=\"text-align: center;\"><u>a</u></p>",
@@ -2707,7 +2707,7 @@
     {
       "name": "nested/alignedNestedItem",
       "source": "editor",
-      "expect": "textAlign",
+      "expect": "editable",
       "input": "<ul><li><p>a</p><ul><li><p style=\"text-align: center;\">b</p></li></ul></li></ul><p></p>",
       "stored": "<ul><li><p>a</p><ul><li><p style=\"text-align: center;\">b</p></li></ul></li></ul><p></p>",
       "storedAfterFirstTransaction": "<ul><li><p>a</p><ul><li><p style=\"text-align: center;\">b</p></li></ul></li></ul><p></p>",
@@ -8497,7 +8497,7 @@
     {
       "name": "checklist/withAlignedParagraph",
       "source": "editor",
-      "expect": "textAlign",
+      "expect": "editable",
       "input": "<ul data-type=\"taskList\"><li data-type=\"taskItem\" data-checked=\"false\"><p>a</p></li></ul><p style=\"text-align: center;\">c</p>",
       "stored": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>a</p></div></li></ul><p style=\"text-align: center;\">c</p>",
       "storedAfterFirstTransaction": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>a</p></div></li></ul><p style=\"text-align: center;\">c</p>",
@@ -8551,7 +8551,7 @@
     {
       "name": "checklist/alignedTaskItem",
       "source": "editor",
-      "expect": "textAlign",
+      "expect": "editable",
       "input": "<ul data-type=\"taskList\"><li data-type=\"taskItem\" data-checked=\"false\"><p style=\"text-align: right;\">a</p></li></ul><p></p>",
       "stored": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p style=\"text-align: right;\">a</p></div></li></ul><p></p>",
       "storedAfterFirstTransaction": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p style=\"text-align: right;\">a</p></div></li></ul><p></p>",
@@ -20830,7 +20830,7 @@
     {
       "name": "link/aligned",
       "source": "editor",
-      "expect": "textAlign",
+      "expect": "editable",
       "input": "<p style=\"text-align: center;\"><a href=\"https://example.com\">x</a></p>",
       "stored": "<p style=\"text-align: center;\"><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p>",
       "storedAfterFirstTransaction": "<p style=\"text-align: center;\"><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p>",
@@ -24901,7 +24901,7 @@
     {
       "name": "quote/alignedParagraphInside",
       "source": "editor",
-      "expect": "textAlign",
+      "expect": "editable",
       "input": "<blockquote><p style=\"text-align: center;\">c</p></blockquote><p></p>",
       "stored": "<blockquote><p style=\"text-align: center;\">c</p></blockquote><p></p>",
       "storedAfterFirstTransaction": "<blockquote><p style=\"text-align: center;\">c</p></blockquote><p></p>",
@@ -29053,6 +29053,2236 @@
         1
       ],
       "storedUtf8Hex": "3c703e613c2f703e3c703e3c2f703e"
+    },
+    {
+      "name": "alignForm/leftIsWritten",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p style=\"text-align: left;\">a</p>",
+      "stored": "<p style=\"text-align: left;\">a</p>",
+      "storedAfterFirstTransaction": "<p style=\"text-align: left;\">a</p>",
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a206c6566743b223e613c2f703e"
+    },
+    {
+      "name": "alignForm/everyValueInOneNote",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<h1 style=\"text-align: left;\">a</h1><h2 style=\"text-align: center;\">b</h2><h3 style=\"text-align: right;\">c</h3><p style=\"text-align: justify;\">d</p>",
+      "stored": "<h1 style=\"text-align: left;\">a</h1><h2 style=\"text-align: center;\">b</h2><h3 style=\"text-align: right;\">c</h3><p style=\"text-align: justify;\">d</p>",
+      "storedAfterFirstTransaction": "<h1 style=\"text-align: left;\">a</h1><h2 style=\"text-align: center;\">b</h2><h3 style=\"text-align: right;\">c</h3><p style=\"text-align: justify;\">d</p>",
+      "storedUtf8Hex": "3c6831207374796c653d22746578742d616c69676e3a206c6566743b223e613c2f68313e3c6832207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f68323e3c6833207374796c653d22746578742d616c69676e3a2072696768743b223e633c2f68333e3c70207374796c653d22746578742d616c69676e3a206a7573746966793b223e643c2f703e"
+    },
+    {
+      "name": "alignForm/emptyParagraph",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>a</p><p style=\"text-align: center;\"></p>",
+      "stored": "<p>a</p><p style=\"text-align: center;\"></p>",
+      "storedAfterFirstTransaction": "<p>a</p><p style=\"text-align: center;\"></p>",
+      "storedUtf8Hex": "3c703e613c2f703e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e3c2f703e"
+    },
+    {
+      "name": "alignForm/emptyHeadingLast",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<h2 style=\"text-align: right;\"></h2>",
+      "stored": "<h2 style=\"text-align: right;\"></h2>",
+      "storedAfterFirstTransaction": "<h2 style=\"text-align: right;\"></h2><p></p>",
+      "storedUtf8Hex": "3c6832207374796c653d22746578742d616c69676e3a2072696768743b223e3c2f68323e"
+    },
+    {
+      "name": "alignForm/inQuote",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<blockquote><p style=\"text-align: justify;\">a</p><h2 style=\"text-align: center;\">h</h2></blockquote><p></p>",
+      "stored": "<blockquote><p style=\"text-align: justify;\">a</p><h2 style=\"text-align: center;\">h</h2></blockquote><p></p>",
+      "storedAfterFirstTransaction": "<blockquote><p style=\"text-align: justify;\">a</p><h2 style=\"text-align: center;\">h</h2></blockquote><p></p>",
+      "storedUtf8Hex": "3c626c6f636b71756f74653e3c70207374796c653d22746578742d616c69676e3a206a7573746966793b223e613c2f703e3c6832207374796c653d22746578742d616c69676e3a2063656e7465723b223e683c2f68323e3c2f626c6f636b71756f74653e3c703e3c2f703e"
+    },
+    {
+      "name": "alignForm/inListItem",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<ol><li><p style=\"text-align: right;\">a</p><ol><li><p style=\"text-align: center;\">b</p></li></ol></li></ol><p></p>",
+      "stored": "<ol><li><p style=\"text-align: right;\">a</p><ol><li><p style=\"text-align: center;\">b</p></li></ol></li></ol><p></p>",
+      "storedAfterFirstTransaction": "<ol><li><p style=\"text-align: right;\">a</p><ol><li><p style=\"text-align: center;\">b</p></li></ol></li></ol><p></p>",
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c70207374796c653d22746578742d616c69676e3a2072696768743b223e613c2f703e3c6f6c3e3c6c693e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f703e3c2f6c693e3c2f6f6c3e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "alignForm/listItemLast",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<ul><li><p style=\"text-align: center;\">a</p></li></ul>",
+      "stored": "<ul><li><p style=\"text-align: center;\">a</p></li></ul>",
+      "storedAfterFirstTransaction": "<ul><li><p style=\"text-align: center;\">a</p></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e3c2f6c693e3c2f756c3e"
+    },
+    {
+      "name": "alignForm/withMarksAndBreaks",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\"><strong>a</strong><br><em>b</em></p>",
+      "stored": "<p style=\"text-align: center;\"><strong>a</strong><br><em>b</em></p>",
+      "storedAfterFirstTransaction": "<p style=\"text-align: center;\"><strong>a</strong><br><em>b</em></p>",
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e3c7374726f6e673e613c2f7374726f6e673e3c62723e3c656d3e623c2f656d3e3c2f703e"
+    },
+    {
+      "name": "alignForm/codeDropsIt",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<pre style=\"text-align: center;\"><code>a</code></pre><p></p>",
+      "stored": "<pre><code>a</code></pre><p></p>",
+      "storedAfterFirstTransaction": "<pre><code>a</code></pre><p></p>",
+      "storedUtf8Hex": "3c7072653e3c636f64653e613c2f636f64653e3c2f7072653e3c703e3c2f703e"
+    },
+    {
+      "name": "alignForm/listItemDropsIt",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<ul><li style=\"text-align: center;\"><p>a</p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p></li></ul><p></p>",
+      "storedAfterFirstTransaction": "<ul><li><p>a</p></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "alignForm/upperCaseDropped",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p style=\"text-align: CENTER;\">a</p>",
+      "stored": "<p>a</p>",
+      "storedAfterFirstTransaction": "<p>a</p>",
+      "storedUtf8Hex": "3c703e613c2f703e"
+    },
+    {
+      "name": "alignForm/importNoSpace",
+      "source": "import",
+      "expect": "editable",
+      "input": "<p style=\"text-align:center\">a</p>",
+      "stored": "<p style=\"text-align: center;\">a</p>",
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e"
+    },
+    {
+      "name": "alignForm/importUpperCase",
+      "source": "import",
+      "expect": "editable",
+      "input": "<h2 style=\"TEXT-ALIGN: Right\">a</h2><p></p>",
+      "stored": "<h2 style=\"text-align: right;\">a</h2><p></p>",
+      "storedUtf8Hex": "3c6832207374796c653d22746578742d616c69676e3a2072696768743b223e613c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "alignForm/importOnCode",
+      "source": "import",
+      "expect": "editable",
+      "input": "<pre style=\"text-align: center;\"><code>a</code></pre><p></p>",
+      "stored": "<pre><code>a</code></pre><p></p>",
+      "storedUtf8Hex": "3c7072653e3c636f64653e613c2f636f64653e3c2f7072653e3c703e3c2f703e"
+    },
+    {
+      "name": "alignForm/importOnListItem",
+      "source": "import",
+      "expect": "editable",
+      "input": "<ul><li style=\"text-align: center;\"><p>a</p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "alignForm/noSpace",
+      "source": "verbatim",
+      "expect": "textAlign",
+      "input": "<p style=\"text-align:center;\">a</p>",
+      "stored": "<p style=\"text-align:center;\">a</p>",
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a63656e7465723b223e613c2f703e"
+    },
+    {
+      "name": "alignForm/noSemicolon",
+      "source": "verbatim",
+      "expect": "textAlign",
+      "input": "<p style=\"text-align: center\">a</p>",
+      "stored": "<p style=\"text-align: center\">a</p>",
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e746572223e613c2f703e"
+    },
+    {
+      "name": "alignForm/upperCaseValue",
+      "source": "verbatim",
+      "expect": "textAlign",
+      "input": "<p style=\"text-align: CENTER;\">a</p>",
+      "stored": "<p style=\"text-align: CENTER;\">a</p>",
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2043454e5445523b223e613c2f703e"
+    },
+    {
+      "name": "alignForm/start",
+      "source": "verbatim",
+      "expect": "textAlign",
+      "input": "<p style=\"text-align: start;\">a</p>",
+      "stored": "<p style=\"text-align: start;\">a</p>",
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2073746172743b223e613c2f703e"
+    },
+    {
+      "name": "alignForm/twoDeclarations",
+      "source": "verbatim",
+      "expect": "textAlign",
+      "input": "<p style=\"text-align: center; color: red;\">a</p>",
+      "stored": "<p style=\"text-align: center; color: red;\">a</p>",
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b20636f6c6f723a207265643b223e613c2f703e"
+    },
+    {
+      "name": "alignForm/withClass",
+      "source": "verbatim",
+      "expect": "notStoredForm",
+      "input": "<p style=\"text-align: center;\" class=\"x\">a</p>",
+      "stored": "<p style=\"text-align: center;\" class=\"x\">a</p>",
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b2220636c6173733d2278223e613c2f703e"
+    },
+    {
+      "name": "alignForm/onRule",
+      "source": "verbatim",
+      "expect": "attribute",
+      "input": "<p>a</p><hr style=\"text-align: center;\"><p>b</p>",
+      "stored": "<p>a</p><hr style=\"text-align: center;\"><p>b</p>",
+      "storedUtf8Hex": "3c703e613c2f703e3c6872207374796c653d22746578742d616c69676e3a2063656e7465723b223e3c703e623c2f703e"
+    },
+    {
+      "name": "alignEdit/centerParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "command": "alignCenter"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">ab</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "alignEdit/centerTogglesOff",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">ab</p>",
+      "stored": "<p style=\"text-align: center;\">ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "command": "alignCenter"
+        }
+      ],
+      "storedAfterEdit": "<p>ab</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f703e"
+    },
+    {
+      "name": "alignEdit/centerOverRight",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: right;\">ab</p>",
+      "stored": "<p style=\"text-align: right;\">ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "command": "alignCenter"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">ab</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2072696768743b223e61623c2f703e"
+    },
+    {
+      "name": "alignEdit/centerHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h2>ab</h2><p></p>",
+      "stored": "<h2>ab</h2><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "command": "alignCenter"
+        }
+      ],
+      "storedAfterEdit": "<h2 style=\"text-align: center;\">ab</h2><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c68323e61623c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/centerEmptyLastParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a</p><p></p>",
+      "stored": "<p>a</p><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "command": "alignCenter"
+        },
+        {
+          "typeKeys": "b"
+        }
+      ],
+      "storedAfterEdit": "<p>a</p><p style=\"text-align: center;\">b</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e613c2f703e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/centerListItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "command": "alignCenter"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p style=\"text-align: center;\">a</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/centerTaskItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>a</p></div></li></ul><p></p>",
+      "stored": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>a</p></div></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "command": "alignCenter"
+        }
+      ],
+      "storedAfterEdit": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p style=\"text-align: center;\">a</p></div></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e613c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/centerInQuote",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<blockquote><p>a</p></blockquote><p></p>",
+      "stored": "<blockquote><p>a</p></blockquote><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "command": "alignCenter"
+        }
+      ],
+      "storedAfterEdit": "<blockquote><p style=\"text-align: center;\">a</p></blockquote><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c626c6f636b71756f74653e3c703e613c2f703e3c2f626c6f636b71756f74653e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/centerInCodeDoesNothing",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<pre><code>a</code></pre><p></p>",
+      "stored": "<pre><code>a</code></pre><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "command": "alignCenter"
+        }
+      ],
+      "storedAfterEdit": "<pre><code>a</code></pre><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c7072653e3c636f64653e613c2f636f64653e3c2f7072653e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/centerSelectionMixed",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a</p><p style=\"text-align: center;\">b</p><h2>c</h2>",
+      "stored": "<p>a</p><p style=\"text-align: center;\">b</p><h2>c</h2>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "command": "alignCenter"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">a</p><p style=\"text-align: center;\">b</p><h2 style=\"text-align: center;\">c</h2><p></p>",
+      "caretAfterEdit": [
+        2,
+        1
+      ],
+      "storedUtf8Hex": "3c703e613c2f703e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f703e3c68323e633c2f68323e"
+    },
+    {
+      "name": "alignEdit/centerSelectionFirstCentred",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">a</p><p>b</p>",
+      "stored": "<p style=\"text-align: center;\">a</p><p>b</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "command": "alignCenter"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">a</p><p style=\"text-align: center;\">b</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e3c703e623c2f703e"
+    },
+    {
+      "name": "alignEdit/centerSelectionBothCentred",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">a</p><p style=\"text-align: center;\">b</p>",
+      "stored": "<p style=\"text-align: center;\">a</p><p style=\"text-align: center;\">b</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "command": "alignCenter"
+        }
+      ],
+      "storedAfterEdit": "<p>a</p><p>b</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f703e"
+    },
+    {
+      "name": "alignEdit/centerSelectionTwoCentredItems",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p style=\"text-align: center;\">a</p></li><li><p style=\"text-align: center;\">b</p></li></ul><p></p>",
+      "stored": "<ul><li><p style=\"text-align: center;\">a</p></li><li><p style=\"text-align: center;\">b</p></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "command": "alignCenter"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p style=\"text-align: center;\">a</p></li><li><p style=\"text-align: center;\">b</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e3c2f6c693e3c6c693e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/centerSelectionIntoCentredQuote",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">a</p><blockquote><p style=\"text-align: center;\">b</p></blockquote><p></p>",
+      "stored": "<p style=\"text-align: center;\">a</p><blockquote><p style=\"text-align: center;\">b</p></blockquote><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "command": "alignCenter"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">a</p><blockquote><p style=\"text-align: center;\">b</p></blockquote><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e3c626c6f636b71756f74653e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f703e3c2f626c6f636b71756f74653e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/centerSelectionOverCode",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">abcdef</p><pre><code>x</code></pre><p></p>",
+      "stored": "<p style=\"text-align: center;\">abcdef</p><pre><code>x</code></pre><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "command": "alignCenter"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">abcdef</p><pre><code>x</code></pre><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e6162636465663c2f703e3c7072653e3c636f64653e783c2f636f64653e3c2f7072653e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/centerSelectionOverRule",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">abcdef</p><hr><p style=\"text-align: center;\">x</p>",
+      "stored": "<p style=\"text-align: center;\">abcdef</p><hr><p style=\"text-align: center;\">x</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "command": "alignCenter"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">abcdef</p><hr><p style=\"text-align: center;\">x</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e6162636465663c2f703e3c68723e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e783c2f703e"
+    },
+    {
+      "name": "alignEdit/centerSelectionInsideOneParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">abcdef</p>",
+      "stored": "<p style=\"text-align: center;\">abcdef</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "command": "alignCenter"
+        }
+      ],
+      "storedAfterEdit": "<p>abcdef</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e6162636465663c2f703e"
+    },
+    {
+      "name": "alignEdit/shortcutLeft",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "key": "Mod-Shift-l"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: left;\">ab</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "alignEdit/shortcutCenter",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "key": "Mod-Shift-e"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">ab</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "alignEdit/shortcutCenterOnCentredKeepsIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">ab</p>",
+      "stored": "<p style=\"text-align: center;\">ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "key": "Mod-Shift-e"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">ab</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f703e"
+    },
+    {
+      "name": "alignEdit/shortcutRight",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "key": "Mod-Shift-r"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: right;\">ab</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "alignEdit/shortcutJustifyHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h2>ab</h2><p></p>",
+      "stored": "<h2>ab</h2><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "key": "Mod-Shift-j"
+        }
+      ],
+      "storedAfterEdit": "<h2 style=\"text-align: justify;\">ab</h2><p></p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c68323e61623c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/shortcutInCodeDoesNothing",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<pre><code>a</code></pre><p></p>",
+      "stored": "<pre><code>a</code></pre><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "key": "Mod-Shift-r"
+        }
+      ],
+      "storedAfterEdit": "<pre><code>a</code></pre><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c7072653e3c636f64653e613c2f636f64653e3c2f7072653e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/shortcutSelectionOverCode",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a</p><pre><code>x</code></pre><p>b</p>",
+      "stored": "<p>a</p><pre><code>x</code></pre><p>b</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "key": "Mod-Shift-r"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: right;\">a</p><pre><code>x</code></pre><p style=\"text-align: right;\">b</p>",
+      "caretAfterEdit": [
+        2,
+        1
+      ],
+      "storedUtf8Hex": "3c703e613c2f703e3c7072653e3c636f64653e783c2f636f64653e3c2f7072653e3c703e623c2f703e"
+    },
+    {
+      "name": "alignEdit/returnMiddle",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">ab</p>",
+      "stored": "<p style=\"text-align: center;\">ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">a</p><p style=\"text-align: center;\">b</p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f703e"
+    },
+    {
+      "name": "alignEdit/returnEnd",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">ab</p>",
+      "stored": "<p style=\"text-align: center;\">ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">ab</p><p style=\"text-align: center;\"></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f703e"
+    },
+    {
+      "name": "alignEdit/returnStart",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">ab</p>",
+      "stored": "<p style=\"text-align: center;\">ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\"></p><p style=\"text-align: center;\">ab</p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f703e"
+    },
+    {
+      "name": "alignEdit/returnEndOfHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h2 style=\"text-align: right;\">ab</h2><p></p>",
+      "stored": "<h2 style=\"text-align: right;\">ab</h2><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<h2 style=\"text-align: right;\">ab</h2><p style=\"text-align: right;\"></p><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c6832207374796c653d22746578742d616c69676e3a2072696768743b223e61623c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/returnMiddleOfHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h2 style=\"text-align: right;\">ab</h2><p></p>",
+      "stored": "<h2 style=\"text-align: right;\">ab</h2><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<h2 style=\"text-align: right;\">a</h2><h2 style=\"text-align: right;\">b</h2><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c6832207374796c653d22746578742d616c69676e3a2072696768743b223e61623c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/returnInItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p style=\"text-align: center;\">ab</p></li></ul><p></p>",
+      "stored": "<ul><li><p style=\"text-align: center;\">ab</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p style=\"text-align: center;\">a</p></li><li><p style=\"text-align: center;\">b</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/returnInTaskItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p style=\"text-align: center;\">ab</p></div></li></ul><p></p>",
+      "stored": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p style=\"text-align: center;\">ab</p></div></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p style=\"text-align: center;\">a</p></div></li><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p style=\"text-align: center;\">b</p></div></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/returnInEmptyItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li><li><p style=\"text-align: center;\"></p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p></li><li><p style=\"text-align: center;\"></p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li></ul><p style=\"text-align: center;\"></p><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/returnInEmptyQuotedParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<blockquote><p>a</p><p style=\"text-align: center;\"></p></blockquote><p></p>",
+      "stored": "<blockquote><p>a</p><p style=\"text-align: center;\"></p></blockquote><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<blockquote><p>a</p></blockquote><p style=\"text-align: center;\"></p><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c626c6f636b71756f74653e3c703e613c2f703e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e3c2f703e3c2f626c6f636b71756f74653e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/hardBreak",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">ab</p>",
+      "stored": "<p style=\"text-align: center;\">ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "key": "Shift-Enter"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">a<br>b</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f703e"
+    },
+    {
+      "name": "alignEdit/backspaceJoinsIntoCentred",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">a</p><p style=\"text-align: right;\">b</p>",
+      "stored": "<p style=\"text-align: center;\">a</p><p style=\"text-align: right;\">b</p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">ab</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e3c70207374796c653d22746578742d616c69676e3a2072696768743b223e623c2f703e"
+    },
+    {
+      "name": "alignEdit/backspaceJoinsIntoPlain",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a</p><p style=\"text-align: right;\">b</p>",
+      "stored": "<p>a</p><p style=\"text-align: right;\">b</p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p>ab</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c703e613c2f703e3c70207374796c653d22746578742d616c69676e3a2072696768743b223e623c2f703e"
+    },
+    {
+      "name": "alignEdit/backspaceAfterEmptyParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p><p style=\"text-align: right;\">b</p>",
+      "stored": "<p></p><p style=\"text-align: right;\">b</p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: right;\">b</p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e3c70207374796c653d22746578742d616c69676e3a2072696768743b223e623c2f703e"
+    },
+    {
+      "name": "alignEdit/backspaceIntoEmptyCentred",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\"></p><p>b</p>",
+      "stored": "<p style=\"text-align: center;\"></p><p>b</p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p>b</p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e3c2f703e3c703e623c2f703e"
+    },
+    {
+      "name": "alignEdit/deleteJoins",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">a</p><p style=\"text-align: right;\">b</p>",
+      "stored": "<p style=\"text-align: center;\">a</p><p style=\"text-align: right;\">b</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">ab</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e3c70207374796c653d22746578742d616c69676e3a2072696768743b223e623c2f703e"
+    },
+    {
+      "name": "alignEdit/backspaceLiftsItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p style=\"text-align: center;\">a</p></li></ul><p></p>",
+      "stored": "<ul><li><p style=\"text-align: center;\">a</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">a</p><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/backspaceAfterItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li></ul><p style=\"text-align: center;\">b</p>",
+      "stored": "<ul><li><p>a</p></li></ul><p style=\"text-align: center;\">b</p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>ab</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f703e"
+    },
+    {
+      "name": "alignEdit/deleteBeforeCentredParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li></ul><p style=\"text-align: center;\">b</p>",
+      "stored": "<ul><li><p>a</p></li></ul><p style=\"text-align: center;\">b</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li><li><p style=\"text-align: center;\">b</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f703e"
+    },
+    {
+      "name": "alignEdit/backspaceAfterQuote",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<blockquote><p>a</p></blockquote><p style=\"text-align: center;\">b</p>",
+      "stored": "<blockquote><p>a</p></blockquote><p style=\"text-align: center;\">b</p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<blockquote><p>ab</p></blockquote><p></p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c626c6f636b71756f74653e3c703e613c2f703e3c2f626c6f636b71756f74653e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f703e"
+    },
+    {
+      "name": "alignEdit/backspaceCodeAfterCentred",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">a</p><pre><code>b</code></pre><p></p>",
+      "stored": "<p style=\"text-align: center;\">a</p><pre><code>b</code></pre><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">ab</p><p></p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e3c7072653e3c636f64653e623c2f636f64653e3c2f7072653e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/backspaceCentredAfterCode",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<pre><code>a</code></pre><p style=\"text-align: center;\">b</p>",
+      "stored": "<pre><code>a</code></pre><p style=\"text-align: center;\">b</p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<pre><code>ab</code></pre><p></p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c7072653e3c636f64653e613c2f636f64653e3c2f7072653e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f703e"
+    },
+    {
+      "name": "alignEdit/selectionAcross",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">ab</p><p style=\"text-align: right;\">cd</p>",
+      "stored": "<p style=\"text-align: center;\">ab</p><p style=\"text-align: right;\">cd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">ad</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f703e3c70207374796c653d22746578742d616c69676e3a2072696768743b223e63643c2f703e"
+    },
+    {
+      "name": "alignEdit/selectionOfEverything",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">ab</p><p>cd</p>",
+      "stored": "<p style=\"text-align: center;\">ab</p><p>cd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f703e3c703e63643c2f703e"
+    },
+    {
+      "name": "alignEdit/typeOverEverything",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">ab</p><p>cd</p>",
+      "stored": "<p style=\"text-align: center;\">ab</p><p>cd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "typeKeys": "x"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">x</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f703e3c703e63643c2f703e"
+    },
+    {
+      "name": "alignEdit/selectionFromStartOfBlock",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">ab</p><p style=\"text-align: right;\">cd</p><p>e</p>",
+      "stored": "<p style=\"text-align: center;\">ab</p><p style=\"text-align: right;\">cd</p><p>e</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: right;\">d</p><p>e</p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f703e3c70207374796c653d22746578742d616c69676e3a2072696768743b223e63643c2f703e3c703e653c2f703e"
+    },
+    {
+      "name": "alignEdit/headingKeepsIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">a</p>",
+      "stored": "<p style=\"text-align: center;\">a</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "command": "heading2"
+        }
+      ],
+      "storedAfterEdit": "<h2 style=\"text-align: center;\">a</h2><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e"
+    },
+    {
+      "name": "alignEdit/paragraphFromHeadingKeepsIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h2 style=\"text-align: center;\">a</h2><p></p>",
+      "stored": "<h2 style=\"text-align: center;\">a</h2><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "command": "paragraph"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">a</p><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c6832207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/headingInsideOneParagraphKeepsIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">abc</p>",
+      "stored": "<p style=\"text-align: center;\">abc</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "command": "heading2"
+        }
+      ],
+      "storedAfterEdit": "<h2 style=\"text-align: center;\">abc</h2><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e6162633c2f703e"
+    },
+    {
+      "name": "alignEdit/headingOverTwoBlocksDropsIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h1 style=\"text-align: center;\">a</h1><p>b</p>",
+      "stored": "<h1 style=\"text-align: center;\">a</h1><p>b</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "command": "heading1"
+        }
+      ],
+      "storedAfterEdit": "<h1>a</h1><h1>b</h1><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c6831207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f68313e3c703e623c2f703e"
+    },
+    {
+      "name": "alignEdit/paragraphOverTwoBlocksDropsIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h2 style=\"text-align: center;\">a</h2><h2 style=\"text-align: center;\">b</h2><p></p>",
+      "stored": "<h2 style=\"text-align: center;\">a</h2><h2 style=\"text-align: center;\">b</h2><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "command": "paragraph"
+        }
+      ],
+      "storedAfterEdit": "<p>a</p><p>b</p><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c6832207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f68323e3c6832207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/bulletListKeepsIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">a</p>",
+      "stored": "<p style=\"text-align: center;\">a</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "command": "bulletList"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p style=\"text-align: center;\">a</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e"
+    },
+    {
+      "name": "alignEdit/bulletListOffKeepsIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p style=\"text-align: center;\">a</p></li></ul><p></p>",
+      "stored": "<ul><li><p style=\"text-align: center;\">a</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "command": "bulletList"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">a</p><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/checklistKeepsIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">a</p>",
+      "stored": "<p style=\"text-align: center;\">a</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "command": "taskList"
+        }
+      ],
+      "storedAfterEdit": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p style=\"text-align: center;\">a</p></div></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e"
+    },
+    {
+      "name": "alignEdit/tabKeepsIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p></li><li><p style=\"text-align: center;\">b</p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p></li><li><p style=\"text-align: center;\">b</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Tab"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p><ul><li><p style=\"text-align: center;\">b</p></li></ul></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/quoteKeepsIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">a</p>",
+      "stored": "<p style=\"text-align: center;\">a</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "command": "blockquote"
+        }
+      ],
+      "storedAfterEdit": "<blockquote><p style=\"text-align: center;\">a</p></blockquote><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e"
+    },
+    {
+      "name": "alignEdit/quoteOffKeepsIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<blockquote><p style=\"text-align: center;\">a</p></blockquote><p></p>",
+      "stored": "<blockquote><p style=\"text-align: center;\">a</p></blockquote><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "command": "blockquote"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">a</p><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c626c6f636b71756f74653e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e3c2f626c6f636b71756f74653e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/codeBlockDropsIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">a</p>",
+      "stored": "<p style=\"text-align: center;\">a</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "command": "codeBlock"
+        }
+      ],
+      "storedAfterEdit": "<pre><code>a</code></pre><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e"
+    },
+    {
+      "name": "alignEdit/ruleSplitsCentred",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">ab</p>",
+      "stored": "<p style=\"text-align: center;\">ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "command": "horizontalRule"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">a</p><hr><p style=\"text-align: center;\">b</p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f703e"
+    },
+    {
+      "name": "alignEdit/ruleAtEndOfCentred",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">ab</p>",
+      "stored": "<p style=\"text-align: center;\">ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "command": "horizontalRule"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">ab</p><hr><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f703e"
+    },
+    {
+      "name": "alignEdit/exitCodeAfterCentred",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">x</p><pre><code>a</code></pre><p></p>",
+      "stored": "<p style=\"text-align: center;\">x</p><pre><code>a</code></pre><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            1
+          ]
+        },
+        {
+          "key": "Shift-Enter"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">x</p><pre><code>a</code></pre><p></p><p></p>",
+      "caretAfterEdit": [
+        2,
+        0
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e783c2f703e3c7072653e3c636f64653e613c2f636f64653e3c2f7072653e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/quoteRuleKeepsIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\"></p>",
+      "stored": "<p style=\"text-align: center;\"></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "> a"
+        }
+      ],
+      "storedAfterEdit": "<blockquote><p style=\"text-align: center;\">a</p></blockquote><p></p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e3c2f703e"
+    },
+    {
+      "name": "alignEdit/codeRuleDropsIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\"></p>",
+      "stored": "<p style=\"text-align: center;\"></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "``` a"
+        }
+      ],
+      "storedAfterEdit": "<pre><code>a</code></pre><p></p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e3c2f703e"
+    },
+    {
+      "name": "alignEdit/ruleRuleKeepsItBelow",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\"></p>",
+      "stored": "<p style=\"text-align: center;\"></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "---"
+        }
+      ],
+      "storedAfterEdit": "<hr><p style=\"text-align: center;\"></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e3c2f703e"
+    },
+    {
+      "name": "alignEdit/pasteTextLinesIntoCentred",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">ab</p>",
+      "stored": "<p style=\"text-align: center;\">ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "x\ny"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">ax</p><p>yb</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f703e"
+    },
+    {
+      "name": "alignEdit/pasteTextLineIntoCentred",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">ab</p>",
+      "stored": "<p style=\"text-align: center;\">ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "x"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">axb</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f703e"
+    },
+    {
+      "name": "alignEdit/pasteTextAtStartOfCentred",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">ab</p>",
+      "stored": "<p style=\"text-align: center;\">ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "pasteText": "x\ny"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">x</p><p>yab</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f703e"
+    },
+    {
+      "name": "alignEdit/pasteParagraphsIntoEmptyCentred",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a</p><p style=\"text-align: center;\"></p>",
+      "stored": "<p>a</p><p style=\"text-align: center;\"></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "pasteHTML": "<p>x</p><p>y</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>a</p><p style=\"text-align: center;\">x</p><p>y</p>",
+      "caretAfterEdit": [
+        2,
+        1
+      ],
+      "storedUtf8Hex": "3c703e613c2f703e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e3c2f703e"
+    },
+    {
+      "name": "alignEdit/pasteCentredParagraphJoins",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p style=\"text-align: center;\">x</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>axb</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "alignEdit/pasteCentredHeadingAtStart",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "pasteHTML": "<h2 style=\"text-align: center;\">x</h2><p>y</p>"
+        }
+      ],
+      "storedAfterEdit": "<h2 style=\"text-align: center;\">x</h2><p>yab</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "alignEdit/pasteCentredHeadingInMiddle",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<h2 style=\"text-align: center;\">x</h2><p>y</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>ax</p><p>yb</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "alignEdit/pasteAlignedLastBlock",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p>x</p><p style=\"text-align: right;\">y</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>ax</p><p style=\"text-align: right;\">yb</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "alignEdit/pasteAlignedMiddleBlock",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p>x</p><p style=\"text-align: right;\">y</p><p>z</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>ax</p><p style=\"text-align: right;\">y</p><p>zb</p>",
+      "caretAfterEdit": [
+        2,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "alignEdit/pasteIntoCentredHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h2 style=\"text-align: center;\">ab</h2><p></p>",
+      "stored": "<h2 style=\"text-align: center;\">ab</h2><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p style=\"text-align: right;\">x</p><p>y</p>"
+        }
+      ],
+      "storedAfterEdit": "<h2 style=\"text-align: center;\">ax</h2><p>yb</p><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c6832207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/pasteAlignedIntoEmptyNote",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "pasteHTML": "<h2 style=\"text-align: center;\">x</h2><p style=\"text-align: right;\">y</p>"
+        }
+      ],
+      "storedAfterEdit": "<h2 style=\"text-align: center;\">x</h2><p style=\"text-align: right;\">y</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "alignEdit/pasteAlignedListItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p>x</p><ul><li><p style=\"text-align: right;\">y</p></li></ul>"
+        }
+      ],
+      "storedAfterEdit": "<p>ax</p><ul><li><p style=\"text-align: right;\">yb</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "alignEdit/pasteAlignedInQuote",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p>x</p><blockquote><p style=\"text-align: right;\">y</p></blockquote><p>z</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>ax</p><blockquote><p style=\"text-align: right;\">y</p></blockquote><p>zb</p>",
+      "caretAfterEdit": [
+        2,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "alignEdit/pasteMarkdownIntoCentred",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p style=\"text-align: center;\">ab</p>",
+      "stored": "<p style=\"text-align: center;\">ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "**x**\n\ny"
+        }
+      ],
+      "storedAfterEdit": "<p style=\"text-align: center;\">a<strong>x</strong></p><p>yb</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f703e"
     }
   ],
   "linkAddresses": [

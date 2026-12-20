@@ -20,6 +20,8 @@ public final class EditorEngine {
     public internal(set) var lastBlock: EditorBlockKind
     /// The quotes the last paragraph is in, for the same reason (171-3).
     public internal(set) var lastQuotes: [Int]
+    /// The last paragraph's alignment, for the same reason (171-4).
+    public internal(set) var lastAlign: TextAlign?
     public private(set) var emptyIsNoBlocks: Bool
     var lastListNumber: Int
     /// Marks chosen with a caret and nothing typed yet (ProseMirror's stored marks).
@@ -36,6 +38,7 @@ public final class EditorEngine {
         self.storage = storage
         lastBlock = content.lastBlock
         lastQuotes = content.lastQuotes
+        lastAlign = content.lastAlign
         emptyIsNoBlocks = content.emptyIsNoBlocks
         lastListNumber = content.lastListNumber
         storage.setAttributedString(content.text)
@@ -47,6 +50,7 @@ public final class EditorEngine {
         let content = EditorText.content(for: note.document)
         lastBlock = content.lastBlock
         lastQuotes = content.lastQuotes
+        lastAlign = content.lastAlign
         emptyIsNoBlocks = content.emptyIsNoBlocks
         lastListNumber = max(lastListNumber, content.lastListNumber)
         pending = nil
@@ -58,7 +62,7 @@ public final class EditorEngine {
 
     /// The model for what the text view holds now.
     public var document: EditableDocument {
-        EditorText.document(from: storage, lastBlock: lastBlock, lastQuotes: lastQuotes, emptyIsNoBlocks: emptyIsNoBlocks)
+        EditorText.document(from: storage, lastBlock: lastBlock, lastQuotes: lastQuotes, lastAlign: lastAlign, emptyIsNoBlocks: emptyIsNoBlocks)
     }
 
     public func paragraph(at location: Int) -> EditorParagraph {
@@ -75,9 +79,15 @@ public final class EditorEngine {
         return EditorText.quotes(at: terminator, in: storage)
     }
 
-    /// A paragraph's whole `.yidhanBlock` value: its quotes and its kind.
+    /// A paragraph's alignment (171-4); nil for none, and always for code and rules.
+    public func align(of paragraph: EditorParagraph) -> TextAlign? {
+        guard let terminator = paragraph.terminator else { return blockKind(of: paragraph).holdsAlignment ? lastAlign : nil }
+        return EditorText.alignment(at: terminator, in: storage)
+    }
+
+    /// A paragraph's whole `.yidhanBlock` value: its quotes, its kind and its alignment.
     func blockValue(of paragraph: EditorParagraph) -> String {
-        EditorText.blockValue(blockKind(of: paragraph), quotes: quotes(of: paragraph))
+        EditorText.blockValue(blockKind(of: paragraph), quotes: quotes(of: paragraph), align: align(of: paragraph))
     }
 
     // MARK: Normalizing
@@ -187,7 +197,8 @@ public final class EditorEngine {
         let startParagraph = paragraph(at: range.location)
         let kind = blockKind(of: startParagraph)
         let quotes = self.quotes(of: startParagraph)
-        let value = EditorText.blockValue(kind, quotes: quotes)
+        let align = self.align(of: startParagraph)
+        let value = EditorText.blockValue(kind, quotes: quotes, align: align)
         let endParagraph = paragraph(at: NSMaxRange(range))
         let endKind = blockKind(of: endParagraph)
         let endsInLastParagraph = endParagraph.terminator == nil
@@ -208,6 +219,7 @@ public final class EditorEngine {
         } else if endsInLastParagraph {
             lastBlock = kind
             lastQuotes = quotes
+            lastAlign = kind.holdsAlignment ? align : nil
         }
         normalize(NSRange(location: range.location, length: inserted.length))
         // Across two lists at the same depth, the rest of the second list joins the
@@ -335,6 +347,11 @@ public final class EditorEngine {
     /// A selection that ends just after a `\n` does not touch the paragraph after it:
     /// UIKit's paragraph selection (a triple tap) takes the `\n` with it, and the writer
     /// chose one paragraph.
+    ///
+    /// Alignment (171-4) follows Tiptap's `setNode`: within one block the block keeps its
+    /// alignment; over several, every paragraph and heading the command sets loses it,
+    /// one already of this kind included, as ProseMirror's `setBlockType` gives each the
+    /// command's attributes alone.
     @discardableResult
     public func setTextBlock(_ kind: EditorBlockKind, for selection: NSRange) -> Bool {
         precondition(!kind.isListItem, "list commands are toggleList")
@@ -369,15 +386,25 @@ public final class EditorEngine {
         // From the last paragraph back: a code block becomes one paragraph, its lines
         // joined by hard breaks, which moves the paragraphs after it (171-3).
         var done: Int?
+        let acrossBlocks = selected.count > 1 && !(selected.allSatisfy { blockKind(of: $0).isCode } && codeLines(of: selected[0]).last.content.location >= selected[selected.count - 1].content.location)
         for paragraph in selected.reversed() {
             if let done, paragraph.content.location >= done { continue }
             let current = blockKind(of: paragraph)
-            guard !current.isListItem, !current.isRule, current != kind else { continue }
+            guard !current.isListItem, !current.isRule else { continue }
+            if current == kind {
+                if acrossBlocks, align(of: paragraph) != nil {
+                    setBlock(kind, quotes: quotes(of: paragraph), align: nil, of: paragraph)
+                    changed = true
+                }
+                continue
+            }
             if current.isCode {
                 let lines = codeLines(of: paragraph)
                 codeToParagraph(lines.first, lines.last)
                 setKind(kind, of: self.paragraph(at: lines.first.content.location))
                 done = lines.first.content.location
+            } else if acrossBlocks {
+                setBlock(kind, quotes: quotes(of: paragraph), align: nil, of: paragraph)
             } else {
                 setKind(kind, of: paragraph)
             }
@@ -403,19 +430,29 @@ public final class EditorEngine {
         return true
     }
 
-    /// Gives a paragraph this kind; it stays in the quotes it is in.
+    /// Gives a paragraph this kind; it stays in the quotes it is in, and keeps its
+    /// alignment where the kind can hold one.
     func setKind(_ kind: EditorBlockKind, of paragraph: EditorParagraph) {
         setBlock(kind, quotes: quotes(of: paragraph), of: paragraph)
     }
 
-    /// Gives a paragraph this kind in these quotes (171-3).
+    /// Gives a paragraph this kind in these quotes (171-3), keeping its alignment where
+    /// the kind can hold one: Tiptap's `setNode`, `wrapIn` and `lift` keep a node's
+    /// attributes (171-4). Code and rules drop it.
     func setBlock(_ kind: EditorBlockKind, quotes: [Int], of paragraph: EditorParagraph) {
+        setBlock(kind, quotes: quotes, align: align(of: paragraph), of: paragraph)
+    }
+
+    /// Gives a paragraph this kind in these quotes, with this alignment.
+    func setBlock(_ kind: EditorBlockKind, quotes: [Int], align: TextAlign?, of paragraph: EditorParagraph) {
+        let align = kind.holdsAlignment ? align : nil
         if paragraph.terminator == nil {
             lastBlock = kind
             lastQuotes = quotes
+            lastAlign = align
         }
         if paragraph.full.length > 0 {
-            storage.addAttribute(.yidhanBlock, value: EditorText.blockValue(kind, quotes: quotes), range: paragraph.full)
+            storage.addAttribute(.yidhanBlock, value: EditorText.blockValue(kind, quotes: quotes, align: align), range: paragraph.full)
         }
     }
 
@@ -513,10 +550,11 @@ public final class EditorEngine {
         public let text: NSAttributedString
         public let lastBlock: EditorBlockKind
         public var lastQuotes: [Int] = []
+        public var lastAlign: TextAlign?
     }
 
     public func snapshot() -> Snapshot {
-        Snapshot(text: NSAttributedString(attributedString: storage), lastBlock: lastBlock, lastQuotes: lastQuotes)
+        Snapshot(text: NSAttributedString(attributedString: storage), lastBlock: lastBlock, lastQuotes: lastQuotes, lastAlign: lastAlign)
     }
 
     /// The storage as it was before an input method put marked text in it: the same
@@ -525,7 +563,7 @@ public final class EditorEngine {
     public func snapshot(excluding range: NSRange) -> Snapshot {
         let text = NSMutableAttributedString(attributedString: storage)
         if NSMaxRange(range) <= text.length { text.deleteCharacters(in: range) }
-        return Snapshot(text: text, lastBlock: lastBlock, lastQuotes: lastQuotes)
+        return Snapshot(text: text, lastBlock: lastBlock, lastQuotes: lastQuotes, lastAlign: lastAlign)
     }
 
     /// `lastBlock` is set first: replacing the storage runs the app's storage delegate,
@@ -533,6 +571,7 @@ public final class EditorEngine {
     public func restore(_ snapshot: Snapshot) {
         lastBlock = snapshot.lastBlock
         lastQuotes = snapshot.lastQuotes
+        lastAlign = snapshot.lastAlign
         pending = nil
         smartRuleUndo = nil
         storage.setAttributedString(snapshot.text)

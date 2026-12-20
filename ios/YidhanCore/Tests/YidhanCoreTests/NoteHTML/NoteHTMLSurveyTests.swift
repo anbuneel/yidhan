@@ -8,8 +8,8 @@ import Testing
     private static let notes = [
         "<p>\(marker) editable</p>",
         "<h1>\(marker)</h1>",
-        "<p style=\"text-align: center;\">\(marker)</p>",
-        "<p style=\"text-align: center;\">\(marker) again</p>",
+        "<p style=\"text-align:center;\">\(marker)</p>",
+        "<p style=\"text-align: start;\">\(marker) again</p>",
         "<p><a href=\"https://example.com/\(marker)\">\(marker)</a></p>",
         "<p>\(marker)<br />b</p>",
         "<p>\(marker)  spaced</p>",

@@ -133,7 +133,7 @@ enum PasteHTMLReader {
                 // A second paragraph inside a list item is a paragraph of its own.
                 let kind = pendingItem ?? .paragraph
                 pendingItem = nil
-                open = PasteSlice.Block(kind: kind, inlines: [])
+                open = PasteSlice.Block(kind: kind, inlines: [], align: Self.alignment(element))
                 visit(children: element.getChildNodes(), marks: styled(element, marks))
                 closeBlock()
                 return
@@ -143,7 +143,7 @@ enum PasteHTMLReader {
                 // Inside a list item a heading is a paragraph of the item on the web.
                 let kind = pendingItem ?? .heading(level)
                 pendingItem = nil
-                open = PasteSlice.Block(kind: kind, inlines: [])
+                open = PasteSlice.Block(kind: kind, inlines: [], align: Self.alignment(element))
                 visit(children: element.getChildNodes(), marks: styled(element, marks))
                 closeBlock()
                 return
@@ -384,6 +384,20 @@ enum PasteHTMLReader {
             default: break
             }
             return marks
+        }
+
+        /// A paragraph's or heading's alignment as Tiptap's TextAlign reads it
+        /// (`element.style.textAlign`, kept only when it is one of the four values as
+        /// written): the last `text-align` declaration, its value in lower case (171-4).
+        static func alignment(_ element: Element) -> TextAlign? {
+            guard let style = try? element.attr("style"), !style.isEmpty else { return nil }
+            var found: TextAlign?
+            for declaration in style.split(separator: ";") {
+                guard let colon = declaration.firstIndex(of: ":"),
+                      declaration[..<colon].trimmingCharacters(in: .whitespaces).lowercased() == "text-align" else { continue }
+                found = TextAlign(rawValue: declaration[declaration.index(after: colon)...].trimmingCharacters(in: .whitespaces))
+            }
+            return found
         }
 
         /// An element's inline style as lowercase property to value, as a browser reads it.

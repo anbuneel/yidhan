@@ -35,7 +35,8 @@ struct NoteTextViewRepresentable: UIViewRepresentable {
 
 /// Paragraph, headings 1 to 3, bullet and numbered lists, checklists, indent and outdent, bold,
 /// italic, underline, strikethrough, inline code, highlight, link, quote, code block, rule,
-/// line break, undo and redo. Quote, Code block and Rule (171-3) sit after Link.
+/// align center, line break, undo and redo. Quote, Code block and Rule (171-3) sit after
+/// Link, and Align center (171-4) after Rule.
 /// Link (171-2) sits after Highlight and opens the Link sheet; it is on while the caret
 /// or selection is on a link.
 /// Indent and outdent are Tab and Shift-Tab, for a phone with no keyboard; they work only
@@ -91,6 +92,12 @@ struct EditorToolbar: View {
                 }
                 ToolbarButton(isActive: false, isDisabled: !controller.canInsertRule, label: "Rule", action: controller.insertHorizontalRule) {
                     Image(systemName: "minus")
+                }
+                // Align center (171-4), the one alignment the web's toolbar lists, after its
+                // Code block: on while the selection is centred, off in code and on a rule.
+                // Left, right and justify are the keyboard's Command-Shift-L, R and J.
+                ToolbarButton(isActive: controller.isCentred, isDisabled: !controller.canAlign, label: "Align center", action: controller.toggleCenter) {
+                    Image(systemName: "text.aligncenter")
                 }
                 ToolbarButton(isActive: false, isDisabled: false, label: "Line break", action: controller.insertHardBreak) {
                     Image(systemName: "arrow.turn.down.left")

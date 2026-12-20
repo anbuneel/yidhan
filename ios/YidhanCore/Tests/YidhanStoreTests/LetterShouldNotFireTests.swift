@@ -214,9 +214,9 @@ struct LetterShouldNotFireTests {
         let harness = try await HostHarness()
         let noteId = try await harness.syncedNoteWithTags()
         let (saver, _, store) = try harness.editor(noteId)
-        // Centred text: outside what this phone's editor edits, so the screen keeps the
-        // old version.
-        try harness.write.otherDeviceWrites(noteId.value, title: "Fake newer title", html: "<p style=\"text-align: center;\">Fake newer line</p>")
+        // An alignment written as only an import writes it: outside what this phone's
+        // editor edits, so the screen keeps the old version.
+        try harness.write.otherDeviceWrites(noteId.value, title: "Fake newer title", html: "<p style=\"text-align:center;\">Fake newer line</p>")
         harness.source.send(try harness.write.upsertEvent(noteId.value))
         await harness.session.engine.settle()
         #expect(harness.session.storedNote(noteId)?.syncStatus == "synced")

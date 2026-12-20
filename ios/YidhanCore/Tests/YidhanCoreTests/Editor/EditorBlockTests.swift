@@ -136,7 +136,7 @@ struct EditorBlockTests {
     // MARK: Read-only notes
 
     @Test(arguments: [
-        "<p style=\"text-align: center;\">x</p><blockquote><p>q</p></blockquote>",
+        "<p style=\"text-align:center;\">x</p><blockquote><p>q</p></blockquote>",
         "<ul><li><p>a</p><p>b</p></li></ul><pre><code>c</code></pre>",
         "<blockquote class=\"x\"><p>q</p></blockquote>",
         "<pre><code class=\"language-js\">c</code></pre>",

@@ -4,6 +4,8 @@
 ///
 /// - Blocks (171-3): `<blockquote>` around its blocks, `<pre><code>…</code></pre>` with
 ///   the code's text escaped as other text is and its whitespace kept, and `<hr>`.
+/// - Alignment (171-4): `style="text-align: X;"` on a paragraph or heading, wherever it
+///   is, and no attribute for none.
 /// - Tags: `<p>`, `<h1>` to `<h3>`, `<ul>`, `<ol>`, `<li><p>…</p></li>`, with nested
 ///   lists after the item's paragraph (`<li><p>…</p><ul>…</ul></li>`), `<strong>`,
 ///   `<code>`, `<em>`, `<s>`, `<u>`, `<mark>`, `<a>`, and `<br>` with no slash. No
@@ -27,12 +29,12 @@ public enum NoteHTMLSerializer {
         var out = ""
         for block in document.blocks {
             switch block {
-            case .paragraph(let content):
-                out += "<p>"
+            case .paragraph(let content, let align):
+                out += openTag("p", align)
                 writeInline(content, into: &out)
                 out += "</p>"
-            case .heading(let level, let content):
-                out += "<h\(level.rawValue)>"
+            case .heading(let level, let content, let align):
+                out += openTag("h\(level.rawValue)", align)
                 writeInline(content, into: &out)
                 out += "</h\(level.rawValue)>"
             case .bulletList(let items):
@@ -70,7 +72,7 @@ public enum NoteHTMLSerializer {
         }
         for item in items {
             out += kind == .task ? taskItemOpen(checked: item.checked) : "<li>"
-            out += "<p>"
+            out += openTag("p", item.align)
             writeInline(item.content, into: &out)
             out += "</p>"
             for list in item.lists {
@@ -79,6 +81,13 @@ public enum NoteHTMLSerializer {
             out += kind == .task ? "</div></li>" : "</li>"
         }
         out += kind == .ordered ? "</ol>" : "</ul>"
+    }
+
+    /// A paragraph's or heading's start tag, with its alignment as the web stores it
+    /// (171-4): `<p style="text-align: center;">`. No other attribute is ever written.
+    static func openTag(_ name: String, _ align: TextAlign?) -> String {
+        guard let align else { return "<\(name)>" }
+        return "<\(name) style=\"\(align.storedStyle)\">"
     }
 
     /// The start of a task item as the web stores it: Tiptap's `renderHTML` for TaskItem
@@ -220,10 +229,10 @@ extension EditableDocument {
     private static func settlingWhitespace(_ blocks: [EditableBlock]) -> [EditableBlock] {
         blocks.map { block -> EditableBlock in
             switch block {
-            case .paragraph(let content):
-                .paragraph(Self.settlingWhitespace(content))
-            case .heading(let level, let content):
-                .heading(level, Self.settlingWhitespace(content))
+            case .paragraph(let content, let align):
+                .paragraph(Self.settlingWhitespace(content), align: align)
+            case .heading(let level, let content, let align):
+                .heading(level, Self.settlingWhitespace(content), align: align)
             case .bulletList(let items):
                 .bulletList(items.map(Self.settlingWhitespace))
             case .orderedList(let items):
@@ -249,6 +258,7 @@ extension EditableDocument {
     private static func settlingWhitespace(_ item: EditableListItem) -> EditableListItem {
         EditableListItem(
             content: settlingWhitespace(item.content),
+            align: item.align,
             lists: item.lists.map { EditableNestedList(kind: $0.kind, items: $0.items.map(settlingWhitespace)) },
             checked: item.checked
         )

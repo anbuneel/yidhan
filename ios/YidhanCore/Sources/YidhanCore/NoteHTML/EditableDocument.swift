@@ -28,10 +28,11 @@ public struct EditableDocument: Equatable, Sendable {
 /// A block. A list item holds one paragraph's content and the lists nested in it. A
 /// blockquote holds blocks of any kind, as the web's `block+` does.
 public enum EditableBlock: Equatable, Sendable {
-    /// `<p>`. Empty content is an empty paragraph, `<p></p>`.
-    case paragraph([EditableInline])
-    /// `<h1>` to `<h3>`.
-    case heading(HeadingLevel, [EditableInline])
+    /// `<p>`. Empty content is an empty paragraph, `<p></p>`. An alignment is written as
+    /// `style="text-align: …;"` (171-4); nil writes no attribute.
+    case paragraph([EditableInline], align: TextAlign? = nil)
+    /// `<h1>` to `<h3>`, with an alignment as a paragraph has one.
+    case heading(HeadingLevel, [EditableInline], align: TextAlign? = nil)
     /// `<ul>`. Never empty when it comes from the gate.
     case bulletList([EditableListItem])
     /// `<ol>`, always counted from 1: the web sanitizer drops `start`.
@@ -75,6 +76,8 @@ public enum HeadingLevel: Int, CaseIterable, Sendable {
 /// data-type="taskItem"><label>…</label><div><p>…</p>…lists…</div></li>` (178-2).
 public struct EditableListItem: Equatable, Sendable {
     public var content: [EditableInline]
+    /// The alignment of the item's paragraph (171-4).
+    public var align: TextAlign?
     /// The lists inside the item, in order. Two neighbours of the same kind stay two lists,
     /// as ProseMirror keeps them.
     public var lists: [EditableNestedList]
@@ -82,8 +85,9 @@ public struct EditableListItem: Equatable, Sendable {
     /// list has a box; in a bullet or ordered list this is false and never written.
     public var checked: Bool
 
-    public init(content: [EditableInline], lists: [EditableNestedList] = [], checked: Bool = false) {
+    public init(content: [EditableInline], align: TextAlign? = nil, lists: [EditableNestedList] = [], checked: Bool = false) {
         self.content = content
+        self.align = align
         self.lists = lists
         self.checked = checked
     }

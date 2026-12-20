@@ -147,6 +147,10 @@ import Testing
             }
         }
         scaffolding = scaffolding.replacing(linkOpen, with: "").replacingOccurrences(of: "</a>", with: "")
+        // So is an alignment, in the one form the web writes (171-4).
+        for align in TextAlign.allCases {
+            scaffolding = scaffolding.replacingOccurrences(of: " style=\"\(align.storedStyle)\"", with: "")
+        }
         let lower = scaffolding.lowercased()
         for banned in PasteFuzz.banned where lower.contains(banned) {
             Issue.record("\(banned) reached the note after \(label): \(saved)")

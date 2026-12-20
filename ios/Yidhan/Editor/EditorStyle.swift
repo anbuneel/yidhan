@@ -356,9 +356,14 @@ struct EditorStyle {
     /// in that margin. A code line sits inside its box's padding, and wraps there: the
     /// reader scrolls a long line sideways instead, which a text view cannot do for one
     /// paragraph (171-3).
+    ///
+    /// An alignment (171-4) sets the paragraph's own: left, centre and right as the reader
+    /// draws them, and justify as the web justifies (the reader's SwiftUI text cannot, and
+    /// shows it left aligned). A list item's marker stays in the margin.
     func paragraphStyle(
         for kind: EditorBlockKind,
         quotes: [Int] = [],
+        align: TextAlign? = nil,
         after previous: EditorBlockKind?,
         previousQuotes: [Int] = [],
         listIndent: CGFloat
@@ -367,6 +372,13 @@ struct EditorStyle {
         // Courier Prime and keeps its own line, as the reader's code block does; inline
         // code sits inside a serif line.
         let style = kind.isCode ? NSMutableParagraphStyle() : AppFonts.serifParagraph()
+        switch kind.holdsAlignment ? align : nil {
+        case .left: style.alignment = .left
+        case .center: style.alignment = .center
+        case .right: style.alignment = .right
+        case .justify: style.alignment = .justified
+        case nil: style.alignment = .natural
+        }
         style.lineSpacing = lineSpacing(for: kind, quoted: !quotes.isEmpty)
         style.paragraphSpacingBefore = spacingBefore(kind, quotes: quotes, after: previous, previousQuotes: previousQuotes)
         var indent = CGFloat(quotes.count) * Self.quoteIndent

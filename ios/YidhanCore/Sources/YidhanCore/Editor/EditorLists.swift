@@ -240,6 +240,7 @@ extension EditorEngine {
                 } else if let terminator = before.terminator {
                     lastBlock = .horizontalRule
                     lastQuotes = beforeQuotes
+                    lastAlign = nil
                     storage.deleteCharacters(in: NSRange(location: terminator, length: storage.length - terminator))
                 }
                 normalize(NSRange(location: before.content.location, length: 0))
@@ -426,6 +427,7 @@ extension EditorEngine {
         if range.location == 0, NSMaxRange(range) == storage.length {
             lastBlock = .paragraph
             lastQuotes = []
+            lastAlign = nil
             storage.deleteCharacters(in: range)
             return 0
         }
@@ -463,6 +465,7 @@ extension EditorEngine {
         if let before = previous(first), let terminator = before.terminator {
             let kind = blockKind(of: before)
             lastQuotes = quotes(of: before)
+            lastAlign = align(of: before)
             lastBlock = kind
             storage.deleteCharacters(in: NSRange(location: terminator, length: storage.length - terminator))
             normalize(NSRange(location: before.content.location, length: 0))
@@ -470,6 +473,7 @@ extension EditorEngine {
         }
         lastBlock = .paragraph
         lastQuotes = []
+        lastAlign = nil
         storage.deleteCharacters(in: NSRange(location: 0, length: storage.length))
         return 0
     }

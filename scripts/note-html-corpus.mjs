@@ -113,7 +113,7 @@ function spikeNotEditable() {
     editor('spike/blockquote', '<blockquote><p>quote</p></blockquote>', 'editable'),
     editor('spike/horizontalRule', '<p>a</p><hr><p>b</p>', 'editable'),
     imported('spike/heading4', '<h4>four</h4>', 'headingLevel'),
-    editor('spike/textAlign', '<p style="text-align: center;">centred</p>', 'textAlign'),
+    editor('spike/textAlign', '<p style="text-align: center;">centred</p>', 'editable'),
     editor('spike/twoParagraphItem', '<ul><li><p>one</p><p>two</p></li></ul><p></p>', 'listItemContent'),
     verbatim('spike/orderedStart', '<ol start="3"><li><p>three</p></li></ol><p></p>', 'notStoredForm'),
     imported('spike/unknownTag', '<p><span>x</span></p>', 'otherElement'),
@@ -176,13 +176,13 @@ function everyNodeAndMark() {
     editor('mark/javascriptLinkDroppedByEditor', '<p><a href="javascript:alert(1)">x</a></p>', 'editable'),
     imported('mark/javascriptLinkThroughSanitizer', '<p><a href="javascript:alert(1)">x</a></p>', 'link'),
     ...['left', 'center', 'right', 'justify'].flatMap((align) => [
-      editor(`align/p-${align}`, `<p style="text-align: ${align};">aligned</p>`, 'textAlign'),
-      editor(`align/h1-${align}`, `<h1 style="text-align: ${align};">aligned</h1><p></p>`, 'textAlign'),
+      editor(`align/p-${align}`, `<p style="text-align: ${align};">aligned</p>`, 'editable'),
+      editor(`align/h1-${align}`, `<h1 style="text-align: ${align};">aligned</h1><p></p>`, 'editable'),
     ]),
-    editor('align/h2-center', '<h2 style="text-align: center;">aligned</h2><p></p>', 'textAlign'),
-    editor('align/h3-right', '<h3 style="text-align: right;">aligned</h3><p></p>', 'textAlign'),
+    editor('align/h2-center', '<h2 style="text-align: center;">aligned</h2><p></p>', 'editable'),
+    editor('align/h3-right', '<h3 style="text-align: right;">aligned</h3><p></p>', 'editable'),
     imported('align/blockquote', '<blockquote style="text-align: center;"><p>q</p></blockquote>', 'attribute'),
-    editor('mixed/everything', '<h1>Title</h1><p>Some <strong>bold</strong>, <em>italic</em>, <u>under</u>, <s>struck</s>, <code>code</code>, <mark>marked</mark> and <a href="https://example.com">a link</a>.</p><ul><li><p>bullet</p></li></ul><ol><li><p>ordered</p></li></ol><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>task</p></li></ul><blockquote><p>quote</p></blockquote><pre><code>code</code></pre><hr><p style="text-align: center;">centred</p>', 'textAlign'),
+    editor('mixed/everything', '<h1>Title</h1><p>Some <strong>bold</strong>, <em>italic</em>, <u>under</u>, <s>struck</s>, <code>code</code>, <mark>marked</mark> and <a href="https://example.com">a link</a>.</p><ul><li><p>bullet</p></li></ul><ol><li><p>ordered</p></li></ol><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>task</p></li></ul><blockquote><p>quote</p></blockquote><pre><code>code</code></pre><hr><p style="text-align: center;">centred</p>', 'editable'),
   ];
 }
 
@@ -380,7 +380,7 @@ function nestedLists() {
     editor('nested/codeInNestedItem', `${ul(li('a', ul(li('<code>b</code>'))))}<p></p>`, 'editable'),
     editor('nested/codeBlockInNestedItem', `${ul(li('a', ul('<li><p>b</p><pre><code>c</code></pre></li>')))}<p></p>`, 'listItemContent'),
     editor('nested/underlineInNestedItem', `${ul(li('a', ul(li('<u>b</u>'))))}<p></p>`, 'editable'),
-    editor('nested/alignedNestedItem', `${ul(li('a', ul('<li><p style="text-align: center;">b</p></li>')))}<p></p>`, 'textAlign'),
+    editor('nested/alignedNestedItem', `${ul(li('a', ul('<li><p style="text-align: center;">b</p></li>')))}<p></p>`, 'editable'),
     imported('nested/emptyNestedList', '<ul><li><p>a</p><ul></ul></li></ul><p></p>', 'emptyList'),
     imported('nested/attributeOnNestedList', '<ul><li><p>a</p><ul data-type="x"><li><p>b</p></li></ul></li></ul><p></p>', 'attribute'),
     imported('nested/newlineInNestedList', '<ul><li><p>a</p>\n<ul><li><p>b</p></li></ul></li></ul><p></p>', 'notStoredForm'),
@@ -413,7 +413,7 @@ function refusals() {
     verbatim('refuse/uppercaseTag', '<P>x</P>', 'notStoredForm'),
     verbatim('refuse/styleNotTextAlign', '<p style="color: red;">x</p>', 'attribute'),
     verbatim('refuse/unknownAttributeOnHeading', '<h1 id="x">x</h1><p></p>', 'notStoredForm'),
-    verbatim('refuse/singleQuotedAttribute', "<p style='text-align: center;'>x</p>", 'textAlign'),
+    verbatim('refuse/singleQuotedAttribute', "<p style='text-align: center;'>x</p>", 'notStoredForm'),
     verbatim('refuse/unclosedParagraph', '<p>x', 'notStoredForm'),
     verbatim('refuse/comment', '<p>a<!-- note -->b</p>', 'notStoredForm'),
     verbatim('refuse/script', '<p>a</p><script>alert(1)</script>', 'notStoredForm'),
@@ -435,7 +435,7 @@ function refusals() {
     editor('mixed/codeMarkWithQuote', '<p><code>a</code></p><blockquote><p>q</p></blockquote>', 'editable'),
     editor('mixed/highlightWithCodeBlock', '<p><mark>a</mark></p><pre><code>x</code></pre><p></p>', 'editable'),
     editor('mixed/strikeWithRule', '<p><s>a</s></p><hr><p>b</p>', 'editable'),
-    editor('refuse/underlineAligned', '<p style="text-align: center;"><u>a</u></p>', 'textAlign'),
+    editor('refuse/underlineAligned', '<p style="text-align: center;"><u>a</u></p>', 'editable'),
     editor('refuse/marksInATwoParagraphItem', '<ul><li><p><u>a</u></p><p><code>b</code></p></li></ul><p></p>', 'listItemContent'),
     imported('refuse/underlineInHeadingFour', '<h4><u>a</u></h4>', 'headingLevel'),
     verbatim('refuse/nbspLiteral', '<p>a b</p>', 'notStoredForm'),
@@ -784,13 +784,13 @@ function checklists() {
     editor('checklist/withQuote', `${tl(t(false, 'a'))}<blockquote><p>q</p></blockquote><p></p>`, 'editable'),
     editor('checklist/withCodeBlock', `${tl(t(false, 'a'))}<pre><code>c</code></pre><p></p>`, 'editable'),
     editor('checklist/withUnderline', `${tl(t(false, 'a'))}<p><u>u</u></p>`, 'editable'),
-    editor('checklist/withAlignedParagraph', `${tl(t(false, 'a'))}<p style="text-align: center;">c</p>`, 'textAlign'),
+    editor('checklist/withAlignedParagraph', `${tl(t(false, 'a'))}<p style="text-align: center;">c</p>`, 'editable'),
     editor('checklist/withTwoParagraphItem', `${tl(t(false, 'a'))}${ul('<li><p>b</p><p>c</p></li>')}<p></p>`, 'listItemContent'),
     editor('checklist/linkInTaskItem', `${tl(t(false, '<a href="https://example.com">a</a>'))}<p></p>`, 'editable'),
     editor('checklist/codeInTaskItem', `${tl(t(true, '<code>a</code>'))}<p></p>`, 'editable'),
     editor('checklist/highlightInTaskItem', `${tl(t(false, '<mark>a</mark>'))}<p></p>`, 'editable'),
     editor('checklist/strikeInTaskItem', `${tl(t(true, '<s>a</s>'))}<p></p>`, 'editable'),
-    editor('checklist/alignedTaskItem', `${tl('<li data-type="taskItem" data-checked="false"><p style="text-align: right;">a</p></li>')}<p></p>`, 'textAlign'),
+    editor('checklist/alignedTaskItem', `${tl('<li data-type="taskItem" data-checked="false"><p style="text-align: right;">a</p></li>')}<p></p>`, 'editable'),
     editor('checklist/twoParagraphsInTaskItem', `${tl('<li data-type="taskItem" data-checked="false"><p>a</p><p>b</p></li>')}<p></p>`, 'listItemContent'),
     editor('checklist/paragraphAfterTaskSublist', `${tl(t(false, 'a', tl(t(false, 'b'))).replace('</p></li></ul></li>', '</p></li></ul><p>c</p></li>'))}<p></p>`, 'listItemContent'),
     editor('checklist/quoteInTaskItem', `${tl('<li data-type="taskItem" data-checked="false"><p>a</p><blockquote><p>q</p></blockquote></li>')}<p></p>`, 'listItemContent'),
@@ -1404,7 +1404,7 @@ function links() {
     editor('link/withBlockquote', '<p><a href="https://example.com">x</a></p><blockquote><p>q</p></blockquote>', 'editable'),
     editor('link/withCodeBlock', '<p><a href="https://example.com">x</a></p><pre><code>y</code></pre><p></p>', 'editable'),
     editor('link/withRule', '<p><a href="https://example.com">x</a></p><hr><p></p>', 'editable'),
-    editor('link/aligned', '<p style="text-align: center;"><a href="https://example.com">x</a></p>', 'textAlign'),
+    editor('link/aligned', '<p style="text-align: center;"><a href="https://example.com">x</a></p>', 'editable'),
     editor('link/inATwoParagraphItem', `<ul><li><p><a href="https://example.com">x</a></p><p>y</p></li></ul><p></p>`, 'listItemContent'),
     editor('link/inBlockquote', '<blockquote><p><a href="https://example.com">x</a></p></blockquote><p></p>', 'editable'),
     // Forms only an import or a hand-written note holds.
@@ -1696,7 +1696,7 @@ function blocks() {
     editor('quote/styleDroppedByEditor', '<blockquote style="text-align: center;"><p>q</p></blockquote><p></p>', 'editable'),
     editor('quote/marksAndLink', '<blockquote><p><strong>b</strong> <em>i</em> <a href="https://example.com">l</a></p></blockquote><p></p>', 'editable'),
     editor('quote/twoQuotes', '<blockquote><p>a</p></blockquote><blockquote><p>b</p></blockquote><p></p>', 'editable'),
-    editor('quote/alignedParagraphInside', '<blockquote><p style="text-align: center;">c</p></blockquote><p></p>', 'textAlign'),
+    editor('quote/alignedParagraphInside', '<blockquote><p style="text-align: center;">c</p></blockquote><p></p>', 'editable'),
     editor('quote/twoParagraphItemInside', '<blockquote><ul><li><p>a</p><p>b</p></li></ul></blockquote><p></p>', 'listItemContent'),
     imported('quote/emptyImported', '<blockquote></blockquote>', 'notStoredForm'),
     verbatim('quote/classAttribute', '<blockquote class="x"><p>q</p></blockquote><p></p>', 'notStoredForm'),
@@ -1917,6 +1917,148 @@ function blockEdits() {
   ];
 }
 
+/**
+ * Text alignment (171-4): the stored forms the web writes, which iOS opens editable, and
+ * forms it would not write, which stay read-only. TextAlign covers paragraphs and headings
+ * (`RichTextEditor.tsx`), wherever they are; it writes `left` too, since it has no default.
+ */
+function alignment() {
+  const c = (tag, value = 'center') => `<${tag} style="text-align: ${value};">`;
+  return [
+    editor('alignForm/leftIsWritten', `${c('p', 'left')}a</p>`, 'editable'),
+    editor('alignForm/everyValueInOneNote', `${c('h1', 'left')}a</h1>${c('h2', 'center')}b</h2>${c('h3', 'right')}c</h3>${c('p', 'justify')}d</p>`, 'editable'),
+    editor('alignForm/emptyParagraph', `<p>a</p>${c('p')}</p>`, 'editable'),
+    editor('alignForm/emptyHeadingLast', `${c('h2', 'right')}</h2>`, 'editable'),
+    editor('alignForm/inQuote', `<blockquote>${c('p', 'justify')}a</p>${c('h2')}h</h2></blockquote><p></p>`, 'editable'),
+    editor('alignForm/inListItem', `<ol><li>${c('p', 'right')}a</p><ol><li>${c('p')}b</p></li></ol></li></ol><p></p>`, 'editable'),
+    editor('alignForm/listItemLast', `<ul><li>${c('p')}a</p></li></ul>`, 'editable'),
+    editor('alignForm/withMarksAndBreaks', `${c('p')}<strong>a</strong><br><em>b</em></p>`, 'editable'),
+    editor('alignForm/codeDropsIt', `<pre style="text-align: center;"><code>a</code></pre><p></p>`, 'editable'),
+    editor('alignForm/listItemDropsIt', `<ul><li style="text-align: center;"><p>a</p></li></ul><p></p>`, 'editable'),
+    editor('alignForm/upperCaseDropped', '<p style="text-align: CENTER;">a</p>', 'editable'),
+    imported('alignForm/importNoSpace', '<p style="text-align:center">a</p>', 'editable'),
+    imported('alignForm/importUpperCase', '<h2 style="TEXT-ALIGN: Right">a</h2><p></p>', 'editable'),
+    imported('alignForm/importOnCode', '<pre style="text-align: center;"><code>a</code></pre><p></p>', 'editable'),
+    imported('alignForm/importOnListItem', '<ul><li style="text-align: center;"><p>a</p></li></ul><p></p>', 'editable'),
+    verbatim('alignForm/noSpace', '<p style="text-align:center;">a</p>', 'textAlign'),
+    verbatim('alignForm/noSemicolon', '<p style="text-align: center">a</p>', 'textAlign'),
+    verbatim('alignForm/upperCaseValue', '<p style="text-align: CENTER;">a</p>', 'textAlign'),
+    verbatim('alignForm/start', '<p style="text-align: start;">a</p>', 'textAlign'),
+    verbatim('alignForm/twoDeclarations', '<p style="text-align: center; color: red;">a</p>', 'textAlign'),
+    verbatim('alignForm/withClass', '<p style="text-align: center;" class="x">a</p>', 'notStoredForm'),
+    verbatim('alignForm/onRule', '<p>a</p><hr style="text-align: center;"><p>b</p>', 'attribute'),
+  ];
+}
+
+/**
+ * Editing alignment (171-4): the Align center toggle, TextAlign's shortcuts, and what
+ * Return, Backspace, Delete, the block and list commands, the input rules and paste do to
+ * a block's alignment, recorded on headless Tiptap.
+ */
+function alignEdits() {
+  const at = (block, offset) => ({ at: [block, offset] });
+  const select = (from, to) => ({ select: [from, to] });
+  const key = (name) => ({ key: name });
+  const keys = (value) => ({ typeKeys: value });
+  const command = (name) => ({ command: name });
+  const html = (text) => ({ pasteHTML: text });
+  const text = (value) => ({ pasteText: value });
+  const al = (tag, content = '', value = 'center') => `<${tag} style="text-align: ${value};">${content}</${tag}>`;
+  const p = (content = '') => `<p>${content}</p>`;
+  const center = command('alignCenter');
+  const task = (inner) => `<ul data-type="taskList"><li data-checked="true" data-type="taskItem"><label><input type="checkbox" checked="" disabled=""><span></span></label><div>${inner}</div></li></ul>`;
+  return [
+    // The Align center button
+    edit('alignEdit/centerParagraph', p('ab'), [at(0, 1), center]),
+    edit('alignEdit/centerTogglesOff', al('p', 'ab'), [at(0, 1), center]),
+    edit('alignEdit/centerOverRight', al('p', 'ab', 'right'), [at(0, 1), center]),
+    edit('alignEdit/centerHeading', `<h2>ab</h2>${p()}`, [at(0, 0), center]),
+    edit('alignEdit/centerEmptyLastParagraph', `${p('a')}${p()}`, [at(1, 0), center, keys('b')]),
+    edit('alignEdit/centerListItem', `<ul><li>${p('a')}</li></ul>${p()}`, [at(0, 0), center]),
+    edit('alignEdit/centerTaskItem', `${task(p('a'))}${p()}`, [at(0, 0), center]),
+    edit('alignEdit/centerInQuote', `<blockquote>${p('a')}</blockquote>${p()}`, [at(0, 0), center]),
+    edit('alignEdit/centerInCodeDoesNothing', `<pre><code>a</code></pre>${p()}`, [at(0, 0), center]),
+    edit('alignEdit/centerSelectionMixed', `${p('a')}${al('p', 'b')}<h2>c</h2>`, [select([0, 0], [2, 1]), center]),
+    edit('alignEdit/centerSelectionFirstCentred', `${al('p', 'a')}${p('b')}`, [select([0, 0], [1, 1]), center]),
+    edit('alignEdit/centerSelectionBothCentred', `${al('p', 'a')}${al('p', 'b')}`, [select([0, 0], [1, 1]), center]),
+    edit('alignEdit/centerSelectionTwoCentredItems', `<ul><li>${al('p', 'a')}</li><li>${al('p', 'b')}</li></ul>${p()}`, [select([0, 0], [1, 1]), center]),
+    edit('alignEdit/centerSelectionIntoCentredQuote', `${al('p', 'a')}<blockquote>${al('p', 'b')}</blockquote>${p()}`, [select([0, 0], [1, 1]), center]),
+    edit('alignEdit/centerSelectionOverCode', `${al('p', 'abcdef')}<pre><code>x</code></pre>${p()}`, [select([0, 0], [1, 1]), center]),
+    edit('alignEdit/centerSelectionOverRule', `${al('p', 'abcdef')}<hr>${al('p', 'x')}`, [select([0, 0], [1, 1]), center]),
+    edit('alignEdit/centerSelectionInsideOneParagraph', al('p', 'abcdef'), [select([0, 1], [0, 3]), center]),
+    // TextAlign's shortcuts
+    edit('alignEdit/shortcutLeft', p('ab'), [at(0, 1), key('Mod-Shift-l')]),
+    edit('alignEdit/shortcutCenter', p('ab'), [at(0, 1), key('Mod-Shift-e')]),
+    edit('alignEdit/shortcutCenterOnCentredKeepsIt', al('p', 'ab'), [at(0, 1), key('Mod-Shift-e')]),
+    edit('alignEdit/shortcutRight', p('ab'), [at(0, 1), key('Mod-Shift-r')]),
+    edit('alignEdit/shortcutJustifyHeading', `<h2>ab</h2>${p()}`, [at(0, 1), key('Mod-Shift-j')]),
+    edit('alignEdit/shortcutInCodeDoesNothing', `<pre><code>a</code></pre>${p()}`, [at(0, 0), key('Mod-Shift-r')]),
+    edit('alignEdit/shortcutSelectionOverCode', `${p('a')}<pre><code>x</code></pre>${p('b')}`, [select([0, 0], [2, 1]), key('Mod-Shift-r')]),
+    // Return and a hard break
+    edit('alignEdit/returnMiddle', al('p', 'ab'), [at(0, 1), key('Enter')]),
+    edit('alignEdit/returnEnd', al('p', 'ab'), [at(0, 2), key('Enter')]),
+    edit('alignEdit/returnStart', al('p', 'ab'), [at(0, 0), key('Enter')]),
+    edit('alignEdit/returnEndOfHeading', `${al('h2', 'ab', 'right')}${p()}`, [at(0, 2), key('Enter')]),
+    edit('alignEdit/returnMiddleOfHeading', `${al('h2', 'ab', 'right')}${p()}`, [at(0, 1), key('Enter')]),
+    edit('alignEdit/returnInItem', `<ul><li>${al('p', 'ab')}</li></ul>${p()}`, [at(0, 1), key('Enter')]),
+    edit('alignEdit/returnInTaskItem', `${task(al('p', 'ab'))}${p()}`, [at(0, 1), key('Enter')]),
+    edit('alignEdit/returnInEmptyItem', `<ul><li>${p('a')}</li><li>${al('p')}</li></ul>${p()}`, [at(1, 0), key('Enter')]),
+    edit('alignEdit/returnInEmptyQuotedParagraph', `<blockquote>${p('a')}${al('p')}</blockquote>${p()}`, [at(1, 0), key('Enter')]),
+    edit('alignEdit/hardBreak', al('p', 'ab'), [at(0, 1), key('Shift-Enter')]),
+    // Backspace, Delete and a selection
+    edit('alignEdit/backspaceJoinsIntoCentred', `${al('p', 'a')}${al('p', 'b', 'right')}`, [at(1, 0), key('Backspace')]),
+    edit('alignEdit/backspaceJoinsIntoPlain', `${p('a')}${al('p', 'b', 'right')}`, [at(1, 0), key('Backspace')]),
+    edit('alignEdit/backspaceAfterEmptyParagraph', `${p()}${al('p', 'b', 'right')}`, [at(1, 0), key('Backspace')]),
+    edit('alignEdit/backspaceIntoEmptyCentred', `${al('p')}${p('b')}`, [at(1, 0), key('Backspace')]),
+    edit('alignEdit/deleteJoins', `${al('p', 'a')}${al('p', 'b', 'right')}`, [at(0, 1), key('Delete')]),
+    edit('alignEdit/backspaceLiftsItem', `<ul><li>${al('p', 'a')}</li></ul>${p()}`, [at(0, 0), key('Backspace')]),
+    edit('alignEdit/backspaceAfterItem', `<ul><li>${p('a')}</li></ul>${al('p', 'b')}`, [at(1, 0), key('Backspace')]),
+    edit('alignEdit/deleteBeforeCentredParagraph', `<ul><li>${p('a')}</li></ul>${al('p', 'b')}`, [at(0, 1), key('Delete')]),
+    edit('alignEdit/backspaceAfterQuote', `<blockquote>${p('a')}</blockquote>${al('p', 'b')}`, [at(1, 0), key('Backspace')]),
+    edit('alignEdit/backspaceCodeAfterCentred', `${al('p', 'a')}<pre><code>b</code></pre>${p()}`, [at(1, 0), key('Backspace')]),
+    edit('alignEdit/backspaceCentredAfterCode', `<pre><code>a</code></pre>${al('p', 'b')}`, [at(1, 0), key('Backspace')]),
+    edit('alignEdit/selectionAcross', `${al('p', 'ab')}${al('p', 'cd', 'right')}`, [select([0, 1], [1, 1]), key('Backspace')]),
+    edit('alignEdit/selectionOfEverything', `${al('p', 'ab')}${p('cd')}`, [select([0, 0], [1, 2]), key('Backspace')]),
+    edit('alignEdit/typeOverEverything', `${al('p', 'ab')}${p('cd')}`, [select([0, 0], [1, 2]), keys('x')]),
+    edit('alignEdit/selectionFromStartOfBlock', `${al('p', 'ab')}${al('p', 'cd', 'right')}${p('e')}`, [select([0, 0], [1, 1]), key('Backspace')]),
+    // Block and list commands
+    edit('alignEdit/headingKeepsIt', al('p', 'a'), [at(0, 0), command('heading2')]),
+    edit('alignEdit/paragraphFromHeadingKeepsIt', `${al('h2', 'a')}${p()}`, [at(0, 0), command('paragraph')]),
+    edit('alignEdit/headingInsideOneParagraphKeepsIt', al('p', 'abc'), [select([0, 0], [0, 2]), command('heading2')]),
+    edit('alignEdit/headingOverTwoBlocksDropsIt', `${al('h1', 'a')}${p('b')}`, [select([0, 0], [1, 1]), command('heading1')]),
+    edit('alignEdit/paragraphOverTwoBlocksDropsIt', `${al('h2', 'a')}${al('h2', 'b')}${p()}`, [select([0, 0], [1, 1]), command('paragraph')]),
+    edit('alignEdit/bulletListKeepsIt', al('p', 'a'), [at(0, 0), command('bulletList')]),
+    edit('alignEdit/bulletListOffKeepsIt', `<ul><li>${al('p', 'a')}</li></ul>${p()}`, [at(0, 0), command('bulletList')]),
+    edit('alignEdit/checklistKeepsIt', al('p', 'a'), [at(0, 0), command('taskList')]),
+    edit('alignEdit/tabKeepsIt', `<ul><li>${p('a')}</li><li>${al('p', 'b')}</li></ul>${p()}`, [at(1, 0), key('Tab')]),
+    edit('alignEdit/quoteKeepsIt', al('p', 'a'), [at(0, 0), command('blockquote')]),
+    edit('alignEdit/quoteOffKeepsIt', `<blockquote>${al('p', 'a')}</blockquote>${p()}`, [at(0, 0), command('blockquote')]),
+    edit('alignEdit/codeBlockDropsIt', al('p', 'a'), [at(0, 0), command('codeBlock')]),
+    edit('alignEdit/ruleSplitsCentred', al('p', 'ab'), [at(0, 1), command('horizontalRule')]),
+    edit('alignEdit/ruleAtEndOfCentred', al('p', 'ab'), [at(0, 2), command('horizontalRule')]),
+    edit('alignEdit/exitCodeAfterCentred', `${al('p', 'x')}<pre><code>a</code></pre>${p()}`, [at(1, 1), key('Shift-Enter')]),
+    // Input rules
+    edit('alignEdit/quoteRuleKeepsIt', al('p'), [at(0, 0), keys('> a')]),
+    edit('alignEdit/codeRuleDropsIt', al('p'), [at(0, 0), keys('``` a')]),
+    edit('alignEdit/ruleRuleKeepsItBelow', al('p'), [at(0, 0), keys('---')]),
+    // Paste
+    edit('alignEdit/pasteTextLinesIntoCentred', al('p', 'ab'), [at(0, 1), text('x\ny')]),
+    edit('alignEdit/pasteTextLineIntoCentred', al('p', 'ab'), [at(0, 1), text('x')]),
+    edit('alignEdit/pasteTextAtStartOfCentred', al('p', 'ab'), [at(0, 0), text('x\ny')]),
+    edit('alignEdit/pasteParagraphsIntoEmptyCentred', `${p('a')}${al('p')}`, [at(1, 0), html('<p>x</p><p>y</p>')]),
+    edit('alignEdit/pasteCentredParagraphJoins', p('ab'), [at(0, 1), html(al('p', 'x'))]),
+    edit('alignEdit/pasteCentredHeadingAtStart', p('ab'), [at(0, 0), html(`${al('h2', 'x')}<p>y</p>`)]),
+    edit('alignEdit/pasteCentredHeadingInMiddle', p('ab'), [at(0, 1), html(`${al('h2', 'x')}<p>y</p>`)]),
+    edit('alignEdit/pasteAlignedLastBlock', p('ab'), [at(0, 1), html(`<p>x</p>${al('p', 'y', 'right')}`)]),
+    edit('alignEdit/pasteAlignedMiddleBlock', p('ab'), [at(0, 1), html(`<p>x</p>${al('p', 'y', 'right')}<p>z</p>`)]),
+    edit('alignEdit/pasteIntoCentredHeading', `${al('h2', 'ab')}${p()}`, [at(0, 1), html(`${al('p', 'x', 'right')}<p>y</p>`)]),
+    edit('alignEdit/pasteAlignedIntoEmptyNote', p(), [at(0, 0), html(`${al('h2', 'x')}${al('p', 'y', 'right')}`)]),
+    edit('alignEdit/pasteAlignedListItem', p('ab'), [at(0, 1), html(`<p>x</p><ul><li>${al('p', 'y', 'right')}</li></ul>`)]),
+    edit('alignEdit/pasteAlignedInQuote', p('ab'), [at(0, 1), html(`<p>x</p><blockquote>${al('p', 'y', 'right')}</blockquote><p>z</p>`)]),
+    edit('alignEdit/pasteMarkdownIntoCentred', al('p', 'ab'), [at(0, 1), text('**x**\n\ny')]),
+  ];
+}
+
 export function corpusCases() {
   return [
     ...spikeEditable(),
@@ -1941,6 +2083,8 @@ export function corpusCases() {
     ...linkEdits(),
     ...blocks(),
     ...blockEdits(),
+    ...alignment(),
+    ...alignEdits(),
   ];
 }
 

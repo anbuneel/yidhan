@@ -24,11 +24,16 @@ public struct PasteSlice: Equatable, Sendable {
         public var inlines: [EditableInline]
         /// The quotes the block is in, outermost first (171-3).
         public var quotes: [Int]
+        /// The block's own alignment, as the web's TextAlign reads it from pasted HTML
+        /// (171-4). The first block joins the paragraph at the caret and takes its
+        /// alignment instead, as it takes its kind.
+        public var align: TextAlign?
 
-        public init(kind: EditorBlockKind, inlines: [EditableInline], quotes: [Int] = []) {
+        public init(kind: EditorBlockKind, inlines: [EditableInline], quotes: [Int] = [], align: TextAlign? = nil) {
             self.kind = kind
             self.inlines = inlines
             self.quotes = quotes
+            self.align = align
         }
     }
 
@@ -142,6 +147,7 @@ extension EditorEngine {
         }
         let targetKind = blockKind(of: target)
         let targetQuotes = quotes(of: target)
+        let targetAlign = align(of: target)
         // A code block takes text only: the clipboard's text, its lines as code lines.
         if targetKind.isCode {
             return replace(NSRange(location: caret, length: 0), with: Self.codeLineBreaks(slice.plainText ?? slice.codeText), marks: [])
@@ -193,6 +199,12 @@ extension EditorEngine {
         let firstQuotes = atStart ? blockQuotes[0] : targetQuotes
         let lastKind = blocks.count == 1 ? firstKind : kinds[kinds.count - 1]
         let endQuotes = blocks.count == 1 ? firstQuotes : blockQuotes[blocks.count - 1]
+        // Alignment (171-4): a paragraph pasted first joins the paragraph at the caret and
+        // takes its alignment; a first block that keeps a kind of its own keeps its own
+        // alignment, and so does every block after it.
+        let aligns = blocks.map(\.align)
+        let firstAlign = atStart && firstKind != .paragraph ? aligns[0] : targetAlign
+        let endAlign = blocks.count == 1 ? firstAlign : aligns[aligns.count - 1]
 
         // The rest of the paragraph after the caret, which ends up after the pasted text.
         let tailRange = NSRange(location: caret, length: NSMaxRange(target.content) - caret)
@@ -204,7 +216,11 @@ extension EditorEngine {
             let isFirst = index == 0
             let isLast = index == blocks.count - 1
             let blockKind = isFirst ? firstKind : (isLast ? lastKind : kinds[index])
-            let value = EditorText.blockValue(blockKind, quotes: isFirst ? firstQuotes : (isLast ? endQuotes : blockQuotes[index]))
+            let value = EditorText.blockValue(
+                blockKind,
+                quotes: isFirst ? firstQuotes : (isLast ? endQuotes : blockQuotes[index]),
+                align: isFirst ? firstAlign : (isLast ? endAlign : aligns[index])
+            )
             if index > 0 {
                 inserted.append(NSAttributedString(string: "\n", attributes: [.yidhanBlock: previousValue]))
             }
@@ -237,10 +253,11 @@ extension EditorEngine {
         // the first block's kind. `normalize` spreads each kind from its `\n`.
         let end = paragraph(at: newCaret)
         if let terminator = end.terminator {
-            storage.addAttribute(.yidhanBlock, value: EditorText.blockValue(lastKind, quotes: endQuotes), range: NSRange(location: terminator, length: 1))
+            storage.addAttribute(.yidhanBlock, value: EditorText.blockValue(lastKind, quotes: endQuotes, align: endAlign), range: NSRange(location: terminator, length: 1))
         } else {
             lastBlock = lastKind
             lastQuotes = endQuotes
+            lastAlign = lastKind.holdsAlignment ? endAlign : nil
         }
         normalize(NSRange(location: target.content.location, length: newCaret - target.content.location + tail.length))
         if lastKind.isCode { settleCode(in: paragraph(at: newCaret)) }

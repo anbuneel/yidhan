@@ -2140,11 +2140,12 @@ extension EditorSelfCheck {
             }
         }
 
-        // Read-only: outside the subset (centred text; links are editable since 171-2, and
-        // quotes since 171-3). No text view takes input; paste, Undo and the shortcuts sent
-        // up the responder chain reach nothing; nothing is saved.
-        let readOnly = model(try opening("<p style=\"text-align: center;\">centred</p><p></p>", title: "Fake", sealedWith: key, openedWith: key))
-        guard case .readOnly(let note, _) = readOnly.content, note.why == .outsideSubset(.textAlign) else { throw Failure(description: "not read-only") }
+        // Read-only: outside the subset (a fourth-level heading, which the web's editor never
+        // writes; links are editable since 171-2, quotes since 171-3, centred text since
+        // 171-4). No text view takes input; paste, Undo and the shortcuts sent up the
+        // responder chain reach nothing; nothing is saved.
+        let readOnly = model(try opening("<h4>fourth</h4><p></p>", title: "Fake", sealedWith: key, openedWith: key))
+        guard case .readOnly(let note, _) = readOnly.content, note.why == .outsideSubset(.headingLevel) else { throw Failure(description: "not read-only") }
         let readOnlyHost = await host(readOnly)
         try expect(textInputs(in: readOnlyHost.view).isEmpty, "read-only has a text input")
         for action in [#selector(UIResponderStandardEditActions.paste(_:)), #selector(UIResponderStandardEditActions.toggleBoldface(_:)), #selector(UIResponderStandardEditActions.cut(_:)), #selector(UIResponderStandardEditActions.delete(_:))] {
