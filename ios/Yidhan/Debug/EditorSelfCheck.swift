@@ -1334,11 +1334,11 @@ struct EditorSelfCheck {
 
         var notes: [String] = []
         for size in [DynamicTypeSize.large, .accessibility5] {
-            func height(_ html: String) throws -> CGFloat {
+            func height(_ html: String, width: CGFloat = 390) throws -> CGFloat {
                 let document = try NoteHTMLParser.parse(html)
                 // The serif's lines, as the app's root sets them.
                 let hosting = UIHostingController(rootView: NoteBlocksView(blocks: document.blocks).serifLines().dynamicTypeSize(size))
-                return hosting.sizeThatFits(in: CGSize(width: 390, height: CGFloat.greatestFiniteMagnitude)).height
+                return hosting.sizeThatFits(in: CGSize(width: width, height: CGFloat.greatestFiniteMagnitude)).height
             }
             func near(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) < 0.6 }
             let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
@@ -1346,14 +1346,23 @@ struct EditorSelfCheck {
             let label = "\(size)"
 
             // A marker sets no height: a bullet row, drawn with a bullet larger than the
-            // text (`AppFonts.bulletFit`), and a numbered row are as tall as the text
-            // alone, one line or wrapped.
+            // text (`AppFonts.bulletFit`), and a numbered row are as tall as their text
+            // alone, one line or wrapped. Alone, the text is measured at the width it has
+            // in the row: past the indent's cap the marker column widens (at
+            // accessibility5 "1." needs 53pt against a 28pt indent), so a paragraph wraps
+            // into more lines there than at the full width, whatever the marker's height.
+            let markers = EditorStyle(traits: traits)
+            func column(_ kind: EditorBlockKind) -> CGFloat {
+                max(ListMetrics.indent(em: em), markers.markerWidth(kind: kind, itemCount: 1) + ListMetrics.markerGap(em: em))
+            }
+            let bulletText = 390 - column(.bulletItem(list: 1)), numberText = 390 - column(.orderedItem(list: 1))
             for text in ["Item", "One<br>Two", String(repeating: "Words that wrap onto more lines ", count: 4)] {
-                let alone = try height(p(text))
                 let bullet = try height(bullets(p(text)))
+                let bulletAlone = try height(p(text), width: bulletText)
                 let number = try height(numbers(p(text)))
-                try expect(near(bullet, alone), "\(label): a bullet row is \(bullet)pt, its text alone \(alone)pt")
-                try expect(near(number, alone), "\(label): a numbered row is \(number)pt, its text alone \(alone)pt")
+                let numberAlone = try height(p(text), width: numberText)
+                try expect(near(bullet, bulletAlone), "\(label): a bullet row is \(bullet)pt, its text alone at \(bulletText)pt wide \(bulletAlone)pt")
+                try expect(near(number, numberAlone), "\(label): a numbered row is \(number)pt, its text alone at \(numberText)pt wide \(numberAlone)pt")
             }
 
             // One line, one row: the box sets no height.
