@@ -49,6 +49,11 @@ rules and token overrides with Playwright's `addStyleTag`, and delete the folder
 - **Notes are set in Piazzolla.** It replaces Newsreader everywhere Newsreader is used
   for the writer's words.
 - **The interface is set in Commissioner.**
+- **Newsreader goes completely** (owner, 2026-12-19). It is not kept as a writing-font
+  choice. A writer whose setting is `serif` gets Piazzolla.
+- **Literata's Cyrillic and Greek fallback files go; Literata stays as a writing-font
+  choice** (owner, 2026-12-19). Piazzolla covers those scripts. Only the `Literata
+  Latin` family remains.
 - Courier Prime stays the monospace. The wordmark stays Fraunces, drawn as paths.
 - Fonts stay self-hosted. Every invariant in `CLAUDE.md` under "Fonts are self-hosted"
   holds for the new files, licences included.
@@ -134,10 +139,16 @@ budgets, and is well over 500 lines in total.
 **1. Piazzolla replaces Newsreader. Still one serif.**
 
 - Extend `scripts/build-fonts.py` for Piazzolla: roman and italic, weights 400 to 700,
-  the same subsets Newsreader has, plus Cyrillic and Greek if it has them.
-- Decide the big-title cut. If Piazzolla's optical-size axis is in the served files,
-  cut a display instance as Newsreader has; if not, tune `--font-title` by weight and
-  tracking alone.
+  optical size pinned at 18, in all seven subsets it has (Latin, Latin-extended,
+  Vietnamese, Cyrillic, Cyrillic-extended, Greek, Greek-extended).
+- Decide the big-title cut by eye. Piazzolla's optical-size axis stops at 30, where
+  Newsreader's display cut is 72, so a cut at 30 may look little different from the
+  text cut at 18. If the difference does not show at title size, ship no display file
+  and tune `--font-title` by weight and tracking. This choice decides the landing
+  budget; see "Budgets".
+- Remove Literata's Cyrillic and Greek fallback files, their `@font-face` rules, and
+  Literata from the `--font-serif` stack. Keep `Literata Latin` and the `literata`
+  writing-font option.
 - Update `src/fonts.css`, the `--font-serif` and `--font-title` stacks in
   `src/index.css`, the preload links and inline `@font-face` rules in `index.html`,
   and `LandingPage.tsx` with them.
@@ -146,7 +157,9 @@ budgets, and is well over 500 lines in total.
 - Regenerate the OG image and brand exports that set Newsreader
   (`scripts/generate-og-image.ts`, `scripts/brand/flatten.py`,
   `images/brand/export/og-tagline.svg`).
-- Re-measure `landingPageTotal` and `precache` in `scripts/bundle-budget.json`.
+- Re-measure `landingPageTotal` and `precache` in `scripts/bundle-budget.json`, and
+  lower any limit the rule in that file says must follow its measurement down.
+- Update the tests that name Newsreader files and families; "Tests" lists them.
 
 This step is shippable alone and already fixes most of the readability complaint.
 
@@ -174,7 +187,7 @@ This step is shippable alone and already fixes most of the readability complaint
 - Revisit the sizes. They were raised about 2pt on 2026-12-16 because of Newsreader's
   short lowercase; Piazzolla is 14% taller, so some may come back down. Choose from
   simulator screenshots at the default and the largest Dynamic Type sizes.
-- Interface font on iOS: see open question 2.
+- Interface font on iOS: see open question 1.
 - PDF export (`NotePDF.swift`) follows the note font.
 
 **5. Docs, in the PR that ships each change.**
@@ -187,20 +200,37 @@ This step is shippable alone and already fixes most of the readability complaint
 
 ## Budgets
 
-Sizes are the woff2 files as stored, in KB. New-font figures are the Latin files used
-in the trial; real figures come from `build-fonts.py`.
+Sizes are woff2 files as stored, in KB. The Piazzolla figures come from the Gemini
+review of this plan (2026-12-19), which trimmed the files in memory with `fonttools`
+the way `build-fonts.py` does. They were not re-measured here. Commissioner's figure is
+the Latin file from the trial, not yet trimmed by the script.
 
-| | Now | After |
+| File | Now (Newsreader) | Piazzolla |
 |---|---|---|
-| Landing preloads | Newsreader roman 38.7 + display 23.2 = 61.9 | Piazzolla roman 31.1 + Commissioner 35.8 = 66.9, more with a display cut |
-| Newsreader in the precache | 171.9 across seven files | 0 |
-| Piazzolla Latin roman and italic | | 63.6, plus other subsets |
-| Commissioner Latin | | 35.8, plus other subsets |
+| Roman, Latin | 38.7 | 29.0 |
+| Italic, Latin | 42.6 | 30.0 |
+| Display cut, Latin | 23.2 (optical size 72) | 17.5 (optical size 30, weight 500) |
 
-`landingPageTotal` is at its target of 309 with no headroom, so about 5 KB more on the
-landing page needs either a saving or an owner-approved raise recorded in
-`DECISIONS.md`. The precache should fall or hold. If Piazzolla covers Cyrillic and
-Greek, the Literata fallback files (about 99 KB) can go too; see open question 3.
+**Landing preloads** (roman plus the display cut today, 61.9):
+
+| | Total | Against today |
+|---|---|---|
+| After step 1, with a display cut | 46.5 | 15.4 less |
+| After step 1, without | 29.0 | 32.9 less |
+| After step 3, with a display cut and Commissioner (about 35.8) | about 82 | about 20 more |
+| After step 3, without a display cut | about 65 | about 3 more |
+
+So step 1 frees landing weight, and step 3 spends it. `landingPageTotal` is at its
+target of 309 with no headroom today. Whether step 3 fits depends on the display cut
+and on whether the landing page loads Commissioner above the fold at all (open
+question 2). If the end state is over 309, it needs a saving or an owner-approved raise
+recorded in `DECISIONS.md`. Do not let step 1's lower measurement be read as room that
+step 3 may then take without that decision.
+
+**Precache.** All of Piazzolla (fourteen text files and one display cut) is about 249.
+It replaces Newsreader (172) and Literata's fallback files (99): about 21 less after
+step 1. Commissioner then adds six subsets
+(it has no Greek-extended) of unmeasured size in step 3.
 
 ## Tests
 
@@ -225,8 +255,18 @@ Write the "should not fire" cases first.
 - **`PublicShell` stays inside its budget** and the service-worker suite
   (`npm run e2e:sw`, `e2e-sw/first-visit.spec.ts`) passes with the new preloads.
 - `src/fonts.test.ts` checks the new declarations and unicode ranges.
-- Update the tests that name Newsreader: `EditorSettings.test.tsx`,
-  `publicPageMeasure.test.ts`, `e2e/writing-experience.spec.ts`.
+- Tests that name Newsreader and change in step 1:
+  - `e2e/fonts.spec.ts`: the file names it waits for, the family the italic draws
+    with (`/^Newsreader\b/`, the trimmed file names itself after its optical size),
+    and the `Newsreader Display` title checks. Those last go if no display cut ships.
+  - `e2e-sw/first-visit.spec.ts`: the `newsreader-(roman|italic|display-roman)-latin-`
+    patterns that define which fonts a first visit may fetch, and the family checks.
+  - `src/components/publicPageMeasure.test.ts`: it assumes Newsreader's average letter
+    is 0.7 of the width of "0". Re-measure that ratio for Piazzolla in the browser and
+    re-check that the `ch` cap on the public pages still holds 65 to 72 characters.
+    Piazzolla is 7% wider, so the cap itself may need to change, not only the test.
+  - `e2e/writing-experience.spec.ts` (note title family) and `EditorSettings.test.tsx`
+    (the writing-font radio named "Newsreader").
 
 Screens to check by eye on laptop and phone, light and dark: landing, sign-in, library
 in cards and list, editor, focus mode, settings, a dialog, the shared note page, a
@@ -234,28 +274,39 @@ locked note card, the conflict screen.
 
 ## Open questions for the owner
 
-1. **Does Newsreader stay as a writing-font choice?** Recommended: no. Keeping it costs
-   about 81 KB of precache for a font the app is moving away from. A writer who chose
-   `serif` simply gets Piazzolla.
-2. **Which interface font on iOS?** Recommended: bundle Commissioner, so both apps look
+1. **Which interface font on iOS?** Recommended: bundle Commissioner, so both apps look
    like the same product. The system font is the cheaper option and the one the
    2026-12-16 entry considered, but it is the font every other iOS app uses.
-3. **Does Literata stay?** If Piazzolla covers Cyrillic and Greek, Literata is no
-   longer needed as a fallback. It would remain only as a writing-font choice (75 KB).
-   Recommended: keep it as a choice, drop the fallback files.
-4. **Landing body copy: serif or sans?** Decide from screenshots in step 3.
-5. **One more look at Atkinson?** Only if it turns out to have a plain zero.
+2. **Landing body copy: serif or sans?** Decide from screenshots in step 3.
+3. **One more look at Atkinson?** Only if it turns out to have a plain zero.
+
+Answered on 2026-12-19 and moved to "What is decided": Newsreader does not stay as a
+writing-font choice; Literata stays as a choice and loses its fallback files. Nothing
+now blocks step 1.
+
+## Checked in review
+
+The Gemini review of 2026-12-19 checked these against the `google/fonts` repository.
+They were not re-checked here.
+
+- Piazzolla has seven subsets: Latin, Latin-extended, Vietnamese, Cyrillic,
+  Cyrillic-extended, Greek, Greek-extended.
+- Piazzolla has an optical-size axis, 8 to 30, and a weight axis.
+- Commissioner has six subsets: the same without Greek-extended. A note in polytonic
+  Greek would fall to the system font in the interface; note text is not affected.
+- Both are under the OFL (`ofl/piazzolla/OFL.txt`, `ofl/commissioner/OFL.txt`).
+
+The review's findings about the three test files were checked against the code and
+hold. It also asked for the active-plan cap to be checked: `.githooks/pre-commit` has
+`MAX_ACTIVE_PLANS=2` (`DECISIONS.md`, 2026-12-11), as this plan says.
 
 ## Not verified
 
-- That Piazzolla covers Cyrillic, Greek and Vietnamese. The trial files were Latin only.
-- That the Piazzolla files Google serves carry an optical-size axis, and what a pinned
-  display cut would weigh.
-- Commissioner's licence. It is believed to be the OFL; read the upstream licence
-  before adding the files.
+- Commissioner's file sizes once trimmed by `build-fonts.py`.
 - Whether Commissioner has an italic or slant. The plan needs none in the interface.
+- Whether Piazzolla has real small capitals.
+- Whether a display cut at optical size 30 looks different enough from 18 to ship.
 - Whether Atkinson Hyperlegible Next has an alternate plain zero.
-- Final file sizes. The trial files were narrowed to weights 400 to 700 by another
-  tool, not by `build-fonts.py`.
 - Settings and the landing page in the trial fonts. They were not screenshotted.
-- Piazzolla and Commissioner on iOS. Nothing was built there.
+- Piazzolla and Commissioner on iOS, including the largest Dynamic Type sizes. Nothing
+  was built there.
