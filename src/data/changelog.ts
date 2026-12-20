@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.35.0', date: '2026-12-19', changes: [
+    { type: 'feature', text: 'The iPhone app can export your notes as Markdown, and make a full backup with your email and letter links, as the web does. Both are plain files, not encrypted, and go to the share sheet' },
+  ] },
   { version: '3.34.0', date: '2026-12-19', changes: [
     { type: 'feature', text: 'On iPhone, notes with links can now be edited. Before, they opened read-only. A new Link button in the editor toolbar adds, changes or removes a link, and opens it outside the app. Typing a web address followed by a space makes it a link, as on the web' },
   ] },

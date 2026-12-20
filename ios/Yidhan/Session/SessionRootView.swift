@@ -152,7 +152,7 @@ struct SessionRootView: View {
                 onCancel: { session.cancelRecovery() }
             )
         case .unlocked:
-            SettingsSheetHost(settings: settings, library: session.library, userId: session.user?.id, deletion: session.deletion, restorer: backupRestorer) { openSettings in
+            SettingsSheetHost(settings: settings, library: session.library, userId: session.user?.id, deletion: session.deletion, restorer: backupRestorer, accountExport: session.accountExportReader) { openSettings in
                 let sync = syncActions
                 TimelineView(.everyMinute) { context in
                     LibraryScreen(

@@ -122,12 +122,12 @@ public enum LibraryExporter {
     /// `yidhan-backup-YYYY-MM-DD-HHMMSS`, the web's name. The web takes the date in UTC
     /// and the time in local time; this takes both in local time, so a file made just
     /// after midnight is not named for the day before.
-    static func fileBaseName(_ date: Date, timeZone: TimeZone) -> String {
+    static func fileBaseName(_ date: Date, timeZone: TimeZone, prefix: String = "yidhan-backup") -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         let c = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
         func two(_ value: Int?) -> String { String(format: "%02d", value ?? 0) }
-        return "yidhan-backup-\(String(format: "%04d", c.year ?? 0))-\(two(c.month))-\(two(c.day))-\(two(c.hour))\(two(c.minute))\(two(c.second))"
+        return "\(prefix)-\(String(format: "%04d", c.year ?? 0))-\(two(c.month))-\(two(c.day))-\(two(c.hour))\(two(c.minute))\(two(c.second))"
     }
 
     /// The tags of the exported notes, once each, sorted by name as the web sorts its
@@ -140,7 +140,12 @@ public enum LibraryExporter {
                 tags.append(tag)
             }
         }
-        return tags.sorted {
+        return sorted(tags)
+    }
+
+    /// By name, as the web sorts its tag list (`localeCompare`), then by id.
+    static func sorted(_ tags: [LibraryTag]) -> [LibraryTag] {
+        tags.sorted {
             let order = $0.name.localizedCompare($1.name)
             return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
         }

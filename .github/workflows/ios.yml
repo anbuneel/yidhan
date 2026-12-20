@@ -16,6 +16,8 @@ name: iOS
 # them: the suggested passphrase's word list and the starter notes must match the web's.
 # useImport.ts and backup-restore-fixture.mjs are in it because the backup restore
 # (173-1) follows the web importer's rules, which the fixture records.
+# markdown-export-fixture.mjs is in it because the Markdown export (173-2) ports the
+# web's htmlToMarkdown (src/utils/), which the fixture records.
 #
 # Not a required check. A path-filtered workflow never reports on a PR it skips, so a
 # required status here would leave a docs-only PR waiting forever (see
@@ -39,6 +41,7 @@ on:
       - 'scripts/note-html-corpus.mjs'
       - 'scripts/linkify-vectors.mjs'
       - 'scripts/backup-restore-fixture.mjs'
+      - 'scripts/markdown-export-fixture.mjs'
       - 'src/hooks/useImport.ts'
       - 'src/test/noteHtmlPipeline.ts'
       - 'src/components/RichTextEditor.tsx'
@@ -64,6 +67,7 @@ on:
       - 'scripts/note-html-corpus.mjs'
       - 'scripts/linkify-vectors.mjs'
       - 'scripts/backup-restore-fixture.mjs'
+      - 'scripts/markdown-export-fixture.mjs'
       - 'src/hooks/useImport.ts'
       - 'src/test/noteHtmlPipeline.ts'
       - 'src/components/RichTextEditor.tsx'
@@ -126,6 +130,13 @@ jobs:
       # and WebBackupRestoreTests then shows what the phone's restore must match.
       - name: Check the backup restore fixture
         run: node scripts/backup-restore-fixture.mjs --check
+
+      # web-markdown-export.json is what the web's htmlToMarkdown and downloadMarkdownZip
+      # write for every stored form in the corpus and a set of edge cases. If they change,
+      # this fails until the file is rewritten, and WebMarkdownTests then shows what the
+      # phone's Markdown export must match.
+      - name: Check the Markdown export fixture
+        run: node scripts/markdown-export-fixture.mjs --check
 
   # swift test for YidhanCore, then the app built for the simulator with no signing.
   build:

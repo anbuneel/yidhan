@@ -125,6 +125,11 @@ public final class SupabaseAuthGateway: AuthGateway {
 
     public var accountDeletion: (any AccountDeletionGateway)? { deletion }
 
+    /// The account export's server read (173-2). Read-only, for any signed-in account.
+    public var accountExport: (any AccountExportReader)? {
+        SupabaseAccountExportReader(client: client, restURL: configuration.url.appending(path: "rest/v1"), anonKey: configuration.anonKey, urlSession: urlSession)
+    }
+
     public func restoreSession() async throws -> SignedInUser? {
         // A verifier left by a flow the app never finished (a crash or a force-quit with
         // the sheet up) has no use. No flow runs at launch.

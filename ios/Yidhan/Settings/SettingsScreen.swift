@@ -3,15 +3,18 @@ import YidhanCore
 import YidhanStore
 
 /// Settings, opened from the library's menu: theme, reading text size, auto-lock, the
-/// export, the encrypted backup and its restore (`BackupViews.swift`), and the app version. Lock now and Sign out stay in the library's menu.
+/// exports (`ExportViews.swift`: JSON, Markdown, full backup), the encrypted backup and
+/// its restore (`BackupViews.swift`), and the app version. Lock now and Sign out stay in
+/// the library's menu.
 ///
 /// Every setting is stored by `AppSettings` and holds no secret and no note content.
-/// Changing one never reloads or clears the library. The export runs in memory
-/// (`ExportController`) and its files go to the share sheet as data; locking removes
-/// this screen, which stops the export and dismisses the share sheet.
+/// Changing one never reloads or clears the library. Each export runs in memory
+/// (`ExportController`, `AccountExportController`) and its files go to the share sheet as
+/// data; locking removes this screen, which stops the export and dismisses the share
+/// sheet.
 struct SettingsScreen: View {
     /// What the screen does as it opens. Only the debug gallery asks for more than nothing.
-    enum Start { case nothing, export, share, backupPassphrase, backupShare }
+    enum Start { case nothing, export, share, markdown, markdownShare, account, accountShare, backupPassphrase, backupShare }
 
     let settings: AppSettings
     /// The account whose auto-lock this sets. Nil: no auto-lock row.
@@ -24,14 +27,18 @@ struct SettingsScreen: View {
     let restorer: BackupRestorer?
 
     @State private var exporter: ExportController
-    @State private var isSharing = false
+    @State private var markdownExporter: ExportController
+    /// Nil without a server to read the account from.
+    @State private var accountExporter: AccountExportController?
+    /// The export whose files the share sheet shows.
+    @State private var sharing: PlainExport?
     @State private var backup: BackupController
     @State private var isChoosingBackupPassphrase = false
     @State private var isSharingBackup = false
     @State private var isPickingBackup = false
     @Environment(\.colorScheme) private var colorScheme
 
-    init(settings: AppSettings, library: Library, userId: LowercaseUUID?, deletion: AccountDeletionModel? = nil, restorer: BackupRestorer? = nil, backup: BackupController? = nil, start: Start = .nothing, onDone: @escaping () -> Void) {
+    init(settings: AppSettings, library: Library, userId: LowercaseUUID?, deletion: AccountDeletionModel? = nil, restorer: BackupRestorer? = nil, backup: BackupController? = nil, accountExport: (any AccountExportReader)? = nil, start: Start = .nothing, onDone: @escaping () -> Void) {
         self.settings = settings
         self.userId = userId
         self.start = start
@@ -39,6 +46,10 @@ struct SettingsScreen: View {
         self.deletion = deletion
         self.restorer = restorer
         _exporter = State(initialValue: ExportController(library: library))
+        _markdownExporter = State(initialValue: ExportController(library: library, format: .markdown))
+        _accountExporter = State(initialValue: userId.flatMap { userId in
+            accountExport.map { AccountExportController(library: library, userId: userId, reader: $0) }
+        })
         _backup = State(initialValue: backup ?? BackupController(library: library))
     }
 
@@ -47,7 +58,7 @@ struct SettingsScreen: View {
             List {
                 appearance
                 if let userId { autoLock(for: userId) }
-                export
+                ExportSection(json: exporter, markdown: markdownExporter, account: accountExporter) { sharing = $0 }
                 BackupSection(
                     backup: backup,
                     restorer: restorer,
@@ -93,10 +104,9 @@ struct SettingsScreen: View {
         }
         .tint(Theme.accent)
         .background(
-            ShareSheet(request: isSharing ? .share(exporter.files.map(SharedFile.init)) : nil) {
+            ShareSheet(request: shareRequest) {
                 // The sheet closed: let the files go. Sharing again builds them again.
-                isSharing = false
-                exporter.stop()
+                stopSharing()
             }
         )
         .background(
@@ -121,28 +131,45 @@ struct SettingsScreen: View {
         }
         .task {
             switch start {
+            case .nothing: return
             case .backupPassphrase:
                 isChoosingBackupPassphrase = true
-                return
             case .backupShare:
                 while backup.state == .preparing { try? await Task.sleep(for: .milliseconds(50)) }
                 isSharingBackup = !backup.files.isEmpty
-                return
-            default: break
+            case .export, .share:
+                exporter.prepare()
+                guard start == .share else { return }
+                while exporter.state == .preparing { try? await Task.sleep(for: .milliseconds(50)) }
+                if !exporter.files.isEmpty { sharing = .json }
+            case .markdown, .markdownShare:
+                markdownExporter.prepare()
+                guard start == .markdownShare else { return }
+                while markdownExporter.state == .preparing { try? await Task.sleep(for: .milliseconds(50)) }
+                if !markdownExporter.files.isEmpty { sharing = .markdown }
+            case .account, .accountShare:
+                guard let accountExporter else { return }
+                accountExporter.prepare()
+                guard start == .accountShare else { return }
+                while accountExporter.state == .preparing { try? await Task.sleep(for: .milliseconds(50)) }
+                if !accountExporter.files.isEmpty { sharing = .account }
             }
-            guard start != .nothing else { return }
-            exporter.prepare()
-            guard start == .share else { return }
-            while exporter.state == .preparing { try? await Task.sleep(for: .milliseconds(50)) }
-            isSharing = !exporter.files.isEmpty
         }
+        // Stopped under the sheet (a lock): close it.
         .onChange(of: exporter.files.isEmpty) { _, isEmpty in
-            // Stopped under the sheet (a lock): close it.
-            if isEmpty { isSharing = false }
+            if isEmpty, sharing == .json { sharing = nil }
+        }
+        .onChange(of: markdownExporter.files.isEmpty) { _, isEmpty in
+            if isEmpty, sharing == .markdown { sharing = nil }
+        }
+        .onChange(of: accountExporter?.files.isEmpty ?? true) { _, isEmpty in
+            if isEmpty, sharing == .account { sharing = nil }
         }
         .onDisappear {
-            isSharing = false
+            sharing = nil
             exporter.stop()
+            markdownExporter.stop()
+            accountExporter?.stop()
             isSharingBackup = false
             backup.stop()
             restorer?.cancel()
@@ -163,6 +190,27 @@ struct SettingsScreen: View {
         }
         // The App Switcher snapshot must not show this sheet either.
         .privacyCover()
+    }
+
+    /// The files of the export being shared, as the share sheet takes them.
+    private var shareRequest: ShareRequest? {
+        switch sharing {
+        case .json?: .share(exporter.files.map(SharedFile.init))
+        case .markdown?: .share(markdownExporter.files.map(SharedFile.markdown))
+        case .account?: .share((accountExporter?.files ?? []).map(SharedFile.init))
+        case nil: nil
+        }
+    }
+
+    /// The sheet closed: the export it showed lets its files go.
+    private func stopSharing() {
+        switch sharing {
+        case .json?: exporter.stop()
+        case .markdown?: markdownExporter.stop()
+        case .account?: accountExporter?.stop()
+        case nil: break
+        }
+        sharing = nil
     }
 
     // MARK: Sections
@@ -239,62 +287,6 @@ struct SettingsScreen: View {
         }
     }
 
-    private var export: some View {
-        Section {
-            switch exporter.state {
-            case .idle:
-                Button {
-                    exporter.prepare()
-                } label: {
-                    Label(ExportCopy.action, systemImage: "square.and.arrow.up")
-                        .font(SessionFonts.field)
-                        .foregroundStyle(Theme.accentText)
-                }
-                .listRowBackground(Theme.bgPrimary)
-            case .preparing:
-                HStack(spacing: 12) {
-                    ProgressView()
-                    Text(ExportCopy.preparing)
-                        .font(SessionFonts.body)
-                        .foregroundStyle(Theme.textSecondary)
-                    Spacer()
-                    Button(ExportCopy.cancel) { exporter.stop() }
-                        .font(SessionFonts.quietButton)
-                }
-                .listRowBackground(Theme.bgPrimary)
-            case .ready(let result):
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(Array(ExportCopy.lines(result).enumerated()), id: \.offset) { index, line in
-                        Text(line)
-                            .font(index == 0 ? SessionFonts.field : SessionFonts.notice)
-                            .foregroundStyle(index == 0 ? Theme.textPrimary : Theme.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .padding(.vertical, 4)
-                .listRowBackground(Theme.bgPrimary)
-                if !result.isEmpty {
-                    Button {
-                        isSharing = true
-                    } label: {
-                        Label(ExportCopy.share, systemImage: "square.and.arrow.up")
-                            .font(SessionFonts.button)
-                            .foregroundStyle(Theme.accentText)
-                    }
-                    .listRowBackground(Theme.bgPrimary)
-                }
-                Button(ExportCopy.cancel) { exporter.stop() }
-                    .font(SessionFonts.field)
-                    .foregroundStyle(Theme.textSecondary)
-                    .listRowBackground(Theme.bgPrimary)
-            }
-        } header: {
-            header(SettingsCopy.yourNotes)
-        } footer: {
-            if exporter.state == .idle { hint(ExportCopy.notEncrypted) }
-        }
-    }
-
     private var about: some View {
         Section {
             LabeledContent {
@@ -343,6 +335,8 @@ struct SettingsSheetHost<Content: View>: View {
     let userId: LowercaseUUID?
     var deletion: AccountDeletionModel?
     var restorer: BackupRestorer?
+    /// The full backup's server read (173-2). Nil: no full backup row.
+    var accountExport: (any AccountExportReader)?
     @ViewBuilder let content: (_ openSettings: @escaping () -> Void) -> Content
 
     @State private var isOpen = false
@@ -350,7 +344,7 @@ struct SettingsSheetHost<Content: View>: View {
     var body: some View {
         content { isOpen = true }
             .sheet(isPresented: $isOpen) {
-                SettingsScreen(settings: settings, library: library, userId: userId, deletion: deletion, restorer: restorer) { isOpen = false }
+                SettingsScreen(settings: settings, library: library, userId: userId, deletion: deletion, restorer: restorer, accountExport: accountExport) { isOpen = false }
                     .appearance(settings)
             }
     }
