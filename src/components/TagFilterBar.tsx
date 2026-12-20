@@ -182,7 +182,7 @@ export function TagFilterBar({
             hover:text-[var(--color-accent-text)]
           "
           style={{
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--font-ui)',
             color: 'var(--color-text-tertiary)',
             ...(showControl ? {} : OUT_OF_ROW),
           }}

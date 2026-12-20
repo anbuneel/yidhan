@@ -61,7 +61,7 @@ export function Footer({
       <nav
         className="flex items-center justify-center gap-2 text-sm flex-wrap"
         style={{
-          fontFamily: 'var(--font-body)',
+          fontFamily: 'var(--font-ui)',
           color: 'var(--color-text-tertiary)',
         }}
       >

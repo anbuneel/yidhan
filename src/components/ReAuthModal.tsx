@@ -131,7 +131,7 @@ export function ReAuthModal({
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => setInput(e.target.value),
     className: 'w-full px-4 py-3 rounded-lg outline-none transition-all duration-200',
     style: {
-      fontFamily: 'var(--font-body)',
+      fontFamily: 'var(--font-ui)',
       background: 'var(--color-bg-secondary)',
       border: '1px solid var(--color-input-border)',
       color: 'var(--color-text-primary)',
@@ -214,7 +214,7 @@ export function ReAuthModal({
           <p
             className="text-center text-sm mb-5"
             style={{
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-ui)',
               color: 'var(--color-text-secondary)',
               lineHeight: 1.6,
             }}
@@ -226,7 +226,7 @@ export function ReAuthModal({
             <p
               className="text-sm mb-4"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-secondary)',
                 lineHeight: 1.6,
               }}
@@ -244,7 +244,7 @@ export function ReAuthModal({
               htmlFor="reauth-input"
               className="block text-sm mb-2"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-secondary)',
               }}
             >
@@ -291,7 +291,7 @@ export function ReAuthModal({
                 transition-all duration-200
               "
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 background: 'transparent',
                 color: 'var(--color-text-secondary)',
                 border: '1px solid var(--glass-border)',
@@ -319,7 +319,7 @@ export function ReAuthModal({
                 disabled:opacity-50
               "
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 background: 'var(--color-cta-bg)',
                 color: 'var(--color-cta-text)',
               }}

@@ -167,7 +167,7 @@ export function Header({
             placeholder="Search notes..."
             className="flex-1 bg-transparent border-none outline-none text-sm min-w-0"
             style={{
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-ui)',
               color: 'var(--color-text-primary)',
             }}
           />
@@ -191,7 +191,7 @@ export function Header({
               style={{
                 background: 'var(--color-bg-tertiary)',
                 color: 'var(--color-text-secondary)',
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
               }}
             >
               {searchShortcutHint}
@@ -223,7 +223,7 @@ export function Header({
         background: 'var(--color-cta-bg)',
         color: 'var(--color-cta-text)',
         boxShadow: 'none',
-        fontFamily: 'var(--font-body)',
+        fontFamily: 'var(--font-ui)',
       }}
       onMouseEnter={(e) => {
         e.currentTarget.style.background = 'var(--color-cta-bg-hover)';

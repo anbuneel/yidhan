@@ -1382,7 +1382,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
           focus-visible:ring-[var(--color-accent)]
         "
         style={{
-          fontFamily: 'var(--font-body)',
+          fontFamily: 'var(--font-ui)',
           color: 'var(--color-text-secondary)',
         }}
       >
@@ -1444,7 +1444,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
           data-save-status={saveStatus}
           className="shrink-0 text-sm px-2 max-[399px]:px-1 py-1 rounded-full flex items-center gap-1.5"
           style={{
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--font-ui)',
             color: 'var(--color-text-secondary)',
           }}
         >
@@ -1579,7 +1579,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
                   }}
                   className="w-full px-4 py-2 text-left text-sm flex items-center gap-3 transition-colors duration-150 focus-ring focus-visible:bg-[var(--color-bg-secondary)]"
                   style={{
-                    fontFamily: 'var(--font-body)',
+                    fontFamily: 'var(--font-ui)',
                     color: 'var(--color-text-primary)',
                   }}
                   onMouseEnter={(e) => {
@@ -1608,7 +1608,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
               onClick={handleCopyPlainText}
               className="w-full px-4 py-2 text-left text-sm flex items-center gap-3 transition-colors duration-150 focus-ring focus-visible:bg-[var(--color-bg-secondary)]"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-primary)',
               }}
               onMouseEnter={(e) => {
@@ -1627,7 +1627,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
               onClick={handleCopyWithFormatting}
               className="w-full px-4 py-2 text-left text-sm flex items-center gap-3 transition-colors duration-150 focus-ring focus-visible:bg-[var(--color-bg-secondary)]"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-primary)',
               }}
               onMouseEnter={(e) => {
@@ -1658,7 +1658,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
                 aria-describedby="editor-export-hint"
                 className="w-full px-4 py-2 text-left text-sm flex items-center gap-3 transition-colors duration-150 focus-ring focus-visible:bg-[var(--color-bg-secondary)]"
                 style={{
-                  fontFamily: 'var(--font-body)',
+                  fontFamily: 'var(--font-ui)',
                   color: 'var(--color-text-primary)',
                 }}
                 onMouseEnter={(e) => {
@@ -1679,7 +1679,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
               aria-describedby="editor-export-hint"
               className="w-full px-4 py-2 text-left text-sm flex items-center gap-3 transition-colors duration-150 focus-ring focus-visible:bg-[var(--color-bg-secondary)]"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-primary)',
               }}
               onMouseEnter={(e) => {
@@ -1699,7 +1699,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
               id="editor-export-hint"
               className="px-4 pb-2 text-xs font-normal"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-tertiary)',
               }}
             >
@@ -1724,7 +1724,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
               disabled={releasedElsewhere}
               className="w-full px-4 py-2 text-left text-sm flex items-center gap-3 transition-colors duration-150 focus-ring focus-visible:bg-[var(--color-bg-secondary)] disabled:opacity-50 disabled:cursor-not-allowed"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-destructive)',
               }}
               onMouseEnter={(e) => {
@@ -1759,7 +1759,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
             {copyFailed && <span className="block">Could not copy — select the text and copy it by hand.</span>}</span>
           <button type="button" onClick={() => { void handleKeepReleasedDraft(); }} disabled={isKeeping}
             className="rounded-[var(--radius-button)] px-3 py-1.5 text-sm font-medium transition-all duration-200"
-            style={{ fontFamily: 'var(--font-body)', background: 'var(--color-cta-bg)', color: 'var(--color-cta-text)' }}>Keep as new note</button>
+            style={{ fontFamily: 'var(--font-ui)', background: 'var(--color-cta-bg)', color: 'var(--color-cta-text)' }}>Keep as new note</button>
           <button type="button" onClick={async () => {
             try {
               await copyNoteToClipboard({ ...note, title, content });
@@ -1768,10 +1768,10 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
             } catch { setCopyFailed(true); }
           }}
             className="rounded-[var(--radius-button)] border px-3 py-1.5 text-sm font-medium transition-all duration-200"
-            style={{ fontFamily: 'var(--font-body)', color: 'var(--color-text-secondary)', background: 'transparent', borderColor: 'var(--glass-border)' }}>Copy</button>
+            style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-text-secondary)', background: 'transparent', borderColor: 'var(--glass-border)' }}>Copy</button>
           <button type="button" onClick={() => { letGoRef.current = true; (onLetGoReleasedDraft ?? onBack)(); }}
             className="rounded-[var(--radius-button)] px-3 py-1.5 text-sm font-medium transition-all duration-200"
-            style={{ fontFamily: 'var(--font-body)', color: 'var(--color-destructive-text)', background: 'var(--color-destructive)' }}>Let go</button>
+            style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-destructive-text)', background: 'var(--color-destructive)' }}>Let go</button>
         </div>
       )}
       {hasSaveError && !releasedElsewhere && (
@@ -1780,7 +1780,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
             {copyFailed && <span className="block">Could not copy — select the text and copy it by hand.</span>}</span>
           <button type="button" onClick={() => { setCopyFailed(false); void performSave(); }}
             className="rounded-[var(--radius-button)] px-3 py-1.5 text-sm font-medium transition-all duration-200"
-            style={{ fontFamily: 'var(--font-body)', background: 'var(--color-cta-bg)', color: 'var(--color-cta-text)' }}>Retry</button>
+            style={{ fontFamily: 'var(--font-ui)', background: 'var(--color-cta-bg)', color: 'var(--color-cta-text)' }}>Retry</button>
           <button type="button" onClick={async () => {
             try {
               await copyNoteToClipboard({ ...note, title, content });
@@ -1790,7 +1790,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
             } catch { setCopyFailed(true); }
           }}
             className="rounded-[var(--radius-button)] border px-3 py-1.5 text-sm font-medium transition-all duration-200"
-            style={{ fontFamily: 'var(--font-body)', color: 'var(--color-text-secondary)', background: 'transparent', borderColor: 'var(--glass-border)' }}>Copy</button>
+            style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-text-secondary)', background: 'transparent', borderColor: 'var(--glass-border)' }}>Copy</button>
         </div>
       )}
       {/* Sticky Zone: Header only */}
@@ -1832,7 +1832,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
               animate-fade-in
             "
             style={{
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-ui)',
               color: 'var(--color-accent-text)',
               background: 'var(--color-accent-glow)',
               border: '1px solid color-mix(in srgb, var(--color-accent) 30%, transparent)',
@@ -1888,7 +1888,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
               <span
                 className="text-sm truncate"
                 style={{
-                  fontFamily: 'var(--font-body)',
+                  fontFamily: 'var(--font-ui)',
                   color: 'var(--color-text-primary)',
                 }}
               >
@@ -1904,7 +1904,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
                 disabled={isLoadingRemote}
                 className="text-xs px-3 py-1.5 rounded-[var(--radius-button)] transition-colors duration-200"
                 style={{
-                  fontFamily: 'var(--font-body)',
+                  fontFamily: 'var(--font-ui)',
                   color: 'var(--color-text-secondary)',
                   background: 'transparent',
                   border: '1px solid var(--glass-border)',
@@ -1924,7 +1924,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
                 disabled={isLoadingRemote}
                 className="text-xs px-3 py-1.5 rounded-[var(--radius-button)] transition-colors duration-200"
                 style={{
-                  fontFamily: 'var(--font-body)',
+                  fontFamily: 'var(--font-ui)',
                   color: 'var(--color-cta-text)',
                   background: 'var(--color-cta-bg)',
                 }}
@@ -1968,7 +1968,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
               className="mb-2 text-xs focus-mode-target"
               data-testid="demo-editor-notice"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-tertiary)',
               }}
             >
@@ -2019,7 +2019,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
                 <span
                   className="editor-timestamps text-xs"
                   style={{
-                    fontFamily: 'var(--font-body)',
+                    fontFamily: 'var(--font-ui)',
                     color: 'var(--color-text-tertiary)',
                   }}
                 >
@@ -2082,7 +2082,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
               active:text-[var(--color-accent-text)]
             "
             style={{
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-ui)',
               color: 'var(--color-text-tertiary)',
             }}
           >
@@ -2119,7 +2119,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
                 disabled:opacity-50
               "
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-tertiary)',
               }}
             >
@@ -2134,7 +2134,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
           {/* Keyboard hint - desktop only */}
           <span
             className="hidden sm:block text-[13px]"
-            style={{ fontFamily: 'var(--font-body)', color: 'var(--color-text-tertiary)' }}
+            style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-text-tertiary)' }}
           >
             Press <kbd className="px-1.5 py-0.5 rounded text-xs bg-[var(--color-bg-secondary)]">Esc</kbd> to save & exit
           </span>
@@ -2219,7 +2219,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
               id="delete-dialog-description"
               className="mb-8"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-secondary)',
                 fontSize: '0.95rem',
                 lineHeight: 1.6,
@@ -2240,7 +2240,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
                   transition-all duration-200
                 "
                 style={{
-                  fontFamily: 'var(--font-body)',
+                  fontFamily: 'var(--font-ui)',
                   color: 'var(--color-text-secondary)',
                   background: 'transparent',
                   border: '1px solid var(--glass-border)',
@@ -2263,7 +2263,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
                   transition-all duration-200
                 "
                 style={{
-                  fontFamily: 'var(--font-body)',
+                  fontFamily: 'var(--font-ui)',
                   color: 'var(--color-destructive-text)',
                   background: 'var(--color-destructive)',
                 }}

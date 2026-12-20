@@ -1,5 +1,5 @@
 Status: ACTIVE
-Last verified: 2026-12-19
+Last verified: 2026-12-20
 
 # Type: Piazzolla for notes, Commissioner for the interface
 
@@ -14,7 +14,7 @@ hold.
 
 ## Progress
 
-- Step 1 (Piazzolla replaces Newsreader, web): built, in review as a PR. Measured:
+- [x] Step 1 (Piazzolla replaces Newsreader, web): merged in #388. Measured:
   latin roman 29.1 KB, latin italic 30.0 KB, all fourteen files 247.1 KB. No display
   cut ships: at optical size 30 it differed from the text cut only in spacing, about
   4.5% tighter. Big titles are the text family at weight 550. Landing total in the
@@ -23,7 +23,14 @@ hold.
   cap at 45ch. The files Google serves have no small capitals, though upstream does.
 - Step 4, serif half (Piazzolla replaces Newsreader, iOS): in progress. The interface
   font on iOS waits on open question 1.
-- Steps 2 and 3: not started. They follow step 1.
+- [x] Step 2 (split the tokens): built, in review as a PR. `--font-note` and `--font-ui`
+  replace `--font-body`, both still the serif; `body` defaults to `--font-ui`. 36
+  screenshots (landing, library in cards and list, editor, editor in Courier Prime,
+  sign-in, privacy, changelog, 404; laptop and phone; light and dark) are identical
+  before and after. Beyond the table: the public pages' prose, the changelog and
+  roadmap item text, and the landing paragraphs and sample notes are `--font-note`;
+  the landing's labels, sample-app controls and footer links are `--font-ui`.
+- Step 3: not started. It follows step 2.
 
 ## Why
 
@@ -290,8 +297,11 @@ locked note card, the conflict screen.
 1. **Which interface font on iOS?** Recommended: bundle Commissioner, so both apps look
    like the same product. The system font is the cheaper option and the one the
    2026-12-16 entry considered, but it is the font every other iOS app uses.
-2. **Landing body copy: serif or sans?** Decide from screenshots in step 3.
+2. ~~**Landing body copy: serif or sans?**~~ Answered 2026-12-20: serif; see below.
 3. **One more look at Atkinson?** Only if it turns out to have a plain zero.
+
+Answered on 2026-12-20: landing body copy stays serif and only the landing's buttons
+are interface text (open question 2, owner). Step 2 sets it that way.
 
 Answered on 2026-12-19 and moved to "What is decided": Newsreader does not stay as a
 writing-font choice; Literata stays as a choice and loses its fallback files. Nothing

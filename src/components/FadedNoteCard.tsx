@@ -159,7 +159,7 @@ export function FadedNoteCard({ note, onRestore, onPermanentDelete }: FadedNoteC
             text-right
           "
           style={{
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--font-ui)',
             color: 'var(--color-text-tertiary)',
           }}
         >
@@ -229,7 +229,7 @@ export function FadedNoteCard({ note, onRestore, onPermanentDelete }: FadedNoteC
           <p
             className="text-center text-sm"
             style={{
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-ui)',
               color: 'var(--color-text-secondary)',
             }}
           >
@@ -237,14 +237,14 @@ export function FadedNoteCard({ note, onRestore, onPermanentDelete }: FadedNoteC
           </p>
           <p
             className="text-center text-sm -mt-2"
-            style={{ fontFamily: 'var(--font-body)', color: 'var(--color-text-primary)' }}
+            style={{ fontFamily: 'var(--font-note)', color: 'var(--color-text-primary)' }}
           >
             {note.title || 'Untitled'}
           </p>
           <p
             className="text-center text-xs"
             style={{
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-ui)',
               color: 'var(--color-text-tertiary)',
             }}
           >
@@ -260,7 +260,7 @@ export function FadedNoteCard({ note, onRestore, onPermanentDelete }: FadedNoteC
                 transition-all duration-200
               "
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-secondary)',
                 background: 'transparent',
                 border: '1px solid var(--glass-border)',
@@ -283,7 +283,7 @@ export function FadedNoteCard({ note, onRestore, onPermanentDelete }: FadedNoteC
                 transition-all duration-200
               "
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-destructive-text)',
                 background: 'var(--color-destructive)',
               }}

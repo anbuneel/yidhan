@@ -79,7 +79,7 @@ export function EditorSettings() {
   };
 
   return (
-    <div style={{ fontFamily: 'var(--font-body)' }}>
+    <div style={{ fontFamily: 'var(--font-ui)' }}>
       <p className="text-sm mb-5" style={{ color: 'var(--color-text-secondary)' }}>
         These settings apply on this device.
       </p>

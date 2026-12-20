@@ -115,7 +115,7 @@ export function SessionTimeoutModal({
           <p
             className="text-center text-sm mb-6"
             style={{
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-ui)',
               color: 'var(--color-text-secondary)',
               lineHeight: 1.6,
             }}
@@ -135,7 +135,7 @@ export function SessionTimeoutModal({
                 transition-all duration-200
               "
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 background: 'transparent',
                 color: 'var(--color-text-secondary)',
                 border: '1px solid var(--glass-border)',
@@ -160,7 +160,7 @@ export function SessionTimeoutModal({
                 transition-all duration-200
               "
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 background: 'var(--color-cta-bg)',
                 color: 'var(--color-cta-text)',
               }}

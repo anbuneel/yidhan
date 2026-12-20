@@ -42,7 +42,7 @@ export function RecoveryKeyUnlockForm({ onUsePassphrase }: { onUsePassphrase: ()
         <label
           htmlFor="recovery-key"
           className="block text-xs mb-1"
-          style={{ color: 'var(--color-text-secondary)', fontFamily: 'var(--font-body)' }}
+          style={{ color: 'var(--color-text-secondary)', fontFamily: 'var(--font-ui)' }}
         >
           Recovery key
         </label>

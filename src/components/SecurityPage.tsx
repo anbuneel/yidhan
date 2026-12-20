@@ -97,7 +97,7 @@ export function SecurityPage({
           <p
             className="text-base mb-12"
             style={{
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-note)',
               color: 'var(--color-text-secondary)',
               fontWeight: 400,
               fontStyle: 'italic',
@@ -106,7 +106,7 @@ export function SecurityPage({
             What is protected, what is visible, and what we have not solved yet.
           </p>
 
-          <div className="space-y-10" style={{ fontFamily: 'var(--font-body)' }}>
+          <div className="space-y-10" style={{ fontFamily: 'var(--font-note)' }}>
             <Section title="What we are protecting against">
               <p>
                 Yidhan is built so that a breach of our servers, our database provider, or

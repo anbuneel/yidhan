@@ -96,7 +96,7 @@ export function InstallPrompt({ onInstall, onDismiss }: InstallPromptProps) {
           <p
             className="text-xs"
             style={{
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-ui)',
               color: 'var(--color-text-secondary)',
               lineHeight: 1.5,
             }}
@@ -136,7 +136,7 @@ export function InstallPrompt({ onInstall, onDismiss }: InstallPromptProps) {
         aria-busy={isInstalling}
         className="w-full mt-4 px-4 py-2.5 rounded-[var(--radius-button)] text-sm font-medium transition-all duration-200 disabled:opacity-60 flex items-center justify-center gap-2 hover:opacity-90"
         style={{
-          fontFamily: 'var(--font-body)',
+          fontFamily: 'var(--font-ui)',
           background: 'var(--color-cta-bg)',
           color: 'var(--color-cta-text)',
         }}

@@ -650,7 +650,7 @@ export function DemoPage({
               onClick={onSignUp}
               data-testid="demo-keep-cta-phone"
               className="text-sm font-medium underline decoration-1 underline-offset-4 decoration-[var(--color-accent-muted)] rounded-[var(--radius-button)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
-              style={{ background: 'none', border: 'none', color: 'var(--color-accent-text)', fontFamily: 'var(--font-body)' }}
+              style={{ background: 'none', border: 'none', color: 'var(--color-accent-text)', fontFamily: 'var(--font-ui)' }}
             >
               Create an account to keep your notes
             </button>
@@ -680,7 +680,7 @@ export function DemoPage({
             <p
               className="text-sm mt-1.5"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-secondary)',
               }}
             >
@@ -855,7 +855,7 @@ function DemoHeader({
                 aria-label="Search notes"
                 className="flex-1 w-0 bg-transparent border-none outline-none text-sm min-w-0"
                 style={{
-                  fontFamily: 'var(--font-body)',
+                  fontFamily: 'var(--font-ui)',
                   color: 'var(--color-text-primary)',
                 }}
               />
@@ -879,7 +879,7 @@ function DemoHeader({
                   style={{
                     background: 'var(--color-bg-tertiary)',
                     color: 'var(--color-text-secondary)',
-                    fontFamily: 'var(--font-body)',
+                    fontFamily: 'var(--font-ui)',
                   }}
                 >
                   {searchShortcutHint}
@@ -920,7 +920,7 @@ function DemoHeader({
               background: 'none',
               border: 'none',
               color: 'var(--color-accent-text)',
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-ui)',
             }}
           >
             Create an account
@@ -944,7 +944,7 @@ function DemoHeader({
             background: 'var(--color-cta-bg)',
             color: 'var(--color-cta-text)',
             boxShadow: 'none',
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--font-ui)',
           }}
           onMouseEnter={(e) => {
             e.currentTarget.style.background = 'var(--color-cta-bg-hover)';

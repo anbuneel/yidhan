@@ -44,7 +44,7 @@ export function DatabaseUpdatePending({
 
       <p
         className="mb-3 text-lg max-w-md"
-        style={{ fontFamily: 'var(--font-body)', color: 'var(--color-text-secondary)' }}
+        style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-text-secondary)' }}
       >
         This version of Yidhan is newer than the database it syncs with, so it is
         holding off on writing anything until they match.
@@ -52,7 +52,7 @@ export function DatabaseUpdatePending({
 
       <p
         className="mb-8 max-w-md"
-        style={{ fontFamily: 'var(--font-body)', color: 'var(--color-text-secondary)' }}
+        style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-text-secondary)' }}
       >
         Your notes are safe and unchanged. Nothing has been lost, and nothing you write
         now would reach them — so it is better to wait a few minutes and try again.
@@ -64,7 +64,7 @@ export function DatabaseUpdatePending({
         disabled={isRetrying}
         className="focus-ring bg-transparent border-none text-base cursor-pointer underline underline-offset-4 disabled:cursor-default"
         style={{
-          fontFamily: 'var(--font-body)',
+          fontFamily: 'var(--font-ui)',
           color: 'var(--color-accent-text)',
           opacity: isRetrying ? 0.5 : 1,
         }}
@@ -74,7 +74,7 @@ export function DatabaseUpdatePending({
 
       <p
         className="mt-10 text-xs"
-        style={{ fontFamily: 'var(--font-body)', color: 'var(--color-text-tertiary)' }}
+        style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-text-tertiary)' }}
       >
         Database at version {appliedVersion} · this version needs {requiredVersion}
       </p>

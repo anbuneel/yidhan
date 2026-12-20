@@ -31,7 +31,7 @@ export function AddTagPill({ onClick }: AddTagPillProps) {
       onClick={onClick}
       aria-label="Add tag"
       className={`${tagWordClass} gap-1 rounded-sm text-xs sm:text-sm font-medium hover:text-[var(--color-accent-text)]`}
-      style={{ fontFamily: 'var(--font-body)', color: 'var(--color-text-tertiary)' }}
+      style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-text-tertiary)' }}
     >
       <span aria-hidden="true">+</span>
       <span>Tag</span>

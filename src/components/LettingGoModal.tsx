@@ -319,7 +319,7 @@ export function LettingGoModal({ isOpen, onClose, notes, tags }: LettingGoModalP
           <p
             className="text-center text-sm mb-6"
             style={{
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-ui)',
               color: 'var(--color-text-secondary)',
               lineHeight: 1.6,
             }}
@@ -338,7 +338,7 @@ export function LettingGoModal({ isOpen, onClose, notes, tags }: LettingGoModalP
             <p
               className="text-sm mb-1"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-primary)',
               }}
             >
@@ -348,7 +348,7 @@ export function LettingGoModal({ isOpen, onClose, notes, tags }: LettingGoModalP
             <p
               className="text-xs mb-3"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-tertiary)',
               }}
             >
@@ -364,7 +364,7 @@ export function LettingGoModal({ isOpen, onClose, notes, tags }: LettingGoModalP
                   transition-all duration-200
                 "
                 style={{
-                  fontFamily: 'var(--font-body)',
+                  fontFamily: 'var(--font-ui)',
                   background: 'var(--color-bg-tertiary)',
                   color: 'var(--color-text-primary)',
                   border: '1px solid var(--glass-border)',
@@ -387,7 +387,7 @@ export function LettingGoModal({ isOpen, onClose, notes, tags }: LettingGoModalP
                   transition-all duration-200
                 "
                 style={{
-                  fontFamily: 'var(--font-body)',
+                  fontFamily: 'var(--font-ui)',
                   background: 'var(--color-bg-tertiary)',
                   color: 'var(--color-text-primary)',
                   border: '1px solid var(--glass-border)',
@@ -413,7 +413,7 @@ export function LettingGoModal({ isOpen, onClose, notes, tags }: LettingGoModalP
                 disabled:opacity-50
               "
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 background: 'var(--color-cta-bg)',
                 color: 'var(--color-cta-text)',
               }}
@@ -439,7 +439,7 @@ export function LettingGoModal({ isOpen, onClose, notes, tags }: LettingGoModalP
                 disabled:opacity-50
               "
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 background: 'transparent',
                 border: '1px solid var(--glass-border)',
                 color: 'var(--color-text-primary)',
@@ -458,7 +458,7 @@ export function LettingGoModal({ isOpen, onClose, notes, tags }: LettingGoModalP
             <p
               className="mt-2 text-xs"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-tertiary)',
                 lineHeight: 1.5,
               }}
@@ -478,7 +478,7 @@ export function LettingGoModal({ isOpen, onClose, notes, tags }: LettingGoModalP
                 transition-all duration-200
               "
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 background: 'transparent',
                 color: 'var(--color-text-secondary)',
                 border: '1px solid var(--glass-border)',
@@ -505,7 +505,7 @@ export function LettingGoModal({ isOpen, onClose, notes, tags }: LettingGoModalP
                 disabled:opacity-50
               "
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 background: 'var(--color-destructive)',
                 color: 'var(--color-destructive-text)',
               }}

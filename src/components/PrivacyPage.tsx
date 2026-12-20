@@ -60,7 +60,7 @@ export function PrivacyPage({
           <p
             className="text-base mb-12"
             style={{
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-note)',
               color: 'var(--color-text-secondary)',
               fontWeight: 400,
               fontStyle: 'italic',
@@ -69,7 +69,7 @@ export function PrivacyPage({
             How Yidhan handles your data, honestly and simply.
           </p>
 
-          <div className="space-y-10" style={{ fontFamily: 'var(--font-body)' }}>
+          <div className="space-y-10" style={{ fontFamily: 'var(--font-note)' }}>
             {/* Encryption */}
             <section>
               <h2

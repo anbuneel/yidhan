@@ -23,7 +23,7 @@ export function RecoveryKeySettings() {
   // A vault or a recovery wrap from a newer app: leave it alone.
   const isNewerFormat = vaultRead.status === 'unsupported' || recovery.status === 'unsupported';
 
-  const textStyle = { fontFamily: 'var(--font-body)', color: 'var(--color-text-tertiary)' } as const;
+  const textStyle = { fontFamily: 'var(--font-ui)', color: 'var(--color-text-tertiary)' } as const;
 
   return (
     <div>
@@ -59,7 +59,7 @@ export function RecoveryKeySettings() {
               onClick={() => { setSaved(false); setIsOpen(true); }}
               className="px-3 py-1.5 rounded-[var(--radius-button)] text-xs font-medium"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 background: 'var(--color-bg-secondary)',
                 border: '1px solid var(--glass-border)',
                 color: 'var(--color-text-secondary)',

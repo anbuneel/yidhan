@@ -48,7 +48,7 @@ function ShareActionBar({ revokeLabel, isRevoking, onRevoke, onClose }: ShareAct
           flex items-center gap-2
         "
         style={{
-          fontFamily: 'var(--font-body)',
+          fontFamily: 'var(--font-ui)',
           color: 'var(--color-destructive)',
         }}
         onMouseEnter={(e) => {
@@ -77,7 +77,7 @@ function ShareActionBar({ revokeLabel, isRevoking, onRevoke, onClose }: ShareAct
           transition-all duration-200
         "
         style={{
-          fontFamily: 'var(--font-body)',
+          fontFamily: 'var(--font-ui)',
           color: 'var(--color-cta-text)',
           background: 'var(--color-cta-bg)',
         }}
@@ -350,7 +350,7 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
         <p
           className="mb-6 text-sm"
           style={{
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--font-ui)',
             color: 'var(--color-text-secondary)',
             lineHeight: 1.6,
           }}
@@ -376,7 +376,7 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
               <span
                 className="block text-sm mb-2"
                 style={{
-                  fontFamily: 'var(--font-body)',
+                  fontFamily: 'var(--font-ui)',
                   color: 'var(--color-text-secondary)',
                 }}
               >
@@ -394,7 +394,7 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
                       transition-all duration-200
                     "
                     style={{
-                      fontFamily: 'var(--font-body)',
+                      fontFamily: 'var(--font-ui)',
                       background:
                         selectedExpiration === option.value
                           ? 'var(--color-accent)'
@@ -416,7 +416,7 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
             <label
               className="flex items-center gap-3 text-sm cursor-pointer"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-secondary)',
               }}
             >
@@ -432,7 +432,7 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
             <p
               className="text-xs"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-tertiary)',
                 lineHeight: 1.6,
               }}
@@ -454,7 +454,7 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
                 flex items-center justify-center gap-2
               "
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-cta-text)',
                 background: 'var(--color-cta-bg)',
               }}
@@ -488,7 +488,7 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
                   htmlFor="share-url"
                   className="text-sm"
                   style={{
-                    fontFamily: 'var(--font-body)',
+                    fontFamily: 'var(--font-ui)',
                     color: 'var(--color-text-secondary)',
                   }}
                 >
@@ -529,7 +529,7 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
                         background: 'var(--color-bg-tertiary)',
                         border: '1px solid var(--glass-border)',
                         color: 'var(--color-text-secondary)',
-                        fontFamily: 'var(--font-body)',
+                        fontFamily: 'var(--font-ui)',
                       }}
                     >
                       The link shows the note as it was when you made it. Later edits do not appear. The key is the part after #k=. It never reaches Yidhan's server.
@@ -551,7 +551,7 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
                   readOnly
                   className="flex-1 text-sm bg-transparent outline-none truncate"
                   style={{
-                    fontFamily: 'var(--font-body)',
+                    fontFamily: 'var(--font-ui)',
                     color: 'var(--color-text-primary)',
                   }}
                 />
@@ -565,7 +565,7 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
                     shrink-0
                   "
                   style={{
-                    fontFamily: 'var(--font-body)',
+                    fontFamily: 'var(--font-ui)',
                     background: copied ? 'var(--color-success)' : 'var(--color-cta-bg)',
                     color: 'var(--color-cta-text)',
                   }}
@@ -580,7 +580,7 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
               <span
                 className="block text-sm mb-2"
                 style={{
-                  fontFamily: 'var(--font-body)',
+                  fontFamily: 'var(--font-ui)',
                   color: 'var(--color-text-secondary)',
                 }}
               >
@@ -598,7 +598,7 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
                       transition-all duration-200
                     "
                     style={{
-                      fontFamily: 'var(--font-body)',
+                      fontFamily: 'var(--font-ui)',
                       background:
                         selectedExpiration === option.value
                           ? 'var(--color-accent)'
@@ -633,7 +633,7 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
               style={{
                 background: 'var(--color-bg-secondary)',
                 border: '1px solid var(--glass-border)',
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-secondary)',
                 lineHeight: 1.6,
               }}
@@ -648,7 +648,7 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
               <p
                 className="text-sm"
                 style={{
-                  fontFamily: 'var(--font-body)',
+                  fontFamily: 'var(--font-ui)',
                   color: 'var(--color-text-tertiary)',
                 }}
               >

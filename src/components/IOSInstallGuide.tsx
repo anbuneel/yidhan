@@ -192,7 +192,7 @@ export function IOSInstallGuide({ onDismiss }: IOSInstallGuideProps) {
             <p
               className="text-sm"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-secondary)',
               }}
             >
@@ -242,7 +242,7 @@ export function IOSInstallGuide({ onDismiss }: IOSInstallGuideProps) {
               <p
                 className="text-sm text-center mb-4"
                 style={{
-                  fontFamily: 'var(--font-body)',
+                  fontFamily: 'var(--font-ui)',
                   color: 'var(--color-text-primary)',
                   lineHeight: 1.6,
                 }}
@@ -279,7 +279,7 @@ export function IOSInstallGuide({ onDismiss }: IOSInstallGuideProps) {
                   style={{
                     background: 'var(--color-cta-bg)',
                     color: 'var(--color-cta-text)',
-                    fontFamily: 'var(--font-body)',
+                    fontFamily: 'var(--font-ui)',
                   }}
                 >
                   Copy
@@ -291,7 +291,7 @@ export function IOSInstallGuide({ onDismiss }: IOSInstallGuideProps) {
             <p
               className="text-xs text-center"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-tertiary)',
               }}
             >
@@ -335,7 +335,7 @@ export function IOSInstallGuide({ onDismiss }: IOSInstallGuideProps) {
                     style={{
                       background: currentStep === index ? 'var(--color-accent)' : 'var(--color-bg-tertiary)',
                       color: currentStep === index ? 'var(--color-bg-primary)' : 'var(--color-text-secondary)',
-                      fontFamily: 'var(--font-body)',
+                      fontFamily: 'var(--font-ui)',
                     }}
                   >
                     {index + 1}
@@ -353,7 +353,7 @@ export function IOSInstallGuide({ onDismiss }: IOSInstallGuideProps) {
                       <h3
                         className="text-sm font-medium"
                         style={{
-                          fontFamily: 'var(--font-body)',
+                          fontFamily: 'var(--font-ui)',
                           color: 'var(--color-text-primary)',
                         }}
                       >
@@ -363,7 +363,7 @@ export function IOSInstallGuide({ onDismiss }: IOSInstallGuideProps) {
                     <p
                       className="text-xs"
                       style={{
-                        fontFamily: 'var(--font-body)',
+                        fontFamily: 'var(--font-ui)',
                         color: 'var(--color-text-secondary)',
                       }}
                     >
@@ -378,7 +378,7 @@ export function IOSInstallGuide({ onDismiss }: IOSInstallGuideProps) {
             <p
               className="mt-6 text-center text-xs"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-tertiary)',
               }}
             >
