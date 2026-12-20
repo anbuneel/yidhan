@@ -32,7 +32,7 @@ struct ReaderScreen: View {
         if !note.title.isEmpty {
             Text(verbatim: note.title)
                 // `LibraryFonts.readerTitle` at the reading text size.
-                .font(.custom("Newsreader16pt-Regular", size: 32 * readingScale, relativeTo: .title))
+                .font(.custom(AppFonts.regularName, size: AppFonts.noteTitleSize * readingScale, relativeTo: .title))
                 .foregroundStyle(Theme.textPrimary)
                 .accessibilityAddTraits(.isHeader)
                 .fixedSize(horizontal: false, vertical: true)

@@ -3,7 +3,7 @@ import YidhanCore
 
 /// The conflict screen, after the web's `ConflictModal`: both versions one above the
 /// other (the web shows them side by side on a wide screen), the paragraph changes, a
-/// way to keep both, and Not now. Every colour is a theme token; type is Newsreader,
+/// way to keep both, and Not now. Every colour is a theme token; type is Piazzolla,
 /// scaled with Dynamic Type.
 ///
 /// It decrypts nothing. It is handed a `NoteConflictPreview` the store opened in memory

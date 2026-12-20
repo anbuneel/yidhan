@@ -72,8 +72,13 @@ struct MarkedListView: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(list.items.indices, id: \.self) { index in
                 let blocks = list.items[index].blocks
-                HStack(alignment: ListMetrics.markerAlignment(for: blocks), spacing: 0) {
+                let alignment = ListMetrics.markerAlignment(for: blocks)
+                HStack(alignment: alignment, spacing: 0) {
+                    // On the first line's baseline the marker takes no height, as the task
+                    // box does. Beside a code block or a rule it is top-aligned and keeps
+                    // one line of the text's size (see `marker`).
                     marker(index)
+                        .frame(height: alignment == .firstTextBaseline ? 0 : nil)
                     NoteBlocksView(blocks: blocks, leading: ListMetrics.leading(style, em: em))
                 }
                 .padding(.top, index == 0 ? 0 : ListMetrics.gap(
@@ -94,17 +99,38 @@ struct MarkedListView: View {
     /// The marker column is as wide as the widest marker in the list, so numbers line up
     /// and "1000." never clips; it is never narrower than the web's indent.
     private func marker(_ index: Int) -> some View {
-        ZStack(alignment: .trailing) {
+        // A bullet is the face's own, drawn to Newsreader's disc (`AppFonts.bulletFit`);
+        // the editor draws it the same way (`EditorStyle.markerDrawing`).
+        let fit = kind == .bullet
+            ? AppFonts.bulletFit(face: AppFonts.serifName(bold: style.role.isBold, italic: style.role.isItalic))
+            : (scale: 1, drop: 0)
+        let size = style.role.baseSize * readingScale * em / ReadingFonts.bodySize
+        let labels = ZStack(alignment: .trailing) {
             Text(verbatim: label(list.items.count - 1))
+                .baselineOffset(-fit.drop * size)
                 .hidden()
                 .accessibilityHidden(true)
             Text(verbatim: label(index))
+                .baselineOffset(-fit.drop * size)
                 .accessibilityLabel(Text(verbatim: kind == .ordered ? "\(index + 1)" : ""))
                 .accessibilityHidden(kind == .bullet)
         }
-        .font(ReadingFonts.marker(style.role, scale: readingScale))
-        .foregroundStyle(Theme.accent)
+        .font(ReadingFonts.marker(style.role, scale: readingScale * fit.scale))
         .fixedSize()
+        // The marker is one line of the text's own size, with that line's baseline,
+        // wherever it is aligned: a hidden label at that size sets the height, and the
+        // labels sit on its baseline with no height of their own. Without it a bullet
+        // beside a code block took the height of its enlarged line.
+        return HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Text(verbatim: "•")
+                .font(ReadingFonts.marker(style.role, scale: readingScale))
+                .hidden()
+                .accessibilityHidden(true)
+                .fixedSize()
+                .frame(width: 0)
+            labels.frame(height: 0)
+        }
+        .foregroundStyle(Theme.accent)
         .padding(.trailing, ListMetrics.markerGap(em: em))
         .frame(minWidth: ListMetrics.indent(em: em), alignment: .trailing)
     }

@@ -296,8 +296,10 @@ struct EditorStyle {
     static func markerLabel(kind: EditorBlockKind, ordinal: Int) -> String {
         if kind.listKind == .task { return kind.isChecked ? checkedLabel : uncheckedLabel }
         if kind.listKind == .ordered { return "\(ordinal)." }
-        return "\u{2022}"
+        return bulletLabel
     }
+
+    static let bulletLabel = "\u{2022}"
 
     /// The reader's marker font (`ReadingFonts.marker`): the body face with digits of one
     /// width, so "8." and "18." line up on the right.
@@ -323,7 +325,17 @@ struct EditorStyle {
         let font = markerFont(for: kind, quoted: quoted)
         guard Self.isCheckbox(label) else {
             let color = Self.faded(Self.marker, levels: fadeLevels)
-            return MarkerDrawing(text: NSAttributedString(string: label, attributes: [.font: font, .foregroundColor: color]), font: font)
+            guard label == Self.bulletLabel else {
+                return MarkerDrawing(text: NSAttributedString(string: label, attributes: [.font: font, .foregroundColor: color]), font: font)
+            }
+            // The face's bullet drawn to Newsreader's disc, as the reader draws it.
+            let fit = AppFonts.bulletFit(face: font.fontName)
+            let bullet = font.withSize(font.pointSize * fit.scale)
+            return MarkerDrawing(
+                text: NSAttributedString(string: label, attributes: [.font: bullet, .foregroundColor: color]),
+                font: bullet,
+                drop: fit.drop * font.pointSize
+            )
         }
         let checked = label == Self.checkedLabel
         let colors = (checked ? [Self.onAccent, Self.marker] : [Self.checkbox]).map { Self.faded($0, levels: fadeLevels) }
@@ -351,7 +363,10 @@ struct EditorStyle {
         previousQuotes: [Int] = [],
         listIndent: CGFloat
     ) -> NSParagraphStyle {
-        let style = NSMutableParagraphStyle()
+        // The serif's line, as the reader's `.serifLines()` sets it. A code block is
+        // Courier Prime and keeps its own line, as the reader's code block does; inline
+        // code sits inside a serif line.
+        let style = kind.isCode ? NSMutableParagraphStyle() : AppFonts.serifParagraph()
         style.lineSpacing = lineSpacing(for: kind, quoted: !quotes.isEmpty)
         style.paragraphSpacingBefore = spacingBefore(kind, quotes: quotes, after: previous, previousQuotes: previousQuotes)
         var indent = CGFloat(quotes.count) * Self.quoteIndent

@@ -22,6 +22,10 @@ final class NoteTextView: UITextView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not used") }
 
+    override func caretRect(for position: UITextPosition) -> CGRect {
+        AppFonts.caretRect(super.caretRect(for: position), in: self, at: position)
+    }
+
     /// The editor's own undo stack. UIKit clears its built-in one whenever the storage
     /// changes outside its typing (a Return or a hard break made by the editor), which
     /// left only the newest edit undoable. With this one, every edit, typing included,

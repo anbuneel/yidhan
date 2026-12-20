@@ -211,11 +211,13 @@ struct MarkerDrawing {
     /// on the text's, as SwiftUI aligns the reader's symbol (`.firstTextBaseline`).
     let ascent: CGFloat
 
-    init(text: NSAttributedString, font: UIFont) {
+    /// `drop` lowers the label's baseline below the text's, in points: a bullet drawn
+    /// larger than the text sits low enough to be centred where the reader's is.
+    init(text: NSAttributedString, font: UIFont, drop: CGFloat = 0) {
         self.text = text
         box = nil
         size = text.size()
-        ascent = font.ascender
+        ascent = font.ascender - drop
     }
 
     init(box: UIImage) {
