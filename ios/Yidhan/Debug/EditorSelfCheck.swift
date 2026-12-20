@@ -1323,6 +1323,12 @@ struct EditorSelfCheck {
     /// apart, as the editor spaces them. The box is a symbol taller than a line of
     /// text: it must not set a row's height, at any text size.
     private func readerTaskSpacing() async throws -> String? {
+        // Every sub-case runs, and every failure is reported in one line, so one run
+        // on the simulator finds them all.
+        var failures: [String] = []
+        func want(_ condition: Bool, _ message: @autoclosure () -> String) {
+            if !condition { failures.append(message()) }
+        }
         func task(_ text: String, checked: Bool = false, _ more: String = "") -> String {
             let box = checked ? "<input type=\"checkbox\" checked=\"\" disabled=\"\">" : "<input type=\"checkbox\" disabled=\"\">"
             return "<li data-checked=\"\(checked)\" data-type=\"taskItem\"><label>\(box)<span></span></label><div>\(text)\(more)</div></li>"
@@ -1361,51 +1367,62 @@ struct EditorSelfCheck {
                 let bulletAlone = try height(p(text), width: bulletText)
                 let number = try height(numbers(p(text)))
                 let numberAlone = try height(p(text), width: numberText)
-                try expect(near(bullet, bulletAlone), "\(label): a bullet row is \(bullet)pt, its text alone at \(bulletText)pt wide \(bulletAlone)pt")
-                try expect(near(number, numberAlone), "\(label): a numbered row is \(number)pt, its text alone at \(numberText)pt wide \(numberAlone)pt")
+                want(near(bullet, bulletAlone), "\(label): a bullet row is \(bullet)pt, its text alone at \(bulletText)pt wide \(bulletAlone)pt")
+                want(near(number, numberAlone), "\(label): a numbered row is \(number)pt, its text alone at \(numberText)pt wide \(numberAlone)pt")
             }
 
             // One line, one row: the box sets no height.
             let bulletRow = try height(bullets(p("Item")))
             let taskRow = try height(tasks(task(p("Item"))))
-            try expect(near(taskRow, bulletRow), "\(label): a task row is \(taskRow)pt tall, a bullet row \(bulletRow)pt")
+            want(near(taskRow, bulletRow), "\(label): a task row is \(taskRow)pt tall, a bullet row \(bulletRow)pt")
 
             // Baseline to baseline: a list item's spacing, plus 0.1rem for a task item.
             let bulletPitch = try height(bullets(p("Item"), p("Item"))) - bulletRow
             let numberPitch = try height(numbers(p("Item"), p("Item"))) - (try height(numbers(p("Item"))))
             let taskPitch = try height(tasks(task(p("Item")), task(p("Item")))) - taskRow
             let extra = (ListMetrics.taskItemGap - ListMetrics.itemGap) * em
-            try expect(near(numberPitch, bulletPitch), "\(label): numbered \(numberPitch)pt apart, bullets \(bulletPitch)pt")
-            try expect(near(taskPitch, bulletPitch + extra), "\(label): tasks \(taskPitch)pt apart, want \(bulletPitch + extra)pt")
+            want(near(numberPitch, bulletPitch), "\(label): numbered \(numberPitch)pt apart, bullets \(bulletPitch)pt")
+            want(near(taskPitch, bulletPitch + extra), "\(label): tasks \(taskPitch)pt apart, want \(bulletPitch + extra)pt")
 
             // A wrapped item keeps its line height: its second line adds what a bullet's does.
             let bulletWrap = try height(bullets(p("One<br>Two"))) - bulletRow
             let taskWrap = try height(tasks(task(p("One<br>Two")))) - taskRow
-            try expect(near(taskWrap, bulletWrap), "\(label): a task's second line adds \(taskWrap)pt, a bullet's \(bulletWrap)pt")
+            want(near(taskWrap, bulletWrap), "\(label): a task's second line adds \(taskWrap)pt, a bullet's \(bulletWrap)pt")
 
             // Ticked items: struck and faded, the same height, nested ticks included.
             let unticked = try height(tasks(task(p("A")), task(p("B"), tasks(task(p("C")), task(p("D"))))))
             let ticked = try height(tasks(task(p("A"), checked: true), task(p("B"), checked: true, tasks(task(p("C"), checked: true), task(p("D"))))))
-            try expect(near(ticked, unticked), "\(label): ticked \(ticked)pt, unticked \(unticked)pt")
+            want(near(ticked, unticked), "\(label): ticked \(ticked)pt, unticked \(unticked)pt")
 
             // Mixed nesting: a task list in a bullet, and bullets in a task, as tall as bullets.
             let bulletInBullet = try height(bullets(p("Outer") + bullets(p("Inner"))))
             let taskInBullet = try height(bullets(p("Outer") + tasks(task(p("Inner")))))
             let bulletInTask = try height(tasks(task(p("Outer"), bullets(p("Inner")))))
-            try expect(near(taskInBullet, bulletInBullet), "\(label): a task list in a bullet \(taskInBullet)pt, bullets \(bulletInBullet)pt")
-            try expect(near(bulletInTask, bulletInBullet), "\(label): bullets in a task \(bulletInTask)pt, in a bullet \(bulletInBullet)pt")
+            want(near(taskInBullet, bulletInBullet), "\(label): a task list in a bullet \(taskInBullet)pt, bullets \(bulletInBullet)pt")
+            want(near(bulletInTask, bulletInBullet), "\(label): bullets in a task \(bulletInTask)pt, in a bullet \(bulletInBullet)pt")
             // A task list in a task list takes 0.25rem margins, not 0.75rem.
             let taskInTask = try height(tasks(task(p("Outer"), tasks(task(p("Inner"))))))
-            try expect(near(taskInTask, bulletInTask - 8 / 19.2 * em), "\(label): a task list in a task \(taskInTask)pt, want \(bulletInTask - 8 / 19.2 * em)pt")
+            want(near(taskInTask, bulletInTask - 8 / 19.2 * em), "\(label): a task list in a task \(taskInTask)pt, want \(bulletInTask - 8 / 19.2 * em)pt")
 
-            // An item that opens with a heading or a code block is as tall as a bullet's.
-            for first in ["<h2>Heading</h2>", "<pre><code>let a = 1</code></pre>"] {
+            // An item that opens with a heading, a quote or a code block is as tall as a
+            // bullet's and a numbered one's. Beside a code block the marker is top-aligned
+            // and keeps one line of the text's size, never the enlarged bullet's line.
+            for first in ["<h2>Heading</h2>", "<blockquote><p>Quoted</p></blockquote>", "<pre><code>let a = 1</code></pre>"] {
                 let b = try height(bullets(first))
                 let t = try height(tasks(task(first)))
-                try expect(near(t, b), "\(label): a task opening with \(first) is \(t)pt, a bullet \(b)pt")
+                let n = try height(numbers(first))
+                want(near(t, b), "\(label): a task opening with \(first) is \(t)pt, a bullet \(b)pt")
+                want(near(n, b), "\(label): a numbered item opening with \(first) is \(n)pt, a bullet \(b)pt")
             }
+            // Beside a rule the top-aligned marker sets the row's height: a bullet's is a
+            // line of the text's size, as a number's is. The task box is a symbol about
+            // 4pt taller than a line and keeps its height here, so it is not compared.
+            let bulletRule = try height(bullets("<hr>"))
+            let numberRule = try height(numbers("<hr>"))
+            want(near(bulletRule, numberRule), "\(label): a bullet item opening with a rule is \(bulletRule)pt, a numbered one \(numberRule)pt")
             notes.append("\(label): bullets \(String(format: "%.1f", bulletPitch)), tasks \(String(format: "%.1f", taskPitch))")
         }
+        if !failures.isEmpty { throw Failure(description: failures.joined(separator: " | ")) }
         return notes.joined(separator: "; ")
     }
 

@@ -74,10 +74,9 @@ struct MarkedListView: View {
                 let blocks = list.items[index].blocks
                 let alignment = ListMetrics.markerAlignment(for: blocks)
                 HStack(alignment: alignment, spacing: 0) {
-                    // The marker takes no height on the first line's baseline, as the
-                    // task box does: the bullet is drawn larger than the text, and its
-                    // line would push the row apart. A zero-height frame keeps its
-                    // baseline and width, and it draws past the frame.
+                    // On the first line's baseline the marker takes no height, as the task
+                    // box does. Beside a code block or a rule it is top-aligned and keeps
+                    // one line of the text's size (see `marker`).
                     marker(index)
                         .frame(height: alignment == .firstTextBaseline ? 0 : nil)
                     NoteBlocksView(blocks: blocks, leading: ListMetrics.leading(style, em: em))
@@ -106,7 +105,7 @@ struct MarkedListView: View {
             ? AppFonts.bulletFit(face: AppFonts.serifName(bold: style.role.isBold, italic: style.role.isItalic))
             : (scale: 1, drop: 0)
         let size = style.role.baseSize * readingScale * em / ReadingFonts.bodySize
-        return ZStack(alignment: .trailing) {
+        let labels = ZStack(alignment: .trailing) {
             Text(verbatim: label(list.items.count - 1))
                 .baselineOffset(-fit.drop * size)
                 .hidden()
@@ -117,8 +116,21 @@ struct MarkedListView: View {
                 .accessibilityHidden(kind == .bullet)
         }
         .font(ReadingFonts.marker(style.role, scale: readingScale * fit.scale))
-        .foregroundStyle(Theme.accent)
         .fixedSize()
+        // The marker is one line of the text's own size, with that line's baseline,
+        // wherever it is aligned: a hidden label at that size sets the height, and the
+        // labels sit on its baseline with no height of their own. Without it a bullet
+        // beside a code block took the height of its enlarged line.
+        return HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Text(verbatim: "•")
+                .font(ReadingFonts.marker(style.role, scale: readingScale))
+                .hidden()
+                .accessibilityHidden(true)
+                .fixedSize()
+                .frame(width: 0)
+            labels.frame(height: 0)
+        }
+        .foregroundStyle(Theme.accent)
         .padding(.trailing, ListMetrics.markerGap(em: em))
         .frame(minWidth: ListMetrics.indent(em: em), alignment: .trailing)
     }
