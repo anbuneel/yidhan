@@ -117,10 +117,35 @@ public final class EditorEngine {
         return (block, marks)
     }
 
+    /// The marks text typed over this selection takes, as ProseMirror's
+    /// `replaceSelectionWith` gives them: with a caret, `typingState`; over a selection,
+    /// the marks of its first character (`marksAcross`), or none when it starts at the
+    /// end of its paragraph.
+    public func typingMarks(replacing selection: NSRange) -> EditableMarks {
+        selection.length == 0 ? typingState(at: selection).marks : marksAcross(selection) ?? []
+    }
+
+    /// ProseMirror's `$from.marksAcross($to)`: the marks of the first selected
+    /// character, or nil when the selection starts at the end of its paragraph.
+    public func marksAcross(_ selection: NSRange) -> EditableMarks? {
+        let paragraph = self.paragraph(at: selection.location)
+        guard selection.location < NSMaxRange(paragraph.content) else { return nil }
+        return EditorText.marks(at: selection.location, in: storage)
+    }
+
+    /// Deleting a selection keeps the marks of its first character for the next typed
+    /// text, as ProseMirror's `TextSelection.replace` runs `ensureMarks(marksAcross)`.
+    /// Called before the selection is deleted; the marks hold while the caret stays at
+    /// the start of the deleted range.
+    public func keepMarksOfDeletedSelection(_ selection: NSRange) {
+        guard selection.length > 0, let marks = marksAcross(selection) else { return }
+        pending = (selection.location, marks)
+    }
+
     /// The semantic attributes for typing at this selection.
     public func typingAttributes(at selection: NSRange) -> [NSAttributedString.Key: Any] {
         let state = typingState(at: selection)
-        return EditorText.attributes(block: state.block.attributeValue, marks: state.marks)
+        return EditorText.attributes(block: state.block.attributeValue, marks: typingMarks(replacing: selection))
     }
 
     // MARK: Edits
@@ -300,28 +325,52 @@ public final class EditorEngine {
         }
     }
 
-    /// Whether every character of text in the range has the mark. Hard breaks and `\n`
-    /// do not count, as Tiptap's `isMarkActive` counts text only.
+    /// Whether the mark is on across the range, by Tiptap's `isMarkActive`: some of it has
+    /// the mark, and every character of text in it either has the mark or is inline code
+    /// (which excludes every other mark, so counts as having it). A hard break counts
+    /// only when it carries a mark, as a mark-less hard break is skipped there; `\n`
+    /// never counts.
     public func rangeHasMark(_ mark: EditableMarks, in range: NSRange) -> Bool {
         let string = self.string
-        var sawText = false
-        var all = true
-        for index in range.location..<NSMaxRange(range) {
+        var counted = 0
+        var matched = 0
+        var excluded = 0
+        let end = min(NSMaxRange(range), string.length)
+        var index = range.location
+        while index < end {
             let unit = string.character(at: index)
-            if unit == EditorText.paragraphSeparator || unit == EditorText.hardBreak { continue }
-            sawText = true
-            if !EditorText.marks(at: index, in: storage).contains(mark) { all = false; break }
+            if unit == EditorText.paragraphSeparator { index += 1; continue }
+            let marks = EditorText.marks(at: index, in: storage)
+            if unit == EditorText.hardBreak, marks.isEmpty { index += 1; continue }
+            counted += 1
+            if marks.contains(mark) {
+                matched += 1
+            } else if mark != .code, marks.contains(.code) {
+                excluded += 1
+            } else {
+                // Off for this character, so off for the range. The toolbar asks this for
+                // every mark on each selection change: stop here on a long selection.
+                return false
+            }
+            index += 1
         }
-        return sawText && all
+        return counted > 0 && matched > 0 && matched + excluded >= counted
     }
 
-    /// Toggles a mark. With a selection: removes it if every character of text has it,
-    /// else adds it everywhere, hard breaks included and `\n` excluded. With a caret:
-    /// changes only what the next typed character takes, and the storage not at all.
+    /// Toggles a mark, as Tiptap's `toggleMark` does. With a selection: removes it from
+    /// the whole selection if it is on there (`rangeHasMark`), else adds it everywhere,
+    /// hard breaks included and `\n` excluded. Adding code drops every other mark; adding
+    /// anything to code changes nothing (`EditableMarks.adding`). With a caret: changes
+    /// only what the next typed character takes (ProseMirror's stored marks), and the
+    /// storage not at all.
     public func toggleMark(_ mark: EditableMarks, at selection: NSRange) {
         if selection.length == 0 {
             var marks = typingState(at: selection).marks
-            marks.formSymmetricDifference(mark)
+            if marks.contains(mark) {
+                marks.subtract(mark)
+            } else {
+                marks = marks.adding(mark)
+            }
             pending = (selection.location, marks)
             return
         }
@@ -334,7 +383,7 @@ public final class EditorEngine {
             var marks = EditorText.marks(at: index, in: storage)
             _ = storage.attribute(.yidhanMarks, at: index, longestEffectiveRange: &run, in: range)
             let piece = NSIntersectionRange(run, range)
-            if remove { marks.subtract(mark) } else { marks.formUnion(mark) }
+            if remove { marks.subtract(mark) } else { marks = marks.adding(mark) }
             if marks.isEmpty {
                 storage.removeAttribute(.yidhanMarks, range: piece)
             } else {
@@ -346,6 +395,24 @@ public final class EditorEngine {
         normalize(range)
         storage.endEditing()
         pending = nil
+    }
+
+    /// ArrowRight at the very end of a paragraph whose text ends in inline code: Tiptap's
+    /// `exitable` code mark (`Mark.handleExit`) types a space with the code mark taken
+    /// off, so what comes next is plain. Returns the caret after the space, or nil when
+    /// this is not that place and the arrow should move the caret as usual.
+    public func exitCode(at selection: NSRange) -> Int? {
+        guard canExitCode(at: selection) else { return nil }
+        let marks = typingState(at: selection).marks.subtracting(.code)
+        return replace(selection, with: " ", marks: marks)
+    }
+
+    /// Whether `exitCode` would type its space here.
+    public func canExitCode(at selection: NSRange) -> Bool {
+        guard selection.length == 0 else { return false }
+        let paragraph = self.paragraph(at: selection.location)
+        return selection.location == NSMaxRange(paragraph.content) && paragraph.content.length > 0
+            && EditorText.marks(at: selection.location - 1, in: storage).contains(.code)
     }
 
     /// A fresh number for a list made by a command or split off by one, so it never

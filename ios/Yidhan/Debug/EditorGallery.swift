@@ -17,9 +17,10 @@ import YidhanCore
 /// `-EditorSelfCheck` runs `EditorSelfCheck` on a real text view instead, prints the
 /// result and exits.
 ///
-/// `-EditorGallery -EditorBesideReader lists` (or `hundred`, `emptyLast` or `checklist`) shows one
-/// note in the editor above and the reader below, to compare list drawing (167-4) and task
-/// boxes (178). Without `-EditorGallery` the app opens as usual.
+/// `-EditorGallery -EditorBesideReader lists` (or `hundred`, `emptyLast`, `checklist` or
+/// `marks`) shows one note in the editor above and the reader below, to compare list
+/// drawing (167-4), task boxes (178) and the marks (171-1). Without `-EditorGallery` the
+/// app opens as usual.
 struct EditorGallery: View {
     static var isRequested: Bool {
         let arguments = ProcessInfo.processInfo.arguments
@@ -143,7 +144,9 @@ private struct EditorWithReadout: View {
 /// at its end, for three-digit numbers; `emptyLast` ends in an empty numbered item.
 /// `checklist` has unticked and ticked task items, one that wraps, a ticked item with a
 /// nested task list, a task list in a bullet item and a bullet list in a task item, and
-/// ends in an empty task item inside a ticked one, whose box is drawn faded.
+/// ends in an empty task item inside a ticked one, whose box is drawn faded. `marks` has
+/// underline, strike, inline code and highlight alone, nested in each other and in bold
+/// and italic, across a line break, in a heading, a list item and a ticked task item.
 struct EditorBesideReaderScreen: View {
     let variant: String
     @State private var controller: NoteEditorController?
@@ -155,6 +158,9 @@ struct EditorBesideReaderScreen: View {
         if variant == "checklist" {
             return Self.checklistHTML
         }
+        if variant == "marks" {
+            return Self.marksHTML
+        }
         if variant == "hundred" {
             return "<p>Numbers past 99.</p><ol>" + (1...101).map { "<li><p>Step \($0)</p></li>" }.joined() + "</ol><p></p>"
         }
@@ -162,6 +168,17 @@ struct EditorBesideReaderScreen: View {
         return "<p>Lists in the editor and the reader.</p><ul>" + bullets.map { "<li><p>\($0)</p></li>" }.joined()
             + "</ul><ol>" + (1...12).map { "<li><p>Item \($0)</p></li>" }.joined() + "</ol><p></p>"
     }
+
+    /// The `marks` note, in the stored form (ProseMirror's mark order), so the editor
+    /// opens it editable.
+    static let marksHTML = "<p>Each mark alone: <u>underline</u>, <s>strikethrough</s>, <code>inline code</code> and <mark>highlight</mark>.</p>"
+        + "<p>Nested: <strong><u>bold underline</u></strong>, <em><s>italic strike</s></em>, <s><u><mark>strike, underline and highlight</mark></u></s>, "
+        + "<strong><em><s><u><mark>all but code</mark></u></s></em></strong>.</p>"
+        + "<p><mark>A highlight across<br>a line break</mark> and <code>x &lt; y &amp;&amp; \"quotes\"</code>.</p>"
+        + "<h2>A heading with <code>code</code> and <mark>a highlight</mark></h2>"
+        + "<ul><li><p>An item with <u>underline</u> and <code>code</code></p></li></ul>"
+        + "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label>"
+        + "<div><p>A ticked item with <mark>highlight</mark> and <s>strike</s></p></div></li></ul><p></p>"
 
     /// The `checklist` note, in the stored form, so the editor opens it editable.
     static var checklistHTML: String {

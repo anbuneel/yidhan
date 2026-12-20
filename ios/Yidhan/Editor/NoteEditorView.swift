@@ -30,16 +30,22 @@ struct NoteTextViewRepresentable: UIViewRepresentable {
 }
 
 /// Paragraph, headings 1 to 3, bullet and numbered lists, checklists, indent and outdent, bold,
-/// italic, line break, undo and redo. Indent and outdent are Tab and Shift-Tab, for a
-/// phone with no keyboard; they work only in a list item. Active states use the on-accent pair (DESIGN.md, "Button and accent
+/// italic, underline, strikethrough, inline code, highlight, line break, undo and redo.
+/// Indent and outdent are Tab and Shift-Tab, for a phone with no keyboard; they work only
+/// in a list item. Active states use the on-accent pair (DESIGN.md, "Button and accent
 /// taxonomy"). In a list item the paragraph and heading buttons take the item out of
 /// its list, as on the web.
+///
+/// The bar is one row that scrolls sideways (171-1). Every mark keeps its own button,
+/// with its on state visible and one tap to toggle, as on the web's toolbar; a format
+/// menu would hide which marks are on and take two taps. Each button's hit area is
+/// 44 pt square, with the 36 pt chip drawn inside it.
 struct EditorToolbar: View {
     let controller: NoteEditorController
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 4) {
+            HStack(spacing: 0) {
                 blockButton("P", label: "Paragraph", kind: .paragraph)
                 blockButton("H1", label: "Heading 1", kind: .heading(.one))
                 blockButton("H2", label: "Heading 2", kind: .heading(.two))
@@ -61,6 +67,10 @@ struct EditorToolbar: View {
                 divider
                 markButton(.bold, symbol: "bold", label: "Bold")
                 markButton(.italic, symbol: "italic", label: "Italic")
+                markButton(.underline, symbol: "underline", label: "Underline")
+                markButton(.strike, symbol: "strikethrough", label: "Strikethrough")
+                markButton(.code, symbol: "chevron.left.forwardslash.chevron.right", label: "Inline code")
+                markButton(.highlight, symbol: "highlighter", label: "Highlight")
                 ToolbarButton(isActive: false, isDisabled: false, label: "Line break", action: controller.insertHardBreak) {
                     Image(systemName: "arrow.turn.down.left")
                 }
@@ -72,8 +82,8 @@ struct EditorToolbar: View {
                     Image(systemName: "arrow.uturn.forward")
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 2)
         }
         // The bar's labels stop growing at the first accessibility size, so every
         // command still fits a thumb's width; the note text itself keeps scaling.
@@ -85,7 +95,7 @@ struct EditorToolbar: View {
     }
 
     private var divider: some View {
-        Rectangle().fill(Theme.glassBorder).frame(width: 1, height: 22).padding(.horizontal, 4)
+        Rectangle().fill(Theme.glassBorder).frame(width: 1, height: 22).padding(.horizontal, 2)
     }
 
     private func listButton(_ kind: EditorListKind, symbol: String, label: String) -> some View {
@@ -127,6 +137,7 @@ private struct ToolbarButton<Content: View>: View {
                 .frame(minWidth: 36, minHeight: 36)
                 .foregroundStyle(isActive ? Theme.onAccent : Theme.textSecondary)
                 .background(isActive ? Theme.accent : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+                .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

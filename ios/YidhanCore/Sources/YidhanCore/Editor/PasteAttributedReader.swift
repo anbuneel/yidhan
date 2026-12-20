@@ -8,14 +8,16 @@ extension PasteSlice {
     ///
     /// - A line break, U+2029 or a carriage return ends a paragraph; U+2028 is a hard
     ///   break. Runs of line breaks are one, as in a plain-text paste.
-    /// - Bold and italic come from the font's traits. Fonts, sizes, colours, underline,
-    ///   links, attachments (images, files) and every other attribute are dropped.
+    /// - Bold and italic come from the font's traits; underline and strike from the
+    ///   underline and strikethrough styles (171-1), except underline on a link, which is
+    ///   the link's look. Fonts, sizes, colours, background colours, links, attachments
+    ///   (images, files) and every other attribute are dropped. RTF has no inline code or
+    ///   highlight the web would read as such.
     /// - A paragraph that starts with a list marker as RTF writes it ("\t•\t", "\t1.\t")
     ///   becomes a bullet or numbered item, marker removed.
     /// - U+FFFC, the attachment character, is dropped.
     ///
-    /// The result then goes through the web's paste rules for `*italic*` and `**bold**`,
-    /// as an HTML paste does.
+    /// The result then goes through the web's paste rules for marks, as an HTML paste does.
     public static func attributed(_ text: NSAttributedString) -> PasteSlice {
         let string = text.string as NSString
         // Nothing but attachments (an image or a file): nothing to paste, so a selection
@@ -75,16 +77,27 @@ extension PasteSlice {
 
     /// `.font`, which Foundation alone does not name. The same on iOS and macOS.
     static let fontKey = NSAttributedString.Key("NSFont")
+    /// `.underlineStyle`, `.strikethroughStyle` and `.link`, named as `fontKey` is.
+    static let underlineKey = NSAttributedString.Key("NSUnderline")
+    static let strikethroughKey = NSAttributedString.Key("NSStrikethrough")
+    static let linkKey = NSAttributedString.Key("NSLink")
 
     private static func marks(_ attributes: [NSAttributedString.Key: Any]) -> EditableMarks {
-        guard let value = attributes[fontKey] else { return [] }
-        let object = value as AnyObject
-        guard CFGetTypeID(object) == CTFontGetTypeID() else { return [] }
-        let traits = CTFontGetSymbolicTraits(object as! CTFont)
         var marks: EditableMarks = []
-        if traits.contains(.traitBold) { marks.insert(.bold) }
-        if traits.contains(.traitItalic) { marks.insert(.italic) }
+        if let value = attributes[fontKey], CFGetTypeID(value as AnyObject) == CTFontGetTypeID() {
+            let traits = CTFontGetSymbolicTraits(value as! CTFont)
+            if traits.contains(.traitBold) { marks.insert(.bold) }
+            if traits.contains(.traitItalic) { marks.insert(.italic) }
+        }
+        if isSet(attributes[underlineKey]), attributes[linkKey] == nil { marks.insert(.underline) }
+        if isSet(attributes[strikethroughKey]) { marks.insert(.strike) }
         return marks
+    }
+
+    /// A style number other than 0 (`NSUnderlineStyle` is an option set; 0 is none).
+    private static func isSet(_ value: Any?) -> Bool {
+        guard let number = value as? NSNumber else { return false }
+        return number.intValue != 0
     }
 
     /// "\t•\t", "•\t", "\t1.\t", "1)\t" and the like at the start of a paragraph.

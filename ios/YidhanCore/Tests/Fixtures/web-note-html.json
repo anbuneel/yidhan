@@ -231,7 +231,7 @@
     {
       "name": "spike/inlineCode",
       "source": "editor",
-      "expect": "inlineCode",
+      "expect": "editable",
       "input": "<p>use <code>x</code></p>",
       "stored": "<p>use <code>x</code></p>",
       "storedAfterFirstTransaction": "<p>use <code>x</code></p>",
@@ -257,7 +257,7 @@
     {
       "name": "spike/highlight",
       "source": "editor",
-      "expect": "highlight",
+      "expect": "editable",
       "input": "<p><mark>marked</mark></p>",
       "stored": "<p><mark>marked</mark></p>",
       "storedAfterFirstTransaction": "<p><mark>marked</mark></p>",
@@ -266,7 +266,7 @@
     {
       "name": "spike/underline",
       "source": "editor",
-      "expect": "underline",
+      "expect": "editable",
       "input": "<p><u>under</u></p>",
       "stored": "<p><u>under</u></p>",
       "storedAfterFirstTransaction": "<p><u>under</u></p>",
@@ -275,7 +275,7 @@
     {
       "name": "spike/strike",
       "source": "editor",
-      "expect": "strike",
+      "expect": "editable",
       "input": "<p><s>struck</s></p>",
       "stored": "<p><s>struck</s></p>",
       "storedAfterFirstTransaction": "<p><s>struck</s></p>",
@@ -605,7 +605,7 @@
     {
       "name": "mark/underline",
       "source": "editor",
-      "expect": "underline",
+      "expect": "editable",
       "input": "<p><u>underline</u></p>",
       "stored": "<p><u>underline</u></p>",
       "storedAfterFirstTransaction": "<p><u>underline</u></p>",
@@ -614,7 +614,7 @@
     {
       "name": "mark/strike",
       "source": "editor",
-      "expect": "strike",
+      "expect": "editable",
       "input": "<p><s>strike</s></p>",
       "stored": "<p><s>strike</s></p>",
       "storedAfterFirstTransaction": "<p><s>strike</s></p>",
@@ -623,7 +623,7 @@
     {
       "name": "mark/code",
       "source": "editor",
-      "expect": "inlineCode",
+      "expect": "editable",
       "input": "<p><code>code</code></p>",
       "stored": "<p><code>code</code></p>",
       "storedAfterFirstTransaction": "<p><code>code</code></p>",
@@ -632,11 +632,128 @@
     {
       "name": "mark/highlight",
       "source": "editor",
-      "expect": "highlight",
+      "expect": "editable",
       "input": "<p><mark>highlight</mark></p>",
       "stored": "<p><mark>highlight</mark></p>",
       "storedAfterFirstTransaction": "<p><mark>highlight</mark></p>",
       "storedUtf8Hex": "3c703e3c6d61726b3e686967686c696768743c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "mark/strikeFromDel",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><del>struck</del></p>",
+      "stored": "<p><s>struck</s></p>",
+      "storedAfterFirstTransaction": "<p><s>struck</s></p>",
+      "storedUtf8Hex": "3c703e3c733e73747275636b3c2f733e3c2f703e"
+    },
+    {
+      "name": "mark/strikeFromStrikeTag",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><strike>struck</strike></p>",
+      "stored": "<p><s>struck</s></p>",
+      "storedAfterFirstTransaction": "<p><s>struck</s></p>",
+      "storedUtf8Hex": "3c703e3c733e73747275636b3c2f733e3c2f703e"
+    },
+    {
+      "name": "mark/underlineFromStyle",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><span style=\"text-decoration: underline\">under</span></p>",
+      "stored": "<p><u>under</u></p>",
+      "storedAfterFirstTransaction": "<p><u>under</u></p>",
+      "storedUtf8Hex": "3c703e3c753e756e6465723c2f753e3c2f703e"
+    },
+    {
+      "name": "mark/strikeFromStyle",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><span style=\"text-decoration: line-through\">struck</span></p>",
+      "stored": "<p><s>struck</s></p>",
+      "storedAfterFirstTransaction": "<p><s>struck</s></p>",
+      "storedUtf8Hex": "3c703e3c733e73747275636b3c2f733e3c2f703e"
+    },
+    {
+      "name": "mark/bothDecorationsFromStyle",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><span style=\"text-decoration: underline line-through\">both</span></p>",
+      "stored": "<p><s><u>both</u></s></p>",
+      "storedAfterFirstTransaction": "<p><s><u>both</u></s></p>",
+      "storedUtf8Hex": "3c703e3c733e3c753e626f74683c2f753e3c2f733e3c2f703e"
+    },
+    {
+      "name": "mark/highlightColourDropped",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><mark data-color=\"#ffcc00\" style=\"background-color: #ffcc00; color: inherit\">warm</mark></p>",
+      "stored": "<p><mark>warm</mark></p>",
+      "storedAfterFirstTransaction": "<p><mark>warm</mark></p>",
+      "storedUtf8Hex": "3c703e3c6d61726b3e7761726d3c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "mark/classesDropped",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><u class=\"x\">u</u><s class=\"y\">s</s><code class=\"z\">c</code><mark class=\"w\">m</mark></p>",
+      "stored": "<p><u>u</u><s>s</s><code>c</code><mark>m</mark></p>",
+      "storedAfterFirstTransaction": "<p><u>u</u><s>s</s><code>c</code><mark>m</mark></p>",
+      "storedUtf8Hex": "3c703e3c753e753c2f753e3c733e733c2f733e3c636f64653e633c2f636f64653e3c6d61726b3e6d3c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "mark/codeWithBreak",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><code>a<br>b</code></p>",
+      "stored": "<p><code>a<br>b</code></p>",
+      "storedAfterFirstTransaction": "<p><code>a<br>b</code></p>",
+      "storedUtf8Hex": "3c703e3c636f64653e613c62723e623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "mark/codeKeepsEntities",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><code>&lt;div&gt; &amp;&amp; a</code></p>",
+      "stored": "<p><code>&lt;div&gt; &amp;&amp; a</code></p>",
+      "storedAfterFirstTransaction": "<p><code>&lt;div&gt; &amp;&amp; a</code></p>",
+      "storedUtf8Hex": "3c703e3c636f64653e266c743b6469762667743b2026616d703b26616d703b20613c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "mark/codeKeepsStraightQuotes",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><code>\"x\" -- 'y' ...</code></p>",
+      "stored": "<p><code>\"x\" -- 'y' ...</code></p>",
+      "storedAfterFirstTransaction": "<p><code>\"x\" -- 'y' ...</code></p>",
+      "storedUtf8Hex": "3c703e3c636f64653e227822202d2d20277927202e2e2e3c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "mark/highlightAcrossBreak",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><mark>a<br>b</mark></p>",
+      "stored": "<p><mark>a<br>b</mark></p>",
+      "storedAfterFirstTransaction": "<p><mark>a<br>b</mark></p>",
+      "storedUtf8Hex": "3c703e3c6d61726b3e613c62723e623c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "mark/allFourInAHeading",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<h2><u>u</u> <s>s</s> <code>c</code> <mark>m</mark></h2><p></p>",
+      "stored": "<h2><u>u</u> <s>s</s> <code>c</code> <mark>m</mark></h2><p></p>",
+      "storedAfterFirstTransaction": "<h2><u>u</u> <s>s</s> <code>c</code> <mark>m</mark></h2><p></p>",
+      "storedUtf8Hex": "3c68323e3c753e753c2f753e203c733e733c2f733e203c636f64653e633c2f636f64653e203c6d61726b3e6d3c2f6d61726b3e3c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "mark/allFourInAList",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<ol><li><p><u>u</u><s>s</s><code>c</code><mark>m</mark></p></li></ol><p></p>",
+      "stored": "<ol><li><p><u>u</u><s>s</s><code>c</code><mark>m</mark></p></li></ol><p></p>",
+      "storedAfterFirstTransaction": "<ol><li><p><u>u</u><s>s</s><code>c</code><mark>m</mark></p></li></ol><p></p>",
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e3c753e753c2f753e3c733e733c2f733e3c636f64653e633c2f636f64653e3c6d61726b3e6d3c2f6d61726b3e3c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
     },
     {
       "name": "mark/link",
@@ -774,7 +891,7 @@
     {
       "name": "mixed/everything",
       "source": "editor",
-      "expect": "underline",
+      "expect": "link",
       "input": "<h1>Title</h1><p>Some <strong>bold</strong>, <em>italic</em>, <u>under</u>, <s>struck</s>, <code>code</code>, <mark>marked</mark> and <a href=\"https://example.com\">a link</a>.</p><ul><li><p>bullet</p></li></ul><ol><li><p>ordered</p></li></ol><ul data-type=\"taskList\"><li data-type=\"taskItem\" data-checked=\"true\"><p>task</p></li></ul><blockquote><p>quote</p></blockquote><pre><code>code</code></pre><hr><p style=\"text-align: center;\">centred</p>",
       "stored": "<h1>Title</h1><p>Some <strong>bold</strong>, <em>italic</em>, <u>under</u>, <s>struck</s>, <code>code</code>, <mark>marked</mark> and <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">a link</a>.</p><ul><li><p>bullet</p></li></ul><ol><li><p>ordered</p></li></ol><ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>task</p></div></li></ul><blockquote><p>quote</p></blockquote><pre><code>code</code></pre><hr><p style=\"text-align: center;\">centred</p>",
       "storedAfterFirstTransaction": "<h1>Title</h1><p>Some <strong>bold</strong>, <em>italic</em>, <u>under</u>, <s>struck</s>, <code>code</code>, <mark>marked</mark> and <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">a link</a>.</p><ul><li><p>bullet</p></li></ul><ol><li><p>ordered</p></li></ol><ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>task</p></div></li></ul><blockquote><p>quote</p></blockquote><pre><code>code</code></pre><hr><p style=\"text-align: center;\">centred</p>",
@@ -792,7 +909,7 @@
     {
       "name": "nested/link-code",
       "source": "editor",
-      "expect": "inlineCode",
+      "expect": "editable",
       "input": "<p><a href=\"https://example.com\"><code>x</code></a></p>",
       "stored": "<p><code>x</code></p>",
       "storedAfterFirstTransaction": "<p><code>x</code></p>",
@@ -846,7 +963,7 @@
     {
       "name": "nested/bold-code",
       "source": "editor",
-      "expect": "inlineCode",
+      "expect": "editable",
       "input": "<p><strong><code>x</code></strong></p>",
       "stored": "<p><code>x</code></p>",
       "storedAfterFirstTransaction": "<p><code>x</code></p>",
@@ -864,7 +981,7 @@
     {
       "name": "nested/bold-strike",
       "source": "editor",
-      "expect": "strike",
+      "expect": "editable",
       "input": "<p><strong><s>x</s></strong></p>",
       "stored": "<p><strong><s>x</s></strong></p>",
       "storedAfterFirstTransaction": "<p><strong><s>x</s></strong></p>",
@@ -873,7 +990,7 @@
     {
       "name": "nested/bold-underline",
       "source": "editor",
-      "expect": "underline",
+      "expect": "editable",
       "input": "<p><strong><u>x</u></strong></p>",
       "stored": "<p><strong><u>x</u></strong></p>",
       "storedAfterFirstTransaction": "<p><strong><u>x</u></strong></p>",
@@ -882,7 +999,7 @@
     {
       "name": "nested/bold-highlight",
       "source": "editor",
-      "expect": "highlight",
+      "expect": "editable",
       "input": "<p><strong><mark>x</mark></strong></p>",
       "stored": "<p><strong><mark>x</mark></strong></p>",
       "storedAfterFirstTransaction": "<p><strong><mark>x</mark></strong></p>",
@@ -891,7 +1008,7 @@
     {
       "name": "nested/code-link",
       "source": "editor",
-      "expect": "inlineCode",
+      "expect": "editable",
       "input": "<p><code><a href=\"https://example.com\">x</a></code></p>",
       "stored": "<p><code>x</code></p>",
       "storedAfterFirstTransaction": "<p><code>x</code></p>",
@@ -900,7 +1017,7 @@
     {
       "name": "nested/code-bold",
       "source": "editor",
-      "expect": "inlineCode",
+      "expect": "editable",
       "input": "<p><code><strong>x</strong></code></p>",
       "stored": "<p><code>x</code></p>",
       "storedAfterFirstTransaction": "<p><code>x</code></p>",
@@ -909,7 +1026,7 @@
     {
       "name": "nested/code-italic",
       "source": "editor",
-      "expect": "inlineCode",
+      "expect": "editable",
       "input": "<p><code><em>x</em></code></p>",
       "stored": "<p><code>x</code></p>",
       "storedAfterFirstTransaction": "<p><code>x</code></p>",
@@ -918,7 +1035,7 @@
     {
       "name": "nested/code-strike",
       "source": "editor",
-      "expect": "inlineCode",
+      "expect": "editable",
       "input": "<p><code><s>x</s></code></p>",
       "stored": "<p><code>x</code></p>",
       "storedAfterFirstTransaction": "<p><code>x</code></p>",
@@ -927,7 +1044,7 @@
     {
       "name": "nested/code-underline",
       "source": "editor",
-      "expect": "inlineCode",
+      "expect": "editable",
       "input": "<p><code><u>x</u></code></p>",
       "stored": "<p><code>x</code></p>",
       "storedAfterFirstTransaction": "<p><code>x</code></p>",
@@ -936,7 +1053,7 @@
     {
       "name": "nested/code-highlight",
       "source": "editor",
-      "expect": "inlineCode",
+      "expect": "editable",
       "input": "<p><code><mark>x</mark></code></p>",
       "stored": "<p><code>x</code></p>",
       "storedAfterFirstTransaction": "<p><code>x</code></p>",
@@ -963,7 +1080,7 @@
     {
       "name": "nested/italic-code",
       "source": "editor",
-      "expect": "inlineCode",
+      "expect": "editable",
       "input": "<p><em><code>x</code></em></p>",
       "stored": "<p><code>x</code></p>",
       "storedAfterFirstTransaction": "<p><code>x</code></p>",
@@ -972,7 +1089,7 @@
     {
       "name": "nested/italic-strike",
       "source": "editor",
-      "expect": "strike",
+      "expect": "editable",
       "input": "<p><em><s>x</s></em></p>",
       "stored": "<p><em><s>x</s></em></p>",
       "storedAfterFirstTransaction": "<p><em><s>x</s></em></p>",
@@ -981,7 +1098,7 @@
     {
       "name": "nested/italic-underline",
       "source": "editor",
-      "expect": "underline",
+      "expect": "editable",
       "input": "<p><em><u>x</u></em></p>",
       "stored": "<p><em><u>x</u></em></p>",
       "storedAfterFirstTransaction": "<p><em><u>x</u></em></p>",
@@ -990,7 +1107,7 @@
     {
       "name": "nested/italic-highlight",
       "source": "editor",
-      "expect": "highlight",
+      "expect": "editable",
       "input": "<p><em><mark>x</mark></em></p>",
       "stored": "<p><em><mark>x</mark></em></p>",
       "storedAfterFirstTransaction": "<p><em><mark>x</mark></em></p>",
@@ -1008,7 +1125,7 @@
     {
       "name": "nested/strike-bold",
       "source": "editor",
-      "expect": "strike",
+      "expect": "editable",
       "input": "<p><s><strong>x</strong></s></p>",
       "stored": "<p><strong><s>x</s></strong></p>",
       "storedAfterFirstTransaction": "<p><strong><s>x</s></strong></p>",
@@ -1017,7 +1134,7 @@
     {
       "name": "nested/strike-code",
       "source": "editor",
-      "expect": "inlineCode",
+      "expect": "editable",
       "input": "<p><s><code>x</code></s></p>",
       "stored": "<p><code>x</code></p>",
       "storedAfterFirstTransaction": "<p><code>x</code></p>",
@@ -1026,7 +1143,7 @@
     {
       "name": "nested/strike-italic",
       "source": "editor",
-      "expect": "strike",
+      "expect": "editable",
       "input": "<p><s><em>x</em></s></p>",
       "stored": "<p><em><s>x</s></em></p>",
       "storedAfterFirstTransaction": "<p><em><s>x</s></em></p>",
@@ -1035,7 +1152,7 @@
     {
       "name": "nested/strike-underline",
       "source": "editor",
-      "expect": "strike",
+      "expect": "editable",
       "input": "<p><s><u>x</u></s></p>",
       "stored": "<p><s><u>x</u></s></p>",
       "storedAfterFirstTransaction": "<p><s><u>x</u></s></p>",
@@ -1044,7 +1161,7 @@
     {
       "name": "nested/strike-highlight",
       "source": "editor",
-      "expect": "strike",
+      "expect": "editable",
       "input": "<p><s><mark>x</mark></s></p>",
       "stored": "<p><s><mark>x</mark></s></p>",
       "storedAfterFirstTransaction": "<p><s><mark>x</mark></s></p>",
@@ -1062,7 +1179,7 @@
     {
       "name": "nested/underline-bold",
       "source": "editor",
-      "expect": "underline",
+      "expect": "editable",
       "input": "<p><u><strong>x</strong></u></p>",
       "stored": "<p><strong><u>x</u></strong></p>",
       "storedAfterFirstTransaction": "<p><strong><u>x</u></strong></p>",
@@ -1071,7 +1188,7 @@
     {
       "name": "nested/underline-code",
       "source": "editor",
-      "expect": "inlineCode",
+      "expect": "editable",
       "input": "<p><u><code>x</code></u></p>",
       "stored": "<p><code>x</code></p>",
       "storedAfterFirstTransaction": "<p><code>x</code></p>",
@@ -1080,7 +1197,7 @@
     {
       "name": "nested/underline-italic",
       "source": "editor",
-      "expect": "underline",
+      "expect": "editable",
       "input": "<p><u><em>x</em></u></p>",
       "stored": "<p><em><u>x</u></em></p>",
       "storedAfterFirstTransaction": "<p><em><u>x</u></em></p>",
@@ -1089,7 +1206,7 @@
     {
       "name": "nested/underline-strike",
       "source": "editor",
-      "expect": "strike",
+      "expect": "editable",
       "input": "<p><u><s>x</s></u></p>",
       "stored": "<p><s><u>x</u></s></p>",
       "storedAfterFirstTransaction": "<p><s><u>x</u></s></p>",
@@ -1098,7 +1215,7 @@
     {
       "name": "nested/underline-highlight",
       "source": "editor",
-      "expect": "underline",
+      "expect": "editable",
       "input": "<p><u><mark>x</mark></u></p>",
       "stored": "<p><u><mark>x</mark></u></p>",
       "storedAfterFirstTransaction": "<p><u><mark>x</mark></u></p>",
@@ -1116,7 +1233,7 @@
     {
       "name": "nested/highlight-bold",
       "source": "editor",
-      "expect": "highlight",
+      "expect": "editable",
       "input": "<p><mark><strong>x</strong></mark></p>",
       "stored": "<p><strong><mark>x</mark></strong></p>",
       "storedAfterFirstTransaction": "<p><strong><mark>x</mark></strong></p>",
@@ -1125,7 +1242,7 @@
     {
       "name": "nested/highlight-code",
       "source": "editor",
-      "expect": "inlineCode",
+      "expect": "editable",
       "input": "<p><mark><code>x</code></mark></p>",
       "stored": "<p><code>x</code></p>",
       "storedAfterFirstTransaction": "<p><code>x</code></p>",
@@ -1134,7 +1251,7 @@
     {
       "name": "nested/highlight-italic",
       "source": "editor",
-      "expect": "highlight",
+      "expect": "editable",
       "input": "<p><mark><em>x</em></mark></p>",
       "stored": "<p><em><mark>x</mark></em></p>",
       "storedAfterFirstTransaction": "<p><em><mark>x</mark></em></p>",
@@ -1143,7 +1260,7 @@
     {
       "name": "nested/highlight-strike",
       "source": "editor",
-      "expect": "strike",
+      "expect": "editable",
       "input": "<p><mark><s>x</s></mark></p>",
       "stored": "<p><s><mark>x</mark></s></p>",
       "storedAfterFirstTransaction": "<p><s><mark>x</mark></s></p>",
@@ -1152,7 +1269,7 @@
     {
       "name": "nested/highlight-underline",
       "source": "editor",
-      "expect": "underline",
+      "expect": "editable",
       "input": "<p><mark><u>x</u></mark></p>",
       "stored": "<p><u><mark>x</mark></u></p>",
       "storedAfterFirstTransaction": "<p><u><mark>x</mark></u></p>",
@@ -1206,7 +1323,7 @@
     {
       "name": "nested/chain-underline-italic-bold",
       "source": "editor",
-      "expect": "underline",
+      "expect": "editable",
       "input": "<p><u><em><strong>x</strong></em></u></p>",
       "stored": "<p><strong><em><u>x</u></em></strong></p>",
       "storedAfterFirstTransaction": "<p><strong><em><u>x</u></em></strong></p>",
@@ -1215,7 +1332,7 @@
     {
       "name": "nested/chain-strike-bold-italic",
       "source": "editor",
-      "expect": "strike",
+      "expect": "editable",
       "input": "<p><s><strong><em>x</em></strong></s></p>",
       "stored": "<p><strong><em><s>x</s></em></strong></p>",
       "storedAfterFirstTransaction": "<p><strong><em><s>x</s></em></strong></p>",
@@ -1764,6 +1881,51 @@
       "storedUtf8Hex": "3c703ef09d9080f09d90813c2f703e"
     },
     {
+      "name": "unicode/composedInCode",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><code>caf\u00e9</code></p>",
+      "stored": "<p><code>caf\u00e9</code></p>",
+      "storedAfterFirstTransaction": "<p><code>caf\u00e9</code></p>",
+      "storedUtf8Hex": "3c703e3c636f64653e636166c3a93c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "unicode/decomposedInUnderline",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><u>cafe\u0301</u></p>",
+      "stored": "<p><u>cafe\u0301</u></p>",
+      "storedAfterFirstTransaction": "<p><u>cafe\u0301</u></p>",
+      "storedUtf8Hex": "3c703e3c753e63616665cc813c2f753e3c2f703e"
+    },
+    {
+      "name": "unicode/bothInStrike",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><s>caf\u00e9 cafe\u0301</s></p>",
+      "stored": "<p><s>caf\u00e9 cafe\u0301</s></p>",
+      "storedAfterFirstTransaction": "<p><s>caf\u00e9 cafe\u0301</s></p>",
+      "storedUtf8Hex": "3c703e3c733e636166c3a92063616665cc813c2f733e3c2f703e"
+    },
+    {
+      "name": "unicode/decomposedInHighlight",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><mark>cafe\u0301</mark> cafe\u0301</p>",
+      "stored": "<p><mark>cafe\u0301</mark> cafe\u0301</p>",
+      "storedAfterFirstTransaction": "<p><mark>cafe\u0301</mark> cafe\u0301</p>",
+      "storedUtf8Hex": "3c703e3c6d61726b3e63616665cc813c2f6d61726b3e2063616665cc813c2f703e"
+    },
+    {
+      "name": "unicode/emojiZwjInCode",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><code>\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67</code></p>",
+      "stored": "<p><code>\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67</code></p>",
+      "storedAfterFirstTransaction": "<p><code>\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67</code></p>",
+      "storedUtf8Hex": "3c703e3c636f64653ef09f91a8e2808df09f91a9e2808df09f91a73c2f636f64653e3c2f703e"
+    },
+    {
       "name": "unicode/lineSeparatorByEditor",
       "source": "editor",
       "expect": "whitespace",
@@ -2162,6 +2324,173 @@
       "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c62722f3e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
+      "name": "refuse/highlightColourByImport",
+      "source": "import",
+      "expect": "notStoredForm",
+      "input": "<p><mark data-color=\"#ffcc00\">x</mark></p>",
+      "stored": "<p><mark data-color=\"#ffcc00\">x</mark></p>",
+      "storedUtf8Hex": "3c703e3c6d61726b20646174612d636f6c6f723d2223666663633030223e783c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "refuse/dataAttributeOnStrikeByImport",
+      "source": "import",
+      "expect": "notStoredForm",
+      "input": "<p><s data-x=\"1\">x</s></p>",
+      "stored": "<p><s data-x=\"1\">x</s></p>",
+      "storedUtf8Hex": "3c703e3c7320646174612d783d2231223e783c2f733e3c2f703e"
+    },
+    {
+      "name": "refuse/boldInsideCodeByImport",
+      "source": "import",
+      "expect": "notStoredForm",
+      "input": "<p><code><strong>a</strong></code></p>",
+      "stored": "<p><code><strong>a</strong></code></p>",
+      "storedUtf8Hex": "3c703e3c636f64653e3c7374726f6e673e613c2f7374726f6e673e3c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "refuse/codeInsideItalicByImport",
+      "source": "import",
+      "expect": "notStoredForm",
+      "input": "<p><em><code>a</code></em></p>",
+      "stored": "<p><em><code>a</code></em></p>",
+      "storedUtf8Hex": "3c703e3c656d3e3c636f64653e613c2f636f64653e3c2f656d3e3c2f703e"
+    },
+    {
+      "name": "refuse/underlineOutsideStrike",
+      "source": "import",
+      "expect": "notStoredForm",
+      "input": "<p><u><s>x</s></u></p>",
+      "stored": "<p><u><s>x</s></u></p>",
+      "storedUtf8Hex": "3c703e3c753e3c733e783c2f733e3c2f753e3c2f703e"
+    },
+    {
+      "name": "refuse/highlightOutsideItalic",
+      "source": "import",
+      "expect": "notStoredForm",
+      "input": "<p><mark><em>x</em></mark></p>",
+      "stored": "<p><mark><em>x</em></mark></p>",
+      "storedUtf8Hex": "3c703e3c6d61726b3e3c656d3e783c2f656d3e3c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "refuse/splitUnderline",
+      "source": "import",
+      "expect": "notStoredForm",
+      "input": "<p><u>a</u><u>b</u></p>",
+      "stored": "<p><u>a</u><u>b</u></p>",
+      "storedUtf8Hex": "3c703e3c753e613c2f753e3c753e623c2f753e3c2f703e"
+    },
+    {
+      "name": "refuse/emptyCode",
+      "source": "import",
+      "expect": "notStoredForm",
+      "input": "<p>a<code></code>b</p>",
+      "stored": "<p>a<code></code>b</p>",
+      "storedUtf8Hex": "3c703e613c636f64653e3c2f636f64653e623c2f703e"
+    },
+    {
+      "name": "refuse/delTag",
+      "source": "verbatim",
+      "expect": "notStoredForm",
+      "input": "<p><del>x</del></p>",
+      "stored": "<p><del>x</del></p>",
+      "storedUtf8Hex": "3c703e3c64656c3e783c2f64656c3e3c2f703e"
+    },
+    {
+      "name": "refuse/strikeTag",
+      "source": "verbatim",
+      "expect": "notStoredForm",
+      "input": "<p><strike>x</strike></p>",
+      "stored": "<p><strike>x</strike></p>",
+      "storedUtf8Hex": "3c703e3c737472696b653e783c2f737472696b653e3c2f703e"
+    },
+    {
+      "name": "refuse/markWithClass",
+      "source": "verbatim",
+      "expect": "notStoredForm",
+      "input": "<p><mark class=\"x\">x</mark></p>",
+      "stored": "<p><mark class=\"x\">x</mark></p>",
+      "storedUtf8Hex": "3c703e3c6d61726b20636c6173733d2278223e783c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "refuse/codeWithStyle",
+      "source": "verbatim",
+      "expect": "attribute",
+      "input": "<p><code style=\"color: red;\">x</code></p>",
+      "stored": "<p><code style=\"color: red;\">x</code></p>",
+      "storedUtf8Hex": "3c703e3c636f6465207374796c653d22636f6c6f723a207265643b223e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "refuse/underlineWithLink",
+      "source": "editor",
+      "expect": "link",
+      "input": "<p><u>a</u> <a href=\"https://example.com\">b</a></p>",
+      "stored": "<p><u>a</u> <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a></p>",
+      "storedAfterFirstTransaction": "<p><u>a</u> <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a></p>",
+      "storedUtf8Hex": "3c703e3c753e613c2f753e203c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e623c2f613e3c2f703e"
+    },
+    {
+      "name": "refuse/linkInsideUnderline",
+      "source": "editor",
+      "expect": "link",
+      "input": "<p><u><a href=\"https://example.com\">a</a></u></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><u>a</u></a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><u>a</u></a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c753e613c2f753e3c2f613e3c2f703e"
+    },
+    {
+      "name": "refuse/codeWithBlockquote",
+      "source": "editor",
+      "expect": "blockquote",
+      "input": "<p><code>a</code></p><blockquote><p>q</p></blockquote>",
+      "stored": "<p><code>a</code></p><blockquote><p>q</p></blockquote>",
+      "storedAfterFirstTransaction": "<p><code>a</code></p><blockquote><p>q</p></blockquote><p></p>",
+      "storedUtf8Hex": "3c703e3c636f64653e613c2f636f64653e3c2f703e3c626c6f636b71756f74653e3c703e713c2f703e3c2f626c6f636b71756f74653e"
+    },
+    {
+      "name": "refuse/highlightWithCodeBlock",
+      "source": "editor",
+      "expect": "codeBlock",
+      "input": "<p><mark>a</mark></p><pre><code>x</code></pre><p></p>",
+      "stored": "<p><mark>a</mark></p><pre><code>x</code></pre><p></p>",
+      "storedAfterFirstTransaction": "<p><mark>a</mark></p><pre><code>x</code></pre><p></p>",
+      "storedUtf8Hex": "3c703e3c6d61726b3e613c2f6d61726b3e3c2f703e3c7072653e3c636f64653e783c2f636f64653e3c2f7072653e3c703e3c2f703e"
+    },
+    {
+      "name": "refuse/strikeWithRule",
+      "source": "editor",
+      "expect": "horizontalRule",
+      "input": "<p><s>a</s></p><hr><p>b</p>",
+      "stored": "<p><s>a</s></p><hr><p>b</p>",
+      "storedAfterFirstTransaction": "<p><s>a</s></p><hr><p>b</p>",
+      "storedUtf8Hex": "3c703e3c733e613c2f733e3c2f703e3c68723e3c703e623c2f703e"
+    },
+    {
+      "name": "refuse/underlineAligned",
+      "source": "editor",
+      "expect": "textAlign",
+      "input": "<p style=\"text-align: center;\"><u>a</u></p>",
+      "stored": "<p style=\"text-align: center;\"><u>a</u></p>",
+      "storedAfterFirstTransaction": "<p style=\"text-align: center;\"><u>a</u></p>",
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e3c753e613c2f753e3c2f703e"
+    },
+    {
+      "name": "refuse/marksInATwoParagraphItem",
+      "source": "editor",
+      "expect": "listItemContent",
+      "input": "<ul><li><p><u>a</u></p><p><code>b</code></p></li></ul><p></p>",
+      "stored": "<ul><li><p><u>a</u></p><p><code>b</code></p></li></ul><p></p>",
+      "storedAfterFirstTransaction": "<ul><li><p><u>a</u></p><p><code>b</code></p></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e3c753e613c2f753e3c2f703e3c703e3c636f64653e623c2f636f64653e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "refuse/underlineInHeadingFour",
+      "source": "import",
+      "expect": "headingLevel",
+      "input": "<h4><u>a</u></h4>",
+      "stored": "<h4><u>a</u></h4>",
+      "storedUtf8Hex": "3c68343e3c753e613c2f753e3c2f68343e"
+    },
+    {
       "name": "refuse/nbspLiteral",
       "source": "verbatim",
       "expect": "notStoredForm",
@@ -2378,7 +2707,7 @@
     {
       "name": "nested/codeInNestedItem",
       "source": "editor",
-      "expect": "inlineCode",
+      "expect": "editable",
       "input": "<ul><li><p>a</p><ul><li><p><code>b</code></p></li></ul></li></ul><p></p>",
       "stored": "<ul><li><p>a</p><ul><li><p><code>b</code></p></li></ul></li></ul><p></p>",
       "storedAfterFirstTransaction": "<ul><li><p>a</p><ul><li><p><code>b</code></p></li></ul></li></ul><p></p>",
@@ -2396,7 +2725,7 @@
     {
       "name": "nested/underlineInNestedItem",
       "source": "editor",
-      "expect": "underline",
+      "expect": "editable",
       "input": "<ul><li><p>a</p><ul><li><p><u>b</u></p></li></ul></li></ul><p></p>",
       "stored": "<ul><li><p>a</p><ul><li><p><u>b</u></p></li></ul></li></ul><p></p>",
       "storedAfterFirstTransaction": "<ul><li><p>a</p><ul><li><p><u>b</u></p></li></ul></li></ul><p></p>",
@@ -8186,7 +8515,7 @@
     {
       "name": "checklist/withUnderline",
       "source": "editor",
-      "expect": "underline",
+      "expect": "editable",
       "input": "<ul data-type=\"taskList\"><li data-type=\"taskItem\" data-checked=\"false\"><p>a</p></li></ul><p><u>u</u></p>",
       "stored": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>a</p></div></li></ul><p><u>u</u></p>",
       "storedAfterFirstTransaction": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>a</p></div></li></ul><p><u>u</u></p>",
@@ -8222,7 +8551,7 @@
     {
       "name": "checklist/codeInTaskItem",
       "source": "editor",
-      "expect": "inlineCode",
+      "expect": "editable",
       "input": "<ul data-type=\"taskList\"><li data-type=\"taskItem\" data-checked=\"true\"><p><code>a</code></p></li></ul><p></p>",
       "stored": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p><code>a</code></p></div></li></ul><p></p>",
       "storedAfterFirstTransaction": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p><code>a</code></p></div></li></ul><p></p>",
@@ -8231,7 +8560,7 @@
     {
       "name": "checklist/highlightInTaskItem",
       "source": "editor",
-      "expect": "highlight",
+      "expect": "editable",
       "input": "<ul data-type=\"taskList\"><li data-type=\"taskItem\" data-checked=\"false\"><p><mark>a</mark></p></li></ul><p></p>",
       "stored": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p><mark>a</mark></p></div></li></ul><p></p>",
       "storedAfterFirstTransaction": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p><mark>a</mark></p></div></li></ul><p></p>",
@@ -8240,7 +8569,7 @@
     {
       "name": "checklist/strikeInTaskItem",
       "source": "editor",
-      "expect": "strike",
+      "expect": "editable",
       "input": "<ul data-type=\"taskList\"><li data-type=\"taskItem\" data-checked=\"true\"><p><s>a</s></p></li></ul><p></p>",
       "stored": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p><s>a</s></p></div></li></ul><p></p>",
       "storedAfterFirstTransaction": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p><s>a</s></p></div></li></ul><p></p>",
@@ -14794,11 +15123,270 @@
         0,
         8
       ],
-      "ios": {
-        "stored": "<p>au s c mb</p>",
-        "why": "The web keeps the underline, strike, code and highlight. v1 has none, so iOS keeps the text and drops the underline, strike, code and highlight.",
-        "reason": "outsideSubset"
-      },
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlDelStrikeAndDecorations",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<del>d</del> <strike>k</strike> <span style=\"text-decoration: underline\">u</span> <span style=\"text-decoration:line-through\">s</span>"
+        }
+      ],
+      "storedAfterEdit": "<p>a<s>d</s> <s>k</s> <u>u</u> <s>s</s>b</p>",
+      "caretAfterEdit": [
+        0,
+        8
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlHighlightColourDropped",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<mark data-color=\"#ff0000\" style=\"background-color: #ff0000\">m</mark>"
+        }
+      ],
+      "storedAfterEdit": "<p>a<mark>m</mark>b</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlBackgroundIsNotHighlight",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<span style=\"background-color: yellow\">n</span>"
+        }
+      ],
+      "storedAfterEdit": "<p>anb</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlMarksAroundAndInsideCode",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<code><b>x</b></code> <b><code>y</code></b> <code><em>z</em></code>"
+        }
+      ],
+      "storedAfterEdit": "<p>a<code>x</code> <code>y</code> <code>z</code>b</p>",
+      "caretAfterEdit": [
+        0,
+        6
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlCodeBlockTextTakesNoMark",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<pre><code><b>x</b> <u>y</u></code></pre>"
+        }
+      ],
+      "storedAfterEdit": "<p>abx y</p>",
+      "caretAfterEdit": [
+        0,
+        5
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlNestedMarksInSchemaOrder",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<mark><u><s><em><b>x</b></em></s></u></mark>"
+        }
+      ],
+      "storedAfterEdit": "<p>a<strong><em><s><u><mark>x</mark></u></s></em></strong>b</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlMarksIntoCode",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><code>abcd</code></p>",
+      "stored": "<p><code>abcd</code></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<b>x</b> <u>y</u>"
+        }
+      ],
+      "storedAfterEdit": "<p><code>ab</code><strong>x</strong> <u>y</u><code>cd</code></p>",
+      "caretAfterEdit": [
+        0,
+        5
+      ],
+      "storedUtf8Hex": "3c703e3c636f64653e616263643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "paste/htmlPasteRulesForEveryMark",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<p> ==h== ~~s~~ *i* `c` **b**</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>ab<mark>h</mark> <s>s</s> <em>i</em> <code>c</code> <strong>b</strong></p>",
+      "caretAfterEdit": [
+        0,
+        11
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlBoldRuleRefusedByCode",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<p> **b** **`c`**</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>ab**b** **<code>c</code>**</p>",
+      "caretAfterEdit": [
+        0,
+        13
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlRulesAroundCode",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<p> `**x**` ==h==</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>ab<code>**x**</code> <mark>h</mark></p>",
+      "caretAfterEdit": [
+        0,
+        9
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/htmlRuleOnTwoParagraphsRefusedOnce",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<p> ~~s~~</p><p><code>~~c~~</code> x</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>ab~~s~~</p><p><code>~~c~~</code> x</p>",
+      "caretAfterEdit": [
+        1,
+        7
+      ],
       "storedUtf8Hex": "3c703e61623c2f703e"
     },
     {
@@ -15633,11 +16221,131 @@
         18
       ],
       "ios": {
-        "stored": "<p>asee site and codeb</p>",
-        "why": "The web keeps the link and the code. v1 has none, so iOS keeps the text and drops the link and the code.",
+        "stored": "<p>asee site and <code>code</code>b</p>",
+        "why": "The web keeps the link. Links are not in the subset until 171-2, so iOS keeps the text and drops the link.",
         "reason": "outsideSubset"
       },
       "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/markdownStrikeAndCode",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteText": " ~~gone~~ and `x`"
+        }
+      ],
+      "storedAfterEdit": "<p>ab<s>gone</s> and <code>x</code></p>",
+      "caretAfterEdit": [
+        0,
+        12
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/textPasteRules",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteText": " ==h== *i* _j_ __k__"
+        }
+      ],
+      "storedAfterEdit": "<p>ab <mark>h</mark> <em>i</em> _j_ <strong>k</strong></p>",
+      "caretAfterEdit": [
+        0,
+        12
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "paste/textIntoCode",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><code>abcd</code></p>",
+      "stored": "<p><code>abcd</code></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteText": "x y"
+        }
+      ],
+      "storedAfterEdit": "<p><code>abx ycd</code></p>",
+      "caretAfterEdit": [
+        0,
+        5
+      ],
+      "storedUtf8Hex": "3c703e3c636f64653e616263643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "paste/textRuleIntoCodeIsRefused",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><code>abcd</code></p>",
+      "stored": "<p><code>abcd</code></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteText": " ==h== "
+        }
+      ],
+      "storedAfterEdit": "<p><code>ab ==h== cd</code></p>",
+      "caretAfterEdit": [
+        0,
+        9
+      ],
+      "storedUtf8Hex": "3c703e3c636f64653e616263643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "paste/textIntoHighlight",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><mark>abcd</mark></p>",
+      "stored": "<p><mark>abcd</mark></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteText": "x\ny"
+        }
+      ],
+      "storedAfterEdit": "<p><mark>abx</mark></p><p><mark>ycd</mark></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e3c6d61726b3e616263643c2f6d61726b3e3c2f703e"
     },
     {
       "name": "paste/markdownQuoteAndRule",
@@ -16264,6 +16972,3543 @@
         3
       ],
       "storedUtf8Hex": "3c703e61266e6273703b3c2f703e"
+    },
+    {
+      "name": "typing/insideCodeStaysStraight",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><code>ab</code></p>",
+      "stored": "<p><code>ab</code></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "typeKeys": " \"x\"--..."
+        }
+      ],
+      "storedAfterEdit": "<p><code>ab \"x\"--...</code></p>",
+      "caretAfterEdit": [
+        0,
+        11
+      ],
+      "storedUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "typing/afterCodeTurnedOffStaysStraight",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><code>ab</code></p>",
+      "stored": "<p><code>ab</code></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "mark": "code"
+        },
+        {
+          "typeKeys": "\"x"
+        }
+      ],
+      "storedAfterEdit": "<p><code>ab</code>\"x</p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "typing/afterCodeThenASpace",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><code>ab</code></p>",
+      "stored": "<p><code>ab</code></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "mark": "code"
+        },
+        {
+          "typeKeys": " \"x\""
+        }
+      ],
+      "storedAfterEdit": "<p><code>ab</code> \u201cx\u201d</p>",
+      "caretAfterEdit": [
+        0,
+        6
+      ],
+      "storedUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "typing/beforeCodeAtTheStart",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><code>ab</code></p>",
+      "stored": "<p><code>ab</code></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "\""
+        }
+      ],
+      "storedAfterEdit": "<p><code>\"ab</code></p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "typing/codeChosenAfterPlainText",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "mark": "code"
+        },
+        {
+          "typeKeys": "\"x\""
+        }
+      ],
+      "storedAfterEdit": "<p>ab<code>\u201dx\"</code></p>",
+      "caretAfterEdit": [
+        0,
+        5
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "typing/inUnderlineAndHighlight",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><u>ab</u> <mark>cd</mark></p>",
+      "stored": "<p><u>ab</u> <mark>cd</mark></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "typeKeys": " \"x\""
+        },
+        {
+          "at": [
+            0,
+            8
+          ]
+        },
+        {
+          "typeKeys": "--'y'"
+        }
+      ],
+      "storedAfterEdit": "<p><u>ab \u201cx\u201d</u> <mark>c\u2014\u2019y\u2019d</mark></p>",
+      "caretAfterEdit": [
+        0,
+        12
+      ],
+      "storedUtf8Hex": "3c703e3c753e61623c2f753e203c6d61726b3e63643c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "mark/underlineOnASelection",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abcd</p>",
+      "stored": "<p>abcd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "mark": "underline"
+        }
+      ],
+      "storedAfterEdit": "<p>a<u>bc</u>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "mark/underlineOffInsideIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><u>abcd</u></p>",
+      "stored": "<p><u>abcd</u></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "mark": "underline"
+        }
+      ],
+      "storedAfterEdit": "<p><u>a</u>bc<u>d</u></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e3c753e616263643c2f753e3c2f703e"
+    },
+    {
+      "name": "mark/underlineAtACaretThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "mark": "underline"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<u>x</u>b</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "mark/underlineTwiceAtACaretTypesPlain",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "mark": "underline"
+        },
+        {
+          "mark": "underline"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>axb</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "mark/underlineAtACaretThenTheCaretMoves",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abc</p>",
+      "stored": "<p>abc</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "mark": "underline"
+        },
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>abxc</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e6162633c2f703e"
+    },
+    {
+      "name": "mark/underlineAtACaretMovedAwayAndBack",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abc</p>",
+      "stored": "<p>abc</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "mark": "underline"
+        },
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>axbc</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e6162633c2f703e"
+    },
+    {
+      "name": "mark/underlineTypeInside",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<u>bc</u>d</p>",
+      "stored": "<p>a<u>bc</u>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<u>bxc</u>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c753e62633c2f753e643c2f703e"
+    },
+    {
+      "name": "mark/underlineTypeAtItsEnd",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<u>bc</u>d</p>",
+      "stored": "<p>a<u>bc</u>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<u>bcx</u>d</p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e613c753e62633c2f753e643c2f703e"
+    },
+    {
+      "name": "mark/underlineTypeAtItsStart",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<u>bc</u>d</p>",
+      "stored": "<p>a<u>bc</u>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>ax<u>bc</u>d</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e613c753e62633c2f753e643c2f703e"
+    },
+    {
+      "name": "mark/underlineTypeAtTheStartOfTheParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><u>ab</u>c</p>",
+      "stored": "<p><u>ab</u>c</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p><u>xab</u>c</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c703e3c753e61623c2f753e633c2f703e"
+    },
+    {
+      "name": "mark/underlineTypeOverASelectionInIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<u>bcd</u>e</p>",
+      "stored": "<p>a<u>bcd</u>e</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<u>bxd</u>e</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c753e6263643c2f753e653c2f703e"
+    },
+    {
+      "name": "mark/underlineEnterThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><u>abcd</u></p>",
+      "stored": "<p><u>abcd</u></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p><u>ab</u></p><p><u>xcd</u></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e3c753e616263643c2f753e3c2f703e"
+    },
+    {
+      "name": "mark/underlineEnterAtItsEndThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<u>bc</u></p>",
+      "stored": "<p>a<u>bc</u></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<u>bc</u></p><p><u>x</u></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e613c753e62633c2f753e3c2f703e"
+    },
+    {
+      "name": "mark/underlineBackspaceItAllThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<u>bc</u>d</p>",
+      "stored": "<p>a<u>bc</u>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<u>x</u>d</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e613c753e62633c2f753e643c2f703e"
+    },
+    {
+      "name": "mark/underlineTypeOverAllOfIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<u>bc</u>d</p>",
+      "stored": "<p>a<u>bc</u>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<u>x</u>d</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e613c753e62633c2f753e643c2f703e"
+    },
+    {
+      "name": "mark/underlineTypeOverItFromBefore",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<u>bc</u>d</p>",
+      "stored": "<p>a<u>bc</u>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>x<u>c</u>d</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c703e613c753e62633c2f753e643c2f703e"
+    },
+    {
+      "name": "mark/underlineBackspaceToTheEndThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<u>bc</u></p>",
+      "stored": "<p>a<u>bc</u></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<u>bx</u></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c753e62633c2f753e3c2f703e"
+    },
+    {
+      "name": "mark/underlineOverAHardBreak",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<br>b</p>",
+      "stored": "<p>a<br>b</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "mark": "underline"
+        }
+      ],
+      "storedAfterEdit": "<p><u>a<br>b</u></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c62723e623c2f703e"
+    },
+    {
+      "name": "mark/underlineAcrossParagraphs",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p><p>cd</p>",
+      "stored": "<p>ab</p><p>cd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "mark": "underline"
+        }
+      ],
+      "storedAfterEdit": "<p>a<u>b</u></p><p><u>c</u>d</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e3c703e63643c2f703e"
+    },
+    {
+      "name": "mark/underlineAcrossListItems",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li><li><p>cd</p></li></ul><p></p>",
+      "stored": "<ul><li><p>ab</p></li><li><p>cd</p></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "mark": "underline"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a<u>b</u></p></li><li><p><u>c</u>d</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "mark/underlineInAHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h2>ab</h2><p></p>",
+      "stored": "<h2>ab</h2><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "mark": "underline"
+        }
+      ],
+      "storedAfterEdit": "<h2><u>ab</u></h2><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c68323e61623c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "mark/strikeOnASelection",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abcd</p>",
+      "stored": "<p>abcd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "mark": "strike"
+        }
+      ],
+      "storedAfterEdit": "<p>a<s>bc</s>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "mark/strikeOffInsideIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><s>abcd</s></p>",
+      "stored": "<p><s>abcd</s></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "mark": "strike"
+        }
+      ],
+      "storedAfterEdit": "<p><s>a</s>bc<s>d</s></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e3c733e616263643c2f733e3c2f703e"
+    },
+    {
+      "name": "mark/strikeAtACaretThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "mark": "strike"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<s>x</s>b</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "mark/strikeTwiceAtACaretTypesPlain",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "mark": "strike"
+        },
+        {
+          "mark": "strike"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>axb</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "mark/strikeAtACaretThenTheCaretMoves",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abc</p>",
+      "stored": "<p>abc</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "mark": "strike"
+        },
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>abxc</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e6162633c2f703e"
+    },
+    {
+      "name": "mark/strikeAtACaretMovedAwayAndBack",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abc</p>",
+      "stored": "<p>abc</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "mark": "strike"
+        },
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>axbc</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e6162633c2f703e"
+    },
+    {
+      "name": "mark/strikeTypeInside",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<s>bc</s>d</p>",
+      "stored": "<p>a<s>bc</s>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<s>bxc</s>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c733e62633c2f733e643c2f703e"
+    },
+    {
+      "name": "mark/strikeTypeAtItsEnd",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<s>bc</s>d</p>",
+      "stored": "<p>a<s>bc</s>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<s>bcx</s>d</p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e613c733e62633c2f733e643c2f703e"
+    },
+    {
+      "name": "mark/strikeTypeAtItsStart",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<s>bc</s>d</p>",
+      "stored": "<p>a<s>bc</s>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>ax<s>bc</s>d</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e613c733e62633c2f733e643c2f703e"
+    },
+    {
+      "name": "mark/strikeTypeAtTheStartOfTheParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><s>ab</s>c</p>",
+      "stored": "<p><s>ab</s>c</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p><s>xab</s>c</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c703e3c733e61623c2f733e633c2f703e"
+    },
+    {
+      "name": "mark/strikeTypeOverASelectionInIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<s>bcd</s>e</p>",
+      "stored": "<p>a<s>bcd</s>e</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<s>bxd</s>e</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c733e6263643c2f733e653c2f703e"
+    },
+    {
+      "name": "mark/strikeEnterThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><s>abcd</s></p>",
+      "stored": "<p><s>abcd</s></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p><s>ab</s></p><p><s>xcd</s></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e3c733e616263643c2f733e3c2f703e"
+    },
+    {
+      "name": "mark/strikeEnterAtItsEndThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<s>bc</s></p>",
+      "stored": "<p>a<s>bc</s></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<s>bc</s></p><p><s>x</s></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e613c733e62633c2f733e3c2f703e"
+    },
+    {
+      "name": "mark/strikeBackspaceItAllThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<s>bc</s>d</p>",
+      "stored": "<p>a<s>bc</s>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<s>x</s>d</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e613c733e62633c2f733e643c2f703e"
+    },
+    {
+      "name": "mark/strikeTypeOverAllOfIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<s>bc</s>d</p>",
+      "stored": "<p>a<s>bc</s>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<s>x</s>d</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e613c733e62633c2f733e643c2f703e"
+    },
+    {
+      "name": "mark/strikeTypeOverItFromBefore",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<s>bc</s>d</p>",
+      "stored": "<p>a<s>bc</s>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>x<s>c</s>d</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c703e613c733e62633c2f733e643c2f703e"
+    },
+    {
+      "name": "mark/strikeBackspaceToTheEndThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<s>bc</s></p>",
+      "stored": "<p>a<s>bc</s></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<s>bx</s></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c733e62633c2f733e3c2f703e"
+    },
+    {
+      "name": "mark/strikeOverAHardBreak",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<br>b</p>",
+      "stored": "<p>a<br>b</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "mark": "strike"
+        }
+      ],
+      "storedAfterEdit": "<p><s>a<br>b</s></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c62723e623c2f703e"
+    },
+    {
+      "name": "mark/strikeAcrossParagraphs",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p><p>cd</p>",
+      "stored": "<p>ab</p><p>cd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "mark": "strike"
+        }
+      ],
+      "storedAfterEdit": "<p>a<s>b</s></p><p><s>c</s>d</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e3c703e63643c2f703e"
+    },
+    {
+      "name": "mark/strikeAcrossListItems",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li><li><p>cd</p></li></ul><p></p>",
+      "stored": "<ul><li><p>ab</p></li><li><p>cd</p></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "mark": "strike"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a<s>b</s></p></li><li><p><s>c</s>d</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "mark/strikeInAHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h2>ab</h2><p></p>",
+      "stored": "<h2>ab</h2><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "mark": "strike"
+        }
+      ],
+      "storedAfterEdit": "<h2><s>ab</s></h2><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c68323e61623c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "mark/codeOnASelection",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abcd</p>",
+      "stored": "<p>abcd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "mark": "code"
+        }
+      ],
+      "storedAfterEdit": "<p>a<code>bc</code>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "mark/codeOffInsideIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><code>abcd</code></p>",
+      "stored": "<p><code>abcd</code></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "mark": "code"
+        }
+      ],
+      "storedAfterEdit": "<p><code>a</code>bc<code>d</code></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e3c636f64653e616263643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "mark/codeAtACaretThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "mark": "code"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<code>x</code>b</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "mark/codeTwiceAtACaretTypesPlain",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "mark": "code"
+        },
+        {
+          "mark": "code"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>axb</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "mark/codeAtACaretThenTheCaretMoves",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abc</p>",
+      "stored": "<p>abc</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "mark": "code"
+        },
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>abxc</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e6162633c2f703e"
+    },
+    {
+      "name": "mark/codeAtACaretMovedAwayAndBack",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abc</p>",
+      "stored": "<p>abc</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "mark": "code"
+        },
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>axbc</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e6162633c2f703e"
+    },
+    {
+      "name": "mark/codeTypeInside",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<code>bc</code>d</p>",
+      "stored": "<p>a<code>bc</code>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<code>bxc</code>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c636f64653e62633c2f636f64653e643c2f703e"
+    },
+    {
+      "name": "mark/codeTypeAtItsEnd",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<code>bc</code>d</p>",
+      "stored": "<p>a<code>bc</code>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<code>bcx</code>d</p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e613c636f64653e62633c2f636f64653e643c2f703e"
+    },
+    {
+      "name": "mark/codeTypeAtItsStart",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<code>bc</code>d</p>",
+      "stored": "<p>a<code>bc</code>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>ax<code>bc</code>d</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e613c636f64653e62633c2f636f64653e643c2f703e"
+    },
+    {
+      "name": "mark/codeTypeAtTheStartOfTheParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><code>ab</code>c</p>",
+      "stored": "<p><code>ab</code>c</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p><code>xab</code>c</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e633c2f703e"
+    },
+    {
+      "name": "mark/codeTypeOverASelectionInIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<code>bcd</code>e</p>",
+      "stored": "<p>a<code>bcd</code>e</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<code>bxd</code>e</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c636f64653e6263643c2f636f64653e653c2f703e"
+    },
+    {
+      "name": "mark/codeEnterThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><code>abcd</code></p>",
+      "stored": "<p><code>abcd</code></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p><code>ab</code></p><p><code>xcd</code></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e3c636f64653e616263643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "mark/codeEnterAtItsEndThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<code>bc</code></p>",
+      "stored": "<p>a<code>bc</code></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<code>bc</code></p><p><code>x</code></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e613c636f64653e62633c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "mark/codeBackspaceItAllThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<code>bc</code>d</p>",
+      "stored": "<p>a<code>bc</code>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<code>x</code>d</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e613c636f64653e62633c2f636f64653e643c2f703e"
+    },
+    {
+      "name": "mark/codeTypeOverAllOfIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<code>bc</code>d</p>",
+      "stored": "<p>a<code>bc</code>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<code>x</code>d</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e613c636f64653e62633c2f636f64653e643c2f703e"
+    },
+    {
+      "name": "mark/codeTypeOverItFromBefore",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<code>bc</code>d</p>",
+      "stored": "<p>a<code>bc</code>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>x<code>c</code>d</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c703e613c636f64653e62633c2f636f64653e643c2f703e"
+    },
+    {
+      "name": "mark/codeBackspaceToTheEndThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<code>bc</code></p>",
+      "stored": "<p>a<code>bc</code></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<code>bx</code></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c636f64653e62633c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "mark/codeOverAHardBreak",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<br>b</p>",
+      "stored": "<p>a<br>b</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "mark": "code"
+        }
+      ],
+      "storedAfterEdit": "<p><code>a<br>b</code></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c62723e623c2f703e"
+    },
+    {
+      "name": "mark/codeAcrossParagraphs",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p><p>cd</p>",
+      "stored": "<p>ab</p><p>cd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "mark": "code"
+        }
+      ],
+      "storedAfterEdit": "<p>a<code>b</code></p><p><code>c</code>d</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e3c703e63643c2f703e"
+    },
+    {
+      "name": "mark/codeAcrossListItems",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li><li><p>cd</p></li></ul><p></p>",
+      "stored": "<ul><li><p>ab</p></li><li><p>cd</p></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "mark": "code"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a<code>b</code></p></li><li><p><code>c</code>d</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "mark/codeInAHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h2>ab</h2><p></p>",
+      "stored": "<h2>ab</h2><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "mark": "code"
+        }
+      ],
+      "storedAfterEdit": "<h2><code>ab</code></h2><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c68323e61623c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "mark/highlightOnASelection",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abcd</p>",
+      "stored": "<p>abcd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "mark": "highlight"
+        }
+      ],
+      "storedAfterEdit": "<p>a<mark>bc</mark>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "mark/highlightOffInsideIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><mark>abcd</mark></p>",
+      "stored": "<p><mark>abcd</mark></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "mark": "highlight"
+        }
+      ],
+      "storedAfterEdit": "<p><mark>a</mark>bc<mark>d</mark></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e3c6d61726b3e616263643c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "mark/highlightAtACaretThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "mark": "highlight"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<mark>x</mark>b</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "mark/highlightTwiceAtACaretTypesPlain",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "mark": "highlight"
+        },
+        {
+          "mark": "highlight"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>axb</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "mark/highlightAtACaretThenTheCaretMoves",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abc</p>",
+      "stored": "<p>abc</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "mark": "highlight"
+        },
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>abxc</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e6162633c2f703e"
+    },
+    {
+      "name": "mark/highlightAtACaretMovedAwayAndBack",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abc</p>",
+      "stored": "<p>abc</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "mark": "highlight"
+        },
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>axbc</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e6162633c2f703e"
+    },
+    {
+      "name": "mark/highlightTypeInside",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<mark>bc</mark>d</p>",
+      "stored": "<p>a<mark>bc</mark>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<mark>bxc</mark>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c6d61726b3e62633c2f6d61726b3e643c2f703e"
+    },
+    {
+      "name": "mark/highlightTypeAtItsEnd",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<mark>bc</mark>d</p>",
+      "stored": "<p>a<mark>bc</mark>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<mark>bcx</mark>d</p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e613c6d61726b3e62633c2f6d61726b3e643c2f703e"
+    },
+    {
+      "name": "mark/highlightTypeAtItsStart",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<mark>bc</mark>d</p>",
+      "stored": "<p>a<mark>bc</mark>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>ax<mark>bc</mark>d</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e613c6d61726b3e62633c2f6d61726b3e643c2f703e"
+    },
+    {
+      "name": "mark/highlightTypeAtTheStartOfTheParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><mark>ab</mark>c</p>",
+      "stored": "<p><mark>ab</mark>c</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p><mark>xab</mark>c</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c703e3c6d61726b3e61623c2f6d61726b3e633c2f703e"
+    },
+    {
+      "name": "mark/highlightTypeOverASelectionInIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<mark>bcd</mark>e</p>",
+      "stored": "<p>a<mark>bcd</mark>e</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<mark>bxd</mark>e</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c6d61726b3e6263643c2f6d61726b3e653c2f703e"
+    },
+    {
+      "name": "mark/highlightEnterThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><mark>abcd</mark></p>",
+      "stored": "<p><mark>abcd</mark></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p><mark>ab</mark></p><p><mark>xcd</mark></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e3c6d61726b3e616263643c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "mark/highlightEnterAtItsEndThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<mark>bc</mark></p>",
+      "stored": "<p>a<mark>bc</mark></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<mark>bc</mark></p><p><mark>x</mark></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e613c6d61726b3e62633c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "mark/highlightBackspaceItAllThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<mark>bc</mark>d</p>",
+      "stored": "<p>a<mark>bc</mark>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<mark>x</mark>d</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e613c6d61726b3e62633c2f6d61726b3e643c2f703e"
+    },
+    {
+      "name": "mark/highlightTypeOverAllOfIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<mark>bc</mark>d</p>",
+      "stored": "<p>a<mark>bc</mark>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<mark>x</mark>d</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e613c6d61726b3e62633c2f6d61726b3e643c2f703e"
+    },
+    {
+      "name": "mark/highlightTypeOverItFromBefore",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<mark>bc</mark>d</p>",
+      "stored": "<p>a<mark>bc</mark>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>x<mark>c</mark>d</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c703e613c6d61726b3e62633c2f6d61726b3e643c2f703e"
+    },
+    {
+      "name": "mark/highlightBackspaceToTheEndThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<mark>bc</mark></p>",
+      "stored": "<p>a<mark>bc</mark></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<mark>bx</mark></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c6d61726b3e62633c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "mark/highlightOverAHardBreak",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<br>b</p>",
+      "stored": "<p>a<br>b</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "mark": "highlight"
+        }
+      ],
+      "storedAfterEdit": "<p><mark>a<br>b</mark></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c62723e623c2f703e"
+    },
+    {
+      "name": "mark/highlightAcrossParagraphs",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p><p>cd</p>",
+      "stored": "<p>ab</p><p>cd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "mark": "highlight"
+        }
+      ],
+      "storedAfterEdit": "<p>a<mark>b</mark></p><p><mark>c</mark>d</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e3c703e63643c2f703e"
+    },
+    {
+      "name": "mark/highlightAcrossListItems",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li><li><p>cd</p></li></ul><p></p>",
+      "stored": "<ul><li><p>ab</p></li><li><p>cd</p></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "mark": "highlight"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a<mark>b</mark></p></li><li><p><mark>c</mark>d</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "mark/highlightInAHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h2>ab</h2><p></p>",
+      "stored": "<h2>ab</h2><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "mark": "highlight"
+        }
+      ],
+      "storedAfterEdit": "<h2><mark>ab</mark></h2><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c68323e61623c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "mark/strikeOverPartlyStruck",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<s>bc</s>d</p>",
+      "stored": "<p>a<s>bc</s>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              4
+            ]
+          ]
+        },
+        {
+          "mark": "strike"
+        }
+      ],
+      "storedAfterEdit": "<p><s>abcd</s></p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e613c733e62633c2f733e643c2f703e"
+    },
+    {
+      "name": "mark/underlineAllThenOff",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abc</p>",
+      "stored": "<p>abc</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "mark": "underline"
+        },
+        {
+          "mark": "underline"
+        }
+      ],
+      "storedAfterEdit": "<p>abc</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e6162633c2f703e"
+    },
+    {
+      "name": "mark/codeOverBoldAndItalic",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><strong>ab</strong><em>cd</em></p>",
+      "stored": "<p><strong>ab</strong><em>cd</em></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              4
+            ]
+          ]
+        },
+        {
+          "mark": "code"
+        }
+      ],
+      "storedAfterEdit": "<p><code>abcd</code></p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e3c7374726f6e673e61623c2f7374726f6e673e3c656d3e63643c2f656d3e3c2f703e"
+    },
+    {
+      "name": "mark/codeOverAllFour",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><u>a</u><s>b</s><mark>c</mark>d</p>",
+      "stored": "<p><u>a</u><s>b</s><mark>c</mark>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              4
+            ]
+          ]
+        },
+        {
+          "mark": "code"
+        }
+      ],
+      "storedAfterEdit": "<p><code>abcd</code></p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e3c753e613c2f753e3c733e623c2f733e3c6d61726b3e633c2f6d61726b3e643c2f703e"
+    },
+    {
+      "name": "mark/boldOverCodeAndText",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><code>ab</code>cd</p>",
+      "stored": "<p><code>ab</code>cd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              4
+            ]
+          ]
+        },
+        {
+          "mark": "bold"
+        }
+      ],
+      "storedAfterEdit": "<p><code>ab</code><strong>cd</strong></p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e63643c2f703e"
+    },
+    {
+      "name": "mark/boldTwiceOverCodeAndText",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><code>ab</code>cd</p>",
+      "stored": "<p><code>ab</code>cd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              4
+            ]
+          ]
+        },
+        {
+          "mark": "bold"
+        },
+        {
+          "mark": "bold"
+        }
+      ],
+      "storedAfterEdit": "<p><code>ab</code>cd</p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e63643c2f703e"
+    },
+    {
+      "name": "mark/highlightOverCodeOnly",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><code>ab</code>cd</p>",
+      "stored": "<p><code>ab</code>cd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "mark": "highlight"
+        }
+      ],
+      "storedAfterEdit": "<p><code>ab</code>cd</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e63643c2f703e"
+    },
+    {
+      "name": "mark/codeOverCodeAndText",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><code>ab</code>cd</p>",
+      "stored": "<p><code>ab</code>cd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              4
+            ]
+          ]
+        },
+        {
+          "mark": "code"
+        }
+      ],
+      "storedAfterEdit": "<p><code>abcd</code></p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e63643c2f703e"
+    },
+    {
+      "name": "mark/codeAtACaretInBold",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><strong>ab</strong></p>",
+      "stored": "<p><strong>ab</strong></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "mark": "code"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p><strong>ab</strong><code>x</code></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e3c7374726f6e673e61623c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "mark/codeOnAndOffAtACaretInBold",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><strong>ab</strong></p>",
+      "stored": "<p><strong>ab</strong></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "mark": "code"
+        },
+        {
+          "mark": "code"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p><strong>ab</strong>x</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e3c7374726f6e673e61623c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "mark/boldAtACaretInCode",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><code>ab</code></p>",
+      "stored": "<p><code>ab</code></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "mark": "bold"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p><code>abx</code></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "mark/codeOffAtTheEndOfCode",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><code>ab</code></p>",
+      "stored": "<p><code>ab</code></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "mark": "code"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p><code>ab</code>x</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "mark/codeOffThenItalicAtTheEndOfCode",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><code>ab</code></p>",
+      "stored": "<p><code>ab</code></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "mark": "code"
+        },
+        {
+          "mark": "italic"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p><code>ab</code><em>x</em></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "mark/allSixOnASelection",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abc</p>",
+      "stored": "<p>abc</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "mark": "highlight"
+        },
+        {
+          "mark": "underline"
+        },
+        {
+          "mark": "strike"
+        },
+        {
+          "mark": "italic"
+        },
+        {
+          "mark": "bold"
+        }
+      ],
+      "storedAfterEdit": "<p><strong><em><s><u><mark>abc</mark></u></s></em></strong></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e6162633c2f703e"
+    },
+    {
+      "name": "mark/allButCodeAtACaret",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "mark": "underline"
+        },
+        {
+          "mark": "bold"
+        },
+        {
+          "mark": "highlight"
+        },
+        {
+          "mark": "strike"
+        },
+        {
+          "mark": "italic"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<strong><em><s><u><mark>x</mark></u></s></em></strong>b</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "mark/highlightOverBoldAndItalicRuns",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><strong>ab</strong><em>cd</em></p>",
+      "stored": "<p><strong>ab</strong><em>cd</em></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "mark": "highlight"
+        }
+      ],
+      "storedAfterEdit": "<p><strong>a<mark>b</mark></strong><em><mark>c</mark>d</em></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e3c7374726f6e673e61623c2f7374726f6e673e3c656d3e63643c2f656d3e3c2f703e"
+    },
+    {
+      "name": "mark/italicAtACaretInHighlight",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><mark>ab</mark></p>",
+      "stored": "<p><mark>ab</mark></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "mark": "italic"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p><mark>a</mark><em><mark>x</mark></em><mark>b</mark></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e3c6d61726b3e61623c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "mark/typeInsideEveryMark",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><strong><em><s><u><mark>ab</mark></u></s></em></strong></p>",
+      "stored": "<p><strong><em><s><u><mark>ab</mark></u></s></em></strong></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p><strong><em><s><u><mark>axb</mark></u></s></em></strong></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e3c7374726f6e673e3c656d3e3c733e3c753e3c6d61726b3e61623c2f6d61726b3e3c2f753e3c2f733e3c2f656d3e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "mark/underlineOffInsideNestedMarks",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><strong><em><s><u><mark>abc</mark></u></s></em></strong></p>",
+      "stored": "<p><strong><em><s><u><mark>abc</mark></u></s></em></strong></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "mark": "underline"
+        }
+      ],
+      "storedAfterEdit": "<p><strong><em><s><u><mark>a</mark></u><mark>b</mark><u><mark>c</mark></u></s></em></strong></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e3c7374726f6e673e3c656d3e3c733e3c753e3c6d61726b3e6162633c2f6d61726b3e3c2f753e3c2f733e3c2f656d3e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "mark/strikeInATaskItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>ab</p></div></li><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>cd</p></div></li></ul><p></p>",
+      "stored": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>ab</p></div></li><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>cd</p></div></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "mark": "strike"
+        }
+      ],
+      "storedAfterEdit": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p><s>ab</s></p></div></li><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p><s>cd</s></p></div></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        2
+      ],
+      "storedUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e61623c2f703e3c2f6469763e3c2f6c693e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e63643c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "mark/codeInANestedItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p><ul><li><p>bc</p></li></ul></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p><ul><li><p>bc</p></li></ul></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "mark": "code"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p><ul><li><p><code>bc</code></p></li></ul></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        2
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c756c3e3c6c693e3c703e62633c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "mark/typeDecomposedInsideCode",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><code>ab</code></p>",
+      "stored": "<p><code>ab</code></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "type": "e\u0301"
+        }
+      ],
+      "storedAfterEdit": "<p><code>ae\u0301b</code></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "mark/underlineADecomposedLetter",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>cafe\u0301 caf\u00e9</p>",
+      "stored": "<p>cafe\u0301 caf\u00e9</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              3
+            ],
+            [
+              0,
+              5
+            ]
+          ]
+        },
+        {
+          "mark": "underline"
+        },
+        {
+          "select": [
+            [
+              0,
+              9
+            ],
+            [
+              0,
+              10
+            ]
+          ]
+        },
+        {
+          "mark": "highlight"
+        }
+      ],
+      "storedAfterEdit": "<p>caf<u>e\u0301</u> caf<mark>\u00e9</mark></p>",
+      "caretAfterEdit": [
+        0,
+        10
+      ],
+      "storedUtf8Hex": "3c703e63616665cc8120636166c3a93c2f703e"
+    },
+    {
+      "name": "mark/shortcutsAtACaret",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "key": "Mod-u"
+        },
+        {
+          "type": "u"
+        },
+        {
+          "key": "Mod-u"
+        },
+        {
+          "key": "Mod-Shift-s"
+        },
+        {
+          "type": "s"
+        },
+        {
+          "key": "Mod-Shift-s"
+        },
+        {
+          "key": "Mod-e"
+        },
+        {
+          "type": "c"
+        },
+        {
+          "key": "Mod-e"
+        },
+        {
+          "key": "Mod-Shift-h"
+        },
+        {
+          "type": "h"
+        }
+      ],
+      "storedAfterEdit": "<p>a<u>u</u><s>s</s><code>c</code><mark>h</mark>b</p>",
+      "caretAfterEdit": [
+        0,
+        5
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "mark/shortcutsOnASelection",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abc</p>",
+      "stored": "<p>abc</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "key": "Mod-b"
+        },
+        {
+          "key": "Mod-i"
+        },
+        {
+          "key": "Mod-u"
+        },
+        {
+          "key": "Mod-Shift-s"
+        },
+        {
+          "key": "Mod-Shift-h"
+        }
+      ],
+      "storedAfterEdit": "<p><strong><em><s><u><mark>abc</mark></u></s></em></strong></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e6162633c2f703e"
+    },
+    {
+      "name": "mark/codeShortcutOnASelection",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><strong>abc</strong></p>",
+      "stored": "<p><strong>abc</strong></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "key": "Mod-e"
+        }
+      ],
+      "storedAfterEdit": "<p><strong>a</strong><code>b</code><strong>c</strong></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e3c7374726f6e673e6162633c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "mark/arrowRightLeavesCodeAtTheEnd",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<code>bc</code></p>",
+      "stored": "<p>a<code>bc</code></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "key": "ArrowRight"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<code>bc</code> x</p>",
+      "caretAfterEdit": [
+        0,
+        5
+      ],
+      "storedUtf8Hex": "3c703e613c636f64653e62633c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "mark/arrowRightLeavesCodeInAHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>z</p><h1><code>bc</code></h1><p></p>",
+      "stored": "<p>z</p><h1><code>bc</code></h1><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            2
+          ]
+        },
+        {
+          "key": "ArrowRight"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>z</p><h1><code>bc</code> x</h1><p></p>",
+      "caretAfterEdit": [
+        1,
+        4
+      ],
+      "storedUtf8Hex": "3c703e7a3c2f703e3c68313e3c636f64653e62633c2f636f64653e3c2f68313e3c703e3c2f703e"
+    },
+    {
+      "name": "mark/arrowRightAtTheEndOfUnderline",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<u>bc</u></p>",
+      "stored": "<p>a<u>bc</u></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "key": "ArrowRight"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<u>bcx</u></p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e613c753e62633c2f753e3c2f703e"
     }
   ]
 }

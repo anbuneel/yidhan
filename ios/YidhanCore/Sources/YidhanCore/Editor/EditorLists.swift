@@ -127,8 +127,11 @@ extension EditorEngine {
                 return .edited(NSRange(location: caret, length: 0))
             }
             if selection.length > 0 {
-                let crosses = string.substring(with: selection).contains("\n")
-                return crosses ? caret(deleteSelection(selection)) : .system
+                guard string.substring(with: selection).contains("\n") else { return .system }
+                let marks = marksAcross(selection)
+                let location = deleteSelection(selection)
+                if let marks { pending = (location, marks) }
+                return caret(location)
             }
             return key == .deleteBackward ? deleteBackward(at: selection.location) : deleteForward(at: selection.location)
         case .tab:

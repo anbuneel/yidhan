@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.33.0', date: '2026-12-19', changes: [
+    { type: 'feature', text: 'On iPhone, notes with underline, strikethrough, inline code or highlight can now be edited. Before, they opened read-only. Four new buttons in the editor toolbar add them, and a hardware keyboard has the same shortcuts as the web' },
+  ] },
   { version: '3.32.0', date: '2026-12-19', changes: [
     { type: 'feature', text: 'The iPhone app can make and restore encrypted backups (.yidhan) in Settings. A backup made on the phone restores on the web, and a web backup restores on the phone. A large library is split into files the web can restore' },
   ] },

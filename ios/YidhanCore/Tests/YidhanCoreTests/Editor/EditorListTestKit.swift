@@ -72,6 +72,7 @@ final class EditorDriver {
                 range = string.rangeOfComposedCharacterSequence(at: range.location - 1)
             }
         }
+        engine.keepMarksOfDeletedSelection(selection)
         engine.storage.deleteCharacters(in: range)
         engine.normalize(NSRange(location: range.location, length: 0))
         selection = NSRange(location: range.location, length: 0)
@@ -81,7 +82,7 @@ final class EditorDriver {
     /// delegate routes it).
     func type(_ text: String) {
         if selection.length > 0, engine.string.substring(with: selection).contains("\n") {
-            let marks = engine.typingState(at: selection).marks
+            let marks = engine.typingMarks(replacing: selection)
             at(engine.replace(selection, with: text, marks: marks))
         } else {
             let attributes = engine.typingAttributes(at: selection)
@@ -126,13 +127,67 @@ final class EditorDriver {
         case .select(let from, let to):
             let start = offset(from)
             select(NSRange(location: start, length: offset(to) - start))
-        case .key(let name): press(Self.key(named: name))
+        case .key(let name):
+            if let mark = Self.shortcutMark(named: name) {
+                toggleMark(mark)
+            } else if name == "ArrowRight" {
+                arrowRight()
+            } else {
+                press(Self.key(named: name))
+            }
+        case .mark(let name): toggleMark(Self.mark(named: name))
         case .type(let text): type(text)
         case .command(let name): command(name)
         case .pasteHTML(let html): paste(.html(html))
         case .pasteText(let text): paste(.pasteText(text, marks: engine.pasteContextMarks(at: selection)))
         case .typeKeys(let text): typeKeys(text)
         case .check(let block): tick(block)
+        }
+    }
+
+    /// The web's mark shortcuts (`Mod-` is Command on iOS), as the app's key commands send them.
+    static func shortcutMark(named name: String) -> EditableMarks? {
+        switch name {
+        case "Mod-b": .bold
+        case "Mod-i": .italic
+        case "Mod-u": .underline
+        case "Mod-Shift-s": .strike
+        case "Mod-e": .code
+        case "Mod-Shift-h": .highlight
+        default: nil
+        }
+    }
+
+    static func mark(named name: String) -> EditableMarks {
+        switch name {
+        case "bold": .bold
+        case "italic": .italic
+        case "underline": .underline
+        case "strike": .strike
+        case "code": .code
+        case "highlight": .highlight
+        default: preconditionFailure("unknown mark \(name)")
+        }
+    }
+
+    /// A mark button or shortcut, as the controller sends it: the engine toggles, and the
+    /// selection stays.
+    func toggleMark(_ mark: EditableMarks) {
+        engine.toggleMark(mark, at: selection)
+        session.contentDidChange()
+    }
+
+    /// ArrowRight, as the text view routes it: out of inline code at a paragraph's end
+    /// (`exitCode`), else a caret move. The corpus records it only at the end of a note,
+    /// where a move goes nowhere.
+    func arrowRight() {
+        if let caret = engine.exitCode(at: selection) {
+            at(caret)
+            session.contentDidChange()
+        } else if selection.length > 0 {
+            at(NSMaxRange(selection))
+        } else if selection.location < engine.string.length {
+            at(NSMaxRange(engine.string.rangeOfComposedCharacterSequence(at: selection.location)))
         }
     }
 
@@ -159,7 +214,7 @@ final class EditorDriver {
     func typeKeys(_ text: String) {
         for character in text.unicodeScalars.map(String.init) {
             if engine.smartTypographyMatch(typing: character, over: selection) != nil {
-                let marks = engine.typingState(at: selection).marks
+                let marks = engine.typingMarks(replacing: selection)
                 let caret = engine.typeWithSmartTypography(character, over: selection, marks: marks).caret
                 selection = NSRange(location: caret, length: 0)
                 session.contentDidChange()

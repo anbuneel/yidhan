@@ -12,12 +12,19 @@ import SwiftSoup
 ///   `font-weight` of `bold`, `bolder` or 500 to 900; `font-weight: 400` clears it.
 /// - Italic from `em`, from `i` unless its style says `font-style: normal`, and from
 ///   `font-style: italic`; `font-style: normal` clears it.
-///   (The `parseHTML` rules of Tiptap's Bold and Italic.)
+/// - Underline from `u` and from a `text-decoration` holding `underline`; strike from
+///   `s`, `del`, `strike` and a `text-decoration` holding `line-through`; inline code
+///   from `code`; highlight from `mark`, with its colour dropped (171-1).
+///   (The `parseHTML` rules of Tiptap's Bold, Italic, Underline, Strike, Code and
+///   Highlight.) Code excludes every other mark, as in the schema: marks around or inside
+///   it are dropped (`EditableMarks.adding`).
+/// - Text in a `pre` takes no mark: it is a code block on the web, whose text holds none,
+///   and its text joins the paragraph when pasted into one.
 ///
 /// What it turns into text, or drops:
 /// - Every other element keeps its text and loses itself: links (a `javascript:` link
-///   too), spans, fonts, colours, sizes, underline, strike, code, highlight, alignment,
-///   classes and every attribute.
+///   too), spans, fonts, colours, sizes, background colours, alignment, classes and
+///   every attribute.
 /// - Block elements the subset lacks (`div`, `blockquote`, `pre`, `h4` to `h6`, `table`,
 ///   `section`) end the paragraph before them, as ProseMirror's `blockTags` do. Table
 ///   cells are not blocks there, so a table's cells run together in one paragraph, as on
@@ -81,6 +88,8 @@ enum PasteHTMLReader {
         /// Real pages and documents nest far less.
         var depth = 0
         static let maxDepth = 48
+        /// False inside a `pre`, whose text takes no mark.
+        var marksAllowed = true
 
         mutating func visit(children: [Node], marks: EditableMarks) {
             guard depth < Self.maxDepth else {
@@ -170,8 +179,8 @@ enum PasteHTMLReader {
                 closeBlock()
                 let keepsWhitespace = tag == "pre"
                 if keepsWhitespace {
-                    var pre = Reader(preserveWhitespace: true, blocks: [], open: nil, pendingItem: pendingItem, lists: lists, listCount: listCount)
-                    pre.visit(children: element.getChildNodes(), marks: inner)
+                    var pre = Reader(preserveWhitespace: true, blocks: [], open: nil, pendingItem: pendingItem, lists: lists, listCount: listCount, marksAllowed: false)
+                    pre.visit(children: element.getChildNodes(), marks: [])
                     pre.closeBlock()
                     blocks.append(contentsOf: pre.blocks)
                     listCount = pre.listCount
@@ -283,27 +292,38 @@ enum PasteHTMLReader {
         /// The marks inside an element: its style first (which can clear an inherited
         /// mark), then its tag's mark, in the order ProseMirror reads them.
         func styled(_ element: Element, _ marks: EditableMarks) -> EditableMarks {
+            guard marksAllowed else { return [] }
             var marks = marks
             let style = Self.declarations(element)
             if let weight = style["font-weight"] {
                 if weight == "400" {
                     marks.remove(.bold)
                 } else if weight.wholeMatch(of: /bold(er)?|[5-9]\d{2,}/) != nil {
-                    marks.insert(.bold)
+                    marks = marks.adding(.bold)
                 }
             }
             if let fontStyle = style["font-style"] {
                 if fontStyle == "normal" {
                     marks.remove(.italic)
                 } else if fontStyle == "italic" {
-                    marks.insert(.italic)
+                    marks = marks.adding(.italic)
                 }
             }
+            // Strike's rule comes before Underline's in the schema's style rules; with no
+            // clearing rule the order changes nothing.
+            if let decoration = style["text-decoration"] {
+                if decoration.contains("line-through") { marks = marks.adding(.strike) }
+                if decoration.contains("underline") { marks = marks.adding(.underline) }
+            }
             switch element.tagName().lowercased() {
-            case "strong": marks.insert(.bold)
-            case "b": if style["font-weight"] != "normal" { marks.insert(.bold) }
-            case "em": marks.insert(.italic)
-            case "i": if style["font-style"] != "normal" { marks.insert(.italic) }
+            case "strong": marks = marks.adding(.bold)
+            case "b": if style["font-weight"] != "normal" { marks = marks.adding(.bold) }
+            case "em": marks = marks.adding(.italic)
+            case "i": if style["font-style"] != "normal" { marks = marks.adding(.italic) }
+            case "u": marks = marks.adding(.underline)
+            case "s", "del", "strike": marks = marks.adding(.strike)
+            case "code": marks = marks.adding(.code)
+            case "mark": marks = marks.adding(.highlight)
             default: break
             }
             return marks

@@ -166,7 +166,7 @@ extension PasteSlice {
     }
 
     /// HTML on the clipboard (a web page, Mail, Notes), read into the v1 subset, then the
-    /// web's paste rules for `*italic*` and `**bold**` (`PasteMarkRules`).
+    /// web's paste rules for marks (`PasteMarkRules`).
     /// Whether clipboard HTML is empty or only whitespace. The web then reads the
     /// clipboard's text instead (`handlePaste`: `getData('text/html').trim()`).
     public static func isBlankHTML(_ html: String) -> Bool {
@@ -184,31 +184,84 @@ extension PasteSlice {
     }
 }
 
-/// Tiptap's paste rules for the two v1 marks (`markPasteRule` in `@tiptap/core`, with the
-/// patterns in `@tiptap/extension-italic` and `@tiptap/extension-bold`). They run over the
-/// text of each pasted paragraph after an HTML or plain-text paste, not after a Markdown
-/// paste. Tiptap runs them in this order, each on the result of the one before: the
-/// extensions in reverse, so Italic before Bold. `^` is the start of each pasted
-/// paragraph.
+/// Tiptap's paste rules for the marks (`markPasteRule` in `@tiptap/core`, with the patterns
+/// in the Highlight, Strike, Italic, Code and Bold extensions; Underline has none). They
+/// run over the text of each pasted paragraph after an HTML or plain-text paste, not
+/// after a Markdown paste. `^` is the start of each pasted paragraph.
+///
+/// Tiptap runs one rule at a time over the whole paste, each on the result of the one
+/// before, in the order of its plugins: the extensions in reverse. So Highlight, Strike,
+/// Italic (`*`, then `_`), Code, then Bold (`**`, then `__`).
+///
+/// Code excludes every other mark. A rule other than Code that matches text with code in
+/// it (from where its own text starts) is refused there, and one refused match makes
+/// Tiptap drop that rule's whole transaction: the rule then changes nothing anywhere in
+/// the paste (`run` returns false when any handler returns null). Code itself is never
+/// refused, and replaces the marks of the text it covers.
 enum PasteMarkRules {
     private static let whitespace = PasteText.jsWhitespace
-    static let rules: [(pattern: NSRegularExpression, mark: EditableMarks)] = [
-        (regex("(?:^|[\(whitespace)])(\\*(?![\(whitespace)]+\\*)((?:[^*]+))\\*(?![\(whitespace)]+\\*))"), .italic),
-        (regex("(?:^|[\(whitespace)])(_(?![\(whitespace)]+_)((?:[^_]+))_(?![\(whitespace)]+_))"), .italic),
-        (regex("(?:^|[\(whitespace)])(\\*\\*(?![\(whitespace)]+\\*\\*)((?:[^*]+))\\*\\*(?![\(whitespace)]+\\*\\*))"), .bold),
-        (regex("(?:^|[\(whitespace)])(__(?![\(whitespace)]+__)((?:[^_]+))__(?![\(whitespace)]+__))"), .bold),
+
+    /// A rule's match: `full` is what goes (the markers and the text), `inner` the text
+    /// that takes the mark. Leading whitespace a pattern needs is in neither.
+    struct Match: Sendable {
+        let full: NSRange
+        let inner: NSRange
+    }
+
+    struct Rule: Sendable {
+        let mark: EditableMarks
+        let find: @Sendable (NSString) -> [Match]
+    }
+
+    static let rules: [Rule] = [
+        delimited("==", "=", .highlight),
+        delimited("~~", "~", .strike),
+        delimited("*", "*", .italic),
+        delimited("_", "_", .italic),
+        Rule(mark: .code, find: code),
+        delimited("**", "*", .bold),
+        delimited("__", "_", .bold),
     ]
 
-    private static func regex(_ pattern: String) -> NSRegularExpression {
-        try! NSRegularExpression(pattern: pattern)
+    /// `(?:^|\s)(M(?!\s+M)((?:[^C]+))M(?!\s+M))`, the pattern of every mark but Code.
+    private static func delimited(_ marker: String, _ character: String, _ mark: EditableMarks) -> Rule {
+        let m = NSRegularExpression.escapedPattern(for: marker)
+        let c = NSRegularExpression.escapedPattern(for: character)
+        let w = whitespace
+        let pattern = try! NSRegularExpression(pattern: "(?:^|[\(w)])(\(m)(?![\(w)]+\(m))((?:[^\(c)]+))\(m)(?![\(w)]+\(m)))")
+        return Rule(mark: mark) { text in
+            pattern.matches(in: text as String, range: NSRange(location: 0, length: text.length)).map {
+                Match(full: $0.range(at: 1), inner: $0.range(at: 2))
+            }
+        }
+    }
+
+    /// Code's `pasteRegexMatch`: `` `x` ``, skipped where a backtick comes right before.
+    private static let codePattern = try! NSRegularExpression(pattern: "`([^`]+)`(?!`)")
+    private static func code(_ text: NSString) -> [Match] {
+        codePattern.matches(in: text as String, range: NSRange(location: 0, length: text.length)).compactMap { match in
+            if match.range.location > 0, text.character(at: match.range.location - 1) == 0x60 { return nil }
+            return Match(full: match.range, inner: match.range(at: 1))
+        }
     }
 
     static func apply(to slice: PasteSlice) -> PasteSlice {
         var slice = slice
+        var paragraphs = slice.blocks.map { PasteCharacters($0.inlines) }
+        for rule in rules {
+            let found = paragraphs.map { rule.find($0.text) }
+            if rule.mark != .code {
+                let refused = zip(paragraphs, found).contains { characters, matches in
+                    matches.contains { characters.hasCode(in: $0.inner.location..<NSMaxRange($0.full)) }
+                }
+                if refused { continue }
+            }
+            for index in paragraphs.indices {
+                paragraphs[index].apply(found[index], mark: rule.mark)
+            }
+        }
         for index in slice.blocks.indices {
-            var characters = PasteCharacters(slice.blocks[index].inlines)
-            for rule in rules { characters.apply(rule.pattern, mark: rule.mark) }
-            slice.blocks[index].inlines = characters.inlines
+            slice.blocks[index].inlines = paragraphs[index].inlines
         }
         return slice
     }
@@ -239,6 +292,9 @@ struct PasteCharacters {
         }
     }
 
+    /// The text a rule reads.
+    var text: NSString { String(utf16CodeUnits: units, count: units.count) as NSString }
+
     var inlines: [EditableInline] {
         var result: [EditableInline] = []
         var index = 0
@@ -256,15 +312,18 @@ struct PasteCharacters {
         return result
     }
 
+    /// Whether any unit in the range is inline code.
+    func hasCode(in range: Range<Int>) -> Bool {
+        range.contains { $0 < marks.count && marks[$0].contains(.code) }
+    }
+
     /// Every match, left to right: the markers go and the captured text takes the mark.
     /// Positions after a match move by what it removed, as Tiptap maps them.
-    mutating func apply(_ pattern: NSRegularExpression, mark: EditableMarks) {
-        let text = String(utf16CodeUnits: units, count: units.count) as NSString
-        let matches = pattern.matches(in: text as String, range: NSRange(location: 0, length: text.length))
+    mutating func apply(_ matches: [PasteMarkRules.Match], mark: EditableMarks) {
         var removed = 0
         for match in matches {
-            let full = match.range(at: 1)
-            let inner = match.range(at: 2)
+            let full = match.full
+            let inner = match.inner
             let fullStart = full.location - removed
             let innerStart = inner.location - removed
             let innerEnd = innerStart + inner.length
@@ -272,7 +331,7 @@ struct PasteCharacters {
             // Closing marker first, then the opening one, as Tiptap deletes them.
             remove(innerEnd..<fullEnd)
             remove(fullStart..<innerStart)
-            for index in fullStart..<(fullStart + inner.length) { marks[index].formUnion(mark) }
+            for index in fullStart..<(fullStart + inner.length) { marks[index] = marks[index].adding(mark) }
             removed += full.length - inner.length
         }
     }

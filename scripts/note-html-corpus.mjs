@@ -104,12 +104,12 @@ function spikeNotEditable() {
   return [
     editor('spike/taskList', '<ul data-type="taskList"><li data-checked="false" data-type="taskItem"><label><input type="checkbox" disabled=""><span></span></label><div><p>todo</p></div></li></ul><p></p>', 'editable'),
     editor('spike/codeBlock', '<pre><code>let x = 1</code></pre><p></p>', 'codeBlock'),
-    editor('spike/inlineCode', '<p>use <code>x</code></p>', 'inlineCode'),
+    editor('spike/inlineCode', '<p>use <code>x</code></p>', 'editable'),
     editor('spike/link', '<p><a target="_blank" rel="noopener noreferrer nofollow" href="https://example.com">link</a></p>', 'link'),
     verbatim('spike/javascriptLink', '<p><a href="javascript:alert(1)">x</a></p>', 'link'),
-    editor('spike/highlight', '<p><mark>marked</mark></p>', 'highlight'),
-    editor('spike/underline', '<p><u>under</u></p>', 'underline'),
-    editor('spike/strike', '<p><s>struck</s></p>', 'strike'),
+    editor('spike/highlight', '<p><mark>marked</mark></p>', 'editable'),
+    editor('spike/underline', '<p><u>under</u></p>', 'editable'),
+    editor('spike/strike', '<p><s>struck</s></p>', 'editable'),
     editor('spike/blockquote', '<blockquote><p>quote</p></blockquote>', 'blockquote'),
     editor('spike/horizontalRule', '<p>a</p><hr><p>b</p>', 'horizontalRule'),
     imported('spike/heading4', '<h4>four</h4>', 'headingLevel'),
@@ -153,10 +153,24 @@ function everyNodeAndMark() {
     editor('mark/boldFromB', '<p><b>bold</b></p>', 'editable'),
     editor('mark/italic', '<p><em>italic</em></p>', 'editable'),
     editor('mark/italicFromI', '<p><i>italic</i></p>', 'editable'),
-    editor('mark/underline', '<p><u>underline</u></p>', 'underline'),
-    editor('mark/strike', '<p><s>strike</s></p>', 'strike'),
-    editor('mark/code', '<p><code>code</code></p>', 'inlineCode'),
-    editor('mark/highlight', '<p><mark>highlight</mark></p>', 'highlight'),
+    editor('mark/underline', '<p><u>underline</u></p>', 'editable'),
+    editor('mark/strike', '<p><s>strike</s></p>', 'editable'),
+    editor('mark/code', '<p><code>code</code></p>', 'editable'),
+    editor('mark/highlight', '<p><mark>highlight</mark></p>', 'editable'),
+    // 171-1: the other spellings the web reads, and what it stores for each.
+    editor('mark/strikeFromDel', '<p><del>struck</del></p>', 'editable'),
+    editor('mark/strikeFromStrikeTag', '<p><strike>struck</strike></p>', 'editable'),
+    editor('mark/underlineFromStyle', '<p><span style="text-decoration: underline">under</span></p>', 'editable'),
+    editor('mark/strikeFromStyle', '<p><span style="text-decoration: line-through">struck</span></p>', 'editable'),
+    editor('mark/bothDecorationsFromStyle', '<p><span style="text-decoration: underline line-through">both</span></p>', 'editable'),
+    editor('mark/highlightColourDropped', '<p><mark data-color="#ffcc00" style="background-color: #ffcc00; color: inherit">warm</mark></p>', 'editable'),
+    editor('mark/classesDropped', '<p><u class="x">u</u><s class="y">s</s><code class="z">c</code><mark class="w">m</mark></p>', 'editable'),
+    editor('mark/codeWithBreak', '<p><code>a<br>b</code></p>', 'editable'),
+    editor('mark/codeKeepsEntities', '<p><code>&lt;div&gt; &amp;&amp; a</code></p>', 'editable'),
+    editor('mark/codeKeepsStraightQuotes', '<p><code>"x" -- \'y\' ...</code></p>', 'editable'),
+    editor('mark/highlightAcrossBreak', '<p><mark>a<br>b</mark></p>', 'editable'),
+    editor('mark/allFourInAHeading', '<h2><u>u</u> <s>s</s> <code>c</code> <mark>m</mark></h2><p></p>', 'editable'),
+    editor('mark/allFourInAList', '<ol><li><p><u>u</u><s>s</s><code>c</code><mark>m</mark></p></li></ol><p></p>', 'editable'),
     editor('mark/link', '<p><a href="https://example.com/a?b=1&amp;c=2">link</a></p>', 'link'),
     editor('mark/mailtoLink', '<p><a href="mailto:someone@example.com">mail</a></p>', 'link'),
     editor('mark/javascriptLinkDroppedByEditor', '<p><a href="javascript:alert(1)">x</a></p>', 'editable'),
@@ -168,7 +182,7 @@ function everyNodeAndMark() {
     editor('align/h2-center', '<h2 style="text-align: center;">aligned</h2><p></p>', 'textAlign'),
     editor('align/h3-right', '<h3 style="text-align: right;">aligned</h3><p></p>', 'textAlign'),
     imported('align/blockquote', '<blockquote style="text-align: center;"><p>q</p></blockquote>', 'blockquote'),
-    editor('mixed/everything', '<h1>Title</h1><p>Some <strong>bold</strong>, <em>italic</em>, <u>under</u>, <s>struck</s>, <code>code</code>, <mark>marked</mark> and <a href="https://example.com">a link</a>.</p><ul><li><p>bullet</p></li></ul><ol><li><p>ordered</p></li></ol><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>task</p></li></ul><blockquote><p>quote</p></blockquote><pre><code>code</code></pre><hr><p style="text-align: center;">centred</p>', 'underline'),
+    editor('mixed/everything', '<h1>Title</h1><p>Some <strong>bold</strong>, <em>italic</em>, <u>under</u>, <s>struck</s>, <code>code</code>, <mark>marked</mark> and <a href="https://example.com">a link</a>.</p><ul><li><p>bullet</p></li></ul><ol><li><p>ordered</p></li></ol><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>task</p></li></ul><blockquote><p>quote</p></blockquote><pre><code>code</code></pre><hr><p style="text-align: center;">centred</p>', 'link'),
   ];
 }
 
@@ -184,12 +198,12 @@ const MARKS = {
 // ProseMirror orders a text node's marks by the schema's mark order, outermost first.
 // The editor's schema gives this order; noteHtmlContract.test.tsx checks it.
 const SCHEMA_MARK_ORDER = ['link', 'bold', 'code', 'italic', 'strike', 'underline', 'highlight'];
-const READ_ONLY_REASON_FOR_MARK = { link: 'link', code: 'inlineCode', strike: 'strike', underline: 'underline', highlight: 'highlight' };
+const READ_ONLY_REASON_FOR_MARK = { link: 'link' };
 
 /** The reason the gate gives for a set of marks: the outermost mark outside the subset. */
 function expectForMarks(names) {
-  // The code mark excludes every other mark, so the editor keeps only code.
-  if (names.includes('code')) return 'inlineCode';
+  // The code mark excludes every other mark, so the editor keeps only code (171-1).
+  if (names.includes('code')) return 'editable';
   const outside = SCHEMA_MARK_ORDER.find((name) => names.includes(name) && READ_ONLY_REASON_FOR_MARK[name]);
   return outside ? READ_ONLY_REASON_FOR_MARK[outside] : 'editable';
 }
@@ -299,6 +313,12 @@ function unicode() {
     editor('unicode/zeroWidth', '<p>a​b‌c‍d﻿e</p>', 'editable'),
     editor('unicode/directionMarks', '<p>a‎b‏c‪d‬e</p>', 'editable'),
     editor('unicode/astralMath', '<p>\u{1d400}\u{1d401}</p>', 'editable'),
+    // 171-1: inside the four marks, composed and decomposed keep their bytes.
+    editor('unicode/composedInCode', '<p><code>caf\u00e9</code></p>', 'editable'),
+    editor('unicode/decomposedInUnderline', '<p><u>cafe\u0301</u></p>', 'editable'),
+    editor('unicode/bothInStrike', '<p><s>caf\u00e9 cafe\u0301</s></p>', 'editable'),
+    editor('unicode/decomposedInHighlight', '<p><mark>cafe\u0301</mark> cafe\u0301</p>', 'editable'),
+    editor('unicode/emojiZwjInCode', '<p><code>\u{1f468}\u200d\u{1f469}\u200d\u{1f467}</code></p>', 'editable'),
     editor('unicode/lineSeparatorByEditor', '<p>a b</p>', 'whitespace'),
     editor('unicode/paragraphSeparatorByEditor', '<p>a b</p>', 'whitespace'),
   ];
@@ -365,9 +385,9 @@ function nestedLists() {
     editor('nested/blockquoteInNestedItem', `${ul(li('a', ul('<li><p>b</p><blockquote><p>q</p></blockquote></li>')))}<p></p>`, 'listItemContent'),
     editor('nested/headingAfterNestedList', `${ul('<li><p>a</p><ul><li><p>b</p></li></ul><h2>h</h2></li>')}<p></p>`, 'listItemContent'),
     editor('nested/linkInNestedItem', `${ul(li('a', ul(li('<a href="https://example.com">b</a>'))))}<p></p>`, 'link'),
-    editor('nested/codeInNestedItem', `${ul(li('a', ul(li('<code>b</code>'))))}<p></p>`, 'inlineCode'),
+    editor('nested/codeInNestedItem', `${ul(li('a', ul(li('<code>b</code>'))))}<p></p>`, 'editable'),
     editor('nested/codeBlockInNestedItem', `${ul(li('a', ul('<li><p>b</p><pre><code>c</code></pre></li>')))}<p></p>`, 'listItemContent'),
-    editor('nested/underlineInNestedItem', `${ul(li('a', ul(li('<u>b</u>'))))}<p></p>`, 'underline'),
+    editor('nested/underlineInNestedItem', `${ul(li('a', ul(li('<u>b</u>'))))}<p></p>`, 'editable'),
     editor('nested/alignedNestedItem', `${ul(li('a', ul('<li><p style="text-align: center;">b</p></li>')))}<p></p>`, 'textAlign'),
     imported('nested/emptyNestedList', '<ul><li><p>a</p><ul></ul></li></ul><p></p>', 'emptyList'),
     imported('nested/attributeOnNestedList', '<ul><li><p>a</p><ul data-type="x"><li><p>b</p></li></ul></li></ul><p></p>', 'attribute'),
@@ -407,6 +427,28 @@ function refusals() {
     verbatim('refuse/comment', '<p>a<!-- note -->b</p>', 'notStoredForm'),
     verbatim('refuse/script', '<p>a</p><script>alert(1)</script>', 'notStoredForm'),
     verbatim('refuse/selfClosingBreakInList', '<ul><li><p>a<br/>b</p></li></ul><p></p>', 'notStoredForm'),
+    // 171-1: marks the editor holds, in forms the web's editor never stores.
+    imported('refuse/highlightColourByImport', '<p><mark data-color="#ffcc00">x</mark></p>', 'notStoredForm'),
+    imported('refuse/dataAttributeOnStrikeByImport', '<p><s data-x="1">x</s></p>', 'notStoredForm'),
+    imported('refuse/boldInsideCodeByImport', '<p><code><strong>a</strong></code></p>', 'notStoredForm'),
+    imported('refuse/codeInsideItalicByImport', '<p><em><code>a</code></em></p>', 'notStoredForm'),
+    imported('refuse/underlineOutsideStrike', '<p><u><s>x</s></u></p>', 'notStoredForm'),
+    imported('refuse/highlightOutsideItalic', '<p><mark><em>x</em></mark></p>', 'notStoredForm'),
+    imported('refuse/splitUnderline', '<p><u>a</u><u>b</u></p>', 'notStoredForm'),
+    imported('refuse/emptyCode', '<p>a<code></code>b</p>', 'notStoredForm'),
+    verbatim('refuse/delTag', '<p><del>x</del></p>', 'notStoredForm'),
+    verbatim('refuse/strikeTag', '<p><strike>x</strike></p>', 'notStoredForm'),
+    verbatim('refuse/markWithClass', '<p><mark class="x">x</mark></p>', 'notStoredForm'),
+    verbatim('refuse/codeWithStyle', '<p><code style="color: red;">x</code></p>', 'attribute'),
+    // 171-1: the four marks open editable only when nothing else outside the subset is there.
+    editor('refuse/underlineWithLink', '<p><u>a</u> <a href="https://example.com">b</a></p>', 'link'),
+    editor('refuse/linkInsideUnderline', '<p><u><a href="https://example.com">a</a></u></p>', 'link'),
+    editor('refuse/codeWithBlockquote', '<p><code>a</code></p><blockquote><p>q</p></blockquote>', 'blockquote'),
+    editor('refuse/highlightWithCodeBlock', '<p><mark>a</mark></p><pre><code>x</code></pre><p></p>', 'codeBlock'),
+    editor('refuse/strikeWithRule', '<p><s>a</s></p><hr><p>b</p>', 'horizontalRule'),
+    editor('refuse/underlineAligned', '<p style="text-align: center;"><u>a</u></p>', 'textAlign'),
+    editor('refuse/marksInATwoParagraphItem', '<ul><li><p><u>a</u></p><p><code>b</code></p></li></ul><p></p>', 'listItemContent'),
+    imported('refuse/underlineInHeadingFour', '<h4><u>a</u></h4>', 'headingLevel'),
     verbatim('refuse/nbspLiteral', '<p>a b</p>', 'notStoredForm'),
   ];
 }
@@ -752,13 +794,13 @@ function checklists() {
     editor('checklist/withLink', `${tl(t(false, 'a'))}<p><a href="https://example.com">l</a></p>`, 'link'),
     editor('checklist/withQuote', `${tl(t(false, 'a'))}<blockquote><p>q</p></blockquote><p></p>`, 'blockquote'),
     editor('checklist/withCodeBlock', `${tl(t(false, 'a'))}<pre><code>c</code></pre><p></p>`, 'codeBlock'),
-    editor('checklist/withUnderline', `${tl(t(false, 'a'))}<p><u>u</u></p>`, 'underline'),
+    editor('checklist/withUnderline', `${tl(t(false, 'a'))}<p><u>u</u></p>`, 'editable'),
     editor('checklist/withAlignedParagraph', `${tl(t(false, 'a'))}<p style="text-align: center;">c</p>`, 'textAlign'),
     editor('checklist/withTwoParagraphItem', `${tl(t(false, 'a'))}${ul('<li><p>b</p><p>c</p></li>')}<p></p>`, 'listItemContent'),
     editor('checklist/linkInTaskItem', `${tl(t(false, '<a href="https://example.com">a</a>'))}<p></p>`, 'link'),
-    editor('checklist/codeInTaskItem', `${tl(t(true, '<code>a</code>'))}<p></p>`, 'inlineCode'),
-    editor('checklist/highlightInTaskItem', `${tl(t(false, '<mark>a</mark>'))}<p></p>`, 'highlight'),
-    editor('checklist/strikeInTaskItem', `${tl(t(true, '<s>a</s>'))}<p></p>`, 'strike'),
+    editor('checklist/codeInTaskItem', `${tl(t(true, '<code>a</code>'))}<p></p>`, 'editable'),
+    editor('checklist/highlightInTaskItem', `${tl(t(false, '<mark>a</mark>'))}<p></p>`, 'editable'),
+    editor('checklist/strikeInTaskItem', `${tl(t(true, '<s>a</s>'))}<p></p>`, 'editable'),
     editor('checklist/alignedTaskItem', `${tl('<li data-type="taskItem" data-checked="false"><p style="text-align: right;">a</p></li>')}<p></p>`, 'textAlign'),
     editor('checklist/twoParagraphsInTaskItem', `${tl('<li data-type="taskItem" data-checked="false"><p>a</p><p>b</p></li>')}<p></p>`, 'listItemContent'),
     editor('checklist/paragraphAfterTaskSublist', `${tl(t(false, 'a', tl(t(false, 'b'))).replace('</p></li></ul></li>', '</p></li></ul><p>c</p></li>'))}<p></p>`, 'listItemContent'),
@@ -1149,8 +1191,19 @@ function pasteEdits() {
     edit('paste/htmlTableBecomesParagraphs', '<p>ab</p>', [at(0, 2), html('<table><tr><td>c1</td><td>c2</td></tr><tr><td>c3</td><td>c4</td></tr></table>')]),
     edit('paste/htmlLink', '<p>ab</p>', [at(0, 1), html('<a href="https://example.com/">site</a>')],
       outsideSubset('<p>asiteb</p>', markText('link'))),
-    edit('paste/htmlUnderlineStrikeCode', '<p>ab</p>', [at(0, 1), html('<u>u</u> <s>s</s> <code>c</code> <mark>m</mark>')],
-      outsideSubset('<p>au s c mb</p>', markText('underline, strike, code and highlight'))),
+    edit('paste/htmlUnderlineStrikeCode', '<p>ab</p>', [at(0, 1), html('<u>u</u> <s>s</s> <code>c</code> <mark>m</mark>')]),
+    // 171-1: the other spellings and styles of the four marks, and what code does to others.
+    edit('paste/htmlDelStrikeAndDecorations', '<p>ab</p>', [at(0, 1), html('<del>d</del> <strike>k</strike> <span style="text-decoration: underline">u</span> <span style="text-decoration:line-through">s</span>')]),
+    edit('paste/htmlHighlightColourDropped', '<p>ab</p>', [at(0, 1), html('<mark data-color="#ff0000" style="background-color: #ff0000">m</mark>')]),
+    edit('paste/htmlBackgroundIsNotHighlight', '<p>ab</p>', [at(0, 1), html('<span style="background-color: yellow">n</span>')]),
+    edit('paste/htmlMarksAroundAndInsideCode', '<p>ab</p>', [at(0, 1), html('<code><b>x</b></code> <b><code>y</code></b> <code><em>z</em></code>')]),
+    edit('paste/htmlCodeBlockTextTakesNoMark', '<p>ab</p>', [at(0, 2), html('<pre><code><b>x</b> <u>y</u></code></pre>')]),
+    edit('paste/htmlNestedMarksInSchemaOrder', '<p>ab</p>', [at(0, 1), html('<mark><u><s><em><b>x</b></em></s></u></mark>')]),
+    edit('paste/htmlMarksIntoCode', '<p><code>abcd</code></p>', [at(0, 2), html('<b>x</b> <u>y</u>')]),
+    edit('paste/htmlPasteRulesForEveryMark', '<p>ab</p>', [at(0, 2), html('<p> ==h== ~~s~~ *i* `c` **b**</p>')]),
+    edit('paste/htmlBoldRuleRefusedByCode', '<p>ab</p>', [at(0, 2), html('<p> **b** **`c`**</p>')]),
+    edit('paste/htmlRulesAroundCode', '<p>ab</p>', [at(0, 2), html('<p> `**x**` ==h==</p>')]),
+    edit('paste/htmlRuleOnTwoParagraphsRefusedOnce', '<p>ab</p>', [at(0, 2), html('<p> ~~s~~</p><p><code>~~c~~</code> x</p>')]),
     edit('paste/htmlBlockquote', '<p>ab</p>', [at(0, 2), html('<blockquote><p>quoted</p></blockquote>')]),
     edit('paste/htmlCodeBlock', '<p>ab</p>', [at(0, 2), html('<pre><code>let x = 1</code></pre>')]),
     edit('paste/htmlHorizontalRule', '<p>ab</p>', [at(0, 2), html('<p>x</p><hr><p>y</p>')],
@@ -1191,7 +1244,12 @@ function pasteEdits() {
     edit('paste/markdownOrderedList', '<p></p>', [at(0, 0), text('1. one\n2. two')]),
     edit('paste/markdownHeadingThree', '<p>ab</p>', [at(0, 1), text('### Small')]),
     edit('paste/markdownLinkAndCode', '<p>ab</p>', [at(0, 1), text('see [site](https://example.com/) and `code`')],
-      outsideSubset('<p>asee site and codeb</p>', markText('link and the code'))),
+      outsideSubset('<p>asee site and <code>code</code>b</p>', 'The web keeps the link. Links are not in the subset until 171-2, so iOS keeps the text and drops the link.')),
+    edit('paste/markdownStrikeAndCode', '<p>ab</p>', [at(0, 2), text(' ~~gone~~ and `x`')]),
+    edit('paste/textPasteRules', '<p>ab</p>', [at(0, 2), text(' ==h== *i* _j_ __k__')]),
+    edit('paste/textIntoCode', '<p><code>abcd</code></p>', [at(0, 2), text('x y')]),
+    edit('paste/textRuleIntoCodeIsRefused', '<p><code>abcd</code></p>', [at(0, 2), text(' ==h== ')]),
+    edit('paste/textIntoHighlight', '<p><mark>abcd</mark></p>', [at(0, 2), text('x\ny')]),
     edit('paste/markdownQuoteAndRule', '<p>ab</p>', [at(0, 2), text('> quoted\n\n---\n\nafter')],
       outsideSubset('<p>abquoted</p><p>after</p>', 'The web keeps the divider line. v1 has none, so iOS drops it.')),
     edit('paste/markdownTaskList', '<p>ab</p>', [at(0, 2), text('- [ ] todo\n- [x] done')]),
@@ -1228,8 +1286,96 @@ function typingEdits() {
     edit('typing/quoteOverASelection', '<p>abc</p>', [select([0, 1], [0, 2]), keys('"')]),
     edit('typing/dashesAcrossExistingText', '<p>a-</p>', [at(0, 2), keys('-')]),
     edit('typing/quoteAfterExistingSpace', '<p>a&nbsp;</p>', [at(0, 2), keys('"')]),
+    // 171-1: Tiptap runs no input rule beside inline code.
+    edit('typing/insideCodeStaysStraight', '<p><code>ab</code></p>', [at(0, 2), keys(' "x"--...')]),
+    edit('typing/afterCodeTurnedOffStaysStraight', '<p><code>ab</code></p>', [at(0, 2), { mark: 'code' }, keys('"x')]),
+    edit('typing/afterCodeThenASpace', '<p><code>ab</code></p>', [at(0, 2), { mark: 'code' }, keys(' "x"')]),
+    edit('typing/beforeCodeAtTheStart', '<p><code>ab</code></p>', [at(0, 0), keys('"')]),
+    edit('typing/codeChosenAfterPlainText', '<p>ab</p>', [at(0, 2), { mark: 'code' }, keys('"x"')]),
+    edit('typing/inUnderlineAndHighlight', '<p><u>ab</u> <mark>cd</mark></p>', [at(0, 2), keys(' "x"'), at(0, 8), keys("--'y'")]),
   ];
 }
+
+/** Underline, strike, inline code and highlight (171-1): toggles, typing, keys. */
+function markEdits() {
+  const at = (block, offset) => ({ at: [block, offset] });
+  const select = (from, to) => ({ select: [from, to] });
+  const key = (name) => ({ key: name });
+  const type = (text) => ({ type: text });
+  const mark = (name) => ({ mark: name });
+  const outsideSubset = (stored, why, caret) => ({ stored, ...(caret ? { caret } : {}), why, reason: 'outsideSubset' });
+  const ul = (...items) => `<ul>${items.map((item) => `<li><p>${item}</p></li>`).join('')}</ul>`;
+  const cases = [];
+  // Each of the four on a selection, and at a caret then typed.
+  for (const name of ['underline', 'strike', 'code', 'highlight']) {
+    cases.push(
+      edit(`mark/${name}OnASelection`, '<p>abcd</p>', [select([0, 1], [0, 3]), mark(name)]),
+      edit(`mark/${name}OffInsideIt`, `<p>${wrapOne(name, 'abcd')}</p>`, [select([0, 1], [0, 3]), mark(name)]),
+      edit(`mark/${name}AtACaretThenType`, '<p>ab</p>', [at(0, 1), mark(name), type('x')]),
+      edit(`mark/${name}TwiceAtACaretTypesPlain`, '<p>ab</p>', [at(0, 1), mark(name), mark(name), type('x')]),
+      edit(`mark/${name}AtACaretThenTheCaretMoves`, '<p>abc</p>', [at(0, 1), mark(name), at(0, 2), type('x')]),
+      edit(`mark/${name}AtACaretMovedAwayAndBack`, '<p>abc</p>', [at(0, 1), mark(name), at(0, 2), at(0, 1), type('x')]),
+      edit(`mark/${name}TypeInside`, `<p>a${wrapOne(name, 'bc')}d</p>`, [at(0, 2), type('x')]),
+      edit(`mark/${name}TypeAtItsEnd`, `<p>a${wrapOne(name, 'bc')}d</p>`, [at(0, 3), type('x')]),
+      edit(`mark/${name}TypeAtItsStart`, `<p>a${wrapOne(name, 'bc')}d</p>`, [at(0, 1), type('x')]),
+      edit(`mark/${name}TypeAtTheStartOfTheParagraph`, `<p>${wrapOne(name, 'ab')}c</p>`, [at(0, 0), type('x')]),
+      edit(`mark/${name}TypeOverASelectionInIt`, `<p>a${wrapOne(name, 'bcd')}e</p>`, [select([0, 2], [0, 3]), type('x')]),
+      edit(`mark/${name}EnterThenType`, `<p>${wrapOne(name, 'abcd')}</p>`, [at(0, 2), key('Enter'), type('x')]),
+      edit(`mark/${name}EnterAtItsEndThenType`, `<p>a${wrapOne(name, 'bc')}</p>`, [at(0, 3), key('Enter'), type('x')]),
+      edit(`mark/${name}BackspaceItAllThenType`, `<p>a${wrapOne(name, 'bc')}d</p>`, [select([0, 1], [0, 3]), key('Backspace'), type('x')]),
+      edit(`mark/${name}TypeOverAllOfIt`, `<p>a${wrapOne(name, 'bc')}d</p>`, [select([0, 1], [0, 3]), type('x')]),
+      edit(`mark/${name}TypeOverItFromBefore`, `<p>a${wrapOne(name, 'bc')}d</p>`, [select([0, 0], [0, 2]), type('x')]),
+      edit(`mark/${name}BackspaceToTheEndThenType`, `<p>a${wrapOne(name, 'bc')}</p>`, [select([0, 2], [0, 3]), key('Backspace'), type('x')]),
+      edit(`mark/${name}OverAHardBreak`, '<p>a<br>b</p>', [select([0, 0], [0, 3]), mark(name)]),
+      edit(`mark/${name}AcrossParagraphs`, '<p>ab</p><p>cd</p>', [select([0, 1], [1, 1]), mark(name)]),
+      edit(`mark/${name}AcrossListItems`, `${ul('ab', 'cd')}<p></p>`, [select([0, 1], [1, 1]), mark(name)]),
+      edit(`mark/${name}InAHeading`, '<h2>ab</h2><p></p>', [select([0, 0], [0, 2]), mark(name)]),
+    );
+  }
+  cases.push(
+    // Over text where only part has the mark.
+    edit('mark/strikeOverPartlyStruck', '<p>a<s>bc</s>d</p>', [select([0, 0], [0, 4]), mark('strike')]),
+    edit('mark/underlineAllThenOff', '<p>abc</p>', [select([0, 0], [0, 3]), mark('underline'), mark('underline')]),
+    // Code excludes every other mark: adding code drops them, and adding to code does nothing.
+    edit('mark/codeOverBoldAndItalic', '<p><strong>ab</strong><em>cd</em></p>', [select([0, 0], [0, 4]), mark('code')]),
+    edit('mark/codeOverAllFour', '<p><u>a</u><s>b</s><mark>c</mark>d</p>', [select([0, 0], [0, 4]), mark('code')]),
+    edit('mark/boldOverCodeAndText', '<p><code>ab</code>cd</p>', [select([0, 0], [0, 4]), mark('bold')]),
+    edit('mark/boldTwiceOverCodeAndText', '<p><code>ab</code>cd</p>', [select([0, 0], [0, 4]), mark('bold'), mark('bold')]),
+    edit('mark/highlightOverCodeOnly', '<p><code>ab</code>cd</p>', [select([0, 0], [0, 2]), mark('highlight')]),
+    edit('mark/codeOverCodeAndText', '<p><code>ab</code>cd</p>', [select([0, 0], [0, 4]), mark('code')]),
+    edit('mark/codeAtACaretInBold', '<p><strong>ab</strong></p>', [at(0, 2), mark('code'), type('x')]),
+    edit('mark/codeOnAndOffAtACaretInBold', '<p><strong>ab</strong></p>', [at(0, 2), mark('code'), mark('code'), type('x')]),
+    edit('mark/boldAtACaretInCode', '<p><code>ab</code></p>', [at(0, 2), mark('bold'), type('x')]),
+    edit('mark/codeOffAtTheEndOfCode', '<p><code>ab</code></p>', [at(0, 2), mark('code'), type('x')]),
+    edit('mark/codeOffThenItalicAtTheEndOfCode', '<p><code>ab</code></p>', [at(0, 2), mark('code'), mark('italic'), type('x')]),
+    // Combinations, written in the schema's order whatever order they were chosen in.
+    edit('mark/allSixOnASelection', '<p>abc</p>', [select([0, 0], [0, 3]), mark('highlight'), mark('underline'), mark('strike'), mark('italic'), mark('bold')]),
+    edit('mark/allButCodeAtACaret', '<p>ab</p>', [at(0, 1), mark('underline'), mark('bold'), mark('highlight'), mark('strike'), mark('italic'), type('x')]),
+    edit('mark/highlightOverBoldAndItalicRuns', '<p><strong>ab</strong><em>cd</em></p>', [select([0, 1], [0, 3]), mark('highlight')]),
+    edit('mark/italicAtACaretInHighlight', '<p><mark>ab</mark></p>', [at(0, 1), mark('italic'), type('x')]),
+    edit('mark/typeInsideEveryMark', '<p><strong><em><s><u><mark>ab</mark></u></s></em></strong></p>', [at(0, 1), type('x')]),
+    edit('mark/underlineOffInsideNestedMarks', '<p><strong><em><s><u><mark>abc</mark></u></s></em></strong></p>', [select([0, 1], [0, 2]), mark('underline')]),
+    edit('mark/strikeInATaskItem', taskList('ab', doneItem('cd')) + '<p></p>', [select([0, 0], [1, 2]), mark('strike')]),
+    edit('mark/codeInANestedItem', `<ul><li><p>a</p>${ul('bc')}</li></ul><p></p>`, [select([1, 0], [1, 2]), mark('code')]),
+    // Composed and decomposed text keeps its bytes under a mark.
+    edit('mark/typeDecomposedInsideCode', '<p><code>ab</code></p>', [at(0, 1), type('e\u0301')]),
+    edit('mark/underlineADecomposedLetter', '<p>cafe\u0301 caf\u00e9</p>', [select([0, 3], [0, 5]), mark('underline'), select([0, 9], [0, 10]), mark('highlight')]),
+    // The web's keyboard shortcuts (Mod is Control in the headless editor).
+    edit('mark/shortcutsAtACaret', '<p>ab</p>', [at(0, 1), key('Mod-u'), type('u'), key('Mod-u'), key('Mod-Shift-s'), type('s'), key('Mod-Shift-s'), key('Mod-e'), type('c'), key('Mod-e'), key('Mod-Shift-h'), type('h')]),
+    edit('mark/shortcutsOnASelection', '<p>abc</p>', [select([0, 0], [0, 3]), key('Mod-b'), key('Mod-i'), key('Mod-u'), key('Mod-Shift-s'), key('Mod-Shift-h')]),
+    edit('mark/codeShortcutOnASelection', '<p><strong>abc</strong></p>', [select([0, 1], [0, 2]), key('Mod-e')]),
+    // Code is exitable: ArrowRight at the very end of a paragraph that ends in code types
+    // a plain space. Anywhere else the headless editor has no browser to move the caret,
+    // so only the end of the note is recorded.
+    edit('mark/arrowRightLeavesCodeAtTheEnd', '<p>a<code>bc</code></p>', [at(0, 3), key('ArrowRight'), type('x')]),
+    edit('mark/arrowRightLeavesCodeInAHeading', '<p>z</p><h1><code>bc</code></h1><p></p>', [at(1, 2), key('ArrowRight'), type('x')]),
+    edit('mark/arrowRightAtTheEndOfUnderline', '<p>a<u>bc</u></p>', [at(0, 3), key('ArrowRight'), type('x')]),
+  );
+  return cases;
+}
+
+const ONE_MARK = { underline: ['<u>', '</u>'], strike: ['<s>', '</s>'], code: ['<code>', '</code>'], highlight: ['<mark>', '</mark>'] };
+const wrapOne = (name, text) => `${ONE_MARK[name][0]}${text}${ONE_MARK[name][1]}`;
 
 export function corpusCases() {
   return [
@@ -1250,6 +1396,7 @@ export function corpusCases() {
     ...checklistCommandEdits(), ...nestedSelectionEdits(),
     ...pasteEdits(),
     ...typingEdits(),
+    ...markEdits(),
   ];
 }
 

@@ -44,8 +44,10 @@ struct WebNoteCorpus: Decodable {
         case typeKeys(String)
         /// A tap on the box of the task item whose paragraph is this textblock (178-2).
         case check(Int)
+        /// A mark button on the toolbar, by the mark's schema name (171-1).
+        case mark(String)
 
-        private enum Keys: String, CodingKey { case at, select, key, type, command, pasteHTML, pasteText, typeKeys, check }
+        private enum Keys: String, CodingKey { case at, select, key, type, command, pasteHTML, pasteText, typeKeys, check, mark }
 
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: Keys.self)
@@ -65,6 +67,8 @@ struct WebNoteCorpus: Decodable {
                 self = .typeKeys(text)
             } else if let block = try container.decodeIfPresent(Int.self, forKey: .check) {
                 self = .check(block)
+            } else if let mark = try container.decodeIfPresent(String.self, forKey: .mark) {
+                self = .mark(mark)
             } else {
                 self = .command(try container.decode(String.self, forKey: .command))
             }

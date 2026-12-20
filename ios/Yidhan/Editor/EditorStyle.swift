@@ -38,11 +38,7 @@ struct EditorStyle {
     /// compounds, so text in a ticked item inside a ticked item is at 36%.
     static func faded(_ color: UIColor, levels: Int = 1) -> UIColor {
         guard levels > 0 else { return color }
-        let alpha = pow(checkedOpacity, CGFloat(levels))
-        return UIColor { traits in
-            let resolved = color.resolvedColor(with: traits)
-            return resolved.withAlphaComponent(resolved.cgColor.alpha * alpha)
-        }
+        return faded(color, opacity: pow(checkedOpacity, CGFloat(levels)))
     }
 
     static func uiColor(_ color: Color) -> UIColor {
@@ -57,7 +53,76 @@ struct EditorStyle {
     }
 
     func font(for kind: EditorBlockKind, marks: EditableMarks) -> UIFont {
-        ReadingFonts.uiFont(Self.textStyle(for: kind).role, bold: marks.contains(.bold), italic: marks.contains(.italic), traits: traits)
+        ReadingFonts.uiFont(
+            Self.textStyle(for: kind).role,
+            bold: marks.contains(.bold),
+            italic: marks.contains(.italic),
+            code: marks.contains(.code),
+            traits: traits
+        )
+    }
+
+    /// Struck text is at 70% opacity, as in the reader (`InlineText`).
+    static let struckOpacity: CGFloat = 0.7
+    /// Behind highlighted text: the accent glow, as in the reader.
+    static let highlight = uiColor(Theme.accentGlow)
+    /// Behind inline code: the secondary background, as in the reader.
+    static let codeBackground = uiColor(Theme.bgSecondary)
+
+    /// What a run's marks draw, as the reader draws them (`InlineText`): its font, an
+    /// underline, a strike through at 70% opacity, the accent glow behind a highlight,
+    /// the secondary background behind inline code. `color` is the block's text colour,
+    /// already faded for ticked items; `struckBlock` strikes the run whatever its marks
+    /// (a ticked task item). A key in `markKeys` that is missing here is taken off.
+    func markAttributes(_ marks: EditableMarks, kind: EditorBlockKind, color: UIColor, struckBlock: Bool) -> [NSAttributedString.Key: Any] {
+        let struck = marks.contains(.strike)
+        var attributes: [NSAttributedString.Key: Any] = [
+            .font: font(for: kind, marks: marks),
+            .foregroundColor: struck ? Self.faded(color, opacity: Self.struckOpacity) : color,
+        ]
+        if struck || struckBlock { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
+        if marks.contains(.underline) { attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue }
+        if marks.contains(.code) {
+            attributes[.backgroundColor] = Self.codeBackground
+        } else if marks.contains(.highlight) {
+            attributes[.backgroundColor] = Self.highlight
+        }
+        return attributes
+    }
+
+    static let markKeys: [NSAttributedString.Key] = [.font, .foregroundColor, .strikethroughStyle, .underlineStyle, .backgroundColor]
+
+    /// Draws a run's marks (`markAttributes`). A hard break draws no underline or
+    /// background, as the reader draws none.
+    func apply(
+        _ marks: EditableMarks,
+        kind: EditorBlockKind,
+        color: UIColor,
+        struckBlock: Bool,
+        to storage: NSMutableAttributedString,
+        range: NSRange
+    ) {
+        let attributes = markAttributes(marks, kind: kind, color: color, struckBlock: struckBlock)
+        for key in Self.markKeys where attributes[key] == nil { storage.removeAttribute(key, range: range) }
+        storage.addAttributes(attributes, range: range)
+        guard attributes[.underlineStyle] != nil || attributes[.backgroundColor] != nil else { return }
+        let text = storage.string as NSString
+        var search = range
+        while search.length > 0 {
+            let found = text.range(of: "\u{2028}", options: .literal, range: search)
+            guard found.location != NSNotFound else { break }
+            storage.removeAttribute(.underlineStyle, range: found)
+            storage.removeAttribute(.backgroundColor, range: found)
+            search = NSRange(location: NSMaxRange(found), length: NSMaxRange(range) - NSMaxRange(found))
+        }
+    }
+
+    /// `color` at a fraction of its opacity.
+    static func faded(_ color: UIColor, opacity: CGFloat) -> UIColor {
+        UIColor { traits in
+            let resolved = color.resolvedColor(with: traits)
+            return resolved.withAlphaComponent(resolved.cgColor.alpha * opacity)
+        }
     }
 
     func color(for kind: EditorBlockKind) -> UIColor {

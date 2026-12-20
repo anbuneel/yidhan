@@ -15,7 +15,8 @@ import Foundation
 ///
 /// How Tiptap runs them (`inputRulesPlugin` in `@tiptap/core`), which this follows:
 /// - Only for typed text, never for a paste, a drop or text already in the note, and not
-///   while an input method composes.
+///   while an input method composes. Never right after inline code, or at the start of a
+///   paragraph that starts with it (171-1).
 /// - The text before the caret is the paragraph's, up to 500 characters, with a hard
 ///   break read as "\n". The part of a match that is already in the note must equal the
 ///   note's text there, where a hard break reads as nothing. So `"` right after a hard
@@ -67,6 +68,14 @@ extension EditorEngine {
         let string = self.string
         let paragraph = self.paragraph(at: selection.location)
         let offset = selection.location - paragraph.content.location
+        // Tiptap runs no input rule beside inline code: when the node before the caret, or
+        // at a paragraph's start the node after it, has a mark with `code` in its spec.
+        // The marks the typed text takes do not matter (171-1).
+        if offset > 0 {
+            if EditorText.marks(at: selection.location - 1, in: storage).contains(.code) { return nil }
+        } else if paragraph.content.length > 0, EditorText.marks(at: selection.location, in: storage).contains(.code) {
+            return nil
+        }
         let windowStart = max(0, offset - 500)
         let before = string.substring(with: NSRange(location: paragraph.content.location + windowStart, length: offset - windowStart))
         // Tiptap's text before the caret reads a hard break as "\n" (its `renderText`).

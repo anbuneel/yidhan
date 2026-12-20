@@ -165,6 +165,56 @@
       "htmlUtf8Hex": "3c68323e3c7374726f6e673e613c2f7374726f6e673e203c656d3e623c2f656d3e3c2f68323e3c703e3c2f703e"
     },
     {
+      "name": "marks/underline",
+      "html": "<p>a<u>u</u>b</p>",
+      "htmlUtf8Hex": "3c703e613c753e753c2f753e623c2f703e"
+    },
+    {
+      "name": "marks/strike",
+      "html": "<p><s>s</s></p>",
+      "htmlUtf8Hex": "3c703e3c733e733c2f733e3c2f703e"
+    },
+    {
+      "name": "marks/code",
+      "html": "<p>a <code>x &lt; y &amp;&amp; \"q\"</code> b</p>",
+      "htmlUtf8Hex": "3c703e61203c636f64653e7820266c743b20792026616d703b26616d703b202271223c2f636f64653e20623c2f703e"
+    },
+    {
+      "name": "marks/highlight",
+      "html": "<p><mark>h</mark></p>",
+      "htmlUtf8Hex": "3c703e3c6d61726b3e683c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "marks/allButCodeNested",
+      "html": "<p><strong><em><s><u><mark>a</mark></u></s></em></strong><u><mark>b</mark></u><mark>c</mark></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e3c656d3e3c733e3c753e3c6d61726b3e613c2f6d61726b3e3c2f753e3c2f733e3c2f656d3e3c2f7374726f6e673e3c753e3c6d61726b3e623c2f6d61726b3e3c2f753e3c6d61726b3e633c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "marks/codeTakesNoOtherMark",
+      "html": "<p><code>ab</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "marks/codeAcrossBreak",
+      "html": "<p><code>a<br>b</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e613c62723e623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "marks/highlightAcrossBreak",
+      "html": "<p><mark>a<br>b</mark></p>",
+      "htmlUtf8Hex": "3c703e3c6d61726b3e613c62723e623c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "marks/newMarksInHeadingAndItem",
+      "html": "<h1><s><u>h</u></s></h1><ul><li><p><code>c</code> <mark>m</mark></p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c68313e3c733e3c753e683c2f753e3c2f733e3c2f68313e3c756c3e3c6c693e3c703e3c636f64653e633c2f636f64653e203c6d61726b3e6d3c2f6d61726b3e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "marks/unicodeInMarks",
+      "html": "<p><code>caf\u00e9</code><u> cafe\u0301</u><mark> \ud83d\udc68\u200d\ud83d\udc69</mark></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e636166c3a93c2f636f64653e3c753e2063616665cc813c2f753e3c6d61726b3e20f09f91a8e2808df09f91a93c2f6d61726b3e3c2f703e"
+    },
+    {
       "name": "text/entities",
       "html": "<p>Fish &amp; chips &lt;3 &gt; 2 \"quotes\" 'single'</p>",
       "htmlUtf8Hex": "3c703e466973682026616d703b20636869707320266c743b33202667743b2032202271756f74657322202773696e676c65273c2f703e"
@@ -2486,8 +2536,63 @@
     },
     {
       "name": "listEdit/paste/htmlUnderlineStrikeCode",
-      "html": "<p>au s c mb</p>",
-      "htmlUtf8Hex": "3c703e617520732063206d623c2f703e"
+      "html": "<p>a<u>u</u> <s>s</s> <code>c</code> <mark>m</mark>b</p>",
+      "htmlUtf8Hex": "3c703e613c753e753c2f753e203c733e733c2f733e203c636f64653e633c2f636f64653e203c6d61726b3e6d3c2f6d61726b3e623c2f703e"
+    },
+    {
+      "name": "listEdit/paste/htmlDelStrikeAndDecorations",
+      "html": "<p>a<s>d</s> <s>k</s> <u>u</u> <s>s</s>b</p>",
+      "htmlUtf8Hex": "3c703e613c733e643c2f733e203c733e6b3c2f733e203c753e753c2f753e203c733e733c2f733e623c2f703e"
+    },
+    {
+      "name": "listEdit/paste/htmlHighlightColourDropped",
+      "html": "<p>a<mark>m</mark>b</p>",
+      "htmlUtf8Hex": "3c703e613c6d61726b3e6d3c2f6d61726b3e623c2f703e"
+    },
+    {
+      "name": "listEdit/paste/htmlBackgroundIsNotHighlight",
+      "html": "<p>anb</p>",
+      "htmlUtf8Hex": "3c703e616e623c2f703e"
+    },
+    {
+      "name": "listEdit/paste/htmlMarksAroundAndInsideCode",
+      "html": "<p>a<code>x</code> <code>y</code> <code>z</code>b</p>",
+      "htmlUtf8Hex": "3c703e613c636f64653e783c2f636f64653e203c636f64653e793c2f636f64653e203c636f64653e7a3c2f636f64653e623c2f703e"
+    },
+    {
+      "name": "listEdit/paste/htmlCodeBlockTextTakesNoMark",
+      "html": "<p>abx y</p>",
+      "htmlUtf8Hex": "3c703e61627820793c2f703e"
+    },
+    {
+      "name": "listEdit/paste/htmlNestedMarksInSchemaOrder",
+      "html": "<p>a<strong><em><s><u><mark>x</mark></u></s></em></strong>b</p>",
+      "htmlUtf8Hex": "3c703e613c7374726f6e673e3c656d3e3c733e3c753e3c6d61726b3e783c2f6d61726b3e3c2f753e3c2f733e3c2f656d3e3c2f7374726f6e673e623c2f703e"
+    },
+    {
+      "name": "listEdit/paste/htmlMarksIntoCode",
+      "html": "<p><code>ab</code><strong>x</strong> <u>y</u><code>cd</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e3c7374726f6e673e783c2f7374726f6e673e203c753e793c2f753e3c636f64653e63643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "listEdit/paste/htmlPasteRulesForEveryMark",
+      "html": "<p>ab<mark>h</mark> <s>s</s> <em>i</em> <code>c</code> <strong>b</strong></p>",
+      "htmlUtf8Hex": "3c703e61623c6d61726b3e683c2f6d61726b3e203c733e733c2f733e203c656d3e693c2f656d3e203c636f64653e633c2f636f64653e203c7374726f6e673e623c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "listEdit/paste/htmlBoldRuleRefusedByCode",
+      "html": "<p>ab**b** **<code>c</code>**</p>",
+      "htmlUtf8Hex": "3c703e61622a2a622a2a202a2a3c636f64653e633c2f636f64653e2a2a3c2f703e"
+    },
+    {
+      "name": "listEdit/paste/htmlRulesAroundCode",
+      "html": "<p>ab<code>**x**</code> <mark>h</mark></p>",
+      "htmlUtf8Hex": "3c703e61623c636f64653e2a2a782a2a3c2f636f64653e203c6d61726b3e683c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "listEdit/paste/htmlRuleOnTwoParagraphsRefusedOnce",
+      "html": "<p>ab~~s~~</p><p><code>~~c~~</code> x</p>",
+      "htmlUtf8Hex": "3c703e61627e7e737e7e3c2f703e3c703e3c636f64653e7e7e637e7e3c2f636f64653e20783c2f703e"
     },
     {
       "name": "listEdit/paste/htmlBlockquote",
@@ -2651,8 +2756,33 @@
     },
     {
       "name": "listEdit/paste/markdownLinkAndCode",
-      "html": "<p>asee site and codeb</p>",
-      "htmlUtf8Hex": "3c703e61736565207369746520616e6420636f6465623c2f703e"
+      "html": "<p>asee site and <code>code</code>b</p>",
+      "htmlUtf8Hex": "3c703e61736565207369746520616e64203c636f64653e636f64653c2f636f64653e623c2f703e"
+    },
+    {
+      "name": "listEdit/paste/markdownStrikeAndCode",
+      "html": "<p>ab<s>gone</s> and <code>x</code></p>",
+      "htmlUtf8Hex": "3c703e61623c733e676f6e653c2f733e20616e64203c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "listEdit/paste/textPasteRules",
+      "html": "<p>ab <mark>h</mark> <em>i</em> _j_ <strong>k</strong></p>",
+      "htmlUtf8Hex": "3c703e6162203c6d61726b3e683c2f6d61726b3e203c656d3e693c2f656d3e205f6a5f203c7374726f6e673e6b3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "listEdit/paste/textIntoCode",
+      "html": "<p><code>abx ycd</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e616278207963643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "listEdit/paste/textRuleIntoCodeIsRefused",
+      "html": "<p><code>ab ==h== cd</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e6162203d3d683d3d2063643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "listEdit/paste/textIntoHighlight",
+      "html": "<p><mark>abx</mark></p><p><mark>ycd</mark></p>",
+      "htmlUtf8Hex": "3c703e3c6d61726b3e6162783c2f6d61726b3e3c2f703e3c703e3c6d61726b3e7963643c2f6d61726b3e3c2f703e"
     },
     {
       "name": "listEdit/paste/markdownQuoteAndRule",
@@ -2780,6 +2910,601 @@
       "htmlUtf8Hex": "3c703e61266e6273703be2809c3c2f703e"
     },
     {
+      "name": "listEdit/typing/insideCodeStaysStraight",
+      "html": "<p><code>ab \"x\"--...</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e6162202278222d2d2e2e2e3c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "listEdit/typing/afterCodeTurnedOffStaysStraight",
+      "html": "<p><code>ab</code>\"x</p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e22783c2f703e"
+    },
+    {
+      "name": "listEdit/typing/afterCodeThenASpace",
+      "html": "<p><code>ab</code> \u201cx\u201d</p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e20e2809c78e2809d3c2f703e"
+    },
+    {
+      "name": "listEdit/typing/beforeCodeAtTheStart",
+      "html": "<p><code>\"ab</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e2261623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "listEdit/typing/codeChosenAfterPlainText",
+      "html": "<p>ab<code>\u201dx\"</code></p>",
+      "htmlUtf8Hex": "3c703e61623c636f64653ee2809d78223c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "listEdit/typing/inUnderlineAndHighlight",
+      "html": "<p><u>ab \u201cx\u201d</u> <mark>c\u2014\u2019y\u2019d</mark></p>",
+      "htmlUtf8Hex": "3c703e3c753e616220e2809c78e2809d3c2f753e203c6d61726b3e63e28094e2809979e28099643c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/underlineOnASelection",
+      "html": "<p>a<u>bc</u>d</p>",
+      "htmlUtf8Hex": "3c703e613c753e62633c2f753e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/underlineOffInsideIt",
+      "html": "<p><u>a</u>bc<u>d</u></p>",
+      "htmlUtf8Hex": "3c703e3c753e613c2f753e62633c753e643c2f753e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/underlineAtACaretThenType",
+      "html": "<p>a<u>x</u>b</p>",
+      "htmlUtf8Hex": "3c703e613c753e783c2f753e623c2f703e"
+    },
+    {
+      "name": "listEdit/mark/underlineTwiceAtACaretTypesPlain",
+      "html": "<p>axb</p>",
+      "htmlUtf8Hex": "3c703e6178623c2f703e"
+    },
+    {
+      "name": "listEdit/mark/underlineAtACaretThenTheCaretMoves",
+      "html": "<p>abxc</p>",
+      "htmlUtf8Hex": "3c703e616278633c2f703e"
+    },
+    {
+      "name": "listEdit/mark/underlineAtACaretMovedAwayAndBack",
+      "html": "<p>axbc</p>",
+      "htmlUtf8Hex": "3c703e617862633c2f703e"
+    },
+    {
+      "name": "listEdit/mark/underlineTypeInside",
+      "html": "<p>a<u>bxc</u>d</p>",
+      "htmlUtf8Hex": "3c703e613c753e6278633c2f753e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/underlineTypeAtItsEnd",
+      "html": "<p>a<u>bcx</u>d</p>",
+      "htmlUtf8Hex": "3c703e613c753e6263783c2f753e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/underlineTypeAtItsStart",
+      "html": "<p>ax<u>bc</u>d</p>",
+      "htmlUtf8Hex": "3c703e61783c753e62633c2f753e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/underlineTypeAtTheStartOfTheParagraph",
+      "html": "<p><u>xab</u>c</p>",
+      "htmlUtf8Hex": "3c703e3c753e7861623c2f753e633c2f703e"
+    },
+    {
+      "name": "listEdit/mark/underlineTypeOverASelectionInIt",
+      "html": "<p>a<u>bxd</u>e</p>",
+      "htmlUtf8Hex": "3c703e613c753e6278643c2f753e653c2f703e"
+    },
+    {
+      "name": "listEdit/mark/underlineEnterThenType",
+      "html": "<p><u>ab</u></p><p><u>xcd</u></p>",
+      "htmlUtf8Hex": "3c703e3c753e61623c2f753e3c2f703e3c703e3c753e7863643c2f753e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/underlineEnterAtItsEndThenType",
+      "html": "<p>a<u>bc</u></p><p><u>x</u></p>",
+      "htmlUtf8Hex": "3c703e613c753e62633c2f753e3c2f703e3c703e3c753e783c2f753e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/underlineBackspaceItAllThenType",
+      "html": "<p>a<u>x</u>d</p>",
+      "htmlUtf8Hex": "3c703e613c753e783c2f753e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/underlineTypeOverAllOfIt",
+      "html": "<p>a<u>x</u>d</p>",
+      "htmlUtf8Hex": "3c703e613c753e783c2f753e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/underlineTypeOverItFromBefore",
+      "html": "<p>x<u>c</u>d</p>",
+      "htmlUtf8Hex": "3c703e783c753e633c2f753e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/underlineBackspaceToTheEndThenType",
+      "html": "<p>a<u>bx</u></p>",
+      "htmlUtf8Hex": "3c703e613c753e62783c2f753e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/underlineOverAHardBreak",
+      "html": "<p><u>a<br>b</u></p>",
+      "htmlUtf8Hex": "3c703e3c753e613c62723e623c2f753e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/underlineAcrossParagraphs",
+      "html": "<p>a<u>b</u></p><p><u>c</u>d</p>",
+      "htmlUtf8Hex": "3c703e613c753e623c2f753e3c2f703e3c703e3c753e633c2f753e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/underlineAcrossListItems",
+      "html": "<ul><li><p>a<u>b</u></p></li><li><p><u>c</u>d</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c753e623c2f753e3c2f703e3c2f6c693e3c6c693e3c703e3c753e633c2f753e643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/underlineInAHeading",
+      "html": "<h2><u>ab</u></h2><p></p>",
+      "htmlUtf8Hex": "3c68323e3c753e61623c2f753e3c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/strikeOnASelection",
+      "html": "<p>a<s>bc</s>d</p>",
+      "htmlUtf8Hex": "3c703e613c733e62633c2f733e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/strikeOffInsideIt",
+      "html": "<p><s>a</s>bc<s>d</s></p>",
+      "htmlUtf8Hex": "3c703e3c733e613c2f733e62633c733e643c2f733e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/strikeAtACaretThenType",
+      "html": "<p>a<s>x</s>b</p>",
+      "htmlUtf8Hex": "3c703e613c733e783c2f733e623c2f703e"
+    },
+    {
+      "name": "listEdit/mark/strikeTwiceAtACaretTypesPlain",
+      "html": "<p>axb</p>",
+      "htmlUtf8Hex": "3c703e6178623c2f703e"
+    },
+    {
+      "name": "listEdit/mark/strikeAtACaretThenTheCaretMoves",
+      "html": "<p>abxc</p>",
+      "htmlUtf8Hex": "3c703e616278633c2f703e"
+    },
+    {
+      "name": "listEdit/mark/strikeAtACaretMovedAwayAndBack",
+      "html": "<p>axbc</p>",
+      "htmlUtf8Hex": "3c703e617862633c2f703e"
+    },
+    {
+      "name": "listEdit/mark/strikeTypeInside",
+      "html": "<p>a<s>bxc</s>d</p>",
+      "htmlUtf8Hex": "3c703e613c733e6278633c2f733e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/strikeTypeAtItsEnd",
+      "html": "<p>a<s>bcx</s>d</p>",
+      "htmlUtf8Hex": "3c703e613c733e6263783c2f733e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/strikeTypeAtItsStart",
+      "html": "<p>ax<s>bc</s>d</p>",
+      "htmlUtf8Hex": "3c703e61783c733e62633c2f733e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/strikeTypeAtTheStartOfTheParagraph",
+      "html": "<p><s>xab</s>c</p>",
+      "htmlUtf8Hex": "3c703e3c733e7861623c2f733e633c2f703e"
+    },
+    {
+      "name": "listEdit/mark/strikeTypeOverASelectionInIt",
+      "html": "<p>a<s>bxd</s>e</p>",
+      "htmlUtf8Hex": "3c703e613c733e6278643c2f733e653c2f703e"
+    },
+    {
+      "name": "listEdit/mark/strikeEnterThenType",
+      "html": "<p><s>ab</s></p><p><s>xcd</s></p>",
+      "htmlUtf8Hex": "3c703e3c733e61623c2f733e3c2f703e3c703e3c733e7863643c2f733e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/strikeEnterAtItsEndThenType",
+      "html": "<p>a<s>bc</s></p><p><s>x</s></p>",
+      "htmlUtf8Hex": "3c703e613c733e62633c2f733e3c2f703e3c703e3c733e783c2f733e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/strikeBackspaceItAllThenType",
+      "html": "<p>a<s>x</s>d</p>",
+      "htmlUtf8Hex": "3c703e613c733e783c2f733e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/strikeTypeOverAllOfIt",
+      "html": "<p>a<s>x</s>d</p>",
+      "htmlUtf8Hex": "3c703e613c733e783c2f733e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/strikeTypeOverItFromBefore",
+      "html": "<p>x<s>c</s>d</p>",
+      "htmlUtf8Hex": "3c703e783c733e633c2f733e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/strikeBackspaceToTheEndThenType",
+      "html": "<p>a<s>bx</s></p>",
+      "htmlUtf8Hex": "3c703e613c733e62783c2f733e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/strikeOverAHardBreak",
+      "html": "<p><s>a<br>b</s></p>",
+      "htmlUtf8Hex": "3c703e3c733e613c62723e623c2f733e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/strikeAcrossParagraphs",
+      "html": "<p>a<s>b</s></p><p><s>c</s>d</p>",
+      "htmlUtf8Hex": "3c703e613c733e623c2f733e3c2f703e3c703e3c733e633c2f733e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/strikeAcrossListItems",
+      "html": "<ul><li><p>a<s>b</s></p></li><li><p><s>c</s>d</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c733e623c2f733e3c2f703e3c2f6c693e3c6c693e3c703e3c733e633c2f733e643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/strikeInAHeading",
+      "html": "<h2><s>ab</s></h2><p></p>",
+      "htmlUtf8Hex": "3c68323e3c733e61623c2f733e3c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeOnASelection",
+      "html": "<p>a<code>bc</code>d</p>",
+      "htmlUtf8Hex": "3c703e613c636f64653e62633c2f636f64653e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeOffInsideIt",
+      "html": "<p><code>a</code>bc<code>d</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e613c2f636f64653e62633c636f64653e643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeAtACaretThenType",
+      "html": "<p>a<code>x</code>b</p>",
+      "htmlUtf8Hex": "3c703e613c636f64653e783c2f636f64653e623c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeTwiceAtACaretTypesPlain",
+      "html": "<p>axb</p>",
+      "htmlUtf8Hex": "3c703e6178623c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeAtACaretThenTheCaretMoves",
+      "html": "<p>abxc</p>",
+      "htmlUtf8Hex": "3c703e616278633c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeAtACaretMovedAwayAndBack",
+      "html": "<p>axbc</p>",
+      "htmlUtf8Hex": "3c703e617862633c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeTypeInside",
+      "html": "<p>a<code>bxc</code>d</p>",
+      "htmlUtf8Hex": "3c703e613c636f64653e6278633c2f636f64653e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeTypeAtItsEnd",
+      "html": "<p>a<code>bcx</code>d</p>",
+      "htmlUtf8Hex": "3c703e613c636f64653e6263783c2f636f64653e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeTypeAtItsStart",
+      "html": "<p>ax<code>bc</code>d</p>",
+      "htmlUtf8Hex": "3c703e61783c636f64653e62633c2f636f64653e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeTypeAtTheStartOfTheParagraph",
+      "html": "<p><code>xab</code>c</p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e7861623c2f636f64653e633c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeTypeOverASelectionInIt",
+      "html": "<p>a<code>bxd</code>e</p>",
+      "htmlUtf8Hex": "3c703e613c636f64653e6278643c2f636f64653e653c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeEnterThenType",
+      "html": "<p><code>ab</code></p><p><code>xcd</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e3c2f703e3c703e3c636f64653e7863643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeEnterAtItsEndThenType",
+      "html": "<p>a<code>bc</code></p><p><code>x</code></p>",
+      "htmlUtf8Hex": "3c703e613c636f64653e62633c2f636f64653e3c2f703e3c703e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeBackspaceItAllThenType",
+      "html": "<p>a<code>x</code>d</p>",
+      "htmlUtf8Hex": "3c703e613c636f64653e783c2f636f64653e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeTypeOverAllOfIt",
+      "html": "<p>a<code>x</code>d</p>",
+      "htmlUtf8Hex": "3c703e613c636f64653e783c2f636f64653e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeTypeOverItFromBefore",
+      "html": "<p>x<code>c</code>d</p>",
+      "htmlUtf8Hex": "3c703e783c636f64653e633c2f636f64653e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeBackspaceToTheEndThenType",
+      "html": "<p>a<code>bx</code></p>",
+      "htmlUtf8Hex": "3c703e613c636f64653e62783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeOverAHardBreak",
+      "html": "<p><code>a<br>b</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e613c62723e623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeAcrossParagraphs",
+      "html": "<p>a<code>b</code></p><p><code>c</code>d</p>",
+      "htmlUtf8Hex": "3c703e613c636f64653e623c2f636f64653e3c2f703e3c703e3c636f64653e633c2f636f64653e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeAcrossListItems",
+      "html": "<ul><li><p>a<code>b</code></p></li><li><p><code>c</code>d</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c636f64653e623c2f636f64653e3c2f703e3c2f6c693e3c6c693e3c703e3c636f64653e633c2f636f64653e643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeInAHeading",
+      "html": "<h2><code>ab</code></h2><p></p>",
+      "htmlUtf8Hex": "3c68323e3c636f64653e61623c2f636f64653e3c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/highlightOnASelection",
+      "html": "<p>a<mark>bc</mark>d</p>",
+      "htmlUtf8Hex": "3c703e613c6d61726b3e62633c2f6d61726b3e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/highlightOffInsideIt",
+      "html": "<p><mark>a</mark>bc<mark>d</mark></p>",
+      "htmlUtf8Hex": "3c703e3c6d61726b3e613c2f6d61726b3e62633c6d61726b3e643c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/highlightAtACaretThenType",
+      "html": "<p>a<mark>x</mark>b</p>",
+      "htmlUtf8Hex": "3c703e613c6d61726b3e783c2f6d61726b3e623c2f703e"
+    },
+    {
+      "name": "listEdit/mark/highlightTwiceAtACaretTypesPlain",
+      "html": "<p>axb</p>",
+      "htmlUtf8Hex": "3c703e6178623c2f703e"
+    },
+    {
+      "name": "listEdit/mark/highlightAtACaretThenTheCaretMoves",
+      "html": "<p>abxc</p>",
+      "htmlUtf8Hex": "3c703e616278633c2f703e"
+    },
+    {
+      "name": "listEdit/mark/highlightAtACaretMovedAwayAndBack",
+      "html": "<p>axbc</p>",
+      "htmlUtf8Hex": "3c703e617862633c2f703e"
+    },
+    {
+      "name": "listEdit/mark/highlightTypeInside",
+      "html": "<p>a<mark>bxc</mark>d</p>",
+      "htmlUtf8Hex": "3c703e613c6d61726b3e6278633c2f6d61726b3e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/highlightTypeAtItsEnd",
+      "html": "<p>a<mark>bcx</mark>d</p>",
+      "htmlUtf8Hex": "3c703e613c6d61726b3e6263783c2f6d61726b3e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/highlightTypeAtItsStart",
+      "html": "<p>ax<mark>bc</mark>d</p>",
+      "htmlUtf8Hex": "3c703e61783c6d61726b3e62633c2f6d61726b3e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/highlightTypeAtTheStartOfTheParagraph",
+      "html": "<p><mark>xab</mark>c</p>",
+      "htmlUtf8Hex": "3c703e3c6d61726b3e7861623c2f6d61726b3e633c2f703e"
+    },
+    {
+      "name": "listEdit/mark/highlightTypeOverASelectionInIt",
+      "html": "<p>a<mark>bxd</mark>e</p>",
+      "htmlUtf8Hex": "3c703e613c6d61726b3e6278643c2f6d61726b3e653c2f703e"
+    },
+    {
+      "name": "listEdit/mark/highlightEnterThenType",
+      "html": "<p><mark>ab</mark></p><p><mark>xcd</mark></p>",
+      "htmlUtf8Hex": "3c703e3c6d61726b3e61623c2f6d61726b3e3c2f703e3c703e3c6d61726b3e7863643c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/highlightEnterAtItsEndThenType",
+      "html": "<p>a<mark>bc</mark></p><p><mark>x</mark></p>",
+      "htmlUtf8Hex": "3c703e613c6d61726b3e62633c2f6d61726b3e3c2f703e3c703e3c6d61726b3e783c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/highlightBackspaceItAllThenType",
+      "html": "<p>a<mark>x</mark>d</p>",
+      "htmlUtf8Hex": "3c703e613c6d61726b3e783c2f6d61726b3e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/highlightTypeOverAllOfIt",
+      "html": "<p>a<mark>x</mark>d</p>",
+      "htmlUtf8Hex": "3c703e613c6d61726b3e783c2f6d61726b3e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/highlightTypeOverItFromBefore",
+      "html": "<p>x<mark>c</mark>d</p>",
+      "htmlUtf8Hex": "3c703e783c6d61726b3e633c2f6d61726b3e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/highlightBackspaceToTheEndThenType",
+      "html": "<p>a<mark>bx</mark></p>",
+      "htmlUtf8Hex": "3c703e613c6d61726b3e62783c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/highlightOverAHardBreak",
+      "html": "<p><mark>a<br>b</mark></p>",
+      "htmlUtf8Hex": "3c703e3c6d61726b3e613c62723e623c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/highlightAcrossParagraphs",
+      "html": "<p>a<mark>b</mark></p><p><mark>c</mark>d</p>",
+      "htmlUtf8Hex": "3c703e613c6d61726b3e623c2f6d61726b3e3c2f703e3c703e3c6d61726b3e633c2f6d61726b3e643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/highlightAcrossListItems",
+      "html": "<ul><li><p>a<mark>b</mark></p></li><li><p><mark>c</mark>d</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c6d61726b3e623c2f6d61726b3e3c2f703e3c2f6c693e3c6c693e3c703e3c6d61726b3e633c2f6d61726b3e643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/highlightInAHeading",
+      "html": "<h2><mark>ab</mark></h2><p></p>",
+      "htmlUtf8Hex": "3c68323e3c6d61726b3e61623c2f6d61726b3e3c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/strikeOverPartlyStruck",
+      "html": "<p><s>abcd</s></p>",
+      "htmlUtf8Hex": "3c703e3c733e616263643c2f733e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/underlineAllThenOff",
+      "html": "<p>abc</p>",
+      "htmlUtf8Hex": "3c703e6162633c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeOverBoldAndItalic",
+      "html": "<p><code>abcd</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e616263643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeOverAllFour",
+      "html": "<p><code>abcd</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e616263643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/boldOverCodeAndText",
+      "html": "<p><code>ab</code><strong>cd</strong></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e3c7374726f6e673e63643c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/boldTwiceOverCodeAndText",
+      "html": "<p><code>ab</code>cd</p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e63643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/highlightOverCodeOnly",
+      "html": "<p><code>ab</code>cd</p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e63643c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeOverCodeAndText",
+      "html": "<p><code>abcd</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e616263643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeAtACaretInBold",
+      "html": "<p><strong>ab</strong><code>x</code></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e61623c2f7374726f6e673e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeOnAndOffAtACaretInBold",
+      "html": "<p><strong>ab</strong>x</p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e61623c2f7374726f6e673e783c2f703e"
+    },
+    {
+      "name": "listEdit/mark/boldAtACaretInCode",
+      "html": "<p><code>abx</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e6162783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeOffAtTheEndOfCode",
+      "html": "<p><code>ab</code>x</p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e783c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeOffThenItalicAtTheEndOfCode",
+      "html": "<p><code>ab</code><em>x</em></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e3c656d3e783c2f656d3e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/allSixOnASelection",
+      "html": "<p><strong><em><s><u><mark>abc</mark></u></s></em></strong></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e3c656d3e3c733e3c753e3c6d61726b3e6162633c2f6d61726b3e3c2f753e3c2f733e3c2f656d3e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/allButCodeAtACaret",
+      "html": "<p>a<strong><em><s><u><mark>x</mark></u></s></em></strong>b</p>",
+      "htmlUtf8Hex": "3c703e613c7374726f6e673e3c656d3e3c733e3c753e3c6d61726b3e783c2f6d61726b3e3c2f753e3c2f733e3c2f656d3e3c2f7374726f6e673e623c2f703e"
+    },
+    {
+      "name": "listEdit/mark/highlightOverBoldAndItalicRuns",
+      "html": "<p><strong>a<mark>b</mark></strong><em><mark>c</mark>d</em></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e613c6d61726b3e623c2f6d61726b3e3c2f7374726f6e673e3c656d3e3c6d61726b3e633c2f6d61726b3e643c2f656d3e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/italicAtACaretInHighlight",
+      "html": "<p><mark>a</mark><em><mark>x</mark></em><mark>b</mark></p>",
+      "htmlUtf8Hex": "3c703e3c6d61726b3e613c2f6d61726b3e3c656d3e3c6d61726b3e783c2f6d61726b3e3c2f656d3e3c6d61726b3e623c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/typeInsideEveryMark",
+      "html": "<p><strong><em><s><u><mark>axb</mark></u></s></em></strong></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e3c656d3e3c733e3c753e3c6d61726b3e6178623c2f6d61726b3e3c2f753e3c2f733e3c2f656d3e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/underlineOffInsideNestedMarks",
+      "html": "<p><strong><em><s><u><mark>a</mark></u><mark>b</mark><u><mark>c</mark></u></s></em></strong></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e3c656d3e3c733e3c753e3c6d61726b3e613c2f6d61726b3e3c2f753e3c6d61726b3e623c2f6d61726b3e3c753e3c6d61726b3e633c2f6d61726b3e3c2f753e3c2f733e3c2f656d3e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/strikeInATaskItem",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p><s>ab</s></p></div></li><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p><s>cd</s></p></div></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e3c733e61623c2f733e3c2f703e3c2f6469763e3c2f6c693e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e3c733e63643c2f733e3c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeInANestedItem",
+      "html": "<ul><li><p>a</p><ul><li><p><code>bc</code></p></li></ul></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c756c3e3c6c693e3c703e3c636f64653e62633c2f636f64653e3c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/typeDecomposedInsideCode",
+      "html": "<p><code>ae\u0301b</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e6165cc81623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/underlineADecomposedLetter",
+      "html": "<p>caf<u>e\u0301</u> caf<mark>\u00e9</mark></p>",
+      "htmlUtf8Hex": "3c703e6361663c753e65cc813c2f753e206361663c6d61726b3ec3a93c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/shortcutsAtACaret",
+      "html": "<p>a<u>u</u><s>s</s><code>c</code><mark>h</mark>b</p>",
+      "htmlUtf8Hex": "3c703e613c753e753c2f753e3c733e733c2f733e3c636f64653e633c2f636f64653e3c6d61726b3e683c2f6d61726b3e623c2f703e"
+    },
+    {
+      "name": "listEdit/mark/shortcutsOnASelection",
+      "html": "<p><strong><em><s><u><mark>abc</mark></u></s></em></strong></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e3c656d3e3c733e3c753e3c6d61726b3e6162633c2f6d61726b3e3c2f753e3c2f733e3c2f656d3e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/codeShortcutOnASelection",
+      "html": "<p><strong>a</strong><code>b</code><strong>c</strong></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e613c2f7374726f6e673e3c636f64653e623c2f636f64653e3c7374726f6e673e633c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/arrowRightLeavesCodeAtTheEnd",
+      "html": "<p>a<code>bc</code> x</p>",
+      "htmlUtf8Hex": "3c703e613c636f64653e62633c2f636f64653e20783c2f703e"
+    },
+    {
+      "name": "listEdit/mark/arrowRightLeavesCodeInAHeading",
+      "html": "<p>z</p><h1><code>bc</code> x</h1><p></p>",
+      "htmlUtf8Hex": "3c703e7a3c2f703e3c68313e3c636f64653e62633c2f636f64653e20783c2f68313e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/mark/arrowRightAtTheEndOfUnderline",
+      "html": "<p>a<u>bcx</u></p>",
+      "htmlUtf8Hex": "3c703e613c753e6263783c2f753e3c2f703e"
+    },
+    {
       "name": "corpus/spike/paragraph",
       "html": "<p>A plain paragraph.</p>",
       "htmlUtf8Hex": "3c703e4120706c61696e207061726167726170682e3c2f703e"
@@ -2895,6 +3620,26 @@
       "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e746f646f3c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
+      "name": "corpus/spike/inlineCode",
+      "html": "<p>use <code>x</code></p>",
+      "htmlUtf8Hex": "3c703e757365203c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/spike/highlight",
+      "html": "<p><mark>marked</mark></p>",
+      "htmlUtf8Hex": "3c703e3c6d61726b3e6d61726b65643c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "corpus/spike/underline",
+      "html": "<p><u>under</u></p>",
+      "htmlUtf8Hex": "3c703e3c753e756e6465723c2f753e3c2f703e"
+    },
+    {
+      "name": "corpus/spike/strike",
+      "html": "<p><s>struck</s></p>",
+      "htmlUtf8Hex": "3c703e3c733e73747275636b3c2f733e3c2f703e"
+    },
+    {
       "name": "corpus/node/paragraph",
       "html": "<p>Paragraph</p>",
       "htmlUtf8Hex": "3c703e5061726167726170683c2f703e"
@@ -2980,9 +3725,104 @@
       "htmlUtf8Hex": "3c703e3c656d3e6974616c69633c2f656d3e3c2f703e"
     },
     {
+      "name": "corpus/mark/underline",
+      "html": "<p><u>underline</u></p>",
+      "htmlUtf8Hex": "3c703e3c753e756e6465726c696e653c2f753e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/strike",
+      "html": "<p><s>strike</s></p>",
+      "htmlUtf8Hex": "3c703e3c733e737472696b653c2f733e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/code",
+      "html": "<p><code>code</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e636f64653c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlight",
+      "html": "<p><mark>highlight</mark></p>",
+      "htmlUtf8Hex": "3c703e3c6d61726b3e686967686c696768743c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeFromDel",
+      "html": "<p><s>struck</s></p>",
+      "htmlUtf8Hex": "3c703e3c733e73747275636b3c2f733e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeFromStrikeTag",
+      "html": "<p><s>struck</s></p>",
+      "htmlUtf8Hex": "3c703e3c733e73747275636b3c2f733e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/underlineFromStyle",
+      "html": "<p><u>under</u></p>",
+      "htmlUtf8Hex": "3c703e3c753e756e6465723c2f753e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeFromStyle",
+      "html": "<p><s>struck</s></p>",
+      "htmlUtf8Hex": "3c703e3c733e73747275636b3c2f733e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/bothDecorationsFromStyle",
+      "html": "<p><s><u>both</u></s></p>",
+      "htmlUtf8Hex": "3c703e3c733e3c753e626f74683c2f753e3c2f733e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlightColourDropped",
+      "html": "<p><mark>warm</mark></p>",
+      "htmlUtf8Hex": "3c703e3c6d61726b3e7761726d3c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/classesDropped",
+      "html": "<p><u>u</u><s>s</s><code>c</code><mark>m</mark></p>",
+      "htmlUtf8Hex": "3c703e3c753e753c2f753e3c733e733c2f733e3c636f64653e633c2f636f64653e3c6d61726b3e6d3c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeWithBreak",
+      "html": "<p><code>a<br>b</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e613c62723e623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeKeepsEntities",
+      "html": "<p><code>&lt;div&gt; &amp;&amp; a</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e266c743b6469762667743b2026616d703b26616d703b20613c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeKeepsStraightQuotes",
+      "html": "<p><code>\"x\" -- 'y' ...</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e227822202d2d20277927202e2e2e3c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlightAcrossBreak",
+      "html": "<p><mark>a<br>b</mark></p>",
+      "htmlUtf8Hex": "3c703e3c6d61726b3e613c62723e623c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/allFourInAHeading",
+      "html": "<h2><u>u</u> <s>s</s> <code>c</code> <mark>m</mark></h2><p></p>",
+      "htmlUtf8Hex": "3c68323e3c753e753c2f753e203c733e733c2f733e203c636f64653e633c2f636f64653e203c6d61726b3e6d3c2f6d61726b3e3c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/allFourInAList",
+      "html": "<ol><li><p><u>u</u><s>s</s><code>c</code><mark>m</mark></p></li></ol><p></p>",
+      "htmlUtf8Hex": "3c6f6c3e3c6c693e3c703e3c753e753c2f753e3c733e733c2f733e3c636f64653e633c2f636f64653e3c6d61726b3e6d3c2f6d61726b3e3c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
       "name": "corpus/mark/javascriptLinkDroppedByEditor",
       "html": "<p>x</p>",
       "htmlUtf8Hex": "3c703e783c2f703e"
+    },
+    {
+      "name": "corpus/nested/link-code",
+      "html": "<p><code>x</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/bold-code",
+      "html": "<p><code>x</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
     },
     {
       "name": "corpus/nested/bold-italic",
@@ -2990,9 +3830,149 @@
       "htmlUtf8Hex": "3c703e3c7374726f6e673e3c656d3e783c2f656d3e3c2f7374726f6e673e3c2f703e"
     },
     {
+      "name": "corpus/nested/bold-strike",
+      "html": "<p><strong><s>x</s></strong></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e3c733e783c2f733e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/bold-underline",
+      "html": "<p><strong><u>x</u></strong></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e3c753e783c2f753e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/bold-highlight",
+      "html": "<p><strong><mark>x</mark></strong></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e3c6d61726b3e783c2f6d61726b3e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/code-link",
+      "html": "<p><code>x</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/code-bold",
+      "html": "<p><code>x</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/code-italic",
+      "html": "<p><code>x</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/code-strike",
+      "html": "<p><code>x</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/code-underline",
+      "html": "<p><code>x</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/code-highlight",
+      "html": "<p><code>x</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
       "name": "corpus/nested/italic-bold",
       "html": "<p><strong><em>x</em></strong></p>",
       "htmlUtf8Hex": "3c703e3c7374726f6e673e3c656d3e783c2f656d3e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/italic-code",
+      "html": "<p><code>x</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/italic-strike",
+      "html": "<p><em><s>x</s></em></p>",
+      "htmlUtf8Hex": "3c703e3c656d3e3c733e783c2f733e3c2f656d3e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/italic-underline",
+      "html": "<p><em><u>x</u></em></p>",
+      "htmlUtf8Hex": "3c703e3c656d3e3c753e783c2f753e3c2f656d3e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/italic-highlight",
+      "html": "<p><em><mark>x</mark></em></p>",
+      "htmlUtf8Hex": "3c703e3c656d3e3c6d61726b3e783c2f6d61726b3e3c2f656d3e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/strike-bold",
+      "html": "<p><strong><s>x</s></strong></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e3c733e783c2f733e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/strike-code",
+      "html": "<p><code>x</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/strike-italic",
+      "html": "<p><em><s>x</s></em></p>",
+      "htmlUtf8Hex": "3c703e3c656d3e3c733e783c2f733e3c2f656d3e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/strike-underline",
+      "html": "<p><s><u>x</u></s></p>",
+      "htmlUtf8Hex": "3c703e3c733e3c753e783c2f753e3c2f733e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/strike-highlight",
+      "html": "<p><s><mark>x</mark></s></p>",
+      "htmlUtf8Hex": "3c703e3c733e3c6d61726b3e783c2f6d61726b3e3c2f733e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/underline-bold",
+      "html": "<p><strong><u>x</u></strong></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e3c753e783c2f753e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/underline-code",
+      "html": "<p><code>x</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/underline-italic",
+      "html": "<p><em><u>x</u></em></p>",
+      "htmlUtf8Hex": "3c703e3c656d3e3c753e783c2f753e3c2f656d3e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/underline-strike",
+      "html": "<p><s><u>x</u></s></p>",
+      "htmlUtf8Hex": "3c703e3c733e3c753e783c2f753e3c2f733e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/underline-highlight",
+      "html": "<p><u><mark>x</mark></u></p>",
+      "htmlUtf8Hex": "3c703e3c753e3c6d61726b3e783c2f6d61726b3e3c2f753e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/highlight-bold",
+      "html": "<p><strong><mark>x</mark></strong></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e3c6d61726b3e783c2f6d61726b3e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/highlight-code",
+      "html": "<p><code>x</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/highlight-italic",
+      "html": "<p><em><mark>x</mark></em></p>",
+      "htmlUtf8Hex": "3c703e3c656d3e3c6d61726b3e783c2f6d61726b3e3c2f656d3e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/highlight-strike",
+      "html": "<p><s><mark>x</mark></s></p>",
+      "htmlUtf8Hex": "3c703e3c733e3c6d61726b3e783c2f6d61726b3e3c2f733e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/highlight-underline",
+      "html": "<p><u><mark>x</mark></u></p>",
+      "htmlUtf8Hex": "3c703e3c753e3c6d61726b3e783c2f6d61726b3e3c2f753e3c2f703e"
     },
     {
       "name": "corpus/nested/chain-italic-bold",
@@ -3008,6 +3988,16 @@
       "name": "corpus/nested/chain-italic-italic",
       "html": "<p><em>x</em></p>",
       "htmlUtf8Hex": "3c703e3c656d3e783c2f656d3e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/chain-underline-italic-bold",
+      "html": "<p><strong><em><u>x</u></em></strong></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e3c656d3e3c753e783c2f753e3c2f656d3e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/chain-strike-bold-italic",
+      "html": "<p><strong><em><s>x</s></em></strong></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e3c656d3e3c733e783c2f733e3c2f656d3e3c2f7374726f6e673e3c2f703e"
     },
     {
       "name": "corpus/nested/partialOverlap",
@@ -3285,6 +4275,31 @@
       "htmlUtf8Hex": "3c703ef09d9080f09d90813c2f703e"
     },
     {
+      "name": "corpus/unicode/composedInCode",
+      "html": "<p><code>caf\u00e9</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e636166c3a93c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/unicode/decomposedInUnderline",
+      "html": "<p><u>cafe\u0301</u></p>",
+      "htmlUtf8Hex": "3c703e3c753e63616665cc813c2f753e3c2f703e"
+    },
+    {
+      "name": "corpus/unicode/bothInStrike",
+      "html": "<p><s>caf\u00e9 cafe\u0301</s></p>",
+      "htmlUtf8Hex": "3c703e3c733e636166c3a92063616665cc813c2f733e3c2f703e"
+    },
+    {
+      "name": "corpus/unicode/decomposedInHighlight",
+      "html": "<p><mark>cafe\u0301</mark> cafe\u0301</p>",
+      "htmlUtf8Hex": "3c703e3c6d61726b3e63616665cc813c2f6d61726b3e2063616665cc813c2f703e"
+    },
+    {
+      "name": "corpus/unicode/emojiZwjInCode",
+      "html": "<p><code>\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653ef09f91a8e2808df09f91a9e2808df09f91a73c2f636f64653e3c2f703e"
+    },
+    {
       "name": "corpus/whitespace/doubleSpaceCollapsed",
       "html": "<p>a b</p>",
       "htmlUtf8Hex": "3c703e6120623c2f703e"
@@ -3433,6 +4448,16 @@
       "name": "corpus/nested/bulletInTaskItem",
       "html": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>a</p><ul><li><p>b</p></li></ul></div></li></ul><p></p>",
       "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e613c2f703e3c756c3e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/codeInNestedItem",
+      "html": "<ul><li><p>a</p><ul><li><p><code>b</code></p></li></ul></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c756c3e3c6c693e3c703e3c636f64653e623c2f636f64653e3c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/underlineInNestedItem",
+      "html": "<ul><li><p>a</p><ul><li><p><u>b</u></p></li></ul></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c756c3e3c6c693e3c703e3c753e623c2f753e3c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
       "name": "corpus/list/returnInsideItem",
@@ -4588,6 +5613,26 @@
       "name": "corpus/checklist/bulletItemStartsWithTaskListByEditor",
       "html": "<ul><li><p></p></li></ul><ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>b</p></div></li></ul><p></p>",
       "htmlUtf8Hex": "3c756c3e3c6c693e3c703e3c2f703e3c2f6c693e3c2f756c3e3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e623c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/checklist/withUnderline",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>a</p></div></li></ul><p><u>u</u></p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e613c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c753e753c2f753e3c2f703e"
+    },
+    {
+      "name": "corpus/checklist/codeInTaskItem",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p><code>a</code></p></div></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e3c636f64653e613c2f636f64653e3c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/checklist/highlightInTaskItem",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p><mark>a</mark></p></div></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e3c6d61726b3e613c2f6d61726b3e3c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/checklist/strikeInTaskItem",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p><s>a</s></p></div></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e3c733e613c2f733e3c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
       "name": "corpus/checklist/returnAtEndOfItem",
@@ -5800,6 +6845,61 @@
       "htmlUtf8Hex": "3c703e61623c2f703e"
     },
     {
+      "name": "corpus/paste/htmlDelStrikeAndDecorations",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/paste/htmlHighlightColourDropped",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/paste/htmlBackgroundIsNotHighlight",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/paste/htmlMarksAroundAndInsideCode",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/paste/htmlCodeBlockTextTakesNoMark",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/paste/htmlNestedMarksInSchemaOrder",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/paste/htmlMarksIntoCode",
+      "html": "<p><code>abcd</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e616263643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/paste/htmlPasteRulesForEveryMark",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/paste/htmlBoldRuleRefusedByCode",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/paste/htmlRulesAroundCode",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/paste/htmlRuleOnTwoParagraphsRefusedOnce",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
       "name": "corpus/paste/htmlBlockquote",
       "html": "<p>ab</p>",
       "htmlUtf8Hex": "3c703e61623c2f703e"
@@ -5965,6 +7065,31 @@
       "htmlUtf8Hex": "3c703e61623c2f703e"
     },
     {
+      "name": "corpus/paste/markdownStrikeAndCode",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/paste/textPasteRules",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/paste/textIntoCode",
+      "html": "<p><code>abcd</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e616263643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/paste/textRuleIntoCodeIsRefused",
+      "html": "<p><code>abcd</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e616263643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/paste/textIntoHighlight",
+      "html": "<p><mark>abcd</mark></p>",
+      "htmlUtf8Hex": "3c703e3c6d61726b3e616263643c2f6d61726b3e3c2f703e"
+    },
+    {
       "name": "corpus/paste/markdownQuoteAndRule",
       "html": "<p>ab</p>",
       "htmlUtf8Hex": "3c703e61623c2f703e"
@@ -6088,6 +7213,601 @@
       "name": "corpus/typing/quoteAfterExistingSpace",
       "html": "<p>a&nbsp;</p>",
       "htmlUtf8Hex": "3c703e61266e6273703b3c2f703e"
+    },
+    {
+      "name": "corpus/typing/insideCodeStaysStraight",
+      "html": "<p><code>ab</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/typing/afterCodeTurnedOffStaysStraight",
+      "html": "<p><code>ab</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/typing/afterCodeThenASpace",
+      "html": "<p><code>ab</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/typing/beforeCodeAtTheStart",
+      "html": "<p><code>ab</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/typing/codeChosenAfterPlainText",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/typing/inUnderlineAndHighlight",
+      "html": "<p><u>ab</u> <mark>cd</mark></p>",
+      "htmlUtf8Hex": "3c703e3c753e61623c2f753e203c6d61726b3e63643c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/underlineOnASelection",
+      "html": "<p>abcd</p>",
+      "htmlUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "corpus/mark/underlineOffInsideIt",
+      "html": "<p><u>abcd</u></p>",
+      "htmlUtf8Hex": "3c703e3c753e616263643c2f753e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/underlineAtACaretThenType",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/mark/underlineTwiceAtACaretTypesPlain",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/mark/underlineAtACaretThenTheCaretMoves",
+      "html": "<p>abc</p>",
+      "htmlUtf8Hex": "3c703e6162633c2f703e"
+    },
+    {
+      "name": "corpus/mark/underlineAtACaretMovedAwayAndBack",
+      "html": "<p>abc</p>",
+      "htmlUtf8Hex": "3c703e6162633c2f703e"
+    },
+    {
+      "name": "corpus/mark/underlineTypeInside",
+      "html": "<p>a<u>bc</u>d</p>",
+      "htmlUtf8Hex": "3c703e613c753e62633c2f753e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/underlineTypeAtItsEnd",
+      "html": "<p>a<u>bc</u>d</p>",
+      "htmlUtf8Hex": "3c703e613c753e62633c2f753e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/underlineTypeAtItsStart",
+      "html": "<p>a<u>bc</u>d</p>",
+      "htmlUtf8Hex": "3c703e613c753e62633c2f753e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/underlineTypeAtTheStartOfTheParagraph",
+      "html": "<p><u>ab</u>c</p>",
+      "htmlUtf8Hex": "3c703e3c753e61623c2f753e633c2f703e"
+    },
+    {
+      "name": "corpus/mark/underlineTypeOverASelectionInIt",
+      "html": "<p>a<u>bcd</u>e</p>",
+      "htmlUtf8Hex": "3c703e613c753e6263643c2f753e653c2f703e"
+    },
+    {
+      "name": "corpus/mark/underlineEnterThenType",
+      "html": "<p><u>abcd</u></p>",
+      "htmlUtf8Hex": "3c703e3c753e616263643c2f753e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/underlineEnterAtItsEndThenType",
+      "html": "<p>a<u>bc</u></p>",
+      "htmlUtf8Hex": "3c703e613c753e62633c2f753e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/underlineBackspaceItAllThenType",
+      "html": "<p>a<u>bc</u>d</p>",
+      "htmlUtf8Hex": "3c703e613c753e62633c2f753e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/underlineTypeOverAllOfIt",
+      "html": "<p>a<u>bc</u>d</p>",
+      "htmlUtf8Hex": "3c703e613c753e62633c2f753e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/underlineTypeOverItFromBefore",
+      "html": "<p>a<u>bc</u>d</p>",
+      "htmlUtf8Hex": "3c703e613c753e62633c2f753e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/underlineBackspaceToTheEndThenType",
+      "html": "<p>a<u>bc</u></p>",
+      "htmlUtf8Hex": "3c703e613c753e62633c2f753e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/underlineOverAHardBreak",
+      "html": "<p>a<br>b</p>",
+      "htmlUtf8Hex": "3c703e613c62723e623c2f703e"
+    },
+    {
+      "name": "corpus/mark/underlineAcrossParagraphs",
+      "html": "<p>ab</p><p>cd</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e3c703e63643c2f703e"
+    },
+    {
+      "name": "corpus/mark/underlineAcrossListItems",
+      "html": "<ul><li><p>ab</p></li><li><p>cd</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/underlineInAHeading",
+      "html": "<h2>ab</h2><p></p>",
+      "htmlUtf8Hex": "3c68323e61623c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeOnASelection",
+      "html": "<p>abcd</p>",
+      "htmlUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeOffInsideIt",
+      "html": "<p><s>abcd</s></p>",
+      "htmlUtf8Hex": "3c703e3c733e616263643c2f733e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeAtACaretThenType",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeTwiceAtACaretTypesPlain",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeAtACaretThenTheCaretMoves",
+      "html": "<p>abc</p>",
+      "htmlUtf8Hex": "3c703e6162633c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeAtACaretMovedAwayAndBack",
+      "html": "<p>abc</p>",
+      "htmlUtf8Hex": "3c703e6162633c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeTypeInside",
+      "html": "<p>a<s>bc</s>d</p>",
+      "htmlUtf8Hex": "3c703e613c733e62633c2f733e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeTypeAtItsEnd",
+      "html": "<p>a<s>bc</s>d</p>",
+      "htmlUtf8Hex": "3c703e613c733e62633c2f733e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeTypeAtItsStart",
+      "html": "<p>a<s>bc</s>d</p>",
+      "htmlUtf8Hex": "3c703e613c733e62633c2f733e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeTypeAtTheStartOfTheParagraph",
+      "html": "<p><s>ab</s>c</p>",
+      "htmlUtf8Hex": "3c703e3c733e61623c2f733e633c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeTypeOverASelectionInIt",
+      "html": "<p>a<s>bcd</s>e</p>",
+      "htmlUtf8Hex": "3c703e613c733e6263643c2f733e653c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeEnterThenType",
+      "html": "<p><s>abcd</s></p>",
+      "htmlUtf8Hex": "3c703e3c733e616263643c2f733e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeEnterAtItsEndThenType",
+      "html": "<p>a<s>bc</s></p>",
+      "htmlUtf8Hex": "3c703e613c733e62633c2f733e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeBackspaceItAllThenType",
+      "html": "<p>a<s>bc</s>d</p>",
+      "htmlUtf8Hex": "3c703e613c733e62633c2f733e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeTypeOverAllOfIt",
+      "html": "<p>a<s>bc</s>d</p>",
+      "htmlUtf8Hex": "3c703e613c733e62633c2f733e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeTypeOverItFromBefore",
+      "html": "<p>a<s>bc</s>d</p>",
+      "htmlUtf8Hex": "3c703e613c733e62633c2f733e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeBackspaceToTheEndThenType",
+      "html": "<p>a<s>bc</s></p>",
+      "htmlUtf8Hex": "3c703e613c733e62633c2f733e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeOverAHardBreak",
+      "html": "<p>a<br>b</p>",
+      "htmlUtf8Hex": "3c703e613c62723e623c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeAcrossParagraphs",
+      "html": "<p>ab</p><p>cd</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e3c703e63643c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeAcrossListItems",
+      "html": "<ul><li><p>ab</p></li><li><p>cd</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeInAHeading",
+      "html": "<h2>ab</h2><p></p>",
+      "htmlUtf8Hex": "3c68323e61623c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeOnASelection",
+      "html": "<p>abcd</p>",
+      "htmlUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeOffInsideIt",
+      "html": "<p><code>abcd</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e616263643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeAtACaretThenType",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeTwiceAtACaretTypesPlain",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeAtACaretThenTheCaretMoves",
+      "html": "<p>abc</p>",
+      "htmlUtf8Hex": "3c703e6162633c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeAtACaretMovedAwayAndBack",
+      "html": "<p>abc</p>",
+      "htmlUtf8Hex": "3c703e6162633c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeTypeInside",
+      "html": "<p>a<code>bc</code>d</p>",
+      "htmlUtf8Hex": "3c703e613c636f64653e62633c2f636f64653e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeTypeAtItsEnd",
+      "html": "<p>a<code>bc</code>d</p>",
+      "htmlUtf8Hex": "3c703e613c636f64653e62633c2f636f64653e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeTypeAtItsStart",
+      "html": "<p>a<code>bc</code>d</p>",
+      "htmlUtf8Hex": "3c703e613c636f64653e62633c2f636f64653e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeTypeAtTheStartOfTheParagraph",
+      "html": "<p><code>ab</code>c</p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e633c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeTypeOverASelectionInIt",
+      "html": "<p>a<code>bcd</code>e</p>",
+      "htmlUtf8Hex": "3c703e613c636f64653e6263643c2f636f64653e653c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeEnterThenType",
+      "html": "<p><code>abcd</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e616263643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeEnterAtItsEndThenType",
+      "html": "<p>a<code>bc</code></p>",
+      "htmlUtf8Hex": "3c703e613c636f64653e62633c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeBackspaceItAllThenType",
+      "html": "<p>a<code>bc</code>d</p>",
+      "htmlUtf8Hex": "3c703e613c636f64653e62633c2f636f64653e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeTypeOverAllOfIt",
+      "html": "<p>a<code>bc</code>d</p>",
+      "htmlUtf8Hex": "3c703e613c636f64653e62633c2f636f64653e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeTypeOverItFromBefore",
+      "html": "<p>a<code>bc</code>d</p>",
+      "htmlUtf8Hex": "3c703e613c636f64653e62633c2f636f64653e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeBackspaceToTheEndThenType",
+      "html": "<p>a<code>bc</code></p>",
+      "htmlUtf8Hex": "3c703e613c636f64653e62633c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeOverAHardBreak",
+      "html": "<p>a<br>b</p>",
+      "htmlUtf8Hex": "3c703e613c62723e623c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeAcrossParagraphs",
+      "html": "<p>ab</p><p>cd</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e3c703e63643c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeAcrossListItems",
+      "html": "<ul><li><p>ab</p></li><li><p>cd</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeInAHeading",
+      "html": "<h2>ab</h2><p></p>",
+      "htmlUtf8Hex": "3c68323e61623c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlightOnASelection",
+      "html": "<p>abcd</p>",
+      "htmlUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlightOffInsideIt",
+      "html": "<p><mark>abcd</mark></p>",
+      "htmlUtf8Hex": "3c703e3c6d61726b3e616263643c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlightAtACaretThenType",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlightTwiceAtACaretTypesPlain",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlightAtACaretThenTheCaretMoves",
+      "html": "<p>abc</p>",
+      "htmlUtf8Hex": "3c703e6162633c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlightAtACaretMovedAwayAndBack",
+      "html": "<p>abc</p>",
+      "htmlUtf8Hex": "3c703e6162633c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlightTypeInside",
+      "html": "<p>a<mark>bc</mark>d</p>",
+      "htmlUtf8Hex": "3c703e613c6d61726b3e62633c2f6d61726b3e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlightTypeAtItsEnd",
+      "html": "<p>a<mark>bc</mark>d</p>",
+      "htmlUtf8Hex": "3c703e613c6d61726b3e62633c2f6d61726b3e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlightTypeAtItsStart",
+      "html": "<p>a<mark>bc</mark>d</p>",
+      "htmlUtf8Hex": "3c703e613c6d61726b3e62633c2f6d61726b3e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlightTypeAtTheStartOfTheParagraph",
+      "html": "<p><mark>ab</mark>c</p>",
+      "htmlUtf8Hex": "3c703e3c6d61726b3e61623c2f6d61726b3e633c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlightTypeOverASelectionInIt",
+      "html": "<p>a<mark>bcd</mark>e</p>",
+      "htmlUtf8Hex": "3c703e613c6d61726b3e6263643c2f6d61726b3e653c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlightEnterThenType",
+      "html": "<p><mark>abcd</mark></p>",
+      "htmlUtf8Hex": "3c703e3c6d61726b3e616263643c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlightEnterAtItsEndThenType",
+      "html": "<p>a<mark>bc</mark></p>",
+      "htmlUtf8Hex": "3c703e613c6d61726b3e62633c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlightBackspaceItAllThenType",
+      "html": "<p>a<mark>bc</mark>d</p>",
+      "htmlUtf8Hex": "3c703e613c6d61726b3e62633c2f6d61726b3e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlightTypeOverAllOfIt",
+      "html": "<p>a<mark>bc</mark>d</p>",
+      "htmlUtf8Hex": "3c703e613c6d61726b3e62633c2f6d61726b3e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlightTypeOverItFromBefore",
+      "html": "<p>a<mark>bc</mark>d</p>",
+      "htmlUtf8Hex": "3c703e613c6d61726b3e62633c2f6d61726b3e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlightBackspaceToTheEndThenType",
+      "html": "<p>a<mark>bc</mark></p>",
+      "htmlUtf8Hex": "3c703e613c6d61726b3e62633c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlightOverAHardBreak",
+      "html": "<p>a<br>b</p>",
+      "htmlUtf8Hex": "3c703e613c62723e623c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlightAcrossParagraphs",
+      "html": "<p>ab</p><p>cd</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e3c703e63643c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlightAcrossListItems",
+      "html": "<ul><li><p>ab</p></li><li><p>cd</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlightInAHeading",
+      "html": "<h2>ab</h2><p></p>",
+      "htmlUtf8Hex": "3c68323e61623c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeOverPartlyStruck",
+      "html": "<p>a<s>bc</s>d</p>",
+      "htmlUtf8Hex": "3c703e613c733e62633c2f733e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/underlineAllThenOff",
+      "html": "<p>abc</p>",
+      "htmlUtf8Hex": "3c703e6162633c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeOverBoldAndItalic",
+      "html": "<p><strong>ab</strong><em>cd</em></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e61623c2f7374726f6e673e3c656d3e63643c2f656d3e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeOverAllFour",
+      "html": "<p><u>a</u><s>b</s><mark>c</mark>d</p>",
+      "htmlUtf8Hex": "3c703e3c753e613c2f753e3c733e623c2f733e3c6d61726b3e633c2f6d61726b3e643c2f703e"
+    },
+    {
+      "name": "corpus/mark/boldOverCodeAndText",
+      "html": "<p><code>ab</code>cd</p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e63643c2f703e"
+    },
+    {
+      "name": "corpus/mark/boldTwiceOverCodeAndText",
+      "html": "<p><code>ab</code>cd</p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e63643c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlightOverCodeOnly",
+      "html": "<p><code>ab</code>cd</p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e63643c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeOverCodeAndText",
+      "html": "<p><code>ab</code>cd</p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e63643c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeAtACaretInBold",
+      "html": "<p><strong>ab</strong></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e61623c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeOnAndOffAtACaretInBold",
+      "html": "<p><strong>ab</strong></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e61623c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/boldAtACaretInCode",
+      "html": "<p><code>ab</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeOffAtTheEndOfCode",
+      "html": "<p><code>ab</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeOffThenItalicAtTheEndOfCode",
+      "html": "<p><code>ab</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/allSixOnASelection",
+      "html": "<p>abc</p>",
+      "htmlUtf8Hex": "3c703e6162633c2f703e"
+    },
+    {
+      "name": "corpus/mark/allButCodeAtACaret",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/mark/highlightOverBoldAndItalicRuns",
+      "html": "<p><strong>ab</strong><em>cd</em></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e61623c2f7374726f6e673e3c656d3e63643c2f656d3e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/italicAtACaretInHighlight",
+      "html": "<p><mark>ab</mark></p>",
+      "htmlUtf8Hex": "3c703e3c6d61726b3e61623c2f6d61726b3e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/typeInsideEveryMark",
+      "html": "<p><strong><em><s><u><mark>ab</mark></u></s></em></strong></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e3c656d3e3c733e3c753e3c6d61726b3e61623c2f6d61726b3e3c2f753e3c2f733e3c2f656d3e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/underlineOffInsideNestedMarks",
+      "html": "<p><strong><em><s><u><mark>abc</mark></u></s></em></strong></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e3c656d3e3c733e3c753e3c6d61726b3e6162633c2f6d61726b3e3c2f753e3c2f733e3c2f656d3e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/strikeInATaskItem",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>ab</p></div></li><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>cd</p></div></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e61623c2f703e3c2f6469763e3c2f6c693e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e63643c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeInANestedItem",
+      "html": "<ul><li><p>a</p><ul><li><p>bc</p></li></ul></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c756c3e3c6c693e3c703e62633c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/typeDecomposedInsideCode",
+      "html": "<p><code>ab</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/underlineADecomposedLetter",
+      "html": "<p>cafe\u0301 caf\u00e9</p>",
+      "htmlUtf8Hex": "3c703e63616665cc8120636166c3a93c2f703e"
+    },
+    {
+      "name": "corpus/mark/shortcutsAtACaret",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/mark/shortcutsOnASelection",
+      "html": "<p>abc</p>",
+      "htmlUtf8Hex": "3c703e6162633c2f703e"
+    },
+    {
+      "name": "corpus/mark/codeShortcutOnASelection",
+      "html": "<p><strong>abc</strong></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e6162633c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/arrowRightLeavesCodeAtTheEnd",
+      "html": "<p>a<code>bc</code></p>",
+      "htmlUtf8Hex": "3c703e613c636f64653e62633c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/arrowRightLeavesCodeInAHeading",
+      "html": "<p>z</p><h1><code>bc</code></h1><p></p>",
+      "htmlUtf8Hex": "3c703e7a3c2f703e3c68313e3c636f64653e62633c2f636f64653e3c2f68313e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/arrowRightAtTheEndOfUnderline",
+      "html": "<p>a<u>bc</u></p>",
+      "htmlUtf8Hex": "3c703e613c753e62633c2f753e3c2f703e"
     }
   ]
 }

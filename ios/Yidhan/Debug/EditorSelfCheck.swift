@@ -68,6 +68,10 @@ struct EditorSelfCheck {
         await check("undo back to the opened state reads unchanged", undoToOpened)
         await check("bold at a paragraph end does not reach the next", boldDoesNotLeak)
         await check("toolbar heading, bold and italic", toolbarCommands)
+        await check("underline, strike, inline code and highlight: drawn as the reader draws them", marksDrawn)
+        await check("the four marks from the toolbar and the shortcuts, one undo step each", marksToolbarAndShortcuts)
+        await check("marks at a caret, over code, after a deleted selection, and leaving code", marksAtTheEdges)
+        await check("pasted rich text keeps the four marks and nothing outside the subset", marksPasted)
         await check("a heading command changes only the caret's block", headingOnlyCaretBlock)
         await check("unicode keeps its bytes and carets snap", unicode)
         await check("lists edited only in a paragraph come back byte for byte", listsUntouched)
@@ -446,6 +450,165 @@ struct EditorSelfCheck {
         type("!", in: controller)
         try expect(html(controller) == "<h1>Title words</h1><p>Some <strong>text</strong> <em>here</em><strong><em>!</em></strong></p>", html(controller))
         return nil
+    }
+
+    // MARK: Underline, strike, inline code, highlight (171-1)
+
+    /// Each mark draws what the reader draws (`InlineText`), in the theme's colours, and
+    /// opening the note changes nothing. Plain text next to them draws none of it.
+    private func marksDrawn() async throws -> String? {
+        let stored = "<p>a<u>u</u><s>s</s><code>c</code><mark>h</mark><strong><em><s><u><mark>all</mark></u></s></em></strong></p><h2><code>hc</code></h2><p></p>"
+        let c = try await editor(stored)
+        let storage = c.textView.textStorage
+        func attribute(_ key: NSAttributedString.Key, _ text: String) throws -> Any? {
+            storage.attribute(key, at: try location(of: text, in: c), effectiveRange: nil)
+        }
+        func font(_ text: String) throws -> UIFont {
+            guard let font = try attribute(.font, text) as? UIFont else { throw Failure(description: "\(text) has no font") }
+            return font
+        }
+        func alpha(_ text: String) throws -> CGFloat {
+            guard let color = try attribute(.foregroundColor, text) as? UIColor else { throw Failure(description: "\(text) has no colour") }
+            return color.resolvedColor(with: c.textView.traitCollection).cgColor.alpha
+        }
+        func background(_ text: String) throws -> UIColor? {
+            (try attribute(.backgroundColor, text) as? UIColor)?.resolvedColor(with: c.textView.traitCollection)
+        }
+        let traits = c.textView.traitCollection
+        try expect(try attribute(.underlineStyle, "a") == nil && attribute(.strikethroughStyle, "a") == nil && background("a") == nil, "plain text draws a mark")
+        try expect(try attribute(.underlineStyle, "u") != nil, "underline not drawn")
+        try expect(try attribute(.strikethroughStyle, "s") != nil, "strike not drawn")
+        let struckAlpha = try alpha("s"), plainAlpha = try alpha("a")
+        try expect(abs(struckAlpha - EditorStyle.struckOpacity * plainAlpha) < 0.01, "struck text at \(struckAlpha), plain at \(plainAlpha)")
+        let highlight = try background("h"), codeBackground = try background("c")
+        try expect(highlight == EditorStyle.highlight.resolvedColor(with: traits), "highlight background \(String(describing: highlight))")
+        try expect(codeBackground == EditorStyle.codeBackground.resolvedColor(with: traits), "code background \(String(describing: codeBackground))")
+        let code = try font("c"), plain = try font("a"), headingCode = try font("hc"), nested = try font("all")
+        try expect(code.fontName.hasPrefix("CourierPrime"), "code font \(code.fontName)")
+        try expect(abs(code.pointSize - plain.pointSize * 0.9) < 1.5, "code at \(code.pointSize)pt, text at \(plain.pointSize)pt")
+        try expect(headingCode.fontName == "CourierPrime-Bold", "code in a heading: \(headingCode.fontName)")
+        // Every mark at once, except code.
+        try expect(nested.fontName == "Newsreader16pt-SemiBoldItalic", "nested font \(nested.fontName)")
+        try expect(try attribute(.underlineStyle, "all") != nil && attribute(.strikethroughStyle, "all") != nil && background("all") != nil, "nested marks not all drawn")
+        // Dark mode resolves the same tokens.
+        let dark = UITraitCollection(userInterfaceStyle: .dark)
+        try expect(EditorStyle.highlight.resolvedColor(with: dark) != EditorStyle.highlight.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)), "highlight has one colour in light and dark")
+        try expect(!c.session.isChanged && html(c) == stored, "opening changed the note: \(html(c))")
+        return nil
+    }
+
+    /// Each button and shortcut toggles its mark over a selection as one undo step, shows
+    /// it as on, and Redo puts it back.
+    private func marksToolbarAndShortcuts() async throws -> String? {
+        let stored = "<p>one two three four</p>"
+        let c = try await editor(stored)
+        let view = c.textView
+        let undo = try requireUndo(view)
+        let cases: [(EditableMarks, String, () -> Void)] = [
+            (.underline, "<p>one <u>two</u> three four</p>", { view.toggleUnderline(nil) }),
+            (.strike, "<p>one <s>two</s> three four</p>", { view.toggleStrike() }),
+            (.code, "<p>one <code>two</code> three four</p>", { view.toggleCode() }),
+            (.highlight, "<p>one <mark>two</mark> three four</p>", { view.toggleHighlight() }),
+        ]
+        for (mark, expected, shortcut) in cases {
+            let ways: [(String, () -> Void)] = [("button", { c.toggleMark(mark) }), ("shortcut", shortcut)]
+            for (how, run) in ways {
+                view.selectedRange = NSRange(location: try location(of: "two", in: c), length: 3)
+                run()
+                await settle()
+                try expect(html(c) == expected, "\(how) \(mark.rawValue): \(html(c))")
+                try expect(c.activeMarks == mark, "\(how) \(mark.rawValue) shown as \(c.activeMarks.rawValue)")
+                undo.undo(); await settle()
+                try expect(html(c) == stored && !undo.canUndo, "\(how) \(mark.rawValue) undo: \(html(c)), more to undo \(undo.canUndo)")
+                undo.redo(); await settle()
+                try expect(html(c) == expected, "\(how) \(mark.rawValue) redo: \(html(c))")
+                undo.undo(); await settle()
+            }
+        }
+        let commands = view.keyCommands ?? []
+        for (input, flags) in [("u", UIKeyModifierFlags.command), ("s", [.command, .shift]), ("e", .command), ("h", [.command, .shift])] {
+            try expect(commands.contains { $0.input == input && $0.modifierFlags == flags }, "no key command for \(input)")
+        }
+        try expect(view.canPerformAction(#selector(UIResponder.toggleUnderline(_:)), withSender: nil), "underline is not offered")
+        view.isEditable = false
+        try expect(!view.canPerformAction(#selector(NoteTextView.toggleCode), withSender: nil), "inline code is offered when not editable")
+        return nil
+    }
+
+    /// The web's rules at the edges: a mark chosen at a caret is lost when the caret
+    /// moves; bold over inline code changes nothing and is no undo step; deleting a
+    /// marked selection keeps its mark for the next typed text; ArrowRight at the end of
+    /// code types a plain space after it.
+    private func marksAtTheEdges() async throws -> String? {
+        var c = try await editor("<p>ab</p>")
+        var view = c.textView
+        view.selectedRange = NSRange(location: 1, length: 0)
+        c.toggleMark(.highlight)
+        try expect(c.activeMarks == .highlight, "highlight at a caret not shown")
+        view.selectedRange = NSRange(location: 2, length: 0)
+        view.selectedRange = NSRange(location: 1, length: 0)
+        type("x", in: c)
+        try expect(html(c) == "<p>axb</p>", "a mark survived a caret move: \(html(c))")
+
+        c = try await editor("<p>a<code>bc</code>d</p>")
+        view = c.textView
+        view.selectedRange = NSRange(location: 1, length: 2)
+        c.toggleMark(.bold)
+        try expect(html(c) == "<p>a<code>bc</code>d</p>" && !(view.undoManager?.canUndo ?? true), "bold over code: \(html(c))")
+        // The same in a ticked task item and beside struck text, where the restyle makes
+        // new colour objects: still no undo step and no edit.
+        let ticked = "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p><s>buy</s> <code>milk</code></p></div></li></ul><p></p>"
+        let t = try await editor(ticked)
+        var tickedEdits = 0
+        t.onEdit = { tickedEdits += 1 }
+        t.textView.selectedRange = NSRange(location: try location(of: "milk", in: t), length: 4)
+        t.toggleMark(.bold)
+        try expect(html(t) == ticked && !(t.textView.undoManager?.canUndo ?? true) && tickedEdits == 0, "bold over code in a ticked item: \(html(t)), edits \(tickedEdits)")
+        t.textView.removeFromSuperview()
+        view.selectedRange = NSRange(location: 2, length: 0)
+        c.toggleMark(.italic)
+        type("x", in: c)
+        try expect(html(c) == "<p>a<code>bxc</code>d</p>", "italic at a caret in code: \(html(c))")
+
+        c = try await editor("<p>a<u>bc</u>d</p>")
+        view = c.textView
+        view.selectedRange = NSRange(location: 1, length: 2)
+        backspace(in: c)
+        type("x", in: c)
+        try expect(html(c) == "<p>a<u>x</u>d</p>", "typed after deleting underlined text: \(html(c))")
+
+        c = try await editor("<p>a<code>bc</code></p><p>next</p>")
+        view = c.textView
+        view.selectedRange = NSRange(location: 1, length: 0)
+        try expect(!c.exitCode(), "left code from inside it")
+        view.selectedRange = NSRange(location: 3, length: 0)
+        try expect(c.exitCode(), "ArrowRight at the end of code did nothing")
+        type("x", in: c)
+        try expect(html(c) == "<p>a<code>bc</code> x</p><p>next</p>", "after leaving code: \(html(c))")
+        view.isEditable = false
+        view.selectedRange = NSRange(location: 3, length: 0)
+        try expect(!c.exitCode(), "left code in a view that is not editable")
+        return nil
+    }
+
+    /// HTML and RTF keep the four marks; a highlight's colour, a background colour and
+    /// a link do not come along.
+    private func marksPasted() async throws -> String? {
+        var c = try await editor("<p></p>")
+        let html = #"<p><u>u</u> <del>d</del> <code>c</code> <mark data-color="red">m</mark> <span style="background-color: yellow">bg</span> <a href="https://example.com/">link</a></p>"#
+        c.paste(from: try pasteboard(html: html), plainTextOnly: false)
+        try expect(saved(c) == "<p><u>u</u> <s>d</s> <code>c</code> <mark>m</mark> bg link</p>", "html paste: \(saved(c))")
+        c.textView.removeFromSuperview()
+
+        c = try await editor("<p></p>")
+        let rich = NSMutableAttributedString(string: "u", attributes: [.underlineStyle: NSUnderlineStyle.single.rawValue])
+        rich.append(NSAttributedString(string: " "))
+        rich.append(NSAttributedString(string: "s", attributes: [.strikethroughStyle: NSUnderlineStyle.single.rawValue]))
+        rich.append(NSAttributedString(string: " "))
+        rich.append(NSAttributedString(string: "link", attributes: [.link: URL(string: "https://example.com/")!, .underlineStyle: NSUnderlineStyle.single.rawValue]))
+        c.paste(from: try pasteboard(rtf: rich), plainTextOnly: false)
+        try expect(saved(c) == "<p><u>u</u> <s>s</s> link</p>", "rtf paste: \(saved(c))")
+        return "html, rtf"
     }
 
     private func headingOnlyCaretBlock() async throws -> String? {
@@ -1215,7 +1378,7 @@ extension EditorSelfCheck {
         let board = try pasteboard(html: Self.pasteSource, text: "plain fallback")
         c.paste(from: board, plainTextOnly: false)
         await settle()
-        let expected = "<p>aHead</p><p>A link <strong>bold</strong> u font</p><p>c1c2b</p>"
+        let expected = "<p>aHead</p><p>A link <strong>bold</strong> <u>u</u> font</p><p>c1c2b</p>"
         try expect(saved(c) == expected, "html paste: \(saved(c))")
         let undo = try requireUndo(c.textView)
         var steps = 0
