@@ -156,8 +156,11 @@ the filter row, note cards, the editor's tag control and shared letters.
 
 **Piazzolla for everything**: titles, note text, buttons, labels, forms. There is no
 sans-serif anywhere yet: the interface moves to Commissioner in a later step of
-`docs/plans/2026-12-19-notes-serif-and-ui-sans-plan.md`. `--font-serif` is the stack;
-`--font-display`, `--font-title` and `--font-body` are aliases of it.
+`docs/plans/2026-12-19-notes-serif-and-ui-sans-plan.md`. Each rule names the role of
+its words: `--font-note` for the writer's words and long reading prose, `--font-ui` for
+words you press or scan, `--font-display` for headings, `--font-title` for big titles.
+All four resolve to `--font-serif` for now. `body` defaults to `--font-ui`, so a new
+component is interface text unless it says otherwise. There is no `--font-body`.
 
 | Family | Token | Where |
 |---|---|---|

@@ -57,7 +57,7 @@ export function TermsPage({
           <p
             className="text-base mb-12"
             style={{
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-note)',
               color: 'var(--color-text-secondary)',
               fontWeight: 400,
               fontStyle: 'italic',
@@ -66,7 +66,7 @@ export function TermsPage({
             Plain language, no legalese.
           </p>
 
-          <div className="space-y-10" style={{ fontFamily: 'var(--font-body)' }}>
+          <div className="space-y-10" style={{ fontFamily: 'var(--font-note)' }}>
             {/* What Yidhan is */}
             <section>
               <h2

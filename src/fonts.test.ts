@@ -167,7 +167,9 @@ describe('the font tokens', () => {
   it('puts every word in the serif stack: Piazzolla, then system serifs, and no Literata', () => {
     expect(token('font-serif')).toBe("'Piazzolla', Georgia, serif");
     expect(token('font-display')).toBe('var(--font-serif)');
-    expect(token('font-body')).toBe('var(--font-serif)');
+    // Step 2 of the type plan: the roles are split, and all still resolve to the serif.
+    expect(token('font-note')).toBe('var(--font-serif)');
+    expect(token('font-ui')).toBe('var(--font-serif)');
   });
 
   it('sets the mono token in Courier Prime with the system monospace behind it', () => {
@@ -179,18 +181,18 @@ describe('the font tokens', () => {
     expect(kit).toMatch(/data-testid="recovery-key"[\s\S]{0,200}fontFamily: 'var\(--font-mono\)'/);
     expect(read('src/components/RecoveryKeyUnlockForm.tsx')).toContain(`fontFamily: 'var(--font-mono)'`);
     expect(read('src/components/RecoveryKeyKit.css')).toMatch(/recovery-kit-sheet-key \{[^}]*var\(--font-mono\)/);
-    // Toolbar labels are Piazzolla. On the landing a mono label also pulled
+    // Toolbar labels are interface text. On the landing a mono label also pulled
     // Courier Prime into the first visit.
     expect(read('src/editor/editorCommands.tsx')).not.toMatch(/textLabel\([^)]*font-mono/);
     expect(read('src/components/LandingPage.tsx')).not.toMatch(/\.landing-tb[^{]*\{[^}]*--font-mono/);
   });
 
   it('keeps the search box and status text out of the mono token', () => {
-    // The search box, its help text, and the save and sync status are Piazzolla.
+    // The search box, its help text, and the save and sync status are interface text.
     const header = read('src/components/Header.tsx');
     const search = header.match(/id=\{LIBRARY_SEARCH_INPUT_ID\}[\s\S]*?\/>/)?.[0];
     expect(search).toBeDefined();
-    expect(search).toMatch(/fontFamily: 'var\(--font-body\)'/);
+    expect(search).toMatch(/fontFamily: 'var\(--font-ui\)'/);
     expect(header).not.toMatch(/font-mono/);
     for (const file of ['src/components/SyncIndicator.tsx', 'src/utils/searchQuery.ts', 'src/components/KeyboardShortcutsModal.tsx']) {
       expect(read(file), file).not.toMatch(/font-mono/);
@@ -283,6 +285,79 @@ describe('the landing shell', () => {
       .flatMap(([, stack]) => stack.split(',').map((name) => name.trim().replace(/['"]/g, '')));
     expect(named.length).toBeGreaterThan(0);
     for (const name of named) expect(declared.has(name) || fallbacks.has(name), name).toBe(true);
+  });
+});
+
+describe('font roles (type plan, step 2)', () => {
+  const indexCss = read('src/index.css');
+  const source = (path: string) => read(path);
+  /** The declaration block of the first rule whose selector list matches exactly. */
+  const rule = (selector: string) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const at = indexCss.search(new RegExp('(^|\\n)' + escaped + '\\s*\\{'));
+    expect(at, selector).toBeGreaterThanOrEqual(0);
+    return indexCss.slice(at, indexCss.indexOf('}', at));
+  };
+
+  it('has no --font-body anywhere: every use names its role', () => {
+    // Retired in step 2. An alias would hide uses nobody decided.
+    const files = [...walk(resolve(root, 'src')), ...walk(resolve(root, 'public')), resolve(root, 'index.html')]
+      .filter((file) => file !== __filename)
+      .filter((file) => !/\.(woff2|png|webp|jpg|ico)$/.test(file));
+    const hits = files.filter((file) => /font-body/.test(readFileSync(file, 'utf8')));
+    expect(hits).toEqual([]);
+  });
+
+  it('defaults the page to the interface role, so a new component is interface text unless it says otherwise', () => {
+    expect(rule('body')).toMatch(/font-family: var\(--font-ui\);/);
+  });
+
+  it("sets the writer's words in the note role", () => {
+    expect(rule('.rich-text-editor .ProseMirror')).toMatch(/font-family: var\(--font-note\);/);
+    expect(rule('.note-card-preview')).toMatch(/font-family: var\(--font-note\);/);
+    expect(rule('.landing-note')).toMatch(/font-family: var\(--font-note\);/);
+    // Landing paragraphs are note text (owner, 2026-12-20); its buttons and links are not.
+    expect(rule('.landing-main, .landing-ground > *')).toMatch(/font-family: var\(--font-note\);/);
+    expect(rule('.landing-ground .landing-footer')).toMatch(/font-family: var\(--font-ui\);/);
+    expect(rule('.landing-half-label, .landing-library-bar, .landing-phone-back, .landing-phone-tag')).toMatch(/font-family: var\(--font-ui\);/);
+    expect(rule('.landing-phone-bar')).toMatch(/font-family: var\(--font-ui\);/);
+    expect(rule('.landing-text-action')).toMatch(/font: 500 1\.0625rem\/1\.5 var\(--font-ui\);/);
+    expect(source('src/components/LandingPage.tsx')).toMatch(/\.landing-cta \{\s*font-family: var\(--font-ui\);/);
+    expect(source('src/components/SharedNoteView.tsx')).toMatch(
+      /className="ProseMirror shared-note-content"\s*style=\{\{\s*fontFamily: 'var\(--font-note\)'/
+    );
+    // Card and row excerpts, ordinary and search snippets.
+    expect(source('src/components/NoteCard.tsx').match(/var\(--font-note\)/g)).toHaveLength(3);
+    expect(source('src/components/NoteRow.tsx').match(/var\(--font-note\)/g)).toHaveLength(2);
+    // Both conflict previews.
+    const conflict = source('src/components/ConflictModal.tsx');
+    expect(conflict.match(/fontFamily: 'var\(--font-note\)',\s*color: 'var\(--color-text-secondary\)',\s*\}\}\s*>\s*\{(getPlainTextPreview\(localNote\.content\)|serverPreview)\}/g)).toHaveLength(2);
+  });
+
+  it('keeps the note role off controls, dates, tags and status words', () => {
+    const editor = source('src/components/Editor.tsx');
+    expect(editor).not.toMatch(/var\(--font-note\)/);
+    expect(editor.match(/data-save-status=[\s\S]*?<\/span>/)![0]).toMatch(/var\(--font-ui\)/);
+    expect(rule('.editor-command-button')).toMatch(/font-family: var\(--font-ui\);/);
+    for (const file of ['TagBadge', 'TagSelector', 'TagFilterBar', 'TagFilterPills', 'SyncIndicator', 'Header', 'HeaderShell', 'SettingsModal', 'EditorSettings', 'KeyboardShortcutsModal', 'SlashCommandList']) {
+      expect(source(`src/components/${file}.tsx`), file).not.toMatch(/var\(--font-note\)/);
+    }
+    // A card's date stays interface text while its excerpt is note text.
+    expect(source('src/components/NoteCard.tsx')).toMatch(/dateTime=\{note\.updatedAt\.toISOString\(\)\}\s*style=\{\{\s*fontFamily: 'var\(--font-ui\)'/);
+    expect(source('src/components/NoteRow.tsx')).toMatch(/dateTime=\{note\.updatedAt\.toISOString\(\)\}\s*style=\{\{ fontFamily: 'var\(--font-ui\)'/);
+  });
+
+  it('lets the writing font override the note body only, falling back to the note role', () => {
+    const css = indexCss.replace(/\/\*[\s\S]*?\*\//g, '');
+    const rules = [...css.matchAll(/([^{}]*data-writing-font[^{}]*)\{([^}]*)\}/g)];
+    expect(rules.length).toBeGreaterThan(0);
+    for (const [, selector, body] of rules) {
+      for (const part of selector.split(/,\s*\n/).map((p) => p.trim()).filter(Boolean)) {
+        expect(part, part).toMatch(/^:root\[data-writing-font="(literata|mono)"\] \.editor-writing-area \.rich-text-editor \.ProseMirror\b/);
+      }
+      expect(body).not.toMatch(/--font-ui/);
+    }
+    expect(indexCss).toContain("font-family: 'Literata Latin', var(--font-note);");
   });
 });
 

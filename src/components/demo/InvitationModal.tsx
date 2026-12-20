@@ -67,7 +67,7 @@ export function InvitationModal({ noteCount, onSignUp, onDismiss }: InvitationMo
           id="invitation-body"
           className="text-sm sm:text-base mb-8 leading-relaxed"
           style={{
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--font-ui)',
             color: 'var(--color-text-secondary)',
             lineHeight: 1.7,
           }}
@@ -87,7 +87,7 @@ export function InvitationModal({ noteCount, onSignUp, onDismiss }: InvitationMo
           onClick={onSignUp}
           className="w-full py-3.5 px-6 rounded-[var(--radius-button)] text-base font-medium transition-all duration-300"
           style={{
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--font-ui)',
             background: 'var(--color-cta-bg)',
             color: 'var(--color-cta-text)',
             border: 'none',
@@ -111,7 +111,7 @@ export function InvitationModal({ noteCount, onSignUp, onDismiss }: InvitationMo
           onClick={onDismiss}
           className="mt-4 text-sm transition-colors duration-200"
           style={{
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--font-ui)',
             color: 'var(--color-text-tertiary)',
             background: 'none',
             border: 'none',

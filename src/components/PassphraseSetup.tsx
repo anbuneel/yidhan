@@ -94,8 +94,8 @@ const titleStyle = {
   color: 'var(--color-text-primary)',
   fontWeight: 500,
 } as const;
-const bodyStyle = { color: 'var(--color-text-secondary)', fontFamily: 'var(--font-body)' } as const;
-const quietStyle = { color: 'var(--color-text-tertiary)', fontFamily: 'var(--font-body)' } as const;
+const bodyStyle = { color: 'var(--color-text-secondary)', fontFamily: 'var(--font-ui)' } as const;
+const quietStyle = { color: 'var(--color-text-tertiary)', fontFamily: 'var(--font-ui)' } as const;
 
 function StepLabel({ step }: { step: 1 | 2 | 3 }) {
   return (
@@ -367,7 +367,7 @@ export function PassphraseSetup() {
               />
               {ownStrength && (
                 <div className="mt-2 space-y-1">
-                  <div className="text-xs" style={{ color: ownStrength.label === 'Fair' ? 'var(--color-accent-text)' : STRENGTH_COLORS[ownStrength.label], fontFamily: 'var(--font-body)' }}>
+                  <div className="text-xs" style={{ color: ownStrength.label === 'Fair' ? 'var(--color-accent-text)' : STRENGTH_COLORS[ownStrength.label], fontFamily: 'var(--font-ui)' }}>
                     Strength: {ownStrength.label}
                   </div>
                   <div aria-hidden="true" className="grid grid-cols-4 gap-1">

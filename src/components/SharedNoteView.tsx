@@ -168,7 +168,7 @@ export function SharedNoteView({
               className="size-8 mx-auto mb-4 border-2 border-t-transparent rounded-full animate-spin"
               style={{ borderColor: 'var(--color-accent)', borderTopColor: 'transparent' }}
             />
-            <p style={{ color: 'var(--color-text-secondary)', fontFamily: 'var(--font-body)' }}>
+            <p style={{ color: 'var(--color-text-secondary)', fontFamily: 'var(--font-ui)' }}>
               {loadingState === 'decrypting' ? 'Unsealing letter...' : 'Loading shared note...'}
             </p>
           </div>
@@ -225,7 +225,7 @@ export function SharedNoteView({
             <p
               className="mb-6"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-secondary)',
                 lineHeight: 1.6,
               }}
@@ -241,7 +241,7 @@ export function SharedNoteView({
                 focus-ring
               "
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-cta-text)',
                 background: 'var(--color-cta-bg)',
                 borderRadius: 'var(--radius-button)',
@@ -311,7 +311,7 @@ export function SharedNoteView({
             <p
               className="mb-6"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-secondary)',
                 lineHeight: 1.6,
               }}
@@ -329,7 +329,7 @@ export function SharedNoteView({
                 focus-ring
               "
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-cta-text)',
                 background: 'var(--color-cta-bg)',
                 borderRadius: 'var(--radius-button)',
@@ -378,7 +378,7 @@ export function SharedNoteView({
           {payload?.tags && payload.tags.length > 0 && (
             <p
               className="flex flex-wrap items-baseline gap-x-1.5 mb-6 text-sm"
-              style={{ fontFamily: 'var(--font-body)', color: 'var(--color-text-tertiary)' }}
+              style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-text-tertiary)' }}
             >
               {payload.tags.map((tag, index) => (
                 <span key={tag.name} className="inline-flex items-baseline gap-x-1.5">
@@ -401,7 +401,7 @@ export function SharedNoteView({
               ref={contentRef}
               className="ProseMirror shared-note-content"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-note)',
                 color: 'var(--color-text-primary)',
                 lineHeight: 1.8,
               }}
@@ -440,7 +440,7 @@ export function SharedNoteView({
                 focus-ring
               "
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-secondary)',
                 background: 'transparent',
                 border: '1px solid var(--glass-border)',

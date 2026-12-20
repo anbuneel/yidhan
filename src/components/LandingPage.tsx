@@ -362,7 +362,7 @@ margin: 0;
 color: var(--color-text-primary);
 }
 .landing-cta {
-font-family: var(--font-body);
+font-family: var(--font-ui);
 font-size: 1.0625rem;
 font-weight: 500;
 background: var(--color-cta-bg);

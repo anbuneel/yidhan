@@ -269,7 +269,7 @@ export function HeaderShell({
                   <div
                     className="text-sm font-medium truncate"
                     style={{
-                      fontFamily: 'var(--font-body)',
+                      fontFamily: 'var(--font-ui)',
                       color: 'var(--color-text-primary)',
                     }}
                   >
@@ -278,7 +278,7 @@ export function HeaderShell({
                   <div
                     className="text-xs truncate mt-0.5"
                     style={{
-                      fontFamily: 'var(--font-body)',
+                      fontFamily: 'var(--font-ui)',
                       color: 'var(--color-text-tertiary)',
                     }}
                   >
@@ -309,7 +309,7 @@ export function HeaderShell({
                       hover:bg-[var(--color-bg-tertiary)]
                     "
                     style={{
-                      fontFamily: 'var(--font-body)',
+                      fontFamily: 'var(--font-ui)',
                       color: 'var(--color-text-secondary)',
                     }}
                   >
@@ -350,7 +350,7 @@ export function HeaderShell({
                           hover:bg-[var(--color-bg-tertiary)]
                         "
                         style={{
-                          fontFamily: 'var(--font-body)',
+                          fontFamily: 'var(--font-ui)',
                           color: 'var(--color-text-secondary)',
                         }}
                       >
@@ -365,7 +365,7 @@ export function HeaderShell({
                         id={hintId}
                         className="px-4 pb-2 text-xs font-normal"
                         style={{
-                          fontFamily: 'var(--font-body)',
+                          fontFamily: 'var(--font-ui)',
                           color: 'var(--color-text-tertiary)',
                         }}
                       >
@@ -395,7 +395,7 @@ export function HeaderShell({
                     hover:bg-[var(--color-bg-tertiary)]
                   "
                   style={{
-                    fontFamily: 'var(--font-body)',
+                    fontFamily: 'var(--font-ui)',
                     color: 'var(--color-text-secondary)',
                   }}
                 >
@@ -413,7 +413,7 @@ export function HeaderShell({
               onClick={onSignIn}
               className="h-9 px-3 md:px-4 inline-flex items-center rounded-[var(--radius-button)] text-sm font-medium transition-all duration-200"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-accent-text)',
                 background: 'var(--color-bg-secondary)',
                 border: '1px solid var(--color-accent-muted)',

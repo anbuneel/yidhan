@@ -198,7 +198,7 @@ export const NoteCard = memo(function NoteCard({
         <p
           className="search-snippet text-sm overflow-hidden line-clamp-5"
           style={{
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--font-note)',
             color: 'var(--color-text-secondary)',
             lineHeight: 1.6,
           }}
@@ -208,7 +208,7 @@ export const NoteCard = memo(function NoteCard({
         <p
           className="flex-1 overflow-hidden text-sm truncate"
           style={{
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--font-note)',
             color: 'var(--color-text-secondary)',
           }}
         >
@@ -218,7 +218,7 @@ export const NoteCard = memo(function NoteCard({
         <div
           className="note-card-preview"
           style={{
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--font-note)',
             color: 'var(--color-text-secondary)',
           }}
           // Up to five lines; a longer note ends on a full-contrast line with an
@@ -248,7 +248,7 @@ export const NoteCard = memo(function NoteCard({
           `}
           dateTime={note.updatedAt.toISOString()}
           style={{
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--font-ui)',
             color: 'var(--color-text-tertiary)',
           }}
         >

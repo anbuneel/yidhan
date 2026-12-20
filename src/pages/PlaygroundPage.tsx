@@ -233,7 +233,7 @@ export function PlaygroundPage({ theme, onThemeToggle }: PlaygroundPageProps) {
           background: none;
           border: none;
           color: var(--color-text-secondary);
-          font-family: var(--font-body);
+          font-family: var(--font-ui);
           font-size: 0.95rem;
           font-weight: 400;
           padding: 0.4rem 0.7rem;
@@ -283,7 +283,7 @@ export function PlaygroundPage({ theme, onThemeToggle }: PlaygroundPageProps) {
 
         /* Prose — exact editor parity (body face, 1.2rem, 1.75 line-height) */
         .page-prose {
-          font-family: var(--font-body);
+          font-family: var(--font-note);
           font-size: 1.2rem;
           font-weight: 400;
           line-height: 1.75;
@@ -341,7 +341,7 @@ export function PlaygroundPage({ theme, onThemeToggle }: PlaygroundPageProps) {
         }
 
         .page-chip {
-          font-family: var(--font-body);
+          font-family: var(--font-ui);
           font-size: 0.95rem;
           font-weight: 500;
           color: var(--color-accent);
@@ -376,7 +376,7 @@ export function PlaygroundPage({ theme, onThemeToggle }: PlaygroundPageProps) {
         }
 
         .page-quietlink {
-          font-family: var(--font-body);
+          font-family: var(--font-ui);
           font-size: 0.92rem;
           color: var(--color-text-tertiary);
           text-decoration: none;
@@ -392,7 +392,7 @@ export function PlaygroundPage({ theme, onThemeToggle }: PlaygroundPageProps) {
         /* ─── Trust line — quiet italic, single bar of marginalia ─── */
         .page-trust {
           margin: 1.6rem 0 0;
-          font-family: var(--font-body);
+          font-family: var(--font-ui);
           font-size: 0.85rem;
           color: var(--color-text-tertiary);
           letter-spacing: 0.015em;
@@ -446,7 +446,7 @@ export function PlaygroundPage({ theme, onThemeToggle }: PlaygroundPageProps) {
           justify-content: space-between;
           gap: 1rem;
           padding: 1.25rem clamp(1.25rem, 3vw, 2.5rem) 1.5rem;
-          font-family: var(--font-body);
+          font-family: var(--font-ui);
           font-size: 0.78rem;
           color: var(--color-text-tertiary);
           flex-shrink: 0;
@@ -489,7 +489,7 @@ export function PlaygroundPage({ theme, onThemeToggle }: PlaygroundPageProps) {
           background: var(--color-bg-secondary);
           border: 1px solid color-mix(in srgb, var(--color-text-tertiary) 25%, transparent);
           color: var(--color-text-secondary);
-          font-family: var(--font-body);
+          font-family: var(--font-ui);
           font-size: 0.78rem;
           padding: 0.35rem 0.75rem;
           border-radius: var(--radius-button);

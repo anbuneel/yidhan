@@ -80,7 +80,7 @@ const EMPTY_SEARCH_ACTION_STYLE = {
   background: 'none',
   border: 'none',
   color: 'var(--color-accent-text)',
-  fontFamily: 'var(--font-body)',
+  fontFamily: 'var(--font-ui)',
 } as const;
 
 /** "Journal", "Journal and Ideas", "Journal, Ideas and Reading". */
@@ -380,7 +380,7 @@ function ChapteredLibraryView({
             <p
               className="text-base mb-4"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-secondary)',
                 lineHeight: 1.6,
               }}
@@ -427,7 +427,7 @@ function ChapteredLibraryView({
               <p
                 className="text-base mb-8"
                 style={{
-                  fontFamily: 'var(--font-body)',
+                  fontFamily: 'var(--font-ui)',
                   color: 'var(--color-text-tertiary)',
                   lineHeight: 1.6,
                 }}
@@ -439,7 +439,7 @@ function ChapteredLibraryView({
                   onClick={onNewNote}
                   className="px-6 py-3 font-medium transition-[background-color,transform] duration-300 mb-4 touch-press focus-ring"
                   style={{
-                    fontFamily: 'var(--font-body)',
+                    fontFamily: 'var(--font-ui)',
                     background: 'var(--color-cta-bg)',
                     color: 'var(--color-cta-text)',
                     borderRadius: 'var(--radius-button)',
@@ -460,7 +460,7 @@ function ChapteredLibraryView({
               <p
                 className="text-xs"
                 style={{
-                  fontFamily: 'var(--font-body)',
+                  fontFamily: 'var(--font-ui)',
                   color: 'var(--color-text-tertiary)',
                 }}
               >

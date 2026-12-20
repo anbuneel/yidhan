@@ -118,7 +118,7 @@ export function BackupPassphraseModal({
 
         <p
           className="text-sm mb-6"
-          style={{ fontFamily: 'var(--font-body)', color: 'var(--color-text-secondary)' }}
+          style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-text-secondary)' }}
         >
           {isCreating
             ? 'Your backup is encrypted with this passphrase before it leaves the app. It is separate from your account passphrase on purpose, so the backup keeps opening even if you change or rotate that one. We cannot recover it — if you lose it, the backup cannot be opened.'
@@ -127,7 +127,7 @@ export function BackupPassphraseModal({
 
         <label
           className="block text-sm mb-2"
-          style={{ fontFamily: 'var(--font-body)', color: 'var(--color-text-secondary)' }}
+          style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-text-secondary)' }}
           htmlFor="backup-passphrase"
         >
           Backup passphrase
@@ -143,7 +143,7 @@ export function BackupPassphraseModal({
             background: 'var(--color-bg-secondary)',
             border: '1px solid var(--color-input-border)',
             color: 'var(--color-text-primary)',
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--font-ui)',
           }}
           autoComplete={isCreating ? 'new-password' : 'current-password'}
           disabled={isBusy}
@@ -153,7 +153,7 @@ export function BackupPassphraseModal({
           <>
             <p
               className="text-xs mb-4"
-              style={{ fontFamily: 'var(--font-body)', color: 'var(--color-text-tertiary)' }}
+              style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-text-tertiary)' }}
             >
               {strength
                 ? `Strength: ${strength.label}`
@@ -162,7 +162,7 @@ export function BackupPassphraseModal({
 
             <label
               className="block text-sm mb-2"
-              style={{ fontFamily: 'var(--font-body)', color: 'var(--color-text-secondary)' }}
+              style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-text-secondary)' }}
               htmlFor="backup-passphrase-confirm"
             >
               Type it again
@@ -178,7 +178,7 @@ export function BackupPassphraseModal({
                 background: 'var(--color-bg-secondary)',
                 border: '1px solid var(--color-input-border)',
                 color: 'var(--color-text-primary)',
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
               }}
               autoComplete="new-password"
               disabled={isBusy}
@@ -190,7 +190,7 @@ export function BackupPassphraseModal({
           <p
             role="alert"
             className="text-sm mt-3"
-            style={{ fontFamily: 'var(--font-body)', color: 'var(--color-error)' }}
+            style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-error)' }}
           >
             {shown}
           </p>
@@ -206,7 +206,7 @@ export function BackupPassphraseModal({
               background: 'transparent',
               border: '1px solid var(--glass-border)',
               color: 'var(--color-text-secondary)',
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-ui)',
             }}
           >
             Cancel
@@ -218,7 +218,7 @@ export function BackupPassphraseModal({
             style={{
               background: 'var(--color-cta-bg)',
               color: 'var(--color-cta-text)',
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-ui)',
               opacity: isBusy ? 0.6 : 1,
             }}
           >

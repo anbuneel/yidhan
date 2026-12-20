@@ -57,7 +57,7 @@ export function SupportPage({
           <p
             className="text-base mb-12"
             style={{
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-note)',
               color: 'var(--color-text-secondary)',
               fontWeight: 400,
               fontStyle: 'italic',
@@ -66,7 +66,7 @@ export function SupportPage({
             Questions, issues, or just want to say hello.
           </p>
 
-          <div className="space-y-10" style={{ fontFamily: 'var(--font-body)' }}>
+          <div className="space-y-10" style={{ fontFamily: 'var(--font-note)' }}>
             {/* Get help */}
             <section>
               <h2
@@ -156,7 +156,7 @@ export function SupportPage({
                     <h3
                       className="mb-2"
                       style={{
-                        fontFamily: 'var(--font-body)',
+                        fontFamily: 'var(--font-note)',
                         fontSize: '0.95rem',
                         fontWeight: 500,
                         color: 'var(--color-text-primary)',
