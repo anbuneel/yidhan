@@ -28,6 +28,12 @@ import SwiftUI
 /// real `BackupRestorer` over `SyncLab`'s in-memory server, on a backup of the made-up
 /// notes sealed with "Fake gallery backup 42": restore (the row), restore-passphrase,
 /// restore-wrong, restore-review, restore-done, restore-not-a-backup, restore-too-large.
+/// Markdown and the full backup (173-2), built for real in memory over the made-up notes:
+/// markdown (the summary, a locked note left out), markdown-share (the share sheet),
+/// markdown-share-then-lock, full-backup (the summary, with its letters), full-backup-share,
+/// full-backup-share-then-lock, full-backup-reading (waiting on the server),
+/// full-backup-offline, full-backup-failed. The full backup's server read is a made-up
+/// answer here: nothing is sent. "settings" shows the three export rows.
 struct SettingsGallery: View {
     let state: String
     let settings: AppSettings
@@ -67,6 +73,25 @@ struct SettingsGallery: View {
                     try? await Task.sleep(for: .seconds(4))
                     library.clearForGallery()
                 }
+        case "markdown": screen(.markdown)
+        case "markdown-share": screen(.markdownShare)
+        case "markdown-share-then-lock":
+            screen(.markdownShare)
+                .task {
+                    try? await Task.sleep(for: .seconds(4))
+                    library.clearForGallery()
+                }
+        case "full-backup": screen(.account)
+        case "full-backup-share": screen(.accountShare)
+        case "full-backup-share-then-lock":
+            screen(.accountShare)
+                .task {
+                    try? await Task.sleep(for: .seconds(4))
+                    library.clearForGallery()
+                }
+        case "full-backup-reading": screen(.account, accountExport: GalleryAccountReader(answer: .waiting))
+        case "full-backup-offline": screen(.account, accountExport: GalleryAccountReader(answer: .offline))
+        case "full-backup-failed": screen(.account, accountExport: GalleryAccountReader(answer: .failed))
         case "reader":
             LibraryScreen(
                 state: .loaded(notes: LibraryFixtures.notes, refreshFailure: nil),
@@ -114,8 +139,13 @@ struct SettingsGallery: View {
         }
     }
 
-    private func screen(_ start: SettingsScreen.Start, deletion: AccountDeletionModel? = nil, backup: BackupController? = nil) -> some View {
-        SettingsScreen(settings: settings, library: library, userId: Self.userId, deletion: deletion, backup: backup, start: start) {}
+    private func screen(
+        _ start: SettingsScreen.Start,
+        deletion: AccountDeletionModel? = nil,
+        backup: BackupController? = nil,
+        accountExport: GalleryAccountReader = GalleryAccountReader(answer: .ready)
+    ) -> some View {
+        SettingsScreen(settings: settings, library: library, userId: Self.userId, deletion: deletion, backup: backup, accountExport: accountExport, start: start) {}
     }
 
     static let backupPassphrase = "Fake gallery backup 42"
@@ -156,6 +186,31 @@ struct SettingsGallery: View {
 
     private func sheet(_ step: AccountDeletionModel.Step, error: String? = nil, isWorking: Bool = false) -> some View {
         LettingGoSheet(deletion: .forGallery(step: step, error: error, isWorking: isWorking))
+    }
+}
+
+/// The full backup's server read, answered without a server.
+struct GalleryAccountReader: AccountExportReader {
+    enum Answer { case ready, waiting, offline, failed }
+    let answer: Answer
+
+    func details(for userId: LowercaseUUID) async throws -> AccountExportDetails {
+        switch answer {
+        case .ready:
+            let notes = LibraryFixtures.notes
+            return AccountExportDetails(
+                profile: AccountProfile(displayName: "Made-up Reader", email: "reader@example.com"),
+                tags: [LibraryTag(id: "e0000000-0000-4000-8000-0000000000t1", name: "unused made-up tag", color: "plum")],
+                shareLinks: notes.prefix(2).map {
+                    AccountShareLink(noteId: $0.id.value, token: "ZmFrZS1nYWxsZXJ5LXRva2Vu", expiresAt: nil, createdAt: "2026-12-01T00:00:00+00:00")
+                }
+            )
+        case .waiting:
+            try await Task.sleep(for: .seconds(3600))
+            throw CancellationError()
+        case .offline: throw AccountExportFailure.offline
+        case .failed: throw AccountExportFailure.server
+        }
     }
 }
 

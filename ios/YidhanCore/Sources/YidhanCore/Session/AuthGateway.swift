@@ -82,6 +82,10 @@ public protocol AuthGateway: Sendable {
     /// The deletion status, the re-auth, the request and the cancel (169-5). Nil when
     /// this gateway has none.
     var accountDeletion: (any AccountDeletionGateway)? { get }
+
+    /// What the account export reads from the server (173-2). Read-only. Nil when this
+    /// gateway has none.
+    var accountExport: (any AccountExportReader)? { get }
 }
 
 extension AuthGateway {
@@ -104,6 +108,8 @@ extension AuthGateway {
     }
 
     public var accountDeletion: (any AccountDeletionGateway)? { nil }
+
+    public var accountExport: (any AccountExportReader)? { nil }
 
     /// A gateway that does not say otherwise has no OAuth sign-in.
     public func signIn(with provider: OAuthProvider) async throws -> SignedInUser {

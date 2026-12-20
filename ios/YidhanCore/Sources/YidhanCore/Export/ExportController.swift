@@ -5,6 +5,10 @@ import Observation
 /// the web's (`Header.tsx`, `describeOmittedNotes` in `exportImport.ts`).
 public enum ExportCopy {
     public static let action = "Export (JSON)"
+    public static let markdownAction = "Export (Markdown)"
+    /// The web's toast when its Markdown export fails (`useImport.ts`).
+    public static let markdownFailed = "Could not save the Markdown export"
+    public static let failed = "Could not save the export"
     public static let notEncrypted = "Exported files are not encrypted."
     public static let preparing = "Preparing your export"
     public static let share = "Share"
@@ -35,18 +39,32 @@ public enum ExportCopy {
             : "\(count.formatted()) notes are larger than 10 MB. The web cannot import the files that hold them."
     }
 
+    /// Why a Markdown export is split. The web's import has no note limit for Markdown.
+    public static let markdownSplit = "The web imports up to 10 MB per file, so the export is split. Import each file."
+
     /// Every sentence the summary shows, in order.
-    public static func lines(_ export: LibraryExport) -> [String] {
+    public static func lines(_ export: LibraryExport, format: ExportFormat = .json) -> [String] {
         guard !export.isEmpty else {
             return [nothingToExport] + (export.lockedCount > 0 ? [omitted(export.lockedCount)] : [])
         }
         var lines = [summary(export)]
-        if export.files.count > 1 { lines.append(split) }
+        if export.files.count > 1 { lines.append(format == .markdown ? markdownSplit : split) }
         if export.lockedCount > 0 { lines.append(omitted(export.lockedCount)) }
         if export.oversizedCount > 0 { lines.append(oversized(export.oversizedCount)) }
         lines.append(notEncrypted)
         return lines
     }
+}
+
+/// The two plain exports the web offers.
+public enum ExportFormat: Equatable, Sendable {
+    /// Library JSON v1 (`LibraryExporter`).
+    case json
+    /// One Markdown file (`MarkdownExporter`).
+    case markdown
+
+    public var action: String { self == .json ? ExportCopy.action : ExportCopy.markdownAction }
+    public var failure: String { self == .json ? ExportCopy.failed : ExportCopy.markdownFailed }
 }
 
 /// Runs one export of the library that is open, in memory, and holds its files until
@@ -65,6 +83,8 @@ public final class ExportController {
         /// The files, and the counts the summary shows. `files` may be empty: only locked
         /// notes, or none at all.
         case ready(LibraryExport)
+        /// The export could not be made. Nothing is held.
+        case failed(String)
     }
 
     public private(set) var state: State = .idle
@@ -81,18 +101,24 @@ public final class ExportController {
     @ObservationIgnored private var lastTask: Task<Void, Never>?
     @ObservationIgnored private var run = 0
 
-    public convenience init(library: Library, now: @escaping @MainActor () -> Date = { Date() }, timeZone: TimeZone = .current) {
-        self.init(library: library, now: now) { notes, exportedAt, isCancelled in
-            try LibraryExporter.export(notes, exportedAt: exportedAt, timeZone: timeZone, isCancelled: isCancelled)
+    public convenience init(library: Library, format: ExportFormat = .json, now: @escaping @MainActor () -> Date = { Date() }, timeZone: TimeZone = .current) {
+        self.init(library: library, format: format, now: now) { notes, exportedAt, isCancelled in
+            switch format {
+            case .json: try LibraryExporter.export(notes, exportedAt: exportedAt, timeZone: timeZone, isCancelled: isCancelled)
+            case .markdown: try MarkdownExporter.export(notes, exportedAt: exportedAt, timeZone: timeZone, isCancelled: isCancelled)
+            }
         }
     }
 
-    init(library: Library, now: @escaping @MainActor () -> Date, build: @escaping Build) {
+    init(library: Library, format: ExportFormat = .json, now: @escaping @MainActor () -> Date, build: @escaping Build) {
         self.library = library
+        self.format = format
         self.now = now
         self.build = build
         watchLibrary()
     }
+
+    public let format: ExportFormat
 
     /// The files to share. Empty unless ready.
     public var files: [ExportFile] {
@@ -106,13 +132,15 @@ public final class ExportController {
         guard case .loaded(let notes, _) = library.state else { return }
         run += 1
         let started = run
-        let generation = library.generation
+        // A clear (lock, sign-out) drops the result; a sync refresh does not. The export
+        // holds the notes as they were when it was asked for, as the web's does.
+        let clears = library.clears
         let exportedAt = now()
         let build = self.build
         state = .preparing
         task = Task { [weak self] in
-            let work = Task.detached(priority: .userInitiated) { () -> LibraryExport? in
-                try? build(notes, exportedAt) { Task.isCancelled }
+            let work = Task.detached(priority: .userInitiated) { () -> Result<LibraryExport, Error> in
+                Result { try build(notes, exportedAt) { Task.isCancelled } }
             }
             let result = await withTaskCancellationHandler {
                 await work.value
@@ -120,12 +148,18 @@ public final class ExportController {
                 work.cancel()
             }
             guard let self, self.run == started, !Task.isCancelled else { return }
-            // The library changed while it ran: drop the result.
-            guard let result, self.library.generation == generation, case .loaded = self.library.state else {
+            // The library was cleared while it ran: drop the result.
+            guard self.library.clears == clears, case .loaded = self.library.state else {
                 self.stop()
                 return
             }
-            self.state = .ready(result)
+            switch result {
+            case .success(let export): self.state = .ready(export)
+            case .failure(is CancellationError): self.state = .idle
+            // Said, never silent: an export that fails without a word is the one outcome
+            // a copy of the notes must never have.
+            case .failure: self.state = .failed(self.format.failure)
+            }
             self.task = nil
         }
         lastTask = task

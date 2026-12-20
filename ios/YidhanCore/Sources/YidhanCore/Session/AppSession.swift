@@ -182,6 +182,8 @@ public final class AppSession {
     @ObservationIgnored private(set) var accountGeneration = 0
     /// The deletion status, request and cancel, and "Welcome back".
     public let deletion: AccountDeletionModel
+    /// The account export's server read (173-2). Nil without a gateway.
+    public var accountExportReader: (any AccountExportReader)? { gateway?.accountExport }
 
     private struct Lockout {
         var failedAttempts = 0

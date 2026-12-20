@@ -124,6 +124,37 @@ Click a chapter header to collapse/expand it.
 - **Download (.md)**: Save note as Markdown file
 - **Download (.json)**: Save note as JSON file
 
+### Plain exports on the iPhone
+
+Settings → Your notes has three exports. None is encrypted, and the screen says
+so. Each goes to the share sheet as data; the phone writes no file of its own.
+Locked notes are left out and the count is shown. Faded notes are not exported,
+as on the web. A lock stops an export that is running and closes the share
+sheet.
+
+- **Export (JSON)** writes the web's JSON export, as before.
+- **Export (Markdown)** writes the web's Markdown export byte for byte: the same
+  note blocks, the same conversion, and the same raw HTML block when a
+  conversion would lose something. The web writes one `.md` file, not a zip,
+  and so does the phone.
+- **Full backup (JSON)** writes the web's "Full backup" (version 2), with your
+  email, your display name, every tag in the account and the links of your open
+  letters. The phone reads these from the server, so it needs a connection. If
+  the read fails, the phone writes no file and says why. The web writes the
+  file anyway, with an empty share list.
+
+Where the phone differs from the web:
+
+- **Large exports are split.** A Markdown export over 10 MB is split into
+  `…-part-1-of-3.md` files. A full backup is split at 1,000 notes or 10 MB, the
+  limits of the web's import screen; each part carries the profile, every tag
+  and every letter link. The web writes one file whatever its size.
+- **File names use the phone's local date.** The web uses the UTC date and the
+  local time.
+- **A letter whose note is locked or not on the phone** is listed as
+  "Untitled", with its link. The web does the same with the notes it has
+  loaded.
+
 ### Encrypted backup on the iPhone
 
 Settings → Encrypted backup. The phone writes the same `.yidhan` file the web

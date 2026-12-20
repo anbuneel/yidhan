@@ -86,6 +86,25 @@ public enum AccountBackupWriter {
 
     /// The version 2 payloads, split so each sealed file is inside `limits`.
     static func payloads(_ notes: [LibraryNote], exportedAt: Date, limits: Limits, isCancelled: () -> Bool) throws -> Payloads {
+        try payloads(
+            notes, exportedAt: exportedAt, account: nil, maxNotes: limits.maxNotes,
+            maxPayloadBytes: maxPayloadByteCount(forFileBytes: limits.maxFileBytes), isCancelled: isCancelled
+        )
+    }
+
+    /// The version 2 payloads, split so each has at most `maxNotes` notes and
+    /// `maxPayloadBytes` bytes. With `account` nil (a backup), `profile` and `shareLinks`
+    /// are empty and `tags` lists the exported notes' tags. With `account` (the account
+    /// export, 173-2), they are the account's (`AccountExportWriter`). Every part carries
+    /// the same profile, tags and share links.
+    static func payloads(
+        _ notes: [LibraryNote],
+        exportedAt: Date,
+        account: AccountExportDetails?,
+        maxNotes: Int,
+        maxPayloadBytes: Int,
+        isCancelled: () -> Bool
+    ) throws -> Payloads {
         let exportable = notes.filter { !$0.decryptionFailed }
         let lockedCount = notes.count - exportable.count
         guard !exportable.isEmpty else {
@@ -94,10 +113,13 @@ public enum AccountBackupWriter {
 
         let stamp = WebTimestamp.string(exportedAt)
         let head = Array("{\n  \"version\": 2,\n  \"exportedAt\": ".utf8) + WebJSON.string(stamp)
-            + Array(",\n  \"profile\": {\n    \"displayName\": null,\n    \"email\": \"\"\n  },\n  \"notes\": ".utf8)
-        let tail = Array(",\n  \"tags\": ".utf8) + LibraryExporter.tagsSection(LibraryExporter.tags(of: exportable))
-            + Array(",\n  \"shareLinks\": []\n}".utf8)
-        let maxPayloadBytes = maxPayloadByteCount(forFileBytes: limits.maxFileBytes)
+            + Array(",\n  \"profile\": ".utf8) + AccountExportWriter.profileSection(account?.profile)
+            + Array(",\n  \"notes\": ".utf8)
+        let tags = account.map { AccountExportWriter.tags($0.tags, exportable) } ?? LibraryExporter.tags(of: exportable)
+        let tail = Array(",\n  \"tags\": ".utf8) + LibraryExporter.tagsSection(tags)
+            + Array(",\n  \"shareLinks\": ".utf8) + AccountExportWriter.shareLinksSection(account?.shareLinks ?? [], notes: notes)
+            + Array("\n}".utf8)
+        let limits = (maxNotes: maxNotes, maxBytes: maxPayloadBytes)
 
         var parts: [[[UInt8]]] = []
         var current: [[UInt8]] = []
@@ -108,7 +130,7 @@ public enum AccountBackupWriter {
             let chunk = LibraryExporter.noteChunk(note, exportedAt: stamp)
             if !current.isEmpty {
                 let grown = LibraryExporter.fileSize(head: head, tail: tail, noteBytes: currentBytes + chunk.count, noteCount: current.count + 1)
-                if current.count + 1 > limits.maxNotes || grown > maxPayloadBytes {
+                if current.count + 1 > limits.maxNotes || grown > limits.maxBytes {
                     parts.append(current)
                     current = []
                     currentBytes = 0
@@ -116,7 +138,7 @@ public enum AccountBackupWriter {
             }
             current.append(chunk)
             currentBytes += chunk.count
-            if current.count == 1, LibraryExporter.fileSize(head: head, tail: tail, noteBytes: chunk.count, noteCount: 1) > maxPayloadBytes {
+            if current.count == 1, LibraryExporter.fileSize(head: head, tail: tail, noteBytes: chunk.count, noteCount: 1) > limits.maxBytes {
                 oversized.insert(parts.count)
                 parts.append(current)
                 current = []
