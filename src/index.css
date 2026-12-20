@@ -138,13 +138,17 @@
   /* Spacing */
 
   /* Typography (faces are self-hosted, see fonts.css) */
-  /* One serif for every word. Literata covers Cyrillic and Greek, which
-     Newsreader lacks. display and body stay as aliases so no component needs a
-     rename. */
-  --font-serif: 'Newsreader', 'Literata', Georgia, serif;
+  /* One serif for every word. Piazzolla covers Cyrillic and Greek itself.
+     display and body stay as aliases so no component needs a rename. */
+  --font-serif: 'Piazzolla', Georgia, serif;
   --font-display: var(--font-serif);
-  /* Big titles only: the note title and the landing headline, at weight 500. */
-  --font-title: 'Newsreader Display', var(--font-serif);
+  /* Big titles: the note title, the landing headline and the landing sheet's
+     headings. The same family as the text: Piazzolla has no display cut worth a
+     file, so titles differ by weight and letter-spacing alone. */
+  --font-title: var(--font-serif);
+  /* Between medium and semibold. At 500 a Piazzolla title read lighter than the
+     text under it wanted; 600 read as bold. The file is variable, so 550 is real. */
+  --title-weight: 550;
   --font-body: var(--font-serif);
   /* Code, code blocks and the recovery key only. Courier Prime is latin only,
      so other scripts fall to the system monospace. */

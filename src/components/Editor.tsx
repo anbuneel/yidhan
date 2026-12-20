@@ -1989,10 +1989,11 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
               onKeyDown={handleTitleKeyDown}
               onBlur={performSave}
               placeholder="Untitled"
-              className="editor-title w-full font-medium bg-transparent outline-none resize-none overflow-hidden leading-tight"
+              className="editor-title w-full bg-transparent outline-none resize-none overflow-hidden leading-tight"
               style={{
-                // One weight, 500 (font-medium). Size: index.css.
+                // One weight, --title-weight. Size: index.css.
                 fontFamily: 'var(--font-title)',
+                fontWeight: 'var(--title-weight)',
                 color: 'var(--color-text-primary)',
                 letterSpacing: '-0.02em',
                 caretColor: 'var(--color-accent)',

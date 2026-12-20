@@ -21,7 +21,7 @@ language on every device and does not follow native Material conventions.
 
 The iPhone app is native SwiftUI, in progress (`DECISIONS.md`, 2026-12-11). It reads
 and writes the same encrypted notes as the web app and keeps the same design language:
-Newsreader, the theme tokens, sentence case. It uses iOS navigation and gestures, not
+Piazzolla, the theme tokens, sentence case. It uses iOS navigation and gestures, not
 iOS default styling.
 
 ## Who it is for

@@ -359,6 +359,6 @@ describe('LandingPage', () => {
     expect(text(shell, '.boot-cta, .boot-signup')).toEqual(text(page, '.landing-actions button'));
     const links = (root: Element, selector: string) => [...root.querySelectorAll(selector)].map((a) => a.getAttribute('href'));
     expect(links(shell, '.boot-sub a')).toEqual(links(page, '.landing-sub a'));
-    expect(html).toContain('og-image.png?v=5');
+    expect(html).toContain('og-image.png?v=6');
   });
 });

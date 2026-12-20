@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.37.0', date: '2026-12-20', changes: [
+    { type: 'improvement', text: 'A new typeface on the web, Piazzolla. Its letters are taller, so small text is easier to read. Cyrillic and Greek notes are set in it too, and the landing page loads one font where it loaded two. If you chose Literata or Courier Prime as your writing font, nothing changes' },
+  ] },
   { version: '3.36.0', date: '2026-12-20', changes: [
     { type: 'feature', text: 'On iPhone, notes with quotes, code blocks or divider lines can now be edited. Before, they opened read-only. Three new buttons in the editor toolbar add them, and typing > , three backticks or --- at the start of a line works as on the web' },
   ] },

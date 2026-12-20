@@ -3,13 +3,13 @@
  *
  * The choice is a `data-writing-font` attribute on <html>, which only the editor
  * sheet reads. Titles, the interface, shared notes and public pages keep
- * Newsreader. Every face is self-hosted (fonts.css).
+ * Piazzolla. Every face is self-hosted (fonts.css).
  */
 export const WRITING_FONTS = ['serif', 'literata', 'mono'] as const;
 export type WritingFont = (typeof WRITING_FONTS)[number];
 
 export const WRITING_FONT_LABELS: Record<WritingFont, string> = {
-  serif: 'Newsreader',
+  serif: 'Piazzolla',
   literata: 'Literata',
   mono: 'Courier Prime',
 };

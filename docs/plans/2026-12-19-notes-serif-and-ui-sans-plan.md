@@ -14,7 +14,13 @@ hold.
 
 ## Progress
 
-- Step 1 (Piazzolla replaces Newsreader, web): in progress.
+- Step 1 (Piazzolla replaces Newsreader, web): built, in review as a PR. Measured:
+  latin roman 29.1 KB, latin italic 30.0 KB, all fourteen files 247.1 KB. No display
+  cut ships: at optical size 30 it differed from the text cut only in spacing, about
+  4.5% tighter. Big titles are the text family at weight 550. Landing total in the
+  browser 190.7 to 157.9 KB (limit now 159); precache 1092.4 to 1068.8 KB (limit now
+  1070). Piazzolla's average letter is 0.66 of the width of "0", so the public pages
+  cap at 45ch. The files Google serves have no small capitals, though upstream does.
 - Step 4, serif half (Piazzolla replaces Newsreader, iOS): in progress. The interface
   font on iOS waits on open question 1.
 - Steps 2 and 3: not started. They follow step 1.
