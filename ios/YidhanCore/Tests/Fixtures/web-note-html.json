@@ -24721,14 +24721,6 @@
       "address": "tel:+1(555)123"
     },
     {
-      "input": "tel:1 ?x",
-      "address": "tel:1%20?x"
-    },
-    {
-      "input": "tel:1 #x",
-      "address": "tel:1%20#x"
-    },
-    {
       "input": "tel:1 2?a b#c d",
       "address": "tel:1 2?a%20b#c%20d"
     },
@@ -24791,10 +24783,6 @@
     {
       "input": "https://example.com/<x>",
       "address": "https://example.com/%3Cx%3E"
-    },
-    {
-      "input": "https://example.com/`{}`^|",
-      "address": "https://example.com/%60%7B%7D%60%5E|"
     },
     {
       "input": "https://example.com/\u00fc",

@@ -1616,6 +1616,9 @@ function linkEdits() {
  * "Enter a full web address, email link, or phone link." (`parseLinkAddress`). iOS checks
  * its own parser against every one (`LinkAddressTests.swift`).
  */
+// Left out on purpose: inputs whose result changed with the URL standard, so Node 20
+// (CI) and newer Node and browsers disagree. A space just before `?` or `#` in an opaque
+// path (`tel:1 ?x`) and `^` in a path are percent-encoded only by the newer parsers.
 function linkAddressInputs() {
   return [
     'https://example.com', 'https://example.com/', 'HTTPS://EXAMPLE.COM/Path', 'HtTp://Example.Com', 'http://example.com:80/',
@@ -1624,11 +1627,11 @@ function linkAddressInputs() {
     'example.com', 'www.example.com', 'ftp://example.com', 'javascript:alert(1)', 'data:text/html,x', 'sms:123', '', '   ',
     'mailto:a@b.com', 'MAILTO:A@B.COM', 'mailto:', 'mailto:a b@c.com', 'mailto:\u00fc@b.com', 'mailto:a@b.com?subject=Hi there',
     'mailto:a@b.com?x="<>`\'', 'mailto:a#b"`', 'mailto:%', 'mailto:/x', 'mailto://x', 'mailto:a\\b',
-    'tel:+15551234', 'tel:+1 555 1234', 'tel:+1 555 ', 'tel:', 'tel:+1(555)123', 'tel:1 ?x', 'tel:1 #x', 'tel:1 2?a b#c d',
+    'tel:+15551234', 'tel:+1 555 1234', 'tel:+1 555 ', 'tel:', 'tel:+1(555)123', 'tel:1 2?a b#c d',
     'tel:1\u007f2', 'tel:1{2}^3|', 'tel:\u0000', '  tel:123  ', 'tel:  123',
     '  https://example.com  ', '\u00a0https://example.com\u2003', '\ufeffhttps://example.com', '\u0001https://example.com\u0002',
     'https://example.com/a b', 'https://example.com/?q=a b&c="d"\'e', 'https://example.com/#frag ment"<>`',
-    'https://example.com/a?x=`{}^|', 'https://example.com/a#`{}^|\'', 'https://example.com/<x>', 'https://example.com/`{}`^|',
+    'https://example.com/a?x=`{}^|', 'https://example.com/a#`{}^|\'', 'https://example.com/<x>',
     'https://example.com/\u00fc', 'https://example.com/\u00fc?\u00fc#\u00fc', 'https://example.com/\u{1F600}',
     'https://example.com/a?b=\u{1F600}#\u{1F600}', 'https://example.com/\'q\'', 'https://example.com/\tx\ny',
     'https://example.com/\u0000', 'https://example.com/\u007f', 'https://example.com/%7e%zz', 'https://example.com/%',
