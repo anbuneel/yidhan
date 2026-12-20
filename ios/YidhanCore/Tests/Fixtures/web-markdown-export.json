@@ -5803,12 +5803,12 @@
     {
       "name": "code/linesAndBlankLines stored",
       "html": "<pre><code>line one\n\nline three</code></pre><p></p>",
-      "markdown": "<pre><code>line one\n\nline three</code></pre><p></p>"
+      "markdown": "<pre><code>line one&#10;\nline three</code></pre><p></p>"
     },
     {
       "name": "code/tabsSpacesAndEntities stored",
       "html": "<pre><code>\tif (a &lt; b &amp;&amp; c &gt; d) {\n\n  x = \"y\";&nbsp;'z'\n}</code></pre><p></p>",
-      "markdown": "<pre><code>\tif (a &lt; b &amp;&amp; c &gt; d) {\n\n  x = \"y\";&nbsp;'z'\n}</code></pre><p></p>"
+      "markdown": "<pre><code>\tif (a &lt; b &amp;&amp; c &gt; d) {&#10;\n  x = \"y\";&nbsp;'z'\n}</code></pre><p></p>"
     },
     {
       "name": "code/trailingNewline stored",
@@ -6013,7 +6013,7 @@
     {
       "name": "blocks/everyBlock stored",
       "html": "<h1>T</h1><blockquote><p>q <strong>b</strong></p><ul><li><p>i</p></li></ul></blockquote><pre><code>c\n\n\tt</code></pre><hr><p>end</p>",
-      "markdown": "<h1>T</h1><blockquote><p>q <strong>b</strong></p><ul><li><p>i</p></li></ul></blockquote><pre><code>c\n\n\tt</code></pre><hr><p>end</p>"
+      "markdown": "<h1>T</h1><blockquote><p>q <strong>b</strong></p><ul><li><p>i</p></li></ul></blockquote><pre><code>c&#10;\n\tt</code></pre><hr><p>end</p>"
     },
     {
       "name": "quoteEdit/returnSplits stored",
@@ -6458,7 +6458,7 @@
     {
       "name": "codeEdit/returnAfterBlankLinesInside storedAfterEdit",
       "html": "<pre><code>a\n\n\nb</code></pre><p>z</p>",
-      "markdown": "<pre><code>a\n\n\nb</code></pre><p>z</p>"
+      "markdown": "<pre><code>a&#10;&#10;\nb</code></pre><p>z</p>"
     },
     {
       "name": "codeEdit/shiftReturnLeaves storedAfterEdit",
@@ -8483,6 +8483,21 @@
       "markdown": "```\none\n\ntwo\n```"
     },
     {
+      "name": "kept-code-blank-lines",
+      "html": "<p><u>u</u></p><pre><code>a\n\n \t\n\nb\n\n</code></pre><p>after</p>",
+      "markdown": "<p><u>u</u></p><pre><code>a&#10;&#10; \t&#10;\nb&#10;\n</code></pre><p>after</p>"
+    },
+    {
+      "name": "kept-code-blank-crlf",
+      "html": "<p><u>u</u></p><pre><code>a&#13;\n&#13;\nb</code></pre>",
+      "markdown": "<p><u>u</u></p><pre><code>a\r&#10;\r\nb</code></pre>"
+    },
+    {
+      "name": "kept-text-blank-line",
+      "html": "<p><u>u</u>\n\nx</p>",
+      "markdown": "<p><u>u</u>&#10;\nx</p>"
+    },
+    {
       "name": "rule",
       "html": "<p>Above</p><hr><p>Below</p>",
       "markdown": "Above\n\n---\n\nBelow"
@@ -8545,7 +8560,7 @@
     {
       "name": "newlines-between-blocks",
       "html": "<p>One</p>\n<p>Two</p>\n\n\n<p>Three</p>",
-      "markdown": "<p>One</p>\n<p>Two</p>\n\n\n<p>Three</p>"
+      "markdown": "<p>One</p>\n<p>Two</p>&#10;&#10;\n<p>Three</p>"
     },
     {
       "name": "whitespace-around",

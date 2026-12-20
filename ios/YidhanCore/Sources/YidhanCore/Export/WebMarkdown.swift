@@ -108,9 +108,17 @@ enum WebMarkdown {
         md = JSString.trim(md)
 
         if R.blockStart.test(original), try ImportSanitizer.sanitize(markdownToHtml(md)) != original {
-            return original
+            return withoutBlankLines(original)
         }
         return md
+    }
+
+    /// `withoutBlankLines` (issue #390). A blank line ends a Markdown HTML block, so a
+    /// blank line inside a kept body's code block would end it early on import. Writes
+    /// the newline before each blank line as `&#10;`, which HTML parsing reads back as
+    /// the same text.
+    static func withoutBlankLines(_ html: String) -> String {
+        R.newlineBeforeBlankLine.replaceAll(in: html) { _ in "&#10;" }
     }
 
     // MARK: markdownToHtml
@@ -297,6 +305,8 @@ enum WebMarkdown {
         static let anyTag = WebRegex("<[^>]+>")
         /// `/\n{3,}/g`
         static let newlineRun = WebRegex("\\n{3,}")
+        /// `/\n(?=[ \t]*\r?\n)/g`
+        static let newlineBeforeBlankLine = WebRegex("\\n(?=[ \\t]*\\r?\\n)")
         /// `/^<(?:p|h[1-6]|ul|ol|pre|blockquote|hr)(?:\s|>)/i`
         static let blockStart = WebRegex(
             "^<(?:\(ci("p"))|\(ci("h"))[1-6]|\(ci("ul"))|\(ci("ol"))|\(ci("pre"))|\(ci("blockquote"))|\(ci("hr")))(?:\(space)|>)"
