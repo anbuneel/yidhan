@@ -241,7 +241,6 @@ export const NoteCard = memo(function NoteCard({
         {/* Timestamp */}
         <time
           className={`
-            italic
             shrink-0
             ml-3
             ${isCompact ? 'text-xs' : 'text-[0.85rem]'}

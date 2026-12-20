@@ -33,7 +33,7 @@ describe('NoteRow', () => {
     expect(props.onClick).toHaveBeenCalledWith('n1');
   });
 
-  it('shows the title, a one-line preview, the tags and an italic date', () => {
+  it('shows the title, a one-line preview, the tags and an upright date', () => {
     const note = createMockNote({
       title: 'Garden plan',
       content: '<p>Tomatoes along the fence.</p>',
@@ -48,7 +48,8 @@ describe('NoteRow', () => {
     // One tag shows; the rest overflow as +N, as on a card.
     expect(row.querySelector('.note-row-tags')).toHaveTextContent('Home+1');
     expect(screen.getByLabelText('1 more tag')).toBeInTheDocument();
-    expect(row.querySelector('time')).toHaveClass('italic');
+    // Dates are interface text, set upright (type plan, step 3).
+    expect(row.querySelector('time')).not.toHaveClass('italic');
   });
 
   it('has no card background, shadow class or leaf corner', () => {

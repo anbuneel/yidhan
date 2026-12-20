@@ -105,19 +105,20 @@ describe('labels', () => {
     expect(indexHtml).not.toMatch(/text-transform: uppercase/);
   });
 
-  it('do not appear in capitals on a card: the date is italic and the tag chip plain', () => {
+  it('do not appear in capitals on a card: the date and the tag chip are plain', () => {
     const { container } = renderCard();
     const time = container.querySelector('time') as HTMLElement;
     expect(time.className).not.toMatch(/uppercase|tracking/);
-    expect(time.className).toMatch(/\bitalic\b/);
+    // Dates are upright interface text since the sans (type plan, step 3).
+    expect(time.className).not.toMatch(/\bitalic\b/);
     const chip = screen.getByText('Work');
     expect(chip.className).not.toMatch(/uppercase|tracking/);
   });
 
-  it('section headings in the shortcuts modal are italic, not capitals', () => {
+  it('section headings in the shortcuts modal are plain: no capitals, no italic', () => {
     render(<KeyboardShortcutsModal isOpen onClose={vi.fn()} />);
     for (const heading of screen.getAllByRole('heading', { level: 3 })) {
-      expect(heading.className).not.toMatch(/uppercase|tracking/);
+      expect(heading.className).not.toMatch(/uppercase|tracking|\bitalic\b/);
     }
   });
 });

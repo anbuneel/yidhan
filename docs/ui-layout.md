@@ -229,7 +229,7 @@ beside the save status.
   rail are the sheet's material (card colour, hairline, soft shadow); the phone bar
   stays centred. The sidebar sits clear of the sheet, and fades to 30% while the
   writer types in the body or the title; pointer movement, a selection, a shortcut,
-  hover or focus bring it back. Labels are serif glyphs at 15px or 13px, weight 500.
+  hover or focus bring it back. Labels are interface-sans glyphs at 15px or 13px, weight 500.
   Bullet list, Link, Undo, Redo and focus mode use drawn icons.
 - **One toolbar at a time.** Below 768px the bottom toolbar, in the thumb zone. From
   768px to 1099px the inline toolbar under the title. From 1100px the vertical sidebar
@@ -413,7 +413,7 @@ with the notes rather than following the reader down the page.
 - One note per row, inside the same chapters as the cards. Rows are split by a hairline.
   No card fill, shadow or leaf corner.
 - Wide: title (26%, serif, 16px), one line of plain preview, one tag name then `+N`,
-  the date in italic, then pin and delete.
+  the date, then pin and delete.
 - Under 700px: title and date on line one, the preview on line two, pin and delete on
   the right. Tags are hidden.
 - An untitled note shows its first line, as a card does. A pinned row shows the marigold

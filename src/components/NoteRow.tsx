@@ -130,7 +130,7 @@ export const NoteRow = memo(function NoteRow({
       </div>
 
       <time
-        className="note-row-date italic text-xs whitespace-nowrap text-right"
+        className="note-row-date text-xs whitespace-nowrap text-right"
         dateTime={note.updatedAt.toISOString()}
         style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-text-tertiary)' }}
       >
