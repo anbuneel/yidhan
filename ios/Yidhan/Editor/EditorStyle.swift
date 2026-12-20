@@ -158,7 +158,9 @@ struct EditorStyle {
 
     /// Line spacing in points: the reader's `NoteTextStyle.lineSpacing`, scaled.
     func lineSpacing(for kind: EditorBlockKind, quoted: Bool = false) -> CGFloat {
-        Self.textStyle(for: kind, quoted: quoted).lineSpacing * em / ReadingFonts.bodySize
+        // A rule's line is one point tall, as the reader's rule is (`ruleLineHeight`).
+        if kind.isRule { return 0 }
+        return Self.textStyle(for: kind, quoted: quoted).lineSpacing * em / ReadingFonts.bodySize
     }
 
     // MARK: Quotes, code blocks and rules (171-3)
@@ -173,6 +175,14 @@ struct EditorStyle {
     nonisolated static let codeCorner: CGFloat = 8
     /// A rule: a 96 by 1 hairline, centred.
     nonisolated static let ruleWidth: CGFloat = 96
+    /// A rule's paragraph is one point tall, so its margins alone space it, as the
+    /// reader's 1pt rule view is spaced. A text line there added about 9pt above and 8pt
+    /// below (simulator, PR #389).
+    nonisolated static let ruleLineHeight: CGFloat = 1
+    /// Tab stops in code: every 28pt from where the code's text starts, as the reader's
+    /// text lays a tab out from its own left edge. A paragraph's tab stops count from
+    /// the container's edge, so the code's padding moved the first one to 8pt.
+    nonisolated static let tabInterval: CGFloat = 28
 
     /// The space above a paragraph, as the reader spaces blocks: 1em between top-level
     /// blocks, or a larger margin that collapses with it; list items sit `itemGap` plus
@@ -349,6 +359,12 @@ struct EditorStyle {
         if kind.isCode {
             indent += Self.codePaddingX
             style.tailIndent = -Self.codePaddingX
+            style.tabStops = (1...24).map { NSTextTab(textAlignment: .natural, location: indent + CGFloat($0) * Self.tabInterval) }
+            style.defaultTabInterval = Self.tabInterval
+        }
+        if kind.isRule {
+            style.minimumLineHeight = Self.ruleLineHeight
+            style.maximumLineHeight = Self.ruleLineHeight
         }
         style.headIndent = indent
         style.firstLineHeadIndent = indent

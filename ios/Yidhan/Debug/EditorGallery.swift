@@ -18,7 +18,8 @@ import YidhanCore
 /// result and exits.
 ///
 /// `-EditorGallery -EditorBesideReader lists` (or `hundred`, `emptyLast`, `checklist`,
-/// `marks`, `links` or `blocks`) shows one note in the editor above and the reader below,
+/// `marks`, `links`, `blocks`, `blocksQuoteLast`, `blocksCodeLast` or `blocksRuleLast`)
+/// shows one note in the editor above and the reader below,
 /// to compare list drawing (167-4), task boxes (178), the marks (171-1), links (171-2)
 /// and quotes, code blocks and rules (171-3).
 /// Without `-EditorGallery` the app opens as usual.
@@ -170,6 +171,9 @@ struct EditorBesideReaderScreen: View {
         if variant == "blocks" {
             return Self.blocksHTML
         }
+        if let last = Self.blocksLastHTML[variant] {
+            return last
+        }
         if variant == "hundred" {
             return "<p>Numbers past 99.</p><ol>" + (1...101).map { "<li><p>Step \($0)</p></li>" }.joined() + "</ol><p></p>"
         }
@@ -227,6 +231,14 @@ struct EditorBesideReaderScreen: View {
         + "<p>A quote holding a code block.</p>"
         + "<blockquote><pre><code>quoted code</code></pre></blockquote>"
         + "<blockquote><p>A quote as the last block.</p></blockquote><p></p>"
+
+    /// A note ending in each block, then the empty paragraph the web saves after it: the
+    /// quote bar, code box and rule must stop at their own text (PR #389).
+    static let blocksLastHTML = [
+        "blocksQuoteLast": "<p>A quote as the last block.</p><blockquote><p>Quoted, and last.</p></blockquote><p></p>",
+        "blocksCodeLast": "<p>A code block as the last block.</p><pre><code>let last = 1\n\treturn last</code></pre><p></p>",
+        "blocksRuleLast": "<p>A rule as the last block.</p><hr><p></p>",
+    ]
 
     /// The `checklist` note, in the stored form, so the editor opens it editable.
     static var checklistHTML: String {

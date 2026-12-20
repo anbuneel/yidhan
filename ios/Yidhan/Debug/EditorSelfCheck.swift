@@ -229,16 +229,16 @@ struct EditorSelfCheck {
     }
 
     /// The decorations TextKit lays out, in order: one per paragraph that draws one.
-    private func decorations(_ controller: NoteEditorController) -> [(text: String, decoration: BlockDecoration, frame: CGRect)] {
+    private func decorations(_ controller: NoteEditorController) -> [(text: String, decoration: BlockDecoration, frame: CGRect, span: ClosedRange<CGFloat>?)] {
         guard let layout = controller.textView.textLayoutManager, let content = layout.textContentManager else { return [] }
-        var found: [(String, BlockDecoration, CGRect)] = []
+        var found: [(String, BlockDecoration, CGRect, ClosedRange<CGFloat>?)] = []
         layout.enumerateTextLayoutFragments(from: layout.documentRange.location, options: [.ensuresLayout]) { fragment in
             if let item = fragment as? ListItemLayoutFragment, let decoration = item.decoration, !decoration.isEmpty,
                let range = item.textElement?.elementRange {
                 let start = content.offset(from: layout.documentRange.location, to: range.location)
                 let end = content.offset(from: layout.documentRange.location, to: range.endLocation)
                 let text = (controller.engine.string as NSString).substring(with: NSRange(location: start, length: end - start))
-                found.append((text.trimmingCharacters(in: .newlines), decoration, item.layoutFragmentFrame))
+                found.append((text.trimmingCharacters(in: .newlines), decoration, item.layoutFragmentFrame, item.decorationTextSpan))
             }
             return true
         }
@@ -384,6 +384,23 @@ struct EditorSelfCheck {
         type("> ", in: last)
         last.textView.layoutIfNeeded()
         try expect(!last.trailingDecoration.isHidden && last.trailingDecoration.decoration?.quoteDepth == 1, "an empty last quoted line has no bar")
+        // A tab in code reaches the reader's first stop, 28pt from where the code starts.
+        let tabs = codeStyle?.tabStops.first?.location ?? 0
+        try expect(abs(tabs - EditorStyle.codePaddingX - EditorStyle.tabInterval) < 0.5, "code's first tab stop at \(tabs)")
+        // A rule's paragraph is one point tall, so only its margins space it.
+        let ruleStyle = storage.attribute(.paragraphStyle, at: ruleAt, effectiveRange: nil) as? NSParagraphStyle
+        try expect(ruleStyle?.maximumLineHeight == EditorStyle.ruleLineHeight, "the rule's line is \(ruleStyle?.maximumLineHeight ?? -1) tall")
+        // A quote, code block or rule as the last block, before the empty paragraph the web
+        // saves after it: the bar, box or line stops at its own text, not at the empty
+        // line's caret line, which TextKit lays out in the same fragment.
+        for (variant, html) in EditorBesideReaderScreen.blocksLastHTML.sorted(by: { $0.key < $1.key }) {
+            let ending = try await editor(html, focus: false)
+            guard let block = decorations(ending).last, let span = block.span else { throw Failure(description: "\(variant): nothing drawn") }
+            let lines = max(1, block.text.components(separatedBy: "\n").count)
+            let lineHeight = ending.style.font(for: .paragraph, marks: []).lineHeight * 1.8
+            try expect(span.upperBound - span.lowerBound <= lineHeight * CGFloat(lines), "\(variant): drawn over \(span.upperBound - span.lowerBound)pt")
+            try expect(span.upperBound <= block.frame.maxY + 0.5, "\(variant): drawn past its paragraph")
+        }
         return "\(found.count) decorated paragraphs"
     }
 

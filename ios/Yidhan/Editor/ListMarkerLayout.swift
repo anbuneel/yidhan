@@ -58,17 +58,33 @@ struct BlockJoins: Equatable {
 /// for each quote it is in, the box of a code block, or a rule's line. Every x is from
 /// the text container's left edge.
 struct BlockDecoration {
-    /// The quote's bar: the accent at 40%. A code box: the secondary background with a
-    /// glass border. A rule: the glass border colour. As the reader draws them.
-    nonisolated static let quoteBar = dynamic(Theme.accent, opacity: 0.4)
+    /// The quote's bar: the accent at 40% over the note's card, as the reader draws it on
+    /// the same card. A code box: the secondary background with a glass border. A rule:
+    /// the glass border colour. All opaque, so the slices of neighbouring paragraphs can
+    /// overlap (`seamOverlap`) without a darker line where they meet.
+    nonisolated static let quoteBar = blended(Theme.accent, opacity: 0.4, over: Theme.cardBg)
     nonisolated static let codeBox = dynamic(Theme.bgSecondary)
     nonisolated static let codeBorder = dynamic(Theme.glassBorder)
     nonisolated static let rule = dynamic(Theme.glassBorder)
 
-    nonisolated static func dynamic(_ color: Color, opacity: CGFloat = 1) -> UIColor {
+    /// How far a bar or box slice reaches into the paragraph it joins. Each fragment is
+    /// drawn on its own, at a fractional position, so slices that only meet left a faint
+    /// line between them (simulator, PR #389).
+    nonisolated static let seamOverlap: CGFloat = 1
+
+    nonisolated static func dynamic(_ color: Color) -> UIColor {
+        UIColor { traits in UIColor(color).resolvedColor(with: traits) }
+    }
+
+    /// `color` at `opacity` over `background`, as one opaque colour.
+    nonisolated static func blended(_ color: Color, opacity: CGFloat, over background: Color) -> UIColor {
         UIColor { traits in
-            let resolved = UIColor(color).resolvedColor(with: traits)
-            return resolved.withAlphaComponent(resolved.cgColor.alpha * opacity)
+            var top: (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
+            var bottom: (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
+            UIColor(color).resolvedColor(with: traits).getRed(&top.0, green: &top.1, blue: &top.2, alpha: &top.3)
+            UIColor(background).resolvedColor(with: traits).getRed(&bottom.0, green: &bottom.1, blue: &bottom.2, alpha: &bottom.3)
+            let a = opacity * top.3
+            return UIColor(red: top.0 * a + bottom.0 * (1 - a), green: top.1 * a + bottom.1 * (1 - a), blue: top.2 * a + bottom.2 * (1 - a), alpha: 1)
         }
     }
 
@@ -91,9 +107,10 @@ struct BlockDecoration {
         UIGraphicsPushContext(context)
         defer { UIGraphicsPopContext() }
         // A code box first, so a bar is never under it.
+        let overlap = Self.seamOverlap
         if isCode {
-            let boxTop = joins.codeAbove ? top : textTop - EditorStyle.codePaddingY
-            let boxBottom = joins.codeBelow ? bottom : textBottom + EditorStyle.codePaddingY
+            let boxTop = joins.codeAbove ? top - overlap : textTop - EditorStyle.codePaddingY
+            let boxBottom = joins.codeBelow ? bottom + overlap : textBottom + EditorStyle.codePaddingY
             let slice = CGRect(x: left + contentLeft, y: boxTop, width: width - contentLeft, height: max(0, boxBottom - boxTop))
             // The whole box's rounded rectangle, run past the slice where the box goes
             // on, so only its own corners show.
@@ -126,8 +143,8 @@ struct BlockDecoration {
         for level in 0..<quoteDepth {
             // A code box reaches past its text; the bar of the quote around it follows.
             let pad = isCode ? EditorStyle.codePaddingY : 0
-            let barTop = level < joins.quotesAbove ? top : textTop - (joins.codeAbove ? 0 : pad)
-            let barBottom = level < joins.quotesBelow ? bottom : textBottom + (joins.codeBelow ? 0 : pad)
+            let barTop = level < joins.quotesAbove ? top - overlap : textTop - (joins.codeAbove ? 0 : pad)
+            let barBottom = level < joins.quotesBelow ? bottom + overlap : textBottom + (joins.codeBelow ? 0 : pad)
             let x = left + CGFloat(level) * EditorStyle.quoteIndent
             UIRectFill(CGRect(x: x, y: barTop, width: EditorStyle.quoteBarWidth, height: max(0, barBottom - barTop)))
         }
@@ -136,7 +153,9 @@ struct BlockDecoration {
     /// The area `draw` may paint, in the same coordinates.
     func bounds(left: CGFloat, top: CGFloat, bottom: CGFloat, textTop: CGFloat, textBottom: CGFloat) -> CGRect {
         let pad = isCode ? EditorStyle.codePaddingY : 0
-        return CGRect(x: left, y: min(top, textTop - pad), width: width, height: max(bottom, textBottom + pad) - min(top, textTop - pad))
+        let low = min(top - Self.seamOverlap, textTop - pad)
+        let high = max(bottom + Self.seamOverlap, textBottom + pad)
+        return CGRect(x: left, y: low, width: width, height: high - low)
     }
 }
 
@@ -277,9 +296,23 @@ final class ListItemLayoutFragment: NSTextLayoutFragment {
 
     /// The paragraph's space and its text's top and bottom, in the fragment's own
     /// coordinates, with the container's left edge.
+    ///
+    /// The last paragraph before an empty last one also holds TextKit's extra line
+    /// fragment, the empty line's caret line. It is not this paragraph's text, so a quote
+    /// bar, code box or rule never reaches into it (simulator, PR #389). Its frame does,
+    /// so the bottom is the last line of text's too.
     private var decorationGeometry: (left: CGFloat, top: CGFloat, bottom: CGFloat, textTop: CGFloat, textBottom: CGFloat)? {
-        guard let first = textLineFragments.first, let last = textLineFragments.last else { return nil }
-        return (-layoutFragmentFrame.minX, 0, layoutFragmentFrame.height, first.typographicBounds.minY, last.typographicBounds.maxY)
+        let length = (textElement as? NSTextParagraph)?.attributedString.length ?? .max
+        let lines = textLineFragments.filter { $0.characterRange.location < length }
+        guard let first = lines.first ?? textLineFragments.first, let last = lines.last ?? textLineFragments.last else { return nil }
+        let bottom = lines.count < textLineFragments.count ? last.typographicBounds.maxY : layoutFragmentFrame.height
+        return (-layoutFragmentFrame.minX, 0, bottom, first.typographicBounds.minY, last.typographicBounds.maxY)
+    }
+
+    /// Where the paragraph's own text runs, top to bottom, in text container
+    /// coordinates, for the self-check.
+    var decorationTextSpan: ClosedRange<CGFloat>? {
+        decorationGeometry.map { ($0.textTop + layoutFragmentFrame.minY)...($0.textBottom + layoutFragmentFrame.minY) }
     }
 
     override var renderingSurfaceBounds: CGRect {
