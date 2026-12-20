@@ -132,7 +132,9 @@ public final class ExportController {
         guard case .loaded(let notes, _) = library.state else { return }
         run += 1
         let started = run
-        let generation = library.generation
+        // A clear (lock, sign-out) drops the result; a sync refresh does not. The export
+        // holds the notes as they were when it was asked for, as the web's does.
+        let clears = library.clears
         let exportedAt = now()
         let build = self.build
         state = .preparing
@@ -146,8 +148,8 @@ public final class ExportController {
                 work.cancel()
             }
             guard let self, self.run == started, !Task.isCancelled else { return }
-            // The library changed while it ran: drop the result.
-            guard self.library.generation == generation, case .loaded = self.library.state else {
+            // The library was cleared while it ran: drop the result.
+            guard self.library.clears == clears, case .loaded = self.library.state else {
                 self.stop()
                 return
             }

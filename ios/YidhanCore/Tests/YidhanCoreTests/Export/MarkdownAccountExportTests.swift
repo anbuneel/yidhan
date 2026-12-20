@@ -339,6 +339,36 @@ import Testing
         #expect(controller.files.isEmpty)
     }
 
+    /// A sync refresh is not a lock: a push or a change from another device that lands
+    /// during the server read must not drop the backup without a word.
+    @Test @MainActor func aRefreshDuringTheServerReadKeepsTheBackup() async throws {
+        let harness = try await unlockedHarness()
+        let gate = ReadGate()
+        let controller = accountController(harness, read: { _ in try await gate.wait() })
+        controller.prepare()
+        await gate.untilStarted()
+        await harness.session.loadLibrary()
+        gate.release()
+        await controller.waitForRun()
+        guard case .ready(let export, _) = controller.state else {
+            Issue.record("not ready: \(controller.state)")
+            return
+        }
+        #expect(export.noteCount == 2)
+    }
+
+    @Test @MainActor func aRefreshDuringAMarkdownExportKeepsIt() async throws {
+        let harness = try await unlockedHarness()
+        let build = BlockingBuild()
+        let controller = ExportController(library: harness.session.library, format: .markdown, now: { ExportKit.exportedAt }, build: build.build)
+        controller.prepare()
+        await build.untilStarted()
+        await harness.session.loadLibrary()
+        build.release()
+        await controller.waitForRun()
+        #expect(controller.files.count == 1)
+    }
+
     @Test @MainActor func prepareDoesNothingUnlessTheLibraryIsLoaded() async {
         let harness = SessionHarness(accounts: ["migrated"])
         await harness.signIn("migrated")

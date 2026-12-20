@@ -86,6 +86,10 @@ public final class Library {
     public private(set) var selectedTagIds: [String] = []
 
     @ObservationIgnored private(set) var generation = 0
+    /// Counts clears only: a lock, sign-out or new sign-in, never a refresh. Work that
+    /// must not outlive the notes it read (an export) checks this, since `generation`
+    /// also moves on every sync refresh.
+    @ObservationIgnored private(set) var clears = 0
 
     public init() {}
 
@@ -145,6 +149,7 @@ public final class Library {
     /// Drops every decrypted note.
     func clear() {
         generation += 1
+        clears += 1
         state = .idle
         isRefreshing = false
         selectedTagIds = []
