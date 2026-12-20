@@ -680,6 +680,9 @@ struct EditorSelfCheck {
         guard let change = c.linkRequest else { throw Failure(description: "no sheet in a link") }
         try expect(change.target.href == "https://example.com/a%20b" && change.target.selection == NSRange(location: 1, length: 2), "the sheet did not take the whole link: \(change.target)")
         try expect(c.saveLink("mailto:someone@example.com", for: change) == nil, "mailto refused")
+        // Each sheet button is its own event, so its own undo group: UIKit groups undo
+        // by run-loop turn, and Change then Remove in one turn would undo together.
+        await settle()
         try expect(html(c) == #"<p>a<a target="_blank" rel="noopener noreferrer" href="mailto:someone@example.com">bc</a>d</p>"#, "change: \(html(c))")
 
         // Remove: one undo step, every character kept.
@@ -688,6 +691,7 @@ struct EditorSelfCheck {
         guard let remove = c.linkRequest else { throw Failure(description: "no sheet at a link's end") }
         let before = c.textView.text
         c.removeLink(remove)
+        await settle()
         try expect(html(c) == "<p>abcd</p>" && c.textView.text == before, "remove: \(html(c))")
         undo.undo(); await settle()
         try expect(html(c).contains("mailto:someone@example.com"), "undo of remove left \(html(c))")
@@ -1730,10 +1734,11 @@ extension EditorSelfCheck {
             }
         }
 
-        // Read-only: outside the subset. No text view takes input; paste, Undo and the
-        // shortcuts sent up the responder chain reach nothing; nothing is saved.
-        let readOnly = model(try opening("<p><a href=\"https://example.com/\">link</a></p>", title: "Fake", sealedWith: key, openedWith: key))
-        guard case .readOnly(let note, _) = readOnly.content, note.why == .outsideSubset(.link) else { throw Failure(description: "not read-only") }
+        // Read-only: outside the subset (a quote; links are editable since 171-2). No text
+        // view takes input; paste, Undo and the shortcuts sent up the responder chain
+        // reach nothing; nothing is saved.
+        let readOnly = model(try opening("<blockquote><p>quoted</p></blockquote><p></p>", title: "Fake", sealedWith: key, openedWith: key))
+        guard case .readOnly(let note, _) = readOnly.content, note.why == .outsideSubset(.blockquote) else { throw Failure(description: "not read-only") }
         let readOnlyHost = await host(readOnly)
         try expect(textInputs(in: readOnlyHost.view).isEmpty, "read-only has a text input")
         for action in [#selector(UIResponderStandardEditActions.paste(_:)), #selector(UIResponderStandardEditActions.toggleBoldface(_:)), #selector(UIResponderStandardEditActions.cut(_:)), #selector(UIResponderStandardEditActions.delete(_:))] {

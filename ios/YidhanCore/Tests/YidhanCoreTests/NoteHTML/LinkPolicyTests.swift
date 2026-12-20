@@ -16,7 +16,9 @@ struct LinkPolicyRefusesTests {
         "vbscript:msgbox(1)",
         "file:///etc/passwd",
         "file://localhost/etc/passwd",
-        "tel:+15555550100",
+        "tel:",
+        "tel:+1 555 0100",
+        "TEL:+15555550100",
         "sms:+15555550100",
         "facetime:someone@example.com",
         "yidhan://unlock",
@@ -65,7 +67,7 @@ struct LinkPolicyRefusesTests {
         #expect(LinkPolicy.openableURL(for: nil) == nil)
     }
 
-    @Test(arguments: ["javascript:alert(1)", "tel:123", "yidhan://unlock", "/relative", "HTTPS://example.com"])
+    @Test(arguments: ["javascript:alert(1)", "sms:123", "yidhan://unlock", "/relative", "HTTPS://example.com"])
     func isOpenableRefusesOtherSchemes(_ string: String) throws {
         let url = try #require(URL(string: string))
         #expect(!LinkPolicy.isOpenable(url))
@@ -84,6 +86,8 @@ struct LinkPolicyOpensTests {
         "https://example.com/caf%C3%A9",
         "mailto:someone@example.com",
         "mailto:someone@example.com?subject=Hi%20there",
+        "tel:+15555550100",
+        "tel:555-0100",
     ])
     func opens(_ href: String) throws {
         let url = try #require(LinkPolicy.openableURL(for: href))
