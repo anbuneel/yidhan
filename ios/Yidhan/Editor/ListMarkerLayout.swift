@@ -111,7 +111,8 @@ struct BlockDecoration {
         if isCode {
             let boxTop = joins.codeAbove ? top - overlap : textTop - EditorStyle.codePaddingY
             let boxBottom = joins.codeBelow ? bottom + overlap : textBottom + EditorStyle.codePaddingY
-            let slice = CGRect(x: left + contentLeft, y: boxTop, width: width - contentLeft, height: max(0, boxBottom - boxTop))
+            let span = horizontalSpan(left: left)
+            let slice = CGRect(x: span.lowerBound, y: boxTop, width: span.upperBound - span.lowerBound, height: max(0, boxBottom - boxTop))
             // The whole box's rounded rectangle, run past the slice where the box goes
             // on, so only its own corners show.
             let reach = EditorStyle.codeCorner * 2
@@ -132,8 +133,7 @@ struct BlockDecoration {
             context.restoreGState()
         }
         if isRule {
-            let available = width - contentLeft
-            let x = left + contentLeft + (available - EditorStyle.ruleWidth) / 2
+            let x = horizontalSpan(left: left).lowerBound
             let y = ((textTop + textBottom) / 2).rounded(.down)
             Self.rule.setFill()
             UIRectFill(CGRect(x: x, y: y, width: EditorStyle.ruleWidth, height: 1))
@@ -148,6 +148,16 @@ struct BlockDecoration {
             let x = left + CGFloat(level) * EditorStyle.quoteIndent
             UIRectFill(CGRect(x: x, y: barTop, width: EditorStyle.quoteBarWidth, height: max(0, barBottom - barTop)))
         }
+    }
+
+    /// Where a code box or a rule's line runs, left to right, with the container's left
+    /// edge at `left`: the box across what the quotes leave, the line centred in it.
+    func horizontalSpan(left: CGFloat) -> ClosedRange<CGFloat> {
+        let start = left + contentLeft
+        let available = max(0, width - contentLeft)
+        guard isRule else { return start...(start + available) }
+        let x = start + (available - EditorStyle.ruleWidth) / 2
+        return x...(x + EditorStyle.ruleWidth)
     }
 
     /// The area `draw` may paint, in the same coordinates.
@@ -301,12 +311,32 @@ final class ListItemLayoutFragment: NSTextLayoutFragment {
     /// fragment, the empty line's caret line. It is not this paragraph's text, so a quote
     /// bar, code box or rule never reaches into it (simulator, PR #389). Its frame does,
     /// so the bottom is the last line of text's too.
+    /// The decoration with the text container's width as it is now. TextKit 2 makes a
+    /// fragment once and keeps it through a resize, so a width read when the fragment was
+    /// made can be the container's before the view had its size: -40 on a zero-width
+    /// view. The last block before an empty paragraph kept that width, so its code box
+    /// and rule were drawn far to the left (simulator, PR #389; reproduced in UIKit on
+    /// Mac Catalyst). A quote bar does not use the width, so it was right.
+    var liveDecoration: BlockDecoration? {
+        guard var decoration, !decoration.isEmpty else { return nil }
+        if let width = textLayoutManager?.textContainer?.size.width { decoration.width = width }
+        return decoration
+    }
+
     private var decorationGeometry: (left: CGFloat, top: CGFloat, bottom: CGFloat, textTop: CGFloat, textBottom: CGFloat)? {
         let length = (textElement as? NSTextParagraph)?.attributedString.length ?? .max
         let lines = textLineFragments.filter { $0.characterRange.location < length }
         guard let first = lines.first ?? textLineFragments.first, let last = lines.last ?? textLineFragments.last else { return nil }
         let bottom = lines.count < textLineFragments.count ? last.typographicBounds.maxY : layoutFragmentFrame.height
         return (-layoutFragmentFrame.minX, 0, bottom, first.typographicBounds.minY, last.typographicBounds.maxY)
+    }
+
+    /// Where the code box or rule's line runs, left to right, in text container
+    /// coordinates, as `draw` places it, for the self-check.
+    var decorationXSpan: ClosedRange<CGFloat>? {
+        guard let decoration = liveDecoration, decoration.isCode || decoration.isRule, let geometry = decorationGeometry else { return nil }
+        let span = decoration.horizontalSpan(left: geometry.left)
+        return (span.lowerBound + layoutFragmentFrame.minX)...(span.upperBound + layoutFragmentFrame.minX)
     }
 
     /// Where the paragraph's own text runs, top to bottom, in text container
@@ -318,7 +348,7 @@ final class ListItemLayoutFragment: NSTextLayoutFragment {
     override var renderingSurfaceBounds: CGRect {
         var bounds = super.renderingSurfaceBounds
         if let rect = markerRect() { bounds = bounds.union(rect) }
-        if let decoration, !decoration.isEmpty, let geometry = decorationGeometry {
+        if let decoration = liveDecoration, let geometry = decorationGeometry {
             bounds = bounds.union(decoration.bounds(left: geometry.left, top: geometry.top, bottom: geometry.bottom, textTop: geometry.textTop, textBottom: geometry.textBottom))
         }
         return bounds
@@ -326,7 +356,7 @@ final class ListItemLayoutFragment: NSTextLayoutFragment {
 
     override func draw(at point: CGPoint, in context: CGContext) {
         // Behind the text: a code box under its letters.
-        if let decoration, !decoration.isEmpty, let geometry = decorationGeometry {
+        if let decoration = liveDecoration, let geometry = decorationGeometry {
             decoration.draw(
                 in: context,
                 left: point.x + geometry.left,

@@ -144,9 +144,17 @@ struct EditorSelfCheck {
 
     // MARK: Helpers
 
-    private func editor(_ html: String, focus: Bool = true) async throws -> NoteEditorController {
+    /// `zeroWidthFirst` lays the note out before the view has its width, as SwiftUI does
+    /// when a screen opens: TextKit keeps the fragments it made then (PR #389).
+    private func editor(_ html: String, focus: Bool = true, zeroWidthFirst: Bool = false) async throws -> NoteEditorController {
         guard case .editable(let note) = FidelityGate.open(html) else { throw Failure(description: "not editable: \(html)") }
         let controller = NoteEditorController(note: note)
+        if zeroWidthFirst {
+            controller.textView.frame = CGRect(x: 0, y: 0, width: 0, height: 420)
+            host.addSubview(controller.textView)
+            controller.textView.layoutIfNeeded()
+            if let layout = controller.textView.textLayoutManager { layout.ensureLayout(for: layout.documentRange) }
+        }
         controller.textView.frame = host.bounds.isEmpty ? CGRect(x: 0, y: 0, width: 390, height: 420) : host.bounds
         host.addSubview(controller.textView)
         if focus { controller.textView.becomeFirstResponder() }
@@ -229,16 +237,16 @@ struct EditorSelfCheck {
     }
 
     /// The decorations TextKit lays out, in order: one per paragraph that draws one.
-    private func decorations(_ controller: NoteEditorController) -> [(text: String, decoration: BlockDecoration, frame: CGRect, span: ClosedRange<CGFloat>?)] {
+    private func decorations(_ controller: NoteEditorController) -> [(text: String, decoration: BlockDecoration, frame: CGRect, span: ClosedRange<CGFloat>?, xSpan: ClosedRange<CGFloat>?)] {
         guard let layout = controller.textView.textLayoutManager, let content = layout.textContentManager else { return [] }
-        var found: [(String, BlockDecoration, CGRect, ClosedRange<CGFloat>?)] = []
+        var found: [(String, BlockDecoration, CGRect, ClosedRange<CGFloat>?, ClosedRange<CGFloat>?)] = []
         layout.enumerateTextLayoutFragments(from: layout.documentRange.location, options: [.ensuresLayout]) { fragment in
             if let item = fragment as? ListItemLayoutFragment, let decoration = item.decoration, !decoration.isEmpty,
                let range = item.textElement?.elementRange {
                 let start = content.offset(from: layout.documentRange.location, to: range.location)
                 let end = content.offset(from: layout.documentRange.location, to: range.endLocation)
                 let text = (controller.engine.string as NSString).substring(with: NSRange(location: start, length: end - start))
-                found.append((text.trimmingCharacters(in: .newlines), decoration, item.layoutFragmentFrame, item.decorationTextSpan))
+                found.append((text.trimmingCharacters(in: .newlines), decoration, item.layoutFragmentFrame, item.decorationTextSpan, item.decorationXSpan))
             }
             return true
         }
@@ -394,8 +402,24 @@ struct EditorSelfCheck {
         // saves after it: the bar, box or line stops at its own text, not at the empty
         // line's caret line, which TextKit lays out in the same fragment.
         for (variant, html) in EditorBesideReaderScreen.blocksLastHTML.sorted(by: { $0.key < $1.key }) {
-            let ending = try await editor(html, focus: false)
-            guard let block = decorations(ending).last, let span = block.span else { throw Failure(description: "\(variant): nothing drawn") }
+            let ending = try await editor(html, focus: false, zeroWidthFirst: true)
+            let drawn = decorations(ending)
+            guard let block = drawn.last, let span = block.span else { throw Failure(description: "\(variant): nothing drawn") }
+            // Left to right: a code line's box lines up with the line above it and spans
+            // the container; a rule is centred in it. A width kept from before the view
+            // had its size drew both far to the left (PR #389, second simulator run).
+            let width = ending.textView.textContainer.size.width
+            guard let xSpan = block.xSpan else { throw Failure(description: "\(variant): no box or line") }
+            if block.decoration.isCode {
+                try expect(abs(xSpan.lowerBound) < 0.5 && abs(xSpan.upperBound - width) < 0.5, "\(variant): box runs \(xSpan) in a container \(width) wide")
+                if drawn.count >= 2, let above = drawn[drawn.count - 2].xSpan {
+                    try expect(abs(above.lowerBound - xSpan.lowerBound) < 0.5 && abs(above.upperBound - xSpan.upperBound) < 0.5, "\(variant): box runs \(xSpan), the line above \(above)")
+                }
+            }
+            if block.decoration.isRule {
+                let centre = (xSpan.lowerBound + xSpan.upperBound) / 2
+                try expect(abs(centre - width / 2) < 0.5, "\(variant): rule centred at \(centre) in a container \(width) wide")
+            }
             let lines = max(1, block.text.components(separatedBy: "\n").count)
             let lineHeight = ending.style.font(for: .paragraph, marks: []).lineHeight * 1.8
             try expect(span.upperBound - span.lowerBound <= lineHeight * CGFloat(lines), "\(variant): drawn over \(span.upperBound - span.lowerBound)pt")
