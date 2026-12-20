@@ -1,4 +1,4 @@
-Status: ACTIVE
+Status: COMPLETE
 Last verified: 2026-12-20
 
 # Type: Piazzolla for notes, Commissioner for the interface
@@ -38,7 +38,7 @@ hold.
   on 2026-12-20 with the recommendation: bundle Commissioner. Two faces, 400 and 600,
   roman only, the plain design, 175 KB each. Its own line, 1.22 em, is kept; only
   Piazzolla takes the 19/17 line. Dates lose their italic on iOS here, ahead of step 3.
-- [x] Step 3 (Commissioner for the interface): built, in review as #395. Roman only,
+- [x] Step 3 (Commissioner for the interface): merged as #395 on 2026-12-20. The owner confirmed the budget numbers the same day. Roman only,
   weights 400 to 700, flare, volume and slant at their defaults, in the six subsets
   Google has (no Greek-extended): 132.4 KB in all, latin 32.8 KB. The landing page
   preloads the latin file. Landing total in the browser 157.9 to 191.0 KB (limit 192);
