@@ -103,15 +103,15 @@ function spikeEditable() {
 function spikeNotEditable() {
   return [
     editor('spike/taskList', '<ul data-type="taskList"><li data-checked="false" data-type="taskItem"><label><input type="checkbox" disabled=""><span></span></label><div><p>todo</p></div></li></ul><p></p>', 'editable'),
-    editor('spike/codeBlock', '<pre><code>let x = 1</code></pre><p></p>', 'codeBlock'),
+    editor('spike/codeBlock', '<pre><code>let x = 1</code></pre><p></p>', 'editable'),
     editor('spike/inlineCode', '<p>use <code>x</code></p>', 'editable'),
     editor('spike/link', '<p><a target="_blank" rel="noopener noreferrer nofollow" href="https://example.com">link</a></p>', 'editable'),
     verbatim('spike/javascriptLink', '<p><a href="javascript:alert(1)">x</a></p>', 'link'),
     editor('spike/highlight', '<p><mark>marked</mark></p>', 'editable'),
     editor('spike/underline', '<p><u>under</u></p>', 'editable'),
     editor('spike/strike', '<p><s>struck</s></p>', 'editable'),
-    editor('spike/blockquote', '<blockquote><p>quote</p></blockquote>', 'blockquote'),
-    editor('spike/horizontalRule', '<p>a</p><hr><p>b</p>', 'horizontalRule'),
+    editor('spike/blockquote', '<blockquote><p>quote</p></blockquote>', 'editable'),
+    editor('spike/horizontalRule', '<p>a</p><hr><p>b</p>', 'editable'),
     imported('spike/heading4', '<h4>four</h4>', 'headingLevel'),
     editor('spike/textAlign', '<p style="text-align: center;">centred</p>', 'textAlign'),
     editor('spike/twoParagraphItem', '<ul><li><p>one</p><p>two</p></li></ul><p></p>', 'listItemContent'),
@@ -145,10 +145,10 @@ function everyNodeAndMark() {
     editor('node/taskListChecked', '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>done</p></li></ul><p></p>', 'editable'),
     editor('node/taskListUnchecked', '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>open</p></li></ul><p></p>', 'editable'),
     editor('node/taskListNested', '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>outer</p><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>inner</p></li></ul></li></ul><p></p>', 'editable'),
-    editor('node/codeBlock', '<pre><code>line one\nline two</code></pre><p></p>', 'codeBlock'),
-    editor('node/codeBlockLanguage', '<pre><code class="language-js">const a = 1;</code></pre><p></p>', 'codeBlock'),
-    editor('node/blockquote', '<blockquote><p>Quoted</p></blockquote><p></p>', 'blockquote'),
-    editor('node/horizontalRule', '<p>above</p><hr><p>below</p>', 'horizontalRule'),
+    editor('node/codeBlock', '<pre><code>line one\nline two</code></pre><p></p>', 'editable'),
+    editor('node/codeBlockLanguage', '<pre><code class="language-js">const a = 1;</code></pre><p></p>', 'editable'),
+    editor('node/blockquote', '<blockquote><p>Quoted</p></blockquote><p></p>', 'editable'),
+    editor('node/horizontalRule', '<p>above</p><hr><p>below</p>', 'editable'),
     editor('mark/bold', '<p><strong>bold</strong></p>', 'editable'),
     editor('mark/boldFromB', '<p><b>bold</b></p>', 'editable'),
     editor('mark/italic', '<p><em>italic</em></p>', 'editable'),
@@ -181,8 +181,8 @@ function everyNodeAndMark() {
     ]),
     editor('align/h2-center', '<h2 style="text-align: center;">aligned</h2><p></p>', 'textAlign'),
     editor('align/h3-right', '<h3 style="text-align: right;">aligned</h3><p></p>', 'textAlign'),
-    imported('align/blockquote', '<blockquote style="text-align: center;"><p>q</p></blockquote>', 'blockquote'),
-    editor('mixed/everything', '<h1>Title</h1><p>Some <strong>bold</strong>, <em>italic</em>, <u>under</u>, <s>struck</s>, <code>code</code>, <mark>marked</mark> and <a href="https://example.com">a link</a>.</p><ul><li><p>bullet</p></li></ul><ol><li><p>ordered</p></li></ol><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>task</p></li></ul><blockquote><p>quote</p></blockquote><pre><code>code</code></pre><hr><p style="text-align: center;">centred</p>', 'blockquote'),
+    imported('align/blockquote', '<blockquote style="text-align: center;"><p>q</p></blockquote>', 'attribute'),
+    editor('mixed/everything', '<h1>Title</h1><p>Some <strong>bold</strong>, <em>italic</em>, <u>under</u>, <s>struck</s>, <code>code</code>, <mark>marked</mark> and <a href="https://example.com">a link</a>.</p><ul><li><p>bullet</p></li></ul><ol><li><p>ordered</p></li></ol><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>task</p></li></ul><blockquote><p>quote</p></blockquote><pre><code>code</code></pre><hr><p style="text-align: center;">centred</p>', 'textAlign'),
   ];
 }
 
@@ -395,8 +395,7 @@ function refusals() {
     editor('refuse/headingInListItemByEditor', '<ul><li><h2>head</h2></li></ul><p></p>', 'editable'),
     imported('refuse/headingInListItem', '<ul><li><h2>head</h2></li></ul><p></p>', 'listItemContent'),
     editor('refuse/blockquoteInListItem', '<ul><li><p>a</p><blockquote><p>b</p></blockquote></li></ul><p></p>', 'listItemContent'),
-    editor('refuse/listInBlockquote', '<blockquote><ul><li><p>a</p></li></ul></blockquote><p></p>', 'blockquote'),
-    verbatim('refuse/boldTagB', '<p><b>x</b></p>', 'notStoredForm'),
+        verbatim('refuse/boldTagB', '<p><b>x</b></p>', 'notStoredForm'),
     verbatim('refuse/italicTagI', '<p><i>x</i></p>', 'notStoredForm'),
     imported('refuse/emptyMark', '<p><strong></strong></p>', 'notStoredForm'),
     imported('refuse/sameMarkTwice', '<p><strong><strong>x</strong></strong></p>', 'notStoredForm'),
@@ -433,9 +432,9 @@ function refusals() {
     verbatim('refuse/markWithClass', '<p><mark class="x">x</mark></p>', 'notStoredForm'),
     verbatim('refuse/codeWithStyle', '<p><code style="color: red;">x</code></p>', 'attribute'),
     // 171-1: the four marks open editable only when nothing else outside the subset is there.
-    editor('refuse/codeWithBlockquote', '<p><code>a</code></p><blockquote><p>q</p></blockquote>', 'blockquote'),
-    editor('refuse/highlightWithCodeBlock', '<p><mark>a</mark></p><pre><code>x</code></pre><p></p>', 'codeBlock'),
-    editor('refuse/strikeWithRule', '<p><s>a</s></p><hr><p>b</p>', 'horizontalRule'),
+    editor('mixed/codeMarkWithQuote', '<p><code>a</code></p><blockquote><p>q</p></blockquote>', 'editable'),
+    editor('mixed/highlightWithCodeBlock', '<p><mark>a</mark></p><pre><code>x</code></pre><p></p>', 'editable'),
+    editor('mixed/strikeWithRule', '<p><s>a</s></p><hr><p>b</p>', 'editable'),
     editor('refuse/underlineAligned', '<p style="text-align: center;"><u>a</u></p>', 'textAlign'),
     editor('refuse/marksInATwoParagraphItem', '<ul><li><p><u>a</u></p><p><code>b</code></p></li></ul><p></p>', 'listItemContent'),
     imported('refuse/underlineInHeadingFour', '<h4><u>a</u></h4>', 'headingLevel'),
@@ -782,8 +781,8 @@ function checklists() {
     // Still read-only: a checklist does not open a note that holds anything else outside
     // the subset (item 171), and a task item holds what a list item holds.
     editor('checklist/withLink', `${tl(t(false, 'a'))}<p><a href="https://example.com">l</a></p>`, 'editable'),
-    editor('checklist/withQuote', `${tl(t(false, 'a'))}<blockquote><p>q</p></blockquote><p></p>`, 'blockquote'),
-    editor('checklist/withCodeBlock', `${tl(t(false, 'a'))}<pre><code>c</code></pre><p></p>`, 'codeBlock'),
+    editor('checklist/withQuote', `${tl(t(false, 'a'))}<blockquote><p>q</p></blockquote><p></p>`, 'editable'),
+    editor('checklist/withCodeBlock', `${tl(t(false, 'a'))}<pre><code>c</code></pre><p></p>`, 'editable'),
     editor('checklist/withUnderline', `${tl(t(false, 'a'))}<p><u>u</u></p>`, 'editable'),
     editor('checklist/withAlignedParagraph', `${tl(t(false, 'a'))}<p style="text-align: center;">c</p>`, 'textAlign'),
     editor('checklist/withTwoParagraphItem', `${tl(t(false, 'a'))}${ul('<li><p>b</p><p>c</p></li>')}<p></p>`, 'listItemContent'),
@@ -1194,8 +1193,7 @@ function pasteEdits() {
     edit('paste/htmlRuleOnTwoParagraphsRefusedOnce', '<p>ab</p>', [at(0, 2), html('<p> ~~s~~</p><p><code>~~c~~</code> x</p>')]),
     edit('paste/htmlBlockquote', '<p>ab</p>', [at(0, 2), html('<blockquote><p>quoted</p></blockquote>')]),
     edit('paste/htmlCodeBlock', '<p>ab</p>', [at(0, 2), html('<pre><code>let x = 1</code></pre>')]),
-    edit('paste/htmlHorizontalRule', '<p>ab</p>', [at(0, 2), html('<p>x</p><hr><p>y</p>')],
-      outsideSubset('<p>abx</p><p>y</p>', 'The web keeps the divider line. v1 has none, so iOS drops it.')),
+    edit('paste/htmlHorizontalRule', '<p>ab</p>', [at(0, 2), html('<p>x</p><hr><p>y</p>')]),
     edit('paste/htmlNestedList', '<p>ab</p>', [at(0, 2), html('<ul><li>x<ul><li>y</li></ul></li></ul>')]),
     edit('paste/htmlTaskList', '<p>ab</p>', [at(0, 2), html('<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>done</p></li></ul>')]),
     edit('paste/htmlAlignedParagraph', '<p>ab</p>', [at(0, 2), html('<p style="text-align:center">x</p><p>y</p>')]),
@@ -1235,8 +1233,7 @@ function pasteEdits() {
     edit('paste/textIntoCode', '<p><code>abcd</code></p>', [at(0, 2), text('x y')]),
     edit('paste/textRuleIntoCodeIsRefused', '<p><code>abcd</code></p>', [at(0, 2), text(' ==h== ')]),
     edit('paste/textIntoHighlight', '<p><mark>abcd</mark></p>', [at(0, 2), text('x\ny')]),
-    edit('paste/markdownQuoteAndRule', '<p>ab</p>', [at(0, 2), text('> quoted\n\n---\n\nafter')],
-      outsideSubset('<p>abquoted</p><p>after</p>', 'The web keeps the divider line. v1 has none, so iOS drops it.')),
+    edit('paste/markdownQuoteAndRule', '<p>ab</p>', [at(0, 2), text('> quoted\n\n---\n\nafter')]),
     edit('paste/markdownTaskList', '<p>ab</p>', [at(0, 2), text('- [ ] todo\n- [x] done')]),
     edit('paste/markdownBoldIntoAListItem', `${ul('ab')}<p></p>`, [at(0, 1), text('**x**')]),
   ];
@@ -1404,12 +1401,12 @@ function links() {
     editor('link/inATickedTaskItem', `${taskList(doneItem('<a href="https://example.com">x</a>'))}<p></p>`, 'editable'),
     editor('link/codeInsideDropsTheLink', '<p><a href="https://example.com">a<code>b</code>c</a></p>', 'editable'),
     // A link in a note with a block from a later PR: still read-only, for that block.
-    editor('link/withBlockquote', '<p><a href="https://example.com">x</a></p><blockquote><p>q</p></blockquote>', 'blockquote'),
-    editor('link/withCodeBlock', '<p><a href="https://example.com">x</a></p><pre><code>y</code></pre><p></p>', 'codeBlock'),
-    editor('link/withRule', '<p><a href="https://example.com">x</a></p><hr><p></p>', 'horizontalRule'),
+    editor('link/withBlockquote', '<p><a href="https://example.com">x</a></p><blockquote><p>q</p></blockquote>', 'editable'),
+    editor('link/withCodeBlock', '<p><a href="https://example.com">x</a></p><pre><code>y</code></pre><p></p>', 'editable'),
+    editor('link/withRule', '<p><a href="https://example.com">x</a></p><hr><p></p>', 'editable'),
     editor('link/aligned', '<p style="text-align: center;"><a href="https://example.com">x</a></p>', 'textAlign'),
     editor('link/inATwoParagraphItem', `<ul><li><p><a href="https://example.com">x</a></p><p>y</p></li></ul><p></p>`, 'listItemContent'),
-    editor('link/inBlockquote', '<blockquote><p><a href="https://example.com">x</a></p></blockquote><p></p>', 'blockquote'),
+    editor('link/inBlockquote', '<blockquote><p><a href="https://example.com">x</a></p></blockquote><p></p>', 'editable'),
     // Forms only an import or a hand-written note holds.
     imported('link/javascriptHrefRemoved', '<p><a target="_blank" rel="noopener noreferrer" href="javascript:alert(1)">x</a></p>', 'link'),
     imported('link/dataHrefRemoved', '<p><a href="data:text/html,x">x</a></p>', 'link'),
@@ -1661,6 +1658,265 @@ function linkAddressInputs() {
 const ONE_MARK = { underline: ['<u>', '</u>'], strike: ['<s>', '</s>'], code: ['<code>', '</code>'], highlight: ['<mark>', '</mark>'] };
 const wrapOne = (name, text) => `${ONE_MARK[name][0]}${text}${ONE_MARK[name][1]}`;
 
+/**
+ * Quotes, code blocks and rules (171-3): the stored forms the web writes for each, which
+ * iOS opens editable, and forms it would not write, which stay read-only.
+ */
+function blocks() {
+  return [
+    editor('code/linesAndBlankLines', '<pre><code>line one\n\nline three</code></pre><p></p>', 'editable'),
+    editor('code/tabsSpacesAndEntities', '<pre><code>\tif (a &lt; b &amp;&amp; c &gt; d) {\n\n  x = "y";\u00a0\'z\'\n}</code></pre><p></p>', 'editable'),
+    editor('code/trailingNewline', '<pre><code>a\n</code></pre><p></p>', 'editable'),
+    editor('code/leadingNewline', '<pre><code>\na</code></pre><p></p>', 'editable'),
+    editor('code/empty', '<pre><code></code></pre><p></p>', 'editable'),
+    editor('code/carriageReturns', '<pre><code>a\r\nb\rc</code></pre><p></p>', 'editable'),
+    editor('code/preWithoutCode', '<pre>plain pre</pre><p></p>', 'editable'),
+    editor('code/marksInsideAreDropped', '<pre><code>a <strong>b</strong> <em>c</em></code></pre><p></p>', 'editable'),
+    editor('code/breakInsideIsALine', '<pre><code>a<br>b</code></pre><p></p>', 'editable'),
+    editor('code/last', '<pre><code>a</code></pre>', 'editable'),
+    editor('code/longLine', `<pre><code>${'x'.repeat(240)}</code></pre><p></p>`, 'editable'),
+    editor('code/lineSeparator', '<pre><code>a\u2028b</code></pre><p></p>', 'whitespace'),
+    editor('code/twoBlocks', '<pre><code>a</code></pre><pre><code>b</code></pre><p></p>', 'editable'),
+    imported('code/preWithoutCodeImported', '<pre>plain pre</pre>', 'notStoredForm'),
+    verbatim('code/languageClass', '<pre><code class="language-js">a</code></pre><p></p>', 'notStoredForm'),
+    verbatim('code/preAttribute', '<pre class="x"><code>a</code></pre><p></p>', 'notStoredForm'),
+    editor('quote/paragraphs', '<blockquote><p>a</p><p>b</p></blockquote><p></p>', 'editable'),
+    editor('quote/last', '<blockquote><p>Quoted</p></blockquote>', 'editable'),
+    editor('quote/empty', '<blockquote></blockquote><p></p>', 'editable'),
+    editor('quote/emptyParagraph', '<blockquote><p></p></blockquote><p></p>', 'editable'),
+    editor('quote/heading', '<blockquote><h2>h</h2><p>x</p></blockquote><p></p>', 'editable'),
+    editor('quote/holdsList', '<blockquote><ul><li><p>a</p></li></ul></blockquote><p></p>', 'editable'),
+    editor('quote/holdsNestedList', '<blockquote><ol><li><p>a</p><ol><li><p>b</p></li></ol></li></ol><p>c</p></blockquote><p></p>', 'editable'),
+    editor('quote/holdsChecklist', '<blockquote><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>a</p></li></ul></blockquote><p></p>', 'editable'),
+    editor('quote/nested', '<blockquote><blockquote><p>a</p></blockquote><p>b</p></blockquote><p></p>', 'editable'),
+    editor('quote/holdsCode', '<blockquote><pre><code>x\n\ty</code></pre></blockquote><p></p>', 'editable'),
+    editor('quote/holdsRule', '<blockquote><p>a</p><hr><p>b</p></blockquote><p></p>', 'editable'),
+    editor('quote/endsInRule', '<blockquote><p>a</p><hr></blockquote><p></p>', 'editable'),
+    editor('quote/bareText', '<blockquote>bare</blockquote><p></p>', 'editable'),
+    editor('quote/styleDroppedByEditor', '<blockquote style="text-align: center;"><p>q</p></blockquote><p></p>', 'editable'),
+    editor('quote/marksAndLink', '<blockquote><p><strong>b</strong> <em>i</em> <a href="https://example.com">l</a></p></blockquote><p></p>', 'editable'),
+    editor('quote/twoQuotes', '<blockquote><p>a</p></blockquote><blockquote><p>b</p></blockquote><p></p>', 'editable'),
+    editor('quote/alignedParagraphInside', '<blockquote><p style="text-align: center;">c</p></blockquote><p></p>', 'textAlign'),
+    editor('quote/twoParagraphItemInside', '<blockquote><ul><li><p>a</p><p>b</p></li></ul></blockquote><p></p>', 'listItemContent'),
+    imported('quote/emptyImported', '<blockquote></blockquote>', 'notStoredForm'),
+    verbatim('quote/classAttribute', '<blockquote class="x"><p>q</p></blockquote><p></p>', 'notStoredForm'),
+    editor('rule/betweenParagraphs', '<p>above</p><hr><p>below</p>', 'editable'),
+    editor('rule/first', '<hr><p>a</p>', 'editable'),
+    editor('rule/last', '<p>a</p><hr>', 'editable'),
+    editor('rule/two', '<p>a</p><hr><hr><p>b</p>', 'editable'),
+    editor('rule/selfClosing', '<p>a</p><hr/><p>b</p>', 'editable'),
+    verbatim('rule/selfClosingVerbatim', '<p>a</p><hr/><p>b</p>', 'notStoredForm'),
+    verbatim('rule/classAttribute', '<p>a</p><hr class="x"><p>b</p>', 'notStoredForm'),
+    editor('blocks/everyBlock', '<h1>T</h1><blockquote><p>q <strong>b</strong></p><ul><li><p>i</p></li></ul></blockquote><pre><code>c\n\n\tt</code></pre><hr><p>end</p>', 'editable'),
+  ];
+}
+
+/**
+ * Editing quotes, code blocks and rules (171-3): what the web stores after each key,
+ * command, input rule and paste.
+ */
+function blockEdits() {
+  const at = (block, offset) => ({ at: [block, offset] });
+  const select = (from, to) => ({ select: [from, to] });
+  const key = (name) => ({ key: name });
+  const keys = (value) => ({ typeKeys: value });
+  const command = (name) => ({ command: name });
+  const mark = (name) => ({ mark: name });
+  const html = (text) => ({ pasteHTML: text });
+  const text = (value) => ({ pasteText: value });
+  const outsideSubset = (stored, why, caret) => ({ stored, ...(caret ? { caret } : {}), why, reason: 'outsideSubset' });
+  const q = (...children) => `<blockquote>${children.join('')}</blockquote>`;
+  const p = (content = '') => `<p>${content}</p>`;
+  const code = (content = '') => `<pre><code>${content}</code></pre>`;
+  const ul = (...items) => `<ul>${items.map((item) => `<li><p>${item}</p></li>`).join('')}</ul>`;
+  const z = p('z');
+  return [
+    // Quotes: Return
+    edit('quoteEdit/returnSplits', `${q(p('abcd'))}${z}`, [at(0, 2), key('Enter')]),
+    edit('quoteEdit/returnInEmptyLast', `${q(p('a'), p())}${z}`, [at(1, 0), key('Enter')]),
+    edit('quoteEdit/returnInEmptyFirst', `${q(p(), p('a'))}${z}`, [at(0, 0), key('Enter')]),
+    edit('quoteEdit/returnInEmptyMiddle', `${q(p('a'), p(), p('b'))}${z}`, [at(1, 0), key('Enter')]),
+    edit('quoteEdit/returnInEmptyOnly', `${p('x')}${q(p())}${z}`, [at(1, 0), key('Enter')]),
+    edit('quoteEdit/returnInEmptyNested', `${q(p('a'), q(p('b'), p()))}${z}`, [at(2, 0), key('Enter')]),
+    edit('quoteEdit/returnInEmptyHeading', `${q(p('a'), '<h2></h2>')}${z}`, [at(1, 0), key('Enter')]),
+    edit('quoteEdit/hardBreak', `${q(p('abcd'))}${z}`, [at(0, 2), key('Shift-Enter'), keys('x')]),
+    // Quotes: Backspace
+    edit('quoteEdit/backspaceSecondBlock', `${q(p('a'), p('bc'))}${z}`, [at(1, 0), key('Backspace')]),
+    edit('quoteEdit/backspaceMiddleBlock', `${q(p('a'), p('bc'), p('d'))}${z}`, [at(1, 0), key('Backspace')]),
+    edit('quoteEdit/backspaceFirstBlockAfterParagraph', `${p('x')}${q(p('ab'), p('c'))}${z}`, [at(1, 0), key('Backspace')]),
+    edit('quoteEdit/backspaceFirstBlockOfNote', `${q(p('ab'))}${z}`, [at(0, 0), key('Backspace')]),
+    edit('quoteEdit/backspaceJoinsTwoQuotes', `${q(p('a'))}${q(p('b'), p('c'))}${z}`, [at(1, 0), key('Backspace')]),
+    edit('quoteEdit/backspaceFirstOfNestedQuote', `${p('x')}${q(q(p('b')), p('c'))}${z}`, [at(1, 0), key('Backspace')]),
+    edit('quoteEdit/backspaceCodeInQuote', `${q(p('y'), code('ab'))}${z}`, [at(1, 0), key('Backspace')]),
+    edit('quoteEdit/backspaceAfterQuoteJoinsText', `${q(p('a'))}${p('<strong>b</strong>c')}${z}`, [at(1, 0), key('Backspace')]),
+    edit('quoteEdit/backspaceEmptyAfterQuote', `${q(p('a'))}${p()}${z}`, [at(1, 0), key('Backspace')]),
+    edit('quoteEdit/backspaceHeadingAfterQuote', `${q(p('a'))}<h2>h</h2>${z}`, [at(1, 0), key('Backspace')]),
+    edit('quoteEdit/backspaceAfterQuoteEndingInList', `${q(ul('a'))}${p('b')}${z}`, [at(1, 0), key('Backspace')]),
+    edit('quoteEdit/backspaceAfterQuoteEndingInRule', `${q(p('a'), '<hr>')}${p('b')}${z}`, [at(1, 0), key('Backspace')]),
+    edit('quoteEdit/backspaceAfterNestedQuote', `${q(p('a'), q(p('b')))}${p('cd')}${z}`, [at(2, 0), key('Backspace')]),
+    edit('quoteEdit/backspaceFirstItemInQuote', `${q(ul('b'))}${z}`, [at(0, 0), key('Backspace')]),
+    edit('quoteEdit/backspaceItemAfterParagraphInQuote', `${q(p('a'), ul('b'))}${z}`, [at(1, 0), key('Backspace')]),
+    // Quotes: Delete
+    edit('quoteEdit/deleteBeforeQuote', `${p('x')}${q(p('b'), p('c'))}${z}`, [at(0, 1), key('Delete')]),
+    edit('quoteEdit/deleteEmptyBeforeQuote', `${p()}${q(p('b'))}${z}`, [at(0, 0), key('Delete')]),
+    edit('quoteEdit/deleteBeforeQuoteStartingWithList', `${p('x')}${q(ul('b'))}${z}`, [at(0, 1), key('Delete')]),
+    edit('quoteEdit/deleteBeforeNestedQuote', `${p('x')}${q(q(p('b')), p('c'))}${z}`, [at(0, 1), key('Delete')]),
+    edit('quoteEdit/deleteAtEndOfQuote', `${q(p('a'))}${p('bc')}${z}`, [at(0, 1), key('Delete')]),
+    edit('quoteEdit/deleteAtEndOfQuoteBeforeList', `${q(p('a'))}${ul('b', 'c')}${z}`, [at(0, 1), key('Delete')]),
+    edit('quoteEdit/deleteAtEndOfQuoteBeforeCode', `${q(p('a'))}${code('b\nc')}${z}`, [at(0, 1), key('Delete')]),
+    edit('quoteEdit/deleteAtEndOfNestedQuote', `${q(p('a'), q(p('b')))}${p('cd')}${z}`, [at(1, 1), key('Delete')]),
+    edit('quoteEdit/deleteJoinsTwoQuotes', `${q(p('a'))}${q(p('b'))}${z}`, [at(0, 1), key('Delete')]),
+    // Quotes: the Quote button and its shortcut
+    edit('quoteEdit/commandWraps', `${p('ab')}${z}`, [at(0, 1), command('blockquote')]),
+    edit('quoteEdit/commandWrapsSelection', `${p('ab')}${p('cd')}${p('ef')}`, [select([0, 1], [1, 1]), command('blockquote')]),
+    edit('quoteEdit/commandWrapsHeading', `<h2>ab</h2>${z}`, [at(0, 1), command('blockquote')]),
+    edit('quoteEdit/commandWrapsParagraphAndList', `${p('x')}${ul('ab')}${p()}`, [select([0, 0], [1, 1]), command('blockquote')]),
+    edit('quoteEdit/commandWrapsCode', `${code('ab\ncd')}${z}`, [at(0, 1), command('blockquote')]),
+    edit('quoteEdit/commandInListItemDoesNothing', `${ul('a')}${p()}`, [at(0, 0), command('blockquote')]),
+    edit('quoteEdit/commandLifts', `${q(p('ab'))}${z}`, [at(0, 1), command('blockquote')]),
+    edit('quoteEdit/commandLiftsMiddle', `${q(p('a'), p('b'), p('c'))}${z}`, [at(1, 0), command('blockquote')]),
+    edit('quoteEdit/commandLiftsNested', `${q(p('a'), q(p('b')))}${z}`, [at(1, 0), command('blockquote')]),
+    edit('quoteEdit/commandInListInQuote', `${q(ul('a', 'b'))}${z}`, [at(1, 0), command('blockquote')]),
+    edit('quoteEdit/commandNestsQuoteAndParagraph', `${q(p('a'))}${p('b')}${z}`, [select([0, 0], [1, 1]), command('blockquote')]),
+    edit('quoteEdit/commandOverTwoQuotesDoesNothing', `${q(p('a'))}${q(p('b'))}${z}`, [select([0, 0], [1, 1]), command('blockquote')]),
+    edit('quoteEdit/shortcut', `${p('ab')}${z}`, [at(0, 1), key('Mod-Shift-b')]),
+    // Quotes: the input rule
+    edit('quoteEdit/inputRule', `${p('x')}${p()}`, [at(1, 0), keys('> quoted')]),
+    edit('quoteEdit/inputRuleKeepsText', `${p('x')}${p('tail')}`, [at(1, 0), keys('> ')]),
+    edit('quoteEdit/inputRuleInHeading', `<h2>ab</h2>${z}`, [at(0, 0), keys('> ')]),
+    edit('quoteEdit/inputRuleJoinsQuoteBefore', `${q(p('a'))}${p('bc')}${z}`, [at(1, 0), keys('> ')]),
+    edit('quoteEdit/inputRuleNests', `${q(p())}${z}`, [at(0, 0), keys('> ')]),
+    edit('quoteEdit/inputRuleMidLineDoesNothing', p('ab'), [at(0, 2), keys(' > c')]),
+    edit('quoteEdit/inputRuleInListItemDoesNothing', `${ul('')}${z}`, [at(0, 0), keys('> x')]),
+    edit('quoteEdit/inputRuleUndoneByBackspace', `${p('x')}${p()}`, [at(1, 0), keys('> '), key('Backspace'), keys('y')]),
+    edit('quoteEdit/returnAfterGreaterThan', `${p('x')}${p('&gt;')}${z}`, [at(1, 1), key('Enter')]),
+    // Quotes: what works inside one
+    edit('quoteEdit/boldInQuote', `${q(p('ab'))}${z}`, [select([0, 0], [0, 2]), key('Mod-b')]),
+    edit('quoteEdit/listInQuote', `${q(p('ab'))}${z}`, [at(0, 1), command('bulletList')]),
+    edit('quoteEdit/tabInListInQuote', `${q(ul('a', 'b'))}${z}`, [at(1, 0), key('Tab')]),
+    edit('quoteEdit/headingInQuote', `${q(p('ab'))}${z}`, [at(0, 1), command('heading2')]),
+    edit('quoteEdit/selectionIntoQuote', `${p('ab')}${q(p('cd'))}${z}`, [select([0, 1], [1, 1]), key('Backspace')]),
+    edit('quoteEdit/selectionOutOfQuote', `${q(p('ab'))}${p('cd')}${z}`, [select([0, 1], [1, 1]), key('Backspace')]),
+
+    // Code blocks: Return
+    edit('codeEdit/returnAddsLine', `${code('abcd')}${z}`, [at(0, 2), key('Enter')]),
+    edit('codeEdit/returnKeepsNoIndent', `${code('  ab')}${z}`, [at(0, 4), key('Enter'), keys('c')]),
+    edit('codeEdit/tripleReturnLeaves', `${code('a')}${z}`, [at(0, 1), key('Enter'), key('Enter'), key('Enter'), keys('X')]),
+    edit('codeEdit/returnAfterBlankLinesInside', `${code('a\n\nb')}${z}`, [at(0, 2), key('Enter')]),
+    edit('codeEdit/shiftReturnLeaves', `${code('ab\ncd')}${z}`, [at(0, 1), key('Shift-Enter'), keys('x')]),
+    edit('codeEdit/shiftReturnKeepsSelection', `${code('abc\nde')}${z}`, [select([0, 1], [0, 5]), key('Shift-Enter'), keys('X')]),
+    edit('codeEdit/shiftReturnInQuote', `${q(code('ab'))}${z}`, [at(0, 2), key('Shift-Enter'), keys('x')]),
+    // Code blocks: Backspace
+    edit('codeEdit/backspaceEmptyBlock', `${p('x')}${code()}${z}`, [at(1, 0), key('Backspace')]),
+    edit('codeEdit/backspaceAtStartOfNote', `${code('ab')}${z}`, [at(0, 0), key('Backspace')]),
+    edit('codeEdit/backspaceEmptyBlockInQuote', `${q(p('y'), code())}${z}`, [at(1, 0), key('Backspace')]),
+    edit('codeEdit/backspaceJoinsLines', `${code('ab\ncd')}${z}`, [at(0, 3), key('Backspace')]),
+    edit('codeEdit/backspaceJoinsParagraph', `${p('x')}${code('ab\ncd')}${z}`, [at(1, 0), key('Backspace')]),
+    edit('codeEdit/backspaceJoinsHeading', `<h2>x</h2>${code('ab\ncd')}${z}`, [at(1, 0), key('Backspace')]),
+    edit('codeEdit/backspaceJoinsListItem', `${ul('x')}${code('ab\ncd')}${z}`, [at(1, 0), key('Backspace')],
+      outsideSubset(`${ul('xab<br>cd')}${z}`, 'The web keeps the line break as a raw newline in the item, outside v1. iOS makes it a hard break.')),
+    edit('codeEdit/backspaceJoinsCode', `${code('x\ny')}${code('ab\ncd')}${z}`, [at(1, 0), key('Backspace')]),
+    edit('codeEdit/backspaceAfterRule', `${p('a')}<hr>${code('ab\ncd')}${z}`, [at(1, 0), key('Backspace')]),
+    edit('codeEdit/backspaceParagraphIntoCode', `${code('ab')}${p('<strong>c</strong>d<br>e')}${z}`, [at(1, 0), key('Backspace')]),
+    edit('codeEdit/backspaceEmptyParagraphAfterCode', `${code('ab')}${p()}${z}`, [at(1, 0), key('Backspace')]),
+    // Code blocks: Delete
+    edit('codeEdit/deleteParagraphBeforeCode', `${p('x')}${code('ab\ncd')}${z}`, [at(0, 1), key('Delete')]),
+    edit('codeEdit/deleteCodeBeforeParagraph', `${code('ab\ncd')}${p('<em>e</em>f')}${z}`, [at(0, 5), key('Delete')]),
+    edit('codeEdit/deleteCodeBeforeList', `${code('ab')}${ul('c')}${z}`, [at(0, 2), key('Delete')]),
+    edit('codeEdit/deleteCodeBeforeQuote', `${code('ab')}${q(p('c'))}${z}`, [at(0, 2), key('Delete')]),
+    edit('codeEdit/deleteEmptyCode', `${code()}${p('a')}${z}`, [at(0, 0), key('Delete')]),
+    edit('codeEdit/deleteLastEmptyLine', `${code('a\n')}${p('b')}${z}`, [at(0, 2), key('Delete')]),
+    edit('codeEdit/deleteJoinsLines', `${code('ab\ncd')}${z}`, [at(0, 2), key('Delete')]),
+    // Code blocks: the Code block button
+    edit('codeEdit/commandMakesCode', `${p('<strong>a</strong>b<br>c')}${z}`, [at(0, 1), command('codeBlock')]),
+    edit('codeEdit/commandOnHeading', `<h2>ab</h2>${z}`, [at(0, 1), command('codeBlock')]),
+    edit('codeEdit/commandOnTwoParagraphs', `${p('ab')}${p('cd')}${z}`, [select([0, 1], [1, 1]), command('codeBlock')]),
+    edit('codeEdit/commandOnListItem', `${ul('a', 'b', 'c')}${p()}`, [at(1, 0), command('codeBlock')]),
+    edit('codeEdit/commandOnItemInQuote', `${q(ul('a'))}${p()}`, [at(0, 0), command('codeBlock')]),
+    edit('codeEdit/commandOnParagraphAndList', `${p('x')}${ul('a')}${p()}`, [select([0, 0], [1, 1]), command('codeBlock')]),
+    edit('codeEdit/commandOff', `${code('ab\ncd')}${z}`, [at(0, 1), command('codeBlock')]),
+    edit('codeEdit/commandOffInQuote', `${q(code('ab\ncd'))}${z}`, [at(0, 1), command('codeBlock')]),
+    edit('codeEdit/commandOnCodeAndParagraph', `${code('a')}${p('b')}${z}`, [select([0, 0], [1, 1]), command('codeBlock')]),
+    edit('codeEdit/headingOnCode', `${code('ab\ncd')}${p()}`, [at(0, 1), command('heading2')]),
+    edit('codeEdit/paragraphOnCode', `${code('ab\ncd')}${z}`, [at(0, 1), command('paragraph')]),
+    // Code blocks: the input rule
+    edit('codeEdit/inputRule', `${p('x')}${p()}`, [at(1, 0), keys('``` ab')]),
+    edit('codeEdit/inputRuleWithLanguage', `${p('x')}${p()}`, [at(1, 0), keys('```js ')]),
+    edit('codeEdit/inputRuleTildes', `${p('x')}${p('tail')}`, [at(1, 0), keys('~~~ ')]),
+    edit('codeEdit/inputRuleKeepsTextWithoutMarks', `${p('x')}${p('<strong>bo</strong>ld<br>two')}`, [at(1, 0), keys('``` ')]),
+    edit('codeEdit/inputRuleInHeading', `<h2></h2>${z}`, [at(0, 0), keys('``` ')]),
+    edit('codeEdit/inputRuleInQuote', `${q(p())}${z}`, [at(0, 0), keys('``` ')]),
+    edit('codeEdit/inputRuleAfterCode', `${code('a')}${p()}${z}`, [at(1, 0), keys('``` ')]),
+    edit('codeEdit/inputRuleMidLineDoesNothing', p('ab'), [at(0, 2), keys(' ``` c')]),
+    edit('codeEdit/inputRuleInListItemDoesNothing', `${ul('')}${z}`, [at(0, 0), keys('``` x')]),
+    edit('codeEdit/inputRuleUndoneByBackspace', `${p('x')}${p()}`, [at(1, 0), keys('``` '), key('Backspace'), keys('y')]),
+    edit('codeEdit/returnAfterBackticks', `${p('x')}${p('```')}${z}`, [at(1, 3), key('Enter')]),
+    // Code blocks: what does not happen inside one
+    edit('codeEdit/noSmartTypography', `${code()}${z}`, [at(0, 0), keys('say "hi" -- don\'t...')]),
+    edit('codeEdit/noBoldAtCaret', `${code('ab')}${z}`, [at(0, 1), key('Mod-b'), keys('x')]),
+    edit('codeEdit/noBoldOnSelection', `${code('ab')}${z}`, [select([0, 0], [0, 2]), key('Mod-b')]),
+    edit('codeEdit/boldAcrossCodeAndParagraph', `${code('ab')}${p('cd')}${z}`, [select([0, 0], [1, 2]), mark('bold')]),
+    edit('codeEdit/noAutolink', `${code()}${z}`, [at(0, 0), keys('see example.com ')]),
+    edit('codeEdit/noBlockInputRules', `${code()}${z}`, [at(0, 0), keys('> ``` --- x')]),
+    edit('codeEdit/tabDoesNothing', `${code('ab')}${z}`, [at(0, 1), key('Tab')]),
+    edit('codeEdit/pasteTextKeepsLines', `${code('ab')}${z}`, [at(0, 1), text('x\n\ty\nz')]),
+    // Review of PR #389: CR LF and CR on the clipboard are lines; an address pasted over
+    // a selection in code is text, not a link.
+    edit('codeEdit/pasteTextCarriageReturns', `${code('ab')}${z}`, [at(0, 1), text('x\r\ny\rz')]),
+    edit('codeEdit/pasteAddressOverSelection', `${code('abcd')}${z}`, [select([0, 1], [0, 3]), text('https://example.com')]),
+    edit('codeEdit/selectionFromCodeIntoParagraph', `${code('ab')}${p('cd')}${z}`, [select([0, 1], [1, 1]), key('Backspace')]),
+    edit('codeEdit/selectionFromParagraphIntoCode', `${p('ab')}${code('cd')}${z}`, [select([0, 1], [1, 1]), key('Backspace')]),
+
+    // Rules: the Rule button
+    edit('ruleEdit/commandInMiddle', p('abcd'), [at(0, 2), command('horizontalRule'), keys('X')]),
+    edit('ruleEdit/commandAtEnd', `${p('ab')}${p('cd')}`, [at(0, 2), command('horizontalRule'), keys('X')]),
+    edit('ruleEdit/commandAtStart', `${p('ab')}${p('cd')}`, [at(1, 0), command('horizontalRule'), keys('X')]),
+    edit('ruleEdit/commandInEmptyParagraph', `${p('a')}${p()}${z}`, [at(1, 0), command('horizontalRule'), keys('X')]),
+    edit('ruleEdit/commandInEmptyHeading', `${p('a')}<h2></h2>${z}`, [at(1, 0), command('horizontalRule'), keys('X')]),
+    edit('ruleEdit/commandAtEndOfNote', p('ab'), [at(0, 2), command('horizontalRule'), keys('X')]),
+    edit('ruleEdit/commandSplitsHeading', `<h2>abcd</h2>${z}`, [at(0, 2), command('horizontalRule'), keys('X')]),
+    edit('ruleEdit/commandSplitsCode', `${code('ab\ncd')}${z}`, [at(0, 1), command('horizontalRule'), keys('X')]),
+    edit('ruleEdit/commandInQuote', `${q(p('abcd'))}${z}`, [at(0, 2), command('horizontalRule'), keys('X')]),
+    edit('ruleEdit/commandAtEndOfQuote', `${q(p('ab'))}${z}`, [at(0, 2), command('horizontalRule'), keys('X')]),
+    edit('ruleEdit/commandOverSelection', `${p('abcd')}${p('efgh')}${z}`, [select([0, 2], [1, 2]), command('horizontalRule'), keys('X')]),
+    edit('ruleEdit/commandKeepsBold', `${p('<strong>abcd</strong>')}${z}`, [at(0, 2), command('horizontalRule'), keys('X')]),
+    edit('ruleEdit/commandInListItem', `${ul('ab')}${z}`, [at(0, 1), command('horizontalRule')],
+      outsideSubset(`${ul('ab')}${z}`, 'The web puts the rule inside the item, which v1 cannot hold. iOS inserts nothing there.', [0, 1])),
+    // Rules: Backspace and Delete beside one
+    edit('ruleEdit/backspaceAfterRule', `${p('a')}<hr>${p('bc')}`, [at(1, 0), key('Backspace')]),
+    edit('ruleEdit/backspaceEmptyAfterRuleTwice', `${p('a')}<hr>${p()}${z}`, [at(1, 0), key('Backspace'), key('Backspace')]),
+    edit('ruleEdit/returnOnSelectedRule', `${p('a')}<hr>${p()}${z}`, [at(1, 0), key('Backspace'), key('Enter')]),
+    edit('ruleEdit/backspaceAfterFirstRule', `<hr>${p('ab')}`, [at(0, 0), key('Backspace')]),
+    edit('ruleEdit/backspaceTwoRules', `${p('a')}<hr><hr>${p('b')}`, [at(1, 0), key('Backspace'), key('Backspace')]),
+    edit('ruleEdit/backspaceAfterRuleInQuote', `${q(p('a'), '<hr>', p('b'))}${z}`, [at(1, 0), key('Backspace')]),
+    edit('ruleEdit/backspaceListItemAfterRule', `${p('a')}<hr>${ul('b')}${z}`, [at(1, 0), key('Backspace')]),
+    edit('ruleEdit/backspaceHeadingAfterRule', `${p('a')}<hr><h2>b</h2>${z}`, [at(1, 0), key('Backspace')]),
+    edit('ruleEdit/deleteBeforeRule', `${p('ab')}<hr>${p('c')}`, [at(0, 2), key('Delete')]),
+    edit('ruleEdit/selectionOverRule', `${p('ab')}<hr>${p('cd')}`, [select([0, 1], [1, 1]), key('Backspace')]),
+    edit('ruleEdit/returnBeforeRule', `${p('ab')}<hr>${p('c')}`, [at(0, 2), key('Enter')]),
+    // Rules: the input rule
+    edit('ruleEdit/inputRule', `${p('x')}${p()}`, [at(1, 0), keys('---y')]),
+    edit('ruleEdit/inputRuleKeepsText', `${p('x')}${p('tail')}`, [at(1, 0), keys('---')]),
+    edit('ruleEdit/inputRuleUnderscores', `${p('x')}${p()}`, [at(1, 0), keys('___ y')]),
+    edit('ruleEdit/inputRuleStars', `${p('x')}${p()}`, [at(1, 0), keys('*** y')]),
+    edit('ruleEdit/inputRuleInHeading', `<h2>ab</h2>${z}`, [at(0, 0), keys('---')]),
+    edit('ruleEdit/inputRuleInQuote', `${q(p())}${z}`, [at(0, 0), keys('---y')]),
+    edit('ruleEdit/inputRuleInCodeDoesNothing', `${code()}${z}`, [at(0, 0), keys('---')]),
+    edit('ruleEdit/inputRuleMidLineDoesNothing', p('ab'), [at(0, 2), keys('---')]),
+    edit('ruleEdit/inputRuleUndoneByBackspace', `${p('x')}${p()}`, [at(1, 0), keys('---'), key('Backspace'), keys('y')]),
+    edit('ruleEdit/returnAfterUnderscores', `${p('x')}${p('___')}${z}`, [at(1, 3), key('Enter')]),
+
+    // Paste
+    edit('blockPaste/quoteIntoEmptyParagraph', `${p('a')}${p()}`, [at(1, 0), html('<blockquote><p>q</p><p>r</p></blockquote>')]),
+    edit('blockPaste/codeIntoEmptyParagraph', `${p('a')}${p()}`, [at(1, 0), html('<pre><code>x\n\ty</code></pre>')]),
+    edit('blockPaste/quoteBetweenParagraphs', p('ab'), [at(0, 1), html('<p>x</p><blockquote><p>q</p></blockquote><p>y</p>')]),
+    edit('blockPaste/codeBetweenParagraphs', p('ab'), [at(0, 1), html('<p>x</p><pre><code>c\nd</code></pre><p>y</p>')]),
+    edit('blockPaste/ruleBetweenParagraphs', p('ab'), [at(0, 1), html('<p>x</p><hr><p>y</p>')]),
+    edit('blockPaste/intoQuote', `${q(p('ab'))}${z}`, [at(0, 1), html('<p>x</p><p>y</p>')]),
+    edit('blockPaste/markdownQuoteAndRule', `${p('a')}${p()}`, [at(1, 0), text('> q\n\n---\n\nb')]),
+  ];
+}
+
 export function corpusCases() {
   return [
     ...spikeEditable(),
@@ -1683,6 +1939,8 @@ export function corpusCases() {
     ...markEdits(),
     ...links(),
     ...linkEdits(),
+    ...blocks(),
+    ...blockEdits(),
   ];
 }
 

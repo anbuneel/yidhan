@@ -335,7 +335,7 @@ import Testing
             for block in document.blocks {
                 switch block {
                 case .bulletList(let items), .orderedList(let items), .taskList(let items): #expect(!items.isEmpty, "\(context)")
-                case .paragraph, .heading: break
+                case .paragraph, .heading, .blockquote, .codeBlock, .horizontalRule: break
                 }
             }
             let reopened = try EditorDriver(saved)

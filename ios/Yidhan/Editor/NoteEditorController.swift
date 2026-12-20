@@ -52,12 +52,18 @@ final class NoteTextView: UITextView {
         tab.wantsPriorityOverSystemBehavior = true
         let shiftTab = UIKeyCommand(title: "Outdent", action: #selector(pressShiftTab), input: "\t", modifierFlags: .shift)
         shiftTab.wantsPriorityOverSystemBehavior = true
-        return [hardBreak, bold, italic, underline, strike, code, highlight, link, tab, shiftTab] + (super.keyCommands ?? [])
+        // The web's block shortcuts (171-3): Blockquote's Mod-Shift-B, CodeBlock's Mod-Alt-C.
+        let quote = UIKeyCommand(title: "Quote", action: #selector(toggleQuote), input: "b", modifierFlags: [.command, .shift])
+        quote.wantsPriorityOverSystemBehavior = true
+        let codeBlock = UIKeyCommand(title: "Code Block", action: #selector(toggleCodeBlock), input: "c", modifierFlags: [.command, .alternate])
+        codeBlock.wantsPriorityOverSystemBehavior = true
+        return [hardBreak, bold, italic, underline, strike, code, highlight, link, quote, codeBlock, tab, shiftTab] + (super.keyCommands ?? [])
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
         controller?.updateTrailingMarker()
+        controller?.updateTrailingDecoration()
     }
 
     @objc func insertLineBreak() { controller?.insertHardBreak() }
@@ -67,6 +73,8 @@ final class NoteTextView: UITextView {
     @objc func toggleCode() { controller?.toggleMark(.code) }
     @objc func toggleHighlight() { controller?.toggleMark(.highlight) }
     @objc func editLink() { controller?.beginLink() }
+    @objc func toggleQuote() { controller?.toggleBlockquote() }
+    @objc func toggleCodeBlock() { controller?.toggleCodeBlock() }
 
     /// The right arrow key, pressed at the very end of a paragraph that ends in inline
     /// code or a link, types a plain space after it, as the web's code and link marks do
@@ -160,6 +168,11 @@ final class NoteEditorController: NSObject {
     private(set) var canRedo = false
     /// Whether Indent would nest the items at the selection (Tab on a keyboard).
     private(set) var canIndent = false
+    /// Whether the Quote and Code block buttons are on, and whether Rule may be used
+    /// (171-3). The buttons follow the caret, as on the web.
+    private(set) var isInQuote = false
+    private(set) var isInCodeBlock = false
+    private(set) var canInsertRule = true
     /// The Link sheet, while it is open (171-2).
     var linkRequest: LinkSheetRequest?
     /// Goes up on every change to the note's content, committed or not.
@@ -182,10 +195,21 @@ final class NoteEditorController: NSObject {
         return view
     }()
 
+    /// The quote bars and code box of an empty last paragraph (see
+    /// `updateTrailingDecoration`), 171-3.
+    @ObservationIgnored let trailingDecoration: BlockDecorationView = {
+        let view = BlockDecorationView()
+        view.isAccessibilityElement = false
+        view.isHidden = true
+        return view
+    }()
+
     /// The label `trailingMarker` shows ("3.", or a task box's label), for the self-check.
     @ObservationIgnored private(set) var trailingMarkerLabel: String?
 
     @ObservationIgnored private var adjustingSelection = false
+    /// Where the caret last was, to tell which way it moved onto a rule (171-3).
+    @ObservationIgnored private var lastCaret: Int?
     /// A run of typing is one undo step, as in UIKit: it ends when the caret moves for
     /// another reason or the editor makes an edit of its own.
     @ObservationIgnored private var typingRunOpen = false
@@ -228,6 +252,7 @@ final class NoteEditorController: NSObject {
         textView.accessibilityLabel = "Note"
         textView.tintColor = EditorStyle.uiColor(Theme.accent)
         textView.textLayoutManager?.delegate = self
+        textView.insertSubview(trailingDecoration, at: 0)
         textView.addSubview(trailingMarker)
         let checkboxTap = UITapGestureRecognizer(target: self, action: #selector(tapCheckbox(_:)))
         checkboxTap.delegate = self
@@ -262,6 +287,33 @@ final class NoteEditorController: NSObject {
         perform("List") {
             let selection = textView.selectedRange
             return engine.toggleList(kind, for: selection) ? selection : nil
+        }
+    }
+
+    /// The Quote button: Tiptap's `toggleBlockquote` (171-3).
+    func toggleBlockquote() {
+        perform("Quote") {
+            let selection = textView.selectedRange
+            return engine.toggleBlockquote(for: selection) ? selection : nil
+        }
+    }
+
+    /// The Code block button: Tiptap's `toggleCodeBlock` (171-3).
+    func toggleCodeBlock() {
+        perform("Code Block") {
+            let selection = textView.selectedRange
+            guard engine.toggleCodeBlock(for: selection) else { return nil }
+            return NSRange(location: min(selection.location, engine.string.length), length: 0)
+        }
+    }
+
+    /// The Rule button: Tiptap's `setHorizontalRule` (171-3). Refused in a list item, as
+    /// on the web, where the rule cannot go in one.
+    func insertHorizontalRule() {
+        perform("Rule") {
+            let selection = textView.selectedRange
+            guard engine.canInsertRule(at: selection), let caret = engine.insertHorizontalRule(at: selection) else { return nil }
+            return NSRange(location: caret, length: 0)
         }
     }
 
@@ -608,6 +660,9 @@ final class NoteEditorController: NSObject {
         let state = engine.typingState(at: selection)
         currentBlock = state.block
         canIndent = state.block.isListItem && engine.canSinkListItems(for: selection)
+        isInQuote = engine.isInQuote(selection)
+        isInCodeBlock = engine.isInCodeBlock(selection)
+        canInsertRule = engine.canInsertRule(at: selection)
         if selection.length == 0 {
             activeMarks = state.marks
         } else {
@@ -685,16 +740,21 @@ final class NoteEditorController: NSObject {
         let selection = textView.selectedRange
         let state = engine.typingState(at: selection)
         let paragraph = engine.paragraph(at: selection.location)
-        let previous = paragraph.content.location > 0 ? engine.blockKind(of: engine.paragraph(at: paragraph.content.location - 1)) : nil
+        let previousParagraph = paragraph.content.location > 0 ? engine.paragraph(at: paragraph.content.location - 1) : nil
+        let previous = previousParagraph.map(engine.blockKind(of:))
+        let quotes = engine.quotes(of: paragraph)
         var attributes = engine.typingAttributes(at: selection)
         let style = self.style
         // The colour and strike of a ticked item come with the restyle after the typing.
-        let marks = style.markAttributes(engine.typingMarks(replacing: selection), kind: state.block, color: style.color(for: state.block), fadeLevels: 0, struckBlock: false)
+        let quoted = !quotes.isEmpty
+        let marks = style.markAttributes(engine.typingMarks(replacing: selection), kind: state.block, quoted: quoted, color: style.color(for: state.block, quoted: quoted), fadeLevels: 0, struckBlock: false)
         attributes.merge(marks) { _, new in new }
         attributes[.paragraphStyle] = style.paragraphStyle(
             for: state.block,
+            quotes: quotes,
             after: previous,
-            listIndent: state.block.listPath.map { style.listIndent(path: $0, itemCounts: listLayout(around: paragraph).itemCounts) } ?? 0
+            previousQuotes: previousParagraph.map(engine.quotes(of:)) ?? [],
+            listIndent: state.block.listPath.map { style.listIndent(path: $0, itemCounts: listLayout(around: paragraph).itemCounts, quoted: quoted) } ?? 0
         )
         textView.typingAttributes = attributes
     }
@@ -719,6 +779,9 @@ final class NoteEditorController: NSObject {
         guard var first = paragraphs.first, var last = paragraphs.last else { return }
         let touchedStart = first.content.location
         let touchedEnd = NSMaxRange(last.full)
+        // Back one paragraph: its quote bars and code box join the touched one's
+        // (171-3).
+        if first.content.location > 0 { first = engine.paragraph(at: first.content.location - 1) }
         // Back to the start of a run of list items.
         while first.content.location > 0 {
             let previous = engine.paragraph(at: first.content.location - 1)
@@ -736,14 +799,26 @@ final class NoteEditorController: NSObject {
         paragraphs = EditorText.paragraphs(touching: NSRange(location: first.content.location, length: NSMaxRange(last.full) - first.content.location), in: string)
 
         let kinds = paragraphs.map(engine.blockKind(of:))
+        let allQuotes = paragraphs.map(engine.quotes(of:))
         let layout = Self.listLayout(kinds)
-        var previous: EditorBlockKind? = first.content.location > 0 ? engine.blockKind(of: engine.paragraph(at: first.content.location - 1)) : nil
+        let before = first.content.location > 0 ? engine.paragraph(at: first.content.location - 1) : nil
+        let after = paragraphs.last?.terminator.map { engine.paragraph(at: $0 + 1) }
+        var previous: EditorBlockKind? = before.map(engine.blockKind(of:))
+        var previousQuotes: [Int] = before.map(engine.quotes(of:)) ?? []
         let style = self.style
         var indents: [EditorListPath: CGFloat] = [:]
         let tickedAncestors = EditorBlockKind.tickedAncestors(kinds)
         for (position, paragraph) in paragraphs.enumerated() {
             let kind = kinds[position]
-            defer { previous = kind }
+            let quotes = allQuotes[position]
+            let quoted = !quotes.isEmpty
+            defer {
+                previous = kind
+                previousQuotes = quotes
+            }
+            let above = position > 0 ? (kinds[position - 1], allQuotes[position - 1]) : before.map { (engine.blockKind(of: $0), engine.quotes(of: $0)) }
+            let below = position + 1 < paragraphs.count ? (kinds[position + 1], allQuotes[position + 1]) : after.map { (engine.blockKind(of: $0), engine.quotes(of: $0)) }
+            let joins = (quoted || kind.isCode) ? BlockJoins(kind: kind, quotes: quotes, above: above, below: below).attributeValue : nil
             let ancestors = tickedAncestors[position]
             let struck = ancestors > 0 || kind.isChecked
             guard paragraph.full.length > 0 else { continue }
@@ -752,16 +827,17 @@ final class NoteEditorController: NSObject {
                 if let known = indents[path] {
                     listIndent = known
                 } else {
-                    listIndent = style.listIndent(path: path, itemCounts: layout.itemCounts)
+                    listIndent = style.listIndent(path: path, itemCounts: layout.itemCounts, quoted: quoted)
                     indents[path] = listIndent
                 }
             }
-            let paragraphStyle = style.paragraphStyle(for: kind, after: previous, listIndent: listIndent)
+            let paragraphStyle = style.paragraphStyle(for: kind, quotes: quotes, after: previous, previousQuotes: previousQuotes, listIndent: listIndent)
             let marker = kind.isListItem ? EditorStyle.markerLabel(kind: kind, ordinal: layout.ordinals[position]) : nil
             let touched = paragraph.full.location < touchedEnd && NSMaxRange(paragraph.full) > touchedStart
             if !touched,
                (storage.attribute(.paragraphStyle, at: paragraph.full.location, effectiveRange: nil) as? NSParagraphStyle) == paragraphStyle,
                storage.attribute(.yidhanListMarker, at: paragraph.full.location, effectiveRange: nil) as? String == marker,
+               storage.attribute(.yidhanBlockJoins, at: paragraph.full.location, effectiveRange: nil) as? String == joins,
                // The `\n` carries no marks, so its strike is the item's tick alone. The
                // last paragraph has none, and its first character stands in.
                (storage.attribute(.strikethroughStyle, at: paragraph.terminator ?? paragraph.full.location, effectiveRange: nil) != nil) == struck,
@@ -770,8 +846,14 @@ final class NoteEditorController: NSObject {
             }
             // The item's own tick fades its text once more, but not its box.
             let textFade = ancestors + (kind.isChecked ? 1 : 0)
-            let color = EditorStyle.faded(style.color(for: kind), levels: textFade)
+            let color = EditorStyle.faded(style.color(for: kind, quoted: quoted), levels: textFade)
             storage.addAttribute(.paragraphStyle, value: paragraphStyle, range: paragraph.full)
+            if let joins {
+                storage.addAttribute(.yidhanBlockJoins, value: joins, range: paragraph.full)
+            } else {
+                storage.removeAttribute(.yidhanBlockJoins, range: paragraph.full)
+            }
+            Self.setAccessibility(kind: kind, quoted: quoted, in: storage, range: paragraph.full)
             if let marker {
                 storage.addAttribute(.yidhanListMarker, value: marker, range: paragraph.full)
             } else {
@@ -786,9 +868,29 @@ final class NoteEditorController: NSObject {
             while index < NSMaxRange(paragraph.full) {
                 let run = EditorText.markRun(at: index, in: storage, within: paragraph.full)
                 let marks = EditorText.marks(at: index, in: storage)
-                style.apply(marks, kind: kind, color: color, fadeLevels: textFade, struckBlock: struck, to: storage, range: run)
+                style.apply(marks, kind: kind, quoted: quoted, color: color, fadeLevels: textFade, struckBlock: struck, to: storage, range: run)
                 index = NSMaxRange(run)
             }
+        }
+    }
+
+    /// What VoiceOver is told about a quote, a code block or a rule, where UIKit lets the
+    /// text say it: code is read as source code, and each block carries its name as a
+    /// custom text attribute (171-3).
+    static func setAccessibility(kind: EditorBlockKind, quoted: Bool, in storage: NSTextStorage, range: NSRange) {
+        if kind.isCode {
+            storage.addAttribute(.UIAccessibilityTextAttributeContext, value: UIAccessibilityTextualContext.sourceCode, range: range)
+        } else {
+            storage.removeAttribute(.UIAccessibilityTextAttributeContext, range: range)
+        }
+        var names: [String] = []
+        if quoted { names.append("Quote") }
+        if kind.isCode { names.append("Code block") }
+        if kind.isRule { names.append("Divider") }
+        if names.isEmpty {
+            storage.removeAttribute(.accessibilityTextCustom, range: range)
+        } else {
+            storage.addAttribute(.accessibilityTextCustom, value: names, range: range)
         }
     }
 
@@ -848,17 +950,49 @@ final class NoteEditorController: NSObject {
         trailingMarkerLabel = label
         // Drawn as `ListItemLayoutFragment` draws the markers of the items with text, and
         // faded the same inside a ticked item.
-        let drawing = style.markerDrawing(label, kind: kind, fadeLevels: layout.tickedAncestors)
+        let quotes = engine.quotes(of: last)
+        let drawing = style.markerDrawing(label, kind: kind, quoted: !quotes.isEmpty, fadeLevels: layout.tickedAncestors)
         trailingMarker.drawing = drawing
         trailingMarker.sizeToFit()
         // The caret spans the line's ascender to descender, so its bottom less the
         // descender is the baseline. The drawing's baseline sits `ascent` below its top.
         let caret = textView.caretRect(for: end)
-        let baseline = caret.maxY + style.font(for: kind, marks: []).descender
-        let indent = kind.listPath.map { style.listIndent(path: $0, itemCounts: layout.itemCounts) } ?? 0
+        let baseline = caret.maxY + style.font(for: kind, quoted: !quotes.isEmpty, marks: []).descender
+        let indent = CGFloat(quotes.count) * EditorStyle.quoteIndent + (kind.listPath.map { style.listIndent(path: $0, itemCounts: layout.itemCounts, quoted: !quotes.isEmpty) } ?? 0)
         let trailingEdge = textView.textContainerInset.left + style.markerTrailingEdge(listIndent: indent, kind: kind)
         trailingMarker.frame.origin = CGPoint(x: trailingEdge - trailingMarker.bounds.width, y: baseline - drawing.ascent)
         trailingMarker.isHidden = false
+    }
+
+    /// Draws the quote bars and code box of an empty last paragraph, which has no layout
+    /// fragment (171-3): typing "> " or three backticks on the last line makes one.
+    func updateTrailingDecoration() {
+        let length = engine.string.length
+        let last = engine.paragraph(at: length)
+        let kind = engine.blockKind(of: last)
+        let quotes = engine.quotes(of: last)
+        guard last.content.length == 0, !quotes.isEmpty || kind.isCode, textView.markedTextRange == nil,
+              let end = textView.position(from: textView.beginningOfDocument, offset: length) else {
+            trailingDecoration.isHidden = true
+            return
+        }
+        let above = length > 0 ? engine.paragraph(at: length - 1) : nil
+        let joins = BlockJoins(kind: kind, quotes: quotes, above: above.map { (engine.blockKind(of: $0), engine.quotes(of: $0)) }, below: nil)
+        let caret = textView.caretRect(for: end)
+        // The space above the line is the paragraph's own: its spacing before and line
+        // spacing, as its paragraph style sets them.
+        let style = self.style
+        let spacing = style.spacingBefore(kind, quotes: quotes, after: above.map(engine.blockKind(of:)), previousQuotes: above.map(engine.quotes(of:)) ?? [])
+            + style.lineSpacing(for: kind, quoted: !quotes.isEmpty)
+        let inset = textView.textContainerInset
+        let width = textView.textContainer.size.width
+        let top = caret.minY - spacing
+        let bottom = caret.maxY + (kind.isCode ? EditorStyle.codePaddingY : 0)
+        trailingDecoration.frame = CGRect(x: inset.left, y: top, width: width, height: bottom - top)
+        trailingDecoration.textTop = caret.minY - top
+        trailingDecoration.textBottom = caret.maxY - top
+        trailingDecoration.decoration = BlockDecoration(quoteDepth: quotes.count, joins: joins, isCode: kind.isCode, isRule: false, width: width)
+        trailingDecoration.isHidden = false
     }
 
     // MARK: Keeping the caret visible
@@ -938,10 +1072,22 @@ extension NoteEditorController: UITextViewDelegate {
         // A typed . - " or ' that completes a rule. The typing and the rule are one undo
         // step, apart from the typing before it.
         // Text with a line break in it (dictation) never runs a rule.
-        if smartTypography, !text.contains("\n"), engine.smartTypographyMatch(typing: text, over: range) != nil {
+        // The web's input rules for blocks ("> ", three backticks, "---") run the same
+        // way, with Smart typography on or off (171-3).
+        if !text.contains("\n"), engine.typingSetsOffRule(text, over: range, smartTypography: smartTypography) {
             let marks = engine.typingMarks(replacing: range)
+            let smart = smartTypography
             perform("Typing") {
-                NSRange(location: engine.typeWithSmartTypography(text, over: range, marks: marks).caret, length: 0)
+                NSRange(location: engine.typeWithSmartTypography(text, over: range, marks: marks, smartTypography: smart).caret, length: 0)
+            }
+            return false
+        }
+        // Typing with the caret on a rule replaces the rule, as typing over the web's
+        // selected rule does (171-3).
+        if !text.isEmpty, engine.typingRange(range) != range {
+            let target = engine.typingRange(range)
+            perform("Typing") {
+                NSRange(location: engine.type(text, over: target, marks: []), length: 0)
             }
             return false
         }
@@ -1007,6 +1153,17 @@ extension NoteEditorController: UITextViewDelegate {
         if textView.markedTextRange == nil { scrollCaretIntoView() }
     }
 
+    /// Where a caret that lands on a rule goes instead: after the rule when it came from
+    /// above, before it when it came from below. Nil when it is not on a rule.
+    private func caretPastRule(_ location: Int) -> Int? {
+        let paragraph = engine.paragraph(at: location)
+        guard engine.blockKind(of: paragraph).isRule else { return nil }
+        let movingUp = (lastCaret ?? 0) > location
+        if movingUp, paragraph.content.location > 0 { return paragraph.content.location - 1 }
+        if let terminator = paragraph.terminator { return terminator + 1 }
+        return paragraph.content.location > 0 ? paragraph.content.location - 1 : nil
+    }
+
     func textViewDidChangeSelection(_ textView: UITextView) {
         guard !adjustingSelection else { return }
         if !inTextChange, textView.markedTextRange == nil {
@@ -1021,6 +1178,15 @@ extension NoteEditorController: UITextViewDelegate {
                 setSelection(aligned)
                 return
             }
+            // A rule is an atom: a tap or an arrow moves the caret past it, the way it
+            // was going (171-3). Only the editor's own Backspace parks the caret on one,
+            // through `setSelection`, which does not come here.
+            if selection.length == 0, let past = caretPastRule(selection.location) {
+                lastCaret = past
+                setSelection(NSRange(location: past, length: 0))
+                return
+            }
+            if selection.length == 0 { lastCaret = selection.location }
         }
         engine.clearPendingMarks(unlessAt: selection.location)
         updateTypingAttributes()
@@ -1040,21 +1206,35 @@ extension NoteEditorController: @preconcurrency NSTextLayoutManagerDelegate {
     ) -> NSTextLayoutFragment {
         guard let paragraph = textElement as? NSTextParagraph,
               paragraph.attributedString.length > 0,
-              let label = paragraph.attributedString.attribute(.yidhanListMarker, at: 0, effectiveRange: nil) as? String,
               let kindValue = paragraph.attributedString.attribute(.yidhanBlock, at: 0, effectiveRange: nil) as? String,
               let kind = EditorBlockKind(attributeValue: kindValue) else {
             return NSTextLayoutFragment(textElement: textElement, range: textElement.elementRange)
         }
+        let label = paragraph.attributedString.attribute(.yidhanListMarker, at: 0, effectiveRange: nil) as? String
+        let quoteDepth = EditorText.splitBlockValue(kindValue).quotes.count
+        guard label != nil || quoteDepth > 0 || kind.isCode || kind.isRule else {
+            return NSTextLayoutFragment(textElement: textElement, range: textElement.elementRange)
+        }
         let style = self.style
-        let indent = (paragraph.attributedString.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)?.headIndent ?? 0
-        let fadeLevels = paragraph.attributedString.attribute(.yidhanMarkerFaded, at: 0, effectiveRange: nil) as? Int ?? 0
         let fragment = ListItemLayoutFragment(textElement: textElement, range: textElement.elementRange)
-        fragment.marker = ListItemLayoutFragment.Marker(
-            label: label,
-            drawing: style.markerDrawing(label, kind: kind, fadeLevels: fadeLevels),
-            font: style.markerFont(for: kind),
-            color: EditorStyle.faded(EditorStyle.marker, levels: fadeLevels),
-            trailingEdge: style.markerTrailingEdge(listIndent: indent, kind: kind)
+        if let label {
+            let indent = (paragraph.attributedString.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)?.headIndent ?? 0
+            let fadeLevels = paragraph.attributedString.attribute(.yidhanMarkerFaded, at: 0, effectiveRange: nil) as? Int ?? 0
+            fragment.marker = ListItemLayoutFragment.Marker(
+                label: label,
+                drawing: style.markerDrawing(label, kind: kind, quoted: quoteDepth > 0, fadeLevels: fadeLevels),
+                font: style.markerFont(for: kind, quoted: quoteDepth > 0),
+                color: EditorStyle.faded(EditorStyle.marker, levels: fadeLevels),
+                trailingEdge: style.markerTrailingEdge(listIndent: indent, kind: kind)
+            )
+        }
+        let joins = (paragraph.attributedString.attribute(.yidhanBlockJoins, at: 0, effectiveRange: nil) as? String).flatMap(BlockJoins.init(attributeValue:)) ?? BlockJoins()
+        fragment.decoration = BlockDecoration(
+            quoteDepth: quoteDepth,
+            joins: joins,
+            isCode: kind.isCode,
+            isRule: kind.isRule,
+            width: textLayoutManager.textContainer?.size.width ?? textView.textContainer.size.width
         )
         return fragment
     }

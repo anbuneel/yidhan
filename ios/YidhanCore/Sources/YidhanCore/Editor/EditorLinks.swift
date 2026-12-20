@@ -140,7 +140,13 @@ extension EditorEngine {
         storage.beginEditing()
         var index = range.location
         while index < NSMaxRange(range) {
-            let piece = EditorText.markRun(at: index, in: storage, within: range)
+            // Code holds no link (171-3).
+            let holder = paragraph(at: index)
+            if !blockKind(of: holder).holdsMarks {
+                index = max(index + 1, NSMaxRange(holder.full))
+                continue
+            }
+            let piece = EditorText.markRun(at: index, in: storage, within: NSIntersectionRange(range, holder.full))
             let marks = EditorText.marks(at: index, in: storage)
             let changed = href.map { marks.adding(.link($0)) } ?? marks.withoutLink
             if changed != marks { EditorText.setMarks(changed, range: piece, in: storage) }
@@ -222,7 +228,7 @@ extension EditorEngine {
             textEnd = NSMaxRange(changed)
         }
         let start = first.content.location
-        guard textEnd > start else { return }
+        guard textEnd > start, blockKind(of: first).holdsMarks else { return }
         // A hard break reads as a space.
         let units = (start..<textEnd).map { index -> unichar in
             let unit = string.character(at: index)

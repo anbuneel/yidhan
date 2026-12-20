@@ -8,8 +8,8 @@ import Testing
     private static let notes = [
         "<p>\(marker) editable</p>",
         "<h1>\(marker)</h1>",
-        "<blockquote><p>\(marker)</p></blockquote>",
-        "<blockquote><p>\(marker) again</p></blockquote>",
+        "<p style=\"text-align: center;\">\(marker)</p>",
+        "<p style=\"text-align: center;\">\(marker) again</p>",
         "<p><a href=\"https://example.com/\(marker)\">\(marker)</a></p>",
         "<p>\(marker)<br />b</p>",
         "<p>\(marker)  spaced</p>",
@@ -24,7 +24,7 @@ import Testing
         // empty note becomes one empty paragraph.
         #expect(result.editableChangedBySave == 3)
         // The link has none of the web's `target` and `rel` (171-2).
-        #expect(result.readOnly == [.blockquote: 2, .attribute: 1, .notStoredForm: 1])
+        #expect(result.readOnly == [.textAlign: 2, .attribute: 1, .notStoredForm: 1])
         #expect(result.byteDiffFailures == 1)
         #expect(result.readOnlyTotal == 4)
     }
