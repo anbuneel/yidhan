@@ -309,32 +309,42 @@ Agreed 2026-12-15.
 
 The iPhone app keeps the web's identity and is laid out for a phone. It follows iOS
 for navigation, gestures, sheets and the keyboard, and the rules above for how things
-look. Where the two meet, the look wins: a system control that cannot take Piazzolla
-and the theme tokens is replaced, not kept.
+look. Where the two meet, the look wins: a system control that cannot take the app's
+fonts and the theme tokens is replaced, not kept.
 
-- **Type.** Piazzolla everywhere the app draws: navigation titles, bar buttons, sheet
-  buttons, choices, the search field's text. It replaced Newsreader on 2026-12-19; the
-  interface font on iOS is still to be decided (type plan of that date, open
-  question 1). Code is Courier Prime. The bundle holds four static Piazzolla faces
-  (regular, italic, semibold, semibold italic; optical size 18, every script upstream
-  has), built by `ios/scripts/build-fonts.py`. `AppFonts` is the only file that writes
-  a font's name, and `ios/scripts/check-fonts.swift` fails CI if a named font is not
-  in the built app: iOS draws a missing font as the system font and reports nothing.
+- **Type.** Two families, by what the words are, as on the web. Piazzolla, the serif,
+  sets the writer's words and headings: note title and text, card and row titles and
+  excerpts, the reader, conflict previews, section and screen headings, navigation
+  titles, and the PDF. Commissioner, the sans, sets what you press or scan: buttons,
+  tags, dates and relative times, counts, save and sync words, the search field,
+  forms, settings rows, hints, banners, errors, toolbar labels, bar buttons and word
+  choices. The sans is the default, so text that names no font is sans. Dates are
+  upright. Code is Courier Prime. The bundle holds four static Piazzolla faces (regular,
+  italic, semibold, semibold italic; optical size 18) and two Commissioner faces
+  (regular and semibold, roman only, the plain design), with every script upstream
+  has, built by `ios/scripts/build-fonts.py`. Piazzolla replaced Newsreader on
+  2026-12-19 and Commissioner joined on 2026-12-20 (`DECISIONS.md`). `AppFonts` is the
+  only file that writes a font's name, and `ios/scripts/check-fonts.swift` fails CI if a
+  named font is not in the built app (iOS draws a missing font as the system font and
+  reports nothing), if a view builds a custom font outside `AppFonts` and
+  `ReadingFonts`, or if a file that sets the writer's words names the sans.
   SF appears only on surfaces the system owns and the app cannot style: the keyboard, the share sheet, context menus, alerts.
   Every font scales with Dynamic Type through `relativeTo:`, and layouts stack at the
   accessibility sizes. `AppFonts` sets the default and the UIKit appearance at launch;
   a bar with its own background ignores that, so its title is drawn in the view.
 - **Sizes.** iOS's own sizes. Note text is 17, card and row previews 15, settings rows
-  and buttons 17, hints and labels 14, dates and tags 13. Nothing the app draws in the
-  serif goes below 13. Newsreader needed 2pt more (2026-12-16); Piazzolla's lowercase is
+  and buttons 17, hints and labels 14, dates and tags 13. Nothing the app draws goes
+  below 13. Newsreader needed 2pt more (2026-12-16); Piazzolla's lowercase is
   14% taller, and the owner chose these from simulator screenshots on 2026-12-20.
   `ReadingFonts.bodySize` is 1em for a note's margins, indents and line spacing.
 - **Lines.** Every serif line is 19/17 of its size (`AppFonts.serifLineHeight`), the
   line Newsreader gave 2pt larger, so a screen holds as many notes as it did.
-  Piazzolla's own line is 1.42 em and is never used. SwiftUI text takes it from
-  `.serifLines()` at the root; Courier Prime and system-font text opt out with
-  `.naturalLines()`. The editor and the title field set it in their paragraph style,
-  and cut their caret to the line.
+  Piazzolla's own line is 1.42 em and is never used. Commissioner keeps its own line,
+  1.22 em, close to SF's; the serif's would cut it to 1 em. A SwiftUI font is an
+  `AppFont`, which sets its family's line with it, so a sans label inside a serif row
+  keeps its own line, and the reverse. The reader's blocks set the serif's line
+  themselves, and Courier Prime opts out with `.naturalLines()`. The editor and the
+  title field set it in their paragraph style, and cut their caret to the line.
 - **List bullets.** Piazzolla's own bullet is too small to show the accent colour, so
   the reader and the editor draw it larger and lower (`AppFonts.bulletFit`): a disc
   0.277 of the text's size across, centred 0.243 of it above the baseline, as

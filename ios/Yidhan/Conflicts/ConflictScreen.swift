@@ -116,7 +116,7 @@ struct ConflictScreen: View {
                         .accessibilityHidden(true)
                 }
                 Text(ConflictScreenCopy.lockedBody)
-                    .font(LibraryFonts.preview)
+                    .font(LibraryFonts.hint)
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             case .deleted:
@@ -124,7 +124,7 @@ struct ConflictScreen: View {
                     .font(LibraryFonts.rowTitle)
                     .foregroundStyle(Theme.textPrimary)
                 Text(ConflictScreenCopy.deletedBody)
-                    .font(LibraryFonts.preview)
+                    .font(LibraryFonts.hint)
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -190,24 +190,24 @@ struct ConflictScreen: View {
                 .foregroundStyle(Theme.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             ForEach(Array(diff.removed.enumerated()), id: \.offset) { _, line in
-                (Text(ConflictScreenCopy.otherDevicePrefix).foregroundStyle(Theme.textSecondary)
-                    + Text(line).strikethrough().foregroundStyle(Theme.textPrimary))
+                (Text(ConflictScreenCopy.otherDevicePrefix).font(LibraryFonts.hint.font).foregroundStyle(Theme.textSecondary)
+                    + Text(line).font(LibraryFonts.preview.font).strikethrough().foregroundStyle(Theme.textPrimary))
                     .font(LibraryFonts.preview)
                     .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(Array(diff.added.enumerated()), id: \.offset) { _, line in
-                (Text(ConflictScreenCopy.thisDevicePrefix).foregroundStyle(Theme.textSecondary)
-                    + Text(line).underline().foregroundStyle(Theme.textPrimary))
+                (Text(ConflictScreenCopy.thisDevicePrefix).font(LibraryFonts.hint.font).foregroundStyle(Theme.textSecondary)
+                    + Text(line).font(LibraryFonts.preview.font).underline().foregroundStyle(Theme.textPrimary))
                     .font(LibraryFonts.preview)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if diff.removed.isEmpty && diff.added.isEmpty {
                 Text(ConflictScreenCopy.wordsMatch)
-                    .font(LibraryFonts.preview)
+                    .font(LibraryFonts.hint)
                     .foregroundStyle(Theme.textPrimary)
             }
             Text(ConflictScreenCopy.otherKept)
-                .font(LibraryFonts.preview)
+                .font(LibraryFonts.hint)
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

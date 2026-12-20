@@ -19,6 +19,31 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-20 — iOS bundles Commissioner for the interface, not the system font
+
+**Status:** Active
+
+**Why:** The type plan of 2026-12-19 left the interface font on iOS open. The owner
+chose the plan's recommendation: bundle Commissioner, so the iPhone app and the web set
+buttons, tags, dates and settings in the same sans and read as one product. SF would
+have cost nothing to ship, but it is the font every other iOS app uses, and the owner
+asked for a look other apps do not have. Commissioner's lowercase (0.496 em) sits level
+with Piazzolla's (0.487), so a date beside a title needs no size correction; SF's does
+not match it as closely.
+
+**What it costs:** two faces, regular and semibold, roman only, 175 KB each, with
+Latin, Vietnamese, Cyrillic and Greek. Commissioner's line (1.22 em) differs from the
+serif's set line, so every SwiftUI font now carries its family (`AppFont`) and sets its
+own line with it; a single line height for the whole app, as before, would have cut the
+sans to 1 em.
+
+**Rejected:** SF for the interface (above). Commissioner with its flair or volume axes
+moved off 0: the plain design is the one the web trial measured. Medium (500) for
+controls: the bundle keeps the two weights the app already used, and semibold stands
+in for 500 as it did with the serif.
+
+---
+
 ## 2026-12-19 — Notes are set in Piazzolla and the interface in Commissioner; Newsreader goes
 
 **Status:** Active

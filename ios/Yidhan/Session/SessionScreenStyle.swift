@@ -1,22 +1,20 @@
 import SwiftUI
 
-/// Shared look for the sign-in and vault screens: the page colour with no panel, serif
-/// type, one CTA button per screen. Every colour is a theme token.
+/// Shared look for the sign-in and vault screens: the page colour with no panel, one
+/// CTA button per screen. Every colour is a theme token.
 ///
-/// Fonts: Piazzolla, the faces `ReadingFonts` bundles, scaled with Dynamic Type. The bundle has
-/// regular and semibold; semibold stands in for the web's 500 on controls.
+/// Fonts: the title is the serif, a heading; everything else is the sans, the words you
+/// read to act or press (`AppFont`). Both bundles have regular and semibold; semibold
+/// stands in for the web's 500 on controls.
 enum SessionFonts {
-    private static let regular = AppFonts.regularName
-    private static let semibold = AppFonts.semiboldName
-
-    static let title = Font.custom(regular, size: 30, relativeTo: .title)
-    static let body = Font.custom(regular, size: 16, relativeTo: .subheadline)
-    static let label = Font.custom(regular, size: 14, relativeTo: .footnote)
+    static let title = AppFont.serif(size: 30, relativeTo: .title)
+    static let body = AppFont.sans(size: 16, relativeTo: .subheadline)
+    static let label = AppFont.sans(size: 14, relativeTo: .footnote)
     /// 16 pt or more, so an input never sits below the iOS minimum (17).
-    static let field = Font.custom(regular, size: 17, relativeTo: .body)
-    static let button = Font.custom(semibold, size: 17, relativeTo: .body)
-    static let quietButton = Font.custom(semibold, size: 14, relativeTo: .footnote)
-    static let notice = Font.custom(regular, size: 14, relativeTo: .footnote)
+    static let field = AppFont.sans(size: 17, relativeTo: .body)
+    static let button = AppFont.sans(size: 17, relativeTo: .body, semibold: true)
+    static let quietButton = AppFont.sans(size: 14, relativeTo: .footnote, semibold: true)
+    static let notice = AppFont.sans(size: 14, relativeTo: .footnote)
 }
 
 /// A full screen: the content straight on the page colour, 24 pt from the edges. No
