@@ -143,8 +143,9 @@ enum PasteHTMLReader {
             case "h1", "h2", "h3":
                 closeBlock()
                 let level = HeadingLevel(rawValue: Int(String(tag.last!))!)!
-                // Inside a list item a heading is a paragraph of the item on the web.
-                let kind = pendingItem ?? .heading(level)
+                // Inside a list item a heading is a paragraph of the item on the web; after
+                // the item's first paragraph it is a heading inside the item (171-4).
+                let kind = pendingItem ?? inItem(.heading(level)) ?? .heading(level)
                 pendingItem = nil
                 open = PasteSlice.Block(kind: kind, inlines: [], align: Self.alignment(element))
                 visit(children: element.getChildNodes(), marks: styled(element, marks))
@@ -161,9 +162,10 @@ enum PasteHTMLReader {
                 pendingItem = nil
                 lists.removeLast()
                 return
-            case "blockquote" where lists.isEmpty:
-                // A quote, kept with what is in it (171-3). In a list item the web puts it
-                // inside the item, which v1 cannot hold, so there it ends a paragraph only.
+            case "blockquote" where lists.isEmpty || inItem(.paragraph) != nil:
+                // A quote, kept with what is in it (171-3). After a list item's first
+                // paragraph it stays inside the item (171-4); as an item's first block it
+                // ends a paragraph only.
                 closeBlock()
                 pendingItem = nil
                 listCount += 1
@@ -172,19 +174,20 @@ enum PasteHTMLReader {
                 closeBlock()
                 quotes.removeLast()
                 return
-            case "hr" where lists.isEmpty:
+            case "hr" where lists.isEmpty || inItem(.horizontalRule) != nil:
                 closeBlock()
                 pendingItem = nil
-                blocks.append(PasteSlice.Block(kind: .horizontalRule, inlines: [], quotes: quotes))
+                blocks.append(PasteSlice.Block(kind: inItem(.horizontalRule) ?? .horizontalRule, inlines: [], quotes: quotes))
                 return
-            case "pre" where lists.isEmpty:
+            case "pre" where lists.isEmpty || inItem(.paragraph) != nil:
                 // A code block: its text with every line break and space kept, and no
                 // mark (CodeBlock's `preserveWhitespace: 'full'`).
                 closeBlock()
                 pendingItem = nil
                 listCount += 1
                 let text = EditorEngine.codeLineBreaks(Self.codeText(element))
-                blocks.append(PasteSlice.Block(kind: .codeBlock(listCount), inlines: text.isEmpty ? [] : [.text(text, [])], quotes: quotes))
+                let kind = inItem(.codeBlock(listCount)) ?? .codeBlock(listCount)
+                blocks.append(PasteSlice.Block(kind: kind, inlines: text.isEmpty ? [] : [.text(text, [])], quotes: quotes))
                 return
             case "li":
                 closeBlock()
@@ -269,6 +272,13 @@ enum PasteHTMLReader {
         }
 
         // MARK: Text
+
+        /// `leaf` as a block inside the item the walk is in, once that item's first
+        /// paragraph is read (171-4). Nil outside an item, and for its first block.
+        func inItem(_ leaf: EditorBlockKind) -> EditorBlockKind? {
+            guard pendingItem == nil, let levels = currentItem?.listPath?.levels else { return nil }
+            return .inItem(levels: levels, leaf: leaf)
+        }
 
         mutating func ensureBlock() {
             guard open == nil else { return }

@@ -15569,6 +15569,78 @@
       "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
+      "name": "paste/textIntoATaskItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>ab</p></div></li></ul><p></p>",
+      "stored": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>ab</p></div></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "one\ntwo"
+        }
+      ],
+      "storedAfterEdit": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>aone</p><p>twob</p></div></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        3
+      ],
+      "storedUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e61623c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "paste/textIntoATickedTaskItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>ab</p></div></li></ul><p></p>",
+      "stored": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>ab</p></div></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "one\ntwo"
+        }
+      ],
+      "storedAfterEdit": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>aone</p><p>twob</p></div></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        3
+      ],
+      "storedUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e61623c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "paste/textIntoANumberedItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ol><li><p>ab</p></li><li><p>c</p></li></ol><p></p>",
+      "stored": "<ol><li><p>ab</p></li><li><p>c</p></li></ol><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "one\ntwo"
+        }
+      ],
+      "storedAfterEdit": "<ol><li><p>aone</p><p>twob</p></li><li><p>c</p></li></ol><p></p>",
+      "caretAfterEdit": [
+        1,
+        3
+      ],
+      "storedUtf8Hex": "3c6f6c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
       "name": "paste/textOneLineIntoAListItem",
       "source": "edit",
       "expect": "editable",
@@ -33633,6 +33705,174 @@
         1
       ],
       "storedUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "longEdit/pasteItemWithHeadingIntoParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>z</p>",
+      "stored": "<p>z</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p>q</p><ul><li><p>x</p><h2>h</h2></li></ul>"
+        }
+      ],
+      "storedAfterEdit": "<p>zq</p><ul><li><p>x</p><h2>h</h2></li></ul><p></p>",
+      "caretAfterEdit": [
+        2,
+        1
+      ],
+      "storedUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "longEdit/pasteItemWithCodeIntoParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>z</p>",
+      "stored": "<p>z</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p>q</p><ul><li><p>x</p><pre><code>c</code></pre></li></ul>"
+        }
+      ],
+      "storedAfterEdit": "<p>zq</p><ul><li><p>x</p><pre><code>c</code></pre></li></ul><p></p>",
+      "caretAfterEdit": [
+        2,
+        1
+      ],
+      "storedUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "longEdit/pasteItemWithHeadingIntoItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li></ul><p></p>",
+      "stored": "<ul><li><p>ab</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p>q</p><ul><li><p>x</p><h2>h</h2></li></ul>"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>aq</p><ul><li><p>x</p><h2>hb</h2></li></ul></li></ul><p></p>",
+      "caretAfterEdit": [
+        2,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "longEdit/pasteItemWithCodeIntoItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li></ul><p></p>",
+      "stored": "<ul><li><p>ab</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p>q</p><ul><li><p>x</p><pre><code>c</code></pre></li></ul>"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>aq</p><ul><li><p>x</p><pre><code>cb</code></pre></li></ul></li></ul><p></p>",
+      "caretAfterEdit": [
+        2,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "longEdit/pasteItemWithQuoteIntoParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>z</p>",
+      "stored": "<p>z</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p>q</p><ul><li><p>x</p><blockquote><p>y</p></blockquote></li></ul>"
+        }
+      ],
+      "storedAfterEdit": "<p>zq</p><ul><li><p>x</p><blockquote><p>y</p></blockquote></li></ul><p></p>",
+      "caretAfterEdit": [
+        2,
+        1
+      ],
+      "storedUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "longEdit/pasteItemWithRuleIntoParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>z</p>",
+      "stored": "<p>z</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p>q</p><ul><li><p>x</p><hr><p>y</p></li></ul>"
+        }
+      ],
+      "storedAfterEdit": "<p>zq</p><ul><li><p>x</p><hr><p>y</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        2,
+        1
+      ],
+      "storedUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "longEdit/pasteItemWithQuoteIntoItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li></ul><p></p>",
+      "stored": "<ul><li><p>ab</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p>q</p><ul><li><p>x</p><blockquote><p>y</p></blockquote></li></ul>"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>aq</p><ul><li><p>x</p><blockquote><p>yb</p></blockquote></li></ul></li></ul><p></p>",
+      "caretAfterEdit": [
+        2,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
       "name": "longEdit/pasteHeadingIntoItem",

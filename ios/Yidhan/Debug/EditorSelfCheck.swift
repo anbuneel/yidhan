@@ -2088,11 +2088,12 @@ extension EditorSelfCheck {
         try expect(saved(c) == "<p>plain <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\"><strong>bold</strong></a></p><p><em>next</em></p>", "rtf paste: \(saved(c))")
         c.textView.removeFromSuperview()
 
-        // Plain text in a list item, and Markdown.
+        // Plain text in a list item, and Markdown. The second line is a second paragraph
+        // of the same item, as the web stores it (`paste/textIntoAListItem`, 171-4).
         c = try await editor("<ul><li><p>ab</p></li></ul><p></p>")
         c.textView.selectedRange = NSRange(location: 1, length: 0)
         c.paste(from: try pasteboard(text: "one\ntwo"), plainTextOnly: false)
-        try expect(saved(c) == "<ul><li><p>aone</p></li><li><p>twob</p></li></ul><p></p>", "text in a list: \(saved(c))")
+        try expect(saved(c) == "<ul><li><p>aone</p><p>twob</p></li></ul><p></p>", "text in a list: \(saved(c))")
         c.textView.removeFromSuperview()
         c = try await editor("<p></p>")
         c.paste(from: try pasteboard(text: "# Title\n\n- **one**\n- two"), plainTextOnly: false)

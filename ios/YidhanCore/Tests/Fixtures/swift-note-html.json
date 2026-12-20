@@ -2665,6 +2665,21 @@
       "htmlUtf8Hex": "3c756c3e3c6c693e3c703e616f6e653c2f703e3c703e74776f623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
+      "name": "listEdit/paste/textIntoATaskItem",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>aone</p><p>twob</p></div></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e616f6e653c2f703e3c703e74776f623c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/paste/textIntoATickedTaskItem",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>aone</p><p>twob</p></div></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e616f6e653c2f703e3c703e74776f623c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/paste/textIntoANumberedItem",
+      "html": "<ol><li><p>aone</p><p>twob</p></li><li><p>c</p></li></ol><p></p>",
+      "htmlUtf8Hex": "3c6f6c3e3c6c693e3c703e616f6e653c2f703e3c703e74776f623c2f703e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
       "name": "listEdit/paste/textOneLineIntoAListItem",
       "html": "<ol><li><p>ab</p></li><li><p>cdxy</p></li></ol><p></p>",
       "htmlUtf8Hex": "3c6f6c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e636478793c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
@@ -5863,6 +5878,41 @@
       "name": "listEdit/longEdit/pasteLongItem",
       "html": "<p>zx</p><p>y</p>",
       "htmlUtf8Hex": "3c703e7a783c2f703e3c703e793c2f703e"
+    },
+    {
+      "name": "listEdit/longEdit/pasteItemWithHeadingIntoParagraph",
+      "html": "<p>zq</p><ul><li><p>x</p><h2>h</h2></li></ul><p></p>",
+      "htmlUtf8Hex": "3c703e7a713c2f703e3c756c3e3c6c693e3c703e783c2f703e3c68323e683c2f68323e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/longEdit/pasteItemWithCodeIntoParagraph",
+      "html": "<p>zq</p><ul><li><p>x</p><pre><code>c</code></pre></li></ul><p></p>",
+      "htmlUtf8Hex": "3c703e7a713c2f703e3c756c3e3c6c693e3c703e783c2f703e3c7072653e3c636f64653e633c2f636f64653e3c2f7072653e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/longEdit/pasteItemWithHeadingIntoItem",
+      "html": "<ul><li><p>aq</p><ul><li><p>x</p><h2>hb</h2></li></ul></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e61713c2f703e3c756c3e3c6c693e3c703e783c2f703e3c68323e68623c2f68323e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/longEdit/pasteItemWithCodeIntoItem",
+      "html": "<ul><li><p>aq</p><ul><li><p>x</p><pre><code>cb</code></pre></li></ul></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e61713c2f703e3c756c3e3c6c693e3c703e783c2f703e3c7072653e3c636f64653e63623c2f636f64653e3c2f7072653e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/longEdit/pasteItemWithQuoteIntoParagraph",
+      "html": "<p>zq</p><ul><li><p>x</p><blockquote><p>y</p></blockquote></li></ul><p></p>",
+      "htmlUtf8Hex": "3c703e7a713c2f703e3c756c3e3c6c693e3c703e783c2f703e3c626c6f636b71756f74653e3c703e793c2f703e3c2f626c6f636b71756f74653e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/longEdit/pasteItemWithRuleIntoParagraph",
+      "html": "<p>zq</p><ul><li><p>x</p><hr><p>y</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c703e7a713c2f703e3c756c3e3c6c693e3c703e783c2f703e3c68723e3c703e793c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/longEdit/pasteItemWithQuoteIntoItem",
+      "html": "<ul><li><p>aq</p><ul><li><p>x</p><blockquote><p>yb</p></blockquote></li></ul></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e61713c2f703e3c756c3e3c6c693e3c703e783c2f703e3c626c6f636b71756f74653e3c703e79623c2f703e3c2f626c6f636b71756f74653e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
       "name": "listEdit/longEdit/pasteHeadingIntoItem",
@@ -9680,6 +9730,21 @@
       "htmlUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
+      "name": "corpus/paste/textIntoATaskItem",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>ab</p></div></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e61623c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/paste/textIntoATickedTaskItem",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>ab</p></div></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e61623c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/paste/textIntoANumberedItem",
+      "html": "<ol><li><p>ab</p></li><li><p>c</p></li></ol><p></p>",
+      "htmlUtf8Hex": "3c6f6c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
       "name": "corpus/paste/textOneLineIntoAListItem",
       "html": "<ol><li><p>ab</p></li><li><p>cd</p></li></ol><p></p>",
       "htmlUtf8Hex": "3c6f6c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
@@ -13443,6 +13508,41 @@
       "name": "corpus/longEdit/pasteLongItem",
       "html": "<p>z</p>",
       "htmlUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/pasteItemWithHeadingIntoParagraph",
+      "html": "<p>z</p>",
+      "htmlUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/pasteItemWithCodeIntoParagraph",
+      "html": "<p>z</p>",
+      "htmlUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/pasteItemWithHeadingIntoItem",
+      "html": "<ul><li><p>ab</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/pasteItemWithCodeIntoItem",
+      "html": "<ul><li><p>ab</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/pasteItemWithQuoteIntoParagraph",
+      "html": "<p>z</p>",
+      "htmlUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/pasteItemWithRuleIntoParagraph",
+      "html": "<p>z</p>",
+      "htmlUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/pasteItemWithQuoteIntoItem",
+      "html": "<ul><li><p>ab</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
       "name": "corpus/longEdit/pasteHeadingIntoItem",

@@ -3966,6 +3966,26 @@
       "markdown": "<h2>aone</h2><p>twob</p><p></p>"
     },
     {
+      "name": "paste/textIntoATaskItem storedAfterEdit",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>aone</p><p>twob</p></div></li></ul><p></p>",
+      "markdown": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>aone</p><p>twob</p></div></li></ul><p></p>"
+    },
+    {
+      "name": "paste/textIntoATickedTaskItem storedAfterEdit",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>aone</p><p>twob</p></div></li></ul><p></p>",
+      "markdown": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>aone</p><p>twob</p></div></li></ul><p></p>"
+    },
+    {
+      "name": "paste/textIntoANumberedItem stored",
+      "html": "<ol><li><p>ab</p></li><li><p>c</p></li></ol><p></p>",
+      "markdown": "<ol><li><p>ab</p></li><li><p>c</p></li></ol><p></p>"
+    },
+    {
+      "name": "paste/textIntoANumberedItem storedAfterEdit",
+      "html": "<ol><li><p>aone</p><p>twob</p></li><li><p>c</p></li></ol><p></p>",
+      "markdown": "<ol><li><p>aone</p><p>twob</p></li><li><p>c</p></li></ol><p></p>"
+    },
+    {
       "name": "paste/textOneLineIntoAListItem storedAfterEdit",
       "html": "<ol><li><p>ab</p></li><li><p>cdxy</p></li></ol><p></p>",
       "markdown": "<ol><li><p>ab</p></li><li><p>cdxy</p></li></ol><p></p>"
@@ -7924,6 +7944,41 @@
       "name": "longEdit/pasteLongItem storedAfterEdit",
       "html": "<p>zx</p><p>y</p>",
       "markdown": "zx\n\ny"
+    },
+    {
+      "name": "longEdit/pasteItemWithHeadingIntoParagraph storedAfterEdit",
+      "html": "<p>zq</p><ul><li><p>x</p><h2>h</h2></li></ul><p></p>",
+      "markdown": "<p>zq</p><ul><li><p>x</p><h2>h</h2></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/pasteItemWithCodeIntoParagraph storedAfterEdit",
+      "html": "<p>zq</p><ul><li><p>x</p><pre><code>c</code></pre></li></ul><p></p>",
+      "markdown": "<p>zq</p><ul><li><p>x</p><pre><code>c</code></pre></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/pasteItemWithHeadingIntoItem storedAfterEdit",
+      "html": "<ul><li><p>aq</p><ul><li><p>x</p><h2>hb</h2></li></ul></li></ul><p></p>",
+      "markdown": "<ul><li><p>aq</p><ul><li><p>x</p><h2>hb</h2></li></ul></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/pasteItemWithCodeIntoItem storedAfterEdit",
+      "html": "<ul><li><p>aq</p><ul><li><p>x</p><pre><code>cb</code></pre></li></ul></li></ul><p></p>",
+      "markdown": "<ul><li><p>aq</p><ul><li><p>x</p><pre><code>cb</code></pre></li></ul></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/pasteItemWithQuoteIntoParagraph storedAfterEdit",
+      "html": "<p>zq</p><ul><li><p>x</p><blockquote><p>y</p></blockquote></li></ul><p></p>",
+      "markdown": "<p>zq</p><ul><li><p>x</p><blockquote><p>y</p></blockquote></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/pasteItemWithRuleIntoParagraph storedAfterEdit",
+      "html": "<p>zq</p><ul><li><p>x</p><hr><p>y</p></li></ul><p></p>",
+      "markdown": "<p>zq</p><ul><li><p>x</p><hr><p>y</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/pasteItemWithQuoteIntoItem storedAfterEdit",
+      "html": "<ul><li><p>aq</p><ul><li><p>x</p><blockquote><p>yb</p></blockquote></li></ul></li></ul><p></p>",
+      "markdown": "<ul><li><p>aq</p><ul><li><p>x</p><blockquote><p>yb</p></blockquote></li></ul></li></ul><p></p>"
     },
     {
       "name": "longEdit/pasteHeadingIntoItem storedAfterEdit",

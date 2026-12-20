@@ -174,12 +174,16 @@ extension EditorEngine {
         func mapped(_ level: EditorListLevel) -> EditorListLevel {
             EditorListLevel(kind: level.kind, number: fresh(level.number))
         }
+        /// A block inside a pasted item, with a fresh number for its code block.
+        func freshLeaf(_ leaf: EditorBlockKind) -> EditorBlockKind {
+            leaf.codeNumber.map { .codeBlock(fresh($0)) } ?? leaf
+        }
         func kind(for block: PasteSlice.Block) -> EditorBlockKind {
             if let itemLevels { return kindInItem(block, itemLevels) }
             // A paragraph inside a pasted item stays in it (171-4). When the item joined
             // the paragraph at the caret, `repairNesting` takes it out again, as the web
             // does.
-            if case .inItem(let levels, let leaf) = block.kind { return .inItem(levels: levels.map(mapped), leaf: leaf) }
+            if case .inItem(let levels, let leaf) = block.kind { return .inItem(levels: levels.map(mapped), leaf: freshLeaf(leaf)) }
             if let code = block.kind.codeNumber { return .codeBlock(fresh(code)) }
             guard let listKind = block.kind.listKind, let number = block.kind.listNumber else { return block.kind }
             let made = fresh(number)
@@ -197,10 +201,10 @@ extension EditorEngine {
                     path.checked = path.isTaskItem && block.kind.isChecked
                     return .listItem(path)
                 }
-                if block.kind.isInItem, !leftList { return .inItem(levels: levels, leaf: block.kind.leafKind) }
+                if block.kind.isInItem, !leftList { return .inItem(levels: levels, leaf: freshLeaf(block.kind.leafKind)) }
                 leftList = true
                 if case .inItem(let sliceLevels, let leaf) = block.kind {
-                    return .inItem(levels: Array(levels.dropLast()) + sliceLevels.map(mapped), leaf: leaf)
+                    return .inItem(levels: Array(levels.dropLast()) + sliceLevels.map(mapped), leaf: freshLeaf(leaf))
                 }
                 if let listKind = block.kind.listKind, let number = block.kind.listNumber {
                     let level = EditorListLevel(kind: listKind, number: fresh(number))
@@ -213,7 +217,7 @@ extension EditorEngine {
                 return .listItem(EditorListPath(levels + [level], checked: block.kind.isChecked))
             }
             if case .inItem(let sliceLevels, let leaf) = block.kind {
-                return .inItem(levels: levels + sliceLevels.map(mapped), leaf: leaf)
+                return .inItem(levels: levels + sliceLevels.map(mapped), leaf: freshLeaf(leaf))
             }
             return .inItem(levels: levels, leaf: leaf)
         }
