@@ -138,9 +138,21 @@
   /* Spacing */
 
   /* Typography (faces are self-hosted, see fonts.css) */
-  /* One serif for every word. Piazzolla covers Cyrillic and Greek itself.
-     display and body stay as aliases so no component needs a rename. */
+  /* One serif for now. Piazzolla covers Cyrillic and Greek itself. Every rule
+     names the role of its words, not the face (docs/plans/2026-12-19-notes-
+     serif-and-ui-sans-plan.md, "Which words get which font"):
+       --font-note     the writer's words: note text, card and row excerpts, the
+                       shared note page, conflict previews, and long reading
+                       prose (landing paragraphs, the public pages)
+       --font-ui       words you press or scan: buttons, menus, tags, dates,
+                       counts, save and sync words, forms, hints, toasts
+       --font-display  headings
+       --font-title    big titles: the note title, the landing headline and the
+                       landing sheet's headings
+     All four are the serif until the interface sans arrives (plan step 3). */
   --font-serif: 'Piazzolla', Georgia, serif;
+  --font-note: var(--font-serif);
+  --font-ui: var(--font-serif);
   --font-display: var(--font-serif);
   /* Big titles: the note title, the landing headline and the landing sheet's
      headings. The same family as the text: Piazzolla has no display cut worth a
@@ -149,7 +161,6 @@
   /* Between medium and semibold. At 500 a Piazzolla title read lighter than the
      text under it wanted; 600 read as bold. The file is variable, so 550 is real. */
   --title-weight: 550;
-  --font-body: var(--font-serif);
   /* Code, code blocks and the recovery key only. Courier Prime is latin only,
      so other scripts fall to the system monospace. */
   --font-mono: 'Courier Prime', ui-monospace, monospace;
@@ -197,7 +208,7 @@
   overflow: hidden;
   z-index: 9999;
   padding: 1rem 1.5rem;
-  font-family: var(--font-body);
+  font-family: var(--font-ui);
   font-size: 0.875rem;
   color: var(--color-cta-text);
   background: var(--color-cta-bg);
@@ -231,7 +242,7 @@ html {
 
 body {
   margin: 0;
-  font-family: var(--font-body);
+  font-family: var(--font-ui);
   font-weight: 400;
   background: var(--page-background);
   color: var(--color-text-primary);
@@ -376,7 +387,7 @@ nav {
 }
 
 .waterline-text {
-  font-family: var(--font-body);
+  font-family: var(--font-ui);
   font-size: 0.75rem;
   color: var(--color-text-tertiary);
   letter-spacing: 0.02em;
@@ -498,7 +509,7 @@ nav {
 }
 
 .rich-text-editor .ProseMirror {
-  font-family: var(--font-body);
+  font-family: var(--font-note);
   font-size: calc(1.2rem * var(--reading-scale, 1));
   font-weight: var(--note-weight);
   line-height: 1.75;
@@ -805,7 +816,7 @@ nav {
    inside stays in the same formatting context (no flex, no overflow), or the clamp
    cannot see its lines. */
 .note-card-preview {
-  font-family: var(--font-body);
+  font-family: var(--font-note);
   font-size: calc(0.875rem * var(--reading-scale, 1));
   font-weight: 400;
   line-height: 1.6;
@@ -1144,16 +1155,16 @@ nav {
 /* Auth component utilities */
 /* Explicit body font for elements that may inherit display font */
 .auth-text {
-  font-family: var(--font-body);
+  font-family: var(--font-ui);
 }
 
 .auth-text-secondary {
-  font-family: var(--font-body);
+  font-family: var(--font-ui);
   color: var(--color-text-secondary);
 }
 
 .auth-text-tertiary {
-  font-family: var(--font-body);
+  font-family: var(--font-ui);
   color: var(--color-text-tertiary);
 }
 
@@ -1166,7 +1177,7 @@ nav {
 }
 
 .auth-btn-cta {
-  font-family: var(--font-body);
+  font-family: var(--font-ui);
   background: var(--color-cta-bg);
   color: var(--color-cta-text);
   cursor: pointer;
@@ -1178,7 +1189,7 @@ nav {
 }
 
 .auth-btn-secondary {
-  font-family: var(--font-body);
+  font-family: var(--font-ui);
   background: var(--color-bg-secondary);
   border: 1px solid var(--glass-border);
   color: var(--color-text-primary);
@@ -1190,7 +1201,7 @@ nav {
 }
 
 .auth-btn-ghost {
-  font-family: var(--font-body);
+  font-family: var(--font-ui);
   background: transparent;
   border: 1px solid var(--glass-border);
   color: var(--color-text-secondary);
@@ -1202,7 +1213,7 @@ nav {
 }
 
 .auth-input {
-  font-family: var(--font-body);
+  font-family: var(--font-ui);
   background: var(--color-bg-secondary);
   border: 1px solid var(--color-input-border);
   color: var(--color-text-primary);
@@ -1217,7 +1228,7 @@ nav {
 }
 
 .auth-link {
-  font-family: var(--font-body);
+  font-family: var(--font-ui);
   color: var(--color-text-secondary);
 }
 
@@ -1300,7 +1311,7 @@ nav {
   max-width: 76rem;
   margin: 0 auto;
   padding: 0 clamp(1rem, 3.5vw, 3rem);
-  font-family: var(--font-body);
+  font-family: var(--font-note);
 }
 .landing-hero { padding-top: clamp(1.25rem, 5vh, 3.5rem); }
 .landing-headline span { display: block; }
@@ -1350,7 +1361,9 @@ nav {
   margin: 0 0 clamp(0.75rem, 1.6vw, 1.25rem);
   line-height: 1.5;
 }
-.landing-half-label, .landing-library-bar, .landing-phone-back, .landing-phone-tag { font-size: 0.9375rem; font-weight: 500; color: var(--color-text-secondary); }
+/* Labels and the sample app's controls are interface text; the landing's paragraphs
+   and the sample notes are note text. */
+.landing-half-label, .landing-library-bar, .landing-phone-back, .landing-phone-tag { font-family: var(--font-ui); font-size: 0.9375rem; font-weight: 500; color: var(--color-text-secondary); }
 .landing-half-label span { color: var(--color-accent-text); }
 .landing-note, .landing-cipher {
   font-size: clamp(1.125rem, 1.5vw, 1.3125rem);
@@ -1365,7 +1378,7 @@ nav {
   border-radius: 2px;
   resize: none;
   background: none;
-  font-family: var(--font-body);
+  font-family: var(--font-note);
   font-weight: var(--note-weight);
   color: var(--color-text-note);
   caret-color: var(--color-accent);
@@ -1398,7 +1411,7 @@ nav {
   padding: 0.5rem 0;
   border: 0;
   background: none;
-  font: 500 1.0625rem/1.5 var(--font-body);
+  font: 500 1.0625rem/1.5 var(--font-ui);
   color: var(--color-accent-text);
   cursor: pointer;
 }
@@ -1471,6 +1484,7 @@ nav {
 .landing-phone-tag { margin-bottom: 1.25rem; padding-bottom: 1rem; border-bottom: 1px solid var(--glass-border); font-size: 0.875rem; }
 .landing-phone-text { font-size: 1.125rem; font-weight: var(--note-weight); line-height: 1.65; color: var(--color-text-note); }
 .landing-phone-bar {
+  font-family: var(--font-ui);
   display: flex;
   justify-content: space-between;
   margin-top: auto;
@@ -1511,6 +1525,8 @@ nav {
   flex-wrap: wrap;
   gap: 0.25rem 1.75rem;
   margin-top: clamp(4rem, 9vw, 7.5rem);
+  /* Links you press: interface text, though the landing's paragraphs are note text. */
+  font-family: var(--font-ui);
   font-size: 0.9375rem;
   color: var(--color-text-secondary);
 }
@@ -1825,7 +1841,7 @@ nav {
    Courier Prime is latin only, so other scripts fall to the system monospace. */
 :root[data-writing-font="literata"] .editor-writing-area .rich-text-editor .ProseMirror,
 :root[data-writing-font="literata"] .editor-writing-area .rich-text-editor .ProseMirror :is(h1, h2, h3, blockquote) {
-  font-family: 'Literata Latin', var(--font-serif);
+  font-family: 'Literata Latin', var(--font-note);
 }
 
 :root[data-writing-font="mono"] .editor-writing-area .rich-text-editor .ProseMirror,
@@ -1933,7 +1949,7 @@ nav {
   right: 24px;
   padding: 6px 14px;
   border-radius: 20px;
-  font-family: var(--font-body);
+  font-family: var(--font-ui);
   font-size: 0.75rem;
   letter-spacing: 0.03em;
   color: var(--color-text-tertiary);
@@ -2122,7 +2138,7 @@ textarea:focus,
   width: 36px;
   height: 36px;
   flex: 0 0 36px;
-  font-family: var(--font-serif);
+  font-family: var(--font-ui);
   font-size: 15px;
   /* Controls are firmer than metadata (DESIGN.md, Typography). */
   font-weight: 500;
@@ -2192,7 +2208,7 @@ textarea:focus,
 .editor-command-menu-heading {
   padding: 6px 8px 2px;
   color: var(--color-text-tertiary);
-  font-family: var(--font-body);
+  font-family: var(--font-ui);
   font-size: 0.75rem;
   font-weight: 500;
 }
@@ -2223,7 +2239,7 @@ textarea:focus,
   min-width: 0;
   display: flex;
   flex-direction: column;
-  font-family: var(--font-body);
+  font-family: var(--font-ui);
   line-height: 1.25;
 }
 
@@ -2242,7 +2258,7 @@ textarea:focus,
 
 .editor-command-menu-item kbd {
   color: var(--color-text-tertiary);
-  font-family: var(--font-body);
+  font-family: var(--font-ui);
   font-size: 0.65rem;
 }
 
@@ -2355,7 +2371,7 @@ textarea:focus,
   color: var(--color-text-secondary);
   background: var(--color-bg-secondary);
   box-shadow: var(--shadow-sm);
-  font-family: var(--font-body);
+  font-family: var(--font-ui);
   font-size: 0.75rem;
   white-space: normal;
 }
@@ -2393,7 +2409,7 @@ textarea:focus,
   border-radius: var(--radius-input);
   color: var(--color-text-primary);
   background: var(--color-bg-primary);
-  font-family: var(--font-body);
+  font-family: var(--font-ui);
   font-size: 1rem;
   outline: none;
 }
@@ -2406,7 +2422,7 @@ textarea:focus,
 .editor-find-count {
   min-width: 4.5rem;
   color: var(--color-text-tertiary);
-  font-family: var(--font-body);
+  font-family: var(--font-ui);
   font-size: 0.75rem;
   text-align: center;
 }
@@ -2424,7 +2440,7 @@ textarea:focus,
   border-radius: 6px;
   color: var(--color-text-secondary);
   background: transparent;
-  font-family: var(--font-body);
+  font-family: var(--font-ui);
   font-size: 0.75rem;
   white-space: nowrap;
 }

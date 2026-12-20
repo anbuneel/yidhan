@@ -50,7 +50,7 @@ export function FadedNotesView({
         hover:opacity-80
       "
       style={{
-        fontFamily: 'var(--font-body)',
+        fontFamily: 'var(--font-ui)',
         color: 'var(--color-destructive)',
         background: 'transparent',
         border: '1px solid var(--color-destructive)',
@@ -91,7 +91,7 @@ export function FadedNotesView({
         </h1>
         <p
           style={{
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--font-ui)',
             color: 'var(--color-text-tertiary)',
             fontSize: '0.875rem',
           }}
@@ -114,7 +114,7 @@ export function FadedNotesView({
             <p
               className="text-sm"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-tertiary)',
               }}
             >
@@ -149,7 +149,7 @@ export function FadedNotesView({
             <p
               className="text-sm"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-tertiary)',
               }}
             >
@@ -230,7 +230,7 @@ export function FadedNotesView({
             <p
               className="text-sm mb-6"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-secondary)',
               }}
             >
@@ -246,7 +246,7 @@ export function FadedNotesView({
                   transition-all duration-200
                 "
                 style={{
-                  fontFamily: 'var(--font-body)',
+                  fontFamily: 'var(--font-ui)',
                   color: 'var(--color-text-secondary)',
                   background: 'transparent',
                   border: '1px solid var(--glass-border)',
@@ -263,7 +263,7 @@ export function FadedNotesView({
                   transition-all duration-200
                 "
                 style={{
-                  fontFamily: 'var(--font-body)',
+                  fontFamily: 'var(--font-ui)',
                   color: 'var(--color-destructive-text)',
                   background: 'var(--color-destructive)',
                 }}

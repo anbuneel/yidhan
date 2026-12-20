@@ -175,7 +175,7 @@ export function RecoveryKeyKit({
     color: 'var(--color-text-primary)',
     fontWeight: 500,
   } as const;
-  const bodyStyle = { color: 'var(--color-text-secondary)', fontFamily: 'var(--font-body)' } as const;
+  const bodyStyle = { color: 'var(--color-text-secondary)', fontFamily: 'var(--font-ui)' } as const;
 
   let body: ReactNode;
   if (step === 'intro') {

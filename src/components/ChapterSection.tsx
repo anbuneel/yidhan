@@ -267,7 +267,7 @@ export const ChapterSection = memo(function ChapterSection({
       <span
         className="text-sm shrink-0"
         style={{
-          fontFamily: 'var(--font-body)',
+          fontFamily: 'var(--font-ui)',
           color: 'var(--color-text-tertiary)',
         }}
       >
@@ -331,7 +331,7 @@ export const ChapterSection = memo(function ChapterSection({
         <div
           className="px-6 md:px-12 pb-2"
           style={{
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--font-note)',
             color: 'var(--color-text-tertiary)',
             fontSize: '0.75rem',
             opacity: 0.7,

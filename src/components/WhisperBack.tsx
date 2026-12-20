@@ -96,7 +96,7 @@ export function WhisperBack({ scrollContainerRef, bottomToolbarRef }: WhisperBac
       `}
       style={{
         ...(toolbarHeight ? ({ '--whisper-toolbar-offset': `${toolbarHeight}px` } as CSSProperties) : {}),
-        fontFamily: 'var(--font-body)',
+        fontFamily: 'var(--font-ui)',
         color: 'var(--color-text-primary)',
         background: 'var(--color-bg-secondary)',
         border: '1px solid var(--glass-border)',

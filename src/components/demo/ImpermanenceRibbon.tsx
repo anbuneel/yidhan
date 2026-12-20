@@ -64,7 +64,7 @@ export function ImpermanenceRibbon({ onSignUp, onDismiss }: ImpermanenceRibbonPr
         <span
           className="text-[13px]"
           style={{
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--font-ui)',
             color: 'var(--color-text-tertiary)',
           }}
         >
@@ -98,7 +98,7 @@ export function ImpermanenceRibbon({ onSignUp, onDismiss }: ImpermanenceRibbonPr
           onClick={onSignUp}
           className="sm:hidden text-[13px] font-medium transition-colors duration-200"
           style={{
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--font-ui)',
             color: 'var(--color-accent-text)',
             background: 'none',
             border: 'none',

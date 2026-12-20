@@ -74,7 +74,7 @@ export function TagSelector({
             <p
               className="px-4 py-2 text-sm"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-tertiary)',
               }}
             >
@@ -97,7 +97,7 @@ export function TagSelector({
                     hover:bg-[var(--color-bg-tertiary)]
                   "
                   style={{
-                    fontFamily: 'var(--font-body)',
+                    fontFamily: 'var(--font-ui)',
                     color: isSelected ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
                   }}
                 >
@@ -138,7 +138,7 @@ export function TagSelector({
                   hover:bg-[var(--color-bg-tertiary)]
                 "
                 style={{
-                  fontFamily: 'var(--font-body)',
+                  fontFamily: 'var(--font-ui)',
                   color: 'var(--color-accent-text)',
                 }}
               >
@@ -161,7 +161,7 @@ export function TagSelector({
             type="button"
             className="inline-flex items-baseline gap-1.5 py-0.5 text-xs cursor-pointer rounded-sm transition-colors duration-150 hover:text-[var(--color-text-primary)]"
             style={{
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-ui)',
               color: 'var(--color-text-secondary)',
               border: 'none',
               background: 'transparent',
@@ -182,7 +182,7 @@ export function TagSelector({
           aria-label="Add tag"
           className="inline-flex items-center gap-1 px-2 py-0.5 text-sm font-medium transition-colors duration-200 rounded-[var(--radius-button)] hover:bg-[var(--color-bg-tertiary)]"
           style={{
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--font-ui)',
             color: 'var(--color-text-tertiary)',
           }}
         >
@@ -213,7 +213,7 @@ export function TagSelector({
           hover:bg-[var(--color-bg-tertiary)]
         "
         style={{
-          fontFamily: 'var(--font-body)',
+          fontFamily: 'var(--font-ui)',
           color: 'var(--color-text-secondary)',
         }}
       >

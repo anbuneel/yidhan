@@ -229,7 +229,7 @@ export function PassphraseUnlock() {
             <label
               htmlFor="passphrase"
               className="block text-xs mb-1"
-              style={{ color: 'var(--color-text-secondary)', fontFamily: 'var(--font-body)' }}
+              style={{ color: 'var(--color-text-secondary)', fontFamily: 'var(--font-ui)' }}
             >
               Passphrase
             </label>
@@ -247,7 +247,7 @@ export function PassphraseUnlock() {
                 color: 'var(--color-text-primary)',
                 border: '1px solid var(--color-input-border)',
                 borderRadius: 'var(--radius-input)',
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
               }}
             />
           </div>
@@ -267,7 +267,7 @@ export function PassphraseUnlock() {
             />
             <span
               className="text-xs leading-relaxed"
-              style={{ fontFamily: 'var(--font-body)' }}
+              style={{ fontFamily: 'var(--font-ui)' }}
             >
               Remember this browser
               <span
@@ -293,7 +293,7 @@ export function PassphraseUnlock() {
               background: 'var(--color-cta-bg)',
               color: 'var(--color-cta-text)',
               borderRadius: 'var(--radius-button)',
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-ui)',
               fontWeight: 500,
               opacity: passphrase && !isSubmitting && !isLockedOut ? 1 : 0.5,
               cursor: passphrase && !isSubmitting && !isLockedOut ? 'pointer' : 'not-allowed',

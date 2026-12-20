@@ -41,7 +41,7 @@ export function ImportProgressOverlay({ progress }: { progress: ImportProgress }
           className="size-8 mx-auto mb-4 border-2 border-t-transparent rounded-full animate-spin"
           style={{ borderColor: 'var(--color-accent)', borderTopColor: 'transparent' }}
         />
-        <p style={{ color: 'var(--color-text-primary)', fontFamily: 'var(--font-body)' }}>
+        <p style={{ color: 'var(--color-text-primary)', fontFamily: 'var(--font-ui)' }}>
           {PHASE_LABELS[progress.phase](progress)}
         </p>
         {showBar && (
@@ -57,7 +57,7 @@ export function ImportProgressOverlay({ progress }: { progress: ImportProgress }
             </div>
             <p
               className="text-xs mt-2"
-              style={{ color: 'var(--color-text-secondary)', fontFamily: 'var(--font-body)' }}
+              style={{ color: 'var(--color-text-secondary)', fontFamily: 'var(--font-ui)' }}
             >
               {percent}% complete
             </p>

@@ -77,7 +77,7 @@ export function WelcomeBackPrompt({ daysRemaining, onStay, onContinue }: Welcome
           <p
             className="text-sm mb-2"
             style={{
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-ui)',
               color: 'var(--color-text-secondary)',
             }}
           >
@@ -88,7 +88,7 @@ export function WelcomeBackPrompt({ daysRemaining, onStay, onContinue }: Welcome
           <p
             className="text-sm mb-8"
             style={{
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-ui)',
               color: 'var(--color-text-tertiary)',
             }}
           >
@@ -106,7 +106,7 @@ export function WelcomeBackPrompt({ daysRemaining, onStay, onContinue }: Welcome
                 transition-all duration-200
               "
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 background: 'transparent',
                 color: 'var(--color-text-secondary)',
                 border: '1px solid var(--glass-border)',
@@ -133,7 +133,7 @@ export function WelcomeBackPrompt({ daysRemaining, onStay, onContinue }: Welcome
                 disabled:opacity-50
               "
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 background: 'var(--color-cta-bg)',
                 color: 'var(--color-cta-text)',
               }}

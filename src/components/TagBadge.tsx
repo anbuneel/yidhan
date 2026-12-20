@@ -11,7 +11,7 @@ export function TagBadge({ tag }: TagBadgeProps) {
     <span
       className="text-xs"
       style={{
-        fontFamily: 'var(--font-body)',
+        fontFamily: 'var(--font-ui)',
         color: 'var(--color-text-tertiary)',
       }}
     >
@@ -47,7 +47,7 @@ export function TagBadgeList({ tags, maxDisplay = 1 }: TagBadgeListProps) {
         <span
           className="text-xs"
           style={{
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--font-ui)',
             color: 'var(--color-text-tertiary)',
           }}
           aria-label={`${remainingCount} more ${remainingCount === 1 ? 'tag' : 'tags'}`}

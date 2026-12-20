@@ -53,13 +53,13 @@ function LockedNoteRow({ note, onRetry }: Pick<LockedNoteCardProps, 'note' | 'on
         type="button"
         onClick={onRetry}
         className="focus-ring bg-transparent border-none px-1 py-2 text-sm font-medium cursor-pointer underline underline-offset-4"
-        style={{ fontFamily: 'var(--font-body)', color: 'var(--color-accent-text)' }}
+        style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-accent-text)' }}
       >
         Try again
       </button>
       <p
         className="text-xs italic whitespace-nowrap"
-        style={{ fontFamily: 'var(--font-body)', color: 'var(--color-text-tertiary)' }}
+        style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-text-tertiary)' }}
       >
         {formatRelativeTime(note.updatedAt)}
       </p>
@@ -101,7 +101,7 @@ export const LockedNoteCard = memo(function LockedNoteCard({
           </h3>
           <p
             className="text-sm mb-3"
-            style={{ fontFamily: 'var(--font-body)', color: 'var(--color-text-secondary)' }}
+            style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-text-secondary)' }}
           >
             It is still here and it is still encrypted — this device just could not
             unlock it. Your other notes are unaffected.
@@ -111,7 +111,7 @@ export const LockedNoteCard = memo(function LockedNoteCard({
             type="button"
             onClick={onRetry}
             className="focus-ring bg-transparent border-none p-0 text-sm cursor-pointer underline underline-offset-4"
-            style={{ fontFamily: 'var(--font-body)', color: 'var(--color-accent-text)' }}
+            style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-accent-text)' }}
           >
             Try again
           </button>
@@ -120,7 +120,7 @@ export const LockedNoteCard = memo(function LockedNoteCard({
 
       <p
         className="mt-4 text-xs"
-        style={{ fontFamily: 'var(--font-body)', color: 'var(--color-text-tertiary)' }}
+        style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-text-tertiary)' }}
       >
         Last saved {formatRelativeTime(note.updatedAt)}
       </p>

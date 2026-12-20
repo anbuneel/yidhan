@@ -125,7 +125,7 @@ export class ErrorBoundary extends Component<Props, State> {
             <p
               className="mb-6"
               style={{
-                fontFamily: 'var(--font-body, Inter, sans-serif)',
+                fontFamily: 'var(--font-ui, Inter, sans-serif)',
                 color: 'var(--color-text-secondary, #B9BFB8)',
                 fontSize: '0.95rem',
                 lineHeight: 1.6,
@@ -149,7 +149,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 <summary
                   className="cursor-pointer text-sm mb-2"
                   style={{
-                    fontFamily: 'var(--font-body, Inter, sans-serif)',
+                    fontFamily: 'var(--font-ui, Inter, sans-serif)',
                     color: 'var(--color-text-secondary, #B9BFB8)',
                   }}
                 >
@@ -173,7 +173,7 @@ export class ErrorBoundary extends Component<Props, State> {
               onClick={this.handleReload}
               className="px-6 py-3 rounded-[var(--radius-button)] font-medium transition-all duration-200"
               style={{
-                fontFamily: 'var(--font-body, Inter, sans-serif)',
+                fontFamily: 'var(--font-ui, Inter, sans-serif)',
                 background: 'var(--color-cta-bg, #8FC79A)',
                 color: 'var(--color-cta-text, #13201A)',
               }}

@@ -40,10 +40,10 @@ export function HeldSavesNotice({ entries, onRetry, onCopy, lockBlocked = false,
           </span>
           {entries.length === 0 && onTryLockAgain && (
             <button type="button" onClick={onTryLockAgain} className={buttonBase}
-              style={{ fontFamily: 'var(--font-body)', background: 'var(--color-cta-bg)', color: 'var(--color-cta-text)' }}>Try again</button>
+              style={{ fontFamily: 'var(--font-ui)', background: 'var(--color-cta-bg)', color: 'var(--color-cta-text)' }}>Try again</button>
           )}
           <button type="button" onClick={onLockAnyway} className={buttonBase}
-            style={{ fontFamily: 'var(--font-body)', color: 'var(--color-destructive-text)', background: 'var(--color-destructive)' }}>Lock anyway</button>
+            style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-destructive-text)', background: 'var(--color-destructive)' }}>Lock anyway</button>
         </div>
       )}
       {entries.map((entry) => (
@@ -59,13 +59,13 @@ export function HeldSavesNotice({ entries, onRetry, onCopy, lockBlocked = false,
               try { await onRetry(entry.key); } finally { setBusyKey(null); }
             }}
             className={buttonBase}
-            style={{ fontFamily: 'var(--font-body)', background: 'var(--color-cta-bg)', color: 'var(--color-cta-text)' }}>Retry</button>
+            style={{ fontFamily: 'var(--font-ui)', background: 'var(--color-cta-bg)', color: 'var(--color-cta-text)' }}>Retry</button>
           <button type="button"
             onClick={async () => {
               setCopyFailedKey((await onCopy(entry.key)) ? null : entry.key);
             }}
             className={`${buttonBase} border`}
-            style={{ fontFamily: 'var(--font-body)', color: 'var(--color-text-secondary)', background: 'transparent', borderColor: 'var(--glass-border)' }}>Copy</button>
+            style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-text-secondary)', background: 'transparent', borderColor: 'var(--glass-border)' }}>Copy</button>
         </div>
       ))}
     </div>

@@ -117,7 +117,7 @@ export function CommandList({ items, command, ref }: CommandListProps) {
           aria-current={index === safeSelectedIndex ? 'true' : undefined}
           style={{
             background: index === safeSelectedIndex ? 'var(--color-bg-tertiary)' : 'transparent',
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--font-ui)',
           }}
           // Move, not enter: a list that opens or scrolls under a still pointer
           // must not take the selection.

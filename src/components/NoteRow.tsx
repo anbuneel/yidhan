@@ -113,13 +113,13 @@ export const NoteRow = memo(function NoteRow({
       {searchSnippet ? (
         <p
           className="note-row-preview search-snippet truncate text-sm"
-          style={{ fontFamily: 'var(--font-body)', color: 'var(--color-text-secondary)' }}
+          style={{ fontFamily: 'var(--font-note)', color: 'var(--color-text-secondary)' }}
           dangerouslySetInnerHTML={{ __html: searchSnippet }}
         />
       ) : (
         <p
           className="note-row-preview truncate text-sm"
-          style={{ fontFamily: 'var(--font-body)', color: 'var(--color-text-secondary)' }}
+          style={{ fontFamily: 'var(--font-note)', color: 'var(--color-text-secondary)' }}
         >
           {preview || emptyPreviewText}
         </p>
@@ -132,7 +132,7 @@ export const NoteRow = memo(function NoteRow({
       <time
         className="note-row-date italic text-xs whitespace-nowrap text-right"
         dateTime={note.updatedAt.toISOString()}
-        style={{ fontFamily: 'var(--font-body)', color: 'var(--color-text-tertiary)' }}
+        style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-text-tertiary)' }}
       >
         {formatRelativeTime(note.updatedAt)}
       </time>

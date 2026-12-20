@@ -158,7 +158,7 @@ export function ConflictModal({ conflict, onResolve, onDismiss }: ConflictModalP
           <p
             className="text-sm md:text-base"
             style={{
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-ui)',
               color: 'var(--color-text-secondary)',
             }}
           >
@@ -205,7 +205,7 @@ export function ConflictModal({ conflict, onResolve, onDismiss }: ConflictModalP
             <p
               className="text-sm line-clamp-4"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-note)',
                 color: 'var(--color-text-secondary)',
               }}
             >
@@ -222,7 +222,7 @@ export function ConflictModal({ conflict, onResolve, onDismiss }: ConflictModalP
                 disabled:opacity-50 disabled:cursor-not-allowed
               "
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 background: resolvedChoice === 'local' ? 'var(--color-accent)' : 'transparent',
                 color: resolvedChoice === 'local' ? 'var(--color-on-accent)' : 'var(--color-accent-text)',
                 border: '1px solid var(--color-accent)',
@@ -292,7 +292,7 @@ export function ConflictModal({ conflict, onResolve, onDismiss }: ConflictModalP
             <p
               className="text-sm line-clamp-4"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-note)',
                 color: 'var(--color-text-secondary)',
               }}
             >
@@ -309,7 +309,7 @@ export function ConflictModal({ conflict, onResolve, onDismiss }: ConflictModalP
                 disabled:opacity-50 disabled:cursor-not-allowed
               "
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 background: resolvedChoice === 'server' ? 'var(--color-accent)' : 'transparent',
                 color: resolvedChoice === 'server' ? 'var(--color-on-accent)' : 'var(--color-accent-text)',
                 border: '1px solid var(--color-accent)',
@@ -362,7 +362,7 @@ export function ConflictModal({ conflict, onResolve, onDismiss }: ConflictModalP
               disabled:opacity-50 disabled:cursor-not-allowed
             "
             style={{
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-ui)',
               color: resolvedChoice === 'both' ? 'var(--color-on-accent)' : 'var(--color-text-secondary)',
               background: resolvedChoice === 'both' ? 'var(--color-accent)' : 'transparent',
               border: '1px solid var(--glass-border)',
@@ -403,7 +403,7 @@ export function ConflictModal({ conflict, onResolve, onDismiss }: ConflictModalP
             disabled={isResolving}
             className="mt-4 text-sm transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
             style={{
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-ui)',
               color: 'var(--color-text-tertiary)',
               background: 'none',
               border: 'none',

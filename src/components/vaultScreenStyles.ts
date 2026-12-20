@@ -5,7 +5,7 @@ export const vaultInputStyle = {
   color: 'var(--color-text-primary)',
   border: '1px solid var(--color-input-border)',
   borderRadius: 'var(--radius-input)',
-  fontFamily: 'var(--font-body)',
+  fontFamily: 'var(--font-ui)',
 } as const;
 
 export function vaultPrimaryButtonStyle(enabled: boolean) {
@@ -13,7 +13,7 @@ export function vaultPrimaryButtonStyle(enabled: boolean) {
     background: 'var(--color-cta-bg)',
     color: 'var(--color-cta-text)',
     borderRadius: 'var(--radius-button)',
-    fontFamily: 'var(--font-body)',
+    fontFamily: 'var(--font-ui)',
     fontWeight: 500,
     opacity: enabled ? 1 : 0.5,
     cursor: enabled ? 'pointer' : 'not-allowed',
@@ -26,7 +26,7 @@ export const vaultSecondaryButtonStyle = {
   color: 'var(--color-text-secondary)',
   border: '1px solid var(--glass-border)',
   borderRadius: 'var(--radius-button)',
-  fontFamily: 'var(--font-body)',
+  fontFamily: 'var(--font-ui)',
   cursor: 'pointer',
 } as const;
 
@@ -35,5 +35,5 @@ export const vaultQuietButtonStyle = {
   color: 'var(--color-text-tertiary)',
   border: 'none',
   cursor: 'pointer',
-  fontFamily: 'var(--font-body)',
+  fontFamily: 'var(--font-ui)',
 } as const;
