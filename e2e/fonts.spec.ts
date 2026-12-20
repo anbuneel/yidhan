@@ -1,9 +1,10 @@
 import { test, expect, type Page } from '@playwright/test';
 
 /**
- * Fonts in a real browser: the Literata fallback, the real italic, and the phone
- * title. Runs in the Practice Space, so it needs no account. `src/fonts.test.ts`
- * checks the declarations; this checks what the browser actually fetches and uses.
+ * Fonts in a real browser: which subset a note fetches, the real italic, the title,
+ * the landing shell and the phone title. Runs in the Practice Space, so it needs no
+ * account. `src/fonts.test.ts` checks the declarations; this checks what the browser
+ * actually fetches and uses.
  */
 
 /** Families Chrome actually drew a node with, from the DevTools protocol. */
@@ -38,80 +39,162 @@ async function writeBody(page: Page, text: string) {
   await page.evaluate(() => document.fonts.ready);
 }
 
-test.describe('The Cyrillic and Greek fallback', () => {
-  test('a latin-only note fetches no Literata file', async ({ page }) => {
+/** Every request that left for another origin. Fonts are self-hosted, so none may be a font. */
+function foreignRequests(page: Page, baseURL: string): string[] {
+  const urls: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (!/^https?:$/.test(url.protocol)) return;
+    if (url.origin !== new URL(baseURL).origin) urls.push(request.url());
+  });
+  return urls;
+}
+
+const NON_LATIN = /piazzolla-(roman|italic)-(cyrillic|cyrillic-ext|greek|greek-ext|vietnamese|latin-ext)\b/;
+
+test.describe('Cyrillic and Greek subsets', () => {
+  test('a latin-only note fetches no Cyrillic, Greek or Literata file, and nothing from Google', async ({
+    page,
+    baseURL,
+  }) => {
     const fonts = fontRequests(page);
+    const foreign = foreignRequests(page, baseURL!);
     await openDraft(page);
     await page.getByPlaceholder(/untitled/i).fill('Plain words');
     await writeBody(page, 'Only latin letters here, nothing else.');
 
     // Give a late unicode-range fetch the chance to show up before asserting none did.
     await page.waitForLoadState('networkidle');
-    expect(fonts.some((url) => /newsreader-roman-latin/.test(url))).toBe(true);
+    expect(fonts.some((url) => /piazzolla-roman-latin\.woff2/.test(url))).toBe(true);
+    expect(fonts.filter((url) => NON_LATIN.test(url))).toEqual([]);
     expect(fonts.filter((url) => /literata/.test(url))).toEqual([]);
+    expect(fonts.filter((url) => !/\/src\/assets\/fonts\//.test(url)), 'fonts from outside the app').toEqual([]);
+    expect(foreign.filter((url) => /fonts\.(googleapis|gstatic)\.com|\.woff2?(\?|$)/.test(url))).toEqual([]);
   });
 
-  test('a note with a Cyrillic word fetches Literata and draws the word in it', async ({ page }) => {
+  test('a note with a Cyrillic word fetches only the Cyrillic roman file and draws the word in Piazzolla', async ({
+    page,
+  }) => {
     const fonts = fontRequests(page);
     await openDraft(page);
     await writeBody(page, 'Привет');
 
-    await expect.poll(() => fonts.filter((url) => /literata-roman-cyrillic/.test(url)).length).toBeGreaterThan(0);
-    // Not a system font: the browser drew the Cyrillic with the Literata face.
-    await expect
-      .poll(() => usedFonts(page, '.ProseMirror p'))
-      .toEqual(expect.arrayContaining([expect.stringMatching(/^Literata\b/)]));
-    // And only the subset it needed.
-    expect(fonts.filter((url) => /literata-(italic|roman-greek)/.test(url))).toEqual([]);
+    await expect.poll(() => fonts.filter((url) => /piazzolla-roman-cyrillic\.woff2/.test(url)).length).toBeGreaterThan(0);
+    // Not a system font: the browser drew the Cyrillic with the Piazzolla face.
+    await expect.poll(() => usedFonts(page, '.ProseMirror p')).toEqual([expect.stringMatching(/^Piazzolla\b/)]);
+    // And only the subset it needed: no italic, no Greek, no extended Cyrillic.
+    await page.waitForLoadState('networkidle');
+    expect(
+      fonts.filter((url) => NON_LATIN.test(url) && !/piazzolla-roman-cyrillic\.woff2/.test(url))
+    ).toEqual([]);
+    expect(fonts.filter((url) => /literata/.test(url))).toEqual([]);
+  });
+
+  test('a note with a Greek word fetches only the Greek roman file', async ({ page }) => {
+    const fonts = fontRequests(page);
+    await openDraft(page);
+    await writeBody(page, 'Καλημέρα');
+
+    await expect.poll(() => fonts.filter((url) => /piazzolla-roman-greek\.woff2/.test(url)).length).toBeGreaterThan(0);
+    await expect.poll(() => usedFonts(page, '.ProseMirror p')).toEqual([expect.stringMatching(/^Piazzolla\b/)]);
+    await page.waitForLoadState('networkidle');
+    expect(fonts.filter((url) => NON_LATIN.test(url) && !/piazzolla-roman-greek\.woff2/.test(url))).toEqual([]);
   });
 });
 
 test.describe('Real faces, not faked ones', () => {
-  test('italic text loads the Newsreader italic file and draws with it', async ({ page }) => {
+  test('italic text loads the Piazzolla italic file and draws with it', async ({ page }) => {
     const fonts = fontRequests(page);
     await openDraft(page);
     await page.getByTestId('rich-text-editor').click();
-    await page.keyboard.press('Control+i');
+    await page.keyboard.press('ControlOrMeta+i');
     await page.keyboard.type('slanted');
     await page.evaluate(() => document.fonts.ready);
 
-    await expect.poll(() => fonts.filter((url) => /newsreader-italic-latin/.test(url)).length).toBeGreaterThan(0);
+    await expect.poll(() => fonts.filter((url) => /piazzolla-italic-latin\.woff2/.test(url)).length).toBeGreaterThan(0);
     const italicLoaded = await page.evaluate(() =>
-      [...document.fonts].some((f) => f.family.includes('Newsreader') && f.style === 'italic' && f.status === 'loaded')
+      [...document.fonts].some((f) => f.family.includes('Piazzolla') && f.style === 'italic' && f.status === 'loaded')
     );
     expect(italicLoaded).toBe(true);
-    // The trimmed file names itself after its optical size, e.g. "Newsreader 16pt".
-    expect(await usedFonts(page, '.ProseMirror em')).toEqual([expect.stringMatching(/^Newsreader\b/)]);
+    await expect.poll(() => usedFonts(page, '.ProseMirror em').catch(() => [])).toEqual([expect.stringMatching(/^Piazzolla\b/)]);
   });
 });
 
-test.describe('The display cut', () => {
-  test('draws the note title, and not the note text', async ({ page }) => {
+test.describe('Big titles', () => {
+  test('the note title is Piazzolla at the title weight, from the text file: no display file exists', async ({ page }) => {
+    const fonts = fontRequests(page);
     await openDraft(page);
     await page.getByPlaceholder(/untitled/i).fill('A title');
     await writeBody(page, 'Body text.');
-    // Chrome reports no platform font for a textarea's value, so check the style
-    // and that the display face itself loaded.
+    // Chrome reports no platform font for a textarea's value, so check the style.
     const title = page.locator('textarea[aria-label="Note title"]');
-    expect(await title.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"Newsreader Display", /);
-    expect(await title.evaluate((el) => getComputedStyle(el).fontWeight)).toBe('500');
-    await expect
-      .poll(() =>
-        page.evaluate(() =>
-          [...document.fonts].some((f) => f.family.includes('Newsreader Display') && f.status === 'loaded')
-        )
-      )
-      .toBe(true);
-    // The display file names itself "… 72pt Medium"; the text cut does not.
-    expect(await usedFonts(page, '.ProseMirror p')).toEqual([expect.not.stringMatching(/72pt/)]);
+    expect(await title.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"?Piazzolla"?, /);
+    expect(await title.evaluate((el) => getComputedStyle(el).fontWeight)).toBe('550');
+    // The note text keeps its own weight.
+    expect(await page.locator('.ProseMirror p').evaluate((el) => getComputedStyle(el).fontWeight)).not.toBe('550');
+    await page.waitForLoadState('networkidle');
+    expect(fonts.filter((url) => /display/.test(url))).toEqual([]);
   });
 
-  test('draws the landing headline at 500, with no faked weight', async ({ page }) => {
+  test('draws the landing headline at the title weight, with no faked weight', async ({ page }) => {
     await page.goto('/');
     const headline = page.locator('.landing-headline');
     await expect(headline).toBeVisible();
-    expect(await headline.evaluate((el) => getComputedStyle(el).fontWeight)).toBe('500');
-    await expect.poll(() => usedFonts(page, '.landing-headline')).toEqual([expect.stringMatching(/72pt Medium$/)]);
+    expect(await headline.evaluate((el) => getComputedStyle(el).fontWeight)).toBe('550');
+    await expect.poll(() => usedFonts(page, '.landing-headline')).toEqual([expect.stringMatching(/^Piazzolla\b/)]);
+  });
+});
+
+test.describe('The landing shell', () => {
+  const FONT_PROPS = ['fontFamily', 'fontWeight', 'fontSize', 'fontStyle', 'letterSpacing', 'lineHeight'] as const;
+  const typeOf = (page: Page, selector: string) =>
+    page.locator(selector).first().evaluate(
+      (el, props) => {
+        const style = getComputedStyle(el);
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return {
+          ...Object.fromEntries(props.map((prop) => [prop, style[prop]])),
+          text: el.textContent?.replace(/\s+/g, ' ').trim(),
+          width: Math.round(range.getBoundingClientRect().width),
+        };
+      },
+      [...FONT_PROPS]
+    );
+
+  // Shell selector, then the React element that replaces it.
+  const PAIRS: [string, string][] = [
+    ['.boot-hero h1', '.landing-headline'],
+    ['.boot-cta', '.landing-cta'],
+  ];
+
+  test('paints with the font React then renders with, so nothing swaps on mount', async ({ browser, baseURL }) => {
+    // The shell alone: JavaScript off, so React never replaces it.
+    const still = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 800 } });
+    const shell = await still.newPage();
+    const shellFonts = fontRequests(shell);
+    await shell.goto(baseURL! + '/');
+    await expect(shell.locator('.boot-hero h1')).toBeVisible();
+    await shell.waitForLoadState('networkidle');
+    const before = await Promise.all(PAIRS.map(([selector]) => typeOf(shell, selector)));
+    const shellDrew = await usedFonts(shell, '.boot-hero h1');
+    await still.close();
+
+    const live = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await live.newPage();
+    await page.goto(baseURL! + '/');
+    await expect(page.locator('.landing-headline')).toBeVisible();
+    await expect(page.locator('.boot-landing')).toHaveCount(0);
+    await page.evaluate(() => document.fonts.ready);
+    const after = await Promise.all(PAIRS.map(([, selector]) => typeOf(page, selector)));
+    const reactDrew = await usedFonts(page, '.landing-headline');
+    await live.close();
+
+    expect(before).toEqual(after);
+    expect(shellDrew).toEqual([expect.stringMatching(/^Piazzolla\b/)]);
+    expect(reactDrew).toEqual(shellDrew);
+    // The shell needs one font file, the one index.html preloads.
+    expect(shellFonts).toEqual(['/src/assets/fonts/piazzolla-roman-latin.woff2']);
   });
 });
 

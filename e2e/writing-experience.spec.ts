@@ -64,11 +64,58 @@ test.describe('writing experience', () => {
     await expect.poll(() => page.evaluate(() => document.fonts.check('16px "Literata Latin"'))).toBe(true);
   });
 
-  test('the writing font changes the note body and not the title', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('yidhan:editor:writing-font', 'mono'));
-    await openNote(page);
+  // Everything on the editor page that is not the note body, with the family it computes to.
+  const otherFamilies = (page: Page) =>
+    page.evaluate(() => {
+      const bodyEl = document.querySelector('.ProseMirror')!;
+      const seen: Record<string, string> = {};
+      for (const el of document.querySelectorAll<HTMLElement>('body *')) {
+        if (bodyEl.contains(el) || !el.offsetParent || !el.textContent?.trim()) continue;
+        if (el.closest('code, pre, kbd')) continue;
+        seen[`${el.tagName.toLowerCase()}.${el.className}`] = getComputedStyle(el).fontFamily;
+      }
+      return seen;
+    });
 
-    await expect(body(page)).toHaveCSS('font-family', /Courier Prime/);
-    await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveCSS('font-family', /Newsreader/);
+  for (const [font, family] of [
+    ['mono', /Courier Prime/],
+    ['literata', /Literata Latin/],
+  ] as const) {
+    test(`${font} changes the note body and nothing else, also after a remount`, async ({ page }) => {
+      await openNote(page);
+      const title = page.getByRole('textbox', { name: 'Note title' });
+      await expect(body(page)).toHaveCSS('font-family', /^"?Piazzolla"?, /);
+      const before = await otherFamilies(page);
+      expect(Object.keys(before).length).toBeGreaterThan(5);
+
+      await page.evaluate((value) => localStorage.setItem('yidhan:editor:writing-font', value), font);
+      // The practice address rewrites itself, so open the note again instead of reloading.
+      await openNote(page);
+      await expect(body(page)).toHaveCSS('font-family', family);
+      await expect(body(page).locator('p').first()).toHaveCSS('font-family', family);
+      await expect(title).toHaveCSS('font-family', /^"?Piazzolla"?, /);
+      expect(await otherFamilies(page)).toEqual(before);
+
+      // The library never takes the writing font.
+      await page.goto('/demo');
+      await expect(page.getByTestId('library-view')).toBeVisible();
+      const card = page.locator('.note-card').first();
+      await expect(card).toBeVisible();
+      await expect(card).toHaveCSS('font-family', /^"?Piazzolla"?, /);
+
+      // Remount the editor from inside the app: open a note from the library.
+      await card.click();
+      await expect(body(page)).toBeVisible();
+      await expect(body(page)).toHaveCSS('font-family', family);
+      await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveCSS('font-family', /^"?Piazzolla"?, /);
+      expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^"?Piazzolla"?, /);
+    });
+  }
+
+  test('a stored serif choice is Piazzolla and sets no override', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('yidhan:editor:writing-font', 'serif'));
+    await openNote(page);
+    await expect(body(page)).toHaveCSS('font-family', /^"?Piazzolla"?, /);
+    expect(await page.evaluate(() => document.documentElement.dataset.writingFont)).toBeUndefined();
   });
 });

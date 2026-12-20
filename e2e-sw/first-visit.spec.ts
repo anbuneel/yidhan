@@ -126,7 +126,7 @@ test.describe('first visit', () => {
     // within a few hundred ms, before the old code reached `register()` either, so
     // without this the test passed against the code it guards against. A preloaded
     // font delays `load`; registering from main.js would now land before it.
-    await page.route(/newsreader-roman-latin-[^/]*\.woff2$/, async (route) => {
+    await page.route(/piazzolla-roman-latin-[^/]*\.woff2$/, async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 1500));
       await route.continue();
     });
@@ -149,16 +149,16 @@ test.describe('first visit', () => {
     for (const font of fonts) {
       console.log(`first visit font: ${new URL(font.url()).pathname} ${(bytesFor(font.url(), baseURL) / KB).toFixed(1)} KB`);
     }
-    // Literata is the Cyrillic and Greek fallback. The landing is latin only.
+    // Literata is a writing font, chosen in settings. The landing never loads it.
     expect(fonts.map((r) => r.url()).filter((url) => /literata/.test(url)), 'Literata on the first visit').toEqual([]);
-    // Only Newsreader latin: roman, italic, and the display cut for the headline.
+    // Only Piazzolla latin, roman and italic. No Cyrillic or Greek subset, no display cut.
     // Courier Prime is for code, which the landing does not show; it used to load
     // for the toolbar's "</>" label.
     expect(
       fonts
         .map((r) => new URL(r.url()).pathname)
-        .filter((path) => !/\/newsreader-(roman|italic|display-roman)-latin-/.test(path)),
-      'fonts other than Newsreader latin on the first visit'
+        .filter((path) => !/\/piazzolla-(roman|italic)-latin-/.test(path)),
+      'fonts other than Piazzolla latin on the first visit'
     ).toEqual([]);
 
     expect(jsBeforeLoad / KB, 'JS requested before load, KB gzip').toBeLessThanOrEqual(
@@ -321,7 +321,7 @@ test.describe('first visit', () => {
     await expect(page.getByRole('button', { name: /^try writing$/i }).first()).toBeVisible();
     await expect(page.locator('.boot-landing')).toHaveCount(0);
     await expect.poll(loadedFamilies).toEqual(
-      expect.arrayContaining([expect.stringMatching(/Newsreader/)])
+      expect.arrayContaining([expect.stringMatching(/Piazzolla/)])
     );
 
     // The practice space is the library a visitor without an account reaches.
@@ -333,7 +333,7 @@ test.describe('first visit', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.locator('.changelog-item').first()).toBeAttached();
     await expect.poll(loadedFamilies).toEqual(
-      expect.arrayContaining([expect.stringMatching(/Newsreader/)])
+      expect.arrayContaining([expect.stringMatching(/Piazzolla/)])
     );
   });
 });

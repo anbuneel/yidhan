@@ -1,7 +1,7 @@
 /**
  * Generate the Open Graph image for Yidhan.
  *
- * The leaf lockup over the tagline in Newsreader, on a warm paper background. Both drawings are
+ * The leaf lockup over the tagline in Piazzolla, on a warm paper background. Both drawings are
  * flat SVGs from images/brand/export/ (python scripts/brand/flatten.py). The tagline is
  * outlined there, so no font is fetched or needed here.
  *
