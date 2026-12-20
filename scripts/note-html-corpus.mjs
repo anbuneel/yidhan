@@ -1860,6 +1860,10 @@ function blockEdits() {
     edit('codeEdit/noBlockInputRules', `${code()}${z}`, [at(0, 0), keys('> ``` --- x')]),
     edit('codeEdit/tabDoesNothing', `${code('ab')}${z}`, [at(0, 1), key('Tab')]),
     edit('codeEdit/pasteTextKeepsLines', `${code('ab')}${z}`, [at(0, 1), text('x\n\ty\nz')]),
+    // Review of PR #389: CR LF and CR on the clipboard are lines; an address pasted over
+    // a selection in code is text, not a link.
+    edit('codeEdit/pasteTextCarriageReturns', `${code('ab')}${z}`, [at(0, 1), text('x\r\ny\rz')]),
+    edit('codeEdit/pasteAddressOverSelection', `${code('abcd')}${z}`, [select([0, 1], [0, 3]), text('https://example.com')]),
     edit('codeEdit/selectionFromCodeIntoParagraph', `${code('ab')}${p('cd')}${z}`, [select([0, 1], [1, 1]), key('Backspace')]),
     edit('codeEdit/selectionFromParagraphIntoCode', `${p('ab')}${code('cd')}${z}`, [select([0, 1], [1, 1]), key('Backspace')]),
 

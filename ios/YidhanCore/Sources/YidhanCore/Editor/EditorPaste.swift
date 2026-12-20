@@ -144,7 +144,7 @@ extension EditorEngine {
         let targetQuotes = quotes(of: target)
         // A code block takes text only: the clipboard's text, its lines as code lines.
         if targetKind.isCode {
-            return replace(NSRange(location: caret, length: 0), with: slice.plainText ?? slice.codeText, marks: [])
+            return replace(NSRange(location: caret, length: 0), with: Self.codeLineBreaks(slice.plainText ?? slice.codeText), marks: [])
         }
         let atStart = caret == target.content.location && !targetKind.isListItem && targetKind == .paragraph
         var blocks = slice.blocks
@@ -252,6 +252,16 @@ extension EditorEngine {
         return newCaret
     }
 
+    /// Text for a code block with every line break as `\n`, as ProseMirror reads a
+    /// clipboard's CR LF and CR. U+2028 and U+2029 become `\n` too: in code the web would
+    /// keep them, and the gate would then open the note read-only.
+    static func codeLineBreaks(_ text: String) -> String {
+        text.replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+            .replacingOccurrences(of: "\u{2028}", with: "\n")
+            .replacingOccurrences(of: "\u{2029}", with: "\n")
+    }
+
     /// A code block's text as paragraph content: each line break a hard break.
     static func codeLinesAsBreaks(_ inlines: [EditableInline]) -> [EditableInline] {
         var result: [EditableInline] = []
@@ -273,6 +283,8 @@ extension EditorEngine {
         guard range.length > 0, let text = slice.linkOnPasteText, !text.isEmpty,
               let link = Linkify.find(text).first(where: { $0.isLink && $0.value == text }),
               Autolink.shouldAutoLink(link.value), LinkHref.isKeptByWeb(link.href) else { return nil }
+        // In a code block the web pastes the address as text: code holds no link (171-3).
+        if selectedParagraphs(range).contains(where: { !blockKind(of: $0).holdsMarks }) { return nil }
         let string = self.string
         let canSet = (range.location..<min(NSMaxRange(range), string.length)).contains { index in
             string.character(at: index) != EditorText.paragraphSeparator && !EditorText.marks(at: index, in: storage).contains(.code)

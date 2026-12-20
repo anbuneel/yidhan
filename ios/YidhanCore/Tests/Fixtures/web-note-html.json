@@ -27885,6 +27885,60 @@
       "storedUtf8Hex": "3c7072653e3c636f64653e61623c2f636f64653e3c2f7072653e3c703e7a3c2f703e"
     },
     {
+      "name": "codeEdit/pasteTextCarriageReturns",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<pre><code>ab</code></pre><p>z</p>",
+      "stored": "<pre><code>ab</code></pre><p>z</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "x\r\ny\rz"
+        }
+      ],
+      "storedAfterEdit": "<pre><code>ax\ny\nzb</code></pre><p>z</p>",
+      "caretAfterEdit": [
+        0,
+        6
+      ],
+      "storedUtf8Hex": "3c7072653e3c636f64653e61623c2f636f64653e3c2f7072653e3c703e7a3c2f703e"
+    },
+    {
+      "name": "codeEdit/pasteAddressOverSelection",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<pre><code>abcd</code></pre><p>z</p>",
+      "stored": "<pre><code>abcd</code></pre><p>z</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "pasteText": "https://example.com"
+        }
+      ],
+      "storedAfterEdit": "<pre><code>ahttps://example.comd</code></pre><p>z</p>",
+      "caretAfterEdit": [
+        0,
+        20
+      ],
+      "storedUtf8Hex": "3c7072653e3c636f64653e616263643c2f636f64653e3c2f7072653e3c703e7a3c2f703e"
+    },
+    {
       "name": "codeEdit/selectionFromCodeIntoParagraph",
       "source": "edit",
       "expect": "editable",

@@ -6761,6 +6761,16 @@
       "markdown": "```\nax\n\ty\nzb\n```\n\nz"
     },
     {
+      "name": "codeEdit/pasteTextCarriageReturns storedAfterEdit",
+      "html": "<pre><code>ax\ny\nzb</code></pre><p>z</p>",
+      "markdown": "```\nax\ny\nzb\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/pasteAddressOverSelection storedAfterEdit",
+      "html": "<pre><code>ahttps://example.comd</code></pre><p>z</p>",
+      "markdown": "```\nahttps://example.comd\n```\n\nz"
+    },
+    {
       "name": "codeEdit/selectionFromCodeIntoParagraph storedAfterEdit",
       "html": "<pre><code>ad</code></pre><p>z</p>",
       "markdown": "```\nad\n```\n\nz"

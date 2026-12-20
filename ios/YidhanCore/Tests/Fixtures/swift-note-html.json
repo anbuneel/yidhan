@@ -4770,6 +4770,16 @@
       "htmlUtf8Hex": "3c7072653e3c636f64653e61780a09790a7a623c2f636f64653e3c2f7072653e3c703e7a3c2f703e"
     },
     {
+      "name": "listEdit/codeEdit/pasteTextCarriageReturns",
+      "html": "<pre><code>ax\u000ay\u000azb</code></pre><p>z</p>",
+      "htmlUtf8Hex": "3c7072653e3c636f64653e61780a790a7a623c2f636f64653e3c2f7072653e3c703e7a3c2f703e"
+    },
+    {
+      "name": "listEdit/codeEdit/pasteAddressOverSelection",
+      "html": "<pre><code>ahttps://example.comd</code></pre><p>z</p>",
+      "htmlUtf8Hex": "3c7072653e3c636f64653e6168747470733a2f2f6578616d706c652e636f6d643c2f636f64653e3c2f7072653e3c703e7a3c2f703e"
+    },
+    {
       "name": "listEdit/codeEdit/selectionFromCodeIntoParagraph",
       "html": "<pre><code>ad</code></pre><p>z</p>",
       "htmlUtf8Hex": "3c7072653e3c636f64653e61643c2f636f64653e3c2f7072653e3c703e7a3c2f703e"
@@ -11088,6 +11098,16 @@
       "name": "corpus/codeEdit/pasteTextKeepsLines",
       "html": "<pre><code>ab</code></pre><p>z</p>",
       "htmlUtf8Hex": "3c7072653e3c636f64653e61623c2f636f64653e3c2f7072653e3c703e7a3c2f703e"
+    },
+    {
+      "name": "corpus/codeEdit/pasteTextCarriageReturns",
+      "html": "<pre><code>ab</code></pre><p>z</p>",
+      "htmlUtf8Hex": "3c7072653e3c636f64653e61623c2f636f64653e3c2f7072653e3c703e7a3c2f703e"
+    },
+    {
+      "name": "corpus/codeEdit/pasteAddressOverSelection",
+      "html": "<pre><code>abcd</code></pre><p>z</p>",
+      "htmlUtf8Hex": "3c7072653e3c636f64653e616263643c2f636f64653e3c2f7072653e3c703e7a3c2f703e"
     },
     {
       "name": "corpus/codeEdit/selectionFromCodeIntoParagraph",

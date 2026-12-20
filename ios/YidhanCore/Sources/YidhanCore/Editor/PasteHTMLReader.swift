@@ -180,7 +180,7 @@ enum PasteHTMLReader {
                 closeBlock()
                 pendingItem = nil
                 listCount += 1
-                let text = Self.codeText(element).replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+                let text = EditorEngine.codeLineBreaks(Self.codeText(element))
                 blocks.append(PasteSlice.Block(kind: .codeBlock(listCount), inlines: text.isEmpty ? [] : [.text(text, [])], quotes: quotes))
                 return
             case "li":
