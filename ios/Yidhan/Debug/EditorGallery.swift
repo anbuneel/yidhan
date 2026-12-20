@@ -17,10 +17,10 @@ import YidhanCore
 /// `-EditorSelfCheck` runs `EditorSelfCheck` on a real text view instead, prints the
 /// result and exits.
 ///
-/// `-EditorGallery -EditorBesideReader lists` (or `hundred`, `emptyLast`, `checklist` or
-/// `marks`) shows one note in the editor above and the reader below, to compare list
-/// drawing (167-4), task boxes (178) and the marks (171-1). Without `-EditorGallery` the
-/// app opens as usual.
+/// `-EditorGallery -EditorBesideReader lists` (or `hundred`, `emptyLast`, `checklist`,
+/// `marks` or `links`) shows one note in the editor above and the reader below, to
+/// compare list drawing (167-4), task boxes (178), the marks (171-1) and links (171-2).
+/// Without `-EditorGallery` the app opens as usual.
 struct EditorGallery: View {
     static var isRequested: Bool {
         let arguments = ProcessInfo.processInfo.arguments
@@ -147,6 +147,8 @@ private struct EditorWithReadout: View {
 /// ends in an empty task item inside a ticked one, whose box is drawn faded. `marks` has
 /// underline, strike, inline code and highlight alone, nested in each other and in bold
 /// and italic, across a line break, in a heading, a list item and a ticked task item.
+/// `links` has links alone, with other marks, in a heading, in a list item and in a
+/// ticked task item.
 struct EditorBesideReaderScreen: View {
     let variant: String
     @State private var controller: NoteEditorController?
@@ -160,6 +162,9 @@ struct EditorBesideReaderScreen: View {
         }
         if variant == "marks" {
             return Self.marksHTML
+        }
+        if variant == "links" {
+            return Self.linksHTML
         }
         if variant == "hundred" {
             return "<p>Numbers past 99.</p><ol>" + (1...101).map { "<li><p>Step \($0)</p></li>" }.joined() + "</ol><p></p>"
@@ -179,6 +184,22 @@ struct EditorBesideReaderScreen: View {
         + "<ul><li><p>An item with <u>underline</u> and <code>code</code></p></li></ul>"
         + "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label>"
         + "<div><p>A ticked item with <mark>highlight</mark> and <s>strike</s></p></div></li></ul><p></p>"
+
+    /// The `links` note, in the stored form (`<a target="_blank" rel="noopener noreferrer">`
+    /// outermost), so the editor opens it editable.
+    static var linksHTML: String {
+        func a(_ href: String, _ text: String) -> String {
+            "<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"\(href)\">\(text)</a>"
+        }
+        return "<p>Alone: \(a("https://example.com/", "a web link")), \(a("mailto:someone@example.com", "an email link")) and \(a("tel:+15551234", "a phone link")).</p>"
+            + "<p>With marks: \(a("https://example.com/", "<strong>bold</strong>")), \(a("https://example.com/", "<em>italic</em>")), "
+            + "\(a("https://example.com/", "<u>underlined</u>")), \(a("https://example.com/", "<s>struck</s>")) and \(a("https://example.com/", "<mark>highlighted</mark>")).</p>"
+            + "<p>A link that wraps: \(a("https://example.com/a/long/path", "a long link that runs on past the end of the first line"))</p>"
+            + "<h2>A heading with \(a("https://example.com/", "a link"))</h2>"
+            + "<ul><li><p>An item with \(a("https://example.com/", "a link"))</p></li></ul>"
+            + "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label>"
+            + "<div><p>A ticked item with \(a("https://example.com/", "a link"))</p></div></li></ul><p></p>"
+    }
 
     /// The `checklist` note, in the stored form, so the editor opens it editable.
     static var checklistHTML: String {

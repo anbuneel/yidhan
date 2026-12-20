@@ -76,12 +76,12 @@ struct EditorMarkTests {
     @Test func arrowRightLeavesCodeOnlyAtTheEndOfItsParagraph() throws {
         let session = try EditorKit.session("<p>a<code>bc</code></p><p><code>x</code>y</p><p></p>")
         let engine = session.engine
-        #expect(engine.exitCode(at: NSRange(location: 2, length: 0)) == nil)
-        #expect(engine.exitCode(at: NSRange(location: 1, length: 2)) == nil)
-        #expect(engine.exitCode(at: NSRange(location: 6, length: 0)) == nil)
-        #expect(engine.exitCode(at: NSRange(location: 7, length: 0)) == nil)
-        #expect(engine.exitCode(at: NSRange(location: 5, length: 0)) == nil)
-        #expect(engine.exitCode(at: NSRange(location: 3, length: 0)) == 4)
+        #expect(engine.exitMark(at: NSRange(location: 2, length: 0)) == nil)
+        #expect(engine.exitMark(at: NSRange(location: 1, length: 2)) == nil)
+        #expect(engine.exitMark(at: NSRange(location: 6, length: 0)) == nil)
+        #expect(engine.exitMark(at: NSRange(location: 7, length: 0)) == nil)
+        #expect(engine.exitMark(at: NSRange(location: 5, length: 0)) == nil)
+        #expect(engine.exitMark(at: NSRange(location: 3, length: 0)) == 4)
         session.contentDidChange()
         EditorKit.type("x", at: 4, in: session)
         #expect(EditorKit.html(session) == "<p>a<code>bc</code> x</p><p><code>x</code>y</p><p></p>")

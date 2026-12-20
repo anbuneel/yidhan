@@ -115,11 +115,19 @@ extension EditorEngine {
     @discardableResult
     public func typeWithSmartTypography(_ text: String, over selection: NSRange, marks: EditableMarks, afterTyping: (Int) -> Void = { _ in }) -> (caret: Int, ruleRan: Bool) {
         let match = smartTypographyMatch(typing: text, over: selection)
+        let start = EditorText.graphemeAligned(selection, in: string).location
         let typedCaret = replace(selection, with: text, marks: marks)
-        guard let match else { return (typedCaret, false) }
+        guard let match else {
+            applyLinkRules(inserted: NSRange(location: start, length: typedCaret - start), changed: NSRange(location: start, length: typedCaret - start))
+            return (typedCaret, false)
+        }
         afterTyping(typedCaret)
         let before = snapshot()
         let caret = replace(match.range, with: match.text, marks: marks)
+        // The web runs the rule in the same transaction as the typing, so its link rules
+        // see the replacement only (171-2).
+        let replaced = NSRange(location: match.range.location, length: caret - match.range.location)
+        applyLinkRules(inserted: replaced, changed: replaced)
         smartRuleUndo = SmartRuleUndo(snapshot: before, caretBefore: typedCaret, caretAfter: caret)
         return (caret, true)
     }

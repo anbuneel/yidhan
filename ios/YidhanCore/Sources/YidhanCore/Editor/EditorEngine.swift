@@ -83,9 +83,8 @@ public final class EditorEngine {
                 if value as? String != kind { uniform = false; stop.pointee = true }
             }
             if !uniform { storage.addAttribute(.yidhanBlock, value: kind, range: paragraph.full) }
-            if let terminator = paragraph.terminator,
-               storage.attribute(.yidhanMarks, at: terminator, effectiveRange: nil) != nil {
-                storage.removeAttribute(.yidhanMarks, range: NSRange(location: terminator, length: 1))
+            if let terminator = paragraph.terminator, !EditorText.marks(at: terminator, in: storage).isEmpty {
+                EditorText.setMarks([], range: NSRange(location: terminator, length: 1), in: storage)
             }
         }
         guard let first = touched.first, let last = touched.last else { return clamped }
@@ -217,7 +216,7 @@ public final class EditorEngine {
     /// before it does (Tiptap's `splitListItem`, `keepOnSplit: false`).
     @discardableResult
     public func insertParagraphBreak(replacing range: NSRange) -> Int {
-        let marks = typingState(at: range).marks
+        let marks = marksKeptOnSplit(range)
         let range = EditorText.graphemeAligned(range, in: string)
         storage.beginEditing()
         defer { storage.endEditing() }
@@ -237,15 +236,35 @@ public final class EditorEngine {
             let fresh = atStart ? paragraph(at: start) : paragraph(at: caret)
             setKind(kind.unchecked, of: fresh)
         }
-        if !marks.isEmpty { pending = (caret, marks) }
+        if let marks { pending = (caret, marks) }
+        // The web's autolink runs on the paragraph before the split (171-2).
+        applyLinkRules(inserted: NSRange(location: start, length: 1), changed: NSRange(location: start, length: 1))
         return caret
     }
 
-    /// A hard break (`<br>`), in the marks the next typed character would take.
+    /// A hard break (`<br>`), as Tiptap's `setHardBreak` inserts it: the break itself
+    /// carries no mark, and the next typed character takes the marks kept on a split
+    /// (`marksKeptOnSplit`).
     @discardableResult
     public func insertHardBreak(replacing range: NSRange) -> Int {
-        let marks = typingState(at: range).marks
-        return replace(range, with: EditorText.hardBreakString, marks: marks)
+        let marks = marksKeptOnSplit(range)
+        let start = EditorText.graphemeAligned(range, in: string).location
+        let caret = replace(range, with: EditorText.hardBreakString, marks: [])
+        if let marks { pending = (caret, marks) }
+        applyLinkRules(inserted: NSRange(location: start, length: 1), changed: NSRange(location: start, length: 1))
+        return caret
+    }
+
+    /// The marks Tiptap's `splitBlock` and `setHardBreak` keep for the next typed text:
+    /// the stored marks, or else, away from the start of the paragraph, the marks at the
+    /// selection; without the link, which is not kept on a split (`keepOnSplit: false`).
+    /// Nil at the start of a paragraph with no stored marks: the next typed text then
+    /// takes the marks where it lands.
+    func marksKeptOnSplit(_ range: NSRange) -> EditableMarks? {
+        if range.length == 0, let pending, pending.location == range.location { return pending.marks.withoutLink }
+        let end = NSMaxRange(range)
+        guard end > paragraph(at: end).content.location else { return nil }
+        return typingState(at: range).marks.withoutLink
     }
 
     /// Makes every paragraph or heading the selection touches this kind. Returns whether
@@ -379,40 +398,16 @@ public final class EditorEngine {
         storage.beginEditing()
         var index = range.location
         while index < NSMaxRange(range) {
-            var run = NSRange()
             var marks = EditorText.marks(at: index, in: storage)
-            _ = storage.attribute(.yidhanMarks, at: index, longestEffectiveRange: &run, in: range)
-            let piece = NSIntersectionRange(run, range)
+            let piece = EditorText.markRun(at: index, in: storage, within: range)
             if remove { marks.subtract(mark) } else { marks = marks.adding(mark) }
-            if marks.isEmpty {
-                storage.removeAttribute(.yidhanMarks, range: piece)
-            } else {
-                storage.addAttribute(.yidhanMarks, value: NSNumber(value: marks.rawValue), range: piece)
-            }
+            EditorText.setMarks(marks, range: piece, in: storage)
             index = NSMaxRange(piece)
         }
         // `\n` never carries marks.
         normalize(range)
         storage.endEditing()
         pending = nil
-    }
-
-    /// ArrowRight at the very end of a paragraph whose text ends in inline code: Tiptap's
-    /// `exitable` code mark (`Mark.handleExit`) types a space with the code mark taken
-    /// off, so what comes next is plain. Returns the caret after the space, or nil when
-    /// this is not that place and the arrow should move the caret as usual.
-    public func exitCode(at selection: NSRange) -> Int? {
-        guard canExitCode(at: selection) else { return nil }
-        let marks = typingState(at: selection).marks.subtracting(.code)
-        return replace(selection, with: " ", marks: marks)
-    }
-
-    /// Whether `exitCode` would type its space here.
-    public func canExitCode(at selection: NSRange) -> Bool {
-        guard selection.length == 0 else { return false }
-        let paragraph = self.paragraph(at: selection.location)
-        return selection.location == NSMaxRange(paragraph.content) && paragraph.content.length > 0
-            && EditorText.marks(at: selection.location - 1, in: storage).contains(.code)
     }
 
     /// A fresh number for a list made by a command or split off by one, so it never

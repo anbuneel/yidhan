@@ -42,6 +42,9 @@ final class NoteTextView: UITextView {
         code.wantsPriorityOverSystemBehavior = true
         let highlight = UIKeyCommand(title: "Highlight", action: #selector(toggleHighlight), input: "h", modifierFlags: [.command, .shift])
         highlight.wantsPriorityOverSystemBehavior = true
+        // The web's Mod-K opens its link popover (171-2).
+        let link = UIKeyCommand(title: "Link", action: #selector(editLink), input: "k", modifierFlags: .command)
+        link.wantsPriorityOverSystemBehavior = true
         // Tab is taken here so it neither types nor moves focus out of the note. In a list
         // it nests the item; anywhere else the engine does nothing (`EditorKey.tab`).
         // Shift-Tab takes list items a level out.
@@ -49,7 +52,7 @@ final class NoteTextView: UITextView {
         tab.wantsPriorityOverSystemBehavior = true
         let shiftTab = UIKeyCommand(title: "Outdent", action: #selector(pressShiftTab), input: "\t", modifierFlags: .shift)
         shiftTab.wantsPriorityOverSystemBehavior = true
-        return [hardBreak, bold, italic, underline, strike, code, highlight, tab, shiftTab] + (super.keyCommands ?? [])
+        return [hardBreak, bold, italic, underline, strike, code, highlight, link, tab, shiftTab] + (super.keyCommands ?? [])
     }
 
     override func layoutSubviews() {
@@ -63,16 +66,17 @@ final class NoteTextView: UITextView {
     @objc func toggleStrike() { controller?.toggleMark(.strike) }
     @objc func toggleCode() { controller?.toggleMark(.code) }
     @objc func toggleHighlight() { controller?.toggleMark(.highlight) }
+    @objc func editLink() { controller?.beginLink() }
 
     /// The right arrow key, pressed at the very end of a paragraph that ends in inline
-    /// code, types a plain space after the code, as the web's code mark does
+    /// code or a link, types a plain space after it, as the web's code and link marks do
     /// (`exitable`). Anywhere else the arrow moves the caret as usual.
     private var arrowTakenByEditor: Set<UIKeyboardHIDUsage> = []
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         if presses.count == 1, let key = presses.first?.key, key.keyCode == .keyboardRightArrow,
            key.modifierFlags.isDisjoint(with: [.shift, .control, .alternate, .command]),
-           markedTextRange == nil, controller?.exitCode() == true {
+           markedTextRange == nil, controller?.exitMark() == true {
             arrowTakenByEditor.insert(key.keyCode)
             return
         }
@@ -119,7 +123,8 @@ final class NoteTextView: UITextView {
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
         if action == #selector(toggleBoldface(_:)) || action == #selector(toggleItalics(_:)) || action == #selector(toggleUnderline(_:))
-            || action == #selector(toggleStrike) || action == #selector(toggleCode) || action == #selector(toggleHighlight) {
+            || action == #selector(toggleStrike) || action == #selector(toggleCode) || action == #selector(toggleHighlight)
+            || action == #selector(editLink) {
             return isEditable
         }
         if action == #selector(paste(_:)) || action == #selector(pasteAndMatchStyle(_:)) {
@@ -155,6 +160,8 @@ final class NoteEditorController: NSObject {
     private(set) var canRedo = false
     /// Whether Indent would nest the items at the selection (Tab on a keyboard).
     private(set) var canIndent = false
+    /// The Link sheet, while it is open (171-2).
+    var linkRequest: LinkSheetRequest?
     /// Goes up on every change to the note's content, committed or not.
     private(set) var revision = 0
 
@@ -185,6 +192,11 @@ final class NoteEditorController: NSObject {
     /// True from `shouldChangeTextIn` to `textViewDidChange`, so selection changes that
     /// typing causes do not end the run.
     @ObservationIgnored private var inTextChange = false
+    /// Where UIKit is typing text, from `shouldChangeTextIn` until the storage takes it,
+    /// so the web's link rules run over it once it is in (171-2).
+    @ObservationIgnored private var typedRange: NSRange?
+    /// Whether the keyboard was up when the Link sheet opened.
+    @ObservationIgnored private var wasEditingBeforeLink = false
 
     /// The web's Smart typography (`src/editor/SmartTypography.ts`), on by default as on
     /// the web. iOS's own smart quotes and dashes are off, so the two never both run.
@@ -202,6 +214,9 @@ final class NoteEditorController: NSObject {
         textView.alwaysBounceVertical = true
         textView.keyboardDismissMode = .interactive
         textView.allowsEditingTextAttributes = false
+        // Links draw as the reader draws them (`EditorStyle`), not in UIKit's link style,
+        // and a tap on one only places the caret (171-2).
+        textView.linkTextAttributes = [:]
         // The web's rules replace these (`smartTypography`). Autocorrect, spell check and
         // dictation stay as the system sets them.
         textView.smartQuotesType = .no
@@ -302,25 +317,90 @@ final class NoteEditorController: NSObject {
         }
     }
 
-    /// Each run of `.yidhanMarks` in the storage, for telling whether a toggle changed
-    /// anything.
-    private static func marks(of storage: NSAttributedString) -> [NSRange: UInt8] {
-        var runs: [NSRange: UInt8] = [:]
-        storage.enumerateAttribute(.yidhanMarks, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
-            if let number = value as? NSNumber { runs[range] = number.uint8Value }
+    /// Each run of marks in the storage, links included, for telling whether a toggle
+    /// changed anything.
+    private static func marks(of storage: NSAttributedString) -> [NSRange: EditableMarks] {
+        var runs: [NSRange: EditableMarks] = [:]
+        let whole = NSRange(location: 0, length: storage.length)
+        var index = 0
+        while index < storage.length {
+            let run = EditorText.markRun(at: index, in: storage, within: whole)
+            let marks = EditorText.marks(at: index, in: storage)
+            if !marks.isEmpty { runs[run] = marks }
+            index = NSMaxRange(run)
         }
         return runs
     }
 
-    /// ArrowRight at the end of a paragraph that ends in inline code: a plain space after
-    /// the code (`EditorEngine.exitCode`), as one typing step. False anywhere else, with
-    /// nothing touched: an open typing run stays open.
-    func exitCode() -> Bool {
-        guard textView.isEditable, engine.canExitCode(at: textView.selectedRange) else { return false }
+    // MARK: Links (171-2)
+
+    /// The Link button and Command-K: opens the sheet on the link at the selection, or
+    /// on the selection, or on the caret, where Save puts the address in as linked text.
+    func beginLink() {
+        guard textView.isEditable else { return }
+        if textView.markedTextRange != nil { textView.unmarkText() }
+        wasEditingBeforeLink = textView.isFirstResponder
+        linkRequest = LinkSheetRequest(target: engine.linkTarget(for: textView.selectedRange))
+    }
+
+    /// The sheet has gone: the keyboard comes back if it was up before, as the web puts
+    /// the focus back in the note.
+    func linkSheetDismissed() {
+        linkRequest = nil
+        if wasEditingBeforeLink, textView.isEditable { textView.becomeFirstResponder() }
+        wasEditingBeforeLink = false
+    }
+
+    /// Save in the sheet. Returns the web's refusal when the address is not one the web
+    /// would store, and changes nothing then. One undo step.
+    func saveLink(_ input: String, for request: LinkSheetRequest) -> String? {
+        guard let address = LinkAddress.parse(input) else { return LinkAddress.refusal }
+        linkRequest = nil
+        guard textView.isEditable else { return nil }
+        if request.target.selection.length == 0, request.target.href != nil {
+            // A link chosen for the next typed text only: the note is not touched.
+            setSelection(engine.applyLink(address, at: request.target))
+            return nil
+        }
+        let before = Self.marks(of: engine.storage)
+        let length = engine.string.length
+        perform("Link") {
+            let selection = engine.applyLink(address, at: request.target)
+            // Linking only inline code changes nothing: no undo step for it.
+            return engine.string.length == length && Self.marks(of: engine.storage) == before ? nil : selection
+        }
+        return nil
+    }
+
+    /// Remove in the sheet: the link goes, every character stays. One undo step.
+    func removeLink(_ request: LinkSheetRequest) {
+        linkRequest = nil
+        guard textView.isEditable else { return }
+        if request.target.selection.length == 0 {
+            setSelection(engine.removeLink(at: request.target))
+            return
+        }
+        perform("Remove Link") {
+            engine.removeLink(at: request.target)
+        }
+    }
+
+    /// Open in the sheet. The system opens it, outside the app, and only when the
+    /// reader's policy allows the target.
+    func openLink(_ url: URL) {
+        guard LinkPolicy.isOpenable(url) else { return }
+        UIApplication.shared.open(url)
+    }
+
+    /// ArrowRight at the end of a paragraph that ends in inline code or a link: a plain
+    /// space after it (`EditorEngine.exitMark`), as one typing step. False anywhere else,
+    /// with nothing touched: an open typing run stays open.
+    func exitMark() -> Bool {
+        guard textView.isEditable, engine.canExitMark(at: textView.selectedRange) else { return false }
         let selection = textView.selectedRange
         var exited = false
         perform("Typing") {
-            guard let caret = engine.exitCode(at: selection) else { return nil }
+            guard let caret = engine.exitMark(at: selection) else { return nil }
             exited = true
             return NSRange(location: caret, length: 0)
         }
@@ -535,6 +615,7 @@ final class NoteEditorController: NSObject {
             for mark in EditableMarks.schemaOrder where engine.rangeHasMark(mark, in: selection) {
                 marks.insert(mark)
             }
+            if engine.rangeHasLink(in: selection) { marks = marks.withLink(engine.linkTarget(for: selection).href) }
             activeMarks = marks
         }
         updateCheckAction(for: state.block, at: selection.location)
@@ -608,7 +689,7 @@ final class NoteEditorController: NSObject {
         var attributes = engine.typingAttributes(at: selection)
         let style = self.style
         // The colour and strike of a ticked item come with the restyle after the typing.
-        let marks = style.markAttributes(engine.typingMarks(replacing: selection), kind: state.block, color: style.color(for: state.block), struckBlock: false)
+        let marks = style.markAttributes(engine.typingMarks(replacing: selection), kind: state.block, color: style.color(for: state.block), fadeLevels: 0, struckBlock: false)
         attributes.merge(marks) { _, new in new }
         attributes[.paragraphStyle] = style.paragraphStyle(
             for: state.block,
@@ -701,9 +782,12 @@ final class NoteEditorController: NSObject {
             } else {
                 storage.removeAttribute(.yidhanMarkerFaded, range: paragraph.full)
             }
-            storage.enumerateAttribute(.yidhanMarks, in: paragraph.full, options: []) { value, run, _ in
-                let marks = (value as? NSNumber).map { EditableMarks(rawValue: $0.uint8Value) } ?? []
-                style.apply(marks, kind: kind, color: color, struckBlock: struck, to: storage, range: run)
+            var index = paragraph.full.location
+            while index < NSMaxRange(paragraph.full) {
+                let run = EditorText.markRun(at: index, in: storage, within: paragraph.full)
+                let marks = EditorText.marks(at: index, in: storage)
+                style.apply(marks, kind: kind, color: color, fadeLevels: textFade, struckBlock: struck, to: storage, range: run)
+                index = NSMaxRange(run)
             }
         }
     }
@@ -818,6 +902,17 @@ final class NoteEditorController: NSObject {
 // MARK: - UITextViewDelegate
 
 extension NoteEditorController: UITextViewDelegate {
+    /// A tap on a link places the caret and opens nothing: opening is the Link sheet's
+    /// Open, a separate step (171-2). The text view is never handed a link action.
+    func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem, defaultAction: UIAction) -> UIAction? {
+        nil
+    }
+
+    /// No link preview or menu on a long press either: no web view, ever.
+    func textView(_ textView: UITextView, menuConfigurationFor textItem: UITextItem, defaultMenu: UIMenu) -> UITextItem.MenuConfiguration? {
+        nil
+    }
+
     func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText rawText: String) -> Bool {
         // An input method composing its text edits the storage itself. It is typing.
         // No Smart typography rule runs on composing text.
@@ -872,13 +967,15 @@ extension NoteEditorController: UITextViewDelegate {
             // not come here (`paste(from:)`); whatever arrives keeps the structure valid.
             let marks = engine.typingMarks(replacing: range)
             perform("Typing") {
-                NSRange(location: engine.replace(range, with: text, marks: marks), length: 0)
+                NSRange(location: engine.type(text, over: range, marks: marks), length: 0)
             }
             return false
         }
         // Deleting a selection inside one paragraph: the next typed text keeps the marks
         // of its first character, as on the web.
         if text.isEmpty, range == textView.selectedRange { engine.keepMarksOfDeletedSelection(range) }
+        // Text still being composed is not typed yet: the rules wait for a later key.
+        typedRange = text.isEmpty || textView.markedTextRange != nil ? nil : NSRange(location: range.location, length: (text as NSString).length)
         openTypingRun()
         inTextChange = true
         return true
@@ -899,6 +996,7 @@ extension NoteEditorController: UITextViewDelegate {
 
     func textViewDidChange(_ textView: UITextView) {
         inTextChange = false
+        typedRange = nil
         if !typingRunOpen, let marked = markedRange() {
             // Composition began without asking the delegate. The state before it is the
             // storage without the marked text.
@@ -987,6 +1085,15 @@ extension NoteEditorController: NSTextStorageDelegate {
     ) {
         MainActor.assumeIsolated {
             let touched = engine.normalize(editedRange)
+            // The web's link rules after typing (171-2): a space typed at a link's end
+            // leaves it, and a space after an address can make it a link. Marks only, in
+            // the paragraph typed in; the caret stays.
+            if let typed = typedRange, editedMask.contains(.editedCharacters), typed.location == editedRange.location,
+               textView.markedTextRange == nil,
+               NSMaxRange(typed) <= engine.string.length {
+                typedRange = nil
+                engine.applyLinkRules(afterTyping: typed)
+            }
             restyle(touched)
         }
     }

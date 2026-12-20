@@ -14,6 +14,10 @@ struct NoteEditorView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 EditorToolbar(controller: controller)
             }
+            .sheet(item: Binding(get: { controller.linkRequest }, set: { controller.linkRequest = $0 }),
+                   onDismiss: controller.linkSheetDismissed) { request in
+                LinkSheet(controller: controller, request: request)
+            }
     }
 }
 
@@ -30,7 +34,9 @@ struct NoteTextViewRepresentable: UIViewRepresentable {
 }
 
 /// Paragraph, headings 1 to 3, bullet and numbered lists, checklists, indent and outdent, bold,
-/// italic, underline, strikethrough, inline code, highlight, line break, undo and redo.
+/// italic, underline, strikethrough, inline code, highlight, link, line break, undo and redo.
+/// Link (171-2) sits after Highlight and opens the Link sheet; it is on while the caret
+/// or selection is on a link.
 /// Indent and outdent are Tab and Shift-Tab, for a phone with no keyboard; they work only
 /// in a list item. Active states use the on-accent pair (DESIGN.md, "Button and accent
 /// taxonomy"). In a list item the paragraph and heading buttons take the item out of
@@ -71,6 +77,9 @@ struct EditorToolbar: View {
                 markButton(.strike, symbol: "strikethrough", label: "Strikethrough")
                 markButton(.code, symbol: "chevron.left.forwardslash.chevron.right", label: "Inline code")
                 markButton(.highlight, symbol: "highlighter", label: "Highlight")
+                ToolbarButton(isActive: controller.activeMarks.link != nil, isDisabled: false, label: "Link", action: controller.beginLink) {
+                    Image(systemName: "link")
+                }
                 ToolbarButton(isActive: false, isDisabled: false, label: "Line break", action: controller.insertHardBreak) {
                     Image(systemName: "arrow.turn.down.left")
                 }

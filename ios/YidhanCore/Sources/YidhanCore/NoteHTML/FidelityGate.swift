@@ -18,8 +18,10 @@ public enum ReadOnlyReason: String, CaseIterable, Codable, Sendable {
     case listItemContent
     /// `<ul></ul>`, `<ol></ol>` or an empty task list. ProseMirror would not keep it.
     case emptyList
-    /// Underline, strike, inline code and highlight were reasons here until 171-1 made
-    /// them editable. Links still are, until 171-2.
+    /// A link the web editor would not keep as it is (171-2): no `href`, an empty one, or
+    /// one whose scheme Tiptap or the sanitizer refuses (`javascript:`, `data:`), or one
+    /// written in a way only an import stores (`LinkHref.isKeptByWeb`). Never editable,
+    /// never opened.
     case link
     /// Any element outside the schema: `div`, `span`, `label`, an unknown tag.
     case otherElement
@@ -201,14 +203,14 @@ enum EditableConversion {
                 case .strike: added = .strike
                 case .code: added = .code
                 case .highlight: added = .highlight
-                case .link: throw Refusal(.link)
+                case .link: added = try link(element.mark)
                 case .other: throw Refusal(.otherElement)
                 }
                 // `<b>`, `<i>`, `<del>` and `<strike>` map to bold, italic and strike
                 // here; the serializer writes `<strong>`, `<em>` and `<s>`, so the byte
                 // compare refuses them. So does an attribute the parser does not keep,
                 // such as a highlight's colour (`data-color`) or a class.
-                if !element.mark.attributes.isEmpty { throw Refusal(.attribute) }
+                if element.mark.kind != .link, !element.mark.attributes.isEmpty { throw Refusal(.attribute) }
                 let combined = marks.union(added)
                 // The web's editor never stores code with another mark (code excludes
                 // them all), and the model cannot hold it.
@@ -216,6 +218,18 @@ enum EditableConversion {
                 try flatten(element.content, marks: combined, into: &result)
             }
         }
+    }
+
+    /// A link as the web editor writes it: `target="_blank"`, `rel="noopener noreferrer"`
+    /// and an `href` both Tiptap and the sanitizer keep. Any other `target` or `rel` is an
+    /// import's or a paste's; the attribute order is the byte compare's to check.
+    private static func link(_ mark: InlineMark) throws(Refusal) -> EditableMarks {
+        guard let href = mark.attributes.value(of: "href"), LinkHref.isKeptByWeb(href) else { throw Refusal(.link) }
+        let expected: [String: String] = ["target": "_blank", "rel": "noopener noreferrer", "href": href]
+        guard mark.attributes.count == 3, mark.attributes.allSatisfy({ expected[$0.name] == $0.value }) else {
+            throw Refusal(.attribute)
+        }
+        return .link(href)
     }
 
     private static func refusedWhitespace(_ scalar: Unicode.Scalar) -> Bool {

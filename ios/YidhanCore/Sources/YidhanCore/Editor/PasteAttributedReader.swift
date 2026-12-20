@@ -10,9 +10,10 @@ extension PasteSlice {
     ///   break. Runs of line breaks are one, as in a plain-text paste.
     /// - Bold and italic come from the font's traits; underline and strike from the
     ///   underline and strikethrough styles (171-1), except underline on a link, which is
-    ///   the link's look. Fonts, sizes, colours, background colours, links, attachments
-    ///   (images, files) and every other attribute are dropped. RTF has no inline code or
-    ///   highlight the web would read as such.
+    ///   the link's look. A link keeps its target when an HTML paste of the same link
+    ///   would (171-2). Fonts, sizes, colours, background colours, attachments (images,
+    ///   files) and every other attribute are dropped. RTF has no inline code or highlight
+    ///   the web would read as such.
     /// - A paragraph that starts with a list marker as RTF writes it ("\t•\t", "\t1.\t")
     ///   becomes a bullet or numbered item, marker removed.
     /// - U+FFFC, the attachment character, is dropped.
@@ -72,7 +73,7 @@ extension PasteSlice {
         }
         // A trailing line break gives an empty last paragraph, as in a plain-text paste.
         if !current.isEmpty || previousWasBreak || blocks.isEmpty { finishParagraph() }
-        return PasteMarkRules.apply(to: PasteSlice(blocks: blocks))
+        return PasteMarkRules.apply(to: PasteSlice(blocks: blocks).readingLinkOnPaste())
     }
 
     /// `.font`, which Foundation alone does not name. The same on iOS and macOS.
@@ -91,7 +92,23 @@ extension PasteSlice {
         }
         if isSet(attributes[underlineKey]), attributes[linkKey] == nil { marks.insert(.underline) }
         if isSet(attributes[strikethroughKey]) { marks.insert(.strike) }
+        if let href = linkHref(attributes[linkKey]) { marks = marks.adding(.link(href)) }
         return marks
+    }
+
+    /// A link's target as the HTML reader would keep it from `<a href>`, or nil.
+    private static func linkHref(_ value: Any?) -> String? {
+        let raw: String
+        if let url = value as? URL {
+            raw = url.absoluteString
+        } else if let text = value as? String {
+            raw = text
+        } else {
+            return nil
+        }
+        guard !raw.isEmpty, LinkHref.tiptapAllows(raw) else { return nil }
+        let href = LinkHref.javaScriptTrimmed(raw)
+        return LinkHref.isKeptByWeb(href) ? href : nil
     }
 
     /// A style number other than 0 (`NSUnderlineStyle` is an option set; 0 is none).

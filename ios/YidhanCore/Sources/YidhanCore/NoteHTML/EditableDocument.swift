@@ -1,8 +1,8 @@
 // The part of the note schema the iOS editor edits (milestone 167, and 178 for nesting
 // and checklists): paragraphs, empty paragraphs, hard breaks, headings 1 to 3, bullet,
 // ordered and task lists whose items hold one paragraph followed by any number of nested
-// lists of any of the three kinds, and the marks bold, italic, underline, strike, inline
-// code and highlight (171-1).
+// lists of any of the three kinds, the marks bold, italic, underline, strike, inline
+// code and highlight (171-1), and links (171-2).
 //
 // This is a second model beside `NoteDocument`, not a change to it. `NoteDocument` keeps
 // whatever stored HTML holds, so the read-only renderer can draw any note. This model can
@@ -113,13 +113,29 @@ extension EditableInline: Equatable {
 /// the serializer writes them in the schema's order.
 ///
 /// Inline code excludes every other mark, as Tiptap's Code mark does (`excludes: "_"`):
-/// a run never holds code with anything else. Add a mark with `adding(_:)`, which keeps
-/// that rule, never with `union` or `insert`.
+/// a run never holds code with anything else, a link included. Add a mark with
+/// `adding(_:)`, which keeps that rule, never with `union` or `insert`.
+///
+/// A link (171-2) is a mark with a value, its `href`. Two runs with different targets are
+/// two links. The six other marks are bits; the link sits beside them, so the set
+/// operations below are written out to keep it.
 public struct EditableMarks: OptionSet, Hashable, Sendable {
     public let rawValue: UInt8
+    /// The link's target, exactly as stored in `href`; nil when the run is not a link.
+    public private(set) var link: String?
 
     public init(rawValue: UInt8) {
         self.rawValue = rawValue
+        link = nil
+    }
+
+    public init() {
+        self.init(rawValue: 0)
+    }
+
+    public init(rawValue: UInt8, link: String?) {
+        self.rawValue = rawValue
+        self.link = link
     }
 
     public static let bold = EditableMarks(rawValue: 1 << 0)
@@ -133,15 +149,101 @@ public struct EditableMarks: OptionSet, Hashable, Sendable {
     /// `<mark>`, with no colour: the web's Highlight is single-colour (171-1).
     public static let highlight = EditableMarks(rawValue: 1 << 5)
 
-    /// Every mark the editor holds, each on its own, in the schema's order (outermost
-    /// first): bold, code, italic, strike, underline, highlight.
+    /// A link to `href` (171-2): `<a target="_blank" rel="noopener noreferrer" href="…">`.
+    public static func link(_ href: String) -> EditableMarks {
+        EditableMarks(rawValue: 0, link: href)
+    }
+
+    /// Every mark the editor holds as a bit, each on its own, in the schema's order
+    /// (outermost first): bold, code, italic, strike, underline, highlight. The link is
+    /// outermost of all and is not in this list: it carries a value.
     public static let schemaOrder: [EditableMarks] = [.bold, .code, .italic, .strike, .underline, .highlight]
 
+    /// These marks without their link.
+    public var withoutLink: EditableMarks { EditableMarks(rawValue: rawValue) }
+
+    /// These marks with this link, or with none.
+    public func withLink(_ href: String?) -> EditableMarks {
+        EditableMarks(rawValue: rawValue, link: href)
+    }
+
     /// These marks with `mark` added, as ProseMirror's `Mark.addToSet` adds one: code
-    /// replaces every other mark, and nothing is added to code.
+    /// replaces every other mark, the link included, and nothing is added to code. A link
+    /// added replaces the link there was.
     public func adding(_ mark: EditableMarks) -> EditableMarks {
-        if mark == .code { return .code }
+        if mark.contains(.code) { return .code }
         if contains(.code) { return self }
         return union(mark)
+    }
+
+    // MARK: Set operations that keep the link
+
+    /// Equal bits and the same link. `OptionSet`'s own `==` compares `rawValue` only, so
+    /// it would merge two runs with different links, or a link with plain text.
+    public static func == (lhs: EditableMarks, rhs: EditableMarks) -> Bool {
+        lhs.rawValue == rhs.rawValue && lhs.link == rhs.link
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(rawValue)
+        hasher.combine(link)
+    }
+
+    public var isEmpty: Bool { rawValue == 0 && link == nil }
+
+    /// True when every bit of `member` is here, and its link, if it has one, is this link.
+    public func contains(_ member: EditableMarks) -> Bool {
+        rawValue & member.rawValue == member.rawValue && (member.link == nil || member.link == link)
+    }
+
+    /// The bits of both; the other's link where it has one, else this one's.
+    public func union(_ other: EditableMarks) -> EditableMarks {
+        EditableMarks(rawValue: rawValue | other.rawValue, link: other.link ?? link)
+    }
+
+    /// The bits in both; the link only when both have the same one.
+    public func intersection(_ other: EditableMarks) -> EditableMarks {
+        EditableMarks(rawValue: rawValue & other.rawValue, link: link == other.link ? link : nil)
+    }
+
+    public func symmetricDifference(_ other: EditableMarks) -> EditableMarks {
+        let keptLink: String? = switch (link, other.link) {
+        case (let mine?, nil): mine
+        case (nil, let theirs?): theirs
+        case (let mine?, let theirs?) where mine != theirs: mine
+        default: nil
+        }
+        return EditableMarks(rawValue: rawValue ^ other.rawValue, link: keptLink)
+    }
+
+    /// Without the bits of `other`, and without the link when `other` has one.
+    public func subtracting(_ other: EditableMarks) -> EditableMarks {
+        EditableMarks(rawValue: rawValue & ~other.rawValue, link: other.link == nil ? link : nil)
+    }
+
+    public mutating func formUnion(_ other: EditableMarks) { self = union(other) }
+    public mutating func formIntersection(_ other: EditableMarks) { self = intersection(other) }
+    public mutating func formSymmetricDifference(_ other: EditableMarks) { self = symmetricDifference(other) }
+    public mutating func subtract(_ other: EditableMarks) { self = subtracting(other) }
+
+    @discardableResult
+    public mutating func insert(_ newMember: EditableMarks) -> (inserted: Bool, memberAfterInsert: EditableMarks) {
+        if contains(newMember) { return (false, newMember) }
+        formUnion(newMember)
+        return (true, newMember)
+    }
+
+    @discardableResult
+    public mutating func remove(_ member: EditableMarks) -> EditableMarks? {
+        let present = intersection(member)
+        subtract(member)
+        return present.isEmpty ? nil : present
+    }
+
+    @discardableResult
+    public mutating func update(with newMember: EditableMarks) -> EditableMarks? {
+        let present = intersection(newMember)
+        formUnion(newMember)
+        return present.isEmpty ? nil : present
     }
 }

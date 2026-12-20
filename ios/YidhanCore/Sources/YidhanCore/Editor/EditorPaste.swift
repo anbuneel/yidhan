@@ -27,9 +27,36 @@ public struct PasteSlice: Equatable, Sendable {
     }
 
     public var blocks: [Block]
+    /// The pasted text as the web's link-on-paste reads it (`pasteHandler` in Tiptap's
+    /// Link): every block's text run together, before any paste rule. Nil for a Markdown
+    /// paste, which the web handles before that plugin sees it (171-2).
+    public var linkOnPasteText: String?
 
-    public init(blocks: [Block]) {
+    public init(blocks: [Block], linkOnPasteText: String? = nil) {
         self.blocks = blocks
+        self.linkOnPasteText = linkOnPasteText
+    }
+
+    /// Two slices are equal when they paste the same blocks.
+    public static func == (lhs: PasteSlice, rhs: PasteSlice) -> Bool { lhs.blocks == rhs.blocks }
+
+    /// `linkOnPasteText` for these blocks: their text, a hard break as `\n`.
+    var textContent: String {
+        blocks.map { block in
+            block.inlines.map { inline in
+                switch inline {
+                case .text(let text, _): text
+                case .hardBreak: "\n"
+                }
+            }.joined()
+        }.joined()
+    }
+
+    /// This slice with `linkOnPasteText` set from its own text.
+    func readingLinkOnPaste() -> PasteSlice {
+        var slice = self
+        slice.linkOnPasteText = textContent
+        return slice
     }
 
     /// Nothing to paste: no block, or only an image or a file, which v1 drops.
@@ -58,6 +85,11 @@ extension EditorEngine {
     public func paste(_ slice: PasteSlice, replacing selection: NSRange) -> Int {
         let range = EditorText.graphemeAligned(selection, in: string)
         guard !slice.isEmpty else { return NSMaxRange(range) }
+        if let href = linkOnPaste(slice, over: range) {
+            // A link pasted over a selection links the selection and keeps its text.
+            setLink(href, over: range)
+            return NSMaxRange(range)
+        }
         storage.beginEditing()
         defer { storage.endEditing() }
         let caret = range.length > 0 ? replace(range, with: "", marks: []) : range.location
@@ -124,7 +156,26 @@ extension EditorEngine {
         }
         normalize(NSRange(location: target.content.location, length: newCaret - target.content.location + tail.length))
         repairNesting()
+        // The web's link rules after the paste (171-2): whitespace pasted at the end of a
+        // link leaves it, and a pasted space can end a typed address.
+        let pasted = NSRange(location: caret, length: newCaret - caret)
+        applyLinkRules(inserted: pasted, changed: pasted)
         return newCaret
+    }
+
+    /// Tiptap's link-on-paste (`pasteHandler`): over a selection, text that is exactly one
+    /// link (by linkify, and `shouldAutoLink`) links the selection instead of replacing
+    /// it. Not where every character selected is inline code (`canSetMark`). Returns the
+    /// target, or nil for an ordinary paste.
+    func linkOnPaste(_ slice: PasteSlice, over range: NSRange) -> String? {
+        guard range.length > 0, let text = slice.linkOnPasteText, !text.isEmpty,
+              let link = Linkify.find(text).first(where: { $0.isLink && $0.value == text }),
+              Autolink.shouldAutoLink(link.value), LinkHref.isKeptByWeb(link.href) else { return nil }
+        let string = self.string
+        let canSet = (range.location..<min(NSMaxRange(range), string.length)).contains { index in
+            string.character(at: index) != EditorText.paragraphSeparator && !EditorText.marks(at: index, in: storage).contains(.code)
+        }
+        return canSet ? link.href : nil
     }
 
     /// The marks ProseMirror gives plain text pasted here (`$from.marks()`): those of the
@@ -152,7 +203,7 @@ extension PasteSlice {
         let lines = PasteText.split(text, onPattern: "(?:\r\n?|\n)+")
         let slice = PasteSlice(blocks: lines.map { line in
             Block(kind: .paragraph, inlines: line.isEmpty ? [] : [.text(line, marks)])
-        })
+        }).readingLinkOnPaste()
         return PasteMarkRules.apply(to: slice)
     }
 
@@ -176,11 +227,11 @@ extension PasteSlice {
     /// `html(_:)`, or nil when the HTML cannot be read at all (nested past SwiftSoup's
     /// limit). The app then pastes the clipboard's text.
     public static func htmlIfReadable(_ html: String) -> PasteSlice? {
-        PasteHTMLReader.readableSlice(fromHTML: html, preserveWhitespace: false).map(PasteMarkRules.apply(to:))
+        PasteHTMLReader.readableSlice(fromHTML: html, preserveWhitespace: false).map { PasteMarkRules.apply(to: $0.readingLinkOnPaste()) }
     }
 
     public static func html(_ html: String) -> PasteSlice {
-        PasteMarkRules.apply(to: PasteHTMLReader.slice(fromHTML: html, preserveWhitespace: false))
+        PasteMarkRules.apply(to: PasteHTMLReader.slice(fromHTML: html, preserveWhitespace: false).readingLinkOnPaste())
     }
 }
 
@@ -206,6 +257,8 @@ enum PasteMarkRules {
     struct Match: Sendable {
         let full: NSRange
         let inner: NSRange
+        /// The link's target, for Link's rule.
+        var href: String?
     }
 
     struct Rule: Sendable {
@@ -260,10 +313,32 @@ enum PasteMarkRules {
                 paragraphs[index].apply(found[index], mark: rule.mark)
             }
         }
+        // Link's paste rule last: its extension comes first in Tiptap's list (priority
+        // 1000), and the rules run in reverse (171-2).
+        let links = paragraphs.map { linkMatches($0.text) }
+        let refused = zip(paragraphs, links).contains { characters, matches in
+            matches.contains { characters.hasCode(in: $0.full.location..<NSMaxRange($0.full)) }
+        }
+        if !refused {
+            for index in paragraphs.indices {
+                paragraphs[index].apply(links[index])
+            }
+        }
         for index in slice.blocks.indices {
             slice.blocks[index].inlines = paragraphs[index].inlines
         }
         return slice
+    }
+
+    /// The Link extension's paste rule (`findPlainUrls`): linkify's links in the text that
+    /// Tiptap allows and `shouldAutoLink` passes. iOS also leaves out a target its gate
+    /// would refuse.
+    static func linkMatches(_ text: NSString) -> [Match] {
+        Linkify.find(text as String).compactMap { link in
+            guard LinkHref.tiptapAllows(link.value), Autolink.shouldAutoLink(link.value), LinkHref.isKeptByWeb(link.href) else { return nil }
+            let range = NSRange(location: link.start, length: link.end - link.start)
+            return Match(full: range, inner: range, href: link.href)
+        }
     }
 }
 
@@ -315,6 +390,16 @@ struct PasteCharacters {
     /// Whether any unit in the range is inline code.
     func hasCode(in range: Range<Int>) -> Bool {
         range.contains { $0 < marks.count && marks[$0].contains(.code) }
+    }
+
+    /// Link's matches: each one's text takes its link, replacing any link there was.
+    mutating func apply(_ links: [PasteMarkRules.Match]) {
+        for link in links {
+            guard let href = link.href else { continue }
+            for index in link.full.location..<NSMaxRange(link.full) where index < marks.count {
+                marks[index] = marks[index].adding(.link(href))
+            }
+        }
     }
 
     /// Every match, left to right: the markers go and the captured text takes the mark.

@@ -23,7 +23,8 @@ import Testing
         // The heading gains a paragraph; the double space becomes a no-break space; the
         // empty note becomes one empty paragraph.
         #expect(result.editableChangedBySave == 3)
-        #expect(result.readOnly == [.blockquote: 2, .link: 1, .notStoredForm: 1])
+        // The link has none of the web's `target` and `rel` (171-2).
+        #expect(result.readOnly == [.blockquote: 2, .attribute: 1, .notStoredForm: 1])
         #expect(result.byteDiffFailures == 1)
         #expect(result.readOnlyTotal == 4)
     }

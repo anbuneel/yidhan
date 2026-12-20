@@ -69,7 +69,7 @@ public enum NoteScreenCopy {
             case .headingLevel: return "This note has a small heading."
             case .textAlign: return "This note has centred or aligned text."
             case .listItemContent: return "This note has a list item with more than one paragraph."
-            case .link: return "This note has a link."
+            case .link: return "This note has a link the iPhone editor cannot keep."
             case .unparseable, .emptyList, .otherElement, .attribute, .looseContent, .whitespace, .notStoredForm:
                 return "This note has formatting the iPhone editor cannot keep exactly."
             }

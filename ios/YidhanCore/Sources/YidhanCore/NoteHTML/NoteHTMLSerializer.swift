@@ -4,8 +4,9 @@
 ///
 /// - Tags: `<p>`, `<h1>` to `<h3>`, `<ul>`, `<ol>`, `<li><p>…</p></li>`, with nested
 ///   lists after the item's paragraph (`<li><p>…</p><ul>…</ul></li>`), `<strong>`,
-///   `<code>`, `<em>`, `<s>`, `<u>`, `<mark>`, and `<br>` with no slash. No attributes, except on a checklist, which is
-///   written exactly as `taskItemOpen` gives it. Nothing between tags.
+///   `<code>`, `<em>`, `<s>`, `<u>`, `<mark>`, `<a>`, and `<br>` with no slash. No
+///   attributes, except on a checklist, which is written exactly as `taskItemOpen` gives
+///   it, and on a link, written as `linkOpen` gives it. Nothing between tags.
 /// - Text escaping: `&`, `<`, `>` and U+00A0 become `&amp;`, `&lt;`, `&gt;` and
 ///   `&nbsp;`. Quotes stay as they are. This is the HTML fragment serialization
 ///   algorithm, which `getHTML()` and DOMPurify both run.
@@ -78,7 +79,18 @@ public enum NoteHTMLSerializer {
             : "<li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div>"
     }
 
-    /// The editable marks in the schema's order, outermost first.
+    /// A link as the web stores it (171-2): Tiptap's default `target` and `rel`, then the
+    /// target, after `sanitizeHtml`, which writes `rel="noopener noreferrer"` for any
+    /// `target="_blank"`. Pinned by the `link/` and `nested/link-` corpus cases.
+    static func linkOpen(href: String) -> String {
+        var out = "<a target=\"_blank\" rel=\"noopener noreferrer\" href=\""
+        writeEscaped(href, inAttribute: true, into: &out)
+        out += "\">"
+        return out
+    }
+
+    /// The editable marks in the schema's order, outermost first. The link comes before
+    /// all of them.
     private static let markOrder: [(mark: EditableMarks, open: String, close: String)] = [
         (.bold, "<strong>", "</strong>"),
         (.code, "<code>", "</code>"),
@@ -93,7 +105,10 @@ public enum NoteHTMLSerializer {
     private static func writeInline(_ content: [EditableInline], into out: inout String) {
         var open: [(mark: EditableMarks, close: String)] = []
         for node in normalized(content) {
-            let wanted = markOrder.filter { node.marks.contains($0.mark) }
+            var wanted = markOrder.filter { node.marks.contains($0.mark) }
+            if let href = node.marks.link {
+                wanted.insert((.link(href), linkOpen(href: href), "</a>"), at: 0)
+            }
             var keep = 0
             while keep < open.count, keep < wanted.count, open[keep].mark == wanted[keep].mark {
                 keep += 1
@@ -117,14 +132,18 @@ public enum NoteHTMLSerializer {
         }
     }
 
-    private static func writeEscaped(_ text: String, into out: inout String) {
+    /// The HTML fragment serialization algorithm's escaping. In an attribute value it
+    /// escapes `"` and leaves `<` and `>`, as jsdom does; `LinkHref` keeps targets with
+    /// `<` or `>` out of the editor, since newer browsers escape them.
+    private static func writeEscaped(_ text: String, inAttribute: Bool = false, into out: inout String) {
         // Scalar by scalar, so no character is recombined or normalised on the way.
         var scalars = String.UnicodeScalarView()
         for scalar in text.unicodeScalars {
             switch scalar {
             case "&": scalars.append(contentsOf: "&amp;".unicodeScalars)
-            case "<": scalars.append(contentsOf: "&lt;".unicodeScalars)
-            case ">": scalars.append(contentsOf: "&gt;".unicodeScalars)
+            case "\"" where inAttribute: scalars.append(contentsOf: "&quot;".unicodeScalars)
+            case "<" where !inAttribute: scalars.append(contentsOf: "&lt;".unicodeScalars)
+            case ">" where !inAttribute: scalars.append(contentsOf: "&gt;".unicodeScalars)
             case "\u{00A0}": scalars.append(contentsOf: "&nbsp;".unicodeScalars)
             default: scalars.append(scalar)
             }

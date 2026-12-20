@@ -72,6 +72,9 @@ struct EditorSelfCheck {
         await check("the four marks from the toolbar and the shortcuts, one undo step each", marksToolbarAndShortcuts)
         await check("marks at a caret, over code, after a deleted selection, and leaving code", marksAtTheEdges)
         await check("pasted rich text keeps the four marks and nothing outside the subset", marksPasted)
+        await check("links: drawn as the reader draws them, read as links, never opened by a tap", linksDrawn)
+        await check("links: the Link sheet links, changes and removes in one undo step each", linkSheet)
+        await check("links: typing at the edge, a space, autolink, ArrowRight and Command-K", linkTyping)
         await check("a heading command changes only the caret's block", headingOnlyCaretBlock)
         await check("unicode keeps its bytes and carets snap", unicode)
         await check("lists edited only in a paragraph come back byte for byte", listsUntouched)
@@ -580,24 +583,24 @@ struct EditorSelfCheck {
         c = try await editor("<p>a<code>bc</code></p><p>next</p>")
         view = c.textView
         view.selectedRange = NSRange(location: 1, length: 0)
-        try expect(!c.exitCode(), "left code from inside it")
+        try expect(!c.exitMark(), "left code from inside it")
         view.selectedRange = NSRange(location: 3, length: 0)
-        try expect(c.exitCode(), "ArrowRight at the end of code did nothing")
+        try expect(c.exitMark(), "ArrowRight at the end of code did nothing")
         type("x", in: c)
         try expect(html(c) == "<p>a<code>bc</code> x</p><p>next</p>", "after leaving code: \(html(c))")
         view.isEditable = false
         view.selectedRange = NSRange(location: 3, length: 0)
-        try expect(!c.exitCode(), "left code in a view that is not editable")
+        try expect(!c.exitMark(), "left code in a view that is not editable")
         return nil
     }
 
-    /// HTML and RTF keep the four marks; a highlight's colour, a background colour and
-    /// a link do not come along.
+    /// HTML and RTF keep the four marks and a link (171-2); a highlight's colour and a
+    /// background colour do not come along.
     private func marksPasted() async throws -> String? {
         var c = try await editor("<p></p>")
         let html = #"<p><u>u</u> <del>d</del> <code>c</code> <mark data-color="red">m</mark> <span style="background-color: yellow">bg</span> <a href="https://example.com/">link</a></p>"#
         c.paste(from: try pasteboard(html: html), plainTextOnly: false)
-        try expect(saved(c) == "<p><u>u</u> <s>d</s> <code>c</code> <mark>m</mark> bg link</p>", "html paste: \(saved(c))")
+        try expect(saved(c) == "<p><u>u</u> <s>d</s> <code>c</code> <mark>m</mark> bg <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">link</a></p>", "html paste: \(saved(c))")
         c.textView.removeFromSuperview()
 
         c = try await editor("<p></p>")
@@ -607,8 +610,136 @@ struct EditorSelfCheck {
         rich.append(NSAttributedString(string: " "))
         rich.append(NSAttributedString(string: "link", attributes: [.link: URL(string: "https://example.com/")!, .underlineStyle: NSUnderlineStyle.single.rawValue]))
         c.paste(from: try pasteboard(rtf: rich), plainTextOnly: false)
-        try expect(saved(c) == "<p><u>u</u> <s>s</s> link</p>", "rtf paste: \(saved(c))")
+        try expect(saved(c) == "<p><u>u</u> <s>s</s> <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">link</a></p>", "rtf paste: \(saved(c))")
         return "html, rtf"
+    }
+
+    // MARK: Links (171-2)
+
+    private static let linkNote = #"<p>a<a target="_blank" rel="noopener noreferrer" href="https://example.com/">bc</a>d</p><ul data-type="taskList"><li data-checked="true" data-type="taskItem"><label><input type="checkbox" checked="" disabled=""><span></span></label><div><p><a target="_blank" rel="noopener noreferrer" href="mailto:a@b.com">mail</a></p></div></li></ul><p></p>"#
+
+    /// A link draws in the accent text colour, underlined, in light and dark, as the
+    /// reader draws it; it carries `.link` for VoiceOver; the text view gives it no
+    /// action, and opening the note changes nothing.
+    private func linksDrawn() async throws -> String? {
+        let c = try await editor(Self.linkNote)
+        let storage = c.textView.textStorage
+        let link = try location(of: "bc", in: c)
+        let plain = try location(of: "a", in: c)
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            let color = (storage.attribute(.foregroundColor, at: link, effectiveRange: nil) as? UIColor)?.resolvedColor(with: traits)
+            try expect(color == EditorStyle.link.resolvedColor(with: traits), "link colour in \(style.rawValue): \(String(describing: color))")
+            try expect(color != EditorStyle.textNote.resolvedColor(with: traits), "a link is the note's text colour")
+        }
+        try expect(storage.attribute(.underlineStyle, at: link, effectiveRange: nil) != nil, "link not underlined")
+        try expect(storage.attribute(.link, at: link, effectiveRange: nil) as? String == "https://example.com/", "no .link for VoiceOver")
+        try expect(storage.attribute(.link, at: plain, effectiveRange: nil) == nil && storage.attribute(.underlineStyle, at: plain, effectiveRange: nil) == nil, "plain text drawn as a link")
+        // In a ticked item the link fades and strikes with its text.
+        let mail = try location(of: "mail", in: c)
+        let ticked = (storage.attribute(.foregroundColor, at: mail, effectiveRange: nil) as? UIColor)?.resolvedColor(with: c.textView.traitCollection).cgColor.alpha ?? 1
+        try expect(ticked < 0.99 && storage.attribute(.strikethroughStyle, at: mail, effectiveRange: nil) != nil, "a link in a ticked item is not faded and struck: alpha \(ticked)")
+        try expect(c.textView.linkTextAttributes.isEmpty, "UIKit's link style is on")
+        try expect(c.responds(to: #selector(UITextViewDelegate.textView(_:primaryActionFor:defaultAction:))), "a tap on a link would take UIKit's action")
+        try expect(c.responds(to: #selector(UITextViewDelegate.textView(_:menuConfigurationFor:defaultMenu:))), "a long press on a link would show UIKit's menu")
+        // The caret in a link turns the Link button on; outside, off.
+        c.textView.selectedRange = NSRange(location: link + 1, length: 0)
+        try expect(c.activeMarks.link == "https://example.com/", "Link button off in a link")
+        c.textView.selectedRange = NSRange(location: plain, length: 0)
+        try expect(c.activeMarks.link == nil, "Link button on outside a link")
+        try expect(!c.session.isChanged && html(c) == Self.linkNote, "opening changed the note: \(html(c))")
+        return nil
+    }
+
+    /// The sheet: a refused address shows the web's words and changes nothing; Save links
+    /// a selection, changes a link and inserts an address at a caret; Remove keeps every
+    /// character. Each is one undo step. Not editable: the button does nothing.
+    private func linkSheet() async throws -> String? {
+        var c = try await editor("<p>abcd</p>")
+        var edits = 0
+        c.onEdit = { edits += 1 }
+        c.textView.selectedRange = NSRange(location: 1, length: 2)
+        c.beginLink()
+        guard let request = c.linkRequest else { throw Failure(description: "no sheet for a selection") }
+        try expect(request.target.href == nil, "a plain selection offered Remove")
+        try expect(c.saveLink("example.com", for: request) == LinkAddress.refusal, "a bare domain was accepted")
+        try expect(c.saveLink("javascript:alert(1)", for: request) == LinkAddress.refusal, "javascript: was accepted")
+        try expect(html(c) == "<p>abcd</p>" && edits == 0, "a refused address changed the note: \(html(c))")
+        try expect(c.saveLink("  HTTPS://Example.COM/a b ", for: request) == nil, "a good address was refused")
+        let linked = #"<p>a<a target="_blank" rel="noopener noreferrer" href="https://example.com/a%20b">bc</a>d</p>"#
+        try expect(html(c) == linked && edits == 1, "save: \(html(c)), edits \(edits)")
+        let undo = try requireUndo(c.textView)
+        undo.undo(); await settle()
+        try expect(html(c) == "<p>abcd</p>", "undo of save left \(html(c))")
+        undo.redo(); await settle()
+        try expect(html(c) == linked, "redo of save left \(html(c))")
+
+        // Change, with the caret inside: the whole link takes the new address.
+        c.textView.selectedRange = NSRange(location: 2, length: 0)
+        c.beginLink()
+        guard let change = c.linkRequest else { throw Failure(description: "no sheet in a link") }
+        try expect(change.target.href == "https://example.com/a%20b" && change.target.selection == NSRange(location: 1, length: 2), "the sheet did not take the whole link: \(change.target)")
+        try expect(c.saveLink("mailto:someone@example.com", for: change) == nil, "mailto refused")
+        try expect(html(c) == #"<p>a<a target="_blank" rel="noopener noreferrer" href="mailto:someone@example.com">bc</a>d</p>"#, "change: \(html(c))")
+
+        // Remove: one undo step, every character kept.
+        c.textView.selectedRange = NSRange(location: 3, length: 0)
+        c.beginLink()
+        guard let remove = c.linkRequest else { throw Failure(description: "no sheet at a link's end") }
+        let before = c.textView.text
+        c.removeLink(remove)
+        try expect(html(c) == "<p>abcd</p>" && c.textView.text == before, "remove: \(html(c))")
+        undo.undo(); await settle()
+        try expect(html(c).contains("mailto:someone@example.com"), "undo of remove left \(html(c))")
+        c.textView.removeFromSuperview()
+
+        // At a caret outside a link, Save puts the address in as linked text.
+        c = try await editor("<p>ab</p>")
+        c.textView.selectedRange = NSRange(location: 1, length: 0)
+        c.beginLink()
+        guard let insert = c.linkRequest else { throw Failure(description: "no sheet at a caret") }
+        try expect(c.saveLink("https://example.com", for: insert) == nil, "insert refused")
+        try expect(html(c) == #"<p>a<a target="_blank" rel="noopener noreferrer" href="https://example.com/">https://example.com/</a>b</p>"#, "insert: \(html(c))")
+        try expect(c.textView.selectedRange == NSRange(location: 21, length: 0), "caret after insert: \(c.textView.selectedRange)")
+        c.textView.removeFromSuperview()
+
+        // Not editable: no sheet, no edit.
+        c = try await editor("<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">bc</a>d</p>")
+        edits = 0
+        c.onEdit = { edits += 1 }
+        c.textView.isEditable = false
+        c.textView.selectedRange = NSRange(location: 2, length: 0)
+        c.beginLink()
+        try expect(c.linkRequest == nil && edits == 0 && !c.session.isChanged, "a sheet opened on a view that is not editable")
+        return "refuse, save, change, remove, insert, read-only"
+    }
+
+    /// Typing at a link's end joins it, a space does not, an address and a space become a
+    /// link, ArrowRight at a paragraph's end steps out, and Command-K is the Link key.
+    private func linkTyping() async throws -> String? {
+        var c = try await editor("<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">bc</a>d</p>")
+        c.textView.selectedRange = NSRange(location: 3, length: 0)
+        type("x y", in: c)
+        try expect(html(c) == #"<p>a<a target="_blank" rel="noopener noreferrer" href="https://example.com/">bcx</a> yd</p>"#, "typing at a link's end: \(html(c))")
+        c.textView.removeFromSuperview()
+
+        c = try await editor("<p>z</p>")
+        c.textView.selectedRange = NSRange(location: 0, length: 0)
+        type("see example.com ", in: c)
+        try expect(html(c) == #"<p>see <a target="_blank" rel="noopener noreferrer" href="http://example.com">example.com</a> z</p>"#, "autolink: \(html(c))")
+        let undo = try requireUndo(c.textView)
+        undo.undo(); await settle()
+        try expect(html(c) == "<p>z</p>", "undo of typing with autolink left \(html(c))")
+        c.textView.removeFromSuperview()
+
+        c = try await editor("<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">bc</a></p>")
+        c.textView.selectedRange = NSRange(location: 3, length: 0)
+        try expect(c.exitMark(), "ArrowRight at the end of a link did nothing")
+        type("x", in: c)
+        try expect(html(c) == #"<p>a<a target="_blank" rel="noopener noreferrer" href="https://example.com/">bc</a> x</p>"#, "after leaving a link: \(html(c))")
+        let commandK = c.textView.keyCommands?.contains { $0.input == "k" && $0.modifierFlags == .command } ?? false
+        try expect(commandK, "no Command-K")
+        return nil
     }
 
     private func headingOnlyCaretBlock() async throws -> String? {
@@ -1390,13 +1521,13 @@ extension EditorSelfCheck {
         try expect(saved(c) == "<p>aplain fallbackb</p>", "match style: \(saved(c))")
         c.textView.removeFromSuperview()
 
-        // RTF from another app: bold and italic from the fonts; the link and colour go.
+        // RTF from another app: bold and italic from the fonts, and the link; the colour goes.
         c = try await editor("<p></p>")
         let rich = NSMutableAttributedString(string: "plain ", attributes: [.font: UIFont.systemFont(ofSize: 14)])
         rich.append(NSAttributedString(string: "bold", attributes: [.font: UIFont.boldSystemFont(ofSize: 14), .link: URL(string: "https://example.com/")!, .foregroundColor: UIColor.red]))
         rich.append(NSAttributedString(string: "\nnext", attributes: [.font: UIFont.italicSystemFont(ofSize: 14)]))
         c.paste(from: try pasteboard(rtf: rich), plainTextOnly: false)
-        try expect(saved(c) == "<p>plain <strong>bold</strong></p><p><em>next</em></p>", "rtf paste: \(saved(c))")
+        try expect(saved(c) == "<p>plain <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\"><strong>bold</strong></a></p><p><em>next</em></p>", "rtf paste: \(saved(c))")
         c.textView.removeFromSuperview()
 
         // Plain text in a list item, and Markdown.
