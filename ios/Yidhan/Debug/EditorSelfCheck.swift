@@ -95,7 +95,7 @@ struct EditorSelfCheck {
         await check("a tap on a task box ticks it in one undo step; a tap on the text does not", checkboxTap)
         await check("checklists: the toolbar button, boxes in the margin, ticked text struck", checklistLook)
         await check("an empty last task item is faded inside a ticked item, and only there", trailingBoxFade)
-        await check("reader task items sit a list item's spacing plus 0.1rem apart; the box sets no height", readerTaskSpacing)
+        await check("reader list items sit a list item's spacing apart, plus 0.1rem for tasks; no marker or box sets a row's height", readerTaskSpacing)
         await check("Return in the middle of a 2,000-item list", longList)
         await check("paste reads HTML, RTF and text into the v1 subset in one undo step", pasteFromPasteboard)
         await check("paste and drop into a view that is not editable change nothing", pasteWhenNotEditable)
@@ -1336,13 +1336,25 @@ struct EditorSelfCheck {
         for size in [DynamicTypeSize.large, .accessibility5] {
             func height(_ html: String) throws -> CGFloat {
                 let document = try NoteHTMLParser.parse(html)
-                let hosting = UIHostingController(rootView: NoteBlocksView(blocks: document.blocks).dynamicTypeSize(size))
+                // The serif's lines, as the app's root sets them.
+                let hosting = UIHostingController(rootView: NoteBlocksView(blocks: document.blocks).serifLines().dynamicTypeSize(size))
                 return hosting.sizeThatFits(in: CGSize(width: 390, height: CGFloat.greatestFiniteMagnitude)).height
             }
             func near(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) < 0.6 }
             let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
             let em = UIFontMetrics(forTextStyle: .body).scaledValue(for: ReadingFonts.bodySize, compatibleWith: traits)
             let label = "\(size)"
+
+            // A marker sets no height: a bullet row, drawn with a bullet larger than the
+            // text (`AppFonts.bulletFit`), and a numbered row are as tall as the text
+            // alone, one line or wrapped.
+            for text in ["Item", "One<br>Two", String(repeating: "Words that wrap onto more lines ", count: 4)] {
+                let alone = try height(p(text))
+                let bullet = try height(bullets(p(text)))
+                let number = try height(numbers(p(text)))
+                try expect(near(bullet, alone), "\(label): a bullet row is \(bullet)pt, its text alone \(alone)pt")
+                try expect(near(number, alone), "\(label): a numbered row is \(number)pt, its text alone \(alone)pt")
+            }
 
             // One line, one row: the box sets no height.
             let bulletRow = try height(bullets(p("Item")))

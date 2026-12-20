@@ -72,8 +72,14 @@ struct MarkedListView: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(list.items.indices, id: \.self) { index in
                 let blocks = list.items[index].blocks
-                HStack(alignment: ListMetrics.markerAlignment(for: blocks), spacing: 0) {
+                let alignment = ListMetrics.markerAlignment(for: blocks)
+                HStack(alignment: alignment, spacing: 0) {
+                    // The marker takes no height on the first line's baseline, as the
+                    // task box does: the bullet is drawn larger than the text, and its
+                    // line would push the row apart. A zero-height frame keeps its
+                    // baseline and width, and it draws past the frame.
                     marker(index)
+                        .frame(height: alignment == .firstTextBaseline ? 0 : nil)
                     NoteBlocksView(blocks: blocks, leading: ListMetrics.leading(style, em: em))
                 }
                 .padding(.top, index == 0 ? 0 : ListMetrics.gap(
