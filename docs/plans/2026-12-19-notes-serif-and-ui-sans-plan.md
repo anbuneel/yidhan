@@ -26,7 +26,7 @@ hold.
   italic, with every script upstream has. Sizes went back 2pt to iOS's own (note text
   17), chosen by the owner from simulator screenshots on 2026-12-20. Lines are set to
   19/17 of the size, the height Newsreader gave them, because Piazzolla's own line is
-  1.42 em. The interface font on iOS waits on open question 1.
+  1.42 em.
 - [x] Step 2 (split the tokens): built, in review as #391. `--font-note` and `--font-ui`
   replace `--font-body`, both still the serif; `body` defaults to `--font-ui`. 36
   screenshots (landing, library in cards and list, editor, editor in Courier Prime,
@@ -34,6 +34,10 @@ hold.
   before and after. Beyond the table: the public pages' prose, the changelog and
   roadmap item text, and the landing paragraphs and sample notes are `--font-note`;
   the landing's labels, sample-app controls and footer links are `--font-ui`.
+- [x] Step 4, interface (Commissioner on iOS): built, in review as #392. Open question 1 was answered
+  on 2026-12-20 with the recommendation: bundle Commissioner. Two faces, 400 and 600,
+  roman only, the plain design, 175 KB each. Its own line, 1.22 em, is kept; only
+  Piazzolla takes the 19/17 line. Dates lose their italic on iOS here, ahead of step 3.
 - Step 3: not started. It follows step 2.
 
 ## Why
@@ -211,7 +215,7 @@ This step is shippable alone and already fixes most of the readability complaint
 - Revisit the sizes. They were raised about 2pt on 2026-12-16 because of Newsreader's
   short lowercase; Piazzolla is 14% taller, so some may come back down. Choose from
   simulator screenshots at the default and the largest Dynamic Type sizes.
-- Interface font on iOS: see open question 1.
+- Interface font on iOS: Commissioner, bundled (open question 1, answered 2026-12-20).
 - PDF export (`NotePDF.swift`) follows the note font.
 
 **5. Docs, in the PR that ships each change.**
@@ -298,9 +302,7 @@ locked note card, the conflict screen.
 
 ## Open questions for the owner
 
-1. **Which interface font on iOS?** Recommended: bundle Commissioner, so both apps look
-   like the same product. The system font is the cheaper option and the one the
-   2026-12-16 entry considered, but it is the font every other iOS app uses.
+1. Answered 2026-12-20: iOS bundles Commissioner (`DECISIONS.md`, same date).
 2. ~~**Landing body copy: serif or sans?**~~ Answered 2026-12-20: serif; see below.
 3. **One more look at Atkinson?** Only if it turns out to have a plain zero.
 

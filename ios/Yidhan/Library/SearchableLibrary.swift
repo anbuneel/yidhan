@@ -113,7 +113,7 @@ struct SearchResultsList: View {
         List {
             if let refreshFailure {
                 Text(LibraryCopy.refreshFailed(refreshFailure))
-                    .font(LibraryFonts.preview)
+                    .font(LibraryFonts.hint)
                     .foregroundStyle(Theme.textSecondary)
                     .listRowBackground(Theme.bgSecondary)
             }
@@ -271,7 +271,7 @@ struct SearchPendingView: View {
         VStack(spacing: 16) {
             ProgressView().tint(Theme.accent)
             Text(SearchCopy.searching)
-                .font(LibraryFonts.preview)
+                .font(LibraryFonts.hint)
                 .foregroundStyle(Theme.textSecondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

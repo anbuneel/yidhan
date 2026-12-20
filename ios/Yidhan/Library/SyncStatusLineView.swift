@@ -18,13 +18,13 @@ struct SyncStatusLineView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(verbatim: text)
-                        .font(LibraryFonts.preview)
+                        .font(LibraryFonts.hint)
                         .foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityLabel(line.accessibilityLabel ?? text)
                     if let title = line.retryTitle {
                         Button(title) { Task { await model.retry() } }
-                            .font(LibraryFonts.preview)
+                            .font(LibraryFonts.hint)
                             .foregroundStyle(Theme.accentText)
                             .disabled(!line.offersRetry)
                             .opacity(line.offersRetry ? 1 : 0.6)

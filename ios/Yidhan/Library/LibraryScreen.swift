@@ -10,23 +10,32 @@ import YidhanStore
 // pasteboard write, no logging. The navigation path holds note ids only, and it lives in
 // view state that goes when the session leaves `.unlocked`.
 
-/// Fonts for the library, from the bundled Piazzolla faces, scaled with Dynamic Type.
+/// Fonts for the library, scaled with Dynamic Type. Titles, excerpts and headings are
+/// the serif; dates, tags, the filter row and hints are the sans (`AppFont`).
 enum LibraryFonts {
-    static let rowTitle = Font.custom(AppFonts.regularName, size: 18, relativeTo: .headline)
-    static let preview = Font.custom(AppFonts.regularName, size: 15, relativeTo: .subheadline)
-    static let date = Font.custom(AppFonts.italicName, size: 13, relativeTo: .caption)
-    static let tag = Font.custom(AppFonts.regularName, size: 13, relativeTo: .caption)
+    static let rowTitle = AppFont.serif(size: 18, relativeTo: .headline)
+    /// A note's excerpt, in a row, a search result, a faded note or a conflict.
+    static let preview = AppFont.serif(size: 15, relativeTo: .subheadline)
+    /// What the app says at the excerpt's size: hints, banners, errors, loading words,
+    /// and the small buttons beside them.
+    static let hint = AppFont.sans(size: 15, relativeTo: .subheadline)
+    /// Dates and relative times, upright (`DESIGN.md`: italic is for emphasis in notes).
+    static let date = AppFont.sans(size: 13, relativeTo: .caption)
+    static let tag = AppFont.sans(size: 13, relativeTo: .caption)
+    /// A tag's name in the tag sheet, at the row title's size.
+    static let tagRow = AppFont.sans(size: 18, relativeTo: .headline)
     /// The filter row's words, at the web's `text-sm`. "+ Tag" is weight 500 there; the
     /// bundle has no Medium, so it takes SemiBold, as the session screens' quiet buttons do.
-    static let filterTag = Font.custom(AppFonts.regularName, size: 14, relativeTo: .footnote)
-    static let filterAdd = Font.custom(AppFonts.semiboldName, size: 14, relativeTo: .footnote)
+    static let filterTag = AppFont.sans(size: 14, relativeTo: .footnote)
+    static let filterAdd = AppFont.sans(size: 14, relativeTo: .footnote, semibold: true)
     /// The card's title and preview (`NoteCard.tsx`: `text-xl` semibold, and the preview
     /// at the row's size, which reads better than the web's 14px on a phone).
-    static let cardTitle = Font.custom(AppFonts.semiboldName, size: 20, relativeTo: .title3)
-    static let cardPreview = Font.custom(AppFonts.regularName, size: 15, relativeTo: .subheadline)
-    static let barTitle = Font.custom(AppFonts.semiboldName, size: AppFonts.barTitleSize, relativeTo: .headline)
-    static let chapter = Font.custom(AppFonts.semiboldName, size: 14, relativeTo: .footnote)
-    static let readerTitle = Font.custom(AppFonts.regularName, size: AppFonts.noteTitleSize, relativeTo: .title)
+    static let cardTitle = AppFont.serif(size: 20, relativeTo: .title3, semibold: true)
+    static let cardPreview = AppFont.serif(size: 15, relativeTo: .subheadline)
+    static let barTitle = AppFont.serif(size: AppFonts.barTitleSize, relativeTo: .headline, semibold: true)
+    /// A section heading ("This week", a settings section).
+    static let chapter = AppFont.serif(size: 14, relativeTo: .footnote, semibold: true)
+    static let readerTitle = AppFont.serif(size: AppFonts.noteTitleSize, relativeTo: .title)
 }
 
 struct LibraryScreen: View {
@@ -244,7 +253,7 @@ struct LibraryList: View {
         List {
             if let refreshFailure {
                 Text(LibraryCopy.refreshFailed(refreshFailure))
-                    .font(LibraryFonts.preview)
+                    .font(LibraryFonts.hint)
                     .foregroundStyle(Theme.textSecondary)
                     .listRowBackground(Theme.bgSecondary)
             }
@@ -388,11 +397,11 @@ struct LockedNoteRow: View {
                     .font(LibraryFonts.rowTitle)
                     .foregroundStyle(Theme.textPrimary)
                 Text(LibraryCopy.lockedBody)
-                    .font(LibraryFonts.preview)
+                    .font(LibraryFonts.hint)
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button(LibraryCopy.retry, action: onRetry)
-                    .font(LibraryFonts.preview)
+                    .font(LibraryFonts.hint)
                     .foregroundStyle(Theme.accentText)
                     .underline()
                     .buttonStyle(.borderless)
@@ -414,7 +423,7 @@ struct LibraryLoadingView: View {
         VStack(spacing: 16) {
             ProgressView().tint(Theme.accent)
             Text(LibraryCopy.loading)
-                .font(LibraryFonts.preview)
+                .font(LibraryFonts.hint)
                 .foregroundStyle(Theme.textSecondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
