@@ -94,9 +94,10 @@ public enum AccountBackupWriter {
 
     /// The version 2 payloads, split so each has at most `maxNotes` notes and
     /// `maxPayloadBytes` bytes. With `account` nil (a backup), `profile` and `shareLinks`
-    /// are empty and `tags` lists the exported notes' tags. With `account` (the account
-    /// export, 173-2), they are the account's (`AccountExportWriter`). Every part carries
-    /// the same profile, tags and share links.
+    /// are empty and `tags` lists the exported notes' tags, and no note to export means no
+    /// part. With `account` (the account export, 173-2), they are the account's
+    /// (`AccountExportWriter`), and no note to export means one part with an empty note
+    /// list. Every part carries the same profile, tags and share links.
     static func payloads(
         _ notes: [LibraryNote],
         exportedAt: Date,
@@ -107,7 +108,9 @@ public enum AccountBackupWriter {
     ) throws -> Payloads {
         let exportable = notes.filter { !$0.decryptionFailed }
         let lockedCount = notes.count - exportable.count
-        guard !exportable.isEmpty else {
+        // The account export is written with no notes, as the web's is: it still holds
+        // the profile, tags and share links. A backup of no notes is not written.
+        guard !exportable.isEmpty || account != nil else {
             return Payloads(parts: [], oversized: [], noteCount: 0, lockedCount: lockedCount)
         }
 
@@ -145,7 +148,7 @@ public enum AccountBackupWriter {
                 currentBytes = 0
             }
         }
-        if !current.isEmpty { parts.append(current) }
+        if !current.isEmpty || parts.isEmpty { parts.append(current) }
 
         return Payloads(
             parts: parts.map { (Data(LibraryExporter.assemble(head: head, tail: tail, notes: $0)), $0.count) },

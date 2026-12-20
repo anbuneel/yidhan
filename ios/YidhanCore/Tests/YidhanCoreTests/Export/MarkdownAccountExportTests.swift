@@ -163,6 +163,56 @@ import Testing
         #expect(text.hasSuffix("\"shareLinks\": []\n}"))
     }
 
+    /// The web writes the full backup for an account with no notes: its profile, tags
+    /// and share links, and an empty note list (`exportFullAccountData`).
+    @Test func anAccountWithNoNotesStillGetsItsFullBackup() throws {
+        let export = try Self.accountFile([])
+        #expect(export.noteCount == 0)
+        #expect(export.lockedCount == 0)
+        let file = try #require(export.files.first)
+        #expect(export.files.count == 1)
+        #expect(file.name == "yidhan-full-backup-2026-12-13-093000.json")
+        #expect(file.noteCount == 0)
+        let text = ExportKit.text(file)
+        #expect(text.contains("\n  \"notes\": [],\n  \"tags\": [\n"))
+        let object = try ExportKit.object(file)
+        #expect(object["version"] as? Int == 2)
+        #expect((object["notes"] as? [Any])?.isEmpty == true)
+        #expect((object["tags"] as? [[String: String]])?.map { $0["name"] } == ["unused", "work"])
+        #expect((object["shareLinks"] as? [[String: Any]])?.first?["noteTitle"] as? String == "Untitled")
+        #expect(AccountExportCopy.lines(export, letters: 1) == [AccountExportCopy.noNotes, "It lists 1 letter.", ExportCopy.notEncrypted])
+    }
+
+    /// Every note locked: the web leaves them all out and still writes the file. A share
+    /// link to a locked note is "Untitled", as the web's lookup of its empty title gives.
+    @Test func anAccountWithOnlyLockedNotesGetsItsFullBackupAndTheCount() throws {
+        let locked = AccountExportDetails(
+            profile: Self.account.profile, tags: [],
+            shareLinks: [AccountShareLink(noteId: ExportKit.id(2).value, token: "ZmFrZS10b2tlbg", expiresAt: nil, createdAt: "2026-12-01T00:00:00+00:00")]
+        )
+        let export = try Self.accountFile([ExportKit.locked(1), ExportKit.locked(2)], account: locked)
+        #expect(export.noteCount == 0)
+        #expect(export.lockedCount == 2)
+        let file = try #require(export.files.first)
+        #expect(export.files.count == 1)
+        let object = try ExportKit.object(file)
+        #expect((object["notes"] as? [Any])?.isEmpty == true)
+        #expect((object["tags"] as? [Any])?.isEmpty == true)
+        #expect((object["shareLinks"] as? [[String: Any]])?.first?["noteTitle"] as? String == "Untitled")
+        #expect(AccountExportCopy.lines(export, letters: 1) == [AccountExportCopy.noNotes, "It lists 1 letter.", ExportCopy.omitted(2), ExportCopy.notEncrypted])
+    }
+
+    /// Where the change must not reach: the sealed backup and the plain exports still
+    /// write nothing for a library with no note to export.
+    @Test func theOtherExportsOfAnEmptyLibraryStillWriteNothing() throws {
+        for notes in [[LibraryNote](), [ExportKit.locked(1)]] {
+            let payloads = try AccountBackupWriter.payloads(notes, exportedAt: ExportKit.exportedAt, limits: .web, isCancelled: { false })
+            #expect(payloads.parts.isEmpty)
+            #expect(try Self.markdown(notes).isEmpty)
+            #expect(try LibraryExporter.export(notes, exportedAt: ExportKit.exportedAt, timeZone: Self.utc, isCancelled: { false }).isEmpty)
+        }
+    }
+
     @Test func theAccountSummarySaysTheFileIsNotEncrypted() throws {
         let export = try Self.accountFile([ExportKit.note(1, title: "a", content: "<p>b</p>"), ExportKit.locked(2)])
         let lines = AccountExportCopy.lines(export, letters: 1)
@@ -239,6 +289,40 @@ import Testing
         #expect(export.noteCount == 2)
         #expect(reads.userIds == [harness.userId("migrated")])
         #expect(controller.files.first?.name == "yidhan-full-backup-2026-12-13-093000.json")
+    }
+
+    @Test @MainActor func anEmptyLibraryGetsItsFullBackup() async throws {
+        let harness = SessionHarness(accounts: ["migrated"])
+        harness.puller.rows(PulledRows(notes: []))
+        await harness.signInAndUnlock("migrated")
+        await harness.session.loadLibrary()
+        guard case .loaded(let notes, _) = harness.session.library.state else {
+            Issue.record("not loaded")
+            return
+        }
+        try #require(notes.isEmpty)
+        let controller = accountController(harness, read: { _ in MarkdownAccountExportTests.account })
+        controller.prepare()
+        await controller.waitForRun()
+        guard case .ready(let export, let letters) = controller.state else {
+            Issue.record("not ready: \(controller.state)")
+            return
+        }
+        #expect(export.noteCount == 0)
+        #expect(letters == 1)
+        #expect(controller.files.count == 1)
+    }
+
+    @Test @MainActor func anEmptyLibraryOfflineStillWritesNoFile() async throws {
+        let harness = SessionHarness(accounts: ["migrated"])
+        harness.puller.rows(PulledRows(notes: []))
+        await harness.signInAndUnlock("migrated")
+        await harness.session.loadLibrary()
+        let controller = accountController(harness, read: { _ in throw AccountExportFailure.offline })
+        controller.prepare()
+        await controller.waitForRun()
+        #expect(controller.state == .failed(.offline))
+        #expect(controller.files.isEmpty)
     }
 
     @Test @MainActor func offlineSaysSoAndWritesNoFile() async throws {

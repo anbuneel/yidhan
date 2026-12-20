@@ -32,8 +32,11 @@ import SwiftUI
 /// markdown (the summary, a locked note left out), markdown-share (the share sheet),
 /// markdown-share-then-lock, full-backup (the summary, with its letters), full-backup-share,
 /// full-backup-share-then-lock, full-backup-reading (waiting on the server),
-/// full-backup-offline, full-backup-failed. The full backup's server read is a made-up
-/// answer here: nothing is sent. "settings" shows the three export rows.
+/// full-backup-offline, full-backup-failed. An account with no note to export still gets
+/// the file, as on the web: full-backup-empty (no notes: the summary and the share row),
+/// full-backup-only-locked (one locked note, left out and counted, its letter
+/// "Untitled"). The full backup's server read is a made-up answer here: nothing is sent.
+/// "settings" shows the three export rows.
 struct SettingsGallery: View {
     let state: String
     let settings: AppSettings
@@ -46,11 +49,19 @@ struct SettingsGallery: View {
         self.state = state
         self.settings = settings
         let library = Library()
-        library.showForGallery(state == "only-locked" ? [LibraryFixtures.locked] : LibraryFixtures.notesWithLockedFirst)
+        library.showForGallery(Self.notes(for: state))
         _library = State(initialValue: library)
         _backup = State(initialValue: Self.makeBackup(state, library: library))
     }
     private static let userId = LowercaseUUID("e0000000-0000-4000-8000-0000000000aa")!
+
+    private static func notes(for state: String) -> [LibraryNote] {
+        switch state {
+        case "only-locked", "full-backup-only-locked": [LibraryFixtures.locked]
+        case "full-backup-empty": []
+        default: LibraryFixtures.notesWithLockedFirst
+        }
+    }
 
     static var requestedState: String? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -92,6 +103,8 @@ struct SettingsGallery: View {
         case "full-backup-reading": screen(.account, accountExport: GalleryAccountReader(answer: .waiting))
         case "full-backup-offline": screen(.account, accountExport: GalleryAccountReader(answer: .offline))
         case "full-backup-failed": screen(.account, accountExport: GalleryAccountReader(answer: .failed))
+        case "full-backup-empty": screen(.account, accountExport: GalleryAccountReader(answer: .noNotes))
+        case "full-backup-only-locked": screen(.account, accountExport: GalleryAccountReader(answer: .onlyLocked))
         case "reader":
             LibraryScreen(
                 state: .loaded(notes: LibraryFixtures.notes, refreshFailure: nil),
@@ -191,7 +204,7 @@ struct SettingsGallery: View {
 
 /// The full backup's server read, answered without a server.
 struct GalleryAccountReader: AccountExportReader {
-    enum Answer { case ready, waiting, offline, failed }
+    enum Answer { case ready, noNotes, onlyLocked, waiting, offline, failed }
     let answer: Answer
 
     func details(for userId: LowercaseUUID) async throws -> AccountExportDetails {
@@ -204,6 +217,20 @@ struct GalleryAccountReader: AccountExportReader {
                 shareLinks: notes.prefix(2).map {
                     AccountShareLink(noteId: $0.id.value, token: "ZmFrZS1nYWxsZXJ5LXRva2Vu", expiresAt: nil, createdAt: "2026-12-01T00:00:00+00:00")
                 }
+            )
+        case .noNotes:
+            return AccountExportDetails(
+                profile: AccountProfile(displayName: "Made-up Reader", email: "reader@example.com"),
+                tags: [LibraryTag(id: "e0000000-0000-4000-8000-0000000000t1", name: "unused made-up tag", color: "plum")],
+                shareLinks: []
+            )
+        case .onlyLocked:
+            return AccountExportDetails(
+                profile: AccountProfile(displayName: "Made-up Reader", email: "reader@example.com"),
+                tags: [],
+                shareLinks: [
+                    AccountShareLink(noteId: LibraryFixtures.locked.id.value, token: "ZmFrZS1nYWxsZXJ5LXRva2Vu", expiresAt: nil, createdAt: "2026-12-01T00:00:00+00:00")
+                ]
             )
         case .waiting:
             try await Task.sleep(for: .seconds(3600))

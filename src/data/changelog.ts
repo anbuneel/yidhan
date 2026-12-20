@@ -10,6 +10,9 @@ export const changelog: ChangelogEntry[] = [
   { version: '3.41.0', date: '2026-12-20', changes: [
     { type: 'feature', text: 'On iPhone, notes with centred or aligned text, and list items that hold more than one paragraph, a quote, code or a divider, can now be edited. Before, they opened read-only. A new Align center button in the editor toolbar centres text, and a hardware keyboard has the same alignment shortcuts as the web' },
   ] },
+  { version: '3.40.2', date: '2026-12-20', changes: [
+    { type: 'fix', text: 'On iPhone, Full backup (JSON) now makes a file when you have no notes, or none this phone can open. It holds your email, tags and letter links, as the web\'s backup does' },
+  ] },
   { version: '3.40.1', date: '2026-12-20', changes: [
     { type: 'fix', text: 'A Markdown export now imports back whole when a note has a code block with an empty line in it. Before, the code block stopped at the empty line and the rest of the note came back as raw text' },
   ] },
