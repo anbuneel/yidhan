@@ -309,7 +309,7 @@ private struct ReadOnlyNoteView: View {
                         .accessibilityIdentifier("note-read-only-reason")
                 }
             }
-            .font(LibraryFonts.preview)
+            .font(LibraryFonts.hint)
             .padding(.horizontal, 20)
             .padding(.vertical, 10)
             .background(Theme.bgTertiary)
@@ -335,7 +335,7 @@ private struct LockedNoteView: View {
                 .font(LibraryFonts.rowTitle)
                 .foregroundStyle(Theme.textPrimary)
             Text(LibraryCopy.lockedBody)
-                .font(LibraryFonts.preview)
+                .font(LibraryFonts.hint)
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

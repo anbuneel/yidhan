@@ -7,8 +7,11 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
-  { version: '3.39.0', date: '2026-12-20', changes: [
+  { version: '3.40.0', date: '2026-12-20', changes: [
     { type: 'improvement', text: 'Buttons, menus, tags, dates and other controls on the web are now set in a sans-serif, Commissioner. Your notes, their titles and the words on cards stay in Piazzolla, so what you wrote stands apart from the app around it. Dates are no longer in italics. Your chosen writing font still changes only your notes' },
+  ] },
+  { version: '3.39.0', date: '2026-12-20', changes: [
+    { type: 'improvement', text: 'The iPhone app now sets buttons, tags, dates, settings and hints in a sans typeface, Commissioner, as the web will. Your notes, titles and headings stay in Piazzolla. Dates are no longer in italics' },
   ] },
   { version: '3.38.0', date: '2026-12-20', changes: [
     { type: 'improvement', text: 'The iPhone app has a new typeface for your notes, Piazzolla. Its small letters are taller than the old one\'s, so text is as easy to read at a smaller size, and the library shows as many notes as before' },

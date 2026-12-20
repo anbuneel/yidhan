@@ -49,9 +49,9 @@ struct YidhanApp: App {
                 SessionRootView(session: session, settings: settings)
                 #endif
             }
-            // Piazzolla for any text without a font of its own (`DESIGN.md`, iOS).
+            // The sans, with its own line, for any text without a font of its own
+            // (`DESIGN.md`, iOS, Type). Serif text sets the serif and its line itself.
             .font(AppFonts.body)
-            .serifLines()
             .appearance(settings)
             // Over everything, so the App Switcher snapshot never shows a note or a title.
             .privacyCover()

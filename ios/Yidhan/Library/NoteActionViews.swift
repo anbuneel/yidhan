@@ -217,12 +217,12 @@ struct RemovedElsewhereBanner: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(verbatim: inTrash ? NoteActionCopy.movedElsewhere : NoteActionCopy.deletedElsewhere)
-                .font(LibraryFonts.preview)
+                .font(LibraryFonts.hint)
                 .foregroundStyle(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             if inTrash {
                 Button(NoteActionCopy.restore, action: onRestore)
-                    .font(LibraryFonts.preview)
+                    .font(LibraryFonts.hint)
                     .foregroundStyle(Theme.accentText)
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("removed-elsewhere-restore")
@@ -276,7 +276,7 @@ struct TagPickerSheet: View {
             List {
                 if actions.tags.isEmpty {
                     Text(TagCopy.noTags)
-                        .font(LibraryFonts.preview)
+                        .font(LibraryFonts.hint)
                         .foregroundStyle(Theme.textTertiary)
                         .listRowBackground(Theme.bgPrimary)
                 }
@@ -285,7 +285,7 @@ struct TagPickerSheet: View {
                     Button { actions.toggleTag(tag.id, onNote: noteId) } label: {
                         HStack {
                             Text(verbatim: tag.name)
-                                .font(LibraryFonts.rowTitle)
+                                .font(LibraryFonts.tagRow)
                                 .foregroundStyle(Theme.textPrimary)
                             Spacer()
                             if on.contains(tag.id) {
@@ -489,7 +489,7 @@ struct FadedNotesScreen: View {
         case .loaded(let notes):
             List {
                 Text(NoteActionCopy.fadedIntro)
-                    .font(LibraryFonts.preview)
+                    .font(LibraryFonts.hint)
                     .foregroundStyle(Theme.textSecondary)
                     .listRowBackground(Theme.bgPrimary)
                 ForEach(notes) { faded in
@@ -550,7 +550,7 @@ private struct FadedNoteRow: View {
                         .foregroundStyle(Theme.destructive)
                         .accessibilityIdentifier("faded-delete")
                 }
-                .font(LibraryFonts.preview)
+                .font(LibraryFonts.hint)
                 .buttonStyle(.borderless)
             }
         }
