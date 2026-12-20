@@ -160,8 +160,24 @@ extension EditorEngine {
     /// paragraph after a checklist does (178-2).
     func deleteBackward(at caret: Int) -> EditorKeyOutcome {
         let current = paragraph(at: caret)
+        let kind = blockKind(of: current)
+        let edited = { (location: Int) in EditorKeyOutcome.edited(NSRange(location: location, length: 0)) }
+        // A caret on a rule is the rule selected: it goes (171-3).
+        if kind.isRule { return edited(deleteRule(current)) }
         guard caret == current.content.location else { return .system }
-        if let path = blockKind(of: current).listPath {
+        if kind.isCode {
+            let lines = codeLines(of: current)
+            if lines.first != current, let before = previous(current) {
+                // Between two lines of one code block: they join.
+                return edited(replace(NSRange(location: NSMaxRange(before.content), length: 1), with: "", marks: []))
+            }
+            // An empty code block, or one at the very start of the note, becomes a
+            // paragraph outside every quote (CodeBlock's Backspace, `clearNodes`).
+            if (lines.first == lines.last && current.content.length == 0) || caret == 0 {
+                return edited(clearCode(current))
+            }
+        }
+        if let path = kind.listPath {
             storage.beginEditing()
             liftOneLevel([current])
             repairNesting()
@@ -174,8 +190,84 @@ extension EditorEngine {
             }
             return .edited(NSRange(location: caret, length: 0))
         }
+        let quotes = self.quotes(of: current)
+        if !quotes.isEmpty {
+            storage.beginEditing()
+            defer { storage.endEditing() }
+            pending = nil
+            let before = previous(current)
+            let beforeQuotes = before.map(self.quotes(of:)) ?? []
+            // Blockquote's Backspace: a block that is not the first in its quote leaves it.
+            // The first one: ProseMirror's `joinBackward` lifts it out too, unless a quote
+            // comes right before its own, and then the two quotes join.
+            if let before, beforeQuotes.starts(with: quotes) == false {
+                let shared = Self.sharedPrefix(beforeQuotes, quotes)
+                if beforeQuotes.count > shared {
+                    joinQuote(at: shared, startingAt: current, into: beforeQuotes[shared])
+                    return edited(caret)
+                }
+            }
+            liftOutOfQuote(current)
+            return edited(caret)
+        }
         guard let before = previous(current) else { return .system }
-        return .edited(NSRange(location: join(before, current), length: 0))
+        let beforeKind = blockKind(of: before)
+        let beforeQuotes = self.quotes(of: before)
+        if !beforeQuotes.isEmpty {
+            // After a quote. Blockquote's Backspace joins the text to the quote's last
+            // block when that is a paragraph, heading or code block directly in it.
+            // Otherwise (`joinBackward`) the block moves into the quote, last.
+            if beforeQuotes.count == 1, !beforeKind.isListItem, !beforeKind.isRule, !kind.isCode {
+                return edited(joinBlocks(before, current))
+            }
+            storage.beginEditing()
+            defer { storage.endEditing() }
+            pending = nil
+            let span = blockSpan(of: current)
+            setQuotes(from: span.first, through: span.last) { _ in [beforeQuotes[0]] }
+            repairNesting()
+            return edited(caret)
+        }
+        if beforeKind.isRule {
+            // An empty paragraph goes and the caret lands on the rule, which the web
+            // then has selected: the next Backspace deletes it, typing replaces it.
+            if current.content.length == 0, !kind.isListItem, !isMultilineCode(current) {
+                storage.beginEditing()
+                defer { storage.endEditing() }
+                pending = nil
+                if current.terminator != nil {
+                    storage.deleteCharacters(in: current.full)
+                } else if let terminator = before.terminator {
+                    lastBlock = .horizontalRule
+                    lastQuotes = beforeQuotes
+                    storage.deleteCharacters(in: NSRange(location: terminator, length: storage.length - terminator))
+                }
+                normalize(NSRange(location: before.content.location, length: 0))
+                repairNesting()
+                return edited(before.content.location)
+            }
+            return edited(deleteRule(before))
+        }
+        return edited(join(before, current))
+    }
+
+    /// A code block becomes a paragraph outside every quote, its lines joined by hard
+    /// breaks: Tiptap's `clearNodes` on the block. Returns the caret, at its start.
+    func clearCode(_ line: EditorParagraph) -> Int {
+        let lines = codeLines(of: line)
+        storage.beginEditing()
+        defer { storage.endEditing() }
+        pending = nil
+        var current = lines.last
+        while current.content.location > lines.first.content.location, let before = previous(current) {
+            storage.replaceCharacters(in: NSRange(location: NSMaxRange(before.content), length: 1), with: NSAttributedString(string: EditorText.hardBreakString, attributes: [.yidhanBlock: blockValue(of: before)]))
+            current = before
+        }
+        let joined = paragraph(at: lines.first.content.location)
+        setBlock(.paragraph, quotes: [], of: joined)
+        normalize(joined.full)
+        repairNesting()
+        return joined.content.location
     }
 
     /// Forward delete with a caret. `.system` when this is an ordinary delete inside a
@@ -197,10 +289,64 @@ extension EditorEngine {
     /// - anything else: the two blocks join.
     func deleteForward(at caret: Int) -> EditorKeyOutcome {
         let current = paragraph(at: caret)
-        guard caret == NSMaxRange(current.content), let after = next(current) else { return .system }
         let kind = blockKind(of: current)
+        if kind.isRule { return .edited(NSRange(location: deleteRule(current), length: 0)) }
+        guard caret == NSMaxRange(current.content), let after = next(current) else { return .system }
         let afterKind = blockKind(of: after)
         let stay = EditorKeyOutcome.edited(NSRange(location: caret, length: 0))
+        let quotes = self.quotes(of: current)
+        let afterQuotes = self.quotes(of: after)
+        if afterQuotes != quotes {
+            // A quote ends or starts here (171-3), as ProseMirror's `joinForward` and
+            // `deleteBarrier` handle it.
+            let shared = Self.sharedPrefix(quotes, afterQuotes)
+            if shared < quotes.count {
+                storage.beginEditing()
+                defer { storage.endEditing() }
+                pending = nil
+                if afterQuotes.count > shared {
+                    // Two quotes meet: they join.
+                    joinQuote(at: shared, startingAt: after, into: quotes[shared])
+                    return stay
+                }
+                // The block after the quote moves into it, last: a whole list, a whole
+                // code block, a rule, a paragraph or a heading.
+                let last: EditorParagraph
+                if afterKind.isListItem {
+                    last = endOfList(from: after)
+                } else {
+                    last = blockSpan(of: after).last
+                }
+                setQuotes(from: after, through: last) { quotes in Array(quotes.prefix(shared)) + [self.quotes(of: current)[shared]] + Array(quotes.dropFirst(shared)) }
+                repairNesting()
+                return stay
+            }
+            // A quote starts after this block.
+            if current.content.length == 0, !kind.isListItem, !isMultilineCode(current) {
+                return .edited(NSRange(location: join(current, after), length: 0))
+            }
+            storage.beginEditing()
+            defer { storage.endEditing() }
+            pending = nil
+            if let afterPath = afterKind.listPath {
+                if afterPath.depth == 1 { setKind(.paragraph, of: after) }
+                repairNesting()
+            } else {
+                liftOutOfQuote(after)
+            }
+            return stay
+        }
+        if afterKind.isRule {
+            deleteRule(after)
+            return stay
+        }
+        if kind.isCode, afterKind == kind {
+            // Two lines of one code block join.
+            return .edited(NSRange(location: replace(NSRange(location: caret, length: 1), with: "", marks: []), length: 0))
+        }
+        if kind.isListItem, afterKind.isCode {
+            return .edited(NSRange(location: join(current, after), length: 0))
+        }
         if let path = kind.listPath {
             if let afterPath = afterKind.listPath, path.depth == 1, afterPath.depth == 1,
                path.isTaskItem != afterPath.isTaskItem {
@@ -240,8 +386,8 @@ extension EditorEngine {
     /// exception it also makes: an empty paragraph or heading before a block is deleted
     /// whole, so the block keeps its own kind.
     func join(_ first: EditorParagraph, _ second: EditorParagraph) -> Int {
-        guard let terminator = first.terminator else { return first.content.location }
-        if first.content.length == 0, !blockKind(of: first).isListItem {
+        guard first.terminator != nil else { return first.content.location }
+        if first.content.length == 0, !blockKind(of: first).isListItem, !isMultilineCode(first) {
             storage.beginEditing()
             storage.deleteCharacters(in: first.full)
             normalize(NSRange(location: first.content.location, length: 0))
@@ -249,7 +395,7 @@ extension EditorEngine {
             pending = nil
             return first.content.location
         }
-        return replace(NSRange(location: terminator, length: 1), with: "", marks: [])
+        return joinBlocks(first, second)
     }
 
     /// Deletes a selection, as ProseMirror's `deleteSelection` (`deleteRange`) does.
@@ -279,6 +425,7 @@ extension EditorEngine {
         pending = nil
         if range.location == 0, NSMaxRange(range) == storage.length {
             lastBlock = .paragraph
+            lastQuotes = []
             storage.deleteCharacters(in: range)
             return 0
         }
@@ -315,12 +462,14 @@ extension EditorEngine {
         }
         if let before = previous(first), let terminator = before.terminator {
             let kind = blockKind(of: before)
+            lastQuotes = quotes(of: before)
             lastBlock = kind
             storage.deleteCharacters(in: NSRange(location: terminator, length: storage.length - terminator))
             normalize(NSRange(location: before.content.location, length: 0))
             return terminator
         }
         lastBlock = .paragraph
+        lastQuotes = []
         storage.deleteCharacters(in: NSRange(location: 0, length: storage.length))
         return 0
     }
@@ -636,9 +785,11 @@ extension EditorEngine {
 
     /// Gives a run of paragraphs one kind, in one attribute write.
     func setKind(_ kind: EditorBlockKind, from first: EditorParagraph, through last: EditorParagraph) {
-        if last.terminator == nil { lastBlock = kind }
-        let range = NSRange(location: first.content.location, length: NSMaxRange(last.full) - first.content.location)
-        if range.length > 0 { storage.addAttribute(.yidhanBlock, value: kind.attributeValue, range: range) }
+        var paragraph: EditorParagraph? = first
+        while let current = paragraph, current.content.location <= last.content.location {
+            setKind(kind, of: current)
+            paragraph = next(current)
+        }
     }
 
     /// Items go one level out: a top-level item becomes a paragraph, a nested one an
@@ -796,12 +947,18 @@ extension EditorEngine {
     /// that is no longer in a checklist loses its tick, so a tick never comes back when a
     /// list is made a checklist again. Running it on a tree changes nothing.
     public func repairNesting() {
+        repairBlocks()
         var open: [EditorListLevel] = []
         var seen: Set<EditorListLevel> = []
         var renamed: [EditorListLevel: EditorListLevel] = [:]
         var paragraph: EditorParagraph? = self.paragraph(at: 0)
+        var openQuotes: [Int] = []
         while let current = paragraph {
             defer { paragraph = next(current) }
+            // A list never runs across the edge of a quote (171-3).
+            let currentQuotes = quotes(of: current)
+            if currentQuotes != openQuotes { open = [] }
+            openQuotes = currentQuotes
             guard let itemPath = path(of: current) else {
                 open = []
                 continue

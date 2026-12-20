@@ -2,6 +2,8 @@
 /// after `sanitizeHtml`, byte for byte. Each rule comes from the web code and is pinned
 /// by the corpus (`scripts/note-html-corpus.mjs`, `web-note-html.json`):
 ///
+/// - Blocks (171-3): `<blockquote>` around its blocks, `<pre><code>…</code></pre>` with
+///   the code's text escaped as other text is and its whitespace kept, and `<hr>`.
 /// - Tags: `<p>`, `<h1>` to `<h3>`, `<ul>`, `<ol>`, `<li><p>…</p></li>`, with nested
 ///   lists after the item's paragraph (`<li><p>…</p><ul>…</ul></li>`), `<strong>`,
 ///   `<code>`, `<em>`, `<s>`, `<u>`, `<mark>`, `<a>`, and `<br>` with no slash. No
@@ -39,6 +41,16 @@ public enum NoteHTMLSerializer {
                 writeList(.ordered, items: items, into: &out)
             case .taskList(let items):
                 writeList(.task, items: items, into: &out)
+            case .blockquote(let blocks):
+                out += "<blockquote>"
+                out += serialize(EditableDocument(blocks: blocks))
+                out += "</blockquote>"
+            case .codeBlock(let code):
+                out += "<pre><code>"
+                writeEscaped(code.text, into: &out)
+                out += "</code></pre>"
+            case .horizontalRule:
+                out += "<hr>"
             }
         }
         return out
@@ -196,7 +208,17 @@ extension EditableDocument {
     ///    two for its own line structure.
     /// 3. Inline content is normalized: empty text dropped, same-mark neighbours joined.
     public func applyingSaveRules() -> EditableDocument {
-        var blocks = self.blocks.map { block -> EditableBlock in
+        var blocks = Self.settlingWhitespace(self.blocks)
+        if case .paragraph? = blocks.last {} else {
+            blocks.append(.paragraph([]))
+        }
+        return EditableDocument(blocks: blocks)
+    }
+
+    /// Rule 2 for every block, inside quotes too. A code block keeps its text as typed:
+    /// the web keeps whitespace there (`preserveWhitespace: 'full'`).
+    private static func settlingWhitespace(_ blocks: [EditableBlock]) -> [EditableBlock] {
+        blocks.map { block -> EditableBlock in
             switch block {
             case .paragraph(let content):
                 .paragraph(Self.settlingWhitespace(content))
@@ -208,12 +230,12 @@ extension EditableDocument {
                 .orderedList(items.map(Self.settlingWhitespace))
             case .taskList(let items):
                 .taskList(items.map(Self.settlingWhitespace))
+            case .blockquote(let blocks):
+                .blockquote(Self.settlingWhitespace(blocks))
+            case .codeBlock, .horizontalRule:
+                block
             }
         }
-        if case .paragraph? = blocks.last {} else {
-            blocks.append(.paragraph([]))
-        }
-        return EditableDocument(blocks: blocks)
     }
 
     /// Characters a save turns into a space before placing spaces.

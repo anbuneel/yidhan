@@ -47,7 +47,14 @@ public enum NoteCopyText {
 
     static func body(_ document: EditableDocument) -> String {
         var lines: [String] = []
-        for block in document.blocks {
+        blockLines(document.blocks, into: &lines)
+        return NoteValidation.ecmaScriptTrim(lines.joined(separator: "\n"))
+    }
+
+    /// Lines for blocks; a quote's lines each start with "> ", as a printed quote's do,
+    /// a rule is "---" and code is copied as it is (171-3).
+    private static func blockLines(_ blocks: [EditableBlock], into lines: inout [String]) {
+        for block in blocks {
             switch block {
             case .paragraph(let content), .heading(_, let content):
                 lines.append(line(content))
@@ -57,9 +64,18 @@ public enum NoteCopyText {
                 listLines(items, kind: .ordered, depth: 1, into: &lines)
             case .taskList(let items):
                 listLines(items, kind: .task, depth: 1, into: &lines)
+            case .blockquote(let quoted):
+                var inner: [String] = []
+                blockLines(quoted, into: &inner)
+                for text in inner {
+                    lines.append(contentsOf: text.split(separator: "\n", omittingEmptySubsequences: false).map { "> " + $0 })
+                }
+            case .codeBlock(let code):
+                lines.append(code.text)
+            case .horizontalRule:
+                lines.append("---")
             }
         }
-        return NoteValidation.ecmaScriptTrim(lines.joined(separator: "\n"))
     }
 
     /// A list's items, each nested list two spaces further in, as `line(_:)` indents a

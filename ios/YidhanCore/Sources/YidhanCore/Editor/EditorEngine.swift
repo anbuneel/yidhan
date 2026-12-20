@@ -18,6 +18,8 @@ public final class EditorEngine {
     public let storage: NSMutableAttributedString
     /// The kind of the last paragraph, which has no `\n` to carry it.
     public internal(set) var lastBlock: EditorBlockKind
+    /// The quotes the last paragraph is in, for the same reason (171-3).
+    public internal(set) var lastQuotes: [Int]
     public private(set) var emptyIsNoBlocks: Bool
     var lastListNumber: Int
     /// Marks chosen with a caret and nothing typed yet (ProseMirror's stored marks).
@@ -33,6 +35,7 @@ public final class EditorEngine {
         let content = EditorText.content(for: note.document)
         self.storage = storage
         lastBlock = content.lastBlock
+        lastQuotes = content.lastQuotes
         emptyIsNoBlocks = content.emptyIsNoBlocks
         lastListNumber = content.lastListNumber
         storage.setAttributedString(content.text)
@@ -43,6 +46,7 @@ public final class EditorEngine {
     func load(_ note: EditableNote) {
         let content = EditorText.content(for: note.document)
         lastBlock = content.lastBlock
+        lastQuotes = content.lastQuotes
         emptyIsNoBlocks = content.emptyIsNoBlocks
         lastListNumber = max(lastListNumber, content.lastListNumber)
         pending = nil
@@ -54,7 +58,7 @@ public final class EditorEngine {
 
     /// The model for what the text view holds now.
     public var document: EditableDocument {
-        EditorText.document(from: storage, lastBlock: lastBlock, emptyIsNoBlocks: emptyIsNoBlocks)
+        EditorText.document(from: storage, lastBlock: lastBlock, lastQuotes: lastQuotes, emptyIsNoBlocks: emptyIsNoBlocks)
     }
 
     public func paragraph(at location: Int) -> EditorParagraph {
@@ -63,6 +67,17 @@ public final class EditorEngine {
 
     public func blockKind(of paragraph: EditorParagraph) -> EditorBlockKind {
         EditorText.blockKind(of: paragraph, in: storage, lastBlock: lastBlock)
+    }
+
+    /// The quotes a paragraph is in, outermost first (171-3).
+    public func quotes(of paragraph: EditorParagraph) -> [Int] {
+        guard let terminator = paragraph.terminator else { return lastQuotes }
+        return EditorText.quotes(at: terminator, in: storage)
+    }
+
+    /// A paragraph's whole `.yidhanBlock` value: its quotes and its kind.
+    func blockValue(of paragraph: EditorParagraph) -> String {
+        EditorText.blockValue(blockKind(of: paragraph), quotes: quotes(of: paragraph))
     }
 
     // MARK: Normalizing
@@ -77,7 +92,18 @@ public final class EditorEngine {
         let clamped = NSRange(location: min(range.location, string.length), length: min(range.length, string.length - min(range.location, string.length)))
         let touched = EditorText.paragraphs(touching: clamped, in: string)
         for paragraph in touched where paragraph.full.length > 0 {
-            let kind = blockKind(of: paragraph).attributeValue
+            // A rule holds only its rule character; anything else makes it a paragraph,
+            // and code holds no marks (171-3).
+            let blockKind = self.blockKind(of: paragraph)
+            if blockKind.isRule, string.substring(with: paragraph.content) != EditorText.ruleString {
+                setBlock(.paragraph, quotes: quotes(of: paragraph), of: paragraph)
+            } else if blockKind.isCode, paragraph.content.length > 0 {
+                // A hard break in code is a new line: the same length, so a caret stays.
+                if string.substring(with: paragraph.content).contains(EditorText.hardBreakString) || hasMarks(in: paragraph.content) {
+                    settleCode(in: paragraph)
+                }
+            }
+            let kind = blockValue(of: paragraph)
             var uniform = true
             storage.enumerateAttribute(.yidhanBlock, in: paragraph.full, options: []) { value, _, stop in
                 if value as? String != kind { uniform = false; stop.pointee = true }
@@ -102,6 +128,8 @@ public final class EditorEngine {
     public func typingState(at selection: NSRange) -> (block: EditorBlockKind, marks: EditableMarks) {
         let paragraph = self.paragraph(at: selection.location)
         let block = blockKind(of: paragraph)
+        // Code and rules hold no marks.
+        guard block.holdsMarks else { return (block, []) }
         if selection.length == 0, let pending, pending.location == selection.location {
             return (block, pending.marks)
         }
@@ -144,7 +172,7 @@ public final class EditorEngine {
     /// The semantic attributes for typing at this selection.
     public func typingAttributes(at selection: NSRange) -> [NSAttributedString.Key: Any] {
         let state = typingState(at: selection)
-        return EditorText.attributes(block: state.block.attributeValue, marks: typingMarks(replacing: selection))
+        return EditorText.attributes(block: state.block.attributeValue, marks: state.block.holdsMarks ? typingMarks(replacing: selection) : [])
     }
 
     // MARK: Edits
@@ -156,15 +184,18 @@ public final class EditorEngine {
     @discardableResult
     public func replace(_ range: NSRange, with text: String, marks: EditableMarks) -> Int {
         let range = EditorText.graphemeAligned(range, in: string)
-        let kind = blockKind(of: paragraph(at: range.location))
+        let startParagraph = paragraph(at: range.location)
+        let kind = blockKind(of: startParagraph)
+        let quotes = self.quotes(of: startParagraph)
+        let value = EditorText.blockValue(kind, quotes: quotes)
         let endParagraph = paragraph(at: NSMaxRange(range))
         let endKind = blockKind(of: endParagraph)
         let endsInLastParagraph = endParagraph.terminator == nil
         let crossesParagraphs = endParagraph.content.location != paragraph(at: range.location).content.location
         let inserted = NSMutableAttributedString()
         for (index, line) in text.components(separatedBy: "\n").enumerated() {
-            if index > 0 { inserted.append(NSAttributedString(string: "\n", attributes: [.yidhanBlock: kind.attributeValue])) }
-            inserted.append(NSAttributedString(string: line, attributes: EditorText.attributes(block: kind.attributeValue, marks: marks)))
+            if index > 0 { inserted.append(NSAttributedString(string: "\n", attributes: [.yidhanBlock: value])) }
+            inserted.append(NSAttributedString(string: line, attributes: EditorText.attributes(block: value, marks: kind.holdsMarks ? marks : [])))
         }
         storage.beginEditing()
         storage.replaceCharacters(in: range, with: inserted)
@@ -173,9 +204,10 @@ public final class EditorEngine {
         // in. It is joined to the start paragraph now, so it takes that kind.
         let joined = paragraph(at: caret)
         if let terminator = joined.terminator {
-            storage.addAttribute(.yidhanBlock, value: kind.attributeValue, range: NSRange(location: terminator, length: 1))
+            storage.addAttribute(.yidhanBlock, value: value, range: NSRange(location: terminator, length: 1))
         } else if endsInLastParagraph {
             lastBlock = kind
+            lastQuotes = quotes
         }
         normalize(NSRange(location: range.location, length: inserted.length))
         // Across two lists at the same depth, the rest of the second list joins the
@@ -220,11 +252,29 @@ public final class EditorEngine {
         let range = EditorText.graphemeAligned(range, in: string)
         storage.beginEditing()
         defer { storage.endEditing() }
+        // Tiptap runs its input rules on Enter too, reading it as "\n": `>`, three
+        // backticks or `___` then Return makes the block (171-3).
+        if range.length == 0, let match = blockInputRuleMatch(typing: "\n", over: range) {
+            return applyBlockInputRule(match.rule, range: NSRange(location: match.range.location, length: match.range.length - 1))
+        }
         let start = range.length > 0 ? deleteSelection(range) : range.location
         let original = paragraph(at: start)
         let kind = blockKind(of: original)
+        if kind.isRule {
+            let caret = insertEmptyParagraph(after: original)
+            normalize(NSRange(location: caret, length: 0))
+            pending = nil
+            return caret
+        }
+        if kind.isCode {
+            pending = nil
+            return codeReturn(at: start, in: original)
+        }
         if kind.isListItem, original.content.length == 0, !hasNestedItems(original) {
             return liftEmptyItem(original)
+        }
+        if !kind.isListItem, original.content.length == 0, !quotes(of: original).isEmpty {
+            return liftEmptyBlock(original)
         }
         let atEnd = start >= NSMaxRange(original.content)
         let atStart = start == original.content.location
@@ -247,6 +297,10 @@ public final class EditorEngine {
     /// (`marksKeptOnSplit`).
     @discardableResult
     public func insertHardBreak(replacing range: NSRange) -> Int {
+        // In a code block, Shift-Return leaves it (`exitCode`); elsewhere a hard break.
+        let head = paragraph(at: NSMaxRange(range))
+        if blockKind(of: head).isCode { return exitCode(from: head) }
+        if blockKind(of: head).isRule { return insertParagraphBreak(replacing: range) }
         let marks = marksKeptOnSplit(range)
         let start = EditorText.graphemeAligned(range, in: string).location
         let caret = replace(range, with: EditorText.hardBreakString, marks: [])
@@ -312,12 +366,24 @@ public final class EditorEngine {
         }
         var changed = false
         storage.beginEditing()
-        for paragraph in selected {
+        // From the last paragraph back: a code block becomes one paragraph, its lines
+        // joined by hard breaks, which moves the paragraphs after it (171-3).
+        var done: Int?
+        for paragraph in selected.reversed() {
+            if let done, paragraph.content.location >= done { continue }
             let current = blockKind(of: paragraph)
-            guard !current.isListItem, current != kind else { continue }
-            setKind(kind, of: paragraph)
+            guard !current.isListItem, !current.isRule, current != kind else { continue }
+            if current.isCode {
+                let lines = codeLines(of: paragraph)
+                codeToParagraph(lines.first, lines.last)
+                setKind(kind, of: self.paragraph(at: lines.first.content.location))
+                done = lines.first.content.location
+            } else {
+                setKind(kind, of: paragraph)
+            }
             changed = true
         }
+        if changed { repairNesting() }
         storage.endEditing()
         return changed
     }
@@ -337,10 +403,19 @@ public final class EditorEngine {
         return true
     }
 
+    /// Gives a paragraph this kind; it stays in the quotes it is in.
     func setKind(_ kind: EditorBlockKind, of paragraph: EditorParagraph) {
-        if paragraph.terminator == nil { lastBlock = kind }
+        setBlock(kind, quotes: quotes(of: paragraph), of: paragraph)
+    }
+
+    /// Gives a paragraph this kind in these quotes (171-3).
+    func setBlock(_ kind: EditorBlockKind, quotes: [Int], of paragraph: EditorParagraph) {
+        if paragraph.terminator == nil {
+            lastBlock = kind
+            lastQuotes = quotes
+        }
         if paragraph.full.length > 0 {
-            storage.addAttribute(.yidhanBlock, value: kind.attributeValue, range: paragraph.full)
+            storage.addAttribute(.yidhanBlock, value: EditorText.blockValue(kind, quotes: quotes), range: paragraph.full)
         }
     }
 
@@ -359,6 +434,11 @@ public final class EditorEngine {
         while index < end {
             let unit = string.character(at: index)
             if unit == EditorText.paragraphSeparator { index += 1; continue }
+            // Code and rules hold no marks, so they do not count (171-3).
+            if !blockKind(of: paragraph(at: index)).holdsMarks {
+                index = NSMaxRange(paragraph(at: index).content)
+                continue
+            }
             let marks = EditorText.marks(at: index, in: storage)
             if unit == EditorText.hardBreak, marks.isEmpty { index += 1; continue }
             counted += 1
@@ -384,6 +464,8 @@ public final class EditorEngine {
     /// storage not at all.
     public func toggleMark(_ mark: EditableMarks, at selection: NSRange) {
         if selection.length == 0 {
+            // A mark cannot go in code (171-3).
+            guard blockKind(of: paragraph(at: selection.location)).holdsMarks else { return }
             var marks = typingState(at: selection).marks
             if marks.contains(mark) {
                 marks.subtract(mark)
@@ -398,8 +480,13 @@ public final class EditorEngine {
         storage.beginEditing()
         var index = range.location
         while index < NSMaxRange(range) {
+            let holder = paragraph(at: index)
+            if !blockKind(of: holder).holdsMarks {
+                index = max(index + 1, NSMaxRange(holder.full))
+                continue
+            }
             var marks = EditorText.marks(at: index, in: storage)
-            let piece = EditorText.markRun(at: index, in: storage, within: range)
+            let piece = EditorText.markRun(at: index, in: storage, within: NSIntersectionRange(range, holder.full))
             if remove { marks.subtract(mark) } else { marks = marks.adding(mark) }
             EditorText.setMarks(marks, range: piece, in: storage)
             index = NSMaxRange(piece)
@@ -425,10 +512,11 @@ public final class EditorEngine {
     public struct Snapshot: @unchecked Sendable {
         public let text: NSAttributedString
         public let lastBlock: EditorBlockKind
+        public var lastQuotes: [Int] = []
     }
 
     public func snapshot() -> Snapshot {
-        Snapshot(text: NSAttributedString(attributedString: storage), lastBlock: lastBlock)
+        Snapshot(text: NSAttributedString(attributedString: storage), lastBlock: lastBlock, lastQuotes: lastQuotes)
     }
 
     /// The storage as it was before an input method put marked text in it: the same
@@ -437,13 +525,14 @@ public final class EditorEngine {
     public func snapshot(excluding range: NSRange) -> Snapshot {
         let text = NSMutableAttributedString(attributedString: storage)
         if NSMaxRange(range) <= text.length { text.deleteCharacters(in: range) }
-        return Snapshot(text: text, lastBlock: lastBlock)
+        return Snapshot(text: text, lastBlock: lastBlock, lastQuotes: lastQuotes)
     }
 
     /// `lastBlock` is set first: replacing the storage runs the app's storage delegate,
     /// which reads the last paragraph's kind from it.
     public func restore(_ snapshot: Snapshot) {
         lastBlock = snapshot.lastBlock
+        lastQuotes = snapshot.lastQuotes
         pending = nil
         smartRuleUndo = nil
         storage.setAttributedString(snapshot.text)

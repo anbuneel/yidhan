@@ -1031,11 +1031,6 @@
       "markdown": "<ul><li><p>a</p><blockquote><p>b</p></blockquote></li></ul><p></p>"
     },
     {
-      "name": "refuse/listInBlockquote stored",
-      "html": "<blockquote><ul><li><p>a</p></li></ul></blockquote><p></p>",
-      "markdown": "<blockquote><ul><li><p>a</p></li></ul></blockquote><p></p>"
-    },
-    {
       "name": "refuse/boldTagB stored",
       "html": "<p><b>x</b></p>",
       "markdown": "<p>x</p>"
@@ -1211,22 +1206,22 @@
       "markdown": "`x`"
     },
     {
-      "name": "refuse/codeWithBlockquote stored",
+      "name": "mixed/codeMarkWithQuote stored",
       "html": "<p><code>a</code></p><blockquote><p>q</p></blockquote>",
       "markdown": "<p><code>a</code></p><blockquote><p>q</p></blockquote>"
     },
     {
-      "name": "refuse/codeWithBlockquote storedAfterFirstTransaction",
+      "name": "mixed/codeMarkWithQuote storedAfterFirstTransaction",
       "html": "<p><code>a</code></p><blockquote><p>q</p></blockquote><p></p>",
       "markdown": "<p><code>a</code></p><blockquote><p>q</p></blockquote><p></p>"
     },
     {
-      "name": "refuse/highlightWithCodeBlock stored",
+      "name": "mixed/highlightWithCodeBlock stored",
       "html": "<p><mark>a</mark></p><pre><code>x</code></pre><p></p>",
       "markdown": "<p><mark>a</mark></p><pre><code>x</code></pre><p></p>"
     },
     {
-      "name": "refuse/strikeWithRule stored",
+      "name": "mixed/strikeWithRule stored",
       "html": "<p><s>a</s></p><hr><p>b</p>",
       "markdown": "~~a~~\n\n---\n\nb"
     },
@@ -5784,6 +5779,1226 @@
       "name": "linkPaste/htmlLinkAroundAHeading storedAfterEdit",
       "html": "<p>ab<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com/\">T</a></p><p>x</p>",
       "markdown": "<p>ab<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com/\">T</a></p><p>x</p>"
+    },
+    {
+      "name": "code/linesAndBlankLines stored",
+      "html": "<pre><code>line one\n\nline three</code></pre><p></p>",
+      "markdown": "<pre><code>line one\n\nline three</code></pre><p></p>"
+    },
+    {
+      "name": "code/tabsSpacesAndEntities stored",
+      "html": "<pre><code>\tif (a &lt; b &amp;&amp; c &gt; d) {\n\n  x = \"y\";&nbsp;'z'\n}</code></pre><p></p>",
+      "markdown": "<pre><code>\tif (a &lt; b &amp;&amp; c &gt; d) {\n\n  x = \"y\";&nbsp;'z'\n}</code></pre><p></p>"
+    },
+    {
+      "name": "code/trailingNewline stored",
+      "html": "<pre><code>a\n</code></pre><p></p>",
+      "markdown": "<pre><code>a\n</code></pre><p></p>"
+    },
+    {
+      "name": "code/leadingNewline stored",
+      "html": "<pre><code>\na</code></pre><p></p>",
+      "markdown": "<pre><code>\na</code></pre><p></p>"
+    },
+    {
+      "name": "code/empty stored",
+      "html": "<pre><code></code></pre><p></p>",
+      "markdown": "<pre><code></code></pre><p></p>"
+    },
+    {
+      "name": "code/carriageReturns stored",
+      "html": "<pre><code>a\nb\nc</code></pre><p></p>",
+      "markdown": "<pre><code>a\nb\nc</code></pre><p></p>"
+    },
+    {
+      "name": "code/preWithoutCode stored",
+      "html": "<pre><code>plain pre</code></pre><p></p>",
+      "markdown": "<pre><code>plain pre</code></pre><p></p>"
+    },
+    {
+      "name": "code/marksInsideAreDropped stored",
+      "html": "<pre><code>a b c</code></pre><p></p>",
+      "markdown": "<pre><code>a b c</code></pre><p></p>"
+    },
+    {
+      "name": "code/breakInsideIsALine stored",
+      "html": "<pre><code>a\nb</code></pre><p></p>",
+      "markdown": "<pre><code>a\nb</code></pre><p></p>"
+    },
+    {
+      "name": "code/last stored",
+      "html": "<pre><code>a</code></pre>",
+      "markdown": "```\na\n```"
+    },
+    {
+      "name": "code/last storedAfterFirstTransaction",
+      "html": "<pre><code>a</code></pre><p></p>",
+      "markdown": "<pre><code>a</code></pre><p></p>"
+    },
+    {
+      "name": "code/longLine stored",
+      "html": "<pre><code>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</code></pre><p></p>",
+      "markdown": "<pre><code>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</code></pre><p></p>"
+    },
+    {
+      "name": "code/lineSeparator stored",
+      "html": "<pre><code>a\u2028b</code></pre><p></p>",
+      "markdown": "<pre><code>a\u2028b</code></pre><p></p>"
+    },
+    {
+      "name": "code/twoBlocks stored",
+      "html": "<pre><code>a</code></pre><pre><code>b</code></pre><p></p>",
+      "markdown": "<pre><code>a</code></pre><pre><code>b</code></pre><p></p>"
+    },
+    {
+      "name": "code/preWithoutCodeImported stored",
+      "html": "<pre>plain pre</pre>",
+      "markdown": "<pre>plain pre</pre>"
+    },
+    {
+      "name": "code/languageClass stored",
+      "html": "<pre><code class=\"language-js\">a</code></pre><p></p>",
+      "markdown": "<pre><code>a</code></pre><p></p>"
+    },
+    {
+      "name": "code/preAttribute stored",
+      "html": "<pre class=\"x\"><code>a</code></pre><p></p>",
+      "markdown": "<pre><code>a</code></pre><p></p>"
+    },
+    {
+      "name": "quote/paragraphs stored",
+      "html": "<blockquote><p>a</p><p>b</p></blockquote><p></p>",
+      "markdown": "<blockquote><p>a</p><p>b</p></blockquote><p></p>"
+    },
+    {
+      "name": "quote/last stored",
+      "html": "<blockquote><p>Quoted</p></blockquote>",
+      "markdown": "<blockquote><p>Quoted</p></blockquote>"
+    },
+    {
+      "name": "quote/empty stored",
+      "html": "<blockquote><p></p></blockquote><p></p>",
+      "markdown": "<blockquote><p></p></blockquote><p></p>"
+    },
+    {
+      "name": "quote/heading stored",
+      "html": "<blockquote><h2>h</h2><p>x</p></blockquote><p></p>",
+      "markdown": "<blockquote><h2>h</h2><p>x</p></blockquote><p></p>"
+    },
+    {
+      "name": "quote/holdsList stored",
+      "html": "<blockquote><ul><li><p>a</p></li></ul></blockquote><p></p>",
+      "markdown": "<blockquote><ul><li><p>a</p></li></ul></blockquote><p></p>"
+    },
+    {
+      "name": "quote/holdsNestedList stored",
+      "html": "<blockquote><ol><li><p>a</p><ol><li><p>b</p></li></ol></li></ol><p>c</p></blockquote><p></p>",
+      "markdown": "<blockquote><ol><li><p>a</p><ol><li><p>b</p></li></ol></li></ol><p>c</p></blockquote><p></p>"
+    },
+    {
+      "name": "quote/holdsChecklist stored",
+      "html": "<blockquote><ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>a</p></div></li></ul></blockquote><p></p>",
+      "markdown": "<blockquote><ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>a</p></div></li></ul></blockquote><p></p>"
+    },
+    {
+      "name": "quote/nested stored",
+      "html": "<blockquote><blockquote><p>a</p></blockquote><p>b</p></blockquote><p></p>",
+      "markdown": "<blockquote><blockquote><p>a</p></blockquote><p>b</p></blockquote><p></p>"
+    },
+    {
+      "name": "quote/holdsCode stored",
+      "html": "<blockquote><pre><code>x\n\ty</code></pre></blockquote><p></p>",
+      "markdown": "<blockquote><pre><code>x\n\ty</code></pre></blockquote><p></p>"
+    },
+    {
+      "name": "quote/holdsRule stored",
+      "html": "<blockquote><p>a</p><hr><p>b</p></blockquote><p></p>",
+      "markdown": "<blockquote><p>a</p><hr><p>b</p></blockquote><p></p>"
+    },
+    {
+      "name": "quote/endsInRule stored",
+      "html": "<blockquote><p>a</p><hr></blockquote><p></p>",
+      "markdown": "<blockquote><p>a</p><hr></blockquote><p></p>"
+    },
+    {
+      "name": "quote/bareText stored",
+      "html": "<blockquote><p>bare</p></blockquote><p></p>",
+      "markdown": "<blockquote><p>bare</p></blockquote><p></p>"
+    },
+    {
+      "name": "quote/styleDroppedByEditor stored",
+      "html": "<blockquote><p>q</p></blockquote><p></p>",
+      "markdown": "<blockquote><p>q</p></blockquote><p></p>"
+    },
+    {
+      "name": "quote/marksAndLink stored",
+      "html": "<blockquote><p><strong>b</strong> <em>i</em> <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">l</a></p></blockquote><p></p>",
+      "markdown": "<blockquote><p><strong>b</strong> <em>i</em> <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">l</a></p></blockquote><p></p>"
+    },
+    {
+      "name": "quote/twoQuotes stored",
+      "html": "<blockquote><p>a</p></blockquote><blockquote><p>b</p></blockquote><p></p>",
+      "markdown": "<blockquote><p>a</p></blockquote><blockquote><p>b</p></blockquote><p></p>"
+    },
+    {
+      "name": "quote/alignedParagraphInside stored",
+      "html": "<blockquote><p style=\"text-align: center;\">c</p></blockquote><p></p>",
+      "markdown": "<blockquote><p style=\"text-align: center;\">c</p></blockquote><p></p>"
+    },
+    {
+      "name": "quote/twoParagraphItemInside stored",
+      "html": "<blockquote><ul><li><p>a</p><p>b</p></li></ul></blockquote><p></p>",
+      "markdown": "<blockquote><ul><li><p>a</p><p>b</p></li></ul></blockquote><p></p>"
+    },
+    {
+      "name": "quote/emptyImported stored",
+      "html": "<blockquote></blockquote>",
+      "markdown": "<blockquote></blockquote>"
+    },
+    {
+      "name": "quote/classAttribute stored",
+      "html": "<blockquote class=\"x\"><p>q</p></blockquote><p></p>",
+      "markdown": "<blockquote><p>q</p></blockquote><p></p>"
+    },
+    {
+      "name": "rule/first stored",
+      "html": "<hr><p>a</p>",
+      "markdown": "---\n\na"
+    },
+    {
+      "name": "rule/last stored",
+      "html": "<p>a</p><hr>",
+      "markdown": "a\n\n---"
+    },
+    {
+      "name": "rule/last storedAfterFirstTransaction",
+      "html": "<p>a</p><hr><p></p>",
+      "markdown": "<p>a</p><hr><p></p>"
+    },
+    {
+      "name": "rule/two stored",
+      "html": "<p>a</p><hr><hr><p>b</p>",
+      "markdown": "a\n\n---\n\n---\n\nb"
+    },
+    {
+      "name": "rule/selfClosingVerbatim stored",
+      "html": "<p>a</p><hr/><p>b</p>",
+      "markdown": "a\n\n---\n\nb"
+    },
+    {
+      "name": "rule/classAttribute stored",
+      "html": "<p>a</p><hr class=\"x\"><p>b</p>",
+      "markdown": "<p>a</p><hr><p>b</p>"
+    },
+    {
+      "name": "blocks/everyBlock stored",
+      "html": "<h1>T</h1><blockquote><p>q <strong>b</strong></p><ul><li><p>i</p></li></ul></blockquote><pre><code>c\n\n\tt</code></pre><hr><p>end</p>",
+      "markdown": "<h1>T</h1><blockquote><p>q <strong>b</strong></p><ul><li><p>i</p></li></ul></blockquote><pre><code>c\n\n\tt</code></pre><hr><p>end</p>"
+    },
+    {
+      "name": "quoteEdit/returnSplits stored",
+      "html": "<blockquote><p>abcd</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>abcd</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/returnSplits storedAfterEdit",
+      "html": "<blockquote><p>ab</p><p>cd</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>ab</p><p>cd</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/returnInEmptyLast stored",
+      "html": "<blockquote><p>a</p><p></p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>a</p><p></p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/returnInEmptyLast storedAfterEdit",
+      "html": "<blockquote><p>a</p></blockquote><p></p><p>z</p>",
+      "markdown": "<blockquote><p>a</p></blockquote><p></p><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/returnInEmptyFirst stored",
+      "html": "<blockquote><p></p><p>a</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p></p><p>a</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/returnInEmptyFirst storedAfterEdit",
+      "html": "<p></p><blockquote><p>a</p></blockquote><p>z</p>",
+      "markdown": "<p></p><blockquote><p>a</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/returnInEmptyMiddle stored",
+      "html": "<blockquote><p>a</p><p></p><p>b</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>a</p><p></p><p>b</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/returnInEmptyMiddle storedAfterEdit",
+      "html": "<blockquote><p>a</p></blockquote><blockquote><p></p><p>b</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>a</p></blockquote><blockquote><p></p><p>b</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/returnInEmptyOnly stored",
+      "html": "<p>x</p><blockquote><p></p></blockquote><p>z</p>",
+      "markdown": "<p>x</p><blockquote><p></p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/returnInEmptyOnly storedAfterEdit",
+      "html": "<p>x</p><p></p><p>z</p>",
+      "markdown": "<p>x</p><p></p><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/returnInEmptyNested stored",
+      "html": "<blockquote><p>a</p><blockquote><p>b</p><p></p></blockquote></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>a</p><blockquote><p>b</p><p></p></blockquote></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/returnInEmptyNested storedAfterEdit",
+      "html": "<blockquote><p>a</p><blockquote><p>b</p></blockquote><p></p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>a</p><blockquote><p>b</p></blockquote><p></p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/returnInEmptyHeading stored",
+      "html": "<blockquote><p>a</p><h2></h2></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>a</p><h2></h2></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/returnInEmptyHeading storedAfterEdit",
+      "html": "<blockquote><p>a</p></blockquote><h2></h2><p>z</p>",
+      "markdown": "<blockquote><p>a</p></blockquote><h2></h2><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/hardBreak storedAfterEdit",
+      "html": "<blockquote><p>ab<br>xcd</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>ab<br>xcd</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceSecondBlock stored",
+      "html": "<blockquote><p>a</p><p>bc</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>a</p><p>bc</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceSecondBlock storedAfterEdit",
+      "html": "<blockquote><p>a</p></blockquote><p>bc</p><p>z</p>",
+      "markdown": "<blockquote><p>a</p></blockquote><p>bc</p><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceMiddleBlock stored",
+      "html": "<blockquote><p>a</p><p>bc</p><p>d</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>a</p><p>bc</p><p>d</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceMiddleBlock storedAfterEdit",
+      "html": "<blockquote><p>a</p></blockquote><p>bc</p><blockquote><p>d</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>a</p></blockquote><p>bc</p><blockquote><p>d</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceFirstBlockAfterParagraph stored",
+      "html": "<p>x</p><blockquote><p>ab</p><p>c</p></blockquote><p>z</p>",
+      "markdown": "<p>x</p><blockquote><p>ab</p><p>c</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceFirstBlockAfterParagraph storedAfterEdit",
+      "html": "<p>x</p><p>ab</p><blockquote><p>c</p></blockquote><p>z</p>",
+      "markdown": "<p>x</p><p>ab</p><blockquote><p>c</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceFirstBlockOfNote stored",
+      "html": "<blockquote><p>ab</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>ab</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceFirstBlockOfNote storedAfterEdit",
+      "html": "<p>ab</p><p>z</p>",
+      "markdown": "ab\n\nz"
+    },
+    {
+      "name": "quoteEdit/backspaceJoinsTwoQuotes stored",
+      "html": "<blockquote><p>a</p></blockquote><blockquote><p>b</p><p>c</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>a</p></blockquote><blockquote><p>b</p><p>c</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceJoinsTwoQuotes storedAfterEdit",
+      "html": "<blockquote><p>a</p><p>b</p><p>c</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>a</p><p>b</p><p>c</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceFirstOfNestedQuote stored",
+      "html": "<p>x</p><blockquote><blockquote><p>b</p></blockquote><p>c</p></blockquote><p>z</p>",
+      "markdown": "<p>x</p><blockquote><blockquote><p>b</p></blockquote><p>c</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceFirstOfNestedQuote storedAfterEdit",
+      "html": "<p>x</p><blockquote><p>b</p><p>c</p></blockquote><p>z</p>",
+      "markdown": "<p>x</p><blockquote><p>b</p><p>c</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceCodeInQuote stored",
+      "html": "<blockquote><p>y</p><pre><code>ab</code></pre></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>y</p><pre><code>ab</code></pre></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceCodeInQuote storedAfterEdit",
+      "html": "<blockquote><p>y</p></blockquote><pre><code>ab</code></pre><p>z</p>",
+      "markdown": "<blockquote><p>y</p></blockquote><pre><code>ab</code></pre><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceAfterQuoteJoinsText stored",
+      "html": "<blockquote><p>a</p></blockquote><p><strong>b</strong>c</p><p>z</p>",
+      "markdown": "<blockquote><p>a</p></blockquote><p><strong>b</strong>c</p><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceAfterQuoteJoinsText storedAfterEdit",
+      "html": "<blockquote><p>a<strong>b</strong>c</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>a<strong>b</strong>c</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceEmptyAfterQuote storedAfterEdit",
+      "html": "<blockquote><p>a</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>a</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceHeadingAfterQuote stored",
+      "html": "<blockquote><p>a</p></blockquote><h2>h</h2><p>z</p>",
+      "markdown": "<blockquote><p>a</p></blockquote><h2>h</h2><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceHeadingAfterQuote storedAfterEdit",
+      "html": "<blockquote><p>ah</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>ah</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceAfterQuoteEndingInList stored",
+      "html": "<blockquote><ul><li><p>a</p></li></ul></blockquote><p>b</p><p>z</p>",
+      "markdown": "<blockquote><ul><li><p>a</p></li></ul></blockquote><p>b</p><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceAfterQuoteEndingInList storedAfterEdit",
+      "html": "<blockquote><ul><li><p>a</p></li></ul><p>b</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><ul><li><p>a</p></li></ul><p>b</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceAfterQuoteEndingInRule stored",
+      "html": "<blockquote><p>a</p><hr></blockquote><p>b</p><p>z</p>",
+      "markdown": "<blockquote><p>a</p><hr></blockquote><p>b</p><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceAfterQuoteEndingInRule storedAfterEdit",
+      "html": "<blockquote><p>a</p><hr><p>b</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>a</p><hr><p>b</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceAfterNestedQuote stored",
+      "html": "<blockquote><p>a</p><blockquote><p>b</p></blockquote></blockquote><p>cd</p><p>z</p>",
+      "markdown": "<blockquote><p>a</p><blockquote><p>b</p></blockquote></blockquote><p>cd</p><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceAfterNestedQuote storedAfterEdit",
+      "html": "<blockquote><p>a</p><blockquote><p>b</p></blockquote><p>cd</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>a</p><blockquote><p>b</p></blockquote><p>cd</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceFirstItemInQuote stored",
+      "html": "<blockquote><ul><li><p>b</p></li></ul></blockquote><p>z</p>",
+      "markdown": "<blockquote><ul><li><p>b</p></li></ul></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceFirstItemInQuote storedAfterEdit",
+      "html": "<blockquote><p>b</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>b</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceItemAfterParagraphInQuote stored",
+      "html": "<blockquote><p>a</p><ul><li><p>b</p></li></ul></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>a</p><ul><li><p>b</p></li></ul></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/backspaceItemAfterParagraphInQuote storedAfterEdit",
+      "html": "<blockquote><p>a</p><p>b</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>a</p><p>b</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/deleteBeforeQuote storedAfterEdit",
+      "html": "<p>x</p><p>b</p><blockquote><p>c</p></blockquote><p>z</p>",
+      "markdown": "<p>x</p><p>b</p><blockquote><p>c</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/deleteEmptyBeforeQuote stored",
+      "html": "<p></p><blockquote><p>b</p></blockquote><p>z</p>",
+      "markdown": "<p></p><blockquote><p>b</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/deleteBeforeQuoteStartingWithList stored",
+      "html": "<p>x</p><blockquote><ul><li><p>b</p></li></ul></blockquote><p>z</p>",
+      "markdown": "<p>x</p><blockquote><ul><li><p>b</p></li></ul></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/deleteBeforeQuoteStartingWithList storedAfterEdit",
+      "html": "<p>x</p><blockquote><p>b</p></blockquote><p>z</p>",
+      "markdown": "<p>x</p><blockquote><p>b</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/deleteAtEndOfQuoteBeforeList stored",
+      "html": "<blockquote><p>a</p></blockquote><ul><li><p>b</p></li><li><p>c</p></li></ul><p>z</p>",
+      "markdown": "<blockquote><p>a</p></blockquote><ul><li><p>b</p></li><li><p>c</p></li></ul><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/deleteAtEndOfQuoteBeforeList storedAfterEdit",
+      "html": "<blockquote><p>a</p><ul><li><p>b</p></li><li><p>c</p></li></ul></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>a</p><ul><li><p>b</p></li><li><p>c</p></li></ul></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/deleteAtEndOfQuoteBeforeCode stored",
+      "html": "<blockquote><p>a</p></blockquote><pre><code>b\nc</code></pre><p>z</p>",
+      "markdown": "<blockquote><p>a</p></blockquote><pre><code>b\nc</code></pre><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/deleteAtEndOfQuoteBeforeCode storedAfterEdit",
+      "html": "<blockquote><p>a</p><pre><code>b\nc</code></pre></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>a</p><pre><code>b\nc</code></pre></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/deleteJoinsTwoQuotes stored",
+      "html": "<blockquote><p>a</p></blockquote><blockquote><p>b</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>a</p></blockquote><blockquote><p>b</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/commandWrapsSelection storedAfterEdit",
+      "html": "<blockquote><p>ab</p><p>cd</p></blockquote><p>ef</p>",
+      "markdown": "<blockquote><p>ab</p><p>cd</p></blockquote><p>ef</p>"
+    },
+    {
+      "name": "quoteEdit/commandWrapsHeading stored",
+      "html": "<h2>ab</h2><p>z</p>",
+      "markdown": "## ab\n\nz"
+    },
+    {
+      "name": "quoteEdit/commandWrapsHeading storedAfterEdit",
+      "html": "<blockquote><h2>ab</h2></blockquote><p>z</p>",
+      "markdown": "<blockquote><h2>ab</h2></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/commandWrapsParagraphAndList stored",
+      "html": "<p>x</p><ul><li><p>ab</p></li></ul><p></p>",
+      "markdown": "<p>x</p><ul><li><p>ab</p></li></ul><p></p>"
+    },
+    {
+      "name": "quoteEdit/commandWrapsParagraphAndList storedAfterEdit",
+      "html": "<blockquote><p>x</p><ul><li><p>ab</p></li></ul></blockquote><p></p>",
+      "markdown": "<blockquote><p>x</p><ul><li><p>ab</p></li></ul></blockquote><p></p>"
+    },
+    {
+      "name": "quoteEdit/commandWrapsCode stored",
+      "html": "<pre><code>ab\ncd</code></pre><p>z</p>",
+      "markdown": "```\nab\ncd\n```\n\nz"
+    },
+    {
+      "name": "quoteEdit/commandWrapsCode storedAfterEdit",
+      "html": "<blockquote><pre><code>ab\ncd</code></pre></blockquote><p>z</p>",
+      "markdown": "<blockquote><pre><code>ab\ncd</code></pre></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/commandLiftsMiddle storedAfterEdit",
+      "html": "<blockquote><p>a</p></blockquote><p>b</p><blockquote><p>c</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>a</p></blockquote><p>b</p><blockquote><p>c</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/commandLiftsNested stored",
+      "html": "<blockquote><p>a</p><blockquote><p>b</p></blockquote></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>a</p><blockquote><p>b</p></blockquote></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/commandInListInQuote stored",
+      "html": "<blockquote><ul><li><p>a</p></li><li><p>b</p></li></ul></blockquote><p>z</p>",
+      "markdown": "<blockquote><ul><li><p>a</p></li><li><p>b</p></li></ul></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/commandNestsQuoteAndParagraph stored",
+      "html": "<blockquote><p>a</p></blockquote><p>b</p><p>z</p>",
+      "markdown": "<blockquote><p>a</p></blockquote><p>b</p><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/commandNestsQuoteAndParagraph storedAfterEdit",
+      "html": "<blockquote><blockquote><p>a</p></blockquote><p>b</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><blockquote><p>a</p></blockquote><p>b</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/inputRule storedAfterEdit",
+      "html": "<p>x</p><blockquote><p>quoted</p></blockquote><p></p>",
+      "markdown": "<p>x</p><blockquote><p>quoted</p></blockquote><p></p>"
+    },
+    {
+      "name": "quoteEdit/inputRuleKeepsText stored",
+      "html": "<p>x</p><p>tail</p>",
+      "markdown": "x\n\ntail"
+    },
+    {
+      "name": "quoteEdit/inputRuleKeepsText storedAfterEdit",
+      "html": "<p>x</p><blockquote><p>tail</p></blockquote><p></p>",
+      "markdown": "<p>x</p><blockquote><p>tail</p></blockquote><p></p>"
+    },
+    {
+      "name": "quoteEdit/inputRuleNests stored",
+      "html": "<blockquote><p></p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p></p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/inputRuleNests storedAfterEdit",
+      "html": "<blockquote><blockquote><p></p></blockquote></blockquote><p>z</p>",
+      "markdown": "<blockquote><blockquote><p></p></blockquote></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/inputRuleMidLineDoesNothing storedAfterEdit",
+      "html": "<p>ab &gt; c</p>",
+      "markdown": "ab > c"
+    },
+    {
+      "name": "quoteEdit/inputRuleInListItemDoesNothing stored",
+      "html": "<ul><li><p></p></li></ul><p>z</p>",
+      "markdown": "<ul><li><p></p></li></ul><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/inputRuleInListItemDoesNothing storedAfterEdit",
+      "html": "<ul><li><p>&gt; x</p></li></ul><p>z</p>",
+      "markdown": "<ul><li><p>&gt; x</p></li></ul><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/inputRuleUndoneByBackspace storedAfterEdit",
+      "html": "<p>x</p><p>&gt; y</p>",
+      "markdown": "<p>x</p><p>&gt; y</p>"
+    },
+    {
+      "name": "quoteEdit/returnAfterGreaterThan stored",
+      "html": "<p>x</p><p>&gt;</p><p>z</p>",
+      "markdown": "x\n\n>\n\nz"
+    },
+    {
+      "name": "quoteEdit/boldInQuote storedAfterEdit",
+      "html": "<blockquote><p><strong>ab</strong></p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p><strong>ab</strong></p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/listInQuote storedAfterEdit",
+      "html": "<blockquote><ul><li><p>ab</p></li></ul></blockquote><p>z</p>",
+      "markdown": "<blockquote><ul><li><p>ab</p></li></ul></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/tabInListInQuote storedAfterEdit",
+      "html": "<blockquote><ul><li><p>a</p><ul><li><p>b</p></li></ul></li></ul></blockquote><p>z</p>",
+      "markdown": "<blockquote><ul><li><p>a</p><ul><li><p>b</p></li></ul></li></ul></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/selectionIntoQuote stored",
+      "html": "<p>ab</p><blockquote><p>cd</p></blockquote><p>z</p>",
+      "markdown": "<p>ab</p><blockquote><p>cd</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/selectionIntoQuote storedAfterEdit",
+      "html": "<p>ad</p><p>z</p>",
+      "markdown": "ad\n\nz"
+    },
+    {
+      "name": "quoteEdit/selectionOutOfQuote stored",
+      "html": "<blockquote><p>ab</p></blockquote><p>cd</p><p>z</p>",
+      "markdown": "<blockquote><p>ab</p></blockquote><p>cd</p><p>z</p>"
+    },
+    {
+      "name": "quoteEdit/selectionOutOfQuote storedAfterEdit",
+      "html": "<blockquote><p>ad</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>ad</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "codeEdit/returnAddsLine stored",
+      "html": "<pre><code>abcd</code></pre><p>z</p>",
+      "markdown": "```\nabcd\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/returnKeepsNoIndent stored",
+      "html": "<pre><code>  ab</code></pre><p>z</p>",
+      "markdown": "```\n  ab\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/returnKeepsNoIndent storedAfterEdit",
+      "html": "<pre><code>  ab\nc</code></pre><p>z</p>",
+      "markdown": "```\n  ab\nc\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/tripleReturnLeaves stored",
+      "html": "<pre><code>a</code></pre><p>z</p>",
+      "markdown": "```\na\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/tripleReturnLeaves storedAfterEdit",
+      "html": "<pre><code>a</code></pre><p>X</p><p>z</p>",
+      "markdown": "```\na\n```\n\nX\n\nz"
+    },
+    {
+      "name": "codeEdit/returnAfterBlankLinesInside stored",
+      "html": "<pre><code>a\n\nb</code></pre><p>z</p>",
+      "markdown": "```\na\n\nb\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/returnAfterBlankLinesInside storedAfterEdit",
+      "html": "<pre><code>a\n\n\nb</code></pre><p>z</p>",
+      "markdown": "<pre><code>a\n\n\nb</code></pre><p>z</p>"
+    },
+    {
+      "name": "codeEdit/shiftReturnLeaves storedAfterEdit",
+      "html": "<pre><code>ab\ncd</code></pre><p>x</p><p>z</p>",
+      "markdown": "```\nab\ncd\n```\n\nx\n\nz"
+    },
+    {
+      "name": "codeEdit/shiftReturnKeepsSelection stored",
+      "html": "<pre><code>abc\nde</code></pre><p>z</p>",
+      "markdown": "```\nabc\nde\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/shiftReturnKeepsSelection storedAfterEdit",
+      "html": "<pre><code>abc\nde</code></pre><p>X</p><p>z</p>",
+      "markdown": "```\nabc\nde\n```\n\nX\n\nz"
+    },
+    {
+      "name": "codeEdit/shiftReturnInQuote stored",
+      "html": "<blockquote><pre><code>ab</code></pre></blockquote><p>z</p>",
+      "markdown": "<blockquote><pre><code>ab</code></pre></blockquote><p>z</p>"
+    },
+    {
+      "name": "codeEdit/shiftReturnInQuote storedAfterEdit",
+      "html": "<blockquote><pre><code>ab</code></pre><p>x</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><pre><code>ab</code></pre><p>x</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "codeEdit/backspaceEmptyBlock stored",
+      "html": "<p>x</p><pre><code></code></pre><p>z</p>",
+      "markdown": "x\n\n```\n\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/backspaceAtStartOfNote stored",
+      "html": "<pre><code>ab</code></pre><p>z</p>",
+      "markdown": "```\nab\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/backspaceEmptyBlockInQuote stored",
+      "html": "<blockquote><p>y</p><pre><code></code></pre></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>y</p><pre><code></code></pre></blockquote><p>z</p>"
+    },
+    {
+      "name": "codeEdit/backspaceEmptyBlockInQuote storedAfterEdit",
+      "html": "<blockquote><p>y</p></blockquote><p></p><p>z</p>",
+      "markdown": "<blockquote><p>y</p></blockquote><p></p><p>z</p>"
+    },
+    {
+      "name": "codeEdit/backspaceJoinsParagraph stored",
+      "html": "<p>x</p><pre><code>ab\ncd</code></pre><p>z</p>",
+      "markdown": "x\n\n```\nab\ncd\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/backspaceJoinsParagraph storedAfterEdit",
+      "html": "<p>xab<br>cd</p><p>z</p>",
+      "markdown": "xab\ncd\n\nz"
+    },
+    {
+      "name": "codeEdit/backspaceJoinsHeading stored",
+      "html": "<h2>x</h2><pre><code>ab\ncd</code></pre><p>z</p>",
+      "markdown": "## x\n\n```\nab\ncd\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/backspaceJoinsHeading storedAfterEdit",
+      "html": "<h2>xab<br>cd</h2><p>z</p>",
+      "markdown": "<h2>xab<br>cd</h2><p>z</p>"
+    },
+    {
+      "name": "codeEdit/backspaceJoinsListItem stored",
+      "html": "<ul><li><p>x</p></li></ul><pre><code>ab\ncd</code></pre><p>z</p>",
+      "markdown": "<ul><li><p>x</p></li></ul><pre><code>ab\ncd</code></pre><p>z</p>"
+    },
+    {
+      "name": "codeEdit/backspaceJoinsListItem storedAfterEdit",
+      "html": "<ul><li><p>xab\ncd</p></li></ul><p>z</p>",
+      "markdown": "<ul><li><p>xab\ncd</p></li></ul><p>z</p>"
+    },
+    {
+      "name": "codeEdit/backspaceJoinsCode stored",
+      "html": "<pre><code>x\ny</code></pre><pre><code>ab\ncd</code></pre><p>z</p>",
+      "markdown": "```\nx\ny\n```\n\n```\nab\ncd\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/backspaceJoinsCode storedAfterEdit",
+      "html": "<pre><code>x\nyab\ncd</code></pre><p>z</p>",
+      "markdown": "```\nx\nyab\ncd\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/backspaceAfterRule stored",
+      "html": "<p>a</p><hr><pre><code>ab\ncd</code></pre><p>z</p>",
+      "markdown": "a\n\n---\n\n```\nab\ncd\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/backspaceAfterRule storedAfterEdit",
+      "html": "<p>a</p><pre><code>ab\ncd</code></pre><p>z</p>",
+      "markdown": "a\n\n```\nab\ncd\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/backspaceParagraphIntoCode stored",
+      "html": "<pre><code>ab</code></pre><p><strong>c</strong>d<br>e</p><p>z</p>",
+      "markdown": "```\nab\n```\n\n**c**d\ne\n\nz"
+    },
+    {
+      "name": "codeEdit/backspaceParagraphIntoCode storedAfterEdit",
+      "html": "<pre><code>abcd\ne</code></pre><p>z</p>",
+      "markdown": "```\nabcd\ne\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/backspaceEmptyParagraphAfterCode stored",
+      "html": "<pre><code>ab</code></pre><p></p><p>z</p>",
+      "markdown": "<pre><code>ab</code></pre><p></p><p>z</p>"
+    },
+    {
+      "name": "codeEdit/deleteCodeBeforeParagraph stored",
+      "html": "<pre><code>ab\ncd</code></pre><p><em>e</em>f</p><p>z</p>",
+      "markdown": "```\nab\ncd\n```\n\n*e*f\n\nz"
+    },
+    {
+      "name": "codeEdit/deleteCodeBeforeParagraph storedAfterEdit",
+      "html": "<pre><code>ab\ncdef</code></pre><p>z</p>",
+      "markdown": "```\nab\ncdef\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/deleteCodeBeforeList stored",
+      "html": "<pre><code>ab</code></pre><ul><li><p>c</p></li></ul><p>z</p>",
+      "markdown": "<pre><code>ab</code></pre><ul><li><p>c</p></li></ul><p>z</p>"
+    },
+    {
+      "name": "codeEdit/deleteCodeBeforeList storedAfterEdit",
+      "html": "<pre><code>ab</code></pre><p>c</p><p>z</p>",
+      "markdown": "```\nab\n```\n\nc\n\nz"
+    },
+    {
+      "name": "codeEdit/deleteCodeBeforeQuote stored",
+      "html": "<pre><code>ab</code></pre><blockquote><p>c</p></blockquote><p>z</p>",
+      "markdown": "<pre><code>ab</code></pre><blockquote><p>c</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "codeEdit/deleteEmptyCode stored",
+      "html": "<pre><code></code></pre><p>a</p><p>z</p>",
+      "markdown": "```\n\n```\n\na\n\nz"
+    },
+    {
+      "name": "codeEdit/deleteEmptyCode storedAfterEdit",
+      "html": "<p>a</p><p>z</p>",
+      "markdown": "a\n\nz"
+    },
+    {
+      "name": "codeEdit/deleteLastEmptyLine stored",
+      "html": "<pre><code>a\n</code></pre><p>b</p><p>z</p>",
+      "markdown": "```\na\n\n```\n\nb\n\nz"
+    },
+    {
+      "name": "codeEdit/deleteLastEmptyLine storedAfterEdit",
+      "html": "<pre><code>a\nb</code></pre><p>z</p>",
+      "markdown": "```\na\nb\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/commandMakesCode stored",
+      "html": "<p><strong>a</strong>b<br>c</p><p>z</p>",
+      "markdown": "**a**b\nc\n\nz"
+    },
+    {
+      "name": "codeEdit/commandMakesCode storedAfterEdit",
+      "html": "<pre><code>ab\nc</code></pre><p>z</p>",
+      "markdown": "```\nab\nc\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/commandOnTwoParagraphs stored",
+      "html": "<p>ab</p><p>cd</p><p>z</p>",
+      "markdown": "ab\n\ncd\n\nz"
+    },
+    {
+      "name": "codeEdit/commandOnTwoParagraphs storedAfterEdit",
+      "html": "<pre><code>ab</code></pre><pre><code>cd</code></pre><p>z</p>",
+      "markdown": "```\nab\n```\n\n```\ncd\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/commandOnListItem storedAfterEdit",
+      "html": "<ul><li><p>a</p></li></ul><pre><code>b</code></pre><ul><li><p>c</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p></li></ul><pre><code>b</code></pre><ul><li><p>c</p></li></ul><p></p>"
+    },
+    {
+      "name": "codeEdit/commandOnParagraphAndList stored",
+      "html": "<p>x</p><ul><li><p>a</p></li></ul><p></p>",
+      "markdown": "<p>x</p><ul><li><p>a</p></li></ul><p></p>"
+    },
+    {
+      "name": "codeEdit/commandOnParagraphAndList storedAfterEdit",
+      "html": "<pre><code>x</code></pre><ul><li><p>a</p></li></ul><p></p>",
+      "markdown": "<pre><code>x</code></pre><ul><li><p>a</p></li></ul><p></p>"
+    },
+    {
+      "name": "codeEdit/commandOff storedAfterEdit",
+      "html": "<p>ab<br>cd</p><p>z</p>",
+      "markdown": "ab\ncd\n\nz"
+    },
+    {
+      "name": "codeEdit/commandOffInQuote storedAfterEdit",
+      "html": "<blockquote><p>ab<br>cd</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>ab<br>cd</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "codeEdit/commandOnCodeAndParagraph stored",
+      "html": "<pre><code>a</code></pre><p>b</p><p>z</p>",
+      "markdown": "```\na\n```\n\nb\n\nz"
+    },
+    {
+      "name": "codeEdit/commandOnCodeAndParagraph storedAfterEdit",
+      "html": "<pre><code>a</code></pre><pre><code>b</code></pre><p>z</p>",
+      "markdown": "```\na\n```\n\n```\nb\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/headingOnCode stored",
+      "html": "<pre><code>ab\ncd</code></pre><p></p>",
+      "markdown": "<pre><code>ab\ncd</code></pre><p></p>"
+    },
+    {
+      "name": "codeEdit/headingOnCode storedAfterEdit",
+      "html": "<h2>ab<br>cd</h2><p></p>",
+      "markdown": "<h2>ab<br>cd</h2><p></p>"
+    },
+    {
+      "name": "codeEdit/inputRule storedAfterEdit",
+      "html": "<p>x</p><pre><code>ab</code></pre><p></p>",
+      "markdown": "<p>x</p><pre><code>ab</code></pre><p></p>"
+    },
+    {
+      "name": "codeEdit/inputRuleWithLanguage storedAfterEdit",
+      "html": "<p>x</p><pre><code></code></pre><p></p>",
+      "markdown": "<p>x</p><pre><code></code></pre><p></p>"
+    },
+    {
+      "name": "codeEdit/inputRuleTildes storedAfterEdit",
+      "html": "<p>x</p><pre><code>tail</code></pre><p></p>",
+      "markdown": "<p>x</p><pre><code>tail</code></pre><p></p>"
+    },
+    {
+      "name": "codeEdit/inputRuleKeepsTextWithoutMarks stored",
+      "html": "<p>x</p><p><strong>bo</strong>ld<br>two</p>",
+      "markdown": "x\n\n**bo**ld\ntwo"
+    },
+    {
+      "name": "codeEdit/inputRuleKeepsTextWithoutMarks storedAfterEdit",
+      "html": "<p>x</p><pre><code>bold\ntwo</code></pre><p></p>",
+      "markdown": "<p>x</p><pre><code>bold\ntwo</code></pre><p></p>"
+    },
+    {
+      "name": "codeEdit/inputRuleInHeading storedAfterEdit",
+      "html": "<pre><code></code></pre><p>z</p>",
+      "markdown": "```\n\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/inputRuleInQuote storedAfterEdit",
+      "html": "<blockquote><pre><code></code></pre></blockquote><p>z</p>",
+      "markdown": "<blockquote><pre><code></code></pre></blockquote><p>z</p>"
+    },
+    {
+      "name": "codeEdit/inputRuleAfterCode stored",
+      "html": "<pre><code>a</code></pre><p></p><p>z</p>",
+      "markdown": "<pre><code>a</code></pre><p></p><p>z</p>"
+    },
+    {
+      "name": "codeEdit/inputRuleAfterCode storedAfterEdit",
+      "html": "<pre><code>a</code></pre><pre><code></code></pre><p>z</p>",
+      "markdown": "```\na\n```\n\n```\n\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/inputRuleMidLineDoesNothing storedAfterEdit",
+      "html": "<p>ab ``` c</p>",
+      "markdown": "ab ``` c"
+    },
+    {
+      "name": "codeEdit/inputRuleInListItemDoesNothing storedAfterEdit",
+      "html": "<ul><li><p>``` x</p></li></ul><p>z</p>",
+      "markdown": "<ul><li><p>``` x</p></li></ul><p>z</p>"
+    },
+    {
+      "name": "codeEdit/inputRuleUndoneByBackspace storedAfterEdit",
+      "html": "<p>x</p><p>``` y</p>",
+      "markdown": "x\n\n``` y"
+    },
+    {
+      "name": "codeEdit/returnAfterBackticks stored",
+      "html": "<p>x</p><p>```</p><p>z</p>",
+      "markdown": "x\n\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/noSmartTypography storedAfterEdit",
+      "html": "<pre><code>say \"hi\" -- don't...</code></pre><p>z</p>",
+      "markdown": "```\nsay \"hi\" -- don't...\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/noBoldAtCaret storedAfterEdit",
+      "html": "<pre><code>axb</code></pre><p>z</p>",
+      "markdown": "```\naxb\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/boldAcrossCodeAndParagraph stored",
+      "html": "<pre><code>ab</code></pre><p>cd</p><p>z</p>",
+      "markdown": "```\nab\n```\n\ncd\n\nz"
+    },
+    {
+      "name": "codeEdit/boldAcrossCodeAndParagraph storedAfterEdit",
+      "html": "<pre><code>ab</code></pre><p><strong>cd</strong></p><p>z</p>",
+      "markdown": "```\nab\n```\n\n**cd**\n\nz"
+    },
+    {
+      "name": "codeEdit/noAutolink storedAfterEdit",
+      "html": "<pre><code>see example.com </code></pre><p>z</p>",
+      "markdown": "```\nsee example.com \n```\n\nz"
+    },
+    {
+      "name": "codeEdit/noBlockInputRules storedAfterEdit",
+      "html": "<pre><code>&gt; ``` --- x</code></pre><p>z</p>",
+      "markdown": "<pre><code>&gt; ``` --- x</code></pre><p>z</p>"
+    },
+    {
+      "name": "codeEdit/pasteTextKeepsLines storedAfterEdit",
+      "html": "<pre><code>ax\n\ty\nzb</code></pre><p>z</p>",
+      "markdown": "```\nax\n\ty\nzb\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/pasteTextCarriageReturns storedAfterEdit",
+      "html": "<pre><code>ax\ny\nzb</code></pre><p>z</p>",
+      "markdown": "```\nax\ny\nzb\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/pasteAddressOverSelection storedAfterEdit",
+      "html": "<pre><code>ahttps://example.comd</code></pre><p>z</p>",
+      "markdown": "```\nahttps://example.comd\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/selectionFromCodeIntoParagraph storedAfterEdit",
+      "html": "<pre><code>ad</code></pre><p>z</p>",
+      "markdown": "```\nad\n```\n\nz"
+    },
+    {
+      "name": "codeEdit/selectionFromParagraphIntoCode stored",
+      "html": "<p>ab</p><pre><code>cd</code></pre><p>z</p>",
+      "markdown": "ab\n\n```\ncd\n```\n\nz"
+    },
+    {
+      "name": "ruleEdit/commandInMiddle storedAfterEdit",
+      "html": "<p>ab</p><hr><p>Xcd</p>",
+      "markdown": "ab\n\n---\n\nXcd"
+    },
+    {
+      "name": "ruleEdit/commandInEmptyParagraph stored",
+      "html": "<p>a</p><p></p><p>z</p>",
+      "markdown": "<p>a</p><p></p><p>z</p>"
+    },
+    {
+      "name": "ruleEdit/commandInEmptyParagraph storedAfterEdit",
+      "html": "<p>a</p><hr><p>Xz</p>",
+      "markdown": "a\n\n---\n\nXz"
+    },
+    {
+      "name": "ruleEdit/commandInEmptyHeading stored",
+      "html": "<p>a</p><h2></h2><p>z</p>",
+      "markdown": "a\n\n## \n\nz"
+    },
+    {
+      "name": "ruleEdit/commandAtEndOfNote storedAfterEdit",
+      "html": "<p>ab</p><hr><p>X</p>",
+      "markdown": "ab\n\n---\n\nX"
+    },
+    {
+      "name": "ruleEdit/commandSplitsHeading stored",
+      "html": "<h2>abcd</h2><p>z</p>",
+      "markdown": "## abcd\n\nz"
+    },
+    {
+      "name": "ruleEdit/commandSplitsHeading storedAfterEdit",
+      "html": "<h2>ab</h2><hr><h2>Xcd</h2><p>z</p>",
+      "markdown": "## ab\n\n---\n\n## Xcd\n\nz"
+    },
+    {
+      "name": "ruleEdit/commandSplitsCode storedAfterEdit",
+      "html": "<pre><code>a</code></pre><hr><pre><code>Xb\ncd</code></pre><p>z</p>",
+      "markdown": "```\na\n```\n\n---\n\n```\nXb\ncd\n```\n\nz"
+    },
+    {
+      "name": "ruleEdit/commandInQuote storedAfterEdit",
+      "html": "<blockquote><p>ab</p><hr><p>Xcd</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>ab</p><hr><p>Xcd</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "ruleEdit/commandAtEndOfQuote storedAfterEdit",
+      "html": "<blockquote><p>ab</p><hr><p>X</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>ab</p><hr><p>X</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "ruleEdit/commandOverSelection stored",
+      "html": "<p>abcd</p><p>efgh</p><p>z</p>",
+      "markdown": "abcd\n\nefgh\n\nz"
+    },
+    {
+      "name": "ruleEdit/commandOverSelection storedAfterEdit",
+      "html": "<p>ab</p><hr><p>Xgh</p><p>z</p>",
+      "markdown": "ab\n\n---\n\nXgh\n\nz"
+    },
+    {
+      "name": "ruleEdit/commandKeepsBold stored",
+      "html": "<p><strong>abcd</strong></p><p>z</p>",
+      "markdown": "**abcd**\n\nz"
+    },
+    {
+      "name": "ruleEdit/commandKeepsBold storedAfterEdit",
+      "html": "<p><strong>ab</strong></p><hr><p><strong>Xcd</strong></p><p>z</p>",
+      "markdown": "**ab**\n\n---\n\n**Xcd**\n\nz"
+    },
+    {
+      "name": "ruleEdit/commandInListItem storedAfterEdit",
+      "html": "<ul><li><p>a</p><hr><p>b</p></li></ul><p>z</p>",
+      "markdown": "<ul><li><p>a</p><hr><p>b</p></li></ul><p>z</p>"
+    },
+    {
+      "name": "ruleEdit/backspaceAfterRule stored",
+      "html": "<p>a</p><hr><p>bc</p>",
+      "markdown": "a\n\n---\n\nbc"
+    },
+    {
+      "name": "ruleEdit/backspaceAfterRule storedAfterEdit",
+      "html": "<p>a</p><p>bc</p>",
+      "markdown": "a\n\nbc"
+    },
+    {
+      "name": "ruleEdit/backspaceEmptyAfterRuleTwice stored",
+      "html": "<p>a</p><hr><p></p><p>z</p>",
+      "markdown": "<p>a</p><hr><p></p><p>z</p>"
+    },
+    {
+      "name": "ruleEdit/backspaceAfterFirstRule stored",
+      "html": "<hr><p>ab</p>",
+      "markdown": "---\n\nab"
+    },
+    {
+      "name": "ruleEdit/backspaceListItemAfterRule stored",
+      "html": "<p>a</p><hr><ul><li><p>b</p></li></ul><p>z</p>",
+      "markdown": "<p>a</p><hr><ul><li><p>b</p></li></ul><p>z</p>"
+    },
+    {
+      "name": "ruleEdit/backspaceListItemAfterRule storedAfterEdit",
+      "html": "<p>a</p><hr><p>b</p><p>z</p>",
+      "markdown": "a\n\n---\n\nb\n\nz"
+    },
+    {
+      "name": "ruleEdit/backspaceHeadingAfterRule stored",
+      "html": "<p>a</p><hr><h2>b</h2><p>z</p>",
+      "markdown": "a\n\n---\n\n## b\n\nz"
+    },
+    {
+      "name": "ruleEdit/backspaceHeadingAfterRule storedAfterEdit",
+      "html": "<p>a</p><h2>b</h2><p>z</p>",
+      "markdown": "a\n\n## b\n\nz"
+    },
+    {
+      "name": "ruleEdit/deleteBeforeRule stored",
+      "html": "<p>ab</p><hr><p>c</p>",
+      "markdown": "ab\n\n---\n\nc"
+    },
+    {
+      "name": "ruleEdit/deleteBeforeRule storedAfterEdit",
+      "html": "<p>ab</p><p>c</p>",
+      "markdown": "ab\n\nc"
+    },
+    {
+      "name": "ruleEdit/selectionOverRule stored",
+      "html": "<p>ab</p><hr><p>cd</p>",
+      "markdown": "ab\n\n---\n\ncd"
+    },
+    {
+      "name": "ruleEdit/selectionOverRule storedAfterEdit",
+      "html": "<p>ad</p>",
+      "markdown": "ad"
+    },
+    {
+      "name": "ruleEdit/returnBeforeRule storedAfterEdit",
+      "html": "<p>ab</p><p></p><hr><p>c</p>",
+      "markdown": "<p>ab</p><p></p><hr><p>c</p>"
+    },
+    {
+      "name": "ruleEdit/inputRule storedAfterEdit",
+      "html": "<p>x</p><hr><p>y</p>",
+      "markdown": "x\n\n---\n\ny"
+    },
+    {
+      "name": "ruleEdit/inputRuleKeepsText storedAfterEdit",
+      "html": "<p>x</p><hr><p>tail</p>",
+      "markdown": "x\n\n---\n\ntail"
+    },
+    {
+      "name": "ruleEdit/inputRuleInHeading storedAfterEdit",
+      "html": "<hr><h2>ab</h2><p>z</p>",
+      "markdown": "---\n\n## ab\n\nz"
+    },
+    {
+      "name": "ruleEdit/inputRuleInQuote storedAfterEdit",
+      "html": "<blockquote><hr><p>y</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><hr><p>y</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "ruleEdit/inputRuleInCodeDoesNothing storedAfterEdit",
+      "html": "<pre><code>---</code></pre><p>z</p>",
+      "markdown": "```\n---\n```\n\nz"
+    },
+    {
+      "name": "ruleEdit/inputRuleMidLineDoesNothing storedAfterEdit",
+      "html": "<p>ab\u2014-</p>",
+      "markdown": "ab\u2014-"
+    },
+    {
+      "name": "ruleEdit/inputRuleUndoneByBackspace storedAfterEdit",
+      "html": "<p>x</p><p>\u2014-y</p>",
+      "markdown": "x\n\n\u2014-y"
+    },
+    {
+      "name": "ruleEdit/returnAfterUnderscores stored",
+      "html": "<p>x</p><p>___</p><p>z</p>",
+      "markdown": "x\n\n___\n\nz"
+    },
+    {
+      "name": "ruleEdit/returnAfterUnderscores storedAfterEdit",
+      "html": "<p>x</p><hr><p></p><p>z</p>",
+      "markdown": "<p>x</p><hr><p></p><p>z</p>"
+    },
+    {
+      "name": "blockPaste/quoteIntoEmptyParagraph storedAfterEdit",
+      "html": "<p>a</p><blockquote><p>q</p><p>r</p></blockquote><p></p>",
+      "markdown": "<p>a</p><blockquote><p>q</p><p>r</p></blockquote><p></p>"
+    },
+    {
+      "name": "blockPaste/codeIntoEmptyParagraph storedAfterEdit",
+      "html": "<p>a</p><pre><code>x\n\ty</code></pre><p></p>",
+      "markdown": "<p>a</p><pre><code>x\n\ty</code></pre><p></p>"
+    },
+    {
+      "name": "blockPaste/quoteBetweenParagraphs storedAfterEdit",
+      "html": "<p>ax</p><blockquote><p>q</p></blockquote><p>yb</p>",
+      "markdown": "<p>ax</p><blockquote><p>q</p></blockquote><p>yb</p>"
+    },
+    {
+      "name": "blockPaste/codeBetweenParagraphs storedAfterEdit",
+      "html": "<p>ax</p><pre><code>c\nd</code></pre><p>yb</p>",
+      "markdown": "ax\n\n```\nc\nd\n```\n\nyb"
+    },
+    {
+      "name": "blockPaste/ruleBetweenParagraphs storedAfterEdit",
+      "html": "<p>ax</p><hr><p>yb</p>",
+      "markdown": "ax\n\n---\n\nyb"
+    },
+    {
+      "name": "blockPaste/intoQuote storedAfterEdit",
+      "html": "<blockquote><p>ax</p><p>yb</p></blockquote><p>z</p>",
+      "markdown": "<blockquote><p>ax</p><p>yb</p></blockquote><p>z</p>"
+    },
+    {
+      "name": "blockPaste/markdownQuoteAndRule storedAfterEdit",
+      "html": "<p>a</p><blockquote><p>q</p></blockquote><hr><p>b</p>",
+      "markdown": "<p>a</p><blockquote><p>q</p></blockquote><hr><p>b</p>"
     }
   ],
   "edges": [

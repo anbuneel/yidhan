@@ -67,6 +67,8 @@ extension EditorEngine {
         guard typed.length > 0, SmartTypography.triggers.contains(typed.character(at: typed.length - 1)) else { return nil }
         let string = self.string
         let paragraph = self.paragraph(at: selection.location)
+        // No input rule runs in a code block (171-3).
+        guard blockKind(of: paragraph).holdsMarks else { return nil }
         let offset = selection.location - paragraph.content.location
         // Tiptap runs no input rule beside inline code: when the node before the caret, or
         // at a paragraph's start the node after it, has a mark with `code` in its spec.
@@ -112,11 +114,22 @@ extension EditorEngine {
     /// rule ran. The app records each half as its own undo step, as Tiptap does.
     ///
     /// `afterTyping` runs between the two halves, with the caret after the typed text.
+    ///
+    /// The block input rules (`> `, three backticks, `---`) run the same way, whether or
+    /// not Smart typography is on (171-3). A Smart typography rule that matches goes first.
     @discardableResult
-    public func typeWithSmartTypography(_ text: String, over selection: NSRange, marks: EditableMarks, afterTyping: (Int) -> Void = { _ in }) -> (caret: Int, ruleRan: Bool) {
-        let match = smartTypographyMatch(typing: text, over: selection)
+    public func typeWithSmartTypography(_ text: String, over selection: NSRange, marks: EditableMarks, smartTypography: Bool = true, afterTyping: (Int) -> Void = { _ in }) -> (caret: Int, ruleRan: Bool) {
+        let match = smartTypography ? smartTypographyMatch(typing: text, over: selection) : nil
+        let blockMatch = match == nil ? blockInputRuleMatch(typing: text, over: selection) : nil
         let start = EditorText.graphemeAligned(selection, in: string).location
         let typedCaret = replace(selection, with: text, marks: marks)
+        if let blockMatch {
+            afterTyping(typedCaret)
+            let before = snapshot()
+            let caret = applyBlockInputRule(blockMatch.rule, range: blockMatch.range)
+            smartRuleUndo = SmartRuleUndo(snapshot: before, caretBefore: typedCaret, caretAfter: caret)
+            return (caret, true)
+        }
         guard let match else {
             applyLinkRules(inserted: NSRange(location: start, length: typedCaret - start), changed: NSRange(location: start, length: typedCaret - start))
             return (typedCaret, false)
@@ -130,6 +143,13 @@ extension EditorEngine {
         applyLinkRules(inserted: replaced, changed: replaced)
         smartRuleUndo = SmartRuleUndo(snapshot: before, caretBefore: typedCaret, caretAfter: caret)
         return (caret, true)
+    }
+
+    /// Whether typing `text` over `selection` sets off a rule: a Smart typography rule
+    /// when it is on, or a block input rule.
+    public func typingSetsOffRule(_ text: String, over selection: NSRange, smartTypography: Bool) -> Bool {
+        (smartTypography && smartTypographyMatch(typing: text, over: selection) != nil)
+            || blockInputRuleMatch(typing: text, over: selection) != nil
     }
 
     /// Whether Backspace with this caret undoes the rule that just ran.

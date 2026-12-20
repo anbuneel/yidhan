@@ -15,7 +15,7 @@ struct EditorPublicSurfaceTests {
     @Test(arguments: [
         "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>x</p><p>y</p></div></li></ul>",
         "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p><a href=\"https://example.com/\">x</a></p></div></li></ul>",
-        "<pre><code>x</code></pre>",
+        "<p style=\"text-align: center;\">x</p>",
         "<p><a href=\"javascript:alert(1)\">x</a></p>",
         "<p>a<br />b</p>",
         "<ul><li><p>a</p><ul><li><p>b</p><p>c</p></li></ul></li></ul>",
