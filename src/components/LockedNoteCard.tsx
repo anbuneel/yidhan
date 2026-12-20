@@ -58,7 +58,7 @@ function LockedNoteRow({ note, onRetry }: Pick<LockedNoteCardProps, 'note' | 'on
         Try again
       </button>
       <p
-        className="text-xs italic whitespace-nowrap"
+        className="text-xs whitespace-nowrap"
         style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-text-tertiary)' }}
       >
         {formatRelativeTime(note.updatedAt)}

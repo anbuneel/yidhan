@@ -187,7 +187,7 @@ export function ConflictModal({ conflict, onResolve, onDismiss }: ConflictModalP
                 This device
               </span>
               <span
-                className="text-xs italic"
+                className="text-xs"
                 style={{ color: 'var(--color-text-secondary)' }}
               >
                 {formatDate(localNote.localUpdatedAt || localNote.updatedAt)}
@@ -274,7 +274,7 @@ export function ConflictModal({ conflict, onResolve, onDismiss }: ConflictModalP
                 Other device
               </span>
               <span
-                className="text-xs italic"
+                className="text-xs"
                 style={{ color: 'var(--color-text-secondary)' }}
               >
                 {formatDate(serverNote.updated_at)}

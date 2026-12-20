@@ -6,12 +6,13 @@ itself and is deliberately not here.
 
 ## Aesthetic direction
 
-A calm page and one serif (`DECISIONS.md`, 2026-11-09). In daylight the page is the
+A calm page: the writer's words in a serif, the interface in a quiet sans
+(`DECISIONS.md`, 2026-12-19). In daylight the page is the
 pale, cool white of a leaf that has just opened; at night it is a deep green-black.
 Solid sheets sit on top, and there is one green, turned toward leaf (`DECISIONS.md`,
 2026-11-10). Green is the spring in the name and marigold is the brightness, so marigold
-is the logo's sun and the glow in the editor. Hierarchy comes from size, weight
-and italic, not from colour or a second typeface.
+is the logo's sun and the glow in the editor. Hierarchy comes from size, weight and
+the serif against the sans, not from colour.
 
 Earlier framings are retired: the Japanese one (kintsugi, wabi-sabi, the enso) and
 Bright Spring. Do not cite them as direction.
@@ -154,25 +155,34 @@ the filter row, note cards, the editor's tag control and shared letters.
 
 ## Typography
 
-**Piazzolla for everything**: titles, note text, buttons, labels, forms. There is no
-sans-serif anywhere yet: the interface moves to Commissioner in a later step of
-`docs/plans/2026-12-19-notes-serif-and-ui-sans-plan.md`. Each rule names the role of
-its words: `--font-note` for the writer's words and long reading prose, `--font-ui` for
-words you press or scan, `--font-display` for headings, `--font-title` for big titles.
-All four resolve to `--font-serif` for now. `body` defaults to `--font-ui`, so a new
-component is interface text unless it says otherwise. There is no `--font-body`.
+**The writer's words in Piazzolla, the interface in Commissioner** (`DECISIONS.md`,
+2026-12-19). Each rule names the role of its words, never a face:
+
+| Role | Token | Face | Words |
+|---|---|---|---|
+| Note | `--font-note` | Piazzolla | The writer's words: note text, card and row titles and excerpts, the shared note page, print, conflict previews. Also long reading prose: the landing's paragraphs and the hint under its buttons, the public pages, changelog and roadmap item text |
+| Interface | `--font-ui` | Commissioner | What you press or scan: buttons, menus, tags, dates, counts, save and sync words, search, forms, settings rows, hints, toasts, banners, errors, toolbar labels, the landing's labels and sample-app controls |
+| Heading | `--font-display` | Piazzolla | Headings, modal and page titles |
+| Big title | `--font-title` | Piazzolla at 550 | The note title, the landing headline, the landing sheet's headings |
+
+`body` defaults to `--font-ui`, so a new component is interface text unless it says
+otherwise. There is no `--font-body`. `--font-serif` and `--font-sans` are the stacks
+behind the roles; only `index.css` names them.
 
 | Family | Token | Where |
 |---|---|---|
-| Piazzolla, roman and italic, 400 to 700, optical size pinned at 18. Latin, Latin-extended, Vietnamese, Cyrillic and Greek | `--font-serif` | Every word not listed below. A page fetches a subset only when it holds a letter from it |
+| Piazzolla, roman and italic, 400 to 700, optical size pinned at 18. Latin, Latin-extended, Vietnamese, Cyrillic and Greek | `--font-serif` | The note, heading and big-title roles. A page fetches a subset only when it holds a letter from it |
+| Commissioner, roman only, 400 to 700, flare, volume and slant at their defaults. Latin, Latin-extended, Vietnamese, Cyrillic and Greek | `--font-sans` | The interface role. No italic file: the interface sets no italic. System sans behind it |
 | The same family at `--title-weight` (550) | `--font-title` | Big titles: the note title, the landing headline and the landing sheet's headings. There is no display file: Piazzolla's optical-size axis stops at 30, and a cut there differed from the text cut only in spacing |
 | Courier Prime, regular, italic, bold | `--font-mono` | Inline code, code blocks and the recovery key, and the note body when the writer chooses it (Settings → Editor → Writing font). Not the toolbar, the search box or status text |
 | Literata, roman and italic, latin only | `Literata Latin`, in no stack | The note body when the writer picks Literata as the writing font. Other scripts fall to Piazzolla |
 
 Rules:
 
-- **Italic is for dates and relative times only**, like "Nov 11" and "Just now".
-  Counts ("4 notes") and save and sync words ("Saved here", "Synced") are roman.
+- **The interface is never italic.** Dates and relative times ("Nov 11", "Just now"),
+  counts and save and sync words are upright sans. Italic stays for emphasis inside
+  notes, and for a few serif headings. The toolbar's Italic button shows its "I"
+  slanted, as a sample of what it does.
 - **No capital-letter labels.** No uppercase, no letter-spaced labels.
 - **Sentence case everywhere**: buttons, headings, menu items, tabs, chapter names
   ("New note", "Sign in", "This week", "Faded notes"). Proper nouns keep their capitals
@@ -189,8 +199,8 @@ Rules:
 **Self-hosted, never loaded from Google Fonts**: files in `src/assets/fonts/`,
 declared in `src/fonts.css`, licences in `public/licenses/fonts/`. See `DECISIONS.md`
 (2026-09-04) for why, and `CLAUDE.md` for the invariants. `src/fonts.test.ts` checks
-the declarations. The display cut exists because of the first-visit budget
-(`DECISIONS.md`, 2026-11-09).
+the declarations. The landing page preloads the latin file of each face, because its
+first screen paints both (`DECISIONS.md`, 2026-12-20).
 
 ## Texture
 

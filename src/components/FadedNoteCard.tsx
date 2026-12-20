@@ -153,7 +153,6 @@ export function FadedNoteCard({ note, onRestore, onPermanentDelete }: FadedNoteC
         <div
           className="
             text-xs
-            italic
             shrink-0
             ml-3
             text-right

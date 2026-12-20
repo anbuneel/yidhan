@@ -17,6 +17,7 @@
     "landingPageTotal: the browser spec counts every request until network idle; the build check can only count what index.html names, so it measures less.",
     "landingPageTotal and precache were raised on 2026-11-09 for the display cut the owner chose for big titles (DECISIONS.md). Both targets moved with the limits, so the rule above still holds.",
     "Type plan step 1 (docs/plans/2026-12-19-notes-serif-and-ui-sans-plan.md): Piazzolla replaced the previous serif, with no display cut, and Literata's Cyrillic and Greek files went. The landing page preloads one font (29.1 KB) where it preloaded two (61.9 KB). landingPageTotal in the browser fell 190.7 -> 157.9 KB locally (CI measured 190.1 KB on main the same day, so the 309 limit had not followed its measurement down); limit lowered to 159. The static part fell 162.6 -> 129.7 KB. Precache fell 1092.4 -> 1068.8 KB, limit lowered to 1070. Both targets are unchanged: they were raised for a display cut that no longer ships, so lowering them is the owner's call. This saving is not room for step 3 (the interface sans) to take without a decision.",
+    "Type plan step 3: Commissioner, the interface sans, roman only, six subsets (132.4 KB of woff2). The landing page preloads its latin file (32.8 KB) beside Piazzolla's, because the first screen's labels and button use it. landingPageTotal in the browser rose 157.9 -> 191.0 KB, limit raised to 192; the static part 129.8 -> 162.9 KB. Precache rose 1069.2 -> 1203.8 KB, limit raised to 1205, and its target moved 1108 -> 1205 with it, because a limit may not sit above its target (DECISIONS.md, 2026-12-20, owner approved the raise). The landingPageTotal target is unchanged.",
     "precache.forbidden also keeps every HTML file but index.html out: the JavaScript-off documents for the public pages (item 60) serve only visitors who cannot run the worker."
   ],
   "landingJsBeforeLoad": {
@@ -26,10 +27,10 @@
     "reachesTargetWith": "step 5 (reached: 89.9 KB)"
   },
   "landingPageTotal": {
-    "limitKB": 159,
+    "limitKB": 192,
     "targetKB": 309,
     "measures": "Everything the page requests on / until network idle, excluding the precache (gzip)",
-    "reachesTargetWith": "step 5 (reached: 290.9 KB in the browser); raised for the display cut on 2026-11-09 (measured: 307.8 KB); type plan step 1 removed the display cut (measured locally: 157.9 KB)"
+    "reachesTargetWith": "step 5 (reached: 290.9 KB in the browser); raised for the display cut on 2026-11-09 (measured: 307.8 KB); type plan step 1 removed the display cut (measured locally: 157.9 KB); type plan step 3 added the interface sans (measured locally: 191.0 KB)"
   },
   "appShellJs": {
     "limitKB": 285,
@@ -44,8 +45,8 @@
     "reachesTargetWith": "step 5 (reached: 136.4 KB); shell-size PR 1 measured 116.1 KB; PR #320 measured 137.7 KB"
   },
   "precache": {
-    "limitKB": 1070,
-    "targetKB": 1108,
+    "limitKB": 1205,
+    "targetKB": 1205,
     "measures": "Precache transfer: every URL in dist/sw.js, counted once",
     "maxPngKB": 100,
     "forbidden": [

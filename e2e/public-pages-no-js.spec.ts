@@ -205,10 +205,13 @@ test.describe('Public page fonts, JavaScript off against JavaScript on', () => {
 
       expect(staticHeading.family).toMatch(/^"?Piazzolla"?, /);
       expect(staticText.family).toMatch(/^"?Piazzolla"?, /);
-      // Latin pages: Piazzolla's latin files, and Courier Prime where a page shows code.
-      // No Cyrillic or Greek subset, no Literata, and nothing from Google.
+      // Latin pages: Piazzolla's latin files, Commissioner's latin roman for the
+      // links and labels, and Courier Prime where a page shows code. No Cyrillic or
+      // Greek subset, no Literata, and nothing from Google.
       expect(fonts.some((url) => /\/piazzolla-roman-latin[.-]/.test(url))).toBe(true);
-      expect(fonts.filter((url) => !/\/(piazzolla-(roman|italic)|courier-prime-[a-z]+)-latin[.-]/.test(url))).toEqual([]);
+      expect(
+        fonts.filter((url) => !/\/(piazzolla-(roman|italic)|commissioner-roman|courier-prime-[a-z]+)-latin[.-]/.test(url))
+      ).toEqual([]);
       expect(foreign).toEqual([]);
 
       const live = await browser.newContext();

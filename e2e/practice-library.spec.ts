@@ -523,7 +523,8 @@ test.describe('List view on a desktop', () => {
     expect(styles.mask).toMatch(/^(none|)$/);
     expect(styles.radius).toBe('0px');
     expect(styles.shadow).toBe('none');
-    expect(styles.dateStyle).toBe('italic');
+    // Dates are upright interface text (type plan, step 3).
+    expect(styles.dateStyle).toBe('normal');
   });
 
   test('pin and delete stay hidden until hover, then pin, delete and open work', async ({ page }) => {

@@ -27,14 +27,22 @@ hold.
   17), chosen by the owner from simulator screenshots on 2026-12-20. Lines are set to
   19/17 of the size, the height Newsreader gave them, because Piazzolla's own line is
   1.42 em. The interface font on iOS waits on open question 1.
-- [x] Step 2 (split the tokens): built, in review as #391. `--font-note` and `--font-ui`
+- [x] Step 2 (split the tokens): in #391. `--font-note` and `--font-ui`
   replace `--font-body`, both still the serif; `body` defaults to `--font-ui`. 36
   screenshots (landing, library in cards and list, editor, editor in Courier Prime,
   sign-in, privacy, changelog, 404; laptop and phone; light and dark) are identical
   before and after. Beyond the table: the public pages' prose, the changelog and
   roadmap item text, and the landing paragraphs and sample notes are `--font-note`;
   the landing's labels, sample-app controls and footer links are `--font-ui`.
-- Step 3: not started. It follows step 2.
+- [x] Step 3 (Commissioner for the interface): built, in review as a PR. Roman only,
+  weights 400 to 700, flare, volume and slant at their defaults, in the six subsets
+  Google has (no Greek-extended): 132.4 KB in all, latin 32.8 KB. The landing page
+  preloads the latin file. Landing total in the browser 157.9 to 191.0 KB (limit 192);
+  precache 1069.2 to 1203.8 KB (limit and target 1205, since a limit may not pass its
+  target). Sizes unchanged: at 390 and 1280 no interface text on the library, list,
+  editor, tag picker, landing or sign-in wraps or clips compared with the serif. Dates
+  and the shortcut section labels lost their italic; the Italic button keeps its
+  slanted "I". The step 5 docs ride in the same PR.
 
 ## Why
 

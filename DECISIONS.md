@@ -19,6 +19,38 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-20 — The interface sans raises the landing and precache budgets, and the precache target
+
+**Status:** Active
+
+**Why:** Type plan step 3 turns Commissioner on for the interface. The landing page
+paints labels and "Try writing" in it above the fold, so its latin file is preloaded
+beside Piazzolla's. Measured locally: the landing page total in the browser rose
+157.9 -> 191.0 KB (Commissioner latin roman is 32.8 KB). Precache rose 1069.2 ->
+1203.8 KB: the six Commissioner files are 132.4 KB in all. The owner approved raising
+both budgets for the sans, relayed by the coordinating session on 2026-12-20 ("keep
+going until the plan is complete").
+
+**Decision:** `landingPageTotal` limit 159 -> 192; its 309 KB target is unchanged.
+`precache` limit 1070 -> 1205, each the measurement rounded up plus 1 KB. The precache
+target moves 1108 -> 1205 with it: the budget file's rule keeps a limit at or under its
+target, so the approved raise cannot take effect otherwise. To keep the raise small,
+Commissioner ships roman only (the interface sets no italic), variable weight 400 to
+700 with its flare, volume and slant axes at their defaults, in the six subsets Google
+has: Latin, Latin-extended, Vietnamese, Cyrillic, Cyrillic-extended and Greek.
+
+**Rejected:** Leaving Commissioner's Cyrillic, Greek and Vietnamese files out of the
+precache. Fonts are precached and never runtime-cached (`CLAUDE.md`), so an offline
+interface in those scripts would fall to the system sans while the note beside it
+stays in Piazzolla.
+
+**Rejected:** Not preloading Commissioner on the landing page. The first screen's
+labels and button would paint in the system sans and swap when the file arrived.
+
+**Rejected:** An italic file. About 130 KB more for text the interface never sets.
+
+---
+
 ## 2026-12-19 — Notes are set in Piazzolla and the interface in Commissioner; Newsreader goes
 
 **Status:** Active

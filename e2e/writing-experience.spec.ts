@@ -101,14 +101,16 @@ test.describe('writing experience', () => {
       await expect(page.getByTestId('library-view')).toBeVisible();
       const card = page.locator('.note-card').first();
       await expect(card).toBeVisible();
-      await expect(card).toHaveCSS('font-family', /^"?Piazzolla"?, /);
+      // The card's words stay in the note face; the card itself is interface text.
+      await expect(card.locator('h3')).toHaveCSS('font-family', /^"?Piazzolla"?, /);
+      await expect(card).toHaveCSS('font-family', /^"?Commissioner"?, /);
 
       // Remount the editor from inside the app: open a note from the library.
       await card.click();
       await expect(body(page)).toBeVisible();
       await expect(body(page)).toHaveCSS('font-family', family);
       await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveCSS('font-family', /^"?Piazzolla"?, /);
-      expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^"?Piazzolla"?, /);
+      expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^"?Commissioner"?, /);
     });
   }
 
