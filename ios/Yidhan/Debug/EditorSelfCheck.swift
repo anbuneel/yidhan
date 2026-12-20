@@ -1,4 +1,5 @@
 #if DEBUG
+import CoreText
 import PDFKit
 import SwiftUI
 import UIKit
@@ -68,6 +69,9 @@ struct EditorSelfCheck {
         await check("undo back to the opened state reads unchanged", undoToOpened)
         await check("bold at a paragraph end does not reach the next", boldDoesNotLeak)
         await check("toolbar heading, bold and italic", toolbarCommands)
+        await check("every named font is in the bundle, and scales with Dynamic Type", bundledFonts)
+        await check("serif lines are Newsreader's height, in the reader, the editor and the title; code keeps its own", serifLines)
+        await check("list bullets are Newsreader's disc in the accent colour; numbers keep the text's size and lining digits", bulletsAndNumbers)
         await check("underline, strike, inline code and highlight: drawn as the reader draws them", marksDrawn)
         await check("the four marks from the toolbar and the shortcuts, one undo step each", marksToolbarAndShortcuts)
         await check("marks at a caret, over code, after a deleted selection, and leaving code", marksAtTheEdges)
@@ -94,7 +98,7 @@ struct EditorSelfCheck {
         await check("a tap on a task box ticks it in one undo step; a tap on the text does not", checkboxTap)
         await check("checklists: the toolbar button, boxes in the margin, ticked text struck", checklistLook)
         await check("an empty last task item is faded inside a ticked item, and only there", trailingBoxFade)
-        await check("reader task items sit a list item's spacing plus 0.1rem apart; the box sets no height", readerTaskSpacing)
+        await check("reader list items sit a list item's spacing apart, plus 0.1rem for tasks; no marker or box sets a row's height", readerTaskSpacing)
         await check("Return in the middle of a 2,000-item list", longList)
         await check("paste reads HTML, RTF and text into the v1 subset in one undo step", pasteFromPasteboard)
         await check("paste and drop into a view that is not editable change nothing", pasteWhenNotEditable)
@@ -125,6 +129,164 @@ struct EditorSelfCheck {
     }
 
     private struct Failure: Error, CustomStringConvertible { let description: String }
+
+    /// A font the bundle lacks draws as the system font with no error, so each name is
+    /// asked for and the answer's own name is read back. Then the cases the font change
+    /// must not reach: code is still Courier Prime, and every face still grows with
+    /// Dynamic Type.
+    private func bundledFonts() async throws -> String? {
+        for name in AppFonts.serifNames + AppFonts.monoNames {
+            guard let font = UIFont(name: name, size: 19) else { throw Failure(description: "\(name) is not in the bundle") }
+            try expect(font.fontName == name, "asked for \(name), got \(font.fontName)")
+        }
+        let large = UITraitCollection(preferredContentSizeCategory: .large)
+        let largest = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
+        for role in [ReadingFonts.Role.body, .heading1, .heading2, .heading3, .blockquote, .codeBlock] {
+            let plain = ReadingFonts.uiFont(role, bold: false, italic: false, traits: large)
+            let family = role == .codeBlock ? "CourierPrime" : "Piazzolla"
+            try expect(plain.fontName.hasPrefix(family), "\(role) draws in \(plain.fontName)")
+            try expect(abs(plain.pointSize - role.baseSize) < 0.01, "\(role) is \(plain.pointSize)pt at the default size, not \(role.baseSize)")
+            let code = ReadingFonts.uiFont(role, bold: false, italic: false, code: true, traits: large)
+            try expect(code.fontName.hasPrefix("CourierPrime"), "code in \(role) draws in \(code.fontName)")
+            let grown = ReadingFonts.uiFont(role, bold: true, italic: true, traits: largest)
+            try expect(grown.pointSize > role.baseSize * 1.3, "\(role) is \(grown.pointSize)pt at the largest size")
+            try expect(grown.fontName.hasPrefix(family), "\(role) at the largest size draws in \(grown.fontName)")
+        }
+        // The fonts built by hand outside `ReadingFonts`.
+        let title = NoteTitleTextView.titleFont
+        try expect(title.fontName == AppFonts.regularName, "the title field draws in \(title.fontName)")
+        let bar = AppFonts.uiFont(AppFonts.semiboldName, size: AppFonts.barTitleSize, style: .headline)
+        try expect(bar.fontName == AppFonts.semiboldName, "the bar title draws in \(bar.fontName)")
+        return "\(AppFonts.serifNames.count + AppFonts.monoNames.count) faces"
+    }
+
+    /// Piazzolla's bullet is 0.176 em across, against Newsreader's 0.248, so it is drawn
+    /// larger and lower (`AppFonts.bulletFit`). Read from the glyph, not from pixels:
+    /// the disc's size and centre in every serif face, and in the editor's drawing,
+    /// which is the font and drop the reader's marker takes too.
+    private func bulletsAndNumbers() async throws -> String? {
+        func discBounds(_ font: UIFont) throws -> CGRect {
+            let ct = font as CTFont
+            var character: UniChar = 0x2022
+            var glyph: CGGlyph = 0
+            guard CTFontGetGlyphsForCharacters(ct, &character, &glyph, 1) else { throw Failure(description: "\(font.fontName) has no bullet") }
+            var bounds = CGRect.zero
+            CTFontGetBoundingRectsForGlyphs(ct, .default, &glyph, &bounds, 1)
+            return bounds
+        }
+        for face in AppFonts.serifNames {
+            let fit = AppFonts.bulletFit(face: face)
+            guard let font = UIFont(name: face, size: 17 * fit.scale) else { throw Failure(description: "\(face) missing") }
+            let disc = try discBounds(font)
+            try expect(abs(disc.width - AppFonts.bulletDiameter * 17) < 0.2, "\(face): the bullet is \(disc.width)pt across at 17pt, want \(AppFonts.bulletDiameter * 17)")
+            try expect(abs(disc.midY - fit.drop * 17 - AppFonts.bulletCentre * 17) < 0.2, "\(face): the bullet's centre is \(disc.midY - fit.drop * 17)pt up, want \(AppFonts.bulletCentre * 17)")
+        }
+
+        let c = try await editor("<ul><li><p>dot</p></li></ul><ol><li><p>one</p></li></ol>")
+        guard let layout = c.textView.textLayoutManager else { throw Failure(description: "no layout manager") }
+        var markers: [ListItemLayoutFragment.Marker] = []
+        layout.enumerateTextLayoutFragments(from: layout.documentRange.location, options: [.ensuresLayout]) { fragment in
+            if let item = fragment as? ListItemLayoutFragment, let marker = item.marker { markers.append(marker) }
+            return true
+        }
+        let traits = c.textView.traitCollection
+        let accent = EditorStyle.marker.resolvedColor(with: traits)
+        guard let bullet = markers.first(where: { $0.label == EditorStyle.bulletLabel }),
+              let number = markers.first(where: { $0.label == "1." }),
+              let bulletText = bullet.drawing.text, let numberText = number.drawing.text
+        else { throw Failure(description: "markers \(markers.map(\.label))") }
+        let textSize = c.style.font(for: .bulletItem(list: 1), marks: []).pointSize
+        guard let bulletFont = bulletText.attribute(.font, at: 0, effectiveRange: nil) as? UIFont else { throw Failure(description: "the bullet has no font") }
+        let disc = try discBounds(bulletFont)
+        let drop = bulletFont.ascender - bullet.drawing.ascent
+        try expect(abs(disc.width - AppFonts.bulletDiameter * textSize) < 0.3, "the editor's bullet is \(disc.width)pt across beside \(textSize)pt text")
+        try expect(abs(disc.midY - drop - AppFonts.bulletCentre * textSize) < 0.3, "the editor's bullet is centred \(disc.midY - drop)pt up beside \(textSize)pt text")
+        let bulletColour = (bulletText.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? UIColor)?.resolvedColor(with: traits)
+        try expect(bulletColour == accent, "the bullet is \(String(describing: bulletColour))")
+
+        // Numbers are untouched: the text's size, the accent colour, tabular lining digits.
+        guard let numberFont = numberText.attribute(.font, at: 0, effectiveRange: nil) as? UIFont else { throw Failure(description: "the number has no font") }
+        try expect(abs(numberFont.pointSize - textSize) < 0.01, "the number is \(numberFont.pointSize)pt beside \(textSize)pt text")
+        try expect(abs(number.drawing.ascent - numberFont.ascender) < 0.01, "the number is moved off the baseline")
+        let numberColour = (numberText.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? UIColor)?.resolvedColor(with: traits)
+        try expect(numberColour == accent, "the number is \(String(describing: numberColour))")
+        let features = numberFont.fontDescriptor.object(forKey: .featureSettings) as? [[UIFontDescriptor.FeatureKey: Int]] ?? []
+        try expect(features.contains { $0[.type] == kNumberSpacingType && $0[.selector] == kMonospacedNumbersSelector }, "the number's digits are not of one width: \(features)")
+        for digit in "0123456789" {
+            var character = UniChar(digit.unicodeScalars.first!.value)
+            var glyph: CGGlyph = 0
+            CTFontGetGlyphsForCharacters(numberFont as CTFont, &character, &glyph, 1)
+            var bounds = CGRect.zero
+            CTFontGetBoundingRectsForGlyphs(numberFont as CTFont, .default, &glyph, &bounds, 1)
+            try expect(bounds.minY > -0.03 * numberFont.pointSize && bounds.maxY > 0.55 * numberFont.pointSize, "\(digit) is not a lining figure: \(bounds)")
+        }
+        return String(format: "bullet %.1fpt across, centred %.1fpt up, beside %.0fpt text", disc.width, disc.midY - drop, textSize)
+    }
+
+    /// Piazzolla's own line is 1.42 em; the app draws it at `AppFonts.serifLineHeight`
+    /// (19/17), the line Newsreader gave 2pt larger. Checked where it is set and where
+    /// it must not reach. If `_lineHeightMultiple` stopped working in an iOS release,
+    /// the SwiftUI heights here would come out at the font's own line.
+    private func serifLines() async throws -> String? {
+        let line = AppFonts.serifLineHeight
+        try expect(AppFonts.serifLineMultiple > 0.7 && AppFonts.serifLineMultiple < 0.85, "multiple \(AppFonts.serifLineMultiple)")
+        func height(_ view: some View, width: CGFloat = 390) -> CGFloat {
+            UIHostingController(rootView: view).sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        }
+        let long = String(repeating: "Several words that wrap ", count: 6)
+        var notes: [String] = []
+        for size in [DynamicTypeSize.large, .accessibility5] {
+            let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
+            let points = UIFontMetrics(forTextStyle: .body).scaledValue(for: AppFonts.bodySize, compatibleWith: traits)
+            let one = height(Text(verbatim: "Hello").font(AppFonts.body).serifLines().dynamicTypeSize(size))
+            let three = height(Text(verbatim: long).font(AppFonts.body).lineLimit(3).serifLines().dynamicTypeSize(size))
+            try expect(abs(one - points * line) < 1.5, "\(size): one line is \(one)pt, want \(points * line)")
+            try expect(abs((three - one) / 2 - points * line) < 1.5, "\(size): lines are \((three - one) / 2)pt apart, want \(points * line)")
+            // Should not reach: Courier Prime keeps its own line.
+            let mono = ReadingFonts.uiFont(.codeBlock, bold: false, italic: false, traits: traits)
+            let code = height(Text(verbatim: "Hello").font(ReadingFonts.font(.codeBlock)).naturalLines().serifLines().dynamicTypeSize(size))
+            try expect(code >= mono.lineHeight - 1, "\(size): a code line is \(code)pt, its font's own is \(mono.lineHeight)")
+            notes.append("\(size): \(one)pt, \((three - one) / 2)pt apart")
+        }
+
+        // The editor: a wrapped paragraph's lines sit the reader's distance apart, and
+        // the caret is no taller than a line.
+        let c = try await editor("<p>\(long)</p>")
+        guard let layout = c.textView.textLayoutManager else { throw Failure(description: "no layout manager") }
+        var lines: [CGRect] = []
+        layout.enumerateTextLayoutFragments(from: layout.documentRange.location, options: [.ensuresLayout]) { fragment in
+            for l in fragment.textLineFragments {
+                lines.append(l.typographicBounds.offsetBy(dx: 0, dy: fragment.layoutFragmentFrame.minY))
+            }
+            return true
+        }
+        try expect(lines.count >= 3, "the paragraph laid out \(lines.count) lines")
+        let em = c.style.em
+        let pitch = lines[2].minY - lines[1].minY
+        let wanted = em * line + c.style.lineSpacing(for: .paragraph)
+        try expect(abs(pitch - wanted) < 1, "editor lines are \(pitch)pt apart, want \(wanted)")
+        guard let middle = c.textView.position(from: c.textView.beginningOfDocument, offset: 10) else { throw Failure(description: "no position") }
+        let caret = c.textView.caretRect(for: middle)
+        try expect(caret.height <= em * line + 1, "the editor caret is \(caret.height)pt, the line \(em * line)")
+        try expect(caret.height >= em * line - 2, "the editor caret is \(caret.height)pt, shorter than the line \(em * line)")
+
+        // The title field.
+        let title = NoteTitleTextView()
+        title.frame = CGRect(x: 0, y: 0, width: 390, height: 200)
+        title.text = "A title"
+        title.layoutIfNeeded()
+        let titleLine = NoteTitleTextView.titleFont.pointSize * line
+        let titleHeight = title.sizeThatFits(CGSize(width: 390, height: CGFloat.greatestFiniteMagnitude)).height - title.textContainerInset.top - title.textContainerInset.bottom
+        try expect(abs(titleHeight - titleLine) < 1.5, "the title's line is \(titleHeight)pt, want \(titleLine)")
+        title.text = ""
+        title.insertText("Typed again")
+        let typedHeight = title.sizeThatFits(CGSize(width: 390, height: CGFloat.greatestFiniteMagnitude)).height - title.textContainerInset.top - title.textContainerInset.bottom
+        try expect(abs(typedHeight - titleLine) < 1.5, "after clearing, the title's line is \(typedHeight)pt, want \(titleLine)")
+        let titleCaret = title.caretRect(for: title.endOfDocument)
+        try expect(titleCaret.height <= titleLine + 1, "the title caret is \(titleCaret.height)pt, the line \(titleLine)")
+        notes.append("editor \(pitch)pt apart, caret \(caret.height)pt; title \(titleHeight)pt")
+        return notes.joined(separator: "; ")
+    }
 
     private func check(_ name: String, _ body: () async throws -> String?) async {
         do {
@@ -695,9 +857,9 @@ struct EditorSelfCheck {
         let code = try font("c"), plain = try font("a"), headingCode = try font("hc"), nested = try font("all")
         try expect(code.fontName.hasPrefix("CourierPrime"), "code font \(code.fontName)")
         try expect(abs(code.pointSize - plain.pointSize * 0.9) < 1.5, "code at \(code.pointSize)pt, text at \(plain.pointSize)pt")
-        try expect(headingCode.fontName == "CourierPrime-Bold", "code in a heading: \(headingCode.fontName)")
+        try expect(headingCode.fontName == AppFonts.monoBoldName, "code in a heading: \(headingCode.fontName)")
         // Every mark at once, except code.
-        try expect(nested.fontName == "Newsreader16pt-SemiBoldItalic", "nested font \(nested.fontName)")
+        try expect(nested.fontName == AppFonts.semiboldItalicName, "nested font \(nested.fontName)")
         try expect(try attribute(.underlineStyle, "all") != nil && attribute(.strikethroughStyle, "all") != nil && background("all") != nil, "nested marks not all drawn")
         // Dark mode resolves the same tokens.
         let dark = UITraitCollection(userInterfaceStyle: .dark)
@@ -1367,6 +1529,12 @@ struct EditorSelfCheck {
     /// apart, as the editor spaces them. The box is a symbol taller than a line of
     /// text: it must not set a row's height, at any text size.
     private func readerTaskSpacing() async throws -> String? {
+        // Every sub-case runs, and every failure is reported in one line, so one run
+        // on the simulator finds them all.
+        var failures: [String] = []
+        func want(_ condition: Bool, _ message: @autoclosure () -> String) {
+            if !condition { failures.append(message()) }
+        }
         func task(_ text: String, checked: Bool = false, _ more: String = "") -> String {
             let box = checked ? "<input type=\"checkbox\" checked=\"\" disabled=\"\">" : "<input type=\"checkbox\" disabled=\"\">"
             return "<li data-checked=\"\(checked)\" data-type=\"taskItem\"><label>\(box)<span></span></label><div>\(text)\(more)</div></li>"
@@ -1378,57 +1546,89 @@ struct EditorSelfCheck {
 
         var notes: [String] = []
         for size in [DynamicTypeSize.large, .accessibility5] {
-            func height(_ html: String) throws -> CGFloat {
+            func height(_ html: String, width: CGFloat = 390) throws -> CGFloat {
                 let document = try NoteHTMLParser.parse(html)
-                let hosting = UIHostingController(rootView: NoteBlocksView(blocks: document.blocks).dynamicTypeSize(size))
-                return hosting.sizeThatFits(in: CGSize(width: 390, height: CGFloat.greatestFiniteMagnitude)).height
+                // The serif's lines, as the app's root sets them.
+                let hosting = UIHostingController(rootView: NoteBlocksView(blocks: document.blocks).serifLines().dynamicTypeSize(size))
+                return hosting.sizeThatFits(in: CGSize(width: width, height: CGFloat.greatestFiniteMagnitude)).height
             }
             func near(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) < 0.6 }
             let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
             let em = UIFontMetrics(forTextStyle: .body).scaledValue(for: ReadingFonts.bodySize, compatibleWith: traits)
             let label = "\(size)"
 
+            // A marker sets no height: a bullet row, drawn with a bullet larger than the
+            // text (`AppFonts.bulletFit`), and a numbered row are as tall as their text
+            // alone, one line or wrapped. Alone, the text is measured at the width it has
+            // in the row: past the indent's cap the marker column widens (at
+            // accessibility5 "1." needs 53pt against a 28pt indent), so a paragraph wraps
+            // into more lines there than at the full width, whatever the marker's height.
+            let markers = EditorStyle(traits: traits)
+            func column(_ kind: EditorBlockKind) -> CGFloat {
+                max(ListMetrics.indent(em: em), markers.markerWidth(kind: kind, itemCount: 1) + ListMetrics.markerGap(em: em))
+            }
+            let bulletText = 390 - column(.bulletItem(list: 1)), numberText = 390 - column(.orderedItem(list: 1))
+            for text in ["Item", "One<br>Two", String(repeating: "Words that wrap onto more lines ", count: 4)] {
+                let bullet = try height(bullets(p(text)))
+                let bulletAlone = try height(p(text), width: bulletText)
+                let number = try height(numbers(p(text)))
+                let numberAlone = try height(p(text), width: numberText)
+                want(near(bullet, bulletAlone), "\(label): a bullet row is \(bullet)pt, its text alone at \(bulletText)pt wide \(bulletAlone)pt")
+                want(near(number, numberAlone), "\(label): a numbered row is \(number)pt, its text alone at \(numberText)pt wide \(numberAlone)pt")
+            }
+
             // One line, one row: the box sets no height.
             let bulletRow = try height(bullets(p("Item")))
             let taskRow = try height(tasks(task(p("Item"))))
-            try expect(near(taskRow, bulletRow), "\(label): a task row is \(taskRow)pt tall, a bullet row \(bulletRow)pt")
+            want(near(taskRow, bulletRow), "\(label): a task row is \(taskRow)pt tall, a bullet row \(bulletRow)pt")
 
             // Baseline to baseline: a list item's spacing, plus 0.1rem for a task item.
             let bulletPitch = try height(bullets(p("Item"), p("Item"))) - bulletRow
             let numberPitch = try height(numbers(p("Item"), p("Item"))) - (try height(numbers(p("Item"))))
             let taskPitch = try height(tasks(task(p("Item")), task(p("Item")))) - taskRow
             let extra = (ListMetrics.taskItemGap - ListMetrics.itemGap) * em
-            try expect(near(numberPitch, bulletPitch), "\(label): numbered \(numberPitch)pt apart, bullets \(bulletPitch)pt")
-            try expect(near(taskPitch, bulletPitch + extra), "\(label): tasks \(taskPitch)pt apart, want \(bulletPitch + extra)pt")
+            want(near(numberPitch, bulletPitch), "\(label): numbered \(numberPitch)pt apart, bullets \(bulletPitch)pt")
+            want(near(taskPitch, bulletPitch + extra), "\(label): tasks \(taskPitch)pt apart, want \(bulletPitch + extra)pt")
 
             // A wrapped item keeps its line height: its second line adds what a bullet's does.
             let bulletWrap = try height(bullets(p("One<br>Two"))) - bulletRow
             let taskWrap = try height(tasks(task(p("One<br>Two")))) - taskRow
-            try expect(near(taskWrap, bulletWrap), "\(label): a task's second line adds \(taskWrap)pt, a bullet's \(bulletWrap)pt")
+            want(near(taskWrap, bulletWrap), "\(label): a task's second line adds \(taskWrap)pt, a bullet's \(bulletWrap)pt")
 
             // Ticked items: struck and faded, the same height, nested ticks included.
             let unticked = try height(tasks(task(p("A")), task(p("B"), tasks(task(p("C")), task(p("D"))))))
             let ticked = try height(tasks(task(p("A"), checked: true), task(p("B"), checked: true, tasks(task(p("C"), checked: true), task(p("D"))))))
-            try expect(near(ticked, unticked), "\(label): ticked \(ticked)pt, unticked \(unticked)pt")
+            want(near(ticked, unticked), "\(label): ticked \(ticked)pt, unticked \(unticked)pt")
 
             // Mixed nesting: a task list in a bullet, and bullets in a task, as tall as bullets.
             let bulletInBullet = try height(bullets(p("Outer") + bullets(p("Inner"))))
             let taskInBullet = try height(bullets(p("Outer") + tasks(task(p("Inner")))))
             let bulletInTask = try height(tasks(task(p("Outer"), bullets(p("Inner")))))
-            try expect(near(taskInBullet, bulletInBullet), "\(label): a task list in a bullet \(taskInBullet)pt, bullets \(bulletInBullet)pt")
-            try expect(near(bulletInTask, bulletInBullet), "\(label): bullets in a task \(bulletInTask)pt, in a bullet \(bulletInBullet)pt")
+            want(near(taskInBullet, bulletInBullet), "\(label): a task list in a bullet \(taskInBullet)pt, bullets \(bulletInBullet)pt")
+            want(near(bulletInTask, bulletInBullet), "\(label): bullets in a task \(bulletInTask)pt, in a bullet \(bulletInBullet)pt")
             // A task list in a task list takes 0.25rem margins, not 0.75rem.
             let taskInTask = try height(tasks(task(p("Outer"), tasks(task(p("Inner"))))))
-            try expect(near(taskInTask, bulletInTask - 8 / 19.2 * em), "\(label): a task list in a task \(taskInTask)pt, want \(bulletInTask - 8 / 19.2 * em)pt")
+            want(near(taskInTask, bulletInTask - 8 / 19.2 * em), "\(label): a task list in a task \(taskInTask)pt, want \(bulletInTask - 8 / 19.2 * em)pt")
 
-            // An item that opens with a heading or a code block is as tall as a bullet's.
-            for first in ["<h2>Heading</h2>", "<pre><code>let a = 1</code></pre>"] {
+            // An item that opens with a heading, a quote or a code block is as tall as a
+            // bullet's and a numbered one's. Beside a code block the marker is top-aligned
+            // and keeps one line of the text's size, never the enlarged bullet's line.
+            for first in ["<h2>Heading</h2>", "<blockquote><p>Quoted</p></blockquote>", "<pre><code>let a = 1</code></pre>"] {
                 let b = try height(bullets(first))
                 let t = try height(tasks(task(first)))
-                try expect(near(t, b), "\(label): a task opening with \(first) is \(t)pt, a bullet \(b)pt")
+                let n = try height(numbers(first))
+                want(near(t, b), "\(label): a task opening with \(first) is \(t)pt, a bullet \(b)pt")
+                want(near(n, b), "\(label): a numbered item opening with \(first) is \(n)pt, a bullet \(b)pt")
             }
+            // Beside a rule the top-aligned marker sets the row's height: a bullet's is a
+            // line of the text's size, as a number's is. The task box is a symbol about
+            // 4pt taller than a line and keeps its height here, so it is not compared.
+            let bulletRule = try height(bullets("<hr>"))
+            let numberRule = try height(numbers("<hr>"))
+            want(near(bulletRule, numberRule), "\(label): a bullet item opening with a rule is \(bulletRule)pt, a numbered one \(numberRule)pt")
             notes.append("\(label): bullets \(String(format: "%.1f", bulletPitch)), tasks \(String(format: "%.1f", taskPitch))")
         }
+        if !failures.isEmpty { throw Failure(description: failures.joined(separator: " | ")) }
         return notes.joined(separator: "; ")
     }
 

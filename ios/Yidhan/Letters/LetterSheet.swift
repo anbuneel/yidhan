@@ -191,6 +191,7 @@ struct LetterSheet: View {
             }
             Text(verbatim: link)
                 .font(.system(.footnote, design: .monospaced))
+                .naturalLines()
                 .foregroundStyle(Theme.textPrimary)
                 .lineLimit(3)
                 .truncationMode(.middle)

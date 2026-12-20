@@ -37,6 +37,7 @@ final class NoteTitleTextView: UITextView, UITextViewDelegate {
         returnKeyType = .next
         adjustsFontForContentSizeCategory = true
         font = Self.titleFont
+        typingAttributes[.paragraphStyle] = Self.paragraph
         textColor = EditorStyle.textPrimary
         tintColor = EditorStyle.uiColor(Theme.accent)
         accessibilityIdentifier = "note-title"
@@ -49,21 +50,51 @@ final class NoteTitleTextView: UITextView, UITextViewDelegate {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    /// The reader's title: Newsreader 32, relative to Title 1 (`LibraryFonts.readerTitle`).
+    /// The serif's line, as the reader's title has it.
+    static let paragraph: NSParagraphStyle = AppFonts.serifParagraph()
+
+    /// The reader's title: `AppFonts.noteTitleSize`, relative to Title 1 (`LibraryFonts.readerTitle`).
     static var titleFont: UIFont {
-        let base = UIFont(name: "Newsreader16pt-Regular", size: 32) ?? .systemFont(ofSize: 32)
+        let base = UIFont(name: AppFonts.regularName, size: AppFonts.noteTitleSize) ?? .systemFont(ofSize: AppFonts.noteTitleSize)
         return UIFontMetrics(forTextStyle: .title1).scaledFont(for: base)
     }
 
     override var text: String! {
-        didSet { placeholder.isHidden = !(text ?? "").isEmpty }
+        didSet {
+            placeholder.isHidden = !(text ?? "").isEmpty
+            applyLines()
+        }
+    }
+
+    /// Setting `text` or deleting every character can drop the paragraph style, so it
+    /// goes back on the whole title. Never while composing: the input method owns that.
+    private func applyLines() {
+        typingAttributes[.paragraphStyle] = Self.paragraph
+        guard markedTextRange == nil, textStorage.length > 0 else { return }
+        let whole = NSRange(location: 0, length: textStorage.length)
+        var missing = false
+        textStorage.enumerateAttribute(.paragraphStyle, in: whole) { value, _, stop in
+            if (value as? NSParagraphStyle)?.lineHeightMultiple != Self.paragraph.lineHeightMultiple {
+                missing = true
+                stop.pointee = true
+            }
+        }
+        if missing { textStorage.addAttribute(.paragraphStyle, value: Self.paragraph, range: whole) }
+    }
+
+    override func caretRect(for position: UITextPosition) -> CGRect {
+        AppFonts.caretRect(super.caretRect(for: position), in: self, at: position)
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        // The title's lines are cut from above (`AppFonts.serifLineMultiple`); the
+        // label keeps its font's own line, so it moves up by the cut to share the
+        // title's baseline.
+        let cut = (placeholder.font?.lineHeight ?? 0) * (1 - AppFonts.serifLineMultiple)
         placeholder.frame = CGRect(
             x: textContainerInset.left,
-            y: textContainerInset.top,
+            y: textContainerInset.top - cut,
             width: bounds.width - textContainerInset.left - textContainerInset.right,
             height: placeholder.sizeThatFits(CGSize(width: bounds.width, height: .greatestFiniteMagnitude)).height
         )
@@ -100,6 +131,7 @@ final class NoteTitleTextView: UITextView, UITextViewDelegate {
 
     func textViewDidChange(_ textView: UITextView) {
         placeholder.isHidden = !self.text.isEmpty
+        applyLines()
         invalidateIntrinsicContentSize()
         // Composing text is not the title yet.
         guard markedTextRange == nil else { return }

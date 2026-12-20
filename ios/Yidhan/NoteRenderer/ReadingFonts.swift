@@ -2,22 +2,24 @@ import SwiftUI
 import UIKit
 import YidhanCore
 
-/// The one place that names the note's fonts.
+/// The one place that sizes the note's fonts. The faces' names are in `AppFonts`.
 ///
-/// Uses the bundled Newsreader 16pt and Courier Prime TTF faces (registered through
+/// Uses the bundled Piazzolla and Courier Prime TTF faces (registered through
 /// `UIAppFonts` in `Info.plist`, licences beside the fonts in `ios/Yidhan/Fonts/`).
 /// Every role uses `Font.custom(name, size:, relativeTo:)` tied to a system text style so
 /// Dynamic Type scales it. If a font file fails to load, that face falls back to the
 /// matching system serif or monospaced font instead of drawing nothing.
 ///
-/// The body is the web's 1.2rem, about 19pt. It was 17, iOS's own body size, but
-/// Newsreader's lowercase letters are about 19% shorter than SF's, so it read like 14
-/// (`DECISIONS.md`, 2026-12-16). Headings grow less than the web's ratios would make
+/// The body is 17, iOS's own body size. It was 19 for Newsreader, whose lowercase
+/// letters are about 19% shorter than SF's; Piazzolla's are about 14% taller than
+/// Newsreader's, and the owner chose 17 from simulator screenshots (`DECISIONS.md`,
+/// 2026-12-16, erratum of 2026-12-20). Lines are `AppFonts.serifLineHeight`, set where
+/// the text is drawn. Headings grow less than the web's ratios would make
 /// them, so a heading 1 never passes the note's title.
 enum ReadingFonts {
     /// The note body in points at the default Dynamic Type setting. 1em for block margins,
     /// list indents and line spacing, in the reader and the editor.
-    static let bodySize: CGFloat = 19
+    static let bodySize: CGFloat = 17
 
     enum Role {
         case body, heading1, heading2, heading3, blockquote, codeBlock
@@ -38,9 +40,9 @@ enum ReadingFonts {
             switch self {
             case .body: ReadingFonts.bodySize
             case .heading1: 32
-            case .heading2: 26
-            case .heading3: 21
-            case .blockquote: 21
+            case .heading2: 25
+            case .heading3: 19
+            case .blockquote: 19
             case .codeBlock: 15
             }
         }
@@ -112,15 +114,9 @@ enum ReadingFonts {
         }
 
         func postScriptName(bold: Bool, italic: Bool) -> String {
-            switch (self, bold, italic) {
-            case (.serif, false, false): "Newsreader16pt-Regular"
-            case (.serif, false, true): "Newsreader16pt-Italic"
-            case (.serif, true, false): "Newsreader16pt-SemiBold"
-            case (.serif, true, true): "Newsreader16pt-SemiBoldItalic"
-            case (.mono, false, false): "CourierPrime-Regular"
-            case (.mono, false, true): "CourierPrime-Italic"
-            case (.mono, true, false): "CourierPrime-Bold"
-            case (.mono, true, true): "CourierPrime-BoldItalic"
+            switch self {
+            case .serif: AppFonts.serifName(bold: bold, italic: italic)
+            case .mono: AppFonts.monoName(bold: bold, italic: italic)
             }
         }
     }
@@ -137,7 +133,7 @@ enum ReadingFonts {
         )
     }
 
-    /// The font of a marked run in a block of this role. Bold is semibold in Newsreader
+    /// The font of a marked run in a block of this role. Bold is semibold in Piazzolla
     /// (bold in Courier Prime), and inline code is Courier Prime at 0.9em of its block.
     static func font(_ role: Role, style: InlineStyle, scale: CGFloat = 1) -> Font {
         let isCode = style.isCode || role == .codeBlock

@@ -26,6 +26,7 @@ struct RecoveryKeyForm: View {
         SessionField(label: RecoveryCopy.fieldLabel) {
             TextField(RecoveryCopy.placeholder, text: $recoveryKey, prompt: Text(RecoveryCopy.placeholder).foregroundStyle(Theme.textPlaceholder))
                 .font(.system(.body, design: .monospaced))
+                .naturalLines()
                 .keyboardType(.asciiCapable)
                 .textInputAutocapitalization(.characters)
                 .autocorrectionDisabled()

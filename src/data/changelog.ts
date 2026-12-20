@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.38.0', date: '2026-12-20', changes: [
+    { type: 'improvement', text: 'The iPhone app has a new typeface for your notes, Piazzolla. Its small letters are taller than the old one\'s, so text is as easy to read at a smaller size, and the library shows as many notes as before' },
+  ] },
   { version: '3.37.0', date: '2026-12-20', changes: [
     { type: 'improvement', text: 'A new typeface on the web, Piazzolla. Its letters are taller, so small text is easier to read. Cyrillic and Greek notes are set in it too, and the landing page loads one font where it loaded two. If you chose Literata or Courier Prime as your writing font, nothing changes' },
   ] },

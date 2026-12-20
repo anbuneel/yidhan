@@ -302,6 +302,12 @@ controls need a grey lighter than the text around them.
 interface moves to a sans (entry of 2026-12-19). The sizes raised here are revisited
 for Piazzolla, whose lowercase is 14% taller.
 
+**Erratum 2026-12-20:** The sizes went back to their values before this entry (note
+text 17, previews 15, dates and tags 13), because Piazzolla's lowercase is taller. The
+owner chose them from simulator screenshots. Lines are set to the height Newsreader
+gave them at the old, larger sizes, because Piazzolla's own line is 42% taller. The
+`textSecondary` rule and the extra spacing on wrapped hints stay.
+
 ---
 
 ## 2026-12-15 — iOS Lock now keeps the Face ID key
