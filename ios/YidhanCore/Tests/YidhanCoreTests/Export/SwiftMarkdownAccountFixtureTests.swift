@@ -129,7 +129,23 @@ enum SwiftMarkdownAccountFixtures {
             notes: [note(1, "Only note", "<p>Only.</p>")],
             account: AccountExportDetails(profile: AccountProfile(displayName: nil, email: ""), tags: [], shareLinks: [])
         )
-        return [full, bare]
+        let empty = AccountCase(
+            name: "empty",
+            about: "No notes: the profile, an account tag and an empty note list, as the web writes for an account with none.",
+            notes: [],
+            account: AccountExportDetails(profile: AccountProfile(displayName: "Made-up Empty", email: "empty@example.invalid"), tags: [unused], shareLinks: [])
+        )
+        let onlyLocked = AccountCase(
+            name: "only-locked",
+            about: "Every note locked: none is written, and a share link to a locked note is \"Untitled\".",
+            notes: [ExportKit.locked(1), ExportKit.locked(2)],
+            account: AccountExportDetails(
+                profile: AccountProfile(displayName: nil, email: "locked@example.invalid"),
+                tags: [work],
+                shareLinks: [AccountShareLink(noteId: ExportKit.id(2).value, token: "ZmFrZS10b2tlbi1maXZl", expiresAt: nil, createdAt: "2026-12-14T09:00:00+00:00")]
+            )
+        )
+        return [full, bare, empty, onlyLocked]
     }()
 
     static func accountExport(_ testCase: AccountCase) throws -> LibraryExport {

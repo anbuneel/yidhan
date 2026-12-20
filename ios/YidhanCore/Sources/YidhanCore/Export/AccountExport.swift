@@ -21,6 +21,10 @@ import Observation
 // If that read fails, nothing is exported. The web writes `shareLinks: []` when its read
 // fails; a file that looks complete and is not is worse than no file. The JSON export,
 // which needs no connection, is beside it in settings.
+//
+// An account with no note to export (none, or every one locked) still gets the file, with
+// an empty note list, as the web writes it. The JSON, Markdown and `.yidhan` exports
+// write nothing then.
 
 /// The account's name and email, as the web writes them.
 public struct AccountProfile: Equatable, Sendable {
@@ -189,6 +193,9 @@ public enum AccountExportCopy {
     public static let offline = "The full backup needs a connection: it reads your email and your letters from the server. Connect, then try again. Export (JSON) works without one."
     public static let failed = "The full backup could not be made. Try again in a moment."
     public static let tryAgain = "Try again"
+    /// The summary of a backup with no notes: the web writes it, with the account's
+    /// email, tags and letters and an empty note list.
+    public static let noNotes = "No notes, in 1 file. It holds your email and tags."
     public static let split = "The web imports up to 1,000 notes or 10 MB per file, so the backup is split. Each file carries your email, tags and letters."
 
     public static func failure(_ failure: AccountExportFailure) -> String {
@@ -205,7 +212,7 @@ public enum AccountExportCopy {
         guard !export.isEmpty else {
             return [ExportCopy.nothingToExport] + (export.lockedCount > 0 ? [ExportCopy.omitted(export.lockedCount)] : [])
         }
-        var lines = [ExportCopy.summary(export)]
+        var lines = [export.noteCount == 0 ? noNotes : ExportCopy.summary(export)]
         if count > 0 { lines.append(letters(count)) }
         if export.files.count > 1 { lines.append(split) }
         if export.lockedCount > 0 { lines.append(ExportCopy.omitted(export.lockedCount)) }
@@ -310,7 +317,7 @@ public final class AccountExportController {
                 return
             }
             switch result {
-            case .success(let (export, letters)): self.state = .ready(export, letters: export.isEmpty ? 0 : letters)
+            case .success(let (export, letters)): self.state = .ready(export, letters: letters)
             case .failure(is CancellationError), .failure(AccountExportFailure.accountChanged): self.state = .idle
             case .failure(AccountExportFailure.offline): self.state = .failed(.offline)
             case .failure: self.state = .failed(.server)
