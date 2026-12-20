@@ -1805,6 +1805,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     }
     if (committed !== fresh) {
       console.error(`${OUTPUT_PATH} is stale. Run: node scripts/note-html-corpus.mjs`);
+      // Name the first lines that differ, so a stale file on CI says why without a rerun.
+      const was = committed.split('\n');
+      const now = fresh.split('\n');
+      let shown = 0;
+      for (let line = 0; line < Math.max(was.length, now.length) && shown < 8; line += 1) {
+        if (was[line] === now[line]) continue;
+        console.error(`line ${line + 1}\n  committed: ${was[line]}\n  generated: ${now[line]}`);
+        shown += 1;
+      }
       process.exit(1);
     }
     console.log(`${OUTPUT_PATH} is current`);
