@@ -373,6 +373,43 @@ describe('exportImport', () => {
       expect(sanitizeHtml(markdownToHtml(htmlToMarkdown(html)))).toBe(sanitizeHtml(html));
     });
 
+    describe('a body kept as HTML with a blank line in its code block (issue #390)', () => {
+      // A blank line ends a Markdown HTML block, so the export writes the newline
+      // before each blank line as &#10;. Parsing gives back the same text.
+      const blankLine = /\n[ \t]*\r?\n/;
+      const cases: [string, string][] = [
+        ['an empty line', '<h1>T</h1><blockquote><p>q <strong>b</strong></p><ul><li><p>i</p></li></ul></blockquote><pre><code>c\n\n\tt</code></pre><hr><p>end</p>'],
+        ['a line of spaces and tabs', '<p><u>u</u></p><pre><code>a\n \t \nb</code></pre><p>after</p>'],
+        ['several blank lines in a row', '<p><u>u</u></p><pre><code>a\n\n\n\nb</code></pre>'],
+        ['a blank last line', '<p><u>u</u></p><pre><code>a\n\n</code></pre><p>after</p>'],
+        ['two code blocks', '<p><u>u</u></p><pre><code>a\n\nb</code></pre><pre><code>c\n\nd</code></pre>'],
+      ];
+
+      it.each(cases)('imports back unchanged: %s', (_name, html) => {
+        const md = htmlToMarkdown(html);
+        expect(md).toContain('<pre>');
+        expect(md).not.toMatch(blankLine);
+        expect(sanitizeHtml(md)).toBe(sanitizeHtml(html));
+        expect(sanitizeHtml(markdownToHtml(md))).toBe(sanitizeHtml(html));
+      });
+
+      it('leaves a kept body with no blank line byte for byte', () => {
+        const html = '<p><u>u</u></p><pre><code>a\nb</code></pre>';
+        expect(htmlToMarkdown(html)).toBe(sanitizeHtml(html));
+      });
+
+      it('leaves a body that converts to Markdown alone', () => {
+        expect(htmlToMarkdown('<p>x</p><pre><code>a\n\nb</code></pre>')).toBe('x\n\n```\na\n\nb\n```');
+      });
+
+      it('imports a file exported before the fix as it always did', () => {
+        // The old export wrote the blank line as is. The importer is unchanged, so
+        // such a file still splits there: no file reads differently than before.
+        const old = '<p><u>u</u></p><pre><code>a\n\nb</code></pre>';
+        expect(markdownToHtml(old)).toBe('<p><u>u</u></p><pre><code>a</code></pre><p>b&lt;/code&gt;&lt;/pre&gt;</p>');
+      });
+    });
+
     it('converts an ordered list that follows a bullet list with no blank line', () => {
       // Markdown written elsewhere need not separate adjacent blocks.
       expect(markdownToHtml('- Bullet\n1. Number')).toBe('<ul><li>Bullet</li></ul><ol><li>Number</li></ol>');

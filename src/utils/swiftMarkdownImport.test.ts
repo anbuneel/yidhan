@@ -135,15 +135,9 @@ describe('Swift Markdown exports, read by the web', () => {
             const imported = sanitizeHtml(markdownToHtml(note.content));
             const sanitized = sanitizeHtml(source.content);
             if (OPENS_WITH_BLOCK.test(sanitized)) {
-              if (imported !== sanitized) {
-                // The web's own export loses this body too: kept as raw HTML, a blank
-                // line inside its code block ends the Markdown HTML block on import
-                // (issue #390). The phone must match the web, so it comes back as the
-                // web's does. Checked only here: the web's round trip for every note
-                // ran past the timeout under coverage.
-                expect(source.content).toMatch(/<pre><code>[^<]*\n[ \t]*\n/);
-                expect(imported).toBe(sanitizeHtml(markdownToHtml(htmlToMarkdown(source.content))));
-              }
+              // A blank line in a kept body's code block is written as &#10; (issue
+              // #390), so this holds for a body with one too.
+              expect(imported).toBe(sanitized);
             } else {
               expect(imported).toBe(sanitizeHtml(markdownToHtml(htmlToMarkdown(source.content))));
               loose += 1;
