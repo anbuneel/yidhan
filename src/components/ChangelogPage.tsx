@@ -122,7 +122,7 @@ export function ChangelogPage({
           <p
             className="text-base mb-12"
             style={{
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-note)',
               color: 'var(--color-text-secondary)',
               fontWeight: 400,
               fontStyle: 'italic',
@@ -174,7 +174,7 @@ export function ChangelogPage({
                     <span
                       data-testid="changelog-versions"
                       style={{
-                        fontFamily: 'var(--font-body)',
+                        fontFamily: 'var(--font-ui)',
                         fontSize: '0.75rem',
                         color: 'var(--color-text-tertiary)',
                         fontWeight: 400,
@@ -191,7 +191,7 @@ export function ChangelogPage({
                         key={`${changeIndex}-${change.type}-${change.text.slice(0, 30)}`}
                         className="flex items-start gap-3"
                         style={{
-                          fontFamily: 'var(--font-body)',
+                          fontFamily: 'var(--font-note)',
                           color: 'var(--color-text-secondary)',
                           fontWeight: 400,
                           fontSize: isRecent ? '0.95rem' : '0.875rem',

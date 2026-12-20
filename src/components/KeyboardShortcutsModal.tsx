@@ -181,7 +181,7 @@ export function KeyboardShortcutsModal({ isOpen, onClose }: KeyboardShortcutsMod
               <h3
                 className="text-sm italic mb-3"
                 style={{
-                  fontFamily: 'var(--font-body)',
+                  fontFamily: 'var(--font-ui)',
                   color: 'var(--color-text-tertiary)',
                 }}
               >
@@ -196,7 +196,7 @@ export function KeyboardShortcutsModal({ isOpen, onClose }: KeyboardShortcutsMod
                     <span
                       className="text-sm"
                       style={{
-                        fontFamily: 'var(--font-body)',
+                        fontFamily: 'var(--font-ui)',
                         color: 'var(--color-text-secondary)',
                       }}
                     >
@@ -208,7 +208,7 @@ export function KeyboardShortcutsModal({ isOpen, onClose }: KeyboardShortcutsMod
                           key={`${item.description}-${key}`}
                           className="px-2 py-1 text-xs rounded"
                           style={{
-                            fontFamily: 'var(--font-body)',
+                            fontFamily: 'var(--font-ui)',
                             background: 'var(--color-bg-secondary)',
                             color: 'var(--color-text-primary)',
                             border: '1px solid var(--glass-border)',
@@ -228,7 +228,7 @@ export function KeyboardShortcutsModal({ isOpen, onClose }: KeyboardShortcutsMod
           <p
             className="mt-6 text-center text-xs"
             style={{
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-ui)',
               color: 'var(--color-text-tertiary)',
             }}
           >

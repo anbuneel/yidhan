@@ -36,7 +36,7 @@ function ArrangeGroup<T extends string>({
     <div role="group" aria-label={description} className="flex items-center gap-1">
       <span
         className="text-xs mr-1"
-        style={{ fontFamily: 'var(--font-body)', color: 'var(--color-text-tertiary)' }}
+        style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-text-tertiary)' }}
       >
         {label}
       </span>
@@ -60,7 +60,7 @@ function ArrangeGroup<T extends string>({
               touch-press
             "
             style={{
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-ui)',
               // Plain text, like the tag filter: the active option is underlined, not
               // filled or outlined.
               color: isActive ? 'var(--color-accent-text)' : 'var(--color-text-tertiary)',

@@ -35,7 +35,7 @@ const AT_RISK_EXPLANATION =
 
 const captionStyle = {
   color: 'var(--color-text-tertiary)',
-  fontFamily: 'var(--font-body)',
+  fontFamily: 'var(--font-ui)',
 } as const;
 
 interface AtRiskCaptionProps {
@@ -63,7 +63,7 @@ function AtRiskCaption({ installable, iosHint, onInstall }: AtRiskCaptionProps) 
           className="text-xs font-medium"
           style={{
             color: 'var(--color-accent-text)',
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--font-ui)',
             background: 'transparent',
             border: 'none',
             cursor: 'pointer',
@@ -156,7 +156,7 @@ export function SyncIndicator({
           className="text-sm"
           style={{
             color: 'var(--color-text-secondary)',
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--font-ui)',
           }}
         >
           {blockedCount} blocked
@@ -169,7 +169,7 @@ export function SyncIndicator({
             className="text-xs font-medium transition-opacity"
             style={{
               color: 'var(--color-accent-text)',
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-ui)',
               background: 'transparent',
               border: 'none',
               cursor: isRetrying ? 'wait' : 'pointer',
@@ -206,7 +206,7 @@ export function SyncIndicator({
           className="text-sm"
           style={{
             color: 'var(--color-text-secondary)',
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--font-ui)',
           }}
         >
           Offline
@@ -234,7 +234,7 @@ export function SyncIndicator({
           className="text-sm"
           style={{
             color: 'var(--color-text-secondary)',
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--font-ui)',
           }}
         >
           {pendingCount} pending

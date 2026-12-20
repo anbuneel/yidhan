@@ -24,7 +24,7 @@ export default function AppShell({ start }: { start: AppStart }) {
               background: 'var(--color-bg-secondary)',
               color: 'var(--color-text-primary)',
               border: '1px solid var(--glass-border)',
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-ui)',
               borderRadius: '8px',
             },
             success: {

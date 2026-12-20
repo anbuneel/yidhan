@@ -58,7 +58,7 @@ export function RecoveryPassphraseReset() {
     }
   };
 
-  const labelStyle = { color: 'var(--color-text-secondary)', fontFamily: 'var(--font-body)' } as const;
+  const labelStyle = { color: 'var(--color-text-secondary)', fontFamily: 'var(--font-ui)' } as const;
 
   return (
     <VaultScreenCard>

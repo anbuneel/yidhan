@@ -14,7 +14,7 @@ export const tagWordClass = `
 
 export function tagWordStyle(isActive: boolean) {
   return {
-    fontFamily: 'var(--font-body)',
+    fontFamily: 'var(--font-ui)',
     color: isActive ? 'var(--color-accent-text)' : 'var(--color-text-secondary)',
     textDecorationLine: isActive ? 'underline' : 'none',
   } as const;

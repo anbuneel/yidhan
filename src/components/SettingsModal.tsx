@@ -265,7 +265,7 @@ export function SettingsModal({ isOpen, onClose, theme, onThemeToggle, onLetGoCl
                 touch-press-light focus-ring
               "
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: selected ? 'var(--color-accent-text)' : 'var(--color-text-secondary)',
                 background: selected ? 'var(--color-accent-glow)' : 'transparent',
               }}
@@ -292,7 +292,7 @@ export function SettingsModal({ isOpen, onClose, theme, onThemeToggle, onLetGoCl
                   htmlFor="settings-email"
                   className="block text-sm mb-2"
                   style={{
-                    fontFamily: 'var(--font-body)',
+                    fontFamily: 'var(--font-ui)',
                     color: 'var(--color-text-secondary)',
                   }}
                 >
@@ -312,7 +312,7 @@ export function SettingsModal({ isOpen, onClose, theme, onThemeToggle, onLetGoCl
                     cursor-not-allowed
                   "
                   style={{
-                    fontFamily: 'var(--font-body)',
+                    fontFamily: 'var(--font-ui)',
                     background: 'var(--color-bg-secondary)',
                     border: '1px solid var(--color-input-border)',
                     color: 'var(--color-text-primary)',
@@ -326,7 +326,7 @@ export function SettingsModal({ isOpen, onClose, theme, onThemeToggle, onLetGoCl
                   htmlFor="settings-display-name"
                   className="block text-sm mb-2"
                   style={{
-                    fontFamily: 'var(--font-body)',
+                    fontFamily: 'var(--font-ui)',
                     color: 'var(--color-text-secondary)',
                   }}
                 >
@@ -346,7 +346,7 @@ export function SettingsModal({ isOpen, onClose, theme, onThemeToggle, onLetGoCl
                     transition-all duration-200
                   "
                   style={{
-                    fontFamily: 'var(--font-body)',
+                    fontFamily: 'var(--font-ui)',
                     background: 'var(--color-bg-secondary)',
                     border: '1px solid var(--color-input-border)',
                     color: 'var(--color-text-primary)',
@@ -365,7 +365,7 @@ export function SettingsModal({ isOpen, onClose, theme, onThemeToggle, onLetGoCl
                 <span
                   className="block text-sm mb-2"
                   style={{
-                    fontFamily: 'var(--font-body)',
+                    fontFamily: 'var(--font-ui)',
                     color: 'var(--color-text-secondary)',
                   }}
                 >
@@ -382,7 +382,7 @@ export function SettingsModal({ isOpen, onClose, theme, onThemeToggle, onLetGoCl
                     transition-all duration-200
                   "
                   style={{
-                    fontFamily: 'var(--font-body)',
+                    fontFamily: 'var(--font-ui)',
                     background: 'var(--color-bg-secondary)',
                     border: '1px solid var(--glass-border)',
                     color: 'var(--color-text-primary)',
@@ -433,7 +433,7 @@ export function SettingsModal({ isOpen, onClose, theme, onThemeToggle, onLetGoCl
                   disabled:opacity-50
                 "
                 style={{
-                  fontFamily: 'var(--font-body)',
+                  fontFamily: 'var(--font-ui)',
                   background: 'var(--color-cta-bg)',
                   color: 'var(--color-cta-text)',
                 }}
@@ -457,7 +457,7 @@ export function SettingsModal({ isOpen, onClose, theme, onThemeToggle, onLetGoCl
                   <p
                     className="text-sm mb-2"
                     style={{
-                      fontFamily: 'var(--font-body)',
+                      fontFamily: 'var(--font-ui)',
                       color: 'var(--color-text-tertiary)',
                     }}
                   >
@@ -471,7 +471,7 @@ export function SettingsModal({ isOpen, onClose, theme, onThemeToggle, onLetGoCl
                     }}
                     className="text-sm transition-colors duration-200"
                     style={{
-                      fontFamily: 'var(--font-body)',
+                      fontFamily: 'var(--font-ui)',
                       color: 'var(--color-text-tertiary)',
                       background: 'none',
                       border: 'none',
@@ -497,7 +497,7 @@ export function SettingsModal({ isOpen, onClose, theme, onThemeToggle, onLetGoCl
               <p
                 className="text-sm mb-5"
                 style={{
-                  fontFamily: 'var(--font-body)',
+                  fontFamily: 'var(--font-ui)',
                   color: 'var(--color-text-secondary)',
                 }}
               >
@@ -510,7 +510,7 @@ export function SettingsModal({ isOpen, onClose, theme, onThemeToggle, onLetGoCl
                   htmlFor="settings-current-password"
                   className="block text-sm mb-2"
                   style={{
-                    fontFamily: 'var(--font-body)',
+                    fontFamily: 'var(--font-ui)',
                     color: 'var(--color-text-secondary)',
                   }}
                 >
@@ -531,7 +531,7 @@ export function SettingsModal({ isOpen, onClose, theme, onThemeToggle, onLetGoCl
                     transition-all duration-200
                   "
                   style={{
-                    fontFamily: 'var(--font-body)',
+                    fontFamily: 'var(--font-ui)',
                     background: 'var(--color-bg-secondary)',
                     border: '1px solid var(--color-input-border)',
                     color: 'var(--color-text-primary)',
@@ -551,7 +551,7 @@ export function SettingsModal({ isOpen, onClose, theme, onThemeToggle, onLetGoCl
                   htmlFor="settings-new-password"
                   className="block text-sm mb-2"
                   style={{
-                    fontFamily: 'var(--font-body)',
+                    fontFamily: 'var(--font-ui)',
                     color: 'var(--color-text-secondary)',
                   }}
                 >
@@ -573,7 +573,7 @@ export function SettingsModal({ isOpen, onClose, theme, onThemeToggle, onLetGoCl
                     transition-all duration-200
                   "
                   style={{
-                    fontFamily: 'var(--font-body)',
+                    fontFamily: 'var(--font-ui)',
                     background: 'var(--color-bg-secondary)',
                     border: '1px solid var(--color-input-border)',
                     color: 'var(--color-text-primary)',
@@ -593,7 +593,7 @@ export function SettingsModal({ isOpen, onClose, theme, onThemeToggle, onLetGoCl
                   htmlFor="settings-confirm-password"
                   className="block text-sm mb-2"
                   style={{
-                    fontFamily: 'var(--font-body)',
+                    fontFamily: 'var(--font-ui)',
                     color: 'var(--color-text-secondary)',
                   }}
                 >
@@ -615,7 +615,7 @@ export function SettingsModal({ isOpen, onClose, theme, onThemeToggle, onLetGoCl
                     transition-all duration-200
                   "
                   style={{
-                    fontFamily: 'var(--font-body)',
+                    fontFamily: 'var(--font-ui)',
                     background: 'var(--color-bg-secondary)',
                     border: '1px solid var(--color-input-border)',
                     color: 'var(--color-text-primary)',
@@ -653,7 +653,7 @@ export function SettingsModal({ isOpen, onClose, theme, onThemeToggle, onLetGoCl
                   disabled:opacity-50
                 "
                 style={{
-                  fontFamily: 'var(--font-body)',
+                  fontFamily: 'var(--font-ui)',
                   background: 'var(--color-cta-bg)',
                   color: 'var(--color-cta-text)',
                 }}
@@ -676,7 +676,7 @@ export function SettingsModal({ isOpen, onClose, theme, onThemeToggle, onLetGoCl
 
           {/* Security Tab */}
           {activeTab === 'security' && (
-            <div style={{ fontFamily: 'var(--font-body)' }}>
+            <div style={{ fontFamily: 'var(--font-ui)' }}>
               <p className="text-sm mb-5" style={{ color: 'var(--color-text-secondary)' }}>
                 Choose how long your notes stay open on this device.
               </p>

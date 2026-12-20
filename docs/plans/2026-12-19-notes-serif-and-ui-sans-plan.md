@@ -14,24 +14,31 @@ hold.
 
 ## Progress
 
-- Step 1 (Piazzolla replaces Newsreader, web): merged as #388 on 2026-12-20. Measured:
+- [x] Step 1 (Piazzolla replaces Newsreader, web): merged as #388 on 2026-12-20. Measured:
   latin roman 29.1 KB, latin italic 30.0 KB, all fourteen files 247.1 KB. No display
   cut ships: at optical size 30 it differed from the text cut only in spacing, about
   4.5% tighter. Big titles are the text family at weight 550. Landing total in the
   browser 190.7 to 157.9 KB (limit now 159); precache 1092.4 to 1068.8 KB (limit now
   1070). Piazzolla's average letter is 0.66 of the width of "0", so the public pages
   cap at 45ch. The files Google serves have no small capitals, though upstream does.
-- Step 4, serif half (Piazzolla replaces Newsreader, iOS): merged as #387 on
-  2026-12-20. The four bundled faces are Piazzolla at optical size 18, weights 400 and
-  600, roman and italic, with every script upstream has. Sizes went back 2pt to iOS's
-  own (note text 17), chosen by the owner from simulator screenshots on 2026-12-20.
-  Lines are set to 19/17 of the size, the height Newsreader gave them, because
-  Piazzolla's own line is 1.42 em.
-- Step 4, interface (Commissioner on iOS): built, in a PR. Open question 1 was answered
+- [x] Step 4, serif half (Piazzolla replaces Newsreader, iOS): merged as #387. The four
+  bundled faces are Piazzolla at optical size 18, weights 400 and 600, roman and
+  italic, with every script upstream has. Sizes went back 2pt to iOS's own (note text
+  17), chosen by the owner from simulator screenshots on 2026-12-20. Lines are set to
+  19/17 of the size, the height Newsreader gave them, because Piazzolla's own line is
+  1.42 em.
+- [x] Step 2 (split the tokens): built, in review as #391. `--font-note` and `--font-ui`
+  replace `--font-body`, both still the serif; `body` defaults to `--font-ui`. 36
+  screenshots (landing, library in cards and list, editor, editor in Courier Prime,
+  sign-in, privacy, changelog, 404; laptop and phone; light and dark) are identical
+  before and after. Beyond the table: the public pages' prose, the changelog and
+  roadmap item text, and the landing paragraphs and sample notes are `--font-note`;
+  the landing's labels, sample-app controls and footer links are `--font-ui`.
+- [x] Step 4, interface (Commissioner on iOS): built, in review as #392. Open question 1 was answered
   on 2026-12-20 with the recommendation: bundle Commissioner. Two faces, 400 and 600,
   roman only, the plain design, 175 KB each. Its own line, 1.22 em, is kept; only
   Piazzolla takes the 19/17 line. Dates lose their italic on iOS here, ahead of step 3.
-- Steps 2 and 3: not started. They follow step 1.
+- Step 3: not started. It follows step 2.
 
 ## Why
 
@@ -296,8 +303,11 @@ locked note card, the conflict screen.
 ## Open questions for the owner
 
 1. Answered 2026-12-20: iOS bundles Commissioner (`DECISIONS.md`, same date).
-2. **Landing body copy: serif or sans?** Decide from screenshots in step 3.
+2. ~~**Landing body copy: serif or sans?**~~ Answered 2026-12-20: serif; see below.
 3. **One more look at Atkinson?** Only if it turns out to have a plain zero.
+
+Answered on 2026-12-20: landing body copy stays serif and only the landing's buttons
+are interface text (open question 2, owner). Step 2 sets it that way.
 
 Answered on 2026-12-19 and moved to "What is decided": Newsreader does not stay as a
 writing-font choice; Literata stays as a choice and loses its fallback files. Nothing

@@ -24,7 +24,7 @@ export function NotFoundPage({ onGoHome }: NotFoundPageProps) {
       <p
         className="mb-8 text-lg"
         style={{
-          fontFamily: 'var(--font-body)',
+          fontFamily: 'var(--font-ui)',
           color: 'var(--color-text-secondary)',
         }}
       >
@@ -34,7 +34,7 @@ export function NotFoundPage({ onGoHome }: NotFoundPageProps) {
         onClick={onGoHome}
         className="focus-ring bg-transparent border-none text-base cursor-pointer underline underline-offset-4"
         style={{
-          fontFamily: 'var(--font-body)',
+          fontFamily: 'var(--font-ui)',
           color: 'var(--color-accent-text)',
         }}
       >

@@ -153,7 +153,7 @@ export function RoadmapPage({
           <p
             className="text-base mb-12"
             style={{
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-note)',
               color: 'var(--color-text-secondary)',
               fontWeight: 400,
               fontStyle: 'italic',
@@ -184,7 +184,7 @@ export function RoadmapPage({
                   <h2
                     className="mb-5"
                     style={{
-                      fontFamily: 'var(--font-body)',
+                      fontFamily: 'var(--font-note)',
                       fontSize: '1rem',
                       fontWeight: 400,
                       fontStyle: 'italic',
@@ -219,7 +219,7 @@ export function RoadmapPage({
                         <p
                           className="text-sm"
                           style={{
-                            fontFamily: 'var(--font-body)',
+                            fontFamily: 'var(--font-note)',
                             color: status === 'exploring'
                               ? 'var(--color-text-tertiary)'
                               : 'var(--color-text-secondary)',

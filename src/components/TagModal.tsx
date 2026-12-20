@@ -140,7 +140,7 @@ export function TagModal({ isOpen, onClose, onSave, onDelete, editingTag, existi
               htmlFor="tag-name"
               className="block text-sm mb-2"
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 color: 'var(--color-text-secondary)',
               }}
             >
@@ -164,7 +164,7 @@ export function TagModal({ isOpen, onClose, onSave, onDelete, editingTag, existi
                 transition-all duration-200
               "
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-ui)',
                 background: 'var(--color-bg-secondary)',
                 border: error
                   ? '1px solid var(--color-destructive)'
@@ -209,7 +209,7 @@ export function TagModal({ isOpen, onClose, onSave, onDelete, editingTag, existi
                   flex items-center gap-2
                 "
                 style={{
-                  fontFamily: 'var(--font-body)',
+                  fontFamily: 'var(--font-ui)',
                   color: 'var(--color-destructive)',
                 }}
                 onMouseEnter={(e) => {
@@ -246,7 +246,7 @@ export function TagModal({ isOpen, onClose, onSave, onDelete, editingTag, existi
                   disabled:opacity-50
                 "
                 style={{
-                  fontFamily: 'var(--font-body)',
+                  fontFamily: 'var(--font-ui)',
                   color: 'var(--color-text-secondary)',
                   background: 'transparent',
                   border: '1px solid var(--glass-border)',
@@ -274,7 +274,7 @@ export function TagModal({ isOpen, onClose, onSave, onDelete, editingTag, existi
                   flex items-center gap-2
                 "
                 style={{
-                  fontFamily: 'var(--font-body)',
+                  fontFamily: 'var(--font-ui)',
                   color: 'var(--color-cta-text)',
                   background: 'var(--color-cta-bg)',
                 }}

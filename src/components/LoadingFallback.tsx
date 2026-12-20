@@ -22,7 +22,7 @@ export function LoadingFallback({ message = 'Loading...' }: LoadingFallbackProps
           className="size-8 mx-auto mb-4 border-2 border-t-transparent rounded-full animate-spin"
           style={{ borderColor: 'var(--color-accent)', borderTopColor: 'transparent' }}
         />
-        <p style={{ color: 'var(--color-text-secondary)', fontFamily: 'var(--font-body)' }}>
+        <p style={{ color: 'var(--color-text-secondary)', fontFamily: 'var(--font-ui)' }}>
           {message}
         </p>
       </div>
