@@ -354,10 +354,10 @@ overflow-x: hidden;
 }
 .landing-headline {
 font-family: var(--font-title);
-font-weight: 500;
+font-weight: var(--title-weight);
 font-size: clamp(2.5rem, 5.5vw, 4.375rem);
 line-height: 1.02;
-letter-spacing: -0.025em;
+letter-spacing: -0.03em;
 margin: 0;
 color: var(--color-text-primary);
 }
@@ -377,7 +377,7 @@ transition: background-color 0.2s ease;
 .landing-cta:hover { background: var(--color-cta-bg-hover); }
 .landing-h2, .landing-close-title, .landing-fact dt, .landing-ledger-list, .landing-phone-title {
 font-family: var(--font-title);
-font-weight: 500;
+font-weight: var(--title-weight);
 letter-spacing: -0.015em;
 color: var(--color-text-primary);
 }

@@ -45,16 +45,24 @@ struct EditorStyle {
         UIColor { traits in UIColor(color).resolvedColor(with: traits) }
     }
 
-    static func textStyle(for kind: EditorBlockKind) -> NoteTextStyle {
+    /// A code block's text: the reader's `CodeBlockView`, Courier Prime with 8pt line
+    /// spacing (171-3).
+    static let codeBlockText = NoteTextStyle(role: .codeBlock, color: Theme.textNote, lineSpacing: 8)
+
+    /// The reader's text style for a paragraph of this kind. In a quote, paragraphs and
+    /// list items take the quote's italic display style; a heading or code block keeps
+    /// its own, as the reader sets them (`NoteBlockView`).
+    static func textStyle(for kind: EditorBlockKind, quoted: Bool = false) -> NoteTextStyle {
         switch kind {
         case .heading(let level): .heading(level: level.rawValue)
-        case .paragraph, .listItem: .body
+        case .codeBlock: codeBlockText
+        case .paragraph, .listItem, .horizontalRule: quoted ? .blockquote : .body
         }
     }
 
-    func font(for kind: EditorBlockKind, marks: EditableMarks) -> UIFont {
+    func font(for kind: EditorBlockKind, quoted: Bool = false, marks: EditableMarks) -> UIFont {
         ReadingFonts.uiFont(
-            Self.textStyle(for: kind).role,
+            Self.textStyle(for: kind, quoted: quoted).role,
             bold: marks.contains(.bold),
             italic: marks.contains(.italic),
             code: marks.contains(.code),
@@ -81,11 +89,11 @@ struct EditorStyle {
     ///
     /// A link also carries UIKit's `.link`, so VoiceOver reads it as a link. The text
     /// view's delegate gives it no action, so a tap never opens it.
-    func markAttributes(_ marks: EditableMarks, kind: EditorBlockKind, color: UIColor, fadeLevels: Int, struckBlock: Bool) -> [NSAttributedString.Key: Any] {
+    func markAttributes(_ marks: EditableMarks, kind: EditorBlockKind, quoted: Bool = false, color: UIColor, fadeLevels: Int, struckBlock: Bool) -> [NSAttributedString.Key: Any] {
         let struck = marks.contains(.strike)
         let base = marks.link == nil ? color : Self.faded(Self.link, levels: fadeLevels)
         var attributes: [NSAttributedString.Key: Any] = [
-            .font: font(for: kind, marks: marks),
+            .font: font(for: kind, quoted: quoted, marks: marks),
             .foregroundColor: struck ? Self.faded(base, opacity: Self.struckOpacity) : base,
         ]
         if struck || struckBlock { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
@@ -106,13 +114,16 @@ struct EditorStyle {
     func apply(
         _ marks: EditableMarks,
         kind: EditorBlockKind,
+        quoted: Bool = false,
         color: UIColor,
         fadeLevels: Int,
         struckBlock: Bool,
         to storage: NSMutableAttributedString,
         range: NSRange
     ) {
-        let attributes = markAttributes(marks, kind: kind, color: color, fadeLevels: fadeLevels, struckBlock: struckBlock)
+        var attributes = markAttributes(marks, kind: kind, quoted: quoted, color: color, fadeLevels: fadeLevels, struckBlock: struckBlock)
+        // A rule's one character is never seen: the fragment draws the line (171-3).
+        if kind.isRule { attributes[.foregroundColor] = UIColor.clear }
         for key in Self.markKeys where attributes[key] == nil { storage.removeAttribute(key, range: range) }
         storage.addAttributes(attributes, range: range)
         guard attributes[.underlineStyle] != nil || attributes[.backgroundColor] != nil else { return }
@@ -135,15 +146,43 @@ struct EditorStyle {
         }
     }
 
-    func color(for kind: EditorBlockKind) -> UIColor {
-        if case .heading = kind { return Self.textPrimary }
-        return Self.textNote
+    static let quoteText = uiColor(Theme.textSecondary)
+
+    func color(for kind: EditorBlockKind, quoted: Bool = false) -> UIColor {
+        switch kind {
+        case .heading: Self.textPrimary
+        case .codeBlock: Self.textNote
+        default: quoted ? Self.quoteText : Self.textNote
+        }
     }
 
     /// Line spacing in points: the reader's `NoteTextStyle.lineSpacing`, scaled.
-    func lineSpacing(for kind: EditorBlockKind) -> CGFloat {
-        Self.textStyle(for: kind).lineSpacing * em / ReadingFonts.bodySize
+    func lineSpacing(for kind: EditorBlockKind, quoted: Bool = false) -> CGFloat {
+        // A rule's line is one point tall, as the reader's rule is (`ruleLineHeight`).
+        if kind.isRule { return 0 }
+        return Self.textStyle(for: kind, quoted: quoted).lineSpacing * em / ReadingFonts.bodySize
     }
+
+    // MARK: Quotes, code blocks and rules (171-3)
+
+    /// How far each quote indents what is in it: the reader's 24pt leading padding.
+    nonisolated static let quoteIndent: CGFloat = 24
+    /// The quote's bar: 2pt at the quote's left edge (`BlockDecoration` draws it).
+    nonisolated static let quoteBarWidth: CGFloat = 2
+    /// A code block's box: the reader's padding and corner.
+    nonisolated static let codePaddingX: CGFloat = 20
+    nonisolated static let codePaddingY: CGFloat = 16
+    nonisolated static let codeCorner: CGFloat = 8
+    /// A rule: a 96 by 1 hairline, centred.
+    nonisolated static let ruleWidth: CGFloat = 96
+    /// A rule's paragraph is one point tall, so its margins alone space it, as the
+    /// reader's 1pt rule view is spaced. A text line there added about 9pt above and 8pt
+    /// below (simulator, PR #389).
+    nonisolated static let ruleLineHeight: CGFloat = 1
+    /// Tab stops in code: every 28pt from where the code's text starts, as the reader's
+    /// text lays a tab out from its own left edge. A paragraph's tab stops count from
+    /// the container's edge, so the code's padding moved the first one to 8pt.
+    nonisolated static let tabInterval: CGFloat = 28
 
     /// The space above a paragraph, as the reader spaces blocks: 1em between top-level
     /// blocks, or a larger margin that collapses with it; list items sit `itemGap` plus
@@ -152,19 +191,39 @@ struct EditorStyle {
     /// reader collapses the margins of the blocks inside an item. TextKit 2 puts a
     /// paragraph's own line spacing above its first line (measured against the reader on
     /// the simulator), so that is taken off.
-    func spacingBefore(_ kind: EditorBlockKind, after previous: EditorBlockKind?) -> CGFloat {
-        guard let previous else { return 0 }
+    ///
+    /// Quotes (171-3): blocks are spaced where they are siblings, as the reader's
+    /// `NoteBlocksView` spaces them: 1em apart at the top level, and only by their own
+    /// margins inside a quote. A block that holds a quote the other is not in counts as
+    /// the quote. A code block's box adds its padding above its first line and below its
+    /// last, and its lines sit a line's spacing apart.
+    func spacingBefore(_ kind: EditorBlockKind, quotes: [Int] = [], after previous: EditorBlockKind?, previousQuotes: [Int] = []) -> CGFloat {
+        guard let previous else { return Self.codePadding(kind) }
+        let quoted = !quotes.isEmpty
+        let spacing = lineSpacing(for: kind, quoted: quoted)
+        if kind.isCode, kind == previous, quotes == previousQuotes { return 0 }
         let gap: CGFloat
-        if let path = kind.listPath, let previousPath = previous.listPath, path.levels[0] == previousPath.levels[0] {
+        if quotes == previousQuotes, let path = kind.listPath, let previousPath = previous.listPath, path.levels[0] == previousPath.levels[0] {
             // A tick is not part of which list an item is in.
             let sibling = path.levels == previousPath.levels
             let margin = sibling ? (path.isTaskItem ? ListMetrics.taskItemGap : ListMetrics.itemGap) : Self.topMargin(kind)
-            gap = margin * em + lineSpacing(for: kind)
+            gap = margin * em + spacing
         } else {
-            gap = max(1, Self.bottomMargin(previous), Self.topMargin(kind)) * em
+            var shared = 0
+            while shared < min(quotes.count, previousQuotes.count), quotes[shared] == previousQuotes[shared] { shared += 1 }
+            let base: CGFloat = shared == 0 ? 1 : 0
+            let above = previousQuotes.count > shared ? Self.quoteMargin : Self.bottomMargin(previous)
+            let below = quotes.count > shared ? Self.quoteMargin : Self.topMargin(kind)
+            gap = max(base, above, below) * em + Self.codePadding(previous) + Self.codePadding(kind)
         }
-        return max(0, gap - lineSpacing(for: kind))
+        return max(0, gap - spacing)
     }
+
+    /// The reader's padding above or below a code block's text.
+    static func codePadding(_ kind: EditorBlockKind) -> CGFloat { kind.isCode ? codePaddingY : 0 }
+
+    /// `BlockMargins` for a blockquote.
+    static let quoteMargin: CGFloat = 28 / 19.2
 
     /// `BlockMargins.top`, for the editor's kinds.
     static func topMargin(_ kind: EditorBlockKind) -> CGFloat {
@@ -173,6 +232,8 @@ struct EditorStyle {
         case .heading(.two): 28 / 19.2
         case .heading(.three): 24 / 19.2
         case .listItem(let path): nestedTaskList(path) ? 4 / 19.2 : 12 / 19.2
+        case .codeBlock: 20 / 19.2
+        case .horizontalRule: 40 / 19.2
         case .paragraph: 0
         }
     }
@@ -188,24 +249,26 @@ struct EditorStyle {
         switch kind {
         case .heading: 8 / 19.2
         case .listItem: 12 / 19.2
+        case .codeBlock: 20 / 19.2
+        case .horizontalRule: 40 / 19.2
         case .paragraph: 0
         }
     }
 
     /// How far one list indents its items: the reader's marker column, as wide as the
     /// widest marker in the list plus its gap, and never narrower than the web's indent.
-    func listIndent(kind: EditorBlockKind, itemCount: Int) -> CGFloat {
+    func listIndent(kind: EditorBlockKind, itemCount: Int, quoted: Bool = false) -> CGFloat {
         if kind.listPath?.isTaskItem == true {
             // The reader's task row: the box, then the checkbox gap, with no minimum.
-            return markerWidth(kind: kind, itemCount: itemCount) + ListMetrics.checkboxGap(em: em)
+            return markerWidth(kind: kind, itemCount: itemCount, quoted: quoted) + ListMetrics.checkboxGap(em: em)
         }
-        return max(ListMetrics.indent(em: em), markerWidth(kind: kind, itemCount: itemCount) + ListMetrics.markerGap(em: em))
+        return max(ListMetrics.indent(em: em), markerWidth(kind: kind, itemCount: itemCount, quoted: quoted) + ListMetrics.markerGap(em: em))
     }
 
     /// Where a nested item's text starts: each list it is in indents it by that list's
     /// own marker column, as the reader nests one list's column inside the item of the
     /// list around it. `itemCounts` holds how many items each list has.
-    func listIndent(path: EditorListPath, itemCounts: [EditorListLevel: Int]) -> CGFloat {
+    func listIndent(path: EditorListPath, itemCounts: [EditorListLevel: Int], quoted: Bool = false) -> CGFloat {
         var total: CGFloat = 0
         var insideTaskList = false
         for level in path.levels {
@@ -217,7 +280,7 @@ struct EditorStyle {
             // A task list inside another is indented 1.25rem more, as the reader pads it.
             if level.kind == .task, insideTaskList { total += ListMetrics.indent(em: em) }
             if level.kind == .task { insideTaskList = true }
-            total += listIndent(kind: kind, itemCount: itemCounts[level] ?? 1)
+            total += listIndent(kind: kind, itemCount: itemCounts[level] ?? 1, quoted: quoted)
         }
         return total
     }
@@ -240,17 +303,17 @@ struct EditorStyle {
 
     /// The reader's marker font (`ReadingFonts.marker`): the body face with digits of one
     /// width, so "8." and "18." line up on the right.
-    func markerFont(for kind: EditorBlockKind) -> UIFont {
-        let base = font(for: kind, marks: [])
+    func markerFont(for kind: EditorBlockKind, quoted: Bool = false) -> UIFont {
+        let base = font(for: kind, quoted: quoted, marks: [])
         let digits: [UIFontDescriptor.FeatureKey: Int] = [.type: kNumberSpacingType, .selector: kMonospacedNumbersSelector]
         let descriptor = base.fontDescriptor.addingAttributes([.featureSettings: [digits]])
         return UIFont(descriptor: descriptor, size: base.pointSize)
     }
 
     /// The width of the widest marker in a list of this length.
-    func markerWidth(kind: EditorBlockKind, itemCount: Int) -> CGFloat {
+    func markerWidth(kind: EditorBlockKind, itemCount: Int, quoted: Bool = false) -> CGFloat {
         let label = Self.markerLabel(kind: kind, ordinal: max(itemCount, 1))
-        return ceil(markerDrawing(label, kind: kind, fadeLevels: 0).size.width)
+        return ceil(markerDrawing(label, kind: kind, quoted: quoted, fadeLevels: 0).size.width)
     }
 
     /// The marker as drawn: its label in the marker font and the accent colour, or for a
@@ -258,8 +321,8 @@ struct EditorStyle {
     /// text colour, or an accent square with an on-accent check, semibold, at the text's
     /// size, its baseline on the text's. `fadeLevels` is how many ticked items the item is
     /// inside; an item's own tick does not fade its own box, as on the web.
-    func markerDrawing(_ label: String, kind: EditorBlockKind, fadeLevels: Int) -> MarkerDrawing {
-        let font = markerFont(for: kind)
+    func markerDrawing(_ label: String, kind: EditorBlockKind, quoted: Bool = false, fadeLevels: Int) -> MarkerDrawing {
+        let font = markerFont(for: kind, quoted: quoted)
         guard Self.isCheckbox(label) else {
             let color = Self.faded(Self.marker, levels: fadeLevels)
             guard label == Self.bulletLabel else {
@@ -288,16 +351,38 @@ struct EditorStyle {
 
     /// A list item's text is indented by `listIndent`, on every line; the marker is
     /// drawn in that margin by `ListItemLayoutFragment`.
-    func paragraphStyle(for kind: EditorBlockKind, after previous: EditorBlockKind?, listIndent: CGFloat) -> NSParagraphStyle {
-        // The serif's line, as the reader's `.serifLines()` sets it: every editable
-        // block is the serif, and inline code sits inside a serif line.
-        let style = AppFonts.serifParagraph()
-        style.lineSpacing = lineSpacing(for: kind)
-        style.paragraphSpacingBefore = spacingBefore(kind, after: previous)
-        if kind.isListItem {
-            style.headIndent = listIndent
-            style.firstLineHeadIndent = listIndent
+    ///
+    /// Each quote the paragraph is in indents it by `quoteIndent` more; the bars are drawn
+    /// in that margin. A code line sits inside its box's padding, and wraps there: the
+    /// reader scrolls a long line sideways instead, which a text view cannot do for one
+    /// paragraph (171-3).
+    func paragraphStyle(
+        for kind: EditorBlockKind,
+        quotes: [Int] = [],
+        after previous: EditorBlockKind?,
+        previousQuotes: [Int] = [],
+        listIndent: CGFloat
+    ) -> NSParagraphStyle {
+        // The serif's line, as the reader's `.serifLines()` sets it. A code block is
+        // Courier Prime and keeps its own line, as the reader's code block does; inline
+        // code sits inside a serif line.
+        let style = kind.isCode ? NSMutableParagraphStyle() : AppFonts.serifParagraph()
+        style.lineSpacing = lineSpacing(for: kind, quoted: !quotes.isEmpty)
+        style.paragraphSpacingBefore = spacingBefore(kind, quotes: quotes, after: previous, previousQuotes: previousQuotes)
+        var indent = CGFloat(quotes.count) * Self.quoteIndent
+        if kind.isListItem { indent += listIndent }
+        if kind.isCode {
+            indent += Self.codePaddingX
+            style.tailIndent = -Self.codePaddingX
+            style.tabStops = (1...24).map { NSTextTab(textAlignment: .natural, location: indent + CGFloat($0) * Self.tabInterval) }
+            style.defaultTabInterval = Self.tabInterval
         }
+        if kind.isRule {
+            style.minimumLineHeight = Self.ruleLineHeight
+            style.maximumLineHeight = Self.ruleLineHeight
+        }
+        style.headIndent = indent
+        style.firstLineHeadIndent = indent
         return style
     }
 }

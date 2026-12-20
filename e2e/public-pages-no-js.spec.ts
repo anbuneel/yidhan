@@ -176,3 +176,48 @@ test.describe('Public pages with JavaScript', () => {
     await expect(page.locator('.static-page')).toHaveCount(0);
   });
 });
+
+test.describe('Public page fonts, JavaScript off against JavaScript on', () => {
+  const type = (page: Page, selector: string) =>
+    page.locator(selector).first().evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { family: style.fontFamily, weight: style.fontWeight, size: style.fontSize, spacing: style.letterSpacing };
+    });
+
+  for (const { path } of PAGES) {
+    test(`${path} paints with the font the app renders it with, from this origin only`, async ({ browser, baseURL }) => {
+      const origin = new URL(baseURL!).origin;
+      const still = await browser.newContext({ javaScriptEnabled: false });
+      const doc = await still.newPage();
+      const fonts: string[] = [];
+      const foreign: string[] = [];
+      doc.on('request', (request) => {
+        const url = new URL(request.url());
+        if (/^https?:$/.test(url.protocol) && url.origin !== origin) foreign.push(request.url());
+        if (/\.woff2(\?|$)/.test(url.pathname)) fonts.push(url.pathname);
+      });
+      await doc.goto(baseURL! + path);
+      await expect(doc.locator('.static-page h1')).toBeVisible();
+      await doc.waitForLoadState('networkidle');
+      const staticHeading = await type(doc, '.static-page h1');
+      const staticText = await type(doc, '.static-page p');
+      await still.close();
+
+      expect(staticHeading.family).toMatch(/^"?Piazzolla"?, /);
+      expect(staticText.family).toMatch(/^"?Piazzolla"?, /);
+      // Latin pages: Piazzolla's latin files, and Courier Prime where a page shows code.
+      // No Cyrillic or Greek subset, no Literata, and nothing from Google.
+      expect(fonts.some((url) => /\/piazzolla-roman-latin[.-]/.test(url))).toBe(true);
+      expect(fonts.filter((url) => !/\/(piazzolla-(roman|italic)|courier-prime-[a-z]+)-latin[.-]/.test(url))).toEqual([]);
+      expect(foreign).toEqual([]);
+
+      const live = await browser.newContext();
+      const page = await live.newPage();
+      await page.goto(baseURL! + path);
+      await expect(page.locator('.static-page')).toHaveCount(0);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      expect(await type(page, 'h1')).toEqual(staticHeading);
+      await live.close();
+    });
+  }
+});

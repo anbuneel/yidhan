@@ -231,7 +231,7 @@ enum PasteFuzz {
     /// text, so finding one means markup or hidden content got through.
     static let banned = [
         "<a", "href", "javascript", "<img", "<table", "<td", "<script", "<style", "style=",
-        "class=", "<span", "<del", "<strike", "<hr", "<blockquote", "<pre", "<div",
+        "class=", "<span", "<del", "<strike", "<div",
         "<font", "<h4", "<input", "<iframe", "<label", "data-", "hiddenscript", "hiddenstyle",
         "<sub", "<sup", "target=", "rel=", "<li data", "checked",
     ]

@@ -79,6 +79,9 @@ struct EditorSelfCheck {
         await check("links: drawn as the reader draws them, read as links, never opened by a tap", linksDrawn)
         await check("links: the Link sheet links, changes and removes in one undo step each", linkSheet)
         await check("links: typing at the edge, a space, autolink, ArrowRight and Command-K", linkTyping)
+        await check("quotes, code blocks and rules: the toolbar, one undo step each", blockCommands)
+        await check("quotes, code blocks and rules: input rules, keys, and a rule as an atom", blockTyping)
+        await check("quotes, code blocks and rules: drawn as the reader draws them, read by VoiceOver", blocksDrawn)
         await check("a heading command changes only the caret's block", headingOnlyCaretBlock)
         await check("unicode keeps its bytes and carets snap", unicode)
         await check("lists edited only in a paragraph come back byte for byte", listsUntouched)
@@ -303,9 +306,17 @@ struct EditorSelfCheck {
 
     // MARK: Helpers
 
-    private func editor(_ html: String, focus: Bool = true) async throws -> NoteEditorController {
+    /// `zeroWidthFirst` lays the note out before the view has its width, as SwiftUI does
+    /// when a screen opens: TextKit keeps the fragments it made then (PR #389).
+    private func editor(_ html: String, focus: Bool = true, zeroWidthFirst: Bool = false) async throws -> NoteEditorController {
         guard case .editable(let note) = FidelityGate.open(html) else { throw Failure(description: "not editable: \(html)") }
         let controller = NoteEditorController(note: note)
+        if zeroWidthFirst {
+            controller.textView.frame = CGRect(x: 0, y: 0, width: 0, height: 420)
+            host.addSubview(controller.textView)
+            controller.textView.layoutIfNeeded()
+            if let layout = controller.textView.textLayoutManager { layout.ensureLayout(for: layout.documentRange) }
+        }
         controller.textView.frame = host.bounds.isEmpty ? CGRect(x: 0, y: 0, width: 390, height: 420) : host.bounds
         host.addSubview(controller.textView)
         if focus { controller.textView.becomeFirstResponder() }
@@ -385,6 +396,201 @@ struct EditorSelfCheck {
             .appendingPathComponent("Fixtures/web-note-html.json")
         let file = try JSONDecoder().decode(File.self, from: Data(contentsOf: url))
         return file.cases.map { ($0.name, $0.stored) }
+    }
+
+    /// The decorations TextKit lays out, in order: one per paragraph that draws one.
+    private func decorations(_ controller: NoteEditorController) -> [(text: String, decoration: BlockDecoration, frame: CGRect, span: ClosedRange<CGFloat>?, xSpan: ClosedRange<CGFloat>?)] {
+        guard let layout = controller.textView.textLayoutManager, let content = layout.textContentManager else { return [] }
+        var found: [(String, BlockDecoration, CGRect, ClosedRange<CGFloat>?, ClosedRange<CGFloat>?)] = []
+        layout.enumerateTextLayoutFragments(from: layout.documentRange.location, options: [.ensuresLayout]) { fragment in
+            if let item = fragment as? ListItemLayoutFragment, let decoration = item.decoration, !decoration.isEmpty,
+               let range = item.textElement?.elementRange {
+                let start = content.offset(from: layout.documentRange.location, to: range.location)
+                let end = content.offset(from: layout.documentRange.location, to: range.endLocation)
+                let text = (controller.engine.string as NSString).substring(with: NSRange(location: start, length: end - start))
+                found.append((text.trimmingCharacters(in: .newlines), decoration, item.layoutFragmentFrame, item.decorationTextSpan, item.decorationXSpan))
+            }
+            return true
+        }
+        return found
+    }
+
+    // MARK: Checks: quotes, code blocks and rules (171-3)
+
+    private func blockCommands() async throws -> String? {
+        let stored = "<p>ab</p><p>cd</p><ul><li><p>item</p></li></ul><p>end</p>"
+        let controller = try await editor(stored)
+        // Quote on, then off, each one undo step.
+        controller.setSelection(NSRange(location: try location(of: "ab", in: controller) + 1, length: 0))
+        controller.toggleBlockquote()
+        try expect(html(controller) == "<blockquote><p>ab</p></blockquote><p>cd</p><ul><li><p>item</p></li></ul><p>end</p>", "quote: \(html(controller))")
+        try expect(controller.isInQuote && !controller.isInCodeBlock, "the Quote button is not on in a quote")
+        await settle()
+        controller.toggleBlockquote()
+        try expect(html(controller) == stored, "quote off: \(html(controller))")
+        await settle()
+        controller.undo()
+        try expect(html(controller).hasPrefix("<blockquote><p>ab</p></blockquote>"), "undo quote off: \(html(controller))")
+        await settle()
+        controller.undo()
+        try expect(html(controller) == stored && !controller.session.isChanged, "undo quote: \(html(controller))")
+        // Code block.
+        await settle()
+        controller.setSelection(NSRange(location: try location(of: "cd", in: controller), length: 0))
+        controller.toggleCodeBlock()
+        try expect(html(controller) == "<p>ab</p><pre><code>cd</code></pre><ul><li><p>item</p></li></ul><p>end</p>", "code: \(html(controller))")
+        try expect(controller.isInCodeBlock && !controller.isInQuote, "the Code block button is not on in code")
+        // Bold does nothing in code. A turn first, so the typing is its own undo step.
+        await settle()
+        controller.toggleMark(.bold)
+        type("x", in: controller)
+        try expect(!html(controller).contains("<strong>"), "bold in code: \(html(controller))")
+        await settle()
+        controller.undo()
+        await settle()
+        controller.undo()
+        try expect(html(controller) == stored && !controller.session.isChanged, "undo code: \(html(controller))")
+        // Rule: refused in a list item, one undo step elsewhere.
+        await settle()
+        controller.setSelection(NSRange(location: try location(of: "item", in: controller), length: 0))
+        try expect(!controller.canInsertRule, "Rule is offered in a list item")
+        controller.insertHorizontalRule()
+        try expect(html(controller) == stored, "a rule went into a list item: \(html(controller))")
+        controller.setSelection(NSRange(location: try location(of: "ab", in: controller) + 2, length: 0))
+        try expect(controller.canInsertRule, "Rule is not offered after text")
+        controller.insertHorizontalRule()
+        try expect(html(controller) == "<p>ab</p><hr><p>cd</p><ul><li><p>item</p></li></ul><p>end</p>", "rule: \(html(controller))")
+        await settle()
+        controller.undo()
+        try expect(html(controller) == stored && !controller.session.isChanged, "undo rule: \(html(controller))")
+        return nil
+    }
+
+    private func blockTyping() async throws -> String? {
+        // "> ", three backticks and "---" at the start of an empty paragraph.
+        let controller = try await editor("<p>a</p><p></p><p>z</p>")
+        let empty = try location(of: "a", in: controller) + 2
+        controller.setSelection(NSRange(location: empty, length: 0))
+        type("> q", in: controller)
+        try expect(html(controller) == "<p>a</p><blockquote><p>q</p></blockquote><p>z</p>", "> : \(html(controller))")
+        // Return on an empty quoted paragraph leaves the quote.
+        controller.press(.returnKey)
+        controller.press(.returnKey)
+        // The web's rule fires on the space after the backticks, which it takes.
+        type("``` ", in: controller)
+        try expect(html(controller).contains("<pre><code></code></pre>"), "```: \(html(controller))")
+        // In code, "> " and "---" are text.
+        type("> --- **b**", in: controller)
+        try expect(html(controller).contains("<pre><code>&gt; --- **b**</code></pre>"), "rules ran in code: \(html(controller))")
+        // Return three times at the end of code leaves it.
+        controller.press(.returnKey)
+        controller.press(.returnKey)
+        controller.press(.returnKey)
+        type("---", in: controller)
+        try expect(html(controller).contains("<pre><code>&gt; --- **b**</code></pre><hr>"), "--- after code: \(html(controller))")
+        // Mid-line, nothing fires.
+        let mid = try await editor("<p>ab</p>")
+        mid.setSelection(NSRange(location: 1, length: 0))
+        type("> ---", in: mid)
+        try expect(!html(mid).contains("<blockquote>") && !html(mid).contains("<hr>"), "a rule fired mid-line: \(html(mid))")
+        // A rule is an atom: Backspace after it parks the caret on it, the next removes it.
+        let atom = try await editor("<p>a</p><hr><p></p><p>z</p>")
+        let after = (atom.engine.string as NSString).range(of: "z").location - 1
+        atom.setSelection(NSRange(location: after, length: 0))
+        backspace(in: atom)
+        try expect(html(atom) == "<p>a</p><hr><p>z</p>", "Backspace after a rule: \(html(atom))")
+        backspace(in: atom)
+        try expect(html(atom) == "<p>a</p><p>z</p>", "Backspace on a rule: \(html(atom))")
+        // A tap or arrow onto a rule moves past it.
+        let past = try await editor("<p>a</p><hr><p>z</p>")
+        let rule = (past.engine.string as NSString).range(of: EditorText.ruleString).location
+        past.textView.selectedRange = NSRange(location: rule, length: 0)
+        try expect(past.textView.selectedRange.location != rule, "the caret stayed on a rule")
+        return nil
+    }
+
+    private func blocksDrawn() async throws -> String? {
+        let controller = try await editor(EditorBesideReaderScreen.blocksHTML, focus: false)
+        let found = decorations(controller)
+        func decoration(_ text: String) throws -> (decoration: BlockDecoration, frame: CGRect) {
+            guard let match = found.first(where: { $0.text.hasPrefix(text) }) else { throw Failure(description: "no decoration for \(text)") }
+            return (match.decoration, match.frame)
+        }
+        let quote = try decoration("Plant when")
+        try expect(quote.decoration.quoteDepth == 1 && !quote.decoration.isCode, "quote decoration")
+        let inner = try decoration("Inner quote")
+        try expect(inner.decoration.quoteDepth == 2, "nested quote depth \(inner.decoration.quoteDepth)")
+        let code = try decoration("let a = 1")
+        try expect(code.decoration.isCode && code.decoration.quoteDepth == 0, "code decoration")
+        let quotedCode = try decoration("quoted code")
+        try expect(quotedCode.decoration.isCode && quotedCode.decoration.quoteDepth == 1, "quoted code decoration")
+        try expect(found.contains { $0.decoration.isRule }, "no rule drawn")
+        // Code lines of one block join; the blank line between them is in the box.
+        let blank = found.filter { $0.decoration.isCode && $0.text.isEmpty }
+        try expect(blank.contains { $0.decoration.joins.codeAbove && $0.decoration.joins.codeBelow }, "a blank code line is not in its box")
+        // Text styles: the quote's indent and italic display face, code in Courier Prime.
+        let storage = controller.textView.textStorage
+        let quoted = try location(of: "Plant when", in: controller)
+        let quoteStyle = storage.attribute(.paragraphStyle, at: quoted, effectiveRange: nil) as? NSParagraphStyle
+        try expect(quoteStyle?.headIndent == EditorStyle.quoteIndent, "quote indent \(quoteStyle?.headIndent ?? -1)")
+        let quoteFont = storage.attribute(.font, at: quoted, effectiveRange: nil) as? UIFont
+        try expect(quoteFont?.fontDescriptor.symbolicTraits.contains(.traitItalic) == true, "the quote is not italic")
+        let codeAt = try location(of: "let a = 1", in: controller)
+        let codeFont = storage.attribute(.font, at: codeAt, effectiveRange: nil) as? UIFont
+        try expect(codeFont?.fontName.lowercased().contains("courier") == true || codeFont?.fontDescriptor.symbolicTraits.contains(.traitMonoSpace) == true, "code font \(codeFont?.fontName ?? "nil")")
+        let codeStyle = storage.attribute(.paragraphStyle, at: codeAt, effectiveRange: nil) as? NSParagraphStyle
+        try expect(codeStyle?.headIndent == EditorStyle.codePaddingX && codeStyle?.tailIndent == -EditorStyle.codePaddingX, "code padding")
+        // The rule's character is never seen.
+        let ruleAt = (controller.engine.string as NSString).range(of: EditorText.ruleString).location
+        let ruleColor = storage.attribute(.foregroundColor, at: ruleAt, effectiveRange: nil) as? UIColor
+        try expect(ruleColor == .clear, "the rule's character shows")
+        // VoiceOver: code is source code; each block is named.
+        try expect(storage.attribute(.UIAccessibilityTextAttributeContext, at: codeAt, effectiveRange: nil) as? UIAccessibilityTextualContext == .sourceCode, "code is not read as code")
+        try expect((storage.attribute(.accessibilityTextCustom, at: quoted, effectiveRange: nil) as? [String]) == ["Quote"], "the quote is not named")
+        // The last quote, an empty last paragraph after it: no bar there. Typing "> " on
+        // the empty last line draws its bar from the view that stands in for a fragment.
+        let last = try await editor("<p>a</p><p></p>")
+        last.setSelection(NSRange(location: last.engine.string.length, length: 0))
+        type("> ", in: last)
+        last.textView.layoutIfNeeded()
+        try expect(!last.trailingDecoration.isHidden && last.trailingDecoration.decoration?.quoteDepth == 1, "an empty last quoted line has no bar")
+        // A tab in code reaches the reader's first stop, 28pt from where the code starts.
+        let tabs = codeStyle?.tabStops.first?.location ?? 0
+        try expect(abs(tabs - EditorStyle.codePaddingX - EditorStyle.tabInterval) < 0.5, "code's first tab stop at \(tabs)")
+        // A rule's paragraph is one point tall, so only its margins space it.
+        let ruleStyle = storage.attribute(.paragraphStyle, at: ruleAt, effectiveRange: nil) as? NSParagraphStyle
+        try expect(ruleStyle?.maximumLineHeight == EditorStyle.ruleLineHeight, "the rule's line is \(ruleStyle?.maximumLineHeight ?? -1) tall")
+        // A quote, code block or rule as the last block, before the empty paragraph the web
+        // saves after it: the bar, box or line stops at its own text, not at the empty
+        // line's caret line, which TextKit lays out in the same fragment.
+        for (variant, html) in EditorBesideReaderScreen.blocksLastHTML.sorted(by: { $0.key < $1.key }) {
+            let ending = try await editor(html, focus: false, zeroWidthFirst: true)
+            let drawn = decorations(ending)
+            guard let block = drawn.last, let span = block.span else { throw Failure(description: "\(variant): nothing drawn") }
+            // Left to right: a code line's box lines up with the line above it and spans
+            // the container; a rule is centred in it. A width kept from before the view
+            // had its size drew both far to the left (PR #389, second simulator run). A
+            // quote's bar does not use the width, so the quote has only the height check.
+            let width = ending.textView.textContainer.size.width
+            if block.decoration.isCode || block.decoration.isRule, block.xSpan == nil {
+                throw Failure(description: "\(variant): no box or line")
+            }
+            if block.decoration.isCode, let xSpan = block.xSpan {
+                try expect(abs(xSpan.lowerBound - block.decoration.contentLeft) < 0.5 && abs(xSpan.upperBound - width) < 0.5, "\(variant): box runs \(xSpan) in a container \(width) wide")
+                if drawn.count >= 2, let above = drawn[drawn.count - 2].xSpan {
+                    try expect(abs(above.lowerBound - xSpan.lowerBound) < 0.5 && abs(above.upperBound - xSpan.upperBound) < 0.5, "\(variant): box runs \(xSpan), the line above \(above)")
+                }
+            }
+            if block.decoration.isRule, let xSpan = block.xSpan {
+                let centre = (xSpan.lowerBound + xSpan.upperBound) / 2
+                try expect(abs(centre - (block.decoration.contentLeft + width) / 2) < 0.5, "\(variant): rule centred at \(centre) in a container \(width) wide")
+            }
+            let lines = max(1, block.text.components(separatedBy: "\n").count)
+            let lineHeight = ending.style.font(for: .paragraph, marks: []).lineHeight * 1.8
+            try expect(span.upperBound - span.lowerBound <= lineHeight * CGFloat(lines), "\(variant): drawn over \(span.upperBound - span.lowerBound)pt")
+            try expect(span.upperBound <= block.frame.maxY + 0.5, "\(variant): drawn past its paragraph")
+        }
+        return "\(found.count) decorated paragraphs"
     }
 
     // MARK: Checks
@@ -1934,11 +2140,11 @@ extension EditorSelfCheck {
             }
         }
 
-        // Read-only: outside the subset (a quote; links are editable since 171-2). No text
-        // view takes input; paste, Undo and the shortcuts sent up the responder chain
-        // reach nothing; nothing is saved.
-        let readOnly = model(try opening("<blockquote><p>quoted</p></blockquote><p></p>", title: "Fake", sealedWith: key, openedWith: key))
-        guard case .readOnly(let note, _) = readOnly.content, note.why == .outsideSubset(.blockquote) else { throw Failure(description: "not read-only") }
+        // Read-only: outside the subset (centred text; links are editable since 171-2, and
+        // quotes since 171-3). No text view takes input; paste, Undo and the shortcuts sent
+        // up the responder chain reach nothing; nothing is saved.
+        let readOnly = model(try opening("<p style=\"text-align: center;\">centred</p><p></p>", title: "Fake", sealedWith: key, openedWith: key))
+        guard case .readOnly(let note, _) = readOnly.content, note.why == .outsideSubset(.textAlign) else { throw Failure(description: "not read-only") }
         let readOnlyHost = await host(readOnly)
         try expect(textInputs(in: readOnlyHost.view).isEmpty, "read-only has a text input")
         for action in [#selector(UIResponderStandardEditActions.paste(_:)), #selector(UIResponderStandardEditActions.toggleBoldface(_:)), #selector(UIResponderStandardEditActions.cut(_:)), #selector(UIResponderStandardEditActions.delete(_:))] {

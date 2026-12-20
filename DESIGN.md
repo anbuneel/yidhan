@@ -154,16 +154,17 @@ the filter row, note cards, the editor's tag control and shared letters.
 
 ## Typography
 
-**Newsreader for everything**: titles, note text, buttons, labels, forms. There is no
-sans-serif anywhere. `--font-serif` is the stack; `--font-display` and `--font-body`
-are aliases of it.
+**Piazzolla for everything**: titles, note text, buttons, labels, forms. There is no
+sans-serif anywhere yet: the interface moves to Commissioner in a later step of
+`docs/plans/2026-12-19-notes-serif-and-ui-sans-plan.md`. `--font-serif` is the stack;
+`--font-display`, `--font-title` and `--font-body` are aliases of it.
 
 | Family | Token | Where |
 |---|---|---|
-| Newsreader, roman and italic, 400 to 700, optical size pinned at 18 | `--font-serif` | Every word not listed below |
-| Newsreader Display, optical size 72, weight 500, latin roman | `--font-title` | Big titles: the note title, the landing headline and the landing sheet's headings |
+| Piazzolla, roman and italic, 400 to 700, optical size pinned at 18. Latin, Latin-extended, Vietnamese, Cyrillic and Greek | `--font-serif` | Every word not listed below. A page fetches a subset only when it holds a letter from it |
+| The same family at `--title-weight` (550) | `--font-title` | Big titles: the note title, the landing headline and the landing sheet's headings. There is no display file: Piazzolla's optical-size axis stops at 30, and a cut there differed from the text cut only in spacing |
 | Courier Prime, regular, italic, bold | `--font-mono` | Inline code, code blocks and the recovery key, and the note body when the writer chooses it (Settings → Editor → Writing font). Not the toolbar, the search box or status text |
-| Literata, roman and italic | in `--font-serif`, after Newsreader | Cyrillic and Greek. Declared with those unicode ranges, so a Latin page never fetches it. Its latin subset is a separate family, `Literata Latin`, used only when the writer picks Literata as the writing font |
+| Literata, roman and italic, latin only | `Literata Latin`, in no stack | The note body when the writer picks Literata as the writing font. Other scripts fall to Piazzolla |
 
 Rules:
 
@@ -173,9 +174,11 @@ Rules:
 - **Sentence case everywhere**: buttons, headings, menu items, tabs, chapter names
   ("New note", "Sign in", "This week", "Faded notes"). Proper nouns keep their capitals
   (Yidhan, Google, GitHub, Safari).
-- **No `font-variant-caps` or `small-caps`.** Newsreader has no small capitals, so the
-  browser fakes them.
-- **Body weight is 400.** Note text in dark is 430 (`--note-weight`).
+- **No `font-variant-caps` or `small-caps`.** Piazzolla has real small capitals
+  upstream, but the subsets the app ships leave them out, so the browser would fake
+  them. Nobody has asked for them either.
+- **Body weight is 400.** Note text in dark is 430 (`--note-weight`). Big titles are
+  550 (`--title-weight`): 500 read light under Piazzolla and 600 read as bold.
 - **Controls are firmer than metadata.** Anything you can press (toolbar labels, "Add
   tag", secondary links and actions) is at least 12px and weight 500. Supporting text
   (dates, counts, hints) stays 400 and is at least 12px. Footnotes are 13px or more.

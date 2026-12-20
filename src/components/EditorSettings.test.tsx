@@ -130,7 +130,7 @@ describe('EditorSettings', () => {
   it('applies a chosen writing font, restores it after a reload and ignores a bad value', () => {
     render(<EditorSettings />);
     const fonts = within(screen.getByRole('radiogroup', { name: 'Writing font' }));
-    expect(fonts.getByRole('radio', { name: 'Newsreader' })).toHaveAttribute('aria-checked', 'true');
+    expect(fonts.getByRole('radio', { name: 'Piazzolla' })).toHaveAttribute('aria-checked', 'true');
     expect(document.documentElement.dataset.writingFont).toBeUndefined();
 
     fireEvent.click(fonts.getByRole('radio', { name: 'Courier Prime' }));
@@ -146,5 +146,18 @@ describe('EditorSettings', () => {
     applyStoredWritingFont();
     expect(document.documentElement.dataset.writingFont).toBeUndefined();
     expect(loadWritingFont()).toBe('serif');
+  });
+
+  it('keeps a stored serif choice working: it is Piazzolla now, and sets no override', () => {
+    // Saved while the option had its old name. The value never named the face.
+    localStorage.setItem('yidhan:editor:writing-font', 'serif');
+    document.documentElement.dataset.writingFont = 'mono';
+    applyStoredWritingFont();
+    expect(document.documentElement.dataset.writingFont).toBeUndefined();
+
+    render(<EditorSettings />);
+    const fonts = within(screen.getByRole('radiogroup', { name: 'Writing font' }));
+    expect(fonts.getByRole('radio', { name: 'Piazzolla' })).toHaveAttribute('aria-checked', 'true');
+    expect(fonts.getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['Piazzolla', 'Literata', 'Courier Prime']);
   });
 });

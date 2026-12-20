@@ -93,10 +93,10 @@ See [the roadmap](docs/roadmap.md) for what's planned on mobile.
 - **Rich Text:** Tiptap (ProseMirror)
 - **Backend:** Supabase (PostgreSQL, Auth, Real-time)
 - **Native:** Capacitor (Android ready, iOS planned)
-- **Fonts:** Newsreader, Courier Prime for code, Literata for Cyrillic and Greek (self-hosted, no third-party font requests)
+- **Fonts:** Piazzolla, Courier Prime for code, Literata as an optional writing font (self-hosted, no third-party font requests)
 
 Bundled fonts use the SIL Open Font License 1.1. Full notices ship with the web and native builds:
-[Newsreader](public/licenses/fonts/newsreader-OFL.txt),
+[Piazzolla](public/licenses/fonts/piazzolla-OFL.txt),
 [Courier Prime](public/licenses/fonts/courier-prime-OFL.txt), and
 [Literata](public/licenses/fonts/literata-OFL.txt).
 
@@ -215,7 +215,7 @@ Yidhan is a calm page and one serif:
 
 - **Asymmetric corners** on cards (`2px 24px 4px 24px`)
 - **One green** for buttons and links, and marigold only in the logo sun, pinned mark, and editor glow
-- **One serif** for every word (Newsreader)
+- **One serif** for every word (Piazzolla)
 - **Theme-aware logo** - the leaf mark and wordmark are inline SVG; the leaf follows the theme and the sun stays marigold
 - **A faint grain** on the page background only; cards and the editor stay smooth
 - **Gentle animations** that feel natural

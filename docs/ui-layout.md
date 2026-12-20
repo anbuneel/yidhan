@@ -343,7 +343,7 @@ newest change.
 
 Saved per device (localStorage), applied before the first render.
 
-- **Writing font** — Newsreader (default), Literata or Courier Prime, for the note body
+- **Writing font** — Piazzolla (default), Literata or Courier Prime, for the note body
   only (`src/editor/writingFont.ts`).
 - **Text size** — Small, Default, Large (0.9×, 1×, 1.15×). Scales the editor body,
   its headings and quotes, and note card previews, through `--reading-scale`

@@ -95,9 +95,9 @@ export type EditStep =
   | { at: EditPoint }
   | { select: [EditPoint, EditPoint] }
   /** `Mod-` is the platform's command key, as Tiptap's keymaps read it (`pressKey`). */
-  | { key: 'Enter' | 'Shift-Enter' | 'Backspace' | 'Delete' | 'Tab' | 'Shift-Tab' | 'ArrowRight' | 'Mod-b' | 'Mod-i' | 'Mod-u' | 'Mod-e' | 'Mod-Shift-s' | 'Mod-Shift-h' }
+  | { key: 'Enter' | 'Shift-Enter' | 'Backspace' | 'Delete' | 'Tab' | 'Shift-Tab' | 'ArrowRight' | 'ArrowDown' | 'ArrowUp' | 'Mod-b' | 'Mod-i' | 'Mod-u' | 'Mod-e' | 'Mod-Shift-s' | 'Mod-Shift-h' | 'Mod-Shift-b' | 'Mod-Alt-c' }
   | { type: string }
-  | { command: 'bulletList' | 'orderedList' | 'taskList' | 'paragraph' | 'heading1' | 'heading2' | 'heading3' }
+  | { command: 'bulletList' | 'orderedList' | 'taskList' | 'paragraph' | 'heading1' | 'heading2' | 'heading3' | 'blockquote' | 'codeBlock' | 'horizontalRule' }
   /** A mark button on the toolbar (171-1): Tiptap's `toggle…` command, as `editorCommands.tsx` runs it. */
   | { mark: EditMark }
   /** A click on the box of the task item whose paragraph is textblock n (178-2). */
@@ -285,6 +285,10 @@ export function runEditSteps(editor: Editor, steps: EditStep[]): EditPoint {
         case 'heading1': chain.toggleHeading({ level: 1 }).run(); break;
         case 'heading2': chain.toggleHeading({ level: 2 }).run(); break;
         case 'heading3': chain.toggleHeading({ level: 3 }).run(); break;
+        // The Quote, Code block and Divider commands (171-3), as `editorCommands.tsx` runs them.
+        case 'blockquote': chain.toggleBlockquote().run(); break;
+        case 'codeBlock': chain.toggleCodeBlock().run(); break;
+        case 'horizontalRule': chain.setHorizontalRule().run(); break;
       }
     }
   }

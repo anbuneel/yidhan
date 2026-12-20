@@ -6,9 +6,6 @@
 public enum ReadOnlyReason: String, CaseIterable, Codable, Sendable {
     /// SwiftSoup could not parse the HTML.
     case unparseable
-    case codeBlock
-    case blockquote
-    case horizontalRule
     /// `<h4>` to `<h6>`. The web editor writes 1 to 3; imports can carry the rest.
     case headingLevel
     /// `style="text-align: …"` on a paragraph or heading.
@@ -30,12 +27,15 @@ public enum ReadOnlyReason: String, CaseIterable, Codable, Sendable {
     /// Text or inline content outside any block.
     case looseContent
     /// Tab, line feed, carriage return or form feed in text, which ProseMirror would
-    /// collapse, or U+2028 or U+2029, which the editor uses for line structure.
+    /// collapse, or U+2028 or U+2029, which the editor uses for line structure. In a code
+    /// block, which keeps whitespace, only a carriage return (the web turns it into a line
+    /// feed), U+2028 and U+2029.
     case whitespace
     /// Inside the subset, but the serializer does not reproduce the stored bytes: a
     /// `<br />`, `&quot;`, marks in another order, split marks, a dropped attribute,
     /// whitespace between blocks, inline code with another mark on it (the web's editor
-    /// drops the other mark; only an import can store both). Never repaired.
+    /// drops the other mark; only an import can store both), an empty blockquote or a
+    /// `<pre>` with no `<code>` (the web's editor fills both in). Never repaired.
     case notStoredForm
 }
 
@@ -109,17 +109,46 @@ enum EditableConversion {
             return .orderedList(try listItems(list))
         case .taskList(let list):
             return .taskList(try taskItems(list))
-        case .codeBlock:
-            throw Refusal(.codeBlock)
-        case .blockquote:
-            throw Refusal(.blockquote)
-        case .horizontalRule:
-            throw Refusal(.horizontalRule)
+        case .blockquote(let quote):
+            return .blockquote(try quoteBlocks(quote))
+        case .codeBlock(let code):
+            return .codeBlock(try codeText(code))
+        case .horizontalRule(let attributes):
+            if !attributes.isEmpty { throw Refusal(.attribute) }
+            return .horizontalRule
         case .container:
             throw Refusal(.otherElement)
         case .looseInline:
             throw Refusal(.looseContent)
         }
+    }
+
+    /// A blockquote as the web editor writes it (171-3): no attribute, and at least one
+    /// block, each of them editable. The web keeps a quote's `text-align` in the
+    /// sanitizer but its editor drops it on load, so a quote with one is an import's.
+    private static func quoteBlocks(_ quote: Blockquote) throws(Refusal) -> [EditableBlock] {
+        if !quote.attributes.isEmpty { throw Refusal(.attribute) }
+        if quote.blocks.isEmpty { throw Refusal(.notStoredForm) }
+        var blocks: [EditableBlock] = []
+        for block in quote.blocks {
+            blocks.append(try editableBlock(block))
+        }
+        return blocks
+    }
+
+    /// A code block as the web editor writes it (171-3): `<pre><code>`, neither with an
+    /// attribute. The text keeps its whitespace; a carriage return (which the web's parser
+    /// turns into a line feed), U+2028 and U+2029 (which the editor uses for its own line
+    /// structure) keep the note read-only. Marks or breaks inside are caught by the byte
+    /// compare: the parser reads them as text.
+    private static func codeText(_ code: CodeBlock) throws(Refusal) -> EditableCode {
+        if !code.preAttributes.isEmpty { throw Refusal(.attribute) }
+        guard let codeAttributes = code.codeAttributes else { throw Refusal(.notStoredForm) }
+        if !codeAttributes.isEmpty { throw Refusal(.attribute) }
+        if code.text.unicodeScalars.contains(where: { $0 == "\r" || $0 == "\u{2028}" || $0 == "\u{2029}" }) {
+            throw Refusal(.whitespace)
+        }
+        return EditableCode(code.text)
     }
 
     private static func paragraphContent(_ paragraph: Paragraph) throws(Refusal) -> [EditableInline] {

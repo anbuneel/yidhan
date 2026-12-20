@@ -34,7 +34,8 @@ struct NoteTextViewRepresentable: UIViewRepresentable {
 }
 
 /// Paragraph, headings 1 to 3, bullet and numbered lists, checklists, indent and outdent, bold,
-/// italic, underline, strikethrough, inline code, highlight, link, line break, undo and redo.
+/// italic, underline, strikethrough, inline code, highlight, link, quote, code block, rule,
+/// line break, undo and redo. Quote, Code block and Rule (171-3) sit after Link.
 /// Link (171-2) sits after Highlight and opens the Link sheet; it is on while the caret
 /// or selection is on a link.
 /// Indent and outdent are Tab and Shift-Tab, for a phone with no keyboard; they work only
@@ -79,6 +80,17 @@ struct EditorToolbar: View {
                 markButton(.highlight, symbol: "highlighter", label: "Highlight")
                 ToolbarButton(isActive: controller.activeMarks.link != nil, isDisabled: false, label: "Link", action: controller.beginLink) {
                     Image(systemName: "link")
+                }
+                // Quote, Code block and Rule (171-3): on while the caret is in one, as on
+                // the web. Rule is off in a list item, where the web cannot put one.
+                ToolbarButton(isActive: controller.isInQuote, isDisabled: false, label: "Quote", action: controller.toggleBlockquote) {
+                    Image(systemName: "text.quote")
+                }
+                ToolbarButton(isActive: controller.isInCodeBlock, isDisabled: false, label: "Code block", action: controller.toggleCodeBlock) {
+                    Image(systemName: "curlybraces")
+                }
+                ToolbarButton(isActive: false, isDisabled: !controller.canInsertRule, label: "Rule", action: controller.insertHorizontalRule) {
+                    Image(systemName: "minus")
                 }
                 ToolbarButton(isActive: false, isDisabled: false, label: "Line break", action: controller.insertHardBreak) {
                     Image(systemName: "arrow.turn.down.left")

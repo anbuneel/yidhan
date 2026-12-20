@@ -2,9 +2,9 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// Fonts: one serif (Newsreader), Courier Prime for code, Literata for Cyrillic
-// and Greek (DECISIONS.md, 2026-11-09), and latin as a chosen writing font. Most cases here check where a face
-// must not be: Literata on latin text, a removed family anywhere, faked caps.
+// Fonts: one serif (Piazzolla, DECISIONS.md, 2026-12-19), Courier Prime for code, and
+// Literata's latin as a chosen writing font. Most cases here check where a face must
+// not be: Literata on latin text, a removed family anywhere, faked caps.
 
 const root = resolve(__dirname, '..');
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
@@ -48,24 +48,17 @@ function walk(dir: string): string[] {
 }
 
 describe('self-hosted fonts', () => {
-  it('declares only the five families', () => {
-    expect(new Set(faces.map((face) => face.family))).toEqual(
-      new Set(['Newsreader', 'Newsreader Display', 'Literata', 'Literata Latin', 'Courier Prime'])
-    );
+  it('declares only the three families', () => {
+    expect(new Set(faces.map((face) => face.family))).toEqual(new Set(['Piazzolla', 'Literata Latin', 'Courier Prime']));
   });
 
-  it('gives the display cut one face: latin roman at 500, nothing else', () => {
-    const display = facesOf('Newsreader Display');
-    expect(display).toHaveLength(1);
-    expect(display[0]).toMatchObject({ style: 'normal', weight: '500', file: 'newsreader-display-roman-latin.woff2' });
-    // Latin only, so Cyrillic or Greek in a title falls through to Newsreader and Literata.
-    expect(display[0].ranges).toEqual(facesOf('Newsreader').find((f) => f.file === 'newsreader-roman-latin.woff2')!.ranges);
-  });
-
-  it('uses the display cut only for the note title and the landing headline, at 500', () => {
+  it('ships no display cut: big titles use the text family at the title weight', () => {
     const indexCss = read('src/index.css');
-    expect(indexCss).toMatch(/--font-title: 'Newsreader Display', var\(--font-serif\);/);
-    // Any other weight would be faked from the one face, so every use is checked.
+    expect(indexCss).toMatch(/--font-title: var\(--font-serif\);/);
+    expect(indexCss).toMatch(/--title-weight: 550;/);
+    expect(readdirSync(resolve(root, 'src/assets/fonts')).filter((file) => /display/.test(file))).toEqual([]);
+    // 550 is real only in a variable face that covers it.
+    for (const face of facesOf('Piazzolla')) expect(covers(face.weight, 550, 550), face.file).toBe(true);
     const users = walk(resolve(root, 'src'))
       .filter((file) => /\.(css|tsx?)$/.test(file) && file !== __filename)
       .filter((file) => /var\(--font-title\)/.test(readFileSync(file, 'utf8')))
@@ -73,25 +66,54 @@ describe('self-hosted fonts', () => {
       .sort();
     expect(users).toEqual(['src/components/Editor.tsx', 'src/components/LandingPage.tsx']);
     expect(read('src/components/Editor.tsx')).toMatch(
-      /aria-label="Note title"[\s\S]{0,200}className="editor-title [^"]*font-medium[\s\S]{0,200}fontFamily: 'var\(--font-title\)'/
+      /aria-label="Note title"[\s\S]{0,200}className="editor-title [\s\S]{0,200}fontFamily: 'var\(--font-title\)',\s*fontWeight: 'var\(--title-weight\)'/
     );
-    expect(read('src/components/Editor.tsx')).not.toMatch(/className="editor-title [^"]*font-(semibold|bold)/);
+    expect(read('src/components/Editor.tsx')).not.toMatch(/className="editor-title [^"]*font-(medium|semibold|bold)/);
     expect(read('src/components/LandingPage.tsx')).toMatch(
-      /\.landing-headline \{\s*font-family: var\(--font-title\);\s*font-weight: 500;/
+      /\.landing-headline \{\s*font-family: var\(--font-title\);\s*font-weight: var\(--title-weight\);/
     );
   });
 
-  it('gives Newsreader a real roman and italic for 400 to 700 in every subset', () => {
+  const SUBSETS = ['cyrillic', 'cyrillic-ext', 'greek', 'greek-ext', 'latin', 'latin-ext', 'vietnamese'];
+
+  it('gives Piazzolla a real roman and italic for 400 to 700 in all seven subsets', () => {
     for (const style of ['normal', 'italic']) {
-      const set = facesOf('Newsreader').filter((face) => face.style === style);
+      const set = facesOf('Piazzolla').filter((face) => face.style === style);
       expect(set.map((face) => face.file).sort()).toEqual(
-        ['latin', 'latin-ext', 'vietnamese']
-          .map((subset) => `newsreader-${style === 'normal' ? 'roman' : 'italic'}-${subset}.woff2`)
-          .sort()
+        SUBSETS.map((subset) => `piazzolla-${style === 'normal' ? 'roman' : 'italic'}-${subset}.woff2`).sort()
       );
       // 600 is what <strong> and the buttons ask for. A face that stops short of it
       // is how the old body face rendered a faked bold.
       for (const face of set) expect(covers(face.weight, 400, 700), face.file).toBe(true);
+    }
+  });
+
+  it('keeps Cyrillic and Greek out of the latin files, so a latin page fetches neither', () => {
+    const script = (face: Face) => face.file.match(/-(roman|italic)-(.+)\.woff2$/)![2];
+    for (const face of facesOf('Piazzolla')) {
+      const subset = script(face);
+      const greek = overlaps(face.ranges, 0x0370, 0x03ff) || overlaps(face.ranges, 0x1f00, 0x1fff);
+      const cyrillic = overlaps(face.ranges, 0x0400, 0x052f);
+      expect(greek, face.file).toBe(subset.startsWith('greek'));
+      expect(cyrillic, face.file).toBe(subset.startsWith('cyrillic'));
+      // And the other way: no Cyrillic or Greek file claims a basic latin letter.
+      if (greek || cyrillic) expect(overlaps(face.ranges, 0x0020, 0x024f), face.file).toBe(false);
+    }
+  });
+
+  it('declares the same ranges for the roman and the italic of a subset', () => {
+    for (const subset of SUBSETS) {
+      const [roman, italic] = ['roman', 'italic'].map(
+        (variant) => faces.find((face) => face.file === `piazzolla-${variant}-${subset}.woff2`)!
+      );
+      expect(italic.ranges, subset).toEqual(roman.ranges);
+    }
+  });
+
+  it('declares latin last in each style, so it wins where ranges overlap', () => {
+    for (const style of ['normal', 'italic']) {
+      const set = facesOf('Piazzolla').filter((face) => face.style === style);
+      expect(set[set.length - 1].file).toMatch(/-latin\.woff2$/);
     }
   });
 
@@ -100,21 +122,12 @@ describe('self-hosted fonts', () => {
     expect(variants).toEqual(new Set(['normal 400', 'italic 400', 'normal 700']));
   });
 
-  it('declares Literata only for Cyrillic and Greek, so latin text never fetches it', () => {
-    const literata = facesOf('Literata');
-    expect(literata).toHaveLength(8);
-    for (const face of literata) {
-      expect(face.file).toMatch(/^literata-(roman|italic)-(cyrillic|cyrillic-ext|greek|greek-ext)\.woff2$/);
-      // Basic latin, latin-1, latin extended A and B, latin extended additional.
-      expect(overlaps(face.ranges, 0x0000, 0x024f), face.file).toBe(false);
-      expect(overlaps(face.ranges, 0x1e00, 0x1eff), face.file).toBe(false);
-      expect(covers(face.weight, 400, 700), face.file).toBe(true);
-    }
-    // Newsreader must not claim those scripts either, or Literata would never be used.
-    for (const face of facesOf('Newsreader')) {
-      expect(overlaps(face.ranges, 0x0370, 0x03ff), face.file).toBe(false);
-      expect(overlaps(face.ranges, 0x0400, 0x04ff), face.file).toBe(false);
-    }
+  it('has no Literata fallback family: Piazzolla covers Cyrillic and Greek', () => {
+    expect(facesOf('Literata')).toEqual([]);
+    expect(readdirSync(resolve(root, 'src/assets/fonts')).filter((file) => /^literata-/.test(file)).sort()).toEqual([
+      'literata-italic-latin.woff2',
+      'literata-roman-latin.woff2',
+    ]);
   });
 
   it('keeps Literata latin out of every stack but the chosen writing font', () => {
@@ -137,7 +150,7 @@ describe('self-hosted fonts', () => {
     expect(readdirSync(resolve(root, 'public/licenses/fonts')).sort()).toEqual([
       'courier-prime-OFL.txt',
       'literata-OFL.txt',
-      'newsreader-OFL.txt',
+      'piazzolla-OFL.txt',
     ]);
     for (const file of readdirSync(resolve(root, 'public/licenses/fonts'))) {
       const text = read(`public/licenses/fonts/${file}`);
@@ -151,8 +164,8 @@ describe('the font tokens', () => {
   const indexCss = read('src/index.css');
   const token = (name: string) => indexCss.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1].trim();
 
-  it('puts every word in the serif stack, with Literata right after Newsreader', () => {
-    expect(token('font-serif')).toMatch(/^'Newsreader', 'Literata', /);
+  it('puts every word in the serif stack: Piazzolla, then system serifs, and no Literata', () => {
+    expect(token('font-serif')).toBe("'Piazzolla', Georgia, serif");
     expect(token('font-display')).toBe('var(--font-serif)');
     expect(token('font-body')).toBe('var(--font-serif)');
   });
@@ -166,14 +179,14 @@ describe('the font tokens', () => {
     expect(kit).toMatch(/data-testid="recovery-key"[\s\S]{0,200}fontFamily: 'var\(--font-mono\)'/);
     expect(read('src/components/RecoveryKeyUnlockForm.tsx')).toContain(`fontFamily: 'var(--font-mono)'`);
     expect(read('src/components/RecoveryKeyKit.css')).toMatch(/recovery-kit-sheet-key \{[^}]*var\(--font-mono\)/);
-    // Toolbar labels are Newsreader. On the landing a mono label also pulled
+    // Toolbar labels are Piazzolla. On the landing a mono label also pulled
     // Courier Prime into the first visit.
     expect(read('src/editor/editorCommands.tsx')).not.toMatch(/textLabel\([^)]*font-mono/);
     expect(read('src/components/LandingPage.tsx')).not.toMatch(/\.landing-tb[^{]*\{[^}]*--font-mono/);
   });
 
   it('keeps the search box and status text out of the mono token', () => {
-    // The search box, its help text, and the save and sync status are Newsreader.
+    // The search box, its help text, and the save and sync status are Piazzolla.
     const header = read('src/components/Header.tsx');
     const search = header.match(/id=\{LIBRARY_SEARCH_INPUT_ID\}[\s\S]*?\/>/)?.[0];
     expect(search).toBeDefined();
@@ -207,7 +220,7 @@ describe('the font tokens', () => {
 });
 
 describe('removed faces stay removed', () => {
-  const gone = /Cormorant|Source Sans|JetBrains/i;
+  const gone = /Cormorant|Source Sans|JetBrains|Newsreader/i;
   // Old release notes name the faces that shipped then. They are history, not use.
   const history = resolve(root, 'src/data/changelog.ts');
 
@@ -219,7 +232,7 @@ describe('removed faces stay removed', () => {
     expect(hits).toEqual([]);
   });
 
-  it('never fakes small capitals: Newsreader has none', () => {
+  it('never fakes small capitals: the Piazzolla files ship none', () => {
     const files = walk(resolve(root, 'src')).filter((file) => /\.(css|tsx?|html)$/.test(file) && file !== __filename);
     const hits = files.filter((file) =>
       /font-variant-caps|font-variant:\s*small-caps|fontVariantCaps|\bsmall-caps\b/.test(readFileSync(file, 'utf8'))
@@ -232,8 +245,8 @@ describe('the landing shell', () => {
   const html = read('index.html');
   const style = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? '';
 
-  it('preloads and declares the two latin faces the first screen uses, exactly as fonts.css does', () => {
-    const expected = ['newsreader-roman-latin.woff2', 'newsreader-display-roman-latin.woff2'];
+  it('preloads and declares the one latin face the first screen uses, exactly as fonts.css does', () => {
+    const expected = ['piazzolla-roman-latin.woff2'];
     const preloads = [...html.matchAll(/<link rel="preload" href="\/src\/assets\/fonts\/([^"]+)"/g)].map((m) => m[1]);
     expect(preloads).toEqual(expected);
 
@@ -250,8 +263,17 @@ describe('the landing shell', () => {
     }
   });
 
-  it('sets the shell headline in the display cut at 500, like the page', () => {
-    expect(style).toMatch(/\.boot-hero h1 \{ font-family: 'Newsreader Display', 'Newsreader', [^;]*; font-weight: 500;/);
+  it('sets the shell headline as the page does: same stack, weight and letter-spacing', () => {
+    const indexCss = read('src/index.css');
+    const serif = indexCss.match(/--font-serif:\s*([^;]+);/)![1];
+    const weight = indexCss.match(/--title-weight:\s*([^;]+);/)![1];
+    const spacing = read('src/components/LandingPage.tsx').match(/\.landing-headline \{[^}]*letter-spacing: ([^;]+);/)![1];
+    const h1 = style.match(/\.boot-hero h1 \{([^}]*)\}/)![1];
+    expect(h1).toContain(`font-family: ${serif};`);
+    expect(h1).toContain(`font-weight: ${weight};`);
+    expect(h1).toContain(`letter-spacing: ${spacing};`);
+    // The shell's own text uses the same stack as the app's body.
+    expect(style).toMatch(new RegExp(`\\.boot-landing \\{[^}]*font-family: ${serif.replace(/'/g, "'")};`));
   });
 
   it('names no family that fonts.css does not declare', () => {

@@ -320,7 +320,7 @@ starting a session, so two sessions do not build the same thing.
 | 169 | 5 | 5 | 0 | (1) Recovery-key unlock, migration, key-check upgrade. (2) Google and GitHub. (3) Sign in with Apple, on iOS and the web. (4) The Apple code exchange function, token table and worker revocation. (5) Account setup on the phone; deletion request and cancel |
 | 172 | 4 | 1 | 3 | (1) Tags, pin, delete, trash. (2) Search. (3) Letters, as a PR. (4) Export and settings |
 | 178 | 2 | 2 | 0 | (1) Nested bullet and numbered lists: model, gate, serializer, keys, indent and outdent, as a PR. (2) Checklists: task items, tap to tick, the checklist button, nested and mixed task nesting, as a PR. 178-1 merged as #375 on 2026-12-18; 178-2 merged as #376 on 2026-12-19. Owed before 105: the device checks, and the reader's task item spacing |
-| 171 | 4 | 4 | 0 | (1) Marks: underline, strike, inline code, highlight. (2) Links. (3) Blocks: blockquotes, code blocks, horizontal rules. (4) Text alignment, and list items with more than one paragraph. Each is a PR: each changes the fidelity gate and the corpus. Started 2026-12-19; 171-1 merged as #384 and 171-2 as #386 the same day |
+| 171 | 4 | 4 | 0 | (1) Marks: underline, strike, inline code, highlight. (2) Links. (3) Blocks: blockquotes, code blocks, horizontal rules. (4) Text alignment, and list items with more than one paragraph. Each is a PR: each changes the fidelity gate and the corpus. Started 2026-12-19; 171-1 merged as #384 and 171-2 as #386 the same day; 171-3 merged as #389 on 2026-12-20 |
 | 173 | 2 | 2 | 0 | (1) Encrypted `.yidhan` backups: create and restore, as a PR. (2) Markdown and account JSON export, as a PR. Started 2026-12-19; 173-1 merged as #383 and 173-2 as #385 the same day. Item done but for the owner's device test |
 | 106 | 1 | 1 | 0 | Face ID, as one PR |
 | 105 | 1 | 0 | 1 | Privacy manifest, labels, the device checklist |
@@ -823,6 +823,23 @@ widens the subset only as far as it can keep the stored HTML byte for byte.
   a selection by hand (its two corpus cases pass), VoiceOver by ear, and a real iPhone.
 - **171-3, blocks.** Blockquotes, code blocks and horizontal rules, with the web's
   Return, Backspace and input rules recorded on headless Tiptap.
+  **Merged as #389 on 2026-12-20.** The stored forms are `<blockquote>` holding any
+  block, `<pre><code>` with no attribute and its text escaped, and a bare `<hr>`. An
+  attribute on any of them, an empty quote, a `<pre>` without `<code>`, or code text
+  with a carriage return, U+2028 or U+2029 keeps the note read-only, and so does a
+  list item holding one of these blocks (that is 171-4). The toolbar gains Quote, Code
+  block and Rule after Link; a hardware keyboard has Command-Shift-B and
+  Command-Option-C. Leaving code with the arrow keys is not built: it could not be
+  recorded in jsdom. Known differences from the reader: the editor wraps long code
+  lines where the reader scrolls them, and paragraphs inside a quote sit a line
+  spacing further apart. The simulator found four drawing faults, all fixed before the
+  merge; the last was a block at the end of a note drawn from a width kept from before
+  the view had its size. On the simulator the self-check passes 60 of 60 and the blocks
+  match the reader in light and dark, each as a note's last block too. Codex reviewed
+  only the first commit; its two paste findings are fixed. Issue #390 records a web
+  bug found on the way: a raw-HTML note whose code block has a blank line does not
+  survive the web's own Markdown export and import. Not checked: VoiceOver by ear, the
+  hardware-keyboard shortcuts, and a real iPhone.
 - **171-4, alignment and long list items.** Text alignment on paragraphs and headings,
   and list items with more than one paragraph or with a block inside.
 
