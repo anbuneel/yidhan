@@ -186,7 +186,7 @@ public enum AccountExportCopy {
     /// Under the export rows, after "Exported files are not encrypted."
     public static let hint = "The full backup also holds your email and your letters\u{2019} links, and needs a connection."
     public static let preparing = "Preparing your full backup"
-    public static let offline = "The full backup needs a connection: it reads your email and your letters from the server. Connect, then try again. The JSON export above needs none."
+    public static let offline = "The full backup needs a connection: it reads your email and your letters from the server. Connect, then try again. Export (JSON) works without one."
     public static let failed = "The full backup could not be made. Try again in a moment."
     public static let tryAgain = "Try again"
     public static let split = "The web imports up to 1,000 notes or 10 MB per file, so the backup is split. Each file carries your email, tags and letters."

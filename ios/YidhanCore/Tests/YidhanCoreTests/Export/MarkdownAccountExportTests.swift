@@ -344,10 +344,15 @@ import Testing
     @Test @MainActor func aRefreshDuringTheServerReadKeepsTheBackup() async throws {
         let harness = try await unlockedHarness()
         let gate = ReadGate()
-        let controller = accountController(harness, read: { _ in try await gate.wait() })
+        let reads = ReadCounter()
+        let controller = accountController(harness, read: { userId in
+            reads.add(userId)
+            return try await gate.wait()
+        })
         controller.prepare()
         await gate.untilStarted()
-        await harness.session.loadLibrary()
+        refresh(harness.session.library)
+        refresh(harness.session.library)
         gate.release()
         await controller.waitForRun()
         guard case .ready(let export, _) = controller.state else {
@@ -355,6 +360,8 @@ import Testing
             return
         }
         #expect(export.noteCount == 2)
+        // One server read: a refresh never starts the read again.
+        #expect(reads.userIds.count == 1)
     }
 
     @Test @MainActor func aRefreshDuringAMarkdownExportKeepsIt() async throws {
@@ -363,7 +370,7 @@ import Testing
         let controller = ExportController(library: harness.session.library, format: .markdown, now: { ExportKit.exportedAt }, build: build.build)
         controller.prepare()
         await build.untilStarted()
-        await harness.session.loadLibrary()
+        refresh(harness.session.library)
         build.release()
         await controller.waitForRun()
         #expect(controller.files.count == 1)
@@ -380,6 +387,18 @@ import Testing
     }
 
     // MARK: Helpers
+
+    /// A sync refresh as the library sees it: a new generation, the same state. Done on
+    /// the main actor with no detached work, so a test whose build holds a pool thread
+    /// cannot starve it (`session.loadLibrary()` decrypts in a detached task, and on a
+    /// CI runner's three pool threads that deadlocked against the held build).
+    @MainActor private func refresh(_ library: Library) {
+        guard case .loaded(let notes, _) = library.state else {
+            Issue.record("not loaded")
+            return
+        }
+        library.finishLoad(library.beginLoad(), with: .success(notes))
+    }
 
     @MainActor private func accountController(_ harness: SessionHarness, read: @escaping AccountExportController.Read) -> AccountExportController {
         AccountExportController(library: harness.session.library, userId: harness.userId("migrated"), now: { ExportKit.exportedAt }, read: read) { notes, account, exportedAt, isCancelled in
@@ -430,7 +449,11 @@ final class ReadGate: @unchecked Sendable {
                 lock.withLock { cancelled = true }
                 throw CancellationError()
             }
-            try? await Task.sleep(for: .milliseconds(1))
+            // In a new task, which does not inherit cancellation: a cancelled task's
+            // `Task.sleep` throws at once without suspending, so a gate that ignores
+            // cancellation would spin hot on a pool thread and starve every other test's
+            // detached work (CI's runner has three).
+            await Task { try? await Task.sleep(for: .milliseconds(1)) }.value
         }
         Issue.record("the read was never cancelled or released")
         throw CancellationError()
