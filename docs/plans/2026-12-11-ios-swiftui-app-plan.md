@@ -1,5 +1,5 @@
 Status: ACTIVE
-Last verified: 2026-12-19
+Last verified: 2026-12-20
 
 # iOS app in SwiftUI
 
@@ -320,7 +320,7 @@ starting a session, so two sessions do not build the same thing.
 | 169 | 5 | 5 | 0 | (1) Recovery-key unlock, migration, key-check upgrade. (2) Google and GitHub. (3) Sign in with Apple, on iOS and the web. (4) The Apple code exchange function, token table and worker revocation. (5) Account setup on the phone; deletion request and cancel |
 | 172 | 4 | 1 | 3 | (1) Tags, pin, delete, trash. (2) Search. (3) Letters, as a PR. (4) Export and settings |
 | 178 | 2 | 2 | 0 | (1) Nested bullet and numbered lists: model, gate, serializer, keys, indent and outdent, as a PR. (2) Checklists: task items, tap to tick, the checklist button, nested and mixed task nesting, as a PR. 178-1 merged as #375 on 2026-12-18; 178-2 merged as #376 on 2026-12-19. Owed before 105: the device checks, and the reader's task item spacing |
-| 171 | 4 | 4 | 0 | (1) Marks: underline, strike, inline code, highlight. (2) Links. (3) Blocks: blockquotes, code blocks, horizontal rules. (4) Text alignment, and list items with more than one paragraph. Each is a PR: each changes the fidelity gate and the corpus. Started 2026-12-19; 171-1 merged as #384 and 171-2 as #386 the same day; 171-3 merged as #389 on 2026-12-20 |
+| 171 | 4 | 4 | 0 | (1) Marks: underline, strike, inline code, highlight. (2) Links. (3) Blocks: blockquotes, code blocks, horizontal rules. (4) Text alignment, and list items with more than one paragraph. Each is a PR: each changes the fidelity gate and the corpus. Started 2026-12-19; 171-1 merged as #384 and 171-2 as #386 the same day; 171-3 merged as #389 on 2026-12-20 and 171-4 as #393 the same day |
 | 173 | 2 | 2 | 0 | (1) Encrypted `.yidhan` backups: create and restore, as a PR. (2) Markdown and account JSON export, as a PR. Started 2026-12-19; 173-1 merged as #383 and 173-2 as #385 the same day. Item done but for the owner's device test |
 | 106 | 1 | 1 | 0 | Face ID, as one PR |
 | 105 | 1 | 0 | 1 | Privacy manifest, labels, the device checklist |
@@ -842,6 +842,32 @@ widens the subset only as far as it can keep the stored HTML byte for byte.
   hardware-keyboard shortcuts, and a real iPhone.
 - **171-4, alignment and long list items.** Text alignment on paragraphs and headings,
   and list items with more than one paragraph or with a block inside.
+  **Merged as #393 on 2026-12-20.** The stored forms are
+  `style="text-align: left|center|right|justify;"` on a paragraph or a heading, and a
+  list or task item whose first block is a paragraph followed by paragraphs, headings,
+  quotes, code blocks, rules or nested lists. Alignment spelled any other way, an item
+  that starts with a heading, a rule or a list, an empty item, and a list inside a
+  quote inside an item keep the note read-only. The toolbar gains Align center; a
+  hardware keyboard has Command-Shift-L, E, R and J. Known differences from the
+  reader: the editor justifies a justified paragraph where the reader shows it left
+  aligned, and the spacing between blocks inside an item is read from the reader, not
+  measured. Two independent reviews of the editing code found edits across long items
+  that saved a different list structure from the web, and one Backspace that could
+  never delete a paragraph after a quote in an item. Each case was recorded on
+  headless Tiptap (`longReview/*`) and fixed before the merge, with a paste crash that
+  was on `main` too. On the simulator the self-check passes 67 of 67 and the `align`
+  and `longItems` pages match the reader, each block as a note's last block too.
+  Codex did not review the later commits. Not checked: VoiceOver by ear, the
+  hardware-keyboard shortcuts, and a real iPhone.
+
+  **"Done when" is not fully met.** Seven notes the web's editor can write still open
+  read-only: a bullet list and a checklist inside a quote inside an item
+  (`longForm/listInQuoteInItem`, `longForm/taskListInQuoteInItem`), which the
+  editor's flat model cannot hold; U+2028 or U+2029 in text
+  (`unicode/lineSeparatorByEditor`, `unicode/paragraphSeparatorByEditor`,
+  `code/lineSeparator`); and two link forms (`link/targetSelfKept`,
+  `link/hrefAngleBrackets`). They stay read-only and are never written back. Whether
+  to build them is the owner's call; the device test is still owed.
 
 **Done when** every note in the web corpus opens editable on iOS and round-trips with
 no byte diff. Evidence: Swift round-trip tests, the corpus gate and the headless Tiptap
