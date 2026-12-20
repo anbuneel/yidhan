@@ -60,6 +60,10 @@ const EDGES = [
   ['blockquote-two', '<blockquote><p>One.</p><p>Two.</p></blockquote>'],
   ['code-block', '<pre><code>if (a &lt; b) {\n  return "x";\n}</code></pre>'],
   ['code-block-blank-line', '<pre><code>one\n\ntwo</code></pre>'],
+  // Kept as HTML, with blank lines written as &#10; (issue #390).
+  ['kept-code-blank-lines', '<p><u>u</u></p><pre><code>a\n\n \t\n\nb\n\n</code></pre><p>after</p>'],
+  ['kept-code-blank-crlf', '<p><u>u</u></p><pre><code>a&#13;\n&#13;\nb</code></pre>'],
+  ['kept-text-blank-line', '<p><u>u</u>\n\nx</p>'],
   ['rule', '<p>Above</p><hr><p>Below</p>'],
   ['aligned', '<p style="text-align: center;">Centred</p>'],
   ['entities', '<p>&amp; &lt; &gt; &quot; &nbsp; &#39; &amp;lt; &copy;</p>'],

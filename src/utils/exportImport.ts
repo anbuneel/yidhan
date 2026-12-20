@@ -448,8 +448,18 @@ export function htmlToMarkdown(html: string): string {
   // produce; a new block type added there without being added here would skip
   // this check silently and export corrupted Markdown.
   if (/^<(?:p|h[1-6]|ul|ol|pre|blockquote|hr)(?:\s|>)/i.test(original) &&
-      sanitizeHtml(markdownToHtml(md)) !== original) return original;
+      sanitizeHtml(markdownToHtml(md)) !== original) return withoutBlankLines(original);
   return md;
+}
+
+/**
+ * A blank line ends a Markdown HTML block, so a blank line inside a kept body's
+ * code block would end it early on import (issue #390). Writes the newline before
+ * each blank line as `&#10;`: HTML parsing reads back the same text, and no line is
+ * left blank. The iPhone export does the same (WebMarkdown.swift).
+ */
+function withoutBlankLines(html: string): string {
+  return html.replace(/\n(?=[ \t]*\r?\n)/g, '&#10;');
 }
 
 /**
