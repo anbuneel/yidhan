@@ -93,10 +93,11 @@ See [the roadmap](docs/roadmap.md) for what's planned on mobile.
 - **Rich Text:** Tiptap (ProseMirror)
 - **Backend:** Supabase (PostgreSQL, Auth, Real-time)
 - **Native:** Capacitor (Android ready, iOS planned)
-- **Fonts:** Piazzolla, Courier Prime for code, Literata as an optional writing font (self-hosted, no third-party font requests)
+- **Fonts:** Piazzolla for notes, Commissioner for the interface, Courier Prime for code, Literata as an optional writing font (self-hosted, no third-party font requests)
 
 Bundled fonts use the SIL Open Font License 1.1. Full notices ship with the web and native builds:
 [Piazzolla](public/licenses/fonts/piazzolla-OFL.txt),
+[Commissioner](public/licenses/fonts/commissioner-OFL.txt),
 [Courier Prime](public/licenses/fonts/courier-prime-OFL.txt), and
 [Literata](public/licenses/fonts/literata-OFL.txt).
 
@@ -211,11 +212,11 @@ here would drift from it.
 
 ## Design Philosophy
 
-Yidhan is a calm page and one serif:
+Yidhan is a calm page, with the writer's words in a serif:
 
 - **Asymmetric corners** on cards (`2px 24px 4px 24px`)
 - **One green** for buttons and links, and marigold only in the logo sun, pinned mark, and editor glow
-- **One serif** for every word (Piazzolla)
+- **A serif for the words, a sans for the interface** (Piazzolla and Commissioner)
 - **Theme-aware logo** - the leaf mark and wordmark are inline SVG; the leaf follows the theme and the sun stays marigold
 - **A faint grain** on the page background only; cards and the editor stay smooth
 - **Gentle animations** that feel natural

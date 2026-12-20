@@ -34,15 +34,26 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like 
 OPSZ = 18
 WEIGHTS = (400, 700)
 
+# Axis limits per trimmed family. An axis left out keeps the file's own range.
+SERIF_AXES = {"opsz": OPSZ, "wght": WEIGHTS}
+# Commissioner: asked for by weight only, Google serves its flare, volume and slant
+# axes fixed at their defaults (a plain, upright sans). The pins below only matter
+# if a file ever arrives with those axes. Only weight stays variable.
+SANS_AXES = {"FLAR": 0, "VOLM": 0, "slnt": 0, "wght": WEIGHTS}
+
 FAMILIES = [
-    # (file prefix, Google Fonts css2 query, subsets to keep or None for all, trim?)
+    # (file prefix, Google Fonts css2 query, subsets to keep or None for all,
+    #  axis limits or None to keep the file as served)
     # All seven subsets: latin, latin-ext, vietnamese, cyrillic, cyrillic-ext,
     # greek, greek-ext.
-    ("piazzolla", "Piazzolla:ital,opsz,wght@0,8..30,100..900;1,8..30,100..900", None, True),
-    ("courier-prime", "Courier+Prime:ital,wght@0,400;0,700;1,400", None, False),
+    ("piazzolla", "Piazzolla:ital,opsz,wght@0,8..30,100..900;1,8..30,100..900", None, SERIF_AXES),
+    # The interface sans (type plan, step 3). Roman only: the interface sets no
+    # italic. Six subsets, all Google has: no Greek-extended.
+    ("commissioner", "Commissioner:wght@100..900", None, SANS_AXES),
+    ("courier-prime", "Courier+Prime:ital,wght@0,400;0,700;1,400", None, None),
     # Literata is a writing font only (src/fonts.css, 'Literata Latin'), so it
     # ships latin alone. Other scripts fall to Piazzolla.
-    ("literata", "Literata:ital,opsz,wght@0,7..72,200..900;1,7..72,200..900", {"latin"}, True),
+    ("literata", "Literata:ital,opsz,wght@0,7..72,200..900;1,7..72,200..900", {"latin"}, SERIF_AXES),
 ]
 
 
@@ -67,7 +78,7 @@ def main() -> int:
     if unknown:
         print(f"Unknown family: {', '.join(sorted(unknown))}", file=sys.stderr)
         return 1
-    for prefix, query, keep, trim in FAMILIES:
+    for prefix, query, keep, axes in FAMILIES:
         if only and prefix not in only:
             continue
         css = fetch(f"https://fonts.googleapis.com/css2?family={query}&display=swap").decode()
@@ -80,8 +91,8 @@ def main() -> int:
             url = re.search(r"url\((.*?)\)", body).group(1)
             urange = re.search(r"unicode-range: (.*?);", body).group(1)
             font = TTFont(io.BytesIO(fetch(url)))
-            if trim:
-                font = instantiateVariableFont(font, {"opsz": OPSZ, "wght": WEIGHTS})
+            if axes:
+                font = instantiateVariableFont(font, {tag: axes[tag] for tag in axes if tag in {a.axisTag for a in font["fvar"].axes}})
             font.flavor = "woff2"
             name = f"{prefix}-{variant(prefix, style, weight)}-{subset}.woff2"
             font.save(OUT / name)

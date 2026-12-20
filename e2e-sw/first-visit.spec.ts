@@ -151,15 +151,17 @@ test.describe('first visit', () => {
     }
     // Literata is a writing font, chosen in settings. The landing never loads it.
     expect(fonts.map((r) => r.url()).filter((url) => /literata/.test(url)), 'Literata on the first visit').toEqual([]);
-    // Only Piazzolla latin, roman and italic. No Cyrillic or Greek subset, no display cut.
+    // Only Piazzolla latin, roman and italic, and Commissioner latin roman for the
+    // buttons and labels. No Cyrillic or Greek subset, no display cut, no sans italic.
     // Courier Prime is for code, which the landing does not show; it used to load
     // for the toolbar's "</>" label.
     expect(
       fonts
         .map((r) => new URL(r.url()).pathname)
-        .filter((path) => !/\/piazzolla-(roman|italic)-latin-/.test(path)),
-      'fonts other than Piazzolla latin on the first visit'
+        .filter((path) => !/\/(piazzolla-(roman|italic)|commissioner-roman)-latin-/.test(path)),
+      'fonts other than Piazzolla and Commissioner latin on the first visit'
     ).toEqual([]);
+    expect(fonts.some((r) => /\/commissioner-roman-latin-/.test(r.url())), 'Commissioner latin on the first visit').toBe(true);
 
     expect(jsBeforeLoad / KB, 'JS requested before load, KB gzip').toBeLessThanOrEqual(
       budget.landingJsBeforeLoad.limitKB
@@ -321,7 +323,7 @@ test.describe('first visit', () => {
     await expect(page.getByRole('button', { name: /^try writing$/i }).first()).toBeVisible();
     await expect(page.locator('.boot-landing')).toHaveCount(0);
     await expect.poll(loadedFamilies).toEqual(
-      expect.arrayContaining([expect.stringMatching(/Piazzolla/)])
+      expect.arrayContaining([expect.stringMatching(/Piazzolla/), expect.stringMatching(/Commissioner/)])
     );
 
     // The practice space is the library a visitor without an account reaches.
@@ -333,7 +335,7 @@ test.describe('first visit', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.locator('.changelog-item').first()).toBeAttached();
     await expect.poll(loadedFamilies).toEqual(
-      expect.arrayContaining([expect.stringMatching(/Piazzolla/)])
+      expect.arrayContaining([expect.stringMatching(/Piazzolla/), expect.stringMatching(/Commissioner/)])
     );
   });
 });

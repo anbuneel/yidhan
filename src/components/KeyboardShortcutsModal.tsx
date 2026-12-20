@@ -179,7 +179,7 @@ export function KeyboardShortcutsModal({ isOpen, onClose }: KeyboardShortcutsMod
           {shortcuts.map((section, sectionIndex) => (
             <div key={section.title} className={sectionIndex > 0 ? 'mt-5' : ''}>
               <h3
-                className="text-sm italic mb-3"
+                className="text-sm mb-3"
                 style={{
                   fontFamily: 'var(--font-ui)',
                   color: 'var(--color-text-tertiary)',

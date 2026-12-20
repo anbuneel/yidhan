@@ -2,7 +2,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// Fonts: one serif (Piazzolla, DECISIONS.md, 2026-12-19), Courier Prime for code, and
+// Fonts: a serif for the writer's words (Piazzolla, DECISIONS.md, 2026-12-19), a sans
+// for the interface (Commissioner, type plan step 3), Courier Prime for code, and
 // Literata's latin as a chosen writing font. Most cases here check where a face must
 // not be: Literata on latin text, a removed family anywhere, faked caps.
 
@@ -48,8 +49,29 @@ function walk(dir: string): string[] {
 }
 
 describe('self-hosted fonts', () => {
-  it('declares only the three families', () => {
-    expect(new Set(faces.map((face) => face.family))).toEqual(new Set(['Piazzolla', 'Literata Latin', 'Courier Prime']));
+  it('declares only the four families', () => {
+    expect(new Set(faces.map((face) => face.family))).toEqual(
+      new Set(['Piazzolla', 'Commissioner', 'Literata Latin', 'Courier Prime'])
+    );
+  });
+
+  const SANS_SUBSETS = ['cyrillic', 'cyrillic-ext', 'greek', 'latin', 'latin-ext', 'vietnamese'];
+
+  it('gives Commissioner a real roman for 400 to 700 in its six subsets, and no italic', () => {
+    const set = facesOf('Commissioner');
+    expect(set.map((face) => face.file).sort()).toEqual(
+      SANS_SUBSETS.map((subset) => `commissioner-roman-${subset}.woff2`).sort()
+    );
+    for (const face of set) {
+      expect(face.style, face.file).toBe('normal');
+      expect(covers(face.weight, 400, 700), face.file).toBe(true);
+    }
+    expect(set[set.length - 1].file).toBe('commissioner-roman-latin.woff2');
+    // Each Commissioner subset claims the same characters as Piazzolla's.
+    for (const face of set) {
+      const serif = faces.find((f) => f.file === face.file.replace('commissioner', 'piazzolla'))!;
+      expect(face.ranges, face.file).toEqual(serif.ranges);
+    }
   });
 
   it('ships no display cut: big titles use the text family at the title weight', () => {
@@ -90,7 +112,7 @@ describe('self-hosted fonts', () => {
 
   it('keeps Cyrillic and Greek out of the latin files, so a latin page fetches neither', () => {
     const script = (face: Face) => face.file.match(/-(roman|italic)-(.+)\.woff2$/)![2];
-    for (const face of facesOf('Piazzolla')) {
+    for (const face of [...facesOf('Piazzolla'), ...facesOf('Commissioner')]) {
       const subset = script(face);
       const greek = overlaps(face.ranges, 0x0370, 0x03ff) || overlaps(face.ranges, 0x1f00, 0x1fff);
       const cyrillic = overlaps(face.ranges, 0x0400, 0x052f);
@@ -148,6 +170,7 @@ describe('self-hosted fonts', () => {
 
   it('ships a licence for every family and none for a removed one', () => {
     expect(readdirSync(resolve(root, 'public/licenses/fonts')).sort()).toEqual([
+      'commissioner-OFL.txt',
       'courier-prime-OFL.txt',
       'literata-OFL.txt',
       'piazzolla-OFL.txt',
@@ -164,12 +187,21 @@ describe('the font tokens', () => {
   const indexCss = read('src/index.css');
   const token = (name: string) => indexCss.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1].trim();
 
-  it('puts every word in the serif stack: Piazzolla, then system serifs, and no Literata', () => {
+  it('sets the writer\'s words and headings in Piazzolla, and only the interface in the sans', () => {
     expect(token('font-serif')).toBe("'Piazzolla', Georgia, serif");
-    expect(token('font-display')).toBe('var(--font-serif)');
-    // Step 2 of the type plan: the roles are split, and all still resolve to the serif.
+    expect(token('font-sans')).toBe("'Commissioner', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif");
     expect(token('font-note')).toBe('var(--font-serif)');
-    expect(token('font-ui')).toBe('var(--font-serif)');
+    expect(token('font-display')).toBe('var(--font-serif)');
+    expect(token('font-title')).toBe('var(--font-serif)');
+    expect(token('font-ui')).toBe('var(--font-sans)');
+    // The sans is reached only through --font-ui, so a rule names a role, not a face.
+    const users = walk(resolve(root, 'src'))
+      .filter((file) => /\.(css|tsx?)$/.test(file) && file !== __filename)
+      .filter((file) => /--font-sans\b|'Commissioner'/.test(readFileSync(file, 'utf8')))
+      .map((file) => file.replace(/\\/g, '/').replace(/^.*\/src\//, 'src/'))
+      .sort();
+    expect(users).toEqual(['src/fonts.css', 'src/index.css']);
+    expect(indexCss.match(/var\(--font-sans\)/g)).toHaveLength(1);
   });
 
   it('sets the mono token in Courier Prime with the system monospace behind it', () => {
@@ -247,8 +279,9 @@ describe('the landing shell', () => {
   const html = read('index.html');
   const style = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? '';
 
-  it('preloads and declares the one latin face the first screen uses, exactly as fonts.css does', () => {
-    const expected = ['piazzolla-roman-latin.woff2'];
+  it('preloads and declares the two latin faces the first screen uses, exactly as fonts.css does', () => {
+    // Piazzolla for the words; Commissioner for the labels and "Try writing".
+    const expected = ['piazzolla-roman-latin.woff2', 'commissioner-roman-latin.woff2'];
     const preloads = [...html.matchAll(/<link rel="preload" href="\/src\/assets\/fonts\/([^"]+)"/g)].map((m) => m[1]);
     expect(preloads).toEqual(expected);
 
@@ -274,13 +307,22 @@ describe('the landing shell', () => {
     expect(h1).toContain(`font-family: ${serif};`);
     expect(h1).toContain(`font-weight: ${weight};`);
     expect(h1).toContain(`letter-spacing: ${spacing};`);
-    // The shell's own text uses the same stack as the app's body.
+    // The shell's own text uses the same stack as the landing's paragraphs.
     expect(style).toMatch(new RegExp(`\\.boot-landing \\{[^}]*font-family: ${serif.replace(/'/g, "'")};`));
+  });
+
+  it('sets the shell\'s labels and buttons in the sans, as the page does, and its paragraphs in the serif', () => {
+    const sans = read('src/index.css').match(/--font-sans:\s*([^;]+);/)![1];
+    expect(style).toContain(`.boot-label, .boot-cta, .boot-signup { font-family: ${sans}; }`);
+    // Nothing else in the shell names the sans: .boot-micro and .boot-sub stay serif.
+    const rules = style.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@font-face \{[^}]*\}/g, '');
+    expect(rules.match(/Commissioner/g)).toHaveLength(1);
+    expect(rules).not.toMatch(/(^|\n)\s*\.boot-(micro|sub|note)\b[^{]*\{[^}]*font-family/);
   });
 
   it('names no family that fonts.css does not declare', () => {
     const declared = new Set(faces.map((face) => face.family));
-    const fallbacks = new Set(['Georgia', 'serif']);
+    const fallbacks = new Set(['Georgia', 'serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif']);
     const named = [...style.replace(/@font-face \{[^}]*\}/g, '').matchAll(/font-family:\s*([^;}]+)/g)]
       .flatMap(([, stack]) => stack.split(',').map((name) => name.trim().replace(/['"]/g, '')));
     expect(named.length).toBeGreaterThan(0);

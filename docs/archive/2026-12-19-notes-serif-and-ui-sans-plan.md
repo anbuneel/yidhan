@@ -1,4 +1,4 @@
-Status: ACTIVE
+Status: COMPLETE
 Last verified: 2026-12-20
 
 # Type: Piazzolla for notes, Commissioner for the interface
@@ -27,18 +27,26 @@ hold.
   17), chosen by the owner from simulator screenshots on 2026-12-20. Lines are set to
   19/17 of the size, the height Newsreader gave them, because Piazzolla's own line is
   1.42 em.
-- [x] Step 2 (split the tokens): built, in review as #391. `--font-note` and `--font-ui`
+- [x] Step 2 (split the tokens): merged as #391 on 2026-12-20. `--font-note` and `--font-ui`
   replace `--font-body`, both still the serif; `body` defaults to `--font-ui`. 36
   screenshots (landing, library in cards and list, editor, editor in Courier Prime,
   sign-in, privacy, changelog, 404; laptop and phone; light and dark) are identical
   before and after. Beyond the table: the public pages' prose, the changelog and
   roadmap item text, and the landing paragraphs and sample notes are `--font-note`;
   the landing's labels, sample-app controls and footer links are `--font-ui`.
-- [x] Step 4, interface (Commissioner on iOS): built, in review as #392. Open question 1 was answered
+- [x] Step 4, interface (Commissioner on iOS): merged as #392. Open question 1 was answered
   on 2026-12-20 with the recommendation: bundle Commissioner. Two faces, 400 and 600,
   roman only, the plain design, 175 KB each. Its own line, 1.22 em, is kept; only
   Piazzolla takes the 19/17 line. Dates lose their italic on iOS here, ahead of step 3.
-- Step 3: not started. It follows step 2.
+- [x] Step 3 (Commissioner for the interface): merged as #395 on 2026-12-20. The owner confirmed the budget numbers the same day. Roman only,
+  weights 400 to 700, flare, volume and slant at their defaults, in the six subsets
+  Google has (no Greek-extended): 132.4 KB in all, latin 32.8 KB. The landing page
+  preloads the latin file. Landing total in the browser 157.9 to 191.0 KB (limit 192);
+  precache 1069.2 to 1203.8 KB (limit and target 1205, since a limit may not pass its
+  target). Sizes unchanged: at 390 and 1280 no interface text on the library, list,
+  editor, tag picker, landing or sign-in wraps or clips compared with the serif. Dates
+  and the shortcut section labels lost their italic; the Italic button keeps its
+  slanted "I". The step 5 docs ride in the same PR.
 
 ## Why
 
