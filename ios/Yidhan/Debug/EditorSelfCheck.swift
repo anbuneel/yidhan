@@ -407,18 +407,21 @@ struct EditorSelfCheck {
             guard let block = drawn.last, let span = block.span else { throw Failure(description: "\(variant): nothing drawn") }
             // Left to right: a code line's box lines up with the line above it and spans
             // the container; a rule is centred in it. A width kept from before the view
-            // had its size drew both far to the left (PR #389, second simulator run).
+            // had its size drew both far to the left (PR #389, second simulator run). A
+            // quote's bar does not use the width, so the quote has only the height check.
             let width = ending.textView.textContainer.size.width
-            guard let xSpan = block.xSpan else { throw Failure(description: "\(variant): no box or line") }
-            if block.decoration.isCode {
-                try expect(abs(xSpan.lowerBound) < 0.5 && abs(xSpan.upperBound - width) < 0.5, "\(variant): box runs \(xSpan) in a container \(width) wide")
+            if block.decoration.isCode || block.decoration.isRule, block.xSpan == nil {
+                throw Failure(description: "\(variant): no box or line")
+            }
+            if block.decoration.isCode, let xSpan = block.xSpan {
+                try expect(abs(xSpan.lowerBound - block.decoration.contentLeft) < 0.5 && abs(xSpan.upperBound - width) < 0.5, "\(variant): box runs \(xSpan) in a container \(width) wide")
                 if drawn.count >= 2, let above = drawn[drawn.count - 2].xSpan {
                     try expect(abs(above.lowerBound - xSpan.lowerBound) < 0.5 && abs(above.upperBound - xSpan.upperBound) < 0.5, "\(variant): box runs \(xSpan), the line above \(above)")
                 }
             }
-            if block.decoration.isRule {
+            if block.decoration.isRule, let xSpan = block.xSpan {
                 let centre = (xSpan.lowerBound + xSpan.upperBound) / 2
-                try expect(abs(centre - width / 2) < 0.5, "\(variant): rule centred at \(centre) in a container \(width) wide")
+                try expect(abs(centre - (block.decoration.contentLeft + width) / 2) < 0.5, "\(variant): rule centred at \(centre) in a container \(width) wide")
             }
             let lines = max(1, block.text.components(separatedBy: "\n").count)
             let lineHeight = ending.style.font(for: .paragraph, marks: []).lineHeight * 1.8
