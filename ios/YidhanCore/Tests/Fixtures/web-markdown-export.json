@@ -7756,6 +7756,16 @@
       "markdown": "<ul><li><p>ah</p></li></ul><p></p>"
     },
     {
+      "name": "longEdit/returnOnSelectedRuleAtEndOfNote stored",
+      "html": "<ul><li><p>a</p><hr><p></p></li></ul>",
+      "markdown": "<ul><li><p>a</p><hr><p></p></li></ul>"
+    },
+    {
+      "name": "longEdit/returnOnSelectedRuleAtEndOfNote storedAfterEdit",
+      "html": "<ul><li><p>a</p><hr><p></p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><hr><p></p></li></ul><p></p>"
+    },
+    {
       "name": "longEdit/backspaceStartOfSecondQuotedParagraph storedAfterEdit",
       "html": "<ul><li><p>a</p><blockquote><p>b</p></blockquote><p>c</p></li></ul><p></p>",
       "markdown": "<ul><li><p>a</p><blockquote><p>b</p></blockquote><p>c</p></li></ul><p></p>"
@@ -7864,11 +7874,6 @@
       "name": "longEdit/ruleAtEndOfLastParagraphBeforeNextItem storedAfterEdit",
       "html": "<ul><li><p>a</p><p>b</p><hr><p></p></li><li><p>c</p></li></ul><p></p>",
       "markdown": "<ul><li><p>a</p><p>b</p><hr><p></p></li><li><p>c</p></li></ul><p></p>"
-    },
-    {
-      "name": "longEdit/ruleInEmptySecondParagraph storedAfterEdit",
-      "html": "<ul><li><p>a</p><hr><p></p></li></ul><p></p>",
-      "markdown": "<ul><li><p>a</p><hr><p></p></li></ul><p></p>"
     },
     {
       "name": "longEdit/ruleRuleBeforeTextInFirstParagraph stored",

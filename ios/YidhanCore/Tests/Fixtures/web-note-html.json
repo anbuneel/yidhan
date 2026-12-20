@@ -32037,6 +32037,114 @@
       "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c68723e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
+      "name": "longEdit/returnOnSelectedRuleAtEndOfNote",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p><hr><p></p></li></ul>",
+      "stored": "<ul><li><p>a</p><hr><p></p></li></ul>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p><hr><p></p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c68723e3c703e3c2f703e3c2f6c693e3c2f756c3e"
+    },
+    {
+      "name": "longEdit/backspaceTwiceAfterRuleAtEndOfNote",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p><hr><p></p></li></ul>",
+      "stored": "<ul><li><p>a</p><hr><p></p></li></ul>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c68723e3c703e3c2f703e3c2f6c693e3c2f756c3e"
+    },
+    {
+      "name": "longEdit/returnOnSelectedRuleInItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p><hr><p></p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p><hr><p></p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p><hr><p></p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c68723e3c703e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "longEdit/backspaceTwiceAfterRuleInItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p><hr><p></p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p><hr><p></p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c68723e3c703e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
       "name": "longEdit/backspaceStartOfQuote",
       "source": "edit",
       "expect": "editable",

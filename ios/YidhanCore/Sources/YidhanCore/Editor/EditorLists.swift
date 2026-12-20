@@ -269,7 +269,8 @@ extension EditorEngine {
                 if current.terminator != nil {
                     storage.deleteCharacters(in: current.full)
                 } else if let terminator = before.terminator {
-                    lastBlock = .horizontalRule
+                    // The rule keeps its kind, so one inside an item stays in it (171-4).
+                    lastBlock = beforeKind
                     lastQuotes = beforeQuotes
                     lastAlign = nil
                     storage.deleteCharacters(in: NSRange(location: terminator, length: storage.length - terminator))

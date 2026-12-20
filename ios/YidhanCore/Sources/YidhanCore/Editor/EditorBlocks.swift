@@ -126,6 +126,17 @@ extension EditorEngine {
             repairNesting()
             return rule.content.location
         }
+        if blockKind(of: rule).isInItem, previous(rule) != nil {
+            // The last block of the note, inside an item (171-4): the list is the note's
+            // last block now, so the web's trailing paragraph takes the caret. The
+            // rule's paragraph becomes that paragraph.
+            storage.deleteCharacters(in: rule.content)
+            lastBlock = .paragraph
+            lastQuotes = []
+            lastAlign = nil
+            repairNesting()
+            return rule.content.location
+        }
         if let before = previous(rule), let terminator = before.terminator {
             lastAlign = align(of: before)
             lastBlock = blockKind(of: before)

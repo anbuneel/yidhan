@@ -5540,6 +5540,26 @@
       "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
+      "name": "listEdit/longEdit/returnOnSelectedRuleAtEndOfNote",
+      "html": "<ul><li><p>a</p><hr><p></p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c68723e3c703e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/longEdit/backspaceTwiceAfterRuleAtEndOfNote",
+      "html": "<ul><li><p>a</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/longEdit/returnOnSelectedRuleInItem",
+      "html": "<ul><li><p>a</p><hr><p></p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c68723e3c703e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/longEdit/backspaceTwiceAfterRuleInItem",
+      "html": "<ul><li><p>a</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
       "name": "listEdit/longEdit/backspaceStartOfQuote",
       "html": "<ul><li><p>a</p><p>b</p></li></ul><p></p>",
       "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
@@ -13098,6 +13118,26 @@
       "name": "corpus/longEdit/backspaceAfterRule",
       "html": "<ul><li><p>a</p><hr><p>b</p></li></ul><p></p>",
       "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c68723e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/returnOnSelectedRuleAtEndOfNote",
+      "html": "<ul><li><p>a</p><hr><p></p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c68723e3c703e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/backspaceTwiceAfterRuleAtEndOfNote",
+      "html": "<ul><li><p>a</p><hr><p></p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c68723e3c703e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/returnOnSelectedRuleInItem",
+      "html": "<ul><li><p>a</p><hr><p></p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c68723e3c703e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/backspaceTwiceAfterRuleInItem",
+      "html": "<ul><li><p>a</p><hr><p></p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c68723e3c703e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
       "name": "corpus/longEdit/backspaceStartOfQuote",
