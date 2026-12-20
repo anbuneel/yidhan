@@ -123,9 +123,9 @@ import Testing
     }
 
     @Test func aTickNeverMakesAReadOnlyNoteEditable() throws {
-        // A note with a checklist and a link stays read-only (item 171), so it never
-        // reaches an editor session, and nothing can tick it there.
-        let html = Self.checklist(Self.item("a")) + "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">l</a></p>"
+        // A note with a checklist and a link the web would not write stays read-only, so
+        // it never reaches an editor session, and nothing can tick it there.
+        let html = Self.checklist(Self.item("a")) + "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"javascript:alert(1)\">l</a></p>"
         #expect(FidelityGate.check(html) == .readOnly(.link))
         guard case .readOnly = FidelityGate.open(html) else {
             Issue.record("opened editable")

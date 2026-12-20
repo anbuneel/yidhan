@@ -46,8 +46,12 @@ struct WebNoteCorpus: Decodable {
         case check(Int)
         /// A mark button on the toolbar, by the mark's schema name (171-1).
         case mark(String)
+        /// The Link sheet's Save with this typed address (171-2).
+        case link(String)
+        /// The Link sheet's Remove (171-2).
+        case unlink
 
-        private enum Keys: String, CodingKey { case at, select, key, type, command, pasteHTML, pasteText, typeKeys, check, mark }
+        private enum Keys: String, CodingKey { case at, select, key, type, command, pasteHTML, pasteText, typeKeys, check, mark, link, unlink }
 
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: Keys.self)
@@ -69,14 +73,26 @@ struct WebNoteCorpus: Decodable {
                 self = .check(block)
             } else if let mark = try container.decodeIfPresent(String.self, forKey: .mark) {
                 self = .mark(mark)
+            } else if let address = try container.decodeIfPresent(String.self, forKey: .link) {
+                self = .link(address)
+            } else if try container.decodeIfPresent(Bool.self, forKey: .unlink) == true {
+                self = .unlink
             } else {
                 self = .command(try container.decode(String.self, forKey: .command))
             }
         }
     }
 
+    /// What the web's link popover stores for a typed address, or nil where it refuses
+    /// it (171-2).
+    struct LinkAddressVector: Decodable {
+        let input: String
+        let address: String?
+    }
+
     let schemaMarkOrder: [String]
     let cases: [Case]
+    let linkAddresses: [LinkAddressVector]
 
     static let url = Fixtures.directory.appendingPathComponent("web-note-html.json")
 

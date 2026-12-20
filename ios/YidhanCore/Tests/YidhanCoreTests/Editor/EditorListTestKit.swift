@@ -83,12 +83,14 @@ final class EditorDriver {
     func type(_ text: String) {
         if selection.length > 0, engine.string.substring(with: selection).contains("\n") {
             let marks = engine.typingMarks(replacing: selection)
-            at(engine.replace(selection, with: text, marks: marks))
+            at(engine.type(text, over: selection, marks: marks))
         } else {
             let attributes = engine.typingAttributes(at: selection)
             engine.storage.replaceCharacters(in: selection, with: NSAttributedString(string: text, attributes: attributes))
-            engine.normalize(NSRange(location: selection.location, length: (text as NSString).length))
-            selection = NSRange(location: selection.location + (text as NSString).length, length: 0)
+            let inserted = NSRange(location: selection.location, length: (text as NSString).length)
+            engine.normalize(inserted)
+            engine.applyLinkRules(afterTyping: inserted)
+            selection = NSRange(location: NSMaxRange(inserted), length: 0)
         }
         session.contentDidChange()
     }
@@ -132,6 +134,8 @@ final class EditorDriver {
                 toggleMark(mark)
             } else if name == "ArrowRight" {
                 arrowRight()
+            } else if name == "Shift-Enter" {
+                hardBreak()
             } else {
                 press(Self.key(named: name))
             }
@@ -142,7 +146,32 @@ final class EditorDriver {
         case .pasteText(let text): paste(.pasteText(text, marks: engine.pasteContextMarks(at: selection)))
         case .typeKeys(let text): typeKeys(text)
         case .check(let block): tick(block)
+        case .link(let input): link(input)
+        case .unlink: unlink()
         }
+    }
+
+    /// Shift-Return, or the Line break button: a hard break.
+    func hardBreak() {
+        at(engine.insertHardBreak(replacing: selection))
+        session.contentDidChange()
+    }
+
+    /// The Link sheet's Save with what the writer typed. The corpus records only
+    /// addresses the web accepts.
+    func link(_ input: String) {
+        guard let address = LinkAddress.parse(input) else { preconditionFailure("the sheet refuses \(input)") }
+        let target = engine.linkTarget(for: selection)
+        selection = engine.applyLink(address, at: target)
+        session.contentDidChange()
+    }
+
+    /// The Link sheet's Remove. The sheet offers it only on a link.
+    func unlink() {
+        let target = engine.linkTarget(for: selection)
+        precondition(target.href != nil, "no link to remove")
+        selection = engine.removeLink(at: target)
+        session.contentDidChange()
     }
 
     /// The web's mark shortcuts (`Mod-` is Command on iOS), as the app's key commands send them.
@@ -177,11 +206,11 @@ final class EditorDriver {
         session.contentDidChange()
     }
 
-    /// ArrowRight, as the text view routes it: out of inline code at a paragraph's end
-    /// (`exitCode`), else a caret move. The corpus records it only at the end of a note,
+    /// ArrowRight, as the text view routes it: out of inline code or a link at a
+    /// paragraph's end (`exitMark`), else a caret move. The corpus records it only at the end of a note,
     /// where a move goes nowhere.
     func arrowRight() {
-        if let caret = engine.exitCode(at: selection) {
+        if let caret = engine.exitMark(at: selection) {
             at(caret)
             session.contentDidChange()
         } else if selection.length > 0 {
@@ -204,7 +233,7 @@ final class EditorDriver {
 
     /// A paste, as the app's `paste(_:)` sends it to the engine.
     func paste(_ slice: PasteSlice) {
-        at(engine.paste(slice, replacing: selection))
+        select(engine.pasteKeepingSelection(slice, replacing: selection))
         session.contentDidChange()
     }
 

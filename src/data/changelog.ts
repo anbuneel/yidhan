@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.34.0', date: '2026-12-19', changes: [
+    { type: 'feature', text: 'On iPhone, notes with links can now be edited. Before, they opened read-only. A new Link button in the editor toolbar adds, changes or removes a link, and opens it outside the app. Typing a web address followed by a space makes it a link, as on the web' },
+  ] },
   { version: '3.33.0', date: '2026-12-19', changes: [
     { type: 'feature', text: 'On iPhone, notes with underline, strikethrough, inline code or highlight can now be edited. Before, they opened read-only. Four new buttons in the editor toolbar add them, and a hardware keyboard has the same shortcuts as the web' },
   ] },

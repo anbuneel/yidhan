@@ -105,7 +105,7 @@ function spikeNotEditable() {
     editor('spike/taskList', '<ul data-type="taskList"><li data-checked="false" data-type="taskItem"><label><input type="checkbox" disabled=""><span></span></label><div><p>todo</p></div></li></ul><p></p>', 'editable'),
     editor('spike/codeBlock', '<pre><code>let x = 1</code></pre><p></p>', 'codeBlock'),
     editor('spike/inlineCode', '<p>use <code>x</code></p>', 'editable'),
-    editor('spike/link', '<p><a target="_blank" rel="noopener noreferrer nofollow" href="https://example.com">link</a></p>', 'link'),
+    editor('spike/link', '<p><a target="_blank" rel="noopener noreferrer nofollow" href="https://example.com">link</a></p>', 'editable'),
     verbatim('spike/javascriptLink', '<p><a href="javascript:alert(1)">x</a></p>', 'link'),
     editor('spike/highlight', '<p><mark>marked</mark></p>', 'editable'),
     editor('spike/underline', '<p><u>under</u></p>', 'editable'),
@@ -171,8 +171,8 @@ function everyNodeAndMark() {
     editor('mark/highlightAcrossBreak', '<p><mark>a<br>b</mark></p>', 'editable'),
     editor('mark/allFourInAHeading', '<h2><u>u</u> <s>s</s> <code>c</code> <mark>m</mark></h2><p></p>', 'editable'),
     editor('mark/allFourInAList', '<ol><li><p><u>u</u><s>s</s><code>c</code><mark>m</mark></p></li></ol><p></p>', 'editable'),
-    editor('mark/link', '<p><a href="https://example.com/a?b=1&amp;c=2">link</a></p>', 'link'),
-    editor('mark/mailtoLink', '<p><a href="mailto:someone@example.com">mail</a></p>', 'link'),
+    editor('mark/link', '<p><a href="https://example.com/a?b=1&amp;c=2">link</a></p>', 'editable'),
+    editor('mark/mailtoLink', '<p><a href="mailto:someone@example.com">mail</a></p>', 'editable'),
     editor('mark/javascriptLinkDroppedByEditor', '<p><a href="javascript:alert(1)">x</a></p>', 'editable'),
     imported('mark/javascriptLinkThroughSanitizer', '<p><a href="javascript:alert(1)">x</a></p>', 'link'),
     ...['left', 'center', 'right', 'justify'].flatMap((align) => [
@@ -182,7 +182,7 @@ function everyNodeAndMark() {
     editor('align/h2-center', '<h2 style="text-align: center;">aligned</h2><p></p>', 'textAlign'),
     editor('align/h3-right', '<h3 style="text-align: right;">aligned</h3><p></p>', 'textAlign'),
     imported('align/blockquote', '<blockquote style="text-align: center;"><p>q</p></blockquote>', 'blockquote'),
-    editor('mixed/everything', '<h1>Title</h1><p>Some <strong>bold</strong>, <em>italic</em>, <u>under</u>, <s>struck</s>, <code>code</code>, <mark>marked</mark> and <a href="https://example.com">a link</a>.</p><ul><li><p>bullet</p></li></ul><ol><li><p>ordered</p></li></ol><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>task</p></li></ul><blockquote><p>quote</p></blockquote><pre><code>code</code></pre><hr><p style="text-align: center;">centred</p>', 'link'),
+    editor('mixed/everything', '<h1>Title</h1><p>Some <strong>bold</strong>, <em>italic</em>, <u>under</u>, <s>struck</s>, <code>code</code>, <mark>marked</mark> and <a href="https://example.com">a link</a>.</p><ul><li><p>bullet</p></li></ul><ol><li><p>ordered</p></li></ol><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>task</p></li></ul><blockquote><p>quote</p></blockquote><pre><code>code</code></pre><hr><p style="text-align: center;">centred</p>', 'blockquote'),
   ];
 }
 
@@ -198,15 +198,6 @@ const MARKS = {
 // ProseMirror orders a text node's marks by the schema's mark order, outermost first.
 // The editor's schema gives this order; noteHtmlContract.test.tsx checks it.
 const SCHEMA_MARK_ORDER = ['link', 'bold', 'code', 'italic', 'strike', 'underline', 'highlight'];
-const READ_ONLY_REASON_FOR_MARK = { link: 'link' };
-
-/** The reason the gate gives for a set of marks: the outermost mark outside the subset. */
-function expectForMarks(names) {
-  // The code mark excludes every other mark, so the editor keeps only code (171-1).
-  if (names.includes('code')) return 'editable';
-  const outside = SCHEMA_MARK_ORDER.find((name) => names.includes(name) && READ_ONLY_REASON_FOR_MARK[name]);
-  return outside ? READ_ONLY_REASON_FOR_MARK[outside] : 'editable';
-}
 
 function wrap(names, text) {
   return names.reduceRight((inner, name) => `${MARKS[name][0]}${inner}${MARKS[name][1]}`, text);
@@ -220,7 +211,8 @@ function nestedMarks() {
     for (const inner of names) {
       if (outer === inner) continue;
       const pair = [outer, inner];
-      cases.push(editor(`nested/${outer}-${inner}`, `<p>${wrap(pair, 'x')}</p>`, expectForMarks(pair)));
+      // Every mark is in the subset since 171-2; code drops the others in the editor.
+      cases.push(editor(`nested/${outer}-${inner}`, `<p>${wrap(pair, 'x')}</p>`, 'editable'));
     }
   }
   const chains = [
@@ -233,7 +225,7 @@ function nestedMarks() {
     ['strike', 'bold', 'italic'],
   ];
   for (const chain of chains) {
-    cases.push(editor(`nested/chain-${chain.join('-')}`, `<p>${wrap(chain, 'x')}</p>`, expectForMarks(chain)));
+    cases.push(editor(`nested/chain-${chain.join('-')}`, `<p>${wrap(chain, 'x')}</p>`, 'editable'));
   }
   cases.push(
     editor('nested/partialOverlap', '<p>a<strong>b<em>c</em></strong><em>d</em>e</p>', 'editable'),
@@ -384,7 +376,7 @@ function nestedLists() {
     editor('nested/twoParagraphsInNestedItem', `${ul(li('a', ul('<li><p>b</p><p>c</p></li>')))}<p></p>`, 'listItemContent'),
     editor('nested/blockquoteInNestedItem', `${ul(li('a', ul('<li><p>b</p><blockquote><p>q</p></blockquote></li>')))}<p></p>`, 'listItemContent'),
     editor('nested/headingAfterNestedList', `${ul('<li><p>a</p><ul><li><p>b</p></li></ul><h2>h</h2></li>')}<p></p>`, 'listItemContent'),
-    editor('nested/linkInNestedItem', `${ul(li('a', ul(li('<a href="https://example.com">b</a>'))))}<p></p>`, 'link'),
+    editor('nested/linkInNestedItem', `${ul(li('a', ul(li('<a href="https://example.com">b</a>'))))}<p></p>`, 'editable'),
     editor('nested/codeInNestedItem', `${ul(li('a', ul(li('<code>b</code>'))))}<p></p>`, 'editable'),
     editor('nested/codeBlockInNestedItem', `${ul(li('a', ul('<li><p>b</p><pre><code>c</code></pre></li>')))}<p></p>`, 'listItemContent'),
     editor('nested/underlineInNestedItem', `${ul(li('a', ul(li('<u>b</u>'))))}<p></p>`, 'editable'),
@@ -441,8 +433,6 @@ function refusals() {
     verbatim('refuse/markWithClass', '<p><mark class="x">x</mark></p>', 'notStoredForm'),
     verbatim('refuse/codeWithStyle', '<p><code style="color: red;">x</code></p>', 'attribute'),
     // 171-1: the four marks open editable only when nothing else outside the subset is there.
-    editor('refuse/underlineWithLink', '<p><u>a</u> <a href="https://example.com">b</a></p>', 'link'),
-    editor('refuse/linkInsideUnderline', '<p><u><a href="https://example.com">a</a></u></p>', 'link'),
     editor('refuse/codeWithBlockquote', '<p><code>a</code></p><blockquote><p>q</p></blockquote>', 'blockquote'),
     editor('refuse/highlightWithCodeBlock', '<p><mark>a</mark></p><pre><code>x</code></pre><p></p>', 'codeBlock'),
     editor('refuse/strikeWithRule', '<p><s>a</s></p><hr><p>b</p>', 'horizontalRule'),
@@ -791,13 +781,13 @@ function checklists() {
 
     // Still read-only: a checklist does not open a note that holds anything else outside
     // the subset (item 171), and a task item holds what a list item holds.
-    editor('checklist/withLink', `${tl(t(false, 'a'))}<p><a href="https://example.com">l</a></p>`, 'link'),
+    editor('checklist/withLink', `${tl(t(false, 'a'))}<p><a href="https://example.com">l</a></p>`, 'editable'),
     editor('checklist/withQuote', `${tl(t(false, 'a'))}<blockquote><p>q</p></blockquote><p></p>`, 'blockquote'),
     editor('checklist/withCodeBlock', `${tl(t(false, 'a'))}<pre><code>c</code></pre><p></p>`, 'codeBlock'),
     editor('checklist/withUnderline', `${tl(t(false, 'a'))}<p><u>u</u></p>`, 'editable'),
     editor('checklist/withAlignedParagraph', `${tl(t(false, 'a'))}<p style="text-align: center;">c</p>`, 'textAlign'),
     editor('checklist/withTwoParagraphItem', `${tl(t(false, 'a'))}${ul('<li><p>b</p><p>c</p></li>')}<p></p>`, 'listItemContent'),
-    editor('checklist/linkInTaskItem', `${tl(t(false, '<a href="https://example.com">a</a>'))}<p></p>`, 'link'),
+    editor('checklist/linkInTaskItem', `${tl(t(false, '<a href="https://example.com">a</a>'))}<p></p>`, 'editable'),
     editor('checklist/codeInTaskItem', `${tl(t(true, '<code>a</code>'))}<p></p>`, 'editable'),
     editor('checklist/highlightInTaskItem', `${tl(t(false, '<mark>a</mark>'))}<p></p>`, 'editable'),
     editor('checklist/strikeInTaskItem', `${tl(t(true, '<s>a</s>'))}<p></p>`, 'editable'),
@@ -806,7 +796,7 @@ function checklists() {
     editor('checklist/paragraphAfterTaskSublist', `${tl(t(false, 'a', tl(t(false, 'b'))).replace('</p></li></ul></li>', '</p></li></ul><p>c</p></li>'))}<p></p>`, 'listItemContent'),
     editor('checklist/quoteInTaskItem', `${tl('<li data-type="taskItem" data-checked="false"><p>a</p><blockquote><p>q</p></blockquote></li>')}<p></p>`, 'listItemContent'),
     editor('checklist/codeBlockInNestedTaskItem', `${tl(t(false, 'a', tl('<li data-type="taskItem" data-checked="true"><p>b</p><pre><code>c</code></pre></li>')))}<p></p>`, 'listItemContent'),
-    editor('checklist/linkInTaskItemInBullet', `${ul(li('a', tl(t(false, '<a href="https://example.com">b</a>'))))}<p></p>`, 'link'),
+    editor('checklist/linkInTaskItemInBullet', `${ul(li('a', tl(t(false, '<a href="https://example.com">b</a>'))))}<p></p>`, 'editable'),
     // What only an import or a hand-written note holds. The gate refuses, never repairs.
     imported('checklist/emptyTaskList', '<ul data-type="taskList"></ul><p></p>', 'emptyList'),
     imported('checklist/noCheckbox', `${tl(t(false, 'a'))}<p></p>`, 'notStoredForm'),
@@ -1123,7 +1113,6 @@ function pasteEdits() {
   const ol = (...items) => `<ol>${items.map((item) => `<li><p>${item}</p></li>`).join('')}</ol>`;
   const outsideSubset = (stored, why, caret) => ({ stored, ...(caret ? { caret } : {}), why, reason: 'outsideSubset' });
   const itemParagraphs = 'The web puts the pasted paragraphs inside the list item, as a second paragraph, which v1 cannot hold. iOS makes each one an item of the same list.';
-  const markText = (what) => `The web keeps the ${what}. v1 has none, so iOS keeps the text and drops the ${what}.`;
   return [
     // HTML: what v1 keeps
     edit('paste/htmlBoldAndItalic', '<p>ab</p>', [at(0, 1), html('<b>x</b> and <i>y</i>')]),
@@ -1189,8 +1178,7 @@ function pasteEdits() {
     edit('paste/htmlImageIsDropped', '<p>ab</p>', [at(0, 1), html('<p>x<img src="https://example.com/a.png" alt="pic">y</p>')]),
     edit('paste/htmlOnlyAnImage', '<p>ab</p>', [at(0, 1), html('<img src="https://example.com/a.png">')]),
     edit('paste/htmlTableBecomesParagraphs', '<p>ab</p>', [at(0, 2), html('<table><tr><td>c1</td><td>c2</td></tr><tr><td>c3</td><td>c4</td></tr></table>')]),
-    edit('paste/htmlLink', '<p>ab</p>', [at(0, 1), html('<a href="https://example.com/">site</a>')],
-      outsideSubset('<p>asiteb</p>', markText('link'))),
+    edit('paste/htmlLink', '<p>ab</p>', [at(0, 1), html('<a href="https://example.com/">site</a>')]),
     edit('paste/htmlUnderlineStrikeCode', '<p>ab</p>', [at(0, 1), html('<u>u</u> <s>s</s> <code>c</code> <mark>m</mark>')]),
     // 171-1: the other spellings and styles of the four marks, and what code does to others.
     edit('paste/htmlDelStrikeAndDecorations', '<p>ab</p>', [at(0, 1), html('<del>d</del> <strike>k</strike> <span style="text-decoration: underline">u</span> <span style="text-decoration:line-through">s</span>')]),
@@ -1223,10 +1211,8 @@ function pasteEdits() {
       outsideSubset(`${ul('aone', 'twob')}<p></p>`, itemParagraphs)),
     edit('paste/textOneLineIntoAListItem', `${ol('ab', 'cd')}<p></p>`, [at(1, 2), text('xy')]),
     edit('paste/textOverASelectionAcrossLists', `${ul('abcd')}${ol('efgh')}<p></p>`, [select([0, 2], [1, 2]), text('x')]),
-    edit('paste/textUrl', '<p>ab</p>', [at(0, 1), text('https://example.com/page')],
-      outsideSubset('<p>ahttps://example.com/pageb</p>', 'The web makes a pasted address a link. v1 has no links, so iOS pastes the address as text.')),
-    edit('paste/textUrlOverASelection', '<p>abcd</p>', [select([0, 1], [0, 3]), text('https://example.com/')],
-      outsideSubset('<p>ahttps://example.com/d</p>', 'The web keeps the selected words and links them to the address. v1 has no links, so iOS pastes the address over the selection, as any other paste.', [0, 21])),
+    edit('paste/textUrl', '<p>ab</p>', [at(0, 1), text('https://example.com/page')]),
+    edit('paste/textUrlOverASelection', '<p>abcd</p>', [select([0, 1], [0, 3]), text('https://example.com/')]),
     edit('paste/textSmartCharactersStayAsPasted', '<p>ab</p>', [at(0, 1), text('"quoted" -- it\'s ...')]),
     edit('paste/textTabsAndSpaces', '<p>ab</p>', [at(0, 1), text('a\tb  c')],
       outsideSubset('<p>aa b &nbsp;cb</p>', 'The web stores the tab and the two spaces as pasted, and collapses them to one space the next time the note opens. iOS stores a tab as a space and keeps both spaces, as it stores typed spaces.')),
@@ -1243,8 +1229,7 @@ function pasteEdits() {
     edit('paste/markdownHeadingsListsAndMarks', '<p>ab</p>', [at(0, 2), text('# Title\n\n- one\n- two\n\n**bold** and *it*')]),
     edit('paste/markdownOrderedList', '<p></p>', [at(0, 0), text('1. one\n2. two')]),
     edit('paste/markdownHeadingThree', '<p>ab</p>', [at(0, 1), text('### Small')]),
-    edit('paste/markdownLinkAndCode', '<p>ab</p>', [at(0, 1), text('see [site](https://example.com/) and `code`')],
-      outsideSubset('<p>asee site and <code>code</code>b</p>', 'The web keeps the link. Links are not in the subset until 171-2, so iOS keeps the text and drops the link.')),
+    edit('paste/markdownLinkAndCode', '<p>ab</p>', [at(0, 1), text('see [site](https://example.com/) and `code`')]),
     edit('paste/markdownStrikeAndCode', '<p>ab</p>', [at(0, 2), text(' ~~gone~~ and `x`')]),
     edit('paste/textPasteRules', '<p>ab</p>', [at(0, 2), text(' ==h== *i* _j_ __k__')]),
     edit('paste/textIntoCode', '<p><code>abcd</code></p>', [at(0, 2), text('x y')]),
@@ -1374,6 +1359,305 @@ function markEdits() {
   return cases;
 }
 
+// ---------------------------------------------------------------------------
+// Links (171-2)
+// ---------------------------------------------------------------------------
+
+/** A link as the web stores it: Tiptap's target and rel, the rel the sanitizer writes. */
+const a = (href, text) => `<a target="_blank" rel="noopener noreferrer" href="${href}">${text}</a>`;
+
+/** Stored links: which targets and forms the iOS gate opens editable, and which it refuses. */
+function links() {
+  const li = (text) => `<li><p>${text}</p></li>`;
+  return [
+    // Every scheme the web keeps, through the editor.
+    ...[
+      ['https', 'https://example.com/'], ['http', 'http://example.com'], ['mailto', 'mailto:someone@example.com'],
+      ['tel', 'tel:+15551234'], ['ftp', 'ftp://example.com/f'], ['sms', 'sms:123'], ['xmpp', 'xmpp:a@example.com'],
+      ['relativePath', '/notes/1'], ['fragment', '#top'], ['bareDomain', 'example.com'], ['query', '?q=1'],
+      ['uppercaseScheme', 'HTTPS://EXAMPLE.COM/'], ['digitInScheme', 'a1:b'],
+    ].map(([name, href]) => editor(`link/scheme-${name}`, `<p><a href="${href}">x</a></p>`, 'editable')),
+    // Targets the editor drops on load: the link goes, the text stays.
+    ...[
+      ['javascript', 'javascript:alert(1)'], ['javascriptMixedCase', 'JaVaScRiPt:alert(1)'], ['data', 'data:text/html,x'],
+      ['vbscript', 'vbscript:x'], ['matrix', 'matrix:r/x'], ['unknownScheme', 'foo:bar'], ['javascriptWithTab', 'java&#9;script:alert(1)'],
+      ['empty', ''],
+    ].map(([name, href]) => editor(`link/droppedByEditor-${name}`, `<p>a<a href="${href}">x</a>b</p>`, 'editable')),
+    editor('link/noHrefDroppedByEditor', '<p><a>x</a></p>', 'editable'),
+    // What the editor and sanitizer make of the attributes around a link.
+    editor('link/titleAndClassDropped', '<p><a href="https://example.com" title="t" class="c" id="i">x</a></p>', 'editable'),
+    editor('link/relRewritten', '<p><a href="https://example.com" target="_blank" rel="nofollow">x</a></p>', 'editable'),
+    editor('link/targetSelfKept', '<p><a href="https://example.com" target="_self">x</a></p>', 'attribute'),
+    editor('link/hrefEntities', '<p><a href="https://example.com/?a=1&amp;b=&quot;2&quot;&amp;c=&#39;3&#39;">x</a></p>', 'editable'),
+    editor('link/hrefNbspAndUnicode', '<p><a href="https://example.com/caf\u00e9/&nbsp;x">x</a></p>', 'editable'),
+    editor('link/hrefSpacesTrimmed', '<p><a href="  https://example.com/a b  ">x</a></p>', 'editable'),
+    editor('link/hrefAngleBrackets', '<p><a href="https://example.com/&lt;x&gt;">x</a></p>', 'link'),
+    editor('link/emoji', '<p><a href="https://example.com/">\u{1F469}\u200D\u{1F4BB} caf\u00e9</a></p>', 'editable'),
+    // Links among the other marks and blocks.
+    editor('link/withBoldInside', '<p><a href="https://example.com"><strong>b</strong>c</a></p>', 'editable'),
+    editor('link/boldAroundTwoLinks', '<p><strong><a href="https://a.com">a</a> <a href="https://b.com">b</a></strong></p>', 'editable'),
+    editor('link/acrossAHardBreak', '<p><a href="https://example.com">a<br>b</a></p>', 'editable'),
+    editor('link/twoNeighboursTwoTargets', '<p><a href="https://a.com">a</a><a href="https://b.com">b</a></p>', 'editable'),
+    editor('link/twoNeighboursOneTarget', '<p><a href="https://a.com">a</a><a href="https://a.com">b</a></p>', 'editable'),
+    editor('link/inAHeading', '<h2>see <a href="https://example.com">x</a></h2><p></p>', 'editable'),
+    editor('link/inAListItem', `<ul>${li('<a href="https://example.com">x</a>')}</ul><p></p>`, 'editable'),
+    editor('link/inATickedTaskItem', `${taskList(doneItem('<a href="https://example.com">x</a>'))}<p></p>`, 'editable'),
+    editor('link/codeInsideDropsTheLink', '<p><a href="https://example.com">a<code>b</code>c</a></p>', 'editable'),
+    // A link in a note with a block from a later PR: still read-only, for that block.
+    editor('link/withBlockquote', '<p><a href="https://example.com">x</a></p><blockquote><p>q</p></blockquote>', 'blockquote'),
+    editor('link/withCodeBlock', '<p><a href="https://example.com">x</a></p><pre><code>y</code></pre><p></p>', 'codeBlock'),
+    editor('link/withRule', '<p><a href="https://example.com">x</a></p><hr><p></p>', 'horizontalRule'),
+    editor('link/aligned', '<p style="text-align: center;"><a href="https://example.com">x</a></p>', 'textAlign'),
+    editor('link/inATwoParagraphItem', `<ul><li><p><a href="https://example.com">x</a></p><p>y</p></li></ul><p></p>`, 'listItemContent'),
+    editor('link/inBlockquote', '<blockquote><p><a href="https://example.com">x</a></p></blockquote><p></p>', 'blockquote'),
+    // Forms only an import or a hand-written note holds.
+    imported('link/javascriptHrefRemoved', '<p><a target="_blank" rel="noopener noreferrer" href="javascript:alert(1)">x</a></p>', 'link'),
+    imported('link/dataHrefRemoved', '<p><a href="data:text/html,x">x</a></p>', 'link'),
+    imported('link/matrixKeptBySanitizerOnly', '<p><a target="_blank" rel="noopener noreferrer" href="matrix:r/x">x</a></p>', 'link'),
+    imported('link/unknownSchemeKeptByNeither', '<p><a target="_blank" rel="noopener noreferrer" href="foo:bar">x</a></p>', 'link'),
+    imported('link/emptyHref', '<p><a target="_blank" rel="noopener noreferrer" href="">x</a></p>', 'link'),
+    imported('link/missingHref', '<p><a target="_blank" rel="noopener noreferrer">x</a></p>', 'link'),
+    imported('link/noTarget', '<p><a href="https://example.com">x</a></p>', 'attribute'),
+    imported('link/attributesInAnotherOrder', '<p><a href="https://example.com" target="_blank">x</a></p>', 'notStoredForm'),
+    imported('link/classStripped', '<p><a target="_blank" rel="noopener noreferrer" href="https://example.com" class="c">x</a></p>', 'editable'),
+    imported('link/dataAttributeKept', '<p><a target="_blank" rel="noopener noreferrer" href="https://example.com" data-x="1">x</a></p>', 'notStoredForm'),
+    imported('link/linkInsideCode', `<p><code>${a('https://example.com', 'x')}</code></p>`, 'notStoredForm'),
+    imported('link/codeInsideLink', `<p>${a('https://example.com', '<code>x</code>')}</p>`, 'notStoredForm'),
+    imported('link/boldOutsideLink', `<p><strong>${a('https://example.com', 'x')}</strong></p>`, 'notStoredForm'),
+    imported('link/splitSameTarget', `<p>${a('https://example.com', 'a')}${a('https://example.com', 'b')}</p>`, 'notStoredForm'),
+    imported('link/angleBracketsInHref', '<p><a target="_blank" rel="noopener noreferrer" href="https://example.com/<x>">x</a></p>', 'link'),
+    verbatim('link/hrefWithLeadingSpace', '<p><a target="_blank" rel="noopener noreferrer" href=" https://example.com">x</a></p>', 'link'),
+    verbatim('link/relWithoutNoreferrer', '<p><a target="_blank" rel="noopener" href="https://example.com">x</a></p>', 'attribute'),
+    verbatim('link/singleQuotedAttributes', "<p><a target='_blank' rel='noopener noreferrer' href='https://example.com'>x</a></p>", 'notStoredForm'),
+    verbatim('link/javascriptHrefVerbatim', '<p><a target="_blank" rel="noopener noreferrer" href="javascript:alert(1)">x</a></p>', 'link'),
+    verbatim('link/javascriptWithNewline', '<p><a target="_blank" rel="noopener noreferrer" href="java\nscript:alert(1)">x</a></p>', 'link'),
+  ];
+}
+
+/**
+ * Typing, keys, marks, the Link popover, autolink and paste around links (171-2).
+ * No case ends a block in a typed space: the web stores it bare and drops it on its
+ * next load, where iOS saves it as `&nbsp;` so it survives. Cases put text after it.
+ */
+function linkEdits() {
+  const at = (block, offset) => ({ at: [block, offset] });
+  const select = (from, to) => ({ select: [from, to] });
+  const key = (name) => ({ key: name });
+  const type = (text) => ({ type: text });
+  const keys = (text) => ({ typeKeys: text });
+  const mark = (name) => ({ mark: name });
+  const link = (address) => ({ link: address });
+  const unlink = { unlink: true };
+  const html = (value) => ({ pasteHTML: value });
+  const text = (value) => ({ pasteText: value });
+  const ul = (...items) => `<ul>${items.map((item) => `<li><p>${item}</p></li>`).join('')}</ul>`;
+  const split = 'The web keeps the new link and the one loaded from the note as two marks, because their rel differs until the sanitizer runs, so it stores two neighbouring <a> with the same target. iOS stores one. The two-<a> form opens read-only on iOS until the web saves the note again.';
+  const outsideSubset = (stored, why, caret) => ({ stored, ...(caret ? { caret } : {}), why, reason: 'outsideSubset' });
+  const L = `<p>a${a('https://example.com', 'bc')}d</p>`;
+  const E = `<p>a${a('https://example.com', 'bc')}</p>`;
+  return [
+    // Typing at and in a link. The link is inclusive (Tiptap ties it to autolink), so
+    // text typed at its end joins it; a space typed there does not (autolink unlinks
+    // trailing whitespace).
+    edit('linkEdit/typeAtItsEnd', L, [at(0, 3), type('x')]),
+    edit('linkEdit/typeKeysAtItsEnd', L, [at(0, 3), keys('x')]),
+    edit('linkEdit/typeASpaceAtItsEnd', L, [at(0, 3), keys(' ')]),
+    edit('linkEdit/typeAWordThenASpaceAtItsEnd', L, [at(0, 3), keys('x y')]),
+    edit('linkEdit/typeTextEndingInASpaceAtItsEnd', L, [at(0, 3), type('x ')]),
+    edit('linkEdit/typeASpaceInsideIt', L, [at(0, 2), keys(' ')]),
+    edit('linkEdit/typeAtItsStart', L, [at(0, 1), type('x')]),
+    edit('linkEdit/typeInsideIt', L, [at(0, 2), type('x')]),
+    edit('linkEdit/typeAtTheStartOfTheParagraph', `<p>${a('https://example.com', 'ab')}c</p>`, [at(0, 0), type('x')]),
+    edit('linkEdit/typeAtTheEndOfTheParagraph', E, [at(0, 3), type('x')]),
+    edit('linkEdit/typeAQuoteAtItsEnd', E, [at(0, 3), keys('"')]),
+    edit('linkEdit/typeAnEmDashAtItsEnd', E, [at(0, 3), keys('--')]),
+    edit('linkEdit/typeAtTheEndOfBoldInIt', `<p>${a('https://a.com', '<strong>ab</strong>')}c</p>`, [at(0, 2), type('x')]),
+    edit('linkEdit/typeBetweenTwoLinks', `<p>${a('https://a.com', 'ab')}${a('https://b.com', 'cd')}</p>`, [at(0, 2), type('x')]),
+    edit('linkEdit/typeOverItsEnd', L, [select([0, 2], [0, 3]), type('x')]),
+    edit('linkEdit/typeOverAllOfIt', L, [select([0, 1], [0, 3]), type('x')]),
+    edit('linkEdit/typeOverItFromBefore', L, [select([0, 0], [0, 2]), type('x')]),
+    edit('linkEdit/typeOverItsEndAndBeyond', L, [select([0, 2], [0, 4]), type('x')]),
+    edit('linkEdit/typeKeysOverAllOfIt', L, [select([0, 1], [0, 3]), keys('xy')]),
+    edit('linkEdit/backspaceAllThenType', L, [select([0, 1], [0, 3]), key('Backspace'), type('x')]),
+    edit('linkEdit/backspaceItsLastLetterThenType', L, [at(0, 3), key('Backspace'), type('x')]),
+    edit('linkEdit/pasteTextAtItsEnd', L, [at(0, 3), text('xy')]),
+    edit('linkEdit/pasteTextEndingInASpaceAtItsEnd', L, [at(0, 3), text('x ')]),
+    // Enter and the hard break never carry the link.
+    edit('linkEdit/enterInsideThenType', L, [at(0, 2), key('Enter'), type('x')]),
+    edit('linkEdit/enterAtItsEndThenType', L, [at(0, 3), key('Enter'), type('x')]),
+    edit('linkEdit/hardBreakAtItsEndThenType', E, [at(0, 3), key('Shift-Enter'), type('x')]),
+    // Enter and a hard break keep the marks at the caret for what is typed next, but not
+    // the link; the break itself takes no mark. At the start of a paragraph nothing is kept.
+    edit('linkEdit/hardBreakInsideThenType', E, [at(0, 2), key('Shift-Enter'), type('x')]),
+    edit('linkEdit/hardBreakInBoldThenType', '<p><strong>ab</strong></p>', [at(0, 1), key('Shift-Enter'), type('x')]),
+    edit('linkEdit/hardBreakAtTheEndOfBoldThenType', '<p><strong>ab</strong>c</p>', [at(0, 2), key('Shift-Enter'), type('x')]),
+    edit('linkEdit/enterBeforeBoldThenType', '<p>a<strong>b</strong></p>', [at(0, 1), key('Enter'), type('x')]),
+    edit('linkEdit/enterBeforeALinkThenType', L, [at(0, 1), key('Enter'), type('x')]),
+    edit('linkEdit/enterAtTheStartOfALinkThenType', `<p>${a('https://example.com', 'ab')}</p>`, [at(0, 0), key('Enter'), type('x')]),
+    edit('linkEdit/enterInsideALinkInAListItem', `<ul><li><p>${a('https://example.com', 'ab')}</p></li></ul><p></p>`, [at(0, 1), key('Enter'), type('x')]),
+    // The link is exitable: ArrowRight at the end of the paragraph types a plain space.
+    edit('linkEdit/arrowRightAtTheEnd', E, [at(0, 3), key('ArrowRight'), type('x')]),
+    edit('linkEdit/arrowRightInAHeading', `<p>z</p><h1>${a('https://example.com', 'bc')}</h1><p></p>`, [at(1, 2), key('ArrowRight'), type('x')]),
+    // Marks and links. Code excludes the link.
+    edit('linkEdit/codeOverALink', L, [select([0, 0], [0, 4]), mark('code')]),
+    edit('linkEdit/codeAtACaretInALink', L, [at(0, 2), mark('code'), type('x')]),
+    edit('linkEdit/boldOverALink', L, [select([0, 0], [0, 4]), mark('bold')]),
+    edit('linkEdit/boldAtACaretInALink', L, [at(0, 2), mark('bold'), type('x')]),
+    edit('linkEdit/highlightPartOfALink', L, [select([0, 2], [0, 3]), mark('highlight')]),
+    // The Link button and its popover: Save link and Remove link.
+    edit('linkEdit/linkASelection', '<p>abcd</p>', [select([0, 1], [0, 3]), link('https://example.com')]),
+    edit('linkEdit/linkASelectionNormalized', '<p>abcd</p>', [select([0, 1], [0, 3]), link('  HTTPS://Example.COM:443/a b?c d#e f  ')]),
+    edit('linkEdit/linkMailto', '<p>abcd</p>', [select([0, 0], [0, 4]), link('mailto:someone@example.com')]),
+    edit('linkEdit/linkTel', '<p>abcd</p>', [select([0, 0], [0, 4]), link('tel:+1 555 1234')]),
+    edit('linkEdit/linkAtACaretInsertsTheAddress', '<p>ab</p>', [at(0, 1), link('https://Example.com')]),
+    edit('linkEdit/linkAtACaretThenType', '<p>ab</p>', [at(0, 1), link('https://example.com'), type('x')]),
+    edit('linkEdit/linkAtACaretThenTypeKeys', '<p>ab</p>', [at(0, 1), link('https://example.com'), keys('x y')]),
+    edit('linkEdit/linkAtTheStartOfAnEmptyNote', '<p></p>', [at(0, 0), link('https://example.com')]),
+    edit('linkEdit/changeWithTheCaretInside', L, [at(0, 2), link('https://other.org/')]),
+    edit('linkEdit/changeWithTheCaretAtItsEnd', L, [at(0, 3), link('https://other.org/')]),
+    edit('linkEdit/changeWithTheCaretAtItsStart', L, [at(0, 1), link('https://other.org/')]),
+    edit('linkEdit/changeWithPartOfItSelected', L, [select([0, 1], [0, 2]), link('https://other.org/')]),
+    edit('linkEdit/removeWithTheCaretInside', L, [at(0, 2), unlink]),
+    edit('linkEdit/removeWithTheCaretAtItsEnd', L, [at(0, 3), unlink]),
+    edit('linkEdit/removeWithTheCaretAtItsStart', L, [at(0, 1), unlink]),
+    edit('linkEdit/removeWithPartOfItSelected', L, [select([0, 2], [0, 3]), unlink]),
+    edit('linkEdit/removeInAHeading', `<h2>${a('https://example.com', 'ab')}</h2><p></p>`, [at(0, 1), unlink]),
+    edit('linkEdit/removeOneOfTwoNeighbours', `<p>${a('https://a.com', 'ab')}${a('https://b.com', 'cd')}</p>`, [at(0, 3), unlink]),
+    edit('linkEdit/changeOneOfTwoNeighbours', `<p>${a('https://a.com', 'ab')}${a('https://b.com', 'cd')}</p>`, [at(0, 2), link('https://c.com/')]),
+    edit('linkEdit/linkOverPartOfALink', L, [select([0, 0], [0, 2]), link('https://other.org/')],
+      outsideSubset(`<p>${a('https://other.org/', 'ab')}${a('https://example.com', 'c')}d</p>`, split)),
+    edit('linkEdit/linkFromInsideALinkOut', L, [select([0, 2], [0, 4]), link('https://other.org/')],
+      outsideSubset(`<p>a${a('https://example.com', 'b')}${a('https://other.org/', 'cd')}</p>`, split)),
+    edit('linkEdit/linkAcrossParagraphs', '<p>ab</p><p>cd</p>', [select([0, 1], [1, 1]), link('https://example.com')]),
+    edit('linkEdit/linkAcrossListItems', `${ul('ab', 'cd')}<p></p>`, [select([0, 1], [1, 1]), link('https://example.com')]),
+    edit('linkEdit/linkOverCode', '<p><code>ab</code>cd</p>', [select([0, 0], [0, 4]), link('https://example.com')]),
+    edit('linkEdit/linkOverBold', '<p><strong>ab</strong>cd</p>', [select([0, 1], [0, 3]), link('https://example.com')]),
+    edit('linkEdit/linkOverAHardBreak', '<p>a<br>b</p>', [select([0, 0], [0, 3]), link('https://example.com')]),
+    edit('linkEdit/linkInAHeading', '<h2>ab</h2><p></p>', [select([0, 0], [0, 2]), link('mailto:a@b.com')]),
+    edit('linkEdit/linkInATickedTaskItem', `${taskList(doneItem('ab'))}<p></p>`, [select([0, 0], [0, 2]), link('https://example.com')]),
+    edit('linkEdit/linkInANestedItem', `<ul><li><p>a</p>${ul('bc')}</li></ul><p></p>`, [select([1, 0], [1, 2]), link('https://example.com')]),
+    edit('linkEdit/linkThenRemoveIt', '<p>abcd</p>', [select([0, 1], [0, 3]), link('https://example.com'), unlink]),
+    // Autolink: a word linkify accepts becomes a link when a space, Enter or a hard
+    // break follows it.
+    edit('autolink/aDomainThenASpace', '<p></p>', [at(0, 0), keys('see example.com now')]),
+    edit('autolink/typedInOneGo', '<p>z</p>', [at(0, 0), type('see example.com ')]),
+    edit('autolink/aFullAddress', '<p></p>', [at(0, 0), keys('https://example.com/a?b=1#c x')]),
+    edit('autolink/noSpaceNoLink', '<p></p>', [at(0, 0), keys('example.com')]),
+    edit('autolink/anEmail', '<p>z</p>', [at(0, 0), keys('a@b.com ')]),
+    edit('autolink/notATopLevelDomain', '<p>z</p>', [at(0, 0), keys('foo.notatld ')]),
+    edit('autolink/aTrailingDot', '<p>z</p>', [at(0, 0), keys('example.org. ')]),
+    edit('autolink/inParentheses', '<p>z</p>', [at(0, 0), keys('(example.org) ')]),
+    edit('autolink/inSmartQuotes', '<p>z</p>', [at(0, 0), keys('"example.org" ')]),
+    edit('autolink/beforeTheClosingQuote', '<p></p>', [at(0, 0), keys('"example.org"')]),
+    edit('autolink/afterAnEmDash', '<p>z</p>', [at(0, 0), keys('x--example.org ')]),
+    edit('autolink/anIPAddress', '<p>z</p>', [at(0, 0), keys('1.2.3.4 ')]),
+    edit('autolink/localhost', '<p>z</p>', [at(0, 0), keys('localhost:3000 http://localhost:3000 ')]),
+    edit('autolink/javascript', '<p>z</p>', [at(0, 0), keys('javascript:alert(1) ')]),
+    edit('autolink/ftpAndWww', '<p>z</p>', [at(0, 0), keys('ftp://example.com www.example.com ')]),
+    edit('autolink/anInternationalDomain', '<p>z</p>', [at(0, 0), keys('b\u00fccher.de ')]),
+    edit('autolink/thenEnter', '<p></p>', [at(0, 0), keys('example.com'), key('Enter')]),
+    edit('autolink/enterInTheMiddle', '<p>see example.org(now)</p>', [at(0, 15), key('Enter')]),
+    edit('autolink/enterAfterTheWord', '<p>example.org(now)</p>', [at(0, 11), key('Enter')]),
+    edit('autolink/enterInsideTheWord', '<p>example.org</p>', [at(0, 7), key('Enter')]),
+    edit('autolink/thenAHardBreak', '<p></p>', [at(0, 0), keys('example.org'), key('Shift-Enter')]),
+    edit('autolink/inAListItem', `${ul('z')}<p></p>`, [at(0, 0), keys('example.org ')]),
+    edit('autolink/inAHeading', '<h1>z</h1><p></p>', [at(0, 0), keys('example.org ')]),
+    edit('autolink/afterBold', '<p><strong>see</strong>z</p>', [at(0, 3), keys(' example.org ')]),
+    edit('autolink/inCode', '<p><code>ab</code>z</p>', [at(0, 2), keys(' example.org ')]),
+    edit('autolink/afterALink', L, [at(0, 3), keys(' example.org ')]),
+    edit('autolink/aSpaceAfterExistingText', '<p>example.org(z)</p>', [at(0, 11), keys(' ')]),
+    edit('autolink/aSpaceBeforeTheWord', '<p>xexample.org</p>', [at(0, 1), keys(' ')]),
+    edit('autolink/aSpaceInsideALink', `<p>${a('http://example.org', 'example.org')}</p>`, [at(0, 7), keys(' ')]),
+    edit('autolink/pastedSpace', '<p>example.org(z)</p>', [at(0, 11), text(' ')]),
+    edit('autolink/backspaceThenSpace', `<p>${a('http://example.org', 'example.org')} xz</p>`, [at(0, 13), key('Backspace'), key('Backspace'), keys(' ')]),
+    edit('autolink/aLetterAfterTheWord', '<p>example.org(z)</p>', [at(0, 11), keys('x ')]),
+    edit('autolink/linkThenBackspaceUnderIt', '<p>z</p>', [at(0, 0), keys('example.org '), key('Backspace'), keys('x ')]),
+    // Paste: links in pasted HTML, and addresses in pasted text.
+    edit('linkPaste/aBareDomain', '<p>ab</p>', [at(0, 1), text('example.com')]),
+    edit('linkPaste/anAddressInsideText', '<p>ab</p>', [at(0, 1), text('go to https://example.com now')]),
+    edit('linkPaste/anEmailInsideText', '<p>ab</p>', [at(0, 1), text('mail a@b.com now')]),
+    edit('linkPaste/anAddressOverASelectionWithASpace', '<p>abcd</p>', [select([0, 1], [0, 3]), text(' https://example.com/')]),
+    edit('linkPaste/anAddressOverPartOfALink', L, [select([0, 1], [0, 2]), text('https://example.org/')]),
+    edit('linkPaste/anAddressIntoCode', '<p><code>abcd</code></p>', [at(0, 2), text('https://example.com/')]),
+    // The web's link-on-paste only sets the mark, so the label stays selected and typing
+    // replaces it (171-2 review).
+    edit('linkPaste/anAddressOverASelectionThenType', '<p>abcd</p>', [select([0, 1], [0, 3]), text('https://example.com/'), type('X')]),
+    edit('linkPaste/htmlLinkOverASelectionThenType', '<p>abcd</p>', [select([0, 1], [0, 3]), html('<a href="https://example.com/">x</a>'), type('X')]),
+    edit('linkPaste/anAddressOverASelectionInCode', '<p><code>abcd</code></p>', [select([0, 1], [0, 3]), text('https://example.com/')]),
+    edit('linkPaste/linesWithAnAddressLast', '<p>ab</p>', [at(0, 1), text('one\nsee example.org')]),
+    edit('linkPaste/anAddressAfterAWord', '<p>example.org</p>', [at(0, 11), text(' and more')]),
+    edit('linkPaste/markdownLink', '<p>ab</p>', [at(0, 1), text('[site](https://example.com/)')]),
+    edit('linkPaste/markdownLinkWithATitle', '<p>ab</p>', [at(0, 1), text('[site](https://example.com/ "t")')]),
+    edit('linkPaste/markdownJavascriptLink', '<p>ab</p>', [at(0, 1), text('[x](javascript:alert(1))')]),
+    edit('linkPaste/markdownLinkInHtml', '<p>ab</p>', [at(0, 1), html('<p>[x](https://a.com)</p>')]),
+    edit('linkPaste/htmlFtpLink', '<p>ab</p>', [at(0, 1), html('<a href="ftp://example.com/">site</a>')]),
+    edit('linkPaste/htmlRelativeLink', '<p>ab</p>', [at(0, 1), html('<a href="/x">site</a>')]),
+    edit('linkPaste/htmlDataLink', '<p>ab</p>', [at(0, 1), html('<a href="data:text/html,x">site</a>')]),
+    edit('linkPaste/htmlNoHref', '<p>ab</p>', [at(0, 1), html('<a>site</a>')]),
+    edit('linkPaste/htmlEmptyHref', '<p>ab</p>', [at(0, 1), html('<a href="">site</a>')]),
+    edit('linkPaste/htmlJavascriptWithATab', '<p>ab</p>', [at(0, 1), html('<a href="java&#9;script:alert(1)">x</a>')]),
+    edit('linkPaste/htmlUppercase', '<p>ab</p>', [at(0, 1), html('<a href="HTTPS://A.COM/">x</a>')]),
+    edit('linkPaste/htmlTel', '<p>ab</p>', [at(0, 1), html('<a href="tel:+1 555">x</a>')]),
+    edit('linkPaste/htmlHrefWithSpaces', '<p>ab</p>', [at(0, 1), html('<a href=" https://a.com/x y ">x</a>')]),
+    edit('linkPaste/htmlHrefEntities', '<p>ab</p>', [at(0, 1), html('<a href="https://a.com/?a=1&amp;b=&quot;2&quot;">x</a>')]),
+    edit('linkPaste/htmlHrefNbsp', '<p>ab</p>', [at(0, 1), html('<a href="https://a.com/&nbsp;x">x</a>')]),
+    edit('linkPaste/htmlHrefAngleBrackets', '<p>ab</p>', [at(0, 1), html('<a href="https://a.com/?a=&lt;b&gt;">x</a>')],
+      outsideSubset('<p>axb</p>', 'The web keeps a target with < or > in it. Browsers disagree on how to write those in an attribute, so iOS keeps such a link out of the editor and pastes its text alone.')),
+    edit('linkPaste/htmlTargetSelf', '<p>ab</p>', [at(0, 1), html('<a href="https://example.com/" target="_self" title="t" class="c">site</a>')],
+      outsideSubset(`<p>a${a('https://example.com/', 'site')}b</p>`, 'The web keeps a pasted target other than _blank, and then the rel Tiptap gives it, which iOS cannot hold. iOS makes it the usual link.')),
+    edit('linkPaste/htmlBoldInsideALink', '<p>ab</p>', [at(0, 1), html('<a href="https://a.com/"><b>x</b>y</a>')]),
+    edit('linkPaste/htmlUnderlinedLink', '<p>ab</p>', [at(0, 1), html('<a href="https://a.com/"><u>x</u></a>')]),
+    edit('linkPaste/htmlLinkIntoCode', '<p><code>ab</code></p>', [at(0, 1), html('<a href="https://a.com/">x</a>')]),
+    edit('linkPaste/htmlLinkAndAnAddress', '<p>ab</p>', [at(0, 1), html('<p>see https://a.com/ and <a href="https://b.com/">b</a></p>')]),
+    edit('linkPaste/htmlLinkIntoALink', L, [at(0, 2), html('<a href="https://a.com/">x</a>')]),
+    edit('linkPaste/htmlTwoParagraphsWithLinks', '<p>ab</p>', [at(0, 1), html('<p><a href="https://a.com/">x</a></p><p>y <a href="https://b.com/">z</a></p>')]),
+    edit('linkPaste/htmlLinkAroundAHeading', '<p>ab</p>', [at(0, 2), html('<a href="https://a.com/"><h2>T</h2></a><p>x</p>')]),
+  ];
+}
+
+/**
+ * What the Link popover stores for an address the writer typed, or null where it shows
+ * "Enter a full web address, email link, or phone link." (`parseLinkAddress`). iOS checks
+ * its own parser against every one (`LinkAddressTests.swift`).
+ */
+// Left out on purpose: inputs whose result changed with the URL standard, so Node 20
+// (CI) and newer Node and browsers disagree. A space just before `?` or `#` in an opaque
+// path (`tel:1 ?x`) and `^` in a path are percent-encoded only by the newer parsers.
+function linkAddressInputs() {
+  return [
+    'https://example.com', 'https://example.com/', 'HTTPS://EXAMPLE.COM/Path', 'HtTp://Example.Com', 'http://example.com:80/',
+    'https://example.com:443/x', 'https://example.com:8080', 'https://example.com:0080/', 'https://EXAMPLE.com:443',
+    'http://example.com:443', 'https://example.com:/', 'https://example.com:99999', 'https://example.com:+80',
+    'example.com', 'www.example.com', 'ftp://example.com', 'javascript:alert(1)', 'data:text/html,x', 'sms:123', '', '   ',
+    'mailto:a@b.com', 'MAILTO:A@B.COM', 'mailto:', 'mailto:a b@c.com', 'mailto:\u00fc@b.com', 'mailto:a@b.com?subject=Hi there',
+    'mailto:a@b.com?x="<>`\'', 'mailto:a#b"`', 'mailto:%', 'mailto:/x', 'mailto://x', 'mailto:a\\b',
+    'tel:+15551234', 'tel:+1 555 1234', 'tel:+1 555 ', 'tel:', 'tel:+1(555)123', 'tel:1 2?a b#c d',
+    'tel:1\u007f2', 'tel:1{2}^3|', 'tel:\u0000', '  tel:123  ', 'tel:  123',
+    '  https://example.com  ', '\u00a0https://example.com\u2003', '\ufeffhttps://example.com', '\u0001https://example.com\u0002',
+    'https://example.com/a b', 'https://example.com/?q=a b&c="d"\'e', 'https://example.com/#frag ment"<>`',
+    'https://example.com/a?x=`{}^|', 'https://example.com/a#`{}^|\'', 'https://example.com/<x>',
+    'https://example.com/\u00fc', 'https://example.com/\u00fc?\u00fc#\u00fc', 'https://example.com/\u{1F600}',
+    'https://example.com/a?b=\u{1F600}#\u{1F600}', 'https://example.com/\'q\'', 'https://example.com/\tx\ny',
+    'https://example.com/\u0000', 'https://example.com/\u007f', 'https://example.com/%7e%zz', 'https://example.com/%',
+    'https://example.com/?a=%zz', 'https://example.com/a%2fb',
+    'https://example.com/a/../b/./c', 'https://example.com/a/%2e%2E/b/.%2e/c/%2e', 'https://example.com/./', 'https://example.com/..',
+    'https://example.com/a/..', 'https://example.com/a/.', 'https://example.com/%2E', 'https://example.com//a//',
+    'https://example.com\\path\\x', 'https://ex\\ample.com', 'https:example.com', 'https:/example.com', 'https:///example.com',
+    'https:\\\\example.com', 'https:\\/example.com', 'https://', 'https://example.com?', 'https://example.com#',
+    'https://example.com/a#b#c', 'https://example.com/a?b?c', 'https://a.b.c.d.e/f?g#h',
+    'https://user:pass@example.com/', 'https://us er:p@ss@example.com/', 'https://u:p:q@example.com', 'https://u%40@example.com',
+    'https://@example.com', 'https://:@example.com', 'https://user@example.com', 'https://user@',
+    'https://exa mple.com', 'https://exa%20mple.com/', 'https://exa%zzmple.com', 'https://ex%41mple.com/', 'https://ex%2Ample.com',
+    'https://a%2e.com', 'https://exa_mple.com/', 'https://exa*mple.com/', 'https://-example-.com/', 'https://a..b/',
+    'https://Example.COM./', 'https://xn--bcher-kva.de/', 'https://x/', 'https://exam:ple.com', 'https://[', 'http://[::1]/',
+    'https://b\u00fccher.de', 'https://ex\u00a0ample.com', 'https://ex%c3%bcmple.com',
+    'http://localhost:3000', 'http://127.0.0.1', 'http://0x7f.1/', 'http://2130706433/', 'http://017700000001/',
+    'http://1.2.3.4.5/', 'http://1.2.3.256/', 'https://1.2.3/', 'https://0/', 'https://09/', 'https://0x/', 'https://1.0x2/',
+    'https://example.123/', 'https://example.0x1/', 'https://foo.09/', 'https://1.2.3.4./', 'https://4294967295/',
+    'https://4294967296/', 'https://0xffffffff/', 'https://256.1/',
+  ];
+}
+
 const ONE_MARK = { underline: ['<u>', '</u>'], strike: ['<s>', '</s>'], code: ['<code>', '</code>'], highlight: ['<mark>', '</mark>'] };
 const wrapOne = (name, text) => `${ONE_MARK[name][0]}${text}${ONE_MARK[name][1]}`;
 
@@ -1397,6 +1681,8 @@ export function corpusCases() {
     ...pasteEdits(),
     ...typingEdits(),
     ...markEdits(),
+    ...links(),
+    ...linkEdits(),
   ];
 }
 
@@ -1498,6 +1784,7 @@ export async function buildCorpus(root = process.cwd()) {
       record.storedUtf8Hex = utf8Hex(record.stored);
       return record;
     });
+    const linkAddresses = linkAddressInputs().map((input) => ({ input, address: pipeline.parseLinkAddress(input) }));
     return {
       about: [
         'The note HTML corpus, written by the web code. Do not edit: run node scripts/note-html-corpus.mjs.',
@@ -1505,6 +1792,7 @@ export async function buildCorpus(root = process.cwd()) {
       ],
       schemaMarkOrder: SCHEMA_MARK_ORDER,
       cases: out,
+      linkAddresses,
     };
   } finally {
     await close();
@@ -1524,6 +1812,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     }
     if (committed !== fresh) {
       console.error(`${OUTPUT_PATH} is stale. Run: node scripts/note-html-corpus.mjs`);
+      // Name the first lines that differ, so a stale file on CI says why without a rerun.
+      const was = committed.split('\n');
+      const now = fresh.split('\n');
+      let shown = 0;
+      for (let line = 0; line < Math.max(was.length, now.length) && shown < 8; line += 1) {
+        if (was[line] === now[line]) continue;
+        console.error(`line ${line + 1}\n  committed: ${was[line]}\n  generated: ${now[line]}`);
+        shown += 1;
+      }
       process.exit(1);
     }
     console.log(`${OUTPUT_PATH} is current`);

@@ -3,7 +3,7 @@ import UIKit
 import YidhanCore
 
 /// Visual attributes for the editor's text storage, derived from the semantic ones
-/// (`.yidhanBlock`, `.yidhanMarks`). Never read back into the model.
+/// (`.yidhanBlock`, `.yidhanMarks`, `.yidhanLink`). Never read back into the model.
 ///
 /// Faces, sizes, colours, line heights and block gaps are the reader's
 /// (`ReadingFonts`, `NoteTextStyle`, `BlockMargins`, `ListMetrics`), so a note looks
@@ -68,20 +68,29 @@ struct EditorStyle {
     static let highlight = uiColor(Theme.accentGlow)
     /// Behind inline code: the secondary background, as in the reader.
     static let codeBackground = uiColor(Theme.bgSecondary)
+    /// A link's text: the accent text colour, underlined, as in the reader (171-2).
+    static let link = uiColor(Theme.accentText)
 
     /// What a run's marks draw, as the reader draws them (`InlineText`): its font, an
     /// underline, a strike through at 70% opacity, the accent glow behind a highlight,
-    /// the secondary background behind inline code. `color` is the block's text colour,
-    /// already faded for ticked items; `struckBlock` strikes the run whatever its marks
-    /// (a ticked task item). A key in `markKeys` that is missing here is taken off.
-    func markAttributes(_ marks: EditableMarks, kind: EditorBlockKind, color: UIColor, struckBlock: Bool) -> [NSAttributedString.Key: Any] {
+    /// the secondary background behind inline code, and a link in the accent text colour,
+    /// underlined. `color` is the block's text colour, already faded `fadeLevels` times
+    /// for ticked items, and a link's colour is faded as many times; `struckBlock` strikes
+    /// the run whatever its marks (a ticked task item). A key in `markKeys` that is
+    /// missing here is taken off.
+    ///
+    /// A link also carries UIKit's `.link`, so VoiceOver reads it as a link. The text
+    /// view's delegate gives it no action, so a tap never opens it.
+    func markAttributes(_ marks: EditableMarks, kind: EditorBlockKind, color: UIColor, fadeLevels: Int, struckBlock: Bool) -> [NSAttributedString.Key: Any] {
         let struck = marks.contains(.strike)
+        let base = marks.link == nil ? color : Self.faded(Self.link, levels: fadeLevels)
         var attributes: [NSAttributedString.Key: Any] = [
             .font: font(for: kind, marks: marks),
-            .foregroundColor: struck ? Self.faded(color, opacity: Self.struckOpacity) : color,
+            .foregroundColor: struck ? Self.faded(base, opacity: Self.struckOpacity) : base,
         ]
         if struck || struckBlock { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
-        if marks.contains(.underline) { attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue }
+        if marks.contains(.underline) || marks.link != nil { attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue }
+        if let href = marks.link { attributes[.link] = href }
         if marks.contains(.code) {
             attributes[.backgroundColor] = Self.codeBackground
         } else if marks.contains(.highlight) {
@@ -90,7 +99,7 @@ struct EditorStyle {
         return attributes
     }
 
-    static let markKeys: [NSAttributedString.Key] = [.font, .foregroundColor, .strikethroughStyle, .underlineStyle, .backgroundColor]
+    static let markKeys: [NSAttributedString.Key] = [.font, .foregroundColor, .strikethroughStyle, .underlineStyle, .backgroundColor, .link]
 
     /// Draws a run's marks (`markAttributes`). A hard break draws no underline or
     /// background, as the reader draws none.
@@ -98,11 +107,12 @@ struct EditorStyle {
         _ marks: EditableMarks,
         kind: EditorBlockKind,
         color: UIColor,
+        fadeLevels: Int,
         struckBlock: Bool,
         to storage: NSMutableAttributedString,
         range: NSRange
     ) {
-        let attributes = markAttributes(marks, kind: kind, color: color, struckBlock: struckBlock)
+        let attributes = markAttributes(marks, kind: kind, color: color, fadeLevels: fadeLevels, struckBlock: struckBlock)
         for key in Self.markKeys where attributes[key] == nil { storage.removeAttribute(key, range: range) }
         storage.addAttributes(attributes, range: range)
         guard attributes[.underlineStyle] != nil || attributes[.backgroundColor] != nil else { return }

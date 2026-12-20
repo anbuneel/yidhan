@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
+import { applyLink, LINK_ADDRESS_ERROR, parseLinkAddress, removeLink } from '../editor/linkAddress';
 
 interface LinkPopoverProps {
   editor: Editor;
@@ -36,30 +37,15 @@ export function LinkPopover({ editor, onClose }: LinkPopoverProps) {
     };
   }, [editor, onClose]);
 
-  let visitAddress: string | undefined;
-  try {
-    const url = new URL(href.trim());
-    if (['https:', 'http:', 'mailto:', 'tel:'].includes(url.protocol)) visitAddress = url.href;
-  } catch { /* Incomplete addresses are not navigable. */ }
+  const visitAddress = parseLinkAddress(href) ?? undefined;
 
   const save = () => {
-    // Store the parsed address, not the raw input, so the value that was vetted
-    // is the value that lands in the note.
-    let address: string;
-    try {
-      const url = new URL(href.trim());
-      if (!['https:', 'http:', 'mailto:', 'tel:'].includes(url.protocol)) throw new Error('Unsupported address');
-      address = url.href;
-    } catch {
-      setError('Enter a full web address, email link, or phone link.');
+    const address = parseLinkAddress(href);
+    if (!address) {
+      setError(LINK_ADDRESS_ERROR);
       return;
     }
-    const chain = editor.chain().focus().setTextSelection(selection);
-    if (selection.from === selection.to && !hadLink) {
-      chain.insertContent({ type: 'text', text: address, marks: [{ type: 'link', attrs: { href: address } }] }).run();
-    } else {
-      chain.extendMarkRange('link').setLink({ href: address }).run();
-    }
+    applyLink(editor, selection, hadLink, address);
     onClose();
   };
 
@@ -77,7 +63,7 @@ export function LinkPopover({ editor, onClose }: LinkPopoverProps) {
       {hadLink && visitAddress && <a href={visitAddress} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm underline">Open link</a>}
       <div className="mt-4 flex items-center justify-end gap-3 text-sm">
         {hadLink && <button type="button" className="mr-auto text-[var(--color-text-secondary)]" onClick={() => {
-          editor.chain().focus().setTextSelection(selection).extendMarkRange('link').unsetLink().run();
+          removeLink(editor, selection);
           onClose();
         }}>Remove link</button>}
         <button type="button" onClick={() => { onClose(); editor.commands.focus(); }}>Cancel</button>

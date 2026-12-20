@@ -2,21 +2,26 @@ import Foundation
 
 /// Which stored link targets the reader may open.
 ///
-/// A note's `href` is untrusted input. Only `http`, `https` and `mailto` open; anything
-/// else renders as plain text and opens nothing. The rule is strict on purpose, so a
+/// A note's `href` is untrusted input. Only `http`, `https`, `mailto` and `tel` open;
+/// anything else renders as plain text and opens nothing. `tel` joined in 171-2, since
+/// the web's link popover writes phone links and its reader keeps them; the system
+/// asks before it calls. The rule is strict on purpose, so a
 /// target that a browser would quietly repair is refused rather than guessed at:
 ///
-/// - The scheme must be written exactly `http:`, `https:` or `mailto:`, in lower case.
+/// - The scheme must be written exactly `http:`, `https:`, `mailto:` or `tel:`, in lower
+///   case.
 ///   `HTTPS:` and ` https:` are refused, which also refuses ` JavaScript:`.
 /// - The whole target must be free of ASCII whitespace and control characters, so
 ///   `java\tscript:` and a target padded with spaces or a newline are refused.
-/// - `http` and `https` need a host. `mailto` needs something after the colon.
+/// - `http` and `https` need a host. `mailto` and `tel` need something after the colon.
+///   A phone number written with spaces (`tel:+1 555 1234`, which the web stores) is
+///   refused with every other target that holds whitespace.
 /// - Foundation must parse the target to a URL with the same scheme.
 ///
 /// Relative targets, empty targets and every other scheme give nil.
 public enum LinkPolicy {
     /// The schemes that open.
-    public static let allowedSchemes: [String] = ["http", "https", "mailto"]
+    public static let allowedSchemes: [String] = ["http", "https", "mailto", "tel"]
 
     /// The URL to open for a stored `href`, or nil when it must not open.
     public static func openableURL(for href: String?) -> URL? {
@@ -25,8 +30,8 @@ public enum LinkPolicy {
         guard let scheme = allowedSchemes.first(where: { href.hasPrefix($0 + ":") }) else { return nil }
         guard let url = URL(string: href), url.scheme == scheme else { return nil }
         switch scheme {
-        case "mailto":
-            guard href.count > "mailto:".count else { return nil }
+        case "mailto", "tel":
+            guard href.count > scheme.count + 1 else { return nil }
         default:
             guard let host = url.host(), !host.isEmpty else { return nil }
         }

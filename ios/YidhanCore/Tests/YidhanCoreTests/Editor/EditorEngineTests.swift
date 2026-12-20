@@ -110,12 +110,15 @@ struct EditorEngineTests {
         #expect(other.engine.typingState(at: NSRange(location: next, length: 0)).marks == [])
     }
 
-    @Test func aHardBreakTakesTheMarksTypingWould() throws {
+    /// Tiptap's `setHardBreak` inserts the break with no mark, and keeps the marks at the
+    /// caret for the next typed text (`linkEdit/hardBreakInBoldThenType` in the corpus).
+    @Test func aHardBreakCarriesNoMarkAndKeepsTheCaretsMarks() throws {
         let session = try EditorKit.session("<p><strong>ab</strong>c</p>")
         let caret = session.engine.insertHardBreak(replacing: NSRange(location: 1, length: 0))
         session.contentDidChange()
         #expect(caret == 2)
-        #expect(EditorKit.html(session) == "<p><strong>a<br>b</strong>c</p>")
+        #expect(EditorKit.html(session) == "<p><strong>a</strong><br><strong>b</strong>c</p>")
+        #expect(session.engine.typingState(at: NSRange(location: caret, length: 0)).marks == .bold)
     }
 
     @Test func aHardBreakInAHeading() throws {

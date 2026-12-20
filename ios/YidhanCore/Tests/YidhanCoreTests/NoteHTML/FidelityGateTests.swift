@@ -19,8 +19,8 @@ private func model(_ html: String) -> EditableDocument? {
     /// Every feature outside the v1 subset, as the web stores it.
     @Test(arguments: [
         ("<pre><code>let x = 1</code></pre><p></p>", ReadOnlyReason.codeBlock),
-        ("<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">link</a></p>", .link),
-        ("<p><u>under</u> <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">link</a></p>", .link),
+        ("<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"javascript:alert(1)\">link</a></p>", .link),
+        ("<p><u>under</u> <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"javascript:alert(1)\">link</a></p>", .link),
         ("<p><code>c</code></p><blockquote><p>quote</p></blockquote><p></p>", .blockquote),
         ("<p><mark>m</mark></p><pre><code>x</code></pre><p></p>", .codeBlock),
         ("<p><s>s</s></p><hr><p>b</p>", .horizontalRule),
@@ -35,7 +35,7 @@ private func model(_ html: String) -> EditableDocument? {
         ("<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p><u>done</u></p><p>two</p></div></li></ul><p></p>", .listItemContent),
         ("<ul><li><p>outer</p><ul><li><p>one</p><p>two</p></li></ul></li></ul><p></p>", .listItemContent),
         ("<ul><li><p>outer</p><ul><li><p>inner</p></li></ul><p>after</p></li></ul><p></p>", .listItemContent),
-        ("<ul><li><p>outer</p><ul><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">inner</a></p></li></ul></li></ul><p></p>", .link),
+        ("<ul><li><p>outer</p><ul><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"javascript:alert(1)\">inner</a></p></li></ul></li></ul><p></p>", .link),
         ("<ul><li><p>outer</p><ul><li><p>inner</p><blockquote><p>q</p></blockquote></li></ul></li></ul><p></p>", .listItemContent),
         ("<ul><li><p>one</p><p>two</p></li></ul><p></p>", .listItemContent),
     ])

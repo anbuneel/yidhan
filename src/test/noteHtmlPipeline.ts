@@ -24,6 +24,10 @@ import Highlight from '@tiptap/extension-highlight';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
 import { SmartTypography } from '../editor/SmartTypography';
+import { applyLink, parseLinkAddress, removeLink } from '../editor/linkAddress';
+// The corpus script records the popover's address rule for the iOS Link sheet.
+export { parseLinkAddress };
+
 import { markdownToHtml } from '../utils/markdownToHtml';
 import { sanitizeHtml } from '../utils/sanitize';
 import { validateNoteContentLength } from '../utils/validation';
@@ -91,13 +95,21 @@ export type EditStep =
   | { at: EditPoint }
   | { select: [EditPoint, EditPoint] }
   /** `Mod-` is the platform's command key, as Tiptap's keymaps read it (`pressKey`). */
-  | { key: 'Enter' | 'Backspace' | 'Delete' | 'Tab' | 'Shift-Tab' | 'ArrowRight' | 'Mod-b' | 'Mod-i' | 'Mod-u' | 'Mod-e' | 'Mod-Shift-s' | 'Mod-Shift-h' }
+  | { key: 'Enter' | 'Shift-Enter' | 'Backspace' | 'Delete' | 'Tab' | 'Shift-Tab' | 'ArrowRight' | 'Mod-b' | 'Mod-i' | 'Mod-u' | 'Mod-e' | 'Mod-Shift-s' | 'Mod-Shift-h' }
   | { type: string }
   | { command: 'bulletList' | 'orderedList' | 'taskList' | 'paragraph' | 'heading1' | 'heading2' | 'heading3' }
   /** A mark button on the toolbar (171-1): Tiptap's `toggle…` command, as `editorCommands.tsx` runs it. */
   | { mark: EditMark }
   /** A click on the box of the task item whose paragraph is textblock n (178-2). */
   | { check: number }
+  /**
+   * The Link button, then Save link with this address typed in the popover (171-2), as
+   * `Editor.tsx` opens it and `LinkPopover.tsx` saves it. An address the popover refuses
+   * throws: the corpus records refusals as `linkAddresses` vectors instead.
+   */
+  | { link: string }
+  /** The Link button, then Remove link (171-2). */
+  | { unlink: true }
   /** A paste whose clipboard holds this HTML (and plain text the editor does not use). */
   | { pasteHTML: string }
   /** A paste whose clipboard holds only this plain text. */
@@ -174,6 +186,17 @@ function clickTaskBox(editor: Editor, block: number): void {
   box.click();
 }
 
+/**
+ * What the Link button does before the popover shows (`openLinkPopover` in `Editor.tsx`):
+ * a caret or selection that starts in a link widens to the whole link. The popover then
+ * keeps that selection and whether it is in a link.
+ */
+function openLinkPopover(editor: Editor): { selection: { from: number; to: number }; hadLink: boolean } {
+  editor.chain().extendMarkRange('link').run();
+  const { from, to } = editor.state.selection;
+  return { selection: { from, to }, hadLink: editor.isActive('link') };
+}
+
 /** How prosemirror-keymap reads `Mod`: Command on a Mac (Node's own `navigator`), Control elsewhere (jsdom's). */
 const modIsMeta = typeof navigator !== 'undefined' && /Mac|iP(hone|[oa]d)/.test(navigator.platform);
 
@@ -218,6 +241,15 @@ export function runEditSteps(editor: Editor, steps: EditStep[]): EditPoint {
       editor.view.dispatch(editor.state.tr.insertText(step.type));
     } else if ('check' in step) {
       clickTaskBox(editor, step.check);
+    } else if ('link' in step) {
+      const { selection, hadLink } = openLinkPopover(editor);
+      const address = parseLinkAddress(step.link);
+      if (!address) throw new Error(`the popover refuses ${JSON.stringify(step.link)}`);
+      applyLink(editor, selection, hadLink, address);
+    } else if ('unlink' in step) {
+      const { selection, hadLink } = openLinkPopover(editor);
+      if (!hadLink) throw new Error('Remove link shows only when the caret is in a link');
+      removeLink(editor, selection);
     } else if ('mark' in step) {
       const chain = editor.chain().focus();
       switch (step.mark) {

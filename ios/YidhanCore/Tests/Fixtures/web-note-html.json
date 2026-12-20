@@ -240,7 +240,7 @@
     {
       "name": "spike/link",
       "source": "editor",
-      "expect": "link",
+      "expect": "editable",
       "input": "<p><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://example.com\">link</a></p>",
       "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">link</a></p>",
       "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">link</a></p>",
@@ -758,7 +758,7 @@
     {
       "name": "mark/link",
       "source": "editor",
-      "expect": "link",
+      "expect": "editable",
       "input": "<p><a href=\"https://example.com/a?b=1&amp;c=2\">link</a></p>",
       "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/a?b=1&amp;c=2\">link</a></p>",
       "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/a?b=1&amp;c=2\">link</a></p>",
@@ -767,7 +767,7 @@
     {
       "name": "mark/mailtoLink",
       "source": "editor",
-      "expect": "link",
+      "expect": "editable",
       "input": "<p><a href=\"mailto:someone@example.com\">mail</a></p>",
       "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"mailto:someone@example.com\">mail</a></p>",
       "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"mailto:someone@example.com\">mail</a></p>",
@@ -891,7 +891,7 @@
     {
       "name": "mixed/everything",
       "source": "editor",
-      "expect": "link",
+      "expect": "blockquote",
       "input": "<h1>Title</h1><p>Some <strong>bold</strong>, <em>italic</em>, <u>under</u>, <s>struck</s>, <code>code</code>, <mark>marked</mark> and <a href=\"https://example.com\">a link</a>.</p><ul><li><p>bullet</p></li></ul><ol><li><p>ordered</p></li></ol><ul data-type=\"taskList\"><li data-type=\"taskItem\" data-checked=\"true\"><p>task</p></li></ul><blockquote><p>quote</p></blockquote><pre><code>code</code></pre><hr><p style=\"text-align: center;\">centred</p>",
       "stored": "<h1>Title</h1><p>Some <strong>bold</strong>, <em>italic</em>, <u>under</u>, <s>struck</s>, <code>code</code>, <mark>marked</mark> and <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">a link</a>.</p><ul><li><p>bullet</p></li></ul><ol><li><p>ordered</p></li></ol><ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>task</p></div></li></ul><blockquote><p>quote</p></blockquote><pre><code>code</code></pre><hr><p style=\"text-align: center;\">centred</p>",
       "storedAfterFirstTransaction": "<h1>Title</h1><p>Some <strong>bold</strong>, <em>italic</em>, <u>under</u>, <s>struck</s>, <code>code</code>, <mark>marked</mark> and <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">a link</a>.</p><ul><li><p>bullet</p></li></ul><ol><li><p>ordered</p></li></ol><ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>task</p></div></li></ul><blockquote><p>quote</p></blockquote><pre><code>code</code></pre><hr><p style=\"text-align: center;\">centred</p>",
@@ -900,7 +900,7 @@
     {
       "name": "nested/link-bold",
       "source": "editor",
-      "expect": "link",
+      "expect": "editable",
       "input": "<p><a href=\"https://example.com\"><strong>x</strong></a></p>",
       "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><strong>x</strong></a></p>",
       "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><strong>x</strong></a></p>",
@@ -918,7 +918,7 @@
     {
       "name": "nested/link-italic",
       "source": "editor",
-      "expect": "link",
+      "expect": "editable",
       "input": "<p><a href=\"https://example.com\"><em>x</em></a></p>",
       "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><em>x</em></a></p>",
       "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><em>x</em></a></p>",
@@ -927,7 +927,7 @@
     {
       "name": "nested/link-strike",
       "source": "editor",
-      "expect": "link",
+      "expect": "editable",
       "input": "<p><a href=\"https://example.com\"><s>x</s></a></p>",
       "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><s>x</s></a></p>",
       "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><s>x</s></a></p>",
@@ -936,7 +936,7 @@
     {
       "name": "nested/link-underline",
       "source": "editor",
-      "expect": "link",
+      "expect": "editable",
       "input": "<p><a href=\"https://example.com\"><u>x</u></a></p>",
       "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><u>x</u></a></p>",
       "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><u>x</u></a></p>",
@@ -945,7 +945,7 @@
     {
       "name": "nested/link-highlight",
       "source": "editor",
-      "expect": "link",
+      "expect": "editable",
       "input": "<p><a href=\"https://example.com\"><mark>x</mark></a></p>",
       "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><mark>x</mark></a></p>",
       "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><mark>x</mark></a></p>",
@@ -954,7 +954,7 @@
     {
       "name": "nested/bold-link",
       "source": "editor",
-      "expect": "link",
+      "expect": "editable",
       "input": "<p><strong><a href=\"https://example.com\">x</a></strong></p>",
       "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><strong>x</strong></a></p>",
       "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><strong>x</strong></a></p>",
@@ -1062,7 +1062,7 @@
     {
       "name": "nested/italic-link",
       "source": "editor",
-      "expect": "link",
+      "expect": "editable",
       "input": "<p><em><a href=\"https://example.com\">x</a></em></p>",
       "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><em>x</em></a></p>",
       "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><em>x</em></a></p>",
@@ -1116,7 +1116,7 @@
     {
       "name": "nested/strike-link",
       "source": "editor",
-      "expect": "link",
+      "expect": "editable",
       "input": "<p><s><a href=\"https://example.com\">x</a></s></p>",
       "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><s>x</s></a></p>",
       "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><s>x</s></a></p>",
@@ -1170,7 +1170,7 @@
     {
       "name": "nested/underline-link",
       "source": "editor",
-      "expect": "link",
+      "expect": "editable",
       "input": "<p><u><a href=\"https://example.com\">x</a></u></p>",
       "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><u>x</u></a></p>",
       "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><u>x</u></a></p>",
@@ -1224,7 +1224,7 @@
     {
       "name": "nested/highlight-link",
       "source": "editor",
-      "expect": "link",
+      "expect": "editable",
       "input": "<p><mark><a href=\"https://example.com\">x</a></mark></p>",
       "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><mark>x</mark></a></p>",
       "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><mark>x</mark></a></p>",
@@ -1305,7 +1305,7 @@
     {
       "name": "nested/chain-highlight-underline-strike-italic-bold-link",
       "source": "editor",
-      "expect": "link",
+      "expect": "editable",
       "input": "<p><mark><u><s><em><strong><a href=\"https://example.com\">x</a></strong></em></s></u></mark></p>",
       "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><strong><em><s><u><mark>x</mark></u></s></em></strong></a></p>",
       "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><strong><em><s><u><mark>x</mark></u></s></em></strong></a></p>",
@@ -1314,7 +1314,7 @@
     {
       "name": "nested/chain-link-bold-italic-strike-underline-highlight",
       "source": "editor",
-      "expect": "link",
+      "expect": "editable",
       "input": "<p><a href=\"https://example.com\"><strong><em><s><u><mark>x</mark></u></s></em></strong></a></p>",
       "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><strong><em><s><u><mark>x</mark></u></s></em></strong></a></p>",
       "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><strong><em><s><u><mark>x</mark></u></s></em></strong></a></p>",
@@ -2420,24 +2420,6 @@
       "storedUtf8Hex": "3c703e3c636f6465207374796c653d22636f6c6f723a207265643b223e783c2f636f64653e3c2f703e"
     },
     {
-      "name": "refuse/underlineWithLink",
-      "source": "editor",
-      "expect": "link",
-      "input": "<p><u>a</u> <a href=\"https://example.com\">b</a></p>",
-      "stored": "<p><u>a</u> <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a></p>",
-      "storedAfterFirstTransaction": "<p><u>a</u> <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a></p>",
-      "storedUtf8Hex": "3c703e3c753e613c2f753e203c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e623c2f613e3c2f703e"
-    },
-    {
-      "name": "refuse/linkInsideUnderline",
-      "source": "editor",
-      "expect": "link",
-      "input": "<p><u><a href=\"https://example.com\">a</a></u></p>",
-      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><u>a</u></a></p>",
-      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><u>a</u></a></p>",
-      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c753e613c2f753e3c2f613e3c2f703e"
-    },
-    {
       "name": "refuse/codeWithBlockquote",
       "source": "editor",
       "expect": "blockquote",
@@ -2698,7 +2680,7 @@
     {
       "name": "nested/linkInNestedItem",
       "source": "editor",
-      "expect": "link",
+      "expect": "editable",
       "input": "<ul><li><p>a</p><ul><li><p><a href=\"https://example.com\">b</a></p></li></ul></li></ul><p></p>",
       "stored": "<ul><li><p>a</p><ul><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a></p></li></ul></li></ul><p></p>",
       "storedAfterFirstTransaction": "<ul><li><p>a</p><ul><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a></p></li></ul></li></ul><p></p>",
@@ -8488,7 +8470,7 @@
     {
       "name": "checklist/withLink",
       "source": "editor",
-      "expect": "link",
+      "expect": "editable",
       "input": "<ul data-type=\"taskList\"><li data-type=\"taskItem\" data-checked=\"false\"><p>a</p></li></ul><p><a href=\"https://example.com\">l</a></p>",
       "stored": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>a</p></div></li></ul><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">l</a></p>",
       "storedAfterFirstTransaction": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>a</p></div></li></ul><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">l</a></p>",
@@ -8542,7 +8524,7 @@
     {
       "name": "checklist/linkInTaskItem",
       "source": "editor",
-      "expect": "link",
+      "expect": "editable",
       "input": "<ul data-type=\"taskList\"><li data-type=\"taskItem\" data-checked=\"false\"><p><a href=\"https://example.com\">a</a></p></li></ul><p></p>",
       "stored": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">a</a></p></div></li></ul><p></p>",
       "storedAfterFirstTransaction": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">a</a></p></div></li></ul><p></p>",
@@ -8623,7 +8605,7 @@
     {
       "name": "checklist/linkInTaskItemInBullet",
       "source": "editor",
-      "expect": "link",
+      "expect": "editable",
       "input": "<ul><li><p>a</p><ul data-type=\"taskList\"><li data-type=\"taskItem\" data-checked=\"false\"><p><a href=\"https://example.com\">b</a></p></li></ul></li></ul><p></p>",
       "stored": "<ul><li><p>a</p><ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a></p></div></li></ul></li></ul><p></p>",
       "storedAfterFirstTransaction": "<ul><li><p>a</p><ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a></p></div></li></ul></li></ul><p></p>",
@@ -15094,11 +15076,6 @@
         0,
         5
       ],
-      "ios": {
-        "stored": "<p>asiteb</p>",
-        "why": "The web keeps the link. v1 has none, so iOS keeps the text and drops the link.",
-        "reason": "outsideSubset"
-      },
       "storedUtf8Hex": "3c703e61623c2f703e"
     },
     {
@@ -15811,11 +15788,6 @@
         0,
         25
       ],
-      "ios": {
-        "stored": "<p>ahttps://example.com/pageb</p>",
-        "why": "The web makes a pasted address a link. v1 has no links, so iOS pastes the address as text.",
-        "reason": "outsideSubset"
-      },
       "storedUtf8Hex": "3c703e61623c2f703e"
     },
     {
@@ -15846,15 +15818,6 @@
         0,
         3
       ],
-      "ios": {
-        "stored": "<p>ahttps://example.com/d</p>",
-        "caret": [
-          0,
-          21
-        ],
-        "why": "The web keeps the selected words and links them to the address. v1 has no links, so iOS pastes the address over the selection, as any other paste.",
-        "reason": "outsideSubset"
-      },
       "storedUtf8Hex": "3c703e616263643c2f703e"
     },
     {
@@ -16220,11 +16183,6 @@
         0,
         18
       ],
-      "ios": {
-        "stored": "<p>asee site and <code>code</code>b</p>",
-        "why": "The web keeps the link. Links are not in the subset until 171-2, so iOS keeps the text and drops the link.",
-        "reason": "outsideSubset"
-      },
       "storedUtf8Hex": "3c703e61623c2f703e"
     },
     {
@@ -20509,6 +20467,4708 @@
         4
       ],
       "storedUtf8Hex": "3c703e613c753e62633c2f753e3c2f703e"
+    },
+    {
+      "name": "link/scheme-https",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a href=\"https://example.com/\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">x</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/scheme-http",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a href=\"http://example.com\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.com\">x</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.com\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/scheme-mailto",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a href=\"mailto:someone@example.com\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"mailto:someone@example.com\">x</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"mailto:someone@example.com\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d226d61696c746f3a736f6d656f6e65406578616d706c652e636f6d223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/scheme-tel",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a href=\"tel:+15551234\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"tel:+15551234\">x</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"tel:+15551234\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2274656c3a2b3135353531323334223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/scheme-ftp",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a href=\"ftp://example.com/f\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"ftp://example.com/f\">x</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"ftp://example.com/f\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d226674703a2f2f6578616d706c652e636f6d2f66223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/scheme-sms",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a href=\"sms:123\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"sms:123\">x</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"sms:123\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22736d733a313233223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/scheme-xmpp",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a href=\"xmpp:a@example.com\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"xmpp:a@example.com\">x</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"xmpp:a@example.com\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22786d70703a61406578616d706c652e636f6d223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/scheme-relativePath",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a href=\"/notes/1\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"/notes/1\">x</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"/notes/1\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d222f6e6f7465732f31223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/scheme-fragment",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a href=\"#top\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"#top\">x</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"#top\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2223746f70223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/scheme-bareDomain",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a href=\"example.com\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"example.com\">x</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"example.com\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d226578616d706c652e636f6d223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/scheme-query",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a href=\"?q=1\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"?q=1\">x</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"?q=1\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d223f713d31223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/scheme-uppercaseScheme",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a href=\"HTTPS://EXAMPLE.COM/\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"HTTPS://EXAMPLE.COM/\">x</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"HTTPS://EXAMPLE.COM/\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2248545450533a2f2f4558414d504c452e434f4d2f223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/scheme-digitInScheme",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a href=\"a1:b\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"a1:b\">x</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"a1:b\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2261313a62223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/droppedByEditor-javascript",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>a<a href=\"javascript:alert(1)\">x</a>b</p>",
+      "stored": "<p>axb</p>",
+      "storedAfterFirstTransaction": "<p>axb</p>",
+      "storedUtf8Hex": "3c703e6178623c2f703e"
+    },
+    {
+      "name": "link/droppedByEditor-javascriptMixedCase",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>a<a href=\"JaVaScRiPt:alert(1)\">x</a>b</p>",
+      "stored": "<p>axb</p>",
+      "storedAfterFirstTransaction": "<p>axb</p>",
+      "storedUtf8Hex": "3c703e6178623c2f703e"
+    },
+    {
+      "name": "link/droppedByEditor-data",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>a<a href=\"data:text/html,x\">x</a>b</p>",
+      "stored": "<p>axb</p>",
+      "storedAfterFirstTransaction": "<p>axb</p>",
+      "storedUtf8Hex": "3c703e6178623c2f703e"
+    },
+    {
+      "name": "link/droppedByEditor-vbscript",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>a<a href=\"vbscript:x\">x</a>b</p>",
+      "stored": "<p>axb</p>",
+      "storedAfterFirstTransaction": "<p>axb</p>",
+      "storedUtf8Hex": "3c703e6178623c2f703e"
+    },
+    {
+      "name": "link/droppedByEditor-matrix",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>a<a href=\"matrix:r/x\">x</a>b</p>",
+      "stored": "<p>axb</p>",
+      "storedAfterFirstTransaction": "<p>axb</p>",
+      "storedUtf8Hex": "3c703e6178623c2f703e"
+    },
+    {
+      "name": "link/droppedByEditor-unknownScheme",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>a<a href=\"foo:bar\">x</a>b</p>",
+      "stored": "<p>axb</p>",
+      "storedAfterFirstTransaction": "<p>axb</p>",
+      "storedUtf8Hex": "3c703e6178623c2f703e"
+    },
+    {
+      "name": "link/droppedByEditor-javascriptWithTab",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>a<a href=\"java&#9;script:alert(1)\">x</a>b</p>",
+      "stored": "<p>axb</p>",
+      "storedAfterFirstTransaction": "<p>axb</p>",
+      "storedUtf8Hex": "3c703e6178623c2f703e"
+    },
+    {
+      "name": "link/droppedByEditor-empty",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p>a<a href=\"\">x</a>b</p>",
+      "stored": "<p>axb</p>",
+      "storedAfterFirstTransaction": "<p>axb</p>",
+      "storedUtf8Hex": "3c703e6178623c2f703e"
+    },
+    {
+      "name": "link/noHrefDroppedByEditor",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a>x</a></p>",
+      "stored": "<p>x</p>",
+      "storedAfterFirstTransaction": "<p>x</p>",
+      "storedUtf8Hex": "3c703e783c2f703e"
+    },
+    {
+      "name": "link/titleAndClassDropped",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a href=\"https://example.com\" title=\"t\" class=\"c\" id=\"i\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/relRewritten",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a href=\"https://example.com\" target=\"_blank\" rel=\"nofollow\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/targetSelfKept",
+      "source": "editor",
+      "expect": "attribute",
+      "input": "<p><a href=\"https://example.com\" target=\"_self\">x</a></p>",
+      "stored": "<p><a target=\"_self\" rel=\"noopener noreferrer nofollow\" href=\"https://example.com\">x</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_self\" rel=\"noopener noreferrer nofollow\" href=\"https://example.com\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f73656c66222072656c3d226e6f6f70656e6572206e6f7265666572726572206e6f666f6c6c6f772220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/hrefEntities",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a href=\"https://example.com/?a=1&amp;b=&quot;2&quot;&amp;c=&#39;3&#39;\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/?a=1&amp;b=&quot;2&quot;&amp;c='3'\">x</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/?a=1&amp;b=&quot;2&quot;&amp;c='3'\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f3f613d3126616d703b623d2671756f743b322671756f743b26616d703b633d273327223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/hrefNbspAndUnicode",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a href=\"https://example.com/caf\u00e9/&nbsp;x\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/caf\u00e9/&nbsp;x\">x</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/caf\u00e9/&nbsp;x\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f636166c3a92f266e6273703b78223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/hrefSpacesTrimmed",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a href=\"  https://example.com/a b  \">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/a b\">x</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/a b\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f612062223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/hrefAngleBrackets",
+      "source": "editor",
+      "expect": "link",
+      "input": "<p><a href=\"https://example.com/&lt;x&gt;\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/<x>\">x</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/<x>\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f3c783e223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/emoji",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a href=\"https://example.com/\">\ud83d\udc69\u200d\ud83d\udcbb caf\u00e9</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">\ud83d\udc69\u200d\ud83d\udcbb caf\u00e9</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">\ud83d\udc69\u200d\ud83d\udcbb caf\u00e9</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223ef09f91a9e2808df09f92bb20636166c3a93c2f613e3c2f703e"
+    },
+    {
+      "name": "link/withBoldInside",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a href=\"https://example.com\"><strong>b</strong>c</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><strong>b</strong>c</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><strong>b</strong>c</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c7374726f6e673e623c2f7374726f6e673e633c2f613e3c2f703e"
+    },
+    {
+      "name": "link/boldAroundTwoLinks",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><strong><a href=\"https://a.com\">a</a> <a href=\"https://b.com\">b</a></strong></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\"><strong>a</strong></a><strong> </strong><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://b.com\"><strong>b</strong></a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\"><strong>a</strong></a><strong> </strong><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://b.com\"><strong>b</strong></a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d223e3c7374726f6e673e613c2f7374726f6e673e3c2f613e3c7374726f6e673e203c2f7374726f6e673e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f622e636f6d223e3c7374726f6e673e623c2f7374726f6e673e3c2f613e3c2f703e"
+    },
+    {
+      "name": "link/acrossAHardBreak",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a href=\"https://example.com\">a<br>b</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">a<br>b</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">a<br>b</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e613c62723e623c2f613e3c2f703e"
+    },
+    {
+      "name": "link/twoNeighboursTwoTargets",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a href=\"https://a.com\">a</a><a href=\"https://b.com\">b</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\">a</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://b.com\">b</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\">a</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://b.com\">b</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d223e613c2f613e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f622e636f6d223e623c2f613e3c2f703e"
+    },
+    {
+      "name": "link/twoNeighboursOneTarget",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a href=\"https://a.com\">a</a><a href=\"https://a.com\">b</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\">ab</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\">ab</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d223e61623c2f613e3c2f703e"
+    },
+    {
+      "name": "link/inAHeading",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<h2>see <a href=\"https://example.com\">x</a></h2><p></p>",
+      "stored": "<h2>see <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></h2><p></p>",
+      "storedAfterFirstTransaction": "<h2>see <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></h2><p></p>",
+      "storedUtf8Hex": "3c68323e736565203c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "link/inAListItem",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<ul><li><p><a href=\"https://example.com\">x</a></p></li></ul><p></p>",
+      "stored": "<ul><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p></li></ul><p></p>",
+      "storedAfterFirstTransaction": "<ul><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "link/inATickedTaskItem",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p><a href=\"https://example.com\">x</a></p></div></li></ul><p></p>",
+      "stored": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p></div></li></ul><p></p>",
+      "storedAfterFirstTransaction": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p></div></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "link/codeInsideDropsTheLink",
+      "source": "editor",
+      "expect": "editable",
+      "input": "<p><a href=\"https://example.com\">a<code>b</code>c</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">a</a><code>b</code><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">c</a></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">a</a><code>b</code><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">c</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e613c2f613e3c636f64653e623c2f636f64653e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e633c2f613e3c2f703e"
+    },
+    {
+      "name": "link/withBlockquote",
+      "source": "editor",
+      "expect": "blockquote",
+      "input": "<p><a href=\"https://example.com\">x</a></p><blockquote><p>q</p></blockquote>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p><blockquote><p>q</p></blockquote>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p><blockquote><p>q</p></blockquote><p></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e3c626c6f636b71756f74653e3c703e713c2f703e3c2f626c6f636b71756f74653e"
+    },
+    {
+      "name": "link/withCodeBlock",
+      "source": "editor",
+      "expect": "codeBlock",
+      "input": "<p><a href=\"https://example.com\">x</a></p><pre><code>y</code></pre><p></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p><pre><code>y</code></pre><p></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p><pre><code>y</code></pre><p></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e3c7072653e3c636f64653e793c2f636f64653e3c2f7072653e3c703e3c2f703e"
+    },
+    {
+      "name": "link/withRule",
+      "source": "editor",
+      "expect": "horizontalRule",
+      "input": "<p><a href=\"https://example.com\">x</a></p><hr><p></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p><hr><p></p>",
+      "storedAfterFirstTransaction": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p><hr><p></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e3c68723e3c703e3c2f703e"
+    },
+    {
+      "name": "link/aligned",
+      "source": "editor",
+      "expect": "textAlign",
+      "input": "<p style=\"text-align: center;\"><a href=\"https://example.com\">x</a></p>",
+      "stored": "<p style=\"text-align: center;\"><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p>",
+      "storedAfterFirstTransaction": "<p style=\"text-align: center;\"><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p>",
+      "storedUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/inATwoParagraphItem",
+      "source": "editor",
+      "expect": "listItemContent",
+      "input": "<ul><li><p><a href=\"https://example.com\">x</a></p><p>y</p></li></ul><p></p>",
+      "stored": "<ul><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p><p>y</p></li></ul><p></p>",
+      "storedAfterFirstTransaction": "<ul><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p><p>y</p></li></ul><p></p>",
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e3c703e793c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "link/inBlockquote",
+      "source": "editor",
+      "expect": "blockquote",
+      "input": "<blockquote><p><a href=\"https://example.com\">x</a></p></blockquote><p></p>",
+      "stored": "<blockquote><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p></blockquote><p></p>",
+      "storedAfterFirstTransaction": "<blockquote><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p></blockquote><p></p>",
+      "storedUtf8Hex": "3c626c6f636b71756f74653e3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e3c2f626c6f636b71756f74653e3c703e3c2f703e"
+    },
+    {
+      "name": "link/javascriptHrefRemoved",
+      "source": "import",
+      "expect": "link",
+      "input": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"javascript:alert(1)\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f7265666572726572223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/dataHrefRemoved",
+      "source": "import",
+      "expect": "link",
+      "input": "<p><a href=\"data:text/html,x\">x</a></p>",
+      "stored": "<p><a>x</a></p>",
+      "storedUtf8Hex": "3c703e3c613e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/matrixKeptBySanitizerOnly",
+      "source": "import",
+      "expect": "link",
+      "input": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"matrix:r/x\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"matrix:r/x\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d226d61747269783a722f78223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/unknownSchemeKeptByNeither",
+      "source": "import",
+      "expect": "link",
+      "input": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"foo:bar\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f7265666572726572223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/emptyHref",
+      "source": "import",
+      "expect": "link",
+      "input": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/missingHref",
+      "source": "import",
+      "expect": "link",
+      "input": "<p><a target=\"_blank\" rel=\"noopener noreferrer\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f7265666572726572223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/noTarget",
+      "source": "import",
+      "expect": "attribute",
+      "input": "<p><a href=\"https://example.com\">x</a></p>",
+      "stored": "<p><a href=\"https://example.com\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c6120687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/attributesInAnotherOrder",
+      "source": "import",
+      "expect": "notStoredForm",
+      "input": "<p><a href=\"https://example.com\" target=\"_blank\">x</a></p>",
+      "stored": "<p><a href=\"https://example.com\" target=\"_blank\" rel=\"noopener noreferrer\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c6120687265663d2268747470733a2f2f6578616d706c652e636f6d22207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f7265666572726572223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/classStripped",
+      "source": "import",
+      "expect": "editable",
+      "input": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\" class=\"c\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/dataAttributeKept",
+      "source": "import",
+      "expect": "notStoredForm",
+      "input": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\" data-x=\"1\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\" data-x=\"1\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2220646174612d783d2231223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/linkInsideCode",
+      "source": "import",
+      "expect": "notStoredForm",
+      "input": "<p><code><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></code></p>",
+      "stored": "<p><code><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></code></p>",
+      "storedUtf8Hex": "3c703e3c636f64653e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "link/codeInsideLink",
+      "source": "import",
+      "expect": "notStoredForm",
+      "input": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><code>x</code></a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><code>x</code></a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c636f64653e783c2f636f64653e3c2f613e3c2f703e"
+    },
+    {
+      "name": "link/boldOutsideLink",
+      "source": "import",
+      "expect": "notStoredForm",
+      "input": "<p><strong><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></strong></p>",
+      "stored": "<p><strong><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></strong></p>",
+      "storedUtf8Hex": "3c703e3c7374726f6e673e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "link/splitSameTarget",
+      "source": "import",
+      "expect": "notStoredForm",
+      "input": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">a</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">a</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e613c2f613e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e623c2f613e3c2f703e"
+    },
+    {
+      "name": "link/angleBracketsInHref",
+      "source": "import",
+      "expect": "link",
+      "input": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/<x>\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/<x>\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f3c783e223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/hrefWithLeadingSpace",
+      "source": "verbatim",
+      "expect": "link",
+      "input": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\" https://example.com\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\" https://example.com\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d222068747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/relWithoutNoreferrer",
+      "source": "verbatim",
+      "expect": "attribute",
+      "input": "<p><a target=\"_blank\" rel=\"noopener\" href=\"https://example.com\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener\" href=\"https://example.com\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e65722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/singleQuotedAttributes",
+      "source": "verbatim",
+      "expect": "notStoredForm",
+      "input": "<p><a target='_blank' rel='noopener noreferrer' href='https://example.com'>x</a></p>",
+      "stored": "<p><a target='_blank' rel='noopener noreferrer' href='https://example.com'>x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d275f626c616e6b272072656c3d276e6f6f70656e6572206e6f72656665727265722720687265663d2768747470733a2f2f6578616d706c652e636f6d273e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/javascriptHrefVerbatim",
+      "source": "verbatim",
+      "expect": "link",
+      "input": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"javascript:alert(1)\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"javascript:alert(1)\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d226a6176617363726970743a616c657274283129223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "link/javascriptWithNewline",
+      "source": "verbatim",
+      "expect": "link",
+      "input": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"java\nscript:alert(1)\">x</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"java\nscript:alert(1)\">x</a></p>",
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d226a6176610a7363726970743a616c657274283129223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "linkEdit/typeAtItsEnd",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bcx</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/typeKeysAtItsEnd",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "typeKeys": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bcx</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/typeASpaceAtItsEnd",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "typeKeys": " "
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a> d</p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/typeAWordThenASpaceAtItsEnd",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "typeKeys": "x y"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bcx</a> yd</p>",
+      "caretAfterEdit": [
+        0,
+        6
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/typeTextEndingInASpaceAtItsEnd",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "type": "x "
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bcx</a> d</p>",
+      "caretAfterEdit": [
+        0,
+        5
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/typeASpaceInsideIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "typeKeys": " "
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b c</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/typeAtItsStart",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>ax<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/typeInsideIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bxc</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/typeAtTheStartOfTheParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">ab</a>c</p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">ab</a>c</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">xab</a>c</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e61623c2f613e633c2f703e"
+    },
+    {
+      "name": "linkEdit/typeAtTheEndOfTheParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a></p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bcx</a></p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e3c2f703e"
+    },
+    {
+      "name": "linkEdit/typeAQuoteAtItsEnd",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a></p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "typeKeys": "\""
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>\u201d</p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e3c2f703e"
+    },
+    {
+      "name": "linkEdit/typeAnEmDashAtItsEnd",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a></p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "typeKeys": "--"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>\u2014</p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e3c2f703e"
+    },
+    {
+      "name": "linkEdit/typeAtTheEndOfBoldInIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\"><strong>ab</strong></a>c</p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\"><strong>ab</strong></a>c</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\"><strong>abx</strong></a>c</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d223e3c7374726f6e673e61623c2f7374726f6e673e3c2f613e633c2f703e"
+    },
+    {
+      "name": "linkEdit/typeBetweenTwoLinks",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\">ab</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://b.com\">cd</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\">ab</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://b.com\">cd</a></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\">abx</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://b.com\">cd</a></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d223e61623c2f613e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f622e636f6d223e63643c2f613e3c2f703e"
+    },
+    {
+      "name": "linkEdit/typeOverItsEnd",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bx</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/typeOverAllOfIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/typeOverItFromBefore",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>x<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">c</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/typeOverItsEndAndBeyond",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              4
+            ]
+          ]
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bx</a></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/typeKeysOverAllOfIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "typeKeys": "xy"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">xy</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/backspaceAllThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/backspaceItsLastLetterThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "key": "Backspace"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bx</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/pasteTextAtItsEnd",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "pasteText": "xy"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bcxy</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        5
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/pasteTextEndingInASpaceAtItsEnd",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "pasteText": "x "
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bcx</a> d</p>",
+      "caretAfterEdit": [
+        0,
+        5
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/enterInsideThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a></p><p>x<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">c</a>d</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/enterAtItsEndThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a></p><p>xd</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/hardBreakAtItsEndThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a></p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "key": "Shift-Enter"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a><br>x</p>",
+      "caretAfterEdit": [
+        0,
+        5
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e3c2f703e"
+    },
+    {
+      "name": "linkEdit/hardBreakInsideThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a></p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Shift-Enter"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a><br>x<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">c</a></p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e3c2f703e"
+    },
+    {
+      "name": "linkEdit/hardBreakInBoldThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><strong>ab</strong></p>",
+      "stored": "<p><strong>ab</strong></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "key": "Shift-Enter"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p><strong>a</strong><br><strong>xb</strong></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e3c7374726f6e673e61623c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "linkEdit/hardBreakAtTheEndOfBoldThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><strong>ab</strong>c</p>",
+      "stored": "<p><strong>ab</strong>c</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "key": "Shift-Enter"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p><strong>ab</strong><br><strong>x</strong>c</p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e3c7374726f6e673e61623c2f7374726f6e673e633c2f703e"
+    },
+    {
+      "name": "linkEdit/enterBeforeBoldThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<strong>b</strong></p>",
+      "stored": "<p>a<strong>b</strong></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a</p><p>x<strong>b</strong></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e613c7374726f6e673e623c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "linkEdit/enterBeforeALinkThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a</p><p>x<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/enterAtTheStartOfALinkThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">ab</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">ab</a></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p></p><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">xab</a></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e61623c2f613e3c2f703e"
+    },
+    {
+      "name": "linkEdit/enterInsideALinkInAListItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">ab</a></p></li></ul><p></p>",
+      "stored": "<ul><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">ab</a></p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">a</a></p></li><li><p>x<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a></p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e61623c2f613e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "linkEdit/arrowRightAtTheEnd",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a></p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "key": "ArrowRight"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a> x</p>",
+      "caretAfterEdit": [
+        0,
+        5
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e3c2f703e"
+    },
+    {
+      "name": "linkEdit/arrowRightInAHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>z</p><h1><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a></h1><p></p>",
+      "stored": "<p>z</p><h1><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a></h1><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            2
+          ]
+        },
+        {
+          "key": "ArrowRight"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>z</p><h1><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a> x</h1><p></p>",
+      "caretAfterEdit": [
+        1,
+        4
+      ],
+      "storedUtf8Hex": "3c703e7a3c2f703e3c68313e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e3c2f68313e3c703e3c2f703e"
+    },
+    {
+      "name": "linkEdit/codeOverALink",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              4
+            ]
+          ]
+        },
+        {
+          "mark": "code"
+        }
+      ],
+      "storedAfterEdit": "<p><code>abcd</code></p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/codeAtACaretInALink",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "mark": "code"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a><code>x</code><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">c</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/boldOverALink",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              4
+            ]
+          ]
+        },
+        {
+          "mark": "bold"
+        }
+      ],
+      "storedAfterEdit": "<p><strong>a</strong><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><strong>bc</strong></a><strong>d</strong></p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/boldAtACaretInALink",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "mark": "bold"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b<strong>x</strong>c</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/highlightPartOfALink",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "mark": "highlight"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b<mark>c</mark></a>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/linkASelection",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abcd</p>",
+      "stored": "<p>abcd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "link": "https://example.com"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">bc</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "linkEdit/linkASelectionNormalized",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abcd</p>",
+      "stored": "<p>abcd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "link": "  HTTPS://Example.COM:443/a b?c d#e f  "
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/a%20b?c%20d#e%20f\">bc</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "linkEdit/linkMailto",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abcd</p>",
+      "stored": "<p>abcd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              4
+            ]
+          ]
+        },
+        {
+          "link": "mailto:someone@example.com"
+        }
+      ],
+      "storedAfterEdit": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"mailto:someone@example.com\">abcd</a></p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "linkEdit/linkTel",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abcd</p>",
+      "stored": "<p>abcd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              4
+            ]
+          ]
+        },
+        {
+          "link": "tel:+1 555 1234"
+        }
+      ],
+      "storedAfterEdit": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"tel:+1 555 1234\">abcd</a></p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "linkEdit/linkAtACaretInsertsTheAddress",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "link": "https://Example.com"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">https://example.com/</a>b</p>",
+      "caretAfterEdit": [
+        0,
+        21
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkEdit/linkAtACaretThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "link": "https://example.com"
+        },
+        {
+          "type": "x"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">https://example.com/x</a>b</p>",
+      "caretAfterEdit": [
+        0,
+        22
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkEdit/linkAtACaretThenTypeKeys",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "link": "https://example.com"
+        },
+        {
+          "typeKeys": "x y"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">https://example.com/x</a> yb</p>",
+      "caretAfterEdit": [
+        0,
+        24
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkEdit/linkAtTheStartOfAnEmptyNote",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "link": "https://example.com"
+        }
+      ],
+      "storedAfterEdit": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">https://example.com/</a></p>",
+      "caretAfterEdit": [
+        0,
+        20
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "linkEdit/changeWithTheCaretInside",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "link": "https://other.org/"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://other.org/\">bc</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/changeWithTheCaretAtItsEnd",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "link": "https://other.org/"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://other.org/\">bc</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/changeWithTheCaretAtItsStart",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "link": "https://other.org/"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://other.org/\">bc</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/changeWithPartOfItSelected",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "link": "https://other.org/"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://other.org/\">bc</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/removeWithTheCaretInside",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "unlink": true
+        }
+      ],
+      "storedAfterEdit": "<p>abcd</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/removeWithTheCaretAtItsEnd",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "unlink": true
+        }
+      ],
+      "storedAfterEdit": "<p>abcd</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/removeWithTheCaretAtItsStart",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "unlink": true
+        }
+      ],
+      "storedAfterEdit": "<p>abcd</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/removeWithPartOfItSelected",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "unlink": true
+        }
+      ],
+      "storedAfterEdit": "<p>abcd</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/removeInAHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h2><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">ab</a></h2><p></p>",
+      "stored": "<h2><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">ab</a></h2><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "unlink": true
+        }
+      ],
+      "storedAfterEdit": "<h2>ab</h2><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c68323e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e61623c2f613e3c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "linkEdit/removeOneOfTwoNeighbours",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\">ab</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://b.com\">cd</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\">ab</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://b.com\">cd</a></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "unlink": true
+        }
+      ],
+      "storedAfterEdit": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\">ab</a>cd</p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d223e61623c2f613e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f622e636f6d223e63643c2f613e3c2f703e"
+    },
+    {
+      "name": "linkEdit/changeOneOfTwoNeighbours",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\">ab</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://b.com\">cd</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\">ab</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://b.com\">cd</a></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "link": "https://c.com/"
+        }
+      ],
+      "storedAfterEdit": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\">ab</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://c.com/\">cd</a></p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d223e61623c2f613e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f622e636f6d223e63643c2f613e3c2f703e"
+    },
+    {
+      "name": "linkEdit/linkOverPartOfALink",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "link": "https://other.org/"
+        }
+      ],
+      "storedAfterEdit": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://other.org/\">a</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://other.org/\">b</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">c</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "ios": {
+        "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://other.org/\">ab</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">c</a>d</p>",
+        "why": "The web keeps the new link and the one loaded from the note as two marks, because their rel differs until the sanitizer runs, so it stores two neighbouring <a> with the same target. iOS stores one. The two-<a> form opens read-only on iOS until the web saves the note again.",
+        "reason": "outsideSubset"
+      },
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/linkFromInsideALinkOut",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              4
+            ]
+          ]
+        },
+        {
+          "link": "https://other.org/"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://other.org/\">c</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://other.org/\">d</a></p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "ios": {
+        "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://other.org/\">cd</a></p>",
+        "why": "The web keeps the new link and the one loaded from the note as two marks, because their rel differs until the sanitizer runs, so it stores two neighbouring <a> with the same target. iOS stores one. The two-<a> form opens read-only on iOS until the web saves the note again.",
+        "reason": "outsideSubset"
+      },
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkEdit/linkAcrossParagraphs",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p><p>cd</p>",
+      "stored": "<p>ab</p><p>cd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "link": "https://example.com"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">b</a></p><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">c</a>d</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e3c703e63643c2f703e"
+    },
+    {
+      "name": "linkEdit/linkAcrossListItems",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>ab</p></li><li><p>cd</p></li></ul><p></p>",
+      "stored": "<ul><li><p>ab</p></li><li><p>cd</p></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "link": "https://example.com"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">b</a></p></li><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">c</a>d</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "linkEdit/linkOverCode",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><code>ab</code>cd</p>",
+      "stored": "<p><code>ab</code>cd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              4
+            ]
+          ]
+        },
+        {
+          "link": "https://example.com"
+        }
+      ],
+      "storedAfterEdit": "<p><code>ab</code><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">cd</a></p>",
+      "caretAfterEdit": [
+        0,
+        4
+      ],
+      "storedUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e63643c2f703e"
+    },
+    {
+      "name": "linkEdit/linkOverBold",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><strong>ab</strong>cd</p>",
+      "stored": "<p><strong>ab</strong>cd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "link": "https://example.com"
+        }
+      ],
+      "storedAfterEdit": "<p><strong>a</strong><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\"><strong>b</strong>c</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e3c7374726f6e673e61623c2f7374726f6e673e63643c2f703e"
+    },
+    {
+      "name": "linkEdit/linkOverAHardBreak",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<br>b</p>",
+      "stored": "<p>a<br>b</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "link": "https://example.com"
+        }
+      ],
+      "storedAfterEdit": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">a<br>b</a></p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c62723e623c2f703e"
+    },
+    {
+      "name": "linkEdit/linkInAHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h2>ab</h2><p></p>",
+      "stored": "<h2>ab</h2><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "link": "mailto:a@b.com"
+        }
+      ],
+      "storedAfterEdit": "<h2><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"mailto:a@b.com\">ab</a></h2><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c68323e61623c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "linkEdit/linkInATickedTaskItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>ab</p></div></li></ul><p></p>",
+      "stored": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>ab</p></div></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "link": "https://example.com"
+        }
+      ],
+      "storedAfterEdit": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">ab</a></p></div></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e61623c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "linkEdit/linkInANestedItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p><ul><li><p>bc</p></li></ul></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p><ul><li><p>bc</p></li></ul></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "link": "https://example.com"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p><ul><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">bc</a></p></li></ul></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        2
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c756c3e3c6c693e3c703e62633c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "linkEdit/linkThenRemoveIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abcd</p>",
+      "stored": "<p>abcd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "link": "https://example.com"
+        },
+        {
+          "unlink": true
+        }
+      ],
+      "storedAfterEdit": "<p>abcd</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "autolink/aDomainThenASpace",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "see example.com now"
+        }
+      ],
+      "storedAfterEdit": "<p>see <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.com\">example.com</a> now</p>",
+      "caretAfterEdit": [
+        0,
+        19
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "autolink/typedInOneGo",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>z</p>",
+      "stored": "<p>z</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "type": "see example.com "
+        }
+      ],
+      "storedAfterEdit": "<p>see <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.com\">example.com</a> z</p>",
+      "caretAfterEdit": [
+        0,
+        16
+      ],
+      "storedUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "autolink/aFullAddress",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "https://example.com/a?b=1#c x"
+        }
+      ],
+      "storedAfterEdit": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/a?b=1#c\">https://example.com/a?b=1#c</a> x</p>",
+      "caretAfterEdit": [
+        0,
+        29
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "autolink/noSpaceNoLink",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "example.com"
+        }
+      ],
+      "storedAfterEdit": "<p>example.com</p>",
+      "caretAfterEdit": [
+        0,
+        11
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "autolink/anEmail",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>z</p>",
+      "stored": "<p>z</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "a@b.com "
+        }
+      ],
+      "storedAfterEdit": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"mailto:a@b.com\">a@b.com</a> z</p>",
+      "caretAfterEdit": [
+        0,
+        8
+      ],
+      "storedUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "autolink/notATopLevelDomain",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>z</p>",
+      "stored": "<p>z</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "foo.notatld "
+        }
+      ],
+      "storedAfterEdit": "<p>foo.notatld z</p>",
+      "caretAfterEdit": [
+        0,
+        12
+      ],
+      "storedUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "autolink/aTrailingDot",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>z</p>",
+      "stored": "<p>z</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "example.org. "
+        }
+      ],
+      "storedAfterEdit": "<p>example.org. z</p>",
+      "caretAfterEdit": [
+        0,
+        13
+      ],
+      "storedUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "autolink/inParentheses",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>z</p>",
+      "stored": "<p>z</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "(example.org) "
+        }
+      ],
+      "storedAfterEdit": "<p>(<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a>) z</p>",
+      "caretAfterEdit": [
+        0,
+        14
+      ],
+      "storedUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "autolink/inSmartQuotes",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>z</p>",
+      "stored": "<p>z</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "\"example.org\" "
+        }
+      ],
+      "storedAfterEdit": "<p>\u201c<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a>\u201d z</p>",
+      "caretAfterEdit": [
+        0,
+        14
+      ],
+      "storedUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "autolink/beforeTheClosingQuote",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "\"example.org\""
+        }
+      ],
+      "storedAfterEdit": "<p>\u201c<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a>\u201d</p>",
+      "caretAfterEdit": [
+        0,
+        13
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "autolink/afterAnEmDash",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>z</p>",
+      "stored": "<p>z</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "x--example.org "
+        }
+      ],
+      "storedAfterEdit": "<p>x\u2014<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a> z</p>",
+      "caretAfterEdit": [
+        0,
+        14
+      ],
+      "storedUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "autolink/anIPAddress",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>z</p>",
+      "stored": "<p>z</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "1.2.3.4 "
+        }
+      ],
+      "storedAfterEdit": "<p>1.2.3.4 z</p>",
+      "caretAfterEdit": [
+        0,
+        8
+      ],
+      "storedUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "autolink/localhost",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>z</p>",
+      "stored": "<p>z</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "localhost:3000 http://localhost:3000 "
+        }
+      ],
+      "storedAfterEdit": "<p>localhost:3000 <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://localhost:3000\">http://localhost:3000</a> z</p>",
+      "caretAfterEdit": [
+        0,
+        37
+      ],
+      "storedUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "autolink/javascript",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>z</p>",
+      "stored": "<p>z</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "javascript:alert(1) "
+        }
+      ],
+      "storedAfterEdit": "<p>javascript:alert(1) z</p>",
+      "caretAfterEdit": [
+        0,
+        20
+      ],
+      "storedUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "autolink/ftpAndWww",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>z</p>",
+      "stored": "<p>z</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "ftp://example.com www.example.com "
+        }
+      ],
+      "storedAfterEdit": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"ftp://example.com\">ftp://example.com</a> <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://www.example.com\">www.example.com</a> z</p>",
+      "caretAfterEdit": [
+        0,
+        34
+      ],
+      "storedUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "autolink/anInternationalDomain",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>z</p>",
+      "stored": "<p>z</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "b\u00fccher.de "
+        }
+      ],
+      "storedAfterEdit": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://b\u00fccher.de\">b\u00fccher.de</a> z</p>",
+      "caretAfterEdit": [
+        0,
+        10
+      ],
+      "storedUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "autolink/thenEnter",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "example.com"
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.com\">example.com</a></p><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "autolink/enterInTheMiddle",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>see example.org(now)</p>",
+      "stored": "<p>see example.org(now)</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            15
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<p>see <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a></p><p>(now)</p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c703e736565206578616d706c652e6f7267286e6f77293c2f703e"
+    },
+    {
+      "name": "autolink/enterAfterTheWord",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>example.org(now)</p>",
+      "stored": "<p>example.org(now)</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            11
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a></p><p>(now)</p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c703e6578616d706c652e6f7267286e6f77293c2f703e"
+    },
+    {
+      "name": "autolink/enterInsideTheWord",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>example.org</p>",
+      "stored": "<p>example.org</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            7
+          ]
+        },
+        {
+          "key": "Enter"
+        }
+      ],
+      "storedAfterEdit": "<p>example</p><p>.org</p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c703e6578616d706c652e6f72673c2f703e"
+    },
+    {
+      "name": "autolink/thenAHardBreak",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p></p>",
+      "stored": "<p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "example.org"
+        },
+        {
+          "key": "Shift-Enter"
+        }
+      ],
+      "storedAfterEdit": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a><br></p>",
+      "caretAfterEdit": [
+        0,
+        12
+      ],
+      "storedUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "autolink/inAListItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>z</p></li></ul><p></p>",
+      "stored": "<ul><li><p>z</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "example.org "
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a> z</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        12
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e7a3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "autolink/inAHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<h1>z</h1><p></p>",
+      "stored": "<h1>z</h1><p></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "example.org "
+        }
+      ],
+      "storedAfterEdit": "<h1><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a> z</h1><p></p>",
+      "caretAfterEdit": [
+        0,
+        12
+      ],
+      "storedUtf8Hex": "3c68313e7a3c2f68313e3c703e3c2f703e"
+    },
+    {
+      "name": "autolink/afterBold",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><strong>see</strong>z</p>",
+      "stored": "<p><strong>see</strong>z</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "typeKeys": " example.org "
+        }
+      ],
+      "storedAfterEdit": "<p><strong>see </strong><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\"><strong>example.org</strong></a><strong> </strong>z</p>",
+      "caretAfterEdit": [
+        0,
+        16
+      ],
+      "storedUtf8Hex": "3c703e3c7374726f6e673e7365653c2f7374726f6e673e7a3c2f703e"
+    },
+    {
+      "name": "autolink/inCode",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><code>ab</code>z</p>",
+      "stored": "<p><code>ab</code>z</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "typeKeys": " example.org "
+        }
+      ],
+      "storedAfterEdit": "<p><code>ab example.org </code>z</p>",
+      "caretAfterEdit": [
+        0,
+        15
+      ],
+      "storedUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e7a3c2f703e"
+    },
+    {
+      "name": "autolink/afterALink",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            3
+          ]
+        },
+        {
+          "typeKeys": " example.org "
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a> <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a> d</p>",
+      "caretAfterEdit": [
+        0,
+        16
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "autolink/aSpaceAfterExistingText",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>example.org(z)</p>",
+      "stored": "<p>example.org(z)</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            11
+          ]
+        },
+        {
+          "typeKeys": " "
+        }
+      ],
+      "storedAfterEdit": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a> (z)</p>",
+      "caretAfterEdit": [
+        0,
+        12
+      ],
+      "storedUtf8Hex": "3c703e6578616d706c652e6f7267287a293c2f703e"
+    },
+    {
+      "name": "autolink/aSpaceBeforeTheWord",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>xexample.org</p>",
+      "stored": "<p>xexample.org</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "typeKeys": " "
+        }
+      ],
+      "storedAfterEdit": "<p>x example.org</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e786578616d706c652e6f72673c2f703e"
+    },
+    {
+      "name": "autolink/aSpaceInsideALink",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a></p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            7
+          ]
+        },
+        {
+          "typeKeys": " "
+        }
+      ],
+      "storedAfterEdit": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example .org</a></p>",
+      "caretAfterEdit": [
+        0,
+        8
+      ],
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e6f7267223e6578616d706c652e6f72673c2f613e3c2f703e"
+    },
+    {
+      "name": "autolink/pastedSpace",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>example.org(z)</p>",
+      "stored": "<p>example.org(z)</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            11
+          ]
+        },
+        {
+          "pasteText": " "
+        }
+      ],
+      "storedAfterEdit": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a> (z)</p>",
+      "caretAfterEdit": [
+        0,
+        12
+      ],
+      "storedUtf8Hex": "3c703e6578616d706c652e6f7267287a293c2f703e"
+    },
+    {
+      "name": "autolink/backspaceThenSpace",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a> xz</p>",
+      "stored": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a> xz</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            13
+          ]
+        },
+        {
+          "key": "Backspace"
+        },
+        {
+          "key": "Backspace"
+        },
+        {
+          "typeKeys": " "
+        }
+      ],
+      "storedAfterEdit": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a> z</p>",
+      "caretAfterEdit": [
+        0,
+        12
+      ],
+      "storedUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e6f7267223e6578616d706c652e6f72673c2f613e20787a3c2f703e"
+    },
+    {
+      "name": "autolink/aLetterAfterTheWord",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>example.org(z)</p>",
+      "stored": "<p>example.org(z)</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            11
+          ]
+        },
+        {
+          "typeKeys": "x "
+        }
+      ],
+      "storedAfterEdit": "<p>example.orgx (z)</p>",
+      "caretAfterEdit": [
+        0,
+        13
+      ],
+      "storedUtf8Hex": "3c703e6578616d706c652e6f7267287a293c2f703e"
+    },
+    {
+      "name": "autolink/linkThenBackspaceUnderIt",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>z</p>",
+      "stored": "<p>z</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "typeKeys": "example.org "
+        },
+        {
+          "key": "Backspace"
+        },
+        {
+          "typeKeys": "x "
+        }
+      ],
+      "storedAfterEdit": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.orgx</a> z</p>",
+      "caretAfterEdit": [
+        0,
+        13
+      ],
+      "storedUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "linkPaste/aBareDomain",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "example.com"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.com\">example.com</a>b</p>",
+      "caretAfterEdit": [
+        0,
+        12
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkPaste/anAddressInsideText",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "go to https://example.com now"
+        }
+      ],
+      "storedAfterEdit": "<p>ago to <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">https://example.com</a> nowb</p>",
+      "caretAfterEdit": [
+        0,
+        30
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkPaste/anEmailInsideText",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "mail a@b.com now"
+        }
+      ],
+      "storedAfterEdit": "<p>amail <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"mailto:a@b.com\">a@b.com</a> nowb</p>",
+      "caretAfterEdit": [
+        0,
+        17
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkPaste/anAddressOverASelectionWithASpace",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abcd</p>",
+      "stored": "<p>abcd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "pasteText": " https://example.com/"
+        }
+      ],
+      "storedAfterEdit": "<p>a <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">https://example.com/</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        22
+      ],
+      "storedUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "linkPaste/anAddressOverPartOfALink",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "pasteText": "https://example.org/"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.org/\">b</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">c</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkPaste/anAddressIntoCode",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><code>abcd</code></p>",
+      "stored": "<p><code>abcd</code></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteText": "https://example.com/"
+        }
+      ],
+      "storedAfterEdit": "<p><code>abhttps://example.com/cd</code></p>",
+      "caretAfterEdit": [
+        0,
+        22
+      ],
+      "storedUtf8Hex": "3c703e3c636f64653e616263643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "linkPaste/anAddressOverASelectionThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abcd</p>",
+      "stored": "<p>abcd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "pasteText": "https://example.com/"
+        },
+        {
+          "type": "X"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">X</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "linkPaste/htmlLinkOverASelectionThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abcd</p>",
+      "stored": "<p>abcd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "pasteHTML": "<a href=\"https://example.com/\">x</a>"
+        },
+        {
+          "type": "X"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">xX</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "linkPaste/anAddressOverASelectionInCode",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><code>abcd</code></p>",
+      "stored": "<p><code>abcd</code></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "pasteText": "https://example.com/"
+        }
+      ],
+      "storedAfterEdit": "<p><code>ahttps://example.com/d</code></p>",
+      "caretAfterEdit": [
+        0,
+        21
+      ],
+      "storedUtf8Hex": "3c703e3c636f64653e616263643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "linkPaste/linesWithAnAddressLast",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "one\nsee example.org"
+        }
+      ],
+      "storedAfterEdit": "<p>aone</p><p>see <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a>b</p>",
+      "caretAfterEdit": [
+        1,
+        15
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkPaste/anAddressAfterAWord",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>example.org</p>",
+      "stored": "<p>example.org</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            11
+          ]
+        },
+        {
+          "pasteText": " and more"
+        }
+      ],
+      "storedAfterEdit": "<p>example.org and more</p>",
+      "caretAfterEdit": [
+        0,
+        20
+      ],
+      "storedUtf8Hex": "3c703e6578616d706c652e6f72673c2f703e"
+    },
+    {
+      "name": "linkPaste/markdownLink",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "[site](https://example.com/)"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">site</a>b</p>",
+      "caretAfterEdit": [
+        0,
+        5
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkPaste/markdownLinkWithATitle",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "[site](https://example.com/ \"t\")"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">site</a>b</p>",
+      "caretAfterEdit": [
+        0,
+        5
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkPaste/markdownJavascriptLink",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteText": "[x](javascript:alert(1))"
+        }
+      ],
+      "storedAfterEdit": "<p>ax)b</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkPaste/markdownLinkInHtml",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p>[x](https://a.com)</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>a[x](<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\">https://a.com</a>)b</p>",
+      "caretAfterEdit": [
+        0,
+        19
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkPaste/htmlFtpLink",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<a href=\"ftp://example.com/\">site</a>"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"ftp://example.com/\">site</a>b</p>",
+      "caretAfterEdit": [
+        0,
+        5
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkPaste/htmlRelativeLink",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<a href=\"/x\">site</a>"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"/x\">site</a>b</p>",
+      "caretAfterEdit": [
+        0,
+        5
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkPaste/htmlDataLink",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<a href=\"data:text/html,x\">site</a>"
+        }
+      ],
+      "storedAfterEdit": "<p>asiteb</p>",
+      "caretAfterEdit": [
+        0,
+        5
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkPaste/htmlNoHref",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<a>site</a>"
+        }
+      ],
+      "storedAfterEdit": "<p>asiteb</p>",
+      "caretAfterEdit": [
+        0,
+        5
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkPaste/htmlEmptyHref",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<a href=\"\">site</a>"
+        }
+      ],
+      "storedAfterEdit": "<p>asiteb</p>",
+      "caretAfterEdit": [
+        0,
+        5
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkPaste/htmlJavascriptWithATab",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<a href=\"java&#9;script:alert(1)\">x</a>"
+        }
+      ],
+      "storedAfterEdit": "<p>axb</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkPaste/htmlUppercase",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<a href=\"HTTPS://A.COM/\">x</a>"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"HTTPS://A.COM/\">x</a>b</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkPaste/htmlTel",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<a href=\"tel:+1 555\">x</a>"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"tel:+1 555\">x</a>b</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkPaste/htmlHrefWithSpaces",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<a href=\" https://a.com/x y \">x</a>"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com/x y\">x</a>b</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkPaste/htmlHrefEntities",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<a href=\"https://a.com/?a=1&amp;b=&quot;2&quot;\">x</a>"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com/?a=1&amp;b=&quot;2&quot;\">x</a>b</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkPaste/htmlHrefNbsp",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<a href=\"https://a.com/&nbsp;x\">x</a>"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com/&nbsp;x\">x</a>b</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkPaste/htmlHrefAngleBrackets",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<a href=\"https://a.com/?a=&lt;b&gt;\">x</a>"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com/?a=<b>\">x</a>b</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "ios": {
+        "stored": "<p>axb</p>",
+        "why": "The web keeps a target with < or > in it. Browsers disagree on how to write those in an attribute, so iOS keeps such a link out of the editor and pastes its text alone.",
+        "reason": "outsideSubset"
+      },
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkPaste/htmlTargetSelf",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<a href=\"https://example.com/\" target=\"_self\" title=\"t\" class=\"c\">site</a>"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_self\" rel=\"noopener noreferrer nofollow\" href=\"https://example.com/\">site</a>b</p>",
+      "caretAfterEdit": [
+        0,
+        5
+      ],
+      "ios": {
+        "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">site</a>b</p>",
+        "why": "The web keeps a pasted target other than _blank, and then the rel Tiptap gives it, which iOS cannot hold. iOS makes it the usual link.",
+        "reason": "outsideSubset"
+      },
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkPaste/htmlBoldInsideALink",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<a href=\"https://a.com/\"><b>x</b>y</a>"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com/\"><strong>x</strong>y</a>b</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkPaste/htmlUnderlinedLink",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<a href=\"https://a.com/\"><u>x</u></a>"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com/\"><u>x</u></a>b</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkPaste/htmlLinkIntoCode",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p><code>ab</code></p>",
+      "stored": "<p><code>ab</code></p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<a href=\"https://a.com/\">x</a>"
+        }
+      ],
+      "storedAfterEdit": "<p><code>a</code><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com/\">x</a><code>b</code></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "linkPaste/htmlLinkAndAnAddress",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p>see https://a.com/ and <a href=\"https://b.com/\">b</a></p>"
+        }
+      ],
+      "storedAfterEdit": "<p>asee <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com/\">https://a.com/</a> and <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://b.com/\">b</a>b</p>",
+      "caretAfterEdit": [
+        0,
+        25
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkPaste/htmlLinkIntoALink",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "stored": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<a href=\"https://a.com/\">x</a>"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com/\">x</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">c</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "linkPaste/htmlTwoParagraphsWithLinks",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            1
+          ]
+        },
+        {
+          "pasteHTML": "<p><a href=\"https://a.com/\">x</a></p><p>y <a href=\"https://b.com/\">z</a></p>"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com/\">x</a></p><p>y <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://b.com/\">z</a>b</p>",
+      "caretAfterEdit": [
+        1,
+        3
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "linkPaste/htmlLinkAroundAHeading",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>ab</p>",
+      "stored": "<p>ab</p>",
+      "steps": [
+        {
+          "at": [
+            0,
+            2
+          ]
+        },
+        {
+          "pasteHTML": "<a href=\"https://a.com/\"><h2>T</h2></a><p>x</p>"
+        }
+      ],
+      "storedAfterEdit": "<p>ab<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com/\">T</a></p><p>x</p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c703e61623c2f703e"
+    }
+  ],
+  "linkAddresses": [
+    {
+      "input": "https://example.com",
+      "address": "https://example.com/"
+    },
+    {
+      "input": "https://example.com/",
+      "address": "https://example.com/"
+    },
+    {
+      "input": "HTTPS://EXAMPLE.COM/Path",
+      "address": "https://example.com/Path"
+    },
+    {
+      "input": "HtTp://Example.Com",
+      "address": "http://example.com/"
+    },
+    {
+      "input": "http://example.com:80/",
+      "address": "http://example.com/"
+    },
+    {
+      "input": "https://example.com:443/x",
+      "address": "https://example.com/x"
+    },
+    {
+      "input": "https://example.com:8080",
+      "address": "https://example.com:8080/"
+    },
+    {
+      "input": "https://example.com:0080/",
+      "address": "https://example.com:80/"
+    },
+    {
+      "input": "https://EXAMPLE.com:443",
+      "address": "https://example.com/"
+    },
+    {
+      "input": "http://example.com:443",
+      "address": "http://example.com:443/"
+    },
+    {
+      "input": "https://example.com:/",
+      "address": "https://example.com/"
+    },
+    {
+      "input": "https://example.com:99999",
+      "address": null
+    },
+    {
+      "input": "https://example.com:+80",
+      "address": null
+    },
+    {
+      "input": "example.com",
+      "address": null
+    },
+    {
+      "input": "www.example.com",
+      "address": null
+    },
+    {
+      "input": "ftp://example.com",
+      "address": null
+    },
+    {
+      "input": "javascript:alert(1)",
+      "address": null
+    },
+    {
+      "input": "data:text/html,x",
+      "address": null
+    },
+    {
+      "input": "sms:123",
+      "address": null
+    },
+    {
+      "input": "",
+      "address": null
+    },
+    {
+      "input": "   ",
+      "address": null
+    },
+    {
+      "input": "mailto:a@b.com",
+      "address": "mailto:a@b.com"
+    },
+    {
+      "input": "MAILTO:A@B.COM",
+      "address": "mailto:A@B.COM"
+    },
+    {
+      "input": "mailto:",
+      "address": "mailto:"
+    },
+    {
+      "input": "mailto:a b@c.com",
+      "address": "mailto:a b@c.com"
+    },
+    {
+      "input": "mailto:\u00fc@b.com",
+      "address": "mailto:%C3%BC@b.com"
+    },
+    {
+      "input": "mailto:a@b.com?subject=Hi there",
+      "address": "mailto:a@b.com?subject=Hi%20there"
+    },
+    {
+      "input": "mailto:a@b.com?x=\"<>`'",
+      "address": "mailto:a@b.com?x=%22%3C%3E`'"
+    },
+    {
+      "input": "mailto:a#b\"`",
+      "address": "mailto:a#b%22%60"
+    },
+    {
+      "input": "mailto:%",
+      "address": "mailto:%"
+    },
+    {
+      "input": "mailto:/x",
+      "address": "mailto:/x"
+    },
+    {
+      "input": "mailto://x",
+      "address": "mailto://x"
+    },
+    {
+      "input": "mailto:a\\b",
+      "address": "mailto:a\\b"
+    },
+    {
+      "input": "tel:+15551234",
+      "address": "tel:+15551234"
+    },
+    {
+      "input": "tel:+1 555 1234",
+      "address": "tel:+1 555 1234"
+    },
+    {
+      "input": "tel:+1 555 ",
+      "address": "tel:+1 555"
+    },
+    {
+      "input": "tel:",
+      "address": "tel:"
+    },
+    {
+      "input": "tel:+1(555)123",
+      "address": "tel:+1(555)123"
+    },
+    {
+      "input": "tel:1 2?a b#c d",
+      "address": "tel:1 2?a%20b#c%20d"
+    },
+    {
+      "input": "tel:1\u007f2",
+      "address": "tel:1%7F2"
+    },
+    {
+      "input": "tel:1{2}^3|",
+      "address": "tel:1{2}^3|"
+    },
+    {
+      "input": "tel:\u0000",
+      "address": "tel:"
+    },
+    {
+      "input": "  tel:123  ",
+      "address": "tel:123"
+    },
+    {
+      "input": "tel:  123",
+      "address": "tel:  123"
+    },
+    {
+      "input": "  https://example.com  ",
+      "address": "https://example.com/"
+    },
+    {
+      "input": "\u00a0https://example.com\u2003",
+      "address": "https://example.com/"
+    },
+    {
+      "input": "\ufeffhttps://example.com",
+      "address": "https://example.com/"
+    },
+    {
+      "input": "\u0001https://example.com\u0002",
+      "address": "https://example.com/"
+    },
+    {
+      "input": "https://example.com/a b",
+      "address": "https://example.com/a%20b"
+    },
+    {
+      "input": "https://example.com/?q=a b&c=\"d\"'e",
+      "address": "https://example.com/?q=a%20b&c=%22d%22%27e"
+    },
+    {
+      "input": "https://example.com/#frag ment\"<>`",
+      "address": "https://example.com/#frag%20ment%22%3C%3E%60"
+    },
+    {
+      "input": "https://example.com/a?x=`{}^|",
+      "address": "https://example.com/a?x=`{}^|"
+    },
+    {
+      "input": "https://example.com/a#`{}^|'",
+      "address": "https://example.com/a#%60{}^|'"
+    },
+    {
+      "input": "https://example.com/<x>",
+      "address": "https://example.com/%3Cx%3E"
+    },
+    {
+      "input": "https://example.com/\u00fc",
+      "address": "https://example.com/%C3%BC"
+    },
+    {
+      "input": "https://example.com/\u00fc?\u00fc#\u00fc",
+      "address": "https://example.com/%C3%BC?%C3%BC#%C3%BC"
+    },
+    {
+      "input": "https://example.com/\ud83d\ude00",
+      "address": "https://example.com/%F0%9F%98%80"
+    },
+    {
+      "input": "https://example.com/a?b=\ud83d\ude00#\ud83d\ude00",
+      "address": "https://example.com/a?b=%F0%9F%98%80#%F0%9F%98%80"
+    },
+    {
+      "input": "https://example.com/'q'",
+      "address": "https://example.com/'q'"
+    },
+    {
+      "input": "https://example.com/\tx\ny",
+      "address": "https://example.com/xy"
+    },
+    {
+      "input": "https://example.com/\u0000",
+      "address": "https://example.com/"
+    },
+    {
+      "input": "https://example.com/\u007f",
+      "address": "https://example.com/%7F"
+    },
+    {
+      "input": "https://example.com/%7e%zz",
+      "address": "https://example.com/%7e%zz"
+    },
+    {
+      "input": "https://example.com/%",
+      "address": "https://example.com/%"
+    },
+    {
+      "input": "https://example.com/?a=%zz",
+      "address": "https://example.com/?a=%zz"
+    },
+    {
+      "input": "https://example.com/a%2fb",
+      "address": "https://example.com/a%2fb"
+    },
+    {
+      "input": "https://example.com/a/../b/./c",
+      "address": "https://example.com/b/c"
+    },
+    {
+      "input": "https://example.com/a/%2e%2E/b/.%2e/c/%2e",
+      "address": "https://example.com/c/"
+    },
+    {
+      "input": "https://example.com/./",
+      "address": "https://example.com/"
+    },
+    {
+      "input": "https://example.com/..",
+      "address": "https://example.com/"
+    },
+    {
+      "input": "https://example.com/a/..",
+      "address": "https://example.com/"
+    },
+    {
+      "input": "https://example.com/a/.",
+      "address": "https://example.com/a/"
+    },
+    {
+      "input": "https://example.com/%2E",
+      "address": "https://example.com/"
+    },
+    {
+      "input": "https://example.com//a//",
+      "address": "https://example.com//a//"
+    },
+    {
+      "input": "https://example.com\\path\\x",
+      "address": "https://example.com/path/x"
+    },
+    {
+      "input": "https://ex\\ample.com",
+      "address": "https://ex/ample.com"
+    },
+    {
+      "input": "https:example.com",
+      "address": "https://example.com/"
+    },
+    {
+      "input": "https:/example.com",
+      "address": "https://example.com/"
+    },
+    {
+      "input": "https:///example.com",
+      "address": "https://example.com/"
+    },
+    {
+      "input": "https:\\\\example.com",
+      "address": "https://example.com/"
+    },
+    {
+      "input": "https:\\/example.com",
+      "address": "https://example.com/"
+    },
+    {
+      "input": "https://",
+      "address": null
+    },
+    {
+      "input": "https://example.com?",
+      "address": "https://example.com/?"
+    },
+    {
+      "input": "https://example.com#",
+      "address": "https://example.com/#"
+    },
+    {
+      "input": "https://example.com/a#b#c",
+      "address": "https://example.com/a#b#c"
+    },
+    {
+      "input": "https://example.com/a?b?c",
+      "address": "https://example.com/a?b?c"
+    },
+    {
+      "input": "https://a.b.c.d.e/f?g#h",
+      "address": "https://a.b.c.d.e/f?g#h"
+    },
+    {
+      "input": "https://user:pass@example.com/",
+      "address": "https://user:pass@example.com/"
+    },
+    {
+      "input": "https://us er:p@ss@example.com/",
+      "address": "https://us%20er:p%40ss@example.com/"
+    },
+    {
+      "input": "https://u:p:q@example.com",
+      "address": "https://u:p%3Aq@example.com/"
+    },
+    {
+      "input": "https://u%40@example.com",
+      "address": "https://u%40@example.com/"
+    },
+    {
+      "input": "https://@example.com",
+      "address": "https://example.com/"
+    },
+    {
+      "input": "https://:@example.com",
+      "address": "https://example.com/"
+    },
+    {
+      "input": "https://user@example.com",
+      "address": "https://user@example.com/"
+    },
+    {
+      "input": "https://user@",
+      "address": null
+    },
+    {
+      "input": "https://exa mple.com",
+      "address": null
+    },
+    {
+      "input": "https://exa%20mple.com/",
+      "address": null
+    },
+    {
+      "input": "https://exa%zzmple.com",
+      "address": null
+    },
+    {
+      "input": "https://ex%41mple.com/",
+      "address": "https://example.com/"
+    },
+    {
+      "input": "https://ex%2Ample.com",
+      "address": "https://ex*mple.com/"
+    },
+    {
+      "input": "https://a%2e.com",
+      "address": "https://a..com/"
+    },
+    {
+      "input": "https://exa_mple.com/",
+      "address": "https://exa_mple.com/"
+    },
+    {
+      "input": "https://exa*mple.com/",
+      "address": "https://exa*mple.com/"
+    },
+    {
+      "input": "https://-example-.com/",
+      "address": "https://-example-.com/"
+    },
+    {
+      "input": "https://a..b/",
+      "address": "https://a..b/"
+    },
+    {
+      "input": "https://Example.COM./",
+      "address": "https://example.com./"
+    },
+    {
+      "input": "https://xn--bcher-kva.de/",
+      "address": "https://xn--bcher-kva.de/"
+    },
+    {
+      "input": "https://x/",
+      "address": "https://x/"
+    },
+    {
+      "input": "https://exam:ple.com",
+      "address": null
+    },
+    {
+      "input": "https://[",
+      "address": null
+    },
+    {
+      "input": "http://[::1]/",
+      "address": "http://[::1]/"
+    },
+    {
+      "input": "https://b\u00fccher.de",
+      "address": "https://xn--bcher-kva.de/"
+    },
+    {
+      "input": "https://ex\u00a0ample.com",
+      "address": null
+    },
+    {
+      "input": "https://ex%c3%bcmple.com",
+      "address": "https://xn--exmple-4ya.com/"
+    },
+    {
+      "input": "http://localhost:3000",
+      "address": "http://localhost:3000/"
+    },
+    {
+      "input": "http://127.0.0.1",
+      "address": "http://127.0.0.1/"
+    },
+    {
+      "input": "http://0x7f.1/",
+      "address": "http://127.0.0.1/"
+    },
+    {
+      "input": "http://2130706433/",
+      "address": "http://127.0.0.1/"
+    },
+    {
+      "input": "http://017700000001/",
+      "address": "http://127.0.0.1/"
+    },
+    {
+      "input": "http://1.2.3.4.5/",
+      "address": null
+    },
+    {
+      "input": "http://1.2.3.256/",
+      "address": null
+    },
+    {
+      "input": "https://1.2.3/",
+      "address": "https://1.2.0.3/"
+    },
+    {
+      "input": "https://0/",
+      "address": "https://0.0.0.0/"
+    },
+    {
+      "input": "https://09/",
+      "address": null
+    },
+    {
+      "input": "https://0x/",
+      "address": "https://0.0.0.0/"
+    },
+    {
+      "input": "https://1.0x2/",
+      "address": "https://1.0.0.2/"
+    },
+    {
+      "input": "https://example.123/",
+      "address": null
+    },
+    {
+      "input": "https://example.0x1/",
+      "address": null
+    },
+    {
+      "input": "https://foo.09/",
+      "address": null
+    },
+    {
+      "input": "https://1.2.3.4./",
+      "address": "https://1.2.3.4/"
+    },
+    {
+      "input": "https://4294967295/",
+      "address": "https://255.255.255.255/"
+    },
+    {
+      "input": "https://4294967296/",
+      "address": null
+    },
+    {
+      "input": "https://0xffffffff/",
+      "address": "https://255.255.255.255/"
+    },
+    {
+      "input": "https://256.1/",
+      "address": null
     }
   ]
 }

@@ -324,6 +324,14 @@ enum PasteHTMLReader {
             case "s", "del", "strike": marks = marks.adding(.strike)
             case "code": marks = marks.adding(.code)
             case "mark": marks = marks.adding(.highlight)
+            case "a":
+                // Tiptap's `a[href]` rule keeps a link whose target `isAllowedUri` passes;
+                // the web's sanitizer trims it on save. iOS also needs its gate to keep it,
+                // or the note would open read-only after the paste (171-2).
+                if element.hasAttr("href"), let raw = try? element.attr("href"), !raw.isEmpty, LinkHref.tiptapAllows(raw) {
+                    let href = LinkHref.javaScriptTrimmed(raw)
+                    if LinkHref.isKeptByWeb(href) { marks = marks.adding(.link(href)) }
+                }
             default: break
             }
             return marks

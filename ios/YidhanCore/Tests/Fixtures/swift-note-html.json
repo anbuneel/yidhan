@@ -441,8 +441,8 @@
     },
     {
       "name": "edited/hardBreakInBoldHeading",
-      "html": "<h2><strong>a<br>b</strong></h2><p></p>",
-      "htmlUtf8Hex": "3c68323e3c7374726f6e673e613c62723e623c2f7374726f6e673e3c2f68323e3c703e3c2f703e"
+      "html": "<h2><strong>a</strong><br><strong>b</strong></h2><p></p>",
+      "htmlUtf8Hex": "3c68323e3c7374726f6e673e613c2f7374726f6e673e3c62723e3c7374726f6e673e623c2f7374726f6e673e3c2f68323e3c703e3c2f703e"
     },
     {
       "name": "edited/hardBreakAtEndOfParagraph",
@@ -2531,8 +2531,8 @@
     },
     {
       "name": "listEdit/paste/htmlLink",
-      "html": "<p>asiteb</p>",
-      "htmlUtf8Hex": "3c703e6173697465623c2f703e"
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">site</a>b</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e736974653c2f613e623c2f703e"
     },
     {
       "name": "listEdit/paste/htmlUnderlineStrikeCode",
@@ -2676,13 +2676,13 @@
     },
     {
       "name": "listEdit/paste/textUrl",
-      "html": "<p>ahttps://example.com/pageb</p>",
-      "htmlUtf8Hex": "3c703e6168747470733a2f2f6578616d706c652e636f6d2f70616765623c2f703e"
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/page\">https://example.com/page</a>b</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f70616765223e68747470733a2f2f6578616d706c652e636f6d2f706167653c2f613e623c2f703e"
     },
     {
       "name": "listEdit/paste/textUrlOverASelection",
-      "html": "<p>ahttps://example.com/d</p>",
-      "htmlUtf8Hex": "3c703e6168747470733a2f2f6578616d706c652e636f6d2f643c2f703e"
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e62633c2f613e643c2f703e"
     },
     {
       "name": "listEdit/paste/textSmartCharactersStayAsPasted",
@@ -2756,8 +2756,8 @@
     },
     {
       "name": "listEdit/paste/markdownLinkAndCode",
-      "html": "<p>asee site and <code>code</code>b</p>",
-      "htmlUtf8Hex": "3c703e61736565207369746520616e64203c636f64653e636f64653c2f636f64653e623c2f703e"
+      "html": "<p>asee <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">site</a> and <code>code</code>b</p>",
+      "htmlUtf8Hex": "3c703e61736565203c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e736974653c2f613e20616e64203c636f64653e636f64653c2f636f64653e623c2f703e"
     },
     {
       "name": "listEdit/paste/markdownStrikeAndCode",
@@ -3505,6 +3505,696 @@
       "htmlUtf8Hex": "3c703e613c753e6263783c2f753e3c2f703e"
     },
     {
+      "name": "listEdit/linkEdit/typeAtItsEnd",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bcx</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e6263783c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/typeKeysAtItsEnd",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bcx</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e6263783c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/typeASpaceAtItsEnd",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a> d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e20643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/typeAWordThenASpaceAtItsEnd",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bcx</a> yd</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e6263783c2f613e2079643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/typeTextEndingInASpaceAtItsEnd",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bcx</a> d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e6263783c2f613e20643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/typeASpaceInsideIt",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b c</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e6220633c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/typeAtItsStart",
+      "html": "<p>ax<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e61783c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/typeInsideIt",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bxc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e6278633c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/typeAtTheStartOfTheParagraph",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">xab</a>c</p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e7861623c2f613e633c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/typeAtTheEndOfTheParagraph",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bcx</a></p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e6263783c2f613e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/typeAQuoteAtItsEnd",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>\u201d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613ee2809d3c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/typeAnEmDashAtItsEnd",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>\u2014</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613ee280943c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/typeAtTheEndOfBoldInIt",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\"><strong>abx</strong></a>c</p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d223e3c7374726f6e673e6162783c2f7374726f6e673e3c2f613e633c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/typeBetweenTwoLinks",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\">abx</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://b.com\">cd</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d223e6162783c2f613e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f622e636f6d223e63643c2f613e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/typeOverItsEnd",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bx</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62783c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/typeOverAllOfIt",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/typeOverItFromBefore",
+      "html": "<p>x<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">c</a>d</p>",
+      "htmlUtf8Hex": "3c703e783c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e633c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/typeOverItsEndAndBeyond",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bx</a></p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62783c2f613e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/typeKeysOverAllOfIt",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">xy</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e78793c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/backspaceAllThenType",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/backspaceItsLastLetterThenType",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bx</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62783c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/pasteTextAtItsEnd",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bcxy</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e626378793c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/pasteTextEndingInASpaceAtItsEnd",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bcx</a> d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e6263783c2f613e20643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/enterInsideThenType",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a></p><p>x<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">c</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e623c2f613e3c2f703e3c703e783c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e633c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/enterAtItsEndThenType",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a></p><p>xd</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e3c2f703e3c703e78643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/hardBreakAtItsEndThenType",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a><br>x</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e3c62723e783c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/hardBreakInsideThenType",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a><br>x<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">c</a></p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e623c2f613e3c62723e783c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e633c2f613e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/hardBreakInBoldThenType",
+      "html": "<p><strong>a</strong><br><strong>xb</strong></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e613c2f7374726f6e673e3c62723e3c7374726f6e673e78623c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/hardBreakAtTheEndOfBoldThenType",
+      "html": "<p><strong>ab</strong><br><strong>x</strong>c</p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e61623c2f7374726f6e673e3c62723e3c7374726f6e673e783c2f7374726f6e673e633c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/enterBeforeBoldThenType",
+      "html": "<p>a</p><p>x<strong>b</strong></p>",
+      "htmlUtf8Hex": "3c703e613c2f703e3c703e783c7374726f6e673e623c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/enterBeforeALinkThenType",
+      "html": "<p>a</p><p>x<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c2f703e3c703e783c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/enterAtTheStartOfALinkThenType",
+      "html": "<p></p><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">xab</a></p>",
+      "htmlUtf8Hex": "3c703e3c2f703e3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e7861623c2f613e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/enterInsideALinkInAListItem",
+      "html": "<ul><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">a</a></p></li><li><p>x<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a></p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e613c2f613e3c2f703e3c2f6c693e3c6c693e3c703e783c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e623c2f613e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/arrowRightAtTheEnd",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a> x</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e20783c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/arrowRightInAHeading",
+      "html": "<p>z</p><h1><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a> x</h1><p></p>",
+      "htmlUtf8Hex": "3c703e7a3c2f703e3c68313e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e20783c2f68313e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/codeOverALink",
+      "html": "<p><code>abcd</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e616263643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/codeAtACaretInALink",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a><code>x</code><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">c</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e623c2f613e3c636f64653e783c2f636f64653e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e633c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/boldOverALink",
+      "html": "<p><strong>a</strong><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><strong>bc</strong></a><strong>d</strong></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e613c2f7374726f6e673e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c7374726f6e673e62633c2f7374726f6e673e3c2f613e3c7374726f6e673e643c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/boldAtACaretInALink",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b<strong>x</strong>c</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e623c7374726f6e673e783c2f7374726f6e673e633c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/highlightPartOfALink",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b<mark>c</mark></a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e623c6d61726b3e633c2f6d61726b3e3c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/linkASelection",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/linkASelectionNormalized",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/a%20b?c%20d#e%20f\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f61253230623f6325323064236525323066223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/linkMailto",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"mailto:someone@example.com\">abcd</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d226d61696c746f3a736f6d656f6e65406578616d706c652e636f6d223e616263643c2f613e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/linkTel",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"tel:+1 555 1234\">abcd</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2274656c3a2b31203535352031323334223e616263643c2f613e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/linkAtACaretInsertsTheAddress",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">https://example.com/</a>b</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e68747470733a2f2f6578616d706c652e636f6d2f3c2f613e623c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/linkAtACaretThenType",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">https://example.com/x</a>b</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e68747470733a2f2f6578616d706c652e636f6d2f783c2f613e623c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/linkAtACaretThenTypeKeys",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">https://example.com/x</a> yb</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e68747470733a2f2f6578616d706c652e636f6d2f783c2f613e2079623c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/linkAtTheStartOfAnEmptyNote",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">https://example.com/</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e68747470733a2f2f6578616d706c652e636f6d2f3c2f613e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/changeWithTheCaretInside",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://other.org/\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6f746865722e6f72672f223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/changeWithTheCaretAtItsEnd",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://other.org/\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6f746865722e6f72672f223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/changeWithTheCaretAtItsStart",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://other.org/\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6f746865722e6f72672f223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/changeWithPartOfItSelected",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://other.org/\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6f746865722e6f72672f223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/removeWithTheCaretInside",
+      "html": "<p>abcd</p>",
+      "htmlUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/removeWithTheCaretAtItsEnd",
+      "html": "<p>abcd</p>",
+      "htmlUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/removeWithTheCaretAtItsStart",
+      "html": "<p>abcd</p>",
+      "htmlUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/removeWithPartOfItSelected",
+      "html": "<p>abcd</p>",
+      "htmlUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/removeInAHeading",
+      "html": "<h2>ab</h2><p></p>",
+      "htmlUtf8Hex": "3c68323e61623c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/removeOneOfTwoNeighbours",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\">ab</a>cd</p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d223e61623c2f613e63643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/changeOneOfTwoNeighbours",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\">ab</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://c.com/\">cd</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d223e61623c2f613e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f632e636f6d2f223e63643c2f613e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/linkOverPartOfALink",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://other.org/\">ab</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">c</a>d</p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6f746865722e6f72672f223e61623c2f613e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e633c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/linkFromInsideALinkOut",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://other.org/\">cd</a></p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e623c2f613e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6f746865722e6f72672f223e63643c2f613e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/linkAcrossParagraphs",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">b</a></p><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">c</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e623c2f613e3c2f703e3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e633c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/linkAcrossListItems",
+      "html": "<ul><li><p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">b</a></p></li><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">c</a>d</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e623c2f613e3c2f703e3c2f6c693e3c6c693e3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e633c2f613e643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/linkOverCode",
+      "html": "<p><code>ab</code><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">cd</a></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e63643c2f613e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/linkOverBold",
+      "html": "<p><strong>a</strong><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\"><strong>b</strong>c</a>d</p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e613c2f7374726f6e673e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e3c7374726f6e673e623c2f7374726f6e673e633c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/linkOverAHardBreak",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">a<br>b</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e613c62723e623c2f613e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/linkInAHeading",
+      "html": "<h2><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"mailto:a@b.com\">ab</a></h2><p></p>",
+      "htmlUtf8Hex": "3c68323e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d226d61696c746f3a6140622e636f6d223e61623c2f613e3c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/linkInATickedTaskItem",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">ab</a></p></div></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e61623c2f613e3c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/linkInANestedItem",
+      "html": "<ul><li><p>a</p><ul><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">bc</a></p></li></ul></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c756c3e3c6c693e3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e62633c2f613e3c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkEdit/linkThenRemoveIt",
+      "html": "<p>abcd</p>",
+      "htmlUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/aDomainThenASpace",
+      "html": "<p>see <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.com\">example.com</a> now</p>",
+      "htmlUtf8Hex": "3c703e736565203c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e636f6d223e6578616d706c652e636f6d3c2f613e206e6f773c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/typedInOneGo",
+      "html": "<p>see <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.com\">example.com</a> z</p>",
+      "htmlUtf8Hex": "3c703e736565203c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e636f6d223e6578616d706c652e636f6d3c2f613e207a3c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/aFullAddress",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/a?b=1#c\">https://example.com/a?b=1#c</a> x</p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f613f623d312363223e68747470733a2f2f6578616d706c652e636f6d2f613f623d3123633c2f613e20783c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/noSpaceNoLink",
+      "html": "<p>example.com</p>",
+      "htmlUtf8Hex": "3c703e6578616d706c652e636f6d3c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/anEmail",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"mailto:a@b.com\">a@b.com</a> z</p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d226d61696c746f3a6140622e636f6d223e6140622e636f6d3c2f613e207a3c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/notATopLevelDomain",
+      "html": "<p>foo.notatld z</p>",
+      "htmlUtf8Hex": "3c703e666f6f2e6e6f7461746c64207a3c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/aTrailingDot",
+      "html": "<p>example.org. z</p>",
+      "htmlUtf8Hex": "3c703e6578616d706c652e6f72672e207a3c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/inParentheses",
+      "html": "<p>(<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a>) z</p>",
+      "htmlUtf8Hex": "3c703e283c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e6f7267223e6578616d706c652e6f72673c2f613e29207a3c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/inSmartQuotes",
+      "html": "<p>\u201c<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a>\u201d z</p>",
+      "htmlUtf8Hex": "3c703ee2809c3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e6f7267223e6578616d706c652e6f72673c2f613ee2809d207a3c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/beforeTheClosingQuote",
+      "html": "<p>\u201c<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a>\u201d</p>",
+      "htmlUtf8Hex": "3c703ee2809c3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e6f7267223e6578616d706c652e6f72673c2f613ee2809d3c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/afterAnEmDash",
+      "html": "<p>x\u2014<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a> z</p>",
+      "htmlUtf8Hex": "3c703e78e280943c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e6f7267223e6578616d706c652e6f72673c2f613e207a3c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/anIPAddress",
+      "html": "<p>1.2.3.4 z</p>",
+      "htmlUtf8Hex": "3c703e312e322e332e34207a3c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/localhost",
+      "html": "<p>localhost:3000 <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://localhost:3000\">http://localhost:3000</a> z</p>",
+      "htmlUtf8Hex": "3c703e6c6f63616c686f73743a33303030203c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6c6f63616c686f73743a33303030223e687474703a2f2f6c6f63616c686f73743a333030303c2f613e207a3c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/javascript",
+      "html": "<p>javascript:alert(1) z</p>",
+      "htmlUtf8Hex": "3c703e6a6176617363726970743a616c657274283129207a3c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/ftpAndWww",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"ftp://example.com\">ftp://example.com</a> <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://www.example.com\">www.example.com</a> z</p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d226674703a2f2f6578616d706c652e636f6d223e6674703a2f2f6578616d706c652e636f6d3c2f613e203c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f7777772e6578616d706c652e636f6d223e7777772e6578616d706c652e636f6d3c2f613e207a3c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/anInternationalDomain",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://b\u00fccher.de\">b\u00fccher.de</a> z</p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f62c3bc636865722e6465223e62c3bc636865722e64653c2f613e207a3c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/thenEnter",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.com\">example.com</a></p><p></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e636f6d223e6578616d706c652e636f6d3c2f613e3c2f703e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/enterInTheMiddle",
+      "html": "<p>see <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a></p><p>(now)</p>",
+      "htmlUtf8Hex": "3c703e736565203c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e6f7267223e6578616d706c652e6f72673c2f613e3c2f703e3c703e286e6f77293c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/enterAfterTheWord",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a></p><p>(now)</p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e6f7267223e6578616d706c652e6f72673c2f613e3c2f703e3c703e286e6f77293c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/enterInsideTheWord",
+      "html": "<p>example</p><p>.org</p>",
+      "htmlUtf8Hex": "3c703e6578616d706c653c2f703e3c703e2e6f72673c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/thenAHardBreak",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a><br></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e6f7267223e6578616d706c652e6f72673c2f613e3c62723e3c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/inAListItem",
+      "html": "<ul><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a> z</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e6f7267223e6578616d706c652e6f72673c2f613e207a3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/inAHeading",
+      "html": "<h1><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a> z</h1><p></p>",
+      "htmlUtf8Hex": "3c68313e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e6f7267223e6578616d706c652e6f72673c2f613e207a3c2f68313e3c703e3c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/afterBold",
+      "html": "<p><strong>see </strong><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\"><strong>example.org</strong></a><strong> </strong>z</p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e736565203c2f7374726f6e673e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e6f7267223e3c7374726f6e673e6578616d706c652e6f72673c2f7374726f6e673e3c2f613e3c7374726f6e673e203c2f7374726f6e673e7a3c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/inCode",
+      "html": "<p><code>ab example.org </code>z</p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e6162206578616d706c652e6f7267203c2f636f64653e7a3c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/afterALink",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a> <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a> d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e203c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e6f7267223e6578616d706c652e6f72673c2f613e20643c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/aSpaceAfterExistingText",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a> (z)</p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e6f7267223e6578616d706c652e6f72673c2f613e20287a293c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/aSpaceBeforeTheWord",
+      "html": "<p>x example.org</p>",
+      "htmlUtf8Hex": "3c703e78206578616d706c652e6f72673c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/aSpaceInsideALink",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example .org</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e6f7267223e6578616d706c65202e6f72673c2f613e3c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/pastedSpace",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a> (z)</p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e6f7267223e6578616d706c652e6f72673c2f613e20287a293c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/backspaceThenSpace",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a> z</p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e6f7267223e6578616d706c652e6f72673c2f613e207a3c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/aLetterAfterTheWord",
+      "html": "<p>example.orgx (z)</p>",
+      "htmlUtf8Hex": "3c703e6578616d706c652e6f72677820287a293c2f703e"
+    },
+    {
+      "name": "listEdit/autolink/linkThenBackspaceUnderIt",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.orgx</a> z</p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e6f7267223e6578616d706c652e6f7267783c2f613e207a3c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/aBareDomain",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.com\">example.com</a>b</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e636f6d223e6578616d706c652e636f6d3c2f613e623c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/anAddressInsideText",
+      "html": "<p>ago to <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">https://example.com</a> nowb</p>",
+      "htmlUtf8Hex": "3c703e61676f20746f203c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e68747470733a2f2f6578616d706c652e636f6d3c2f613e206e6f77623c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/anEmailInsideText",
+      "html": "<p>amail <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"mailto:a@b.com\">a@b.com</a> nowb</p>",
+      "htmlUtf8Hex": "3c703e616d61696c203c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d226d61696c746f3a6140622e636f6d223e6140622e636f6d3c2f613e206e6f77623c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/anAddressOverASelectionWithASpace",
+      "html": "<p>a <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">https://example.com/</a>d</p>",
+      "htmlUtf8Hex": "3c703e61203c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e68747470733a2f2f6578616d706c652e636f6d2f3c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/anAddressOverPartOfALink",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.org/\">b</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">c</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e6f72672f223e623c2f613e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e633c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/anAddressIntoCode",
+      "html": "<p><code>abhttps://example.com/cd</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e616268747470733a2f2f6578616d706c652e636f6d2f63643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/anAddressOverASelectionThenType",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">X</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e583c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/htmlLinkOverASelectionThenType",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">xX</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e78583c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/anAddressOverASelectionInCode",
+      "html": "<p><code>ahttps://example.com/d</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e6168747470733a2f2f6578616d706c652e636f6d2f643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/linesWithAnAddressLast",
+      "html": "<p>aone</p><p>see <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a>b</p>",
+      "htmlUtf8Hex": "3c703e616f6e653c2f703e3c703e736565203c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e6f7267223e6578616d706c652e6f72673c2f613e623c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/anAddressAfterAWord",
+      "html": "<p>example.org and more</p>",
+      "htmlUtf8Hex": "3c703e6578616d706c652e6f726720616e64206d6f72653c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/markdownLink",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">site</a>b</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e736974653c2f613e623c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/markdownLinkWithATitle",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">site</a>b</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e736974653c2f613e623c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/markdownJavascriptLink",
+      "html": "<p>ax)b</p>",
+      "htmlUtf8Hex": "3c703e617829623c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/markdownLinkInHtml",
+      "html": "<p>a[x](<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\">https://a.com</a>)b</p>",
+      "htmlUtf8Hex": "3c703e615b785d283c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d223e68747470733a2f2f612e636f6d3c2f613e29623c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/htmlFtpLink",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"ftp://example.com/\">site</a>b</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d226674703a2f2f6578616d706c652e636f6d2f223e736974653c2f613e623c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/htmlRelativeLink",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"/x\">site</a>b</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d222f78223e736974653c2f613e623c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/htmlDataLink",
+      "html": "<p>asiteb</p>",
+      "htmlUtf8Hex": "3c703e6173697465623c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/htmlNoHref",
+      "html": "<p>asiteb</p>",
+      "htmlUtf8Hex": "3c703e6173697465623c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/htmlEmptyHref",
+      "html": "<p>asiteb</p>",
+      "htmlUtf8Hex": "3c703e6173697465623c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/htmlJavascriptWithATab",
+      "html": "<p>axb</p>",
+      "htmlUtf8Hex": "3c703e6178623c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/htmlUppercase",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"HTTPS://A.COM/\">x</a>b</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2248545450533a2f2f412e434f4d2f223e783c2f613e623c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/htmlTel",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"tel:+1 555\">x</a>b</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2274656c3a2b3120353535223e783c2f613e623c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/htmlHrefWithSpaces",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com/x y\">x</a>b</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d2f782079223e783c2f613e623c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/htmlHrefEntities",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com/?a=1&amp;b=&quot;2&quot;\">x</a>b</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d2f3f613d3126616d703b623d2671756f743b322671756f743b223e783c2f613e623c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/htmlHrefNbsp",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com/&nbsp;x\">x</a>b</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d2f266e6273703b78223e783c2f613e623c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/htmlHrefAngleBrackets",
+      "html": "<p>axb</p>",
+      "htmlUtf8Hex": "3c703e6178623c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/htmlTargetSelf",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">site</a>b</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e736974653c2f613e623c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/htmlBoldInsideALink",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com/\"><strong>x</strong>y</a>b</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d2f223e3c7374726f6e673e783c2f7374726f6e673e793c2f613e623c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/htmlUnderlinedLink",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com/\"><u>x</u></a>b</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d2f223e3c753e783c2f753e3c2f613e623c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/htmlLinkIntoCode",
+      "html": "<p><code>a</code><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com/\">x</a><code>b</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e613c2f636f64653e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d2f223e783c2f613e3c636f64653e623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/htmlLinkAndAnAddress",
+      "html": "<p>asee <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com/\">https://a.com/</a> and <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://b.com/\">b</a>b</p>",
+      "htmlUtf8Hex": "3c703e61736565203c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d2f223e68747470733a2f2f612e636f6d2f3c2f613e20616e64203c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f622e636f6d2f223e623c2f613e623c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/htmlLinkIntoALink",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com/\">x</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">c</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e623c2f613e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d2f223e783c2f613e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e633c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/htmlTwoParagraphsWithLinks",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com/\">x</a></p><p>y <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://b.com/\">z</a>b</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d2f223e783c2f613e3c2f703e3c703e79203c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f622e636f6d2f223e7a3c2f613e623c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/htmlLinkAroundAHeading",
+      "html": "<p>ab<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com/\">T</a></p><p>x</p>",
+      "htmlUtf8Hex": "3c703e61623c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d2f223e543c2f613e3c2f703e3c703e783c2f703e"
+    },
+    {
       "name": "corpus/spike/paragraph",
       "html": "<p>A plain paragraph.</p>",
       "htmlUtf8Hex": "3c703e4120706c61696e207061726167726170682e3c2f703e"
@@ -3623,6 +4313,11 @@
       "name": "corpus/spike/inlineCode",
       "html": "<p>use <code>x</code></p>",
       "htmlUtf8Hex": "3c703e757365203c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/spike/link",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">link</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e6c696e6b3c2f613e3c2f703e"
     },
     {
       "name": "corpus/spike/highlight",
@@ -3810,14 +4505,54 @@
       "htmlUtf8Hex": "3c6f6c3e3c6c693e3c703e3c753e753c2f753e3c733e733c2f733e3c636f64653e633c2f636f64653e3c6d61726b3e6d3c2f6d61726b3e3c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
     },
     {
+      "name": "corpus/mark/link",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/a?b=1&amp;c=2\">link</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f613f623d3126616d703b633d32223e6c696e6b3c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/mark/mailtoLink",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"mailto:someone@example.com\">mail</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d226d61696c746f3a736f6d656f6e65406578616d706c652e636f6d223e6d61696c3c2f613e3c2f703e"
+    },
+    {
       "name": "corpus/mark/javascriptLinkDroppedByEditor",
       "html": "<p>x</p>",
       "htmlUtf8Hex": "3c703e783c2f703e"
     },
     {
+      "name": "corpus/nested/link-bold",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><strong>x</strong></a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c7374726f6e673e783c2f7374726f6e673e3c2f613e3c2f703e"
+    },
+    {
       "name": "corpus/nested/link-code",
       "html": "<p><code>x</code></p>",
       "htmlUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/link-italic",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><em>x</em></a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c656d3e783c2f656d3e3c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/link-strike",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><s>x</s></a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c733e783c2f733e3c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/link-underline",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><u>x</u></a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c753e783c2f753e3c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/link-highlight",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><mark>x</mark></a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c6d61726b3e783c2f6d61726b3e3c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/bold-link",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><strong>x</strong></a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c7374726f6e673e783c2f7374726f6e673e3c2f613e3c2f703e"
     },
     {
       "name": "corpus/nested/bold-code",
@@ -3875,6 +4610,11 @@
       "htmlUtf8Hex": "3c703e3c636f64653e783c2f636f64653e3c2f703e"
     },
     {
+      "name": "corpus/nested/italic-link",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><em>x</em></a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c656d3e783c2f656d3e3c2f613e3c2f703e"
+    },
+    {
       "name": "corpus/nested/italic-bold",
       "html": "<p><strong><em>x</em></strong></p>",
       "htmlUtf8Hex": "3c703e3c7374726f6e673e3c656d3e783c2f656d3e3c2f7374726f6e673e3c2f703e"
@@ -3898,6 +4638,11 @@
       "name": "corpus/nested/italic-highlight",
       "html": "<p><em><mark>x</mark></em></p>",
       "htmlUtf8Hex": "3c703e3c656d3e3c6d61726b3e783c2f6d61726b3e3c2f656d3e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/strike-link",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><s>x</s></a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c733e783c2f733e3c2f613e3c2f703e"
     },
     {
       "name": "corpus/nested/strike-bold",
@@ -3925,6 +4670,11 @@
       "htmlUtf8Hex": "3c703e3c733e3c6d61726b3e783c2f6d61726b3e3c2f733e3c2f703e"
     },
     {
+      "name": "corpus/nested/underline-link",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><u>x</u></a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c753e783c2f753e3c2f613e3c2f703e"
+    },
+    {
       "name": "corpus/nested/underline-bold",
       "html": "<p><strong><u>x</u></strong></p>",
       "htmlUtf8Hex": "3c703e3c7374726f6e673e3c753e783c2f753e3c2f7374726f6e673e3c2f703e"
@@ -3948,6 +4698,11 @@
       "name": "corpus/nested/underline-highlight",
       "html": "<p><u><mark>x</mark></u></p>",
       "htmlUtf8Hex": "3c703e3c753e3c6d61726b3e783c2f6d61726b3e3c2f753e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/highlight-link",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><mark>x</mark></a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c6d61726b3e783c2f6d61726b3e3c2f613e3c2f703e"
     },
     {
       "name": "corpus/nested/highlight-bold",
@@ -3988,6 +4743,16 @@
       "name": "corpus/nested/chain-italic-italic",
       "html": "<p><em>x</em></p>",
       "htmlUtf8Hex": "3c703e3c656d3e783c2f656d3e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/chain-highlight-underline-strike-italic-bold-link",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><strong><em><s><u><mark>x</mark></u></s></em></strong></a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c7374726f6e673e3c656d3e3c733e3c753e3c6d61726b3e783c2f6d61726b3e3c2f753e3c2f733e3c2f656d3e3c2f7374726f6e673e3c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/chain-link-bold-italic-strike-underline-highlight",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><strong><em><s><u><mark>x</mark></u></s></em></strong></a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c7374726f6e673e3c656d3e3c733e3c753e3c6d61726b3e783c2f6d61726b3e3c2f753e3c2f733e3c2f656d3e3c2f7374726f6e673e3c2f613e3c2f703e"
     },
     {
       "name": "corpus/nested/chain-underline-italic-bold",
@@ -4448,6 +5213,11 @@
       "name": "corpus/nested/bulletInTaskItem",
       "html": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>a</p><ul><li><p>b</p></li></ul></div></li></ul><p></p>",
       "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e613c2f703e3c756c3e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/linkInNestedItem",
+      "html": "<ul><li><p>a</p><ul><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a></p></li></ul></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c756c3e3c6c693e3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e623c2f613e3c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
       "name": "corpus/nested/codeInNestedItem",
@@ -5615,9 +6385,19 @@
       "htmlUtf8Hex": "3c756c3e3c6c693e3c703e3c2f703e3c2f6c693e3c2f756c3e3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e623c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
+      "name": "corpus/checklist/withLink",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>a</p></div></li></ul><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">l</a></p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e613c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e6c3c2f613e3c2f703e"
+    },
+    {
       "name": "corpus/checklist/withUnderline",
       "html": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>a</p></div></li></ul><p><u>u</u></p>",
       "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e613c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c753e753c2f753e3c2f703e"
+    },
+    {
+      "name": "corpus/checklist/linkInTaskItem",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">a</a></p></div></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e613c2f613e3c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
       "name": "corpus/checklist/codeInTaskItem",
@@ -5633,6 +6413,11 @@
       "name": "corpus/checklist/strikeInTaskItem",
       "html": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p><s>a</s></p></div></li></ul><p></p>",
       "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e3c733e613c2f733e3c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/checklist/linkInTaskItemInBullet",
+      "html": "<ul><li><p>a</p><ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a></p></div></li></ul></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e623c2f613e3c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
       "name": "corpus/checklist/returnAtEndOfItem",
@@ -7808,6 +8593,886 @@
       "name": "corpus/mark/arrowRightAtTheEndOfUnderline",
       "html": "<p>a<u>bc</u></p>",
       "htmlUtf8Hex": "3c703e613c753e62633c2f753e3c2f703e"
+    },
+    {
+      "name": "corpus/link/scheme-https",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">x</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/scheme-http",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.com\">x</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/scheme-mailto",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"mailto:someone@example.com\">x</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d226d61696c746f3a736f6d656f6e65406578616d706c652e636f6d223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/scheme-tel",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"tel:+15551234\">x</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2274656c3a2b3135353531323334223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/scheme-ftp",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"ftp://example.com/f\">x</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d226674703a2f2f6578616d706c652e636f6d2f66223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/scheme-sms",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"sms:123\">x</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22736d733a313233223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/scheme-xmpp",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"xmpp:a@example.com\">x</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22786d70703a61406578616d706c652e636f6d223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/scheme-relativePath",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"/notes/1\">x</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d222f6e6f7465732f31223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/scheme-fragment",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"#top\">x</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2223746f70223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/scheme-bareDomain",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"example.com\">x</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d226578616d706c652e636f6d223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/scheme-query",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"?q=1\">x</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d223f713d31223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/scheme-uppercaseScheme",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"HTTPS://EXAMPLE.COM/\">x</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2248545450533a2f2f4558414d504c452e434f4d2f223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/scheme-digitInScheme",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"a1:b\">x</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2261313a62223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/droppedByEditor-javascript",
+      "html": "<p>axb</p>",
+      "htmlUtf8Hex": "3c703e6178623c2f703e"
+    },
+    {
+      "name": "corpus/link/droppedByEditor-javascriptMixedCase",
+      "html": "<p>axb</p>",
+      "htmlUtf8Hex": "3c703e6178623c2f703e"
+    },
+    {
+      "name": "corpus/link/droppedByEditor-data",
+      "html": "<p>axb</p>",
+      "htmlUtf8Hex": "3c703e6178623c2f703e"
+    },
+    {
+      "name": "corpus/link/droppedByEditor-vbscript",
+      "html": "<p>axb</p>",
+      "htmlUtf8Hex": "3c703e6178623c2f703e"
+    },
+    {
+      "name": "corpus/link/droppedByEditor-matrix",
+      "html": "<p>axb</p>",
+      "htmlUtf8Hex": "3c703e6178623c2f703e"
+    },
+    {
+      "name": "corpus/link/droppedByEditor-unknownScheme",
+      "html": "<p>axb</p>",
+      "htmlUtf8Hex": "3c703e6178623c2f703e"
+    },
+    {
+      "name": "corpus/link/droppedByEditor-javascriptWithTab",
+      "html": "<p>axb</p>",
+      "htmlUtf8Hex": "3c703e6178623c2f703e"
+    },
+    {
+      "name": "corpus/link/droppedByEditor-empty",
+      "html": "<p>axb</p>",
+      "htmlUtf8Hex": "3c703e6178623c2f703e"
+    },
+    {
+      "name": "corpus/link/noHrefDroppedByEditor",
+      "html": "<p>x</p>",
+      "htmlUtf8Hex": "3c703e783c2f703e"
+    },
+    {
+      "name": "corpus/link/titleAndClassDropped",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/relRewritten",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/hrefEntities",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/?a=1&amp;b=&quot;2&quot;&amp;c='3'\">x</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f3f613d3126616d703b623d2671756f743b322671756f743b26616d703b633d273327223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/hrefNbspAndUnicode",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/caf\u00e9/&nbsp;x\">x</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f636166c3a92f266e6273703b78223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/hrefSpacesTrimmed",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/a b\">x</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f612062223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/emoji",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">\ud83d\udc69\u200d\ud83d\udcbb caf\u00e9</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223ef09f91a9e2808df09f92bb20636166c3a93c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/withBoldInside",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\"><strong>b</strong>c</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e3c7374726f6e673e623c2f7374726f6e673e633c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/boldAroundTwoLinks",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\"><strong>a</strong></a><strong> </strong><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://b.com\"><strong>b</strong></a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d223e3c7374726f6e673e613c2f7374726f6e673e3c2f613e3c7374726f6e673e203c2f7374726f6e673e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f622e636f6d223e3c7374726f6e673e623c2f7374726f6e673e3c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/acrossAHardBreak",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">a<br>b</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e613c62723e623c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/twoNeighboursTwoTargets",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\">a</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://b.com\">b</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d223e613c2f613e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f622e636f6d223e623c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/twoNeighboursOneTarget",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\">ab</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d223e61623c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/inAHeading",
+      "html": "<h2>see <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></h2><p></p>",
+      "htmlUtf8Hex": "3c68323e736565203c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/link/inAListItem",
+      "html": "<ul><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/link/inATickedTaskItem",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p></div></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/link/codeInsideDropsTheLink",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">a</a><code>b</code><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">c</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e613c2f613e3c636f64653e623c2f636f64653e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e633c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/classStripped",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/typeAtItsEnd",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/typeKeysAtItsEnd",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/typeASpaceAtItsEnd",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/typeAWordThenASpaceAtItsEnd",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/typeTextEndingInASpaceAtItsEnd",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/typeASpaceInsideIt",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/typeAtItsStart",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/typeInsideIt",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/typeAtTheStartOfTheParagraph",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">ab</a>c</p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e61623c2f613e633c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/typeAtTheEndOfTheParagraph",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a></p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/typeAQuoteAtItsEnd",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a></p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/typeAnEmDashAtItsEnd",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a></p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/typeAtTheEndOfBoldInIt",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\"><strong>ab</strong></a>c</p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d223e3c7374726f6e673e61623c2f7374726f6e673e3c2f613e633c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/typeBetweenTwoLinks",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\">ab</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://b.com\">cd</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d223e61623c2f613e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f622e636f6d223e63643c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/typeOverItsEnd",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/typeOverAllOfIt",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/typeOverItFromBefore",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/typeOverItsEndAndBeyond",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/typeKeysOverAllOfIt",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/backspaceAllThenType",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/backspaceItsLastLetterThenType",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/pasteTextAtItsEnd",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/pasteTextEndingInASpaceAtItsEnd",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/enterInsideThenType",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/enterAtItsEndThenType",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/hardBreakAtItsEndThenType",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a></p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/hardBreakInsideThenType",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a></p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/hardBreakInBoldThenType",
+      "html": "<p><strong>ab</strong></p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e61623c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/hardBreakAtTheEndOfBoldThenType",
+      "html": "<p><strong>ab</strong>c</p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e61623c2f7374726f6e673e633c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/enterBeforeBoldThenType",
+      "html": "<p>a<strong>b</strong></p>",
+      "htmlUtf8Hex": "3c703e613c7374726f6e673e623c2f7374726f6e673e3c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/enterBeforeALinkThenType",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/enterAtTheStartOfALinkThenType",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">ab</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e61623c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/enterInsideALinkInAListItem",
+      "html": "<ul><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">ab</a></p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e61623c2f613e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/arrowRightAtTheEnd",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a></p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/arrowRightInAHeading",
+      "html": "<p>z</p><h1><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a></h1><p></p>",
+      "htmlUtf8Hex": "3c703e7a3c2f703e3c68313e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e3c2f68313e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/codeOverALink",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/codeAtACaretInALink",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/boldOverALink",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/boldAtACaretInALink",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/highlightPartOfALink",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/linkASelection",
+      "html": "<p>abcd</p>",
+      "htmlUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/linkASelectionNormalized",
+      "html": "<p>abcd</p>",
+      "htmlUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/linkMailto",
+      "html": "<p>abcd</p>",
+      "htmlUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/linkTel",
+      "html": "<p>abcd</p>",
+      "htmlUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/linkAtACaretInsertsTheAddress",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/linkAtACaretThenType",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/linkAtACaretThenTypeKeys",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/linkAtTheStartOfAnEmptyNote",
+      "html": "<p></p>",
+      "htmlUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/changeWithTheCaretInside",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/changeWithTheCaretAtItsEnd",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/changeWithTheCaretAtItsStart",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/changeWithPartOfItSelected",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/removeWithTheCaretInside",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/removeWithTheCaretAtItsEnd",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/removeWithTheCaretAtItsStart",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/removeWithPartOfItSelected",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/removeInAHeading",
+      "html": "<h2><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">ab</a></h2><p></p>",
+      "htmlUtf8Hex": "3c68323e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e61623c2f613e3c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/removeOneOfTwoNeighbours",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\">ab</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://b.com\">cd</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d223e61623c2f613e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f622e636f6d223e63643c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/changeOneOfTwoNeighbours",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.com\">ab</a><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://b.com\">cd</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f612e636f6d223e61623c2f613e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f622e636f6d223e63643c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/linkOverPartOfALink",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/linkFromInsideALinkOut",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/linkAcrossParagraphs",
+      "html": "<p>ab</p><p>cd</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e3c703e63643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/linkAcrossListItems",
+      "html": "<ul><li><p>ab</p></li><li><p>cd</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/linkOverCode",
+      "html": "<p><code>ab</code>cd</p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e63643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/linkOverBold",
+      "html": "<p><strong>ab</strong>cd</p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e61623c2f7374726f6e673e63643c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/linkOverAHardBreak",
+      "html": "<p>a<br>b</p>",
+      "htmlUtf8Hex": "3c703e613c62723e623c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/linkInAHeading",
+      "html": "<h2>ab</h2><p></p>",
+      "htmlUtf8Hex": "3c68323e61623c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/linkInATickedTaskItem",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>ab</p></div></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e61623c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/linkInANestedItem",
+      "html": "<ul><li><p>a</p><ul><li><p>bc</p></li></ul></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c756c3e3c6c693e3c703e62633c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/linkEdit/linkThenRemoveIt",
+      "html": "<p>abcd</p>",
+      "htmlUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "corpus/autolink/aDomainThenASpace",
+      "html": "<p></p>",
+      "htmlUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/autolink/typedInOneGo",
+      "html": "<p>z</p>",
+      "htmlUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "corpus/autolink/aFullAddress",
+      "html": "<p></p>",
+      "htmlUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/autolink/noSpaceNoLink",
+      "html": "<p></p>",
+      "htmlUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/autolink/anEmail",
+      "html": "<p>z</p>",
+      "htmlUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "corpus/autolink/notATopLevelDomain",
+      "html": "<p>z</p>",
+      "htmlUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "corpus/autolink/aTrailingDot",
+      "html": "<p>z</p>",
+      "htmlUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "corpus/autolink/inParentheses",
+      "html": "<p>z</p>",
+      "htmlUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "corpus/autolink/inSmartQuotes",
+      "html": "<p>z</p>",
+      "htmlUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "corpus/autolink/beforeTheClosingQuote",
+      "html": "<p></p>",
+      "htmlUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/autolink/afterAnEmDash",
+      "html": "<p>z</p>",
+      "htmlUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "corpus/autolink/anIPAddress",
+      "html": "<p>z</p>",
+      "htmlUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "corpus/autolink/localhost",
+      "html": "<p>z</p>",
+      "htmlUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "corpus/autolink/javascript",
+      "html": "<p>z</p>",
+      "htmlUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "corpus/autolink/ftpAndWww",
+      "html": "<p>z</p>",
+      "htmlUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "corpus/autolink/anInternationalDomain",
+      "html": "<p>z</p>",
+      "htmlUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "corpus/autolink/thenEnter",
+      "html": "<p></p>",
+      "htmlUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/autolink/enterInTheMiddle",
+      "html": "<p>see example.org(now)</p>",
+      "htmlUtf8Hex": "3c703e736565206578616d706c652e6f7267286e6f77293c2f703e"
+    },
+    {
+      "name": "corpus/autolink/enterAfterTheWord",
+      "html": "<p>example.org(now)</p>",
+      "htmlUtf8Hex": "3c703e6578616d706c652e6f7267286e6f77293c2f703e"
+    },
+    {
+      "name": "corpus/autolink/enterInsideTheWord",
+      "html": "<p>example.org</p>",
+      "htmlUtf8Hex": "3c703e6578616d706c652e6f72673c2f703e"
+    },
+    {
+      "name": "corpus/autolink/thenAHardBreak",
+      "html": "<p></p>",
+      "htmlUtf8Hex": "3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/autolink/inAListItem",
+      "html": "<ul><li><p>z</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e7a3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/autolink/inAHeading",
+      "html": "<h1>z</h1><p></p>",
+      "htmlUtf8Hex": "3c68313e7a3c2f68313e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/autolink/afterBold",
+      "html": "<p><strong>see</strong>z</p>",
+      "htmlUtf8Hex": "3c703e3c7374726f6e673e7365653c2f7374726f6e673e7a3c2f703e"
+    },
+    {
+      "name": "corpus/autolink/inCode",
+      "html": "<p><code>ab</code>z</p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e7a3c2f703e"
+    },
+    {
+      "name": "corpus/autolink/afterALink",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/autolink/aSpaceAfterExistingText",
+      "html": "<p>example.org(z)</p>",
+      "htmlUtf8Hex": "3c703e6578616d706c652e6f7267287a293c2f703e"
+    },
+    {
+      "name": "corpus/autolink/aSpaceBeforeTheWord",
+      "html": "<p>xexample.org</p>",
+      "htmlUtf8Hex": "3c703e786578616d706c652e6f72673c2f703e"
+    },
+    {
+      "name": "corpus/autolink/aSpaceInsideALink",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a></p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e6f7267223e6578616d706c652e6f72673c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/autolink/pastedSpace",
+      "html": "<p>example.org(z)</p>",
+      "htmlUtf8Hex": "3c703e6578616d706c652e6f7267287a293c2f703e"
+    },
+    {
+      "name": "corpus/autolink/backspaceThenSpace",
+      "html": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"http://example.org\">example.org</a> xz</p>",
+      "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d22687474703a2f2f6578616d706c652e6f7267223e6578616d706c652e6f72673c2f613e20787a3c2f703e"
+    },
+    {
+      "name": "corpus/autolink/aLetterAfterTheWord",
+      "html": "<p>example.org(z)</p>",
+      "htmlUtf8Hex": "3c703e6578616d706c652e6f7267287a293c2f703e"
+    },
+    {
+      "name": "corpus/autolink/linkThenBackspaceUnderIt",
+      "html": "<p>z</p>",
+      "htmlUtf8Hex": "3c703e7a3c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/aBareDomain",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/anAddressInsideText",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/anEmailInsideText",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/anAddressOverASelectionWithASpace",
+      "html": "<p>abcd</p>",
+      "htmlUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/anAddressOverPartOfALink",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/anAddressIntoCode",
+      "html": "<p><code>abcd</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e616263643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/anAddressOverASelectionThenType",
+      "html": "<p>abcd</p>",
+      "htmlUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/htmlLinkOverASelectionThenType",
+      "html": "<p>abcd</p>",
+      "htmlUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/anAddressOverASelectionInCode",
+      "html": "<p><code>abcd</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e616263643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/linesWithAnAddressLast",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/anAddressAfterAWord",
+      "html": "<p>example.org</p>",
+      "htmlUtf8Hex": "3c703e6578616d706c652e6f72673c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/markdownLink",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/markdownLinkWithATitle",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/markdownJavascriptLink",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/markdownLinkInHtml",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/htmlFtpLink",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/htmlRelativeLink",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/htmlDataLink",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/htmlNoHref",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/htmlEmptyHref",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/htmlJavascriptWithATab",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/htmlUppercase",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/htmlTel",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/htmlHrefWithSpaces",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/htmlHrefEntities",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/htmlHrefNbsp",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/htmlHrefAngleBrackets",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/htmlTargetSelf",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/htmlBoldInsideALink",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/htmlUnderlinedLink",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/htmlLinkIntoCode",
+      "html": "<p><code>ab</code></p>",
+      "htmlUtf8Hex": "3c703e3c636f64653e61623c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/htmlLinkAndAnAddress",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/htmlLinkIntoALink",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">bc</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e62633c2f613e643c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/htmlTwoParagraphsWithLinks",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/htmlLinkAroundAHeading",
+      "html": "<p>ab</p>",
+      "htmlUtf8Hex": "3c703e61623c2f703e"
     }
   ]
 }

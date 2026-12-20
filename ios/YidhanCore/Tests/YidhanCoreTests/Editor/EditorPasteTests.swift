@@ -31,9 +31,17 @@ import Testing
         #expect(saved == "<p>aclickb</p>")
     }
 
-    @Test func anHTTPSLinkLeavesOnlyItsText() throws {
+    /// A link keeps its target in the web's form; its own `target` and `rel` go (171-2).
+    @Test func anHTTPSLinkKeepsItsTargetInTheWebsForm() throws {
         let saved = try Self.pasted(.html(#"<p><a href="https://example.com/" target="_blank" rel="noopener">site</a></p>"#))
-        #expect(saved == "<p>asiteb</p>")
+        #expect(saved == #"<p>a<a target="_blank" rel="noopener noreferrer" href="https://example.com/">site</a>b</p>"#)
+    }
+
+    /// A target the iOS gate would refuse is not linked, so the note stays editable.
+    @Test func aLinkTheGateWouldRefuseLeavesOnlyItsText() throws {
+        #expect(try Self.pasted(.html(#"<a href="https://a.com/?x=&lt;b&gt;">x</a>"#)) == "<p>axb</p>")
+        #expect(try Self.pasted(.html(#"<a href="data:text/html,x">x</a>"#)) == "<p>axb</p>")
+        #expect(try Self.pasted(.html(#"<a href="  ">x</a>"#)) == "<p>axb</p>")
     }
 
     @Test func anImageLeavesNothing() throws {
@@ -128,13 +136,25 @@ import Testing
         for piece in [NoteHTMLSerializer.taskItemOpen(checked: true), NoteHTMLSerializer.taskItemOpen(checked: false), "<ul data-type=\"taskList\">", "</div></li>"] {
             scaffolding = scaffolding.replacingOccurrences(of: piece, with: "")
         }
+        // So is a link in the one form the web writes, with a target its gate keeps (171-2).
+        // The fidelity gate above has already opened it; take the markup out the same way.
+        let linkOpen = try Regex(#"<a target="_blank" rel="noopener noreferrer" href="([^"]*)">"#)
+        for match in scaffolding.matches(of: linkOpen) {
+            let href = String(match.output[1].substring ?? "")
+                .replacingOccurrences(of: "&quot;", with: "\"").replacingOccurrences(of: "&nbsp;", with: "\u{00A0}").replacingOccurrences(of: "&amp;", with: "&")
+            if !LinkHref.isKeptByWeb(href) || href.lowercased().filter({ !$0.isWhitespace }).hasPrefix("javascript:") {
+                Issue.record("a link the web would not keep after \(label): \(saved)")
+            }
+        }
+        scaffolding = scaffolding.replacing(linkOpen, with: "").replacingOccurrences(of: "</a>", with: "")
         let lower = scaffolding.lowercased()
         for banned in PasteFuzz.banned where lower.contains(banned) {
             Issue.record("\(banned) reached the note after \(label): \(saved)")
         }
         for block in slice.blocks {
             // The editor's marks, and inline code only alone (171-1).
-            for inline in block.inlines where !inline.marks.isSubset(of: [.bold, .italic, .underline, .strike, .code, .highlight])
+            for inline in block.inlines where !inline.marks.withoutLink.isSubset(of: [.bold, .italic, .underline, .strike, .code, .highlight])
+                || (inline.marks.link.map { !LinkHref.isKeptByWeb($0) } ?? false)
                 || (inline.marks.contains(.code) && inline.marks != .code) {
                 Issue.record("a mark outside the subset: \(label)")
             }
@@ -146,12 +166,13 @@ import Testing
     @Test func attributedTextKeepsTheEditorsMarksAndLinesOnly() throws {
         let text = NSMutableAttributedString()
         text.append(NSAttributedString(string: "plain ", attributes: [PasteSlice.fontKey: PasteFuzz.font(bold: false, italic: false)]))
-        // A link's underline is the link's, not the text's: neither comes along.
+        // A link's underline is the link's, not the text's: the link comes along, the
+        // underline does not (171-2).
         text.append(NSAttributedString(string: "bold", attributes: [PasteSlice.fontKey: PasteFuzz.font(bold: true, italic: false), .link: URL(string: "https://example.com/")!, NSAttributedString.Key("NSUnderline"): 1]))
         text.append(NSAttributedString(string: "\nitalic\u{2028}next\u{FFFC}", attributes: [PasteSlice.fontKey: PasteFuzz.font(bold: false, italic: true), NSAttributedString.Key("NSUnderline"): 1]))
         text.append(NSAttributedString(string: " struck", attributes: [NSAttributedString.Key("NSStrikethrough"): 1, NSAttributedString.Key("NSBackgroundColor"): 1]))
         let saved = try Self.pasted(.attributed(text), into: "<p></p>", at: NSRange(location: 0, length: 0))
-        #expect(saved == "<p>plain <strong>bold</strong></p><p><em><u>italic<br>next</u></em><s> struck</s></p>")
+        #expect(saved == #"<p>plain <a target="_blank" rel="noopener noreferrer" href="https://example.com/"><strong>bold</strong></a></p><p><em><u>italic<br>next</u></em><s> struck</s></p>"#)
     }
 
     @Test func attributedListMarkersBecomeItems() throws {

@@ -11,8 +11,8 @@ import Foundation
 //   paragraph's kind is read from its `\n`. The last paragraph has none, so its kind is
 //   kept beside the string (`EditorEngine.lastBlock`); that is how an empty last heading
 //   or list item keeps its type.
-// - Text and hard breaks carry `.yidhanMarks` when they are bold or italic. A `\n`
-//   never does.
+// - Text and hard breaks carry `.yidhanMarks` when they have marks, and `.yidhanLink`
+//   when they are a link (171-2). A `\n` never carries either.
 //
 // These are the semantic attributes, and the only ones read back into the model. The
 // app derives fonts, colours and paragraph styles from them and never reads those back.
@@ -25,6 +25,9 @@ extension NSAttributedString.Key {
     public static let yidhanBlock = NSAttributedString.Key("YidhanBlock")
     /// `EditableMarks.rawValue` as an `NSNumber`. Absent means no marks.
     public static let yidhanMarks = NSAttributedString.Key("YidhanMarks")
+    /// `EditableMarks.link`, the link's `href`, as a string (171-2). Absent means no link.
+    /// Set and read only through `EditorText.setMarks` and `EditorText.marks(at:in:)`.
+    public static let yidhanLink = NSAttributedString.Key("YidhanLink")
 }
 
 /// What one paragraph of the text view is.
@@ -260,8 +263,33 @@ public enum EditorText {
 
     static func attributes(block: String, marks: EditableMarks) -> [NSAttributedString.Key: Any] {
         var attributes: [NSAttributedString.Key: Any] = [.yidhanBlock: block]
-        if !marks.isEmpty { attributes[.yidhanMarks] = NSNumber(value: marks.rawValue) }
+        if marks.rawValue != 0 { attributes[.yidhanMarks] = NSNumber(value: marks.rawValue) }
+        if let link = marks.link { attributes[.yidhanLink] = link }
         return attributes
+    }
+
+    /// Gives a range these marks, link included, replacing the marks it had.
+    public static func setMarks(_ marks: EditableMarks, range: NSRange, in text: NSMutableAttributedString) {
+        guard range.length > 0 else { return }
+        if marks.rawValue == 0 {
+            text.removeAttribute(.yidhanMarks, range: range)
+        } else {
+            text.addAttribute(.yidhanMarks, value: NSNumber(value: marks.rawValue), range: range)
+        }
+        if let link = marks.link {
+            text.addAttribute(.yidhanLink, value: link, range: range)
+        } else {
+            text.removeAttribute(.yidhanLink, range: range)
+        }
+    }
+
+    /// The longest run from `index` that has the same marks, link included, within `limit`.
+    public static func markRun(at index: Int, in text: NSAttributedString, within limit: NSRange) -> NSRange {
+        var marksRun = NSRange()
+        var linkRun = NSRange()
+        _ = text.attribute(.yidhanMarks, at: index, longestEffectiveRange: &marksRun, in: limit)
+        _ = text.attribute(.yidhanLink, at: index, longestEffectiveRange: &linkRun, in: limit)
+        return NSIntersectionRange(marksRun, linkRun)
     }
 
     // MARK: Text to model
@@ -306,8 +334,9 @@ public enum EditorText {
     }
 
     public static func marks(at index: Int, in text: NSAttributedString) -> EditableMarks {
-        guard let number = text.attribute(.yidhanMarks, at: index, effectiveRange: nil) as? NSNumber else { return [] }
-        return EditableMarks(rawValue: number.uint8Value)
+        let number = text.attribute(.yidhanMarks, at: index, effectiveRange: nil) as? NSNumber
+        let link = text.attribute(.yidhanLink, at: index, effectiveRange: nil) as? String
+        return EditableMarks(rawValue: number?.uint8Value ?? 0, link: link)
     }
 
     private static func inlineContent(of range: NSRange, in text: NSAttributedString) -> [EditableInline] {

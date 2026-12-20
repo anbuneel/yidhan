@@ -90,13 +90,13 @@ import Testing
     }
 
     @Test func aNoteOutsideTheSubsetOpensReadOnlyWithItsReason() throws {
-        let fields = try Self.row("<p><a href=\"https://example.com/\">x</a></p>")
+        let fields = try Self.row("<p><a href=\"javascript:alert(1)\">x</a></p>")
         guard case .readOnly(let note) = try NoteScreenOpening.open(fields, noteId: Self.noteId, userId: StoreKit.userId, keys: StoreKit.key(), mayEdit: true) else {
             Issue.record("not read-only")
             return
         }
         #expect(note.why == .outsideSubset(.link))
-        #expect(NoteScreenCopy.reason(note.why) == "This note has a link.")
+        #expect(NoteScreenCopy.reason(note.why) == "This note has a link the iPhone editor cannot keep.")
     }
 
     @Test func ciphertextThatWillNotOpenIsLocked() throws {

@@ -37,6 +37,7 @@ on:
       - 'src/data/passphraseWords.ts'
       - 'src/components/PassphraseSetup.tsx'
       - 'scripts/note-html-corpus.mjs'
+      - 'scripts/linkify-vectors.mjs'
       - 'scripts/backup-restore-fixture.mjs'
       - 'src/hooks/useImport.ts'
       - 'src/test/noteHtmlPipeline.ts'
@@ -61,6 +62,7 @@ on:
       - 'src/data/passphraseWords.ts'
       - 'src/components/PassphraseSetup.tsx'
       - 'scripts/note-html-corpus.mjs'
+      - 'scripts/linkify-vectors.mjs'
       - 'scripts/backup-restore-fixture.mjs'
       - 'src/hooks/useImport.ts'
       - 'src/test/noteHtmlPipeline.ts'
@@ -112,6 +114,11 @@ jobs:
       # in ci.yml's test run.
       - name: Check the note HTML corpus
         run: node scripts/note-html-corpus.mjs --check
+
+      # linkify-vectors.json is what linkifyjs, the web editor's autolinker, finds today.
+      # If linkifyjs changes, this fails until the file is rewritten and Linkify.swift matches.
+      - name: Check the linkify vectors
+        run: node scripts/linkify-vectors.mjs --check
 
       # web-backup-restore.json is a .yidhan backup the web sealed, what the web importer
       # stores for it, the payloads it refuses and what sanitizeHtml returns. If the
