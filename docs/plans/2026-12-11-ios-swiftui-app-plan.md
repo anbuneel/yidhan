@@ -320,8 +320,8 @@ starting a session, so two sessions do not build the same thing.
 | 169 | 5 | 5 | 0 | (1) Recovery-key unlock, migration, key-check upgrade. (2) Google and GitHub. (3) Sign in with Apple, on iOS and the web. (4) The Apple code exchange function, token table and worker revocation. (5) Account setup on the phone; deletion request and cancel |
 | 172 | 4 | 1 | 3 | (1) Tags, pin, delete, trash. (2) Search. (3) Letters, as a PR. (4) Export and settings |
 | 178 | 2 | 2 | 0 | (1) Nested bullet and numbered lists: model, gate, serializer, keys, indent and outdent, as a PR. (2) Checklists: task items, tap to tick, the checklist button, nested and mixed task nesting, as a PR. 178-1 merged as #375 on 2026-12-18; 178-2 merged as #376 on 2026-12-19. Owed before 105: the device checks, and the reader's task item spacing |
-| 171 | 4 | 4 | 0 | (1) Marks: underline, strike, inline code, highlight. (2) Links. (3) Blocks: blockquotes, code blocks, horizontal rules. (4) Text alignment, and list items with more than one paragraph. Each is a PR: each changes the fidelity gate and the corpus. Started 2026-12-19 |
-| 173 | 2 | 2 | 0 | (1) Encrypted `.yidhan` backups: create and restore, as a PR. (2) Markdown and account JSON export, as a PR. Started 2026-12-19 |
+| 171 | 4 | 4 | 0 | (1) Marks: underline, strike, inline code, highlight. (2) Links. (3) Blocks: blockquotes, code blocks, horizontal rules. (4) Text alignment, and list items with more than one paragraph. Each is a PR: each changes the fidelity gate and the corpus. Started 2026-12-19; 171-1 merged as #384 the same day |
+| 173 | 2 | 2 | 0 | (1) Encrypted `.yidhan` backups: create and restore, as a PR. (2) Markdown and account JSON export, as a PR. Started 2026-12-19; 173-1 merged as #383 the same day |
 | 106 | 1 | 1 | 0 | Face ID, as one PR |
 | 105 | 1 | 0 | 1 | Privacy manifest, labels, the device checklist |
 
@@ -797,7 +797,13 @@ widens the subset only as far as it can keep the stored HTML byte for byte.
   fidelity gate, the serializer with ProseMirror's fixed order for nested marks, the
   toolbar, and paste coerced to the wider subset. Every key and command is recorded on
   the web's headless Tiptap in `scripts/note-html-corpus.mjs` and replayed on iOS, as
-  in 178.
+  in 178. **Merged as #384 on 2026-12-19.** The stored forms are `<u>`, `<s>`, `<code>`
+  and a bare `<mark>`; mark order, outermost first, is bold, code, italic, strike,
+  underline, highlight; code takes no other mark. The toolbar stays one scrolling row,
+  and every button's hit area is 44 pt. Bold, Italic and the four new marks sit past
+  the first screen of that row; the order is an open design question for the owner.
+  On the simulator the self-check passes 54 of 54 and the marks match the reader in
+  light and dark. Not checked: a hardware keyboard, and a real iPhone.
 - **171-2, links.** The stored `<a>` form exactly as the sanitizer leaves it. Add,
   change and remove a link. A tap in the editor places the caret; opening the link is
   a separate, explicit action. A link with a scheme the web refuses is never made
@@ -829,6 +835,14 @@ envelope and its vectors are already in the encryption contract (165-3). Two PRs
   A restore follows the web importer's rules (`useImport.ts`): the same limits, the
   same schema checks, and the same handling of a note that already exists. Restored
   notes are encrypted with the account key and queued like any other write.
+  **Merged as #383 on 2026-12-19.** The file is the web's v2 account export in the
+  web's envelope. A backup over 1,000 notes or 10 MiB is split into parts, each sealed
+  on its own under the same passphrase, because the web's import screen refuses a
+  larger file. Every restored note is new, as on the web, so restoring twice gives two
+  copies; tags match by name, ignoring case. Unlike the web, the restore is one
+  transaction: all of it or none. Codex did not review this PR (usage limit); the
+  Claude bot and one independent review did. Not checked: the real share sheet and
+  Files picker, and a real iPhone.
 - **173-2, Markdown and account JSON.** Export the library as Markdown and as the
   account JSON, in the web's formats, through the share sheet.
 
