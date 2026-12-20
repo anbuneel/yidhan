@@ -23903,6 +23903,72 @@
       "storedUtf8Hex": "3c703e3c636f64653e616263643c2f636f64653e3c2f703e"
     },
     {
+      "name": "linkPaste/anAddressOverASelectionThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abcd</p>",
+      "stored": "<p>abcd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "pasteText": "https://example.com/"
+        },
+        {
+          "type": "X"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">X</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "linkPaste/htmlLinkOverASelectionThenType",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>abcd</p>",
+      "stored": "<p>abcd</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "pasteHTML": "<a href=\"https://example.com/\">x</a>"
+        },
+        {
+          "type": "X"
+        }
+      ],
+      "storedAfterEdit": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">xX</a>d</p>",
+      "caretAfterEdit": [
+        0,
+        3
+      ],
+      "storedUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
       "name": "linkPaste/anAddressOverASelectionInCode",
       "source": "edit",
       "expect": "editable",

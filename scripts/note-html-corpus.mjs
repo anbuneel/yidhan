@@ -1579,6 +1579,10 @@ function linkEdits() {
     edit('linkPaste/anAddressOverASelectionWithASpace', '<p>abcd</p>', [select([0, 1], [0, 3]), text(' https://example.com/')]),
     edit('linkPaste/anAddressOverPartOfALink', L, [select([0, 1], [0, 2]), text('https://example.org/')]),
     edit('linkPaste/anAddressIntoCode', '<p><code>abcd</code></p>', [at(0, 2), text('https://example.com/')]),
+    // The web's link-on-paste only sets the mark, so the label stays selected and typing
+    // replaces it (171-2 review).
+    edit('linkPaste/anAddressOverASelectionThenType', '<p>abcd</p>', [select([0, 1], [0, 3]), text('https://example.com/'), type('X')]),
+    edit('linkPaste/htmlLinkOverASelectionThenType', '<p>abcd</p>', [select([0, 1], [0, 3]), html('<a href="https://example.com/">x</a>'), type('X')]),
     edit('linkPaste/anAddressOverASelectionInCode', '<p><code>abcd</code></p>', [select([0, 1], [0, 3]), text('https://example.com/')]),
     edit('linkPaste/linesWithAnAddressLast', '<p>ab</p>', [at(0, 1), text('one\nsee example.org')]),
     edit('linkPaste/anAddressAfterAWord', '<p>example.org</p>', [at(0, 11), text(' and more')]),

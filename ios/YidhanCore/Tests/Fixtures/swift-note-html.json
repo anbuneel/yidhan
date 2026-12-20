@@ -4050,6 +4050,16 @@
       "htmlUtf8Hex": "3c703e3c636f64653e616268747470733a2f2f6578616d706c652e636f6d2f63643c2f636f64653e3c2f703e"
     },
     {
+      "name": "listEdit/linkPaste/anAddressOverASelectionThenType",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">X</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e583c2f613e643c2f703e"
+    },
+    {
+      "name": "listEdit/linkPaste/htmlLinkOverASelectionThenType",
+      "html": "<p>a<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">xX</a>d</p>",
+      "htmlUtf8Hex": "3c703e613c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d2f223e78583c2f613e643c2f703e"
+    },
+    {
       "name": "listEdit/linkPaste/anAddressOverASelectionInCode",
       "html": "<p><code>ahttps://example.com/d</code></p>",
       "htmlUtf8Hex": "3c703e3c636f64653e6168747470733a2f2f6578616d706c652e636f6d2f643c2f636f64653e3c2f703e"
@@ -9318,6 +9328,16 @@
       "name": "corpus/linkPaste/anAddressIntoCode",
       "html": "<p><code>abcd</code></p>",
       "htmlUtf8Hex": "3c703e3c636f64653e616263643c2f636f64653e3c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/anAddressOverASelectionThenType",
+      "html": "<p>abcd</p>",
+      "htmlUtf8Hex": "3c703e616263643c2f703e"
+    },
+    {
+      "name": "corpus/linkPaste/htmlLinkOverASelectionThenType",
+      "html": "<p>abcd</p>",
+      "htmlUtf8Hex": "3c703e616263643c2f703e"
     },
     {
       "name": "corpus/linkPaste/anAddressOverASelectionInCode",

@@ -83,13 +83,25 @@ extension EditorEngine {
     /// - An empty slice changes nothing, not even the selection.
     @discardableResult
     public func paste(_ slice: PasteSlice, replacing selection: NSRange) -> Int {
+        NSMaxRange(pasteKeepingSelection(slice, replacing: selection))
+    }
+
+    /// `paste`, returning the selection to show after it: the caret after the pasted
+    /// content, or, when a link pasted over a selection links it, that selection, still
+    /// selected, as the web's `setMark` leaves it. Typing then replaces the label.
+    @discardableResult
+    public func pasteKeepingSelection(_ slice: PasteSlice, replacing selection: NSRange) -> NSRange {
         let range = EditorText.graphemeAligned(selection, in: string)
-        guard !slice.isEmpty else { return NSMaxRange(range) }
+        guard !slice.isEmpty else { return NSRange(location: NSMaxRange(range), length: 0) }
         if let href = linkOnPaste(slice, over: range) {
             // A link pasted over a selection links the selection and keeps its text.
             setLink(href, over: range)
-            return NSMaxRange(range)
+            return range
         }
+        return NSRange(location: pasteSlice(slice, over: range), length: 0)
+    }
+
+    private func pasteSlice(_ slice: PasteSlice, over range: NSRange) -> Int {
         storage.beginEditing()
         defer { storage.endEditing() }
         let caret = range.length > 0 ? replace(range, with: "", marks: []) : range.location

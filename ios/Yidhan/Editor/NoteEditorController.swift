@@ -462,7 +462,7 @@ final class NoteEditorController: NSObject {
         guard textView.isEditable, !slice.isEmpty else { return }
         perform(name) {
             let selection = textView.selectedRange
-            return NSRange(location: engine.paste(slice, replacing: selection), length: 0)
+            return engine.pasteKeepingSelection(slice, replacing: selection)
         }
     }
 

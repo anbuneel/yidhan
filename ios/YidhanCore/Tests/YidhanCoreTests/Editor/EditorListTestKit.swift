@@ -233,7 +233,7 @@ final class EditorDriver {
 
     /// A paste, as the app's `paste(_:)` sends it to the engine.
     func paste(_ slice: PasteSlice) {
-        at(engine.paste(slice, replacing: selection))
+        select(engine.pasteKeepingSelection(slice, replacing: selection))
         session.contentDidChange()
     }
 
