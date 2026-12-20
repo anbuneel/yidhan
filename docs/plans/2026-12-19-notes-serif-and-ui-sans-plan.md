@@ -1,16 +1,23 @@
-Status: PROPOSAL
+Status: ACTIVE
 Last verified: 2026-12-19
 
 # Type: Piazzolla for notes, Commissioner for the interface
 
 A plan to replace Newsreader with Piazzolla, and to set the interface in a sans,
-Commissioner. Nothing here is implemented. It stays a PROPOSAL until the owner accepts
-it and an ACTIVE slot is free: two plans are ACTIVE today and `MAX_ACTIVE_PLANS` is 2.
+Commissioner. The owner accepted it on 2026-12-19 (`DECISIONS.md`, same date) and
+raised `MAX_ACTIVE_PLANS` to 4 so it can run beside the launch and iOS plans.
 
 This reverses the type part of the one-serif decision (`DECISIONS.md`, 2026-11-09) and
-takes the step the 2026-12-16 entry named as next. When the owner accepts the plan,
-append a new `DECISIONS.md` entry and add a dated erratum to those two. Do not flip
-the 2026-11-09 entry to Superseded: its colour, texture and monospace parts still hold.
+takes the step the 2026-12-16 entry named as next. Both entries carry a dated erratum.
+The 2026-11-09 entry is not Superseded: its colour, texture and monospace parts still
+hold.
+
+## Progress
+
+- Step 1 (Piazzolla replaces Newsreader, web): in progress.
+- Step 4, serif half (Piazzolla replaces Newsreader, iOS): in progress. The interface
+  font on iOS waits on open question 1.
+- Steps 2 and 3: not started. They follow step 1.
 
 ## Why
 

@@ -18,7 +18,9 @@ fi
 # so it is 1 again (DECISIONS.md, 2026-11-10).
 # It is 2 while the iOS SwiftUI plan runs beside the launch plan (DECISIONS.md, 2026-12-11).
 # Lower it to 1 when either of those two plans closes.
-MAX_ACTIVE_PLANS=2
+# It is 4 from 2026-12-19: the type plan runs beside those two, and the owner left one
+# slot free (DECISIONS.md, 2026-12-19). Lower it by one as each plan closes.
+MAX_ACTIVE_PLANS=4
 
 actives=$(git grep --cached -l -e '^Status: ACTIVE$' -- ':(glob)docs/plans/*.md' 2>/dev/null || true)
 count=0
