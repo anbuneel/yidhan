@@ -87,6 +87,16 @@ struct EditorBlockTests {
         #expect(EditorBlockKind.paragraph.enclosingListKind == nil)
     }
 
+    /// Delete at the end of a quote inside an item, before a list nested in the item: the
+    /// web makes a list in a quote in an item, which the editor cannot hold. Nothing
+    /// changes, and it says so, so no empty undo step is made (second review of PR 393).
+    @Test func deleteBeforeANestedListAfterAQuoteInAnItemChangesNothing() throws {
+        let stored = "<ul><li><p>a</p><blockquote><p>b</p></blockquote><ul><li><p>c</p></li></ul></li></ul><p></p>"
+        let driver = try EditorDriver(stored)
+        #expect(driver.engine.press(.deleteForward, at: NSRange(location: driver.offset([1, 1]), length: 0)) == .unchanged)
+        #expect(driver.saved == stored)
+    }
+
     // MARK: Input rules mid-line
 
     @Test(arguments: ["> ", "---", "```"])

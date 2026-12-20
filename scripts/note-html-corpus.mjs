@@ -2035,6 +2035,22 @@ function longItemReviewEdits() {
     edit('longReview/backspaceAfterLongItemInQuote', `${q(ul(li(p('a'), p('b'))), p('c'))}${z}`, [at(2, 0), key('Backspace')]),
     edit('longReview/backspaceAfterShortItemInQuote', `${q(ul(li(p('a'))), p('c'))}${z}`, [at(1, 0), key('Backspace')]),
     edit('longReview/backspaceAfterLongItem', `${ul(li(p('a'), p('b')))}${p('c')}`, [at(2, 0), key('Backspace')]),
+    // Second review: 1
+    edit('longReview/backspaceAfterQuoteInItem', `${ul(li(p('a'), q(p('b')), p('c')))}${z}`, [at(2, 0), key('Backspace')]),
+    edit('longReview/backspaceEmptyAfterQuoteInItem', `${ul(li(p('a'), q(p('b')), p()))}${z}`, [at(2, 0), key('Backspace')]),
+    edit('longReview/backspaceTwiceEmptyAfterQuoteInItem', `${ul(li(p('a'), q(p('b')), p()))}${z}`, [at(2, 0), key('Backspace'), key('Backspace')]),
+    edit('longReview/returnThenBackspaceInQuoteInItem', `${ul(li(p('a'), q(p('b'))))}${z}`, [at(1, 1), key('Enter'), key('Enter'), key('Backspace')]),
+    // Second review: 2
+    edit('longReview/backspaceFromParagraphStartToEndOfMiddleBlock', `${p('xy')}${ul(li(p('a'), p('bc'), p('d')))}${z}`, [select([0, 0], [2, 2]), key('Backspace')]),
+    edit('longReview/backspaceIntoMiddleBlockOfItem', `${p('xy')}${ul(li(p('a'), p('bc'), p('d')))}${z}`, [select([0, 1], [2, 1]), key('Backspace')]),
+    edit('longReview/typeIntoMiddleBlockOfItem', `${p('xy')}${ul(li(p('a'), p('bc'), p('d')))}${z}`, [select([0, 1], [2, 1]), keys('z')]),
+    edit('longReview/typeIntoSecondBlockBeforeNestedList', `${p('xy')}${ul(li(p('a'), p('bc'), ul(li(p('n')))))}${z}`, [select([0, 1], [2, 1]), keys('z')]),
+    edit('longReview/backspaceFromParagraphStartToEndOfBlockBeforeNestedList', `${p('xy')}${ul(li(p('a'), p('bc'), ul(li(p('n')))))}${z}`, [select([0, 0], [2, 2]), key('Backspace')]),
+    // Second review: 3
+    edit('longReview/quoteFromParagraphToNestedListAfterBlock', `${p('x')}${ul(li(p('a'), p('b'), ul(li(p('n')))))}${z}`, [select([0, 0], [3, 1]), command('blockquote')]),
+    edit('longReview/quoteFromNestedListAfterBlockToParagraph', `${ul(li(p('a'), p('b'), ul(li(p('n')))))}${p('y')}`, [select([2, 0], [3, 1]), command('blockquote')]),
+    // Second review: 5
+    edit('longReview/deleteEndOfQuoteInItemBeforeNextItem', `${ul(li(p('a'), q(p('b'))), li(p('c')))}${z}`, [at(1, 1), key('Delete')]),
     // H
     edit('longReview/pasteItemWithLooseText', p('z'), [at(0, 1), html('<p>q</p><ul><li><p>a</p>text</li></ul>')]),
     edit('longReview/pasteItemWithDivs', p('z'), [at(0, 1), html('<p>q</p><ul><li><div>a</div><div>b</div></li></ul>')]),

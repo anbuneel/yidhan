@@ -265,7 +265,10 @@ extension EditorEngine {
             // block when that is a paragraph, heading or code block directly in it.
             // Otherwise (`joinBackward`) the block moves into the quote, last.
             // A block inside an item is in a list, not directly in the quote (171-4).
-            if extra.count == 1, !beforeKind.isListItem, !beforeKind.isInItem, !beforeKind.isRule, !kind.isCode {
+            // A block inside an item is directly in the quote when the quote is its own,
+            // inside the item; when the quote is around its list, it is in the list.
+            if extra.count == 1, !beforeKind.isListItem, !beforeKind.isInItem || outerQuoteCount(of: before) == quotes.count,
+               !beforeKind.isRule, !kind.isCode {
                 return edited(joinBlocks(before, current))
             }
             storage.beginEditing()
@@ -353,10 +356,21 @@ extension EditorEngine {
             // A quote ends or starts here (171-3), as ProseMirror's `joinForward` and
             // `deleteBarrier` handle it.
             let shared = Self.sharedPrefix(quotes, afterQuotes)
-            if shared < quotes.count, afterKind.isListItem, kind.isInItem, shared >= outerQuoteCount(of: current) {
-                // The web moves the list into the quote inside the item, which the editor
-                // cannot hold (171-4): nothing changes.
-                return stay
+            if shared < quotes.count, let afterPath = afterKind.listPath, let levels = kind.itemLevels,
+               shared >= outerQuoteCount(of: current) {
+                // After a quote inside an item (171-4). The next item of the same list
+                // joins this item, as a paragraph after the quote.
+                if afterPath.levels == levels {
+                    storage.beginEditing()
+                    defer { storage.endEditing() }
+                    pending = nil
+                    setKind(.inItem(levels: levels, leaf: .paragraph), of: after)
+                    repairNesting()
+                    return stay
+                }
+                // A list nested in the item: the web moves it into the quote, which the
+                // editor cannot hold, so nothing changes.
+                return .unchanged
             }
             if shared < quotes.count {
                 storage.beginEditing()
@@ -571,7 +585,11 @@ extension EditorEngine {
         }
         // Into the same list: an item of it, or a block inside one of its items (171-4).
         let sameList = firstKind.isListItem && (lastKind.listPath?.levels ?? lastKind.itemLevels) == firstKind.listPath?.levels
-        let reachesEndOfLastTopBlock = endsAParagraph && (!blockKind(of: last).isListItem || lastRunEnd == last)
+        // A block inside an item reaches the end of its top block only at the end of the
+        // whole top-level list (171-4).
+        let reachesEndOfLastTopBlock = endsAParagraph && (lastKind.isInItem
+            ? endOfTopList(from: last) == last
+            : (!lastKind.isListItem || lastRunEnd == last))
         if fromStartOfTopBlock, !sameList, !reachesEndOfLastTopBlock {
             // Into a block after an item's first paragraph, with the item's first
             // paragraph going: what is left is the item's first paragraph now (171-4).
@@ -951,13 +969,35 @@ extension EditorEngine {
     /// it ends in an item's first paragraph from outside the item, shallower, what is left
     /// of that paragraph joins the start and the rest of the item stays an item (171-4),
     /// as ProseMirror's replace keeps the item open.
+    ///
+    /// The same holds from a later block of the item: what comes after it in the item
+    /// stays. A paragraph there becomes the item's first; a nested list there gets an
+    /// empty first paragraph, as ProseMirror fills an item that must start with one.
     func keepItemOpen(across range: NSRange) {
         guard range.length > 0 else { return }
         let first = paragraph(at: range.location)
         let last = paragraph(at: NSMaxRange(range))
-        guard first != last, let lastPath = blockKind(of: last).listPath else { return }
+        guard first != last, let holder = holderItem(of: last), let path = blockKind(of: holder).listPath else { return }
+        if blockKind(of: last).isInItem, !ownQuotes(of: last).isEmpty { return }
         let firstLevels = treePath(of: first).map { $0.list.isContinuation ? Array($0.levels.dropLast()) : $0.levels } ?? []
-        if firstLevels.count < lastPath.depth { promoteBlockAfterFirstParagraph(of: last) }
+        guard firstLevels.count < path.depth, let after = next(last) else { return }
+        let afterKind = blockKind(of: after)
+        if afterKind.itemLevels == path.levels {
+            guard afterKind.leafKind == .paragraph, ownQuotes(of: after).isEmpty else { return }
+            setKind(.listItem(path), of: after)
+        } else if let afterPath = afterKind.listPath, afterPath.depth > path.depth, afterPath.levels.starts(with: path.levels) {
+            let value = EditorText.blockValue(.listItem(path), quotes: quotes(of: holder), align: nil)
+            storage.insert(NSAttributedString(string: "\n", attributes: [.yidhanBlock: value]), at: after.content.location)
+        }
+    }
+
+    /// The last paragraph of the top-level list a paragraph is in, everything nested in
+    /// it included; the paragraph itself outside a list.
+    func endOfTopList(from paragraph: EditorParagraph) -> EditorParagraph {
+        guard let top = treePath(of: paragraph)?.levels.first else { return paragraph }
+        var last = paragraph
+        while let after = next(last), treePath(of: after)?.levels.first == top { last = after }
+        return last
     }
 
     @discardableResult

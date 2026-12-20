@@ -35279,6 +35279,345 @@
       "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e633c2f703e"
     },
     {
+      "name": "longReview/backspaceAfterQuoteInItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p><blockquote><p>b</p></blockquote><p>c</p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p><blockquote><p>b</p></blockquote><p>c</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            2,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p><blockquote><p>bc</p></blockquote></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c626c6f636b71756f74653e3c703e623c2f703e3c2f626c6f636b71756f74653e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "longReview/backspaceEmptyAfterQuoteInItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p><blockquote><p>b</p></blockquote><p></p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p><blockquote><p>b</p></blockquote><p></p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            2,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p><blockquote><p>b</p></blockquote></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c626c6f636b71756f74653e3c703e623c2f703e3c2f626c6f636b71756f74653e3c703e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "longReview/backspaceTwiceEmptyAfterQuoteInItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p><blockquote><p>b</p></blockquote><p></p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p><blockquote><p>b</p></blockquote><p></p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            2,
+            0
+          ]
+        },
+        {
+          "key": "Backspace"
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p><blockquote><p></p></blockquote></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        0
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c626c6f636b71756f74653e3c703e623c2f703e3c2f626c6f636b71756f74653e3c703e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "longReview/returnThenBackspaceInQuoteInItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p><blockquote><p>b</p></blockquote></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p><blockquote><p>b</p></blockquote></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            1
+          ]
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p><blockquote><p>b</p></blockquote></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c626c6f636b71756f74653e3c703e623c2f703e3c2f626c6f636b71756f74653e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "longReview/backspaceFromParagraphStartToEndOfMiddleBlock",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>xy</p><ul><li><p>a</p><p>bc</p><p>d</p></li></ul><p></p>",
+      "stored": "<p>xy</p><ul><li><p>a</p><p>bc</p><p>d</p></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p></p><p>d</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c703e78793c2f703e3c756c3e3c6c693e3c703e613c2f703e3c703e62633c2f703e3c703e643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "longReview/backspaceIntoMiddleBlockOfItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>xy</p><ul><li><p>a</p><p>bc</p><p>d</p></li></ul><p></p>",
+      "stored": "<p>xy</p><ul><li><p>a</p><p>bc</p><p>d</p></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<p>xc</p><ul><li><p>d</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        1
+      ],
+      "storedUtf8Hex": "3c703e78793c2f703e3c756c3e3c6c693e3c703e613c2f703e3c703e62633c2f703e3c703e643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "longReview/typeIntoMiddleBlockOfItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>xy</p><ul><li><p>a</p><p>bc</p><p>d</p></li></ul><p></p>",
+      "stored": "<p>xy</p><ul><li><p>a</p><p>bc</p><p>d</p></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "typeKeys": "z"
+        }
+      ],
+      "storedAfterEdit": "<p>xzc</p><ul><li><p>d</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e78793c2f703e3c756c3e3c6c693e3c703e613c2f703e3c703e62633c2f703e3c703e643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "longReview/typeIntoSecondBlockBeforeNestedList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>xy</p><ul><li><p>a</p><p>bc</p><ul><li><p>n</p></li></ul></li></ul><p></p>",
+      "stored": "<p>xy</p><ul><li><p>a</p><p>bc</p><ul><li><p>n</p></li></ul></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "typeKeys": "z"
+        }
+      ],
+      "storedAfterEdit": "<p>xzc</p><ul><li><p></p><ul><li><p>n</p></li></ul></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        2
+      ],
+      "storedUtf8Hex": "3c703e78793c2f703e3c756c3e3c6c693e3c703e613c2f703e3c703e62633c2f703e3c756c3e3c6c693e3c703e6e3c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "longReview/backspaceFromParagraphStartToEndOfBlockBeforeNestedList",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>xy</p><ul><li><p>a</p><p>bc</p><ul><li><p>n</p></li></ul></li></ul><p></p>",
+      "stored": "<p>xy</p><ul><li><p>a</p><p>bc</p><ul><li><p>n</p></li></ul></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "key": "Backspace"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p></p><ul><li><p>n</p></li></ul></li></ul><p></p>",
+      "caretAfterEdit": [
+        0,
+        0
+      ],
+      "storedUtf8Hex": "3c703e78793c2f703e3c756c3e3c6c693e3c703e613c2f703e3c703e62633c2f703e3c756c3e3c6c693e3c703e6e3c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "longReview/quoteFromParagraphToNestedListAfterBlock",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<p>x</p><ul><li><p>a</p><p>b</p><ul><li><p>n</p></li></ul></li></ul><p></p>",
+      "stored": "<p>x</p><ul><li><p>a</p><p>b</p><ul><li><p>n</p></li></ul></li></ul><p></p>",
+      "steps": [
+        {
+          "select": [
+            [
+              0,
+              0
+            ],
+            [
+              3,
+              1
+            ]
+          ]
+        },
+        {
+          "command": "blockquote"
+        }
+      ],
+      "storedAfterEdit": "<blockquote><p>x</p><ul><li><p>a</p><p>b</p><ul><li><p>n</p></li></ul></li></ul></blockquote><p></p>",
+      "caretAfterEdit": [
+        3,
+        1
+      ],
+      "storedUtf8Hex": "3c703e783c2f703e3c756c3e3c6c693e3c703e613c2f703e3c703e623c2f703e3c756c3e3c6c693e3c703e6e3c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "longReview/quoteFromNestedListAfterBlockToParagraph",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p><p>b</p><ul><li><p>n</p></li></ul></li></ul><p>y</p>",
+      "stored": "<ul><li><p>a</p><p>b</p><ul><li><p>n</p></li></ul></li></ul><p>y</p>",
+      "steps": [
+        {
+          "select": [
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              1
+            ]
+          ]
+        },
+        {
+          "command": "blockquote"
+        }
+      ],
+      "storedAfterEdit": "<blockquote><ul><li><p>a</p><p>b</p><ul><li><p>n</p></li></ul></li></ul><p>y</p></blockquote><p></p>",
+      "caretAfterEdit": [
+        3,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c703e623c2f703e3c756c3e3c6c693e3c703e6e3c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e793c2f703e"
+    },
+    {
+      "name": "longReview/deleteEndOfQuoteInItemBeforeNextItem",
+      "source": "edit",
+      "expect": "editable",
+      "input": "<ul><li><p>a</p><blockquote><p>b</p></blockquote></li><li><p>c</p></li></ul><p></p>",
+      "stored": "<ul><li><p>a</p><blockquote><p>b</p></blockquote></li><li><p>c</p></li></ul><p></p>",
+      "steps": [
+        {
+          "at": [
+            1,
+            1
+          ]
+        },
+        {
+          "key": "Delete"
+        }
+      ],
+      "storedAfterEdit": "<ul><li><p>a</p><blockquote><p>b</p></blockquote><p>c</p></li></ul><p></p>",
+      "caretAfterEdit": [
+        1,
+        1
+      ],
+      "storedUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c626c6f636b71756f74653e3c703e623c2f703e3c2f626c6f636b71756f74653e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
       "name": "longReview/pasteItemWithLooseText",
       "source": "edit",
       "expect": "editable",

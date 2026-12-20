@@ -395,7 +395,8 @@ extension EditorEngine {
 
     private func topLevelItem(_ item: EditorParagraph) -> EditorParagraph {
         var current = item
-        while let path = blockKind(of: current).listPath, path.depth > 1, let before = previous(current) { current = before }
+        // On the tree path, so a block inside an item (171-4) does not stop the walk.
+        while let path = treePath(of: current), path.depth > 1, let before = previous(current) { current = before }
         return current
     }
 
