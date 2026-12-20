@@ -49,7 +49,7 @@ public enum NoteValidation {
         return String(String.UnicodeScalarView(scalars[start..<end]))
     }
 
-    private static func isECMAScriptWhitespace(_ scalar: Unicode.Scalar) -> Bool {
+    static func isECMAScriptWhitespace(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.value {
         case 0x0009, 0x000A, 0x000B, 0x000C, 0x000D, // tab, LF, VT, FF, CR
              0x0020, 0x00A0, 0x1680,                 // space, no-break space, ogham space

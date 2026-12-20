@@ -1,8 +1,9 @@
 import SwiftUI
 import YidhanCore
+import YidhanStore
 
 /// Settings, opened from the library's menu: theme, reading text size, auto-lock, the
-/// export and the app version. Lock now and Sign out stay in the library's menu.
+/// export, the encrypted backup and its restore (`BackupViews.swift`), and the app version. Lock now and Sign out stay in the library's menu.
 ///
 /// Every setting is stored by `AppSettings` and holds no secret and no note content.
 /// Changing one never reloads or clears the library. The export runs in memory
@@ -10,7 +11,7 @@ import YidhanCore
 /// this screen, which stops the export and dismisses the share sheet.
 struct SettingsScreen: View {
     /// What the screen does as it opens. Only the debug gallery asks for more than nothing.
-    enum Start { case nothing, export, share }
+    enum Start { case nothing, export, share, backupPassphrase, backupShare }
 
     let settings: AppSettings
     /// The account whose auto-lock this sets. Nil: no auto-lock row.
@@ -19,18 +20,26 @@ struct SettingsScreen: View {
     let start: Start
     /// The deletion status, request and cancel (169-5). Nil: no Account section.
     let deletion: AccountDeletionModel?
+    /// The restore (173-1). Nil: no Restore row. Only an account that can write has one.
+    let restorer: BackupRestorer?
 
     @State private var exporter: ExportController
     @State private var isSharing = false
+    @State private var backup: BackupController
+    @State private var isChoosingBackupPassphrase = false
+    @State private var isSharingBackup = false
+    @State private var isPickingBackup = false
     @Environment(\.colorScheme) private var colorScheme
 
-    init(settings: AppSettings, library: Library, userId: LowercaseUUID?, deletion: AccountDeletionModel? = nil, start: Start = .nothing, onDone: @escaping () -> Void) {
+    init(settings: AppSettings, library: Library, userId: LowercaseUUID?, deletion: AccountDeletionModel? = nil, restorer: BackupRestorer? = nil, backup: BackupController? = nil, start: Start = .nothing, onDone: @escaping () -> Void) {
         self.settings = settings
         self.userId = userId
         self.start = start
         self.onDone = onDone
         self.deletion = deletion
+        self.restorer = restorer
         _exporter = State(initialValue: ExportController(library: library))
+        _backup = State(initialValue: backup ?? BackupController(library: library))
     }
 
     var body: some View {
@@ -39,6 +48,13 @@ struct SettingsScreen: View {
                 appearance
                 if let userId { autoLock(for: userId) }
                 export
+                BackupSection(
+                    backup: backup,
+                    restorer: restorer,
+                    onCreate: { isChoosingBackupPassphrase = true },
+                    onShare: { isSharingBackup = true },
+                    onRestore: { isPickingBackup = true }
+                )
                 if let deletion, deletion.isAvailable {
                     DeletionSection(deletion: deletion, now: Date())
                 }
@@ -53,6 +69,13 @@ struct SettingsScreen: View {
             .navigationTitle(SettingsCopy.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Theme.bgPrimary, for: .navigationBar)
+            .sheet(isPresented: $isChoosingBackupPassphrase) {
+                BackupPassphraseSheet(backup: backup) { isChoosingBackupPassphrase = false }
+                    .appearance(settings)
+            }
+            .fileImporter(isPresented: $isPickingBackup, allowedContentTypes: [.data]) { result in
+                restorer?.choose(pickerResult: result)
+            }
             .toolbar {
                 // Drawn here: a bar with its own background ignores the title font set in
                 // `AppFonts`.
@@ -76,7 +99,37 @@ struct SettingsScreen: View {
                 exporter.stop()
             }
         )
+        .background(
+            ShareSheet(request: isSharingBackup ? .share(backup.files.map(SharedFile.backup)) : nil) {
+                // The sheet closed: let the sealed files go.
+                isSharingBackup = false
+                backup.stop()
+            }
+        )
+        .onChange(of: backup.files.isEmpty) { _, isEmpty in
+            if isEmpty { isSharingBackup = false }
+        }
+        // The restore's steps, over settings, from a picked file to its result.
+        .sheet(isPresented: Binding(
+            get: { restorer.map { $0.state != .idle } ?? false },
+            set: { shown in if !shown { restorer?.cancel() } }
+        )) {
+            if let restorer {
+                RestoreSheet(restorer: restorer)
+                    .appearance(settings)
+            }
+        }
         .task {
+            switch start {
+            case .backupPassphrase:
+                isChoosingBackupPassphrase = true
+                return
+            case .backupShare:
+                while backup.state == .preparing { try? await Task.sleep(for: .milliseconds(50)) }
+                isSharingBackup = !backup.files.isEmpty
+                return
+            default: break
+            }
             guard start != .nothing else { return }
             exporter.prepare()
             guard start == .share else { return }
@@ -90,6 +143,9 @@ struct SettingsScreen: View {
         .onDisappear {
             isSharing = false
             exporter.stop()
+            isSharingBackup = false
+            backup.stop()
+            restorer?.cancel()
         }
         // "Letting go" and "Confirm it's you", over settings.
         .sheet(isPresented: Binding(
@@ -286,6 +342,7 @@ struct SettingsSheetHost<Content: View>: View {
     let library: Library
     let userId: LowercaseUUID?
     var deletion: AccountDeletionModel?
+    var restorer: BackupRestorer?
     @ViewBuilder let content: (_ openSettings: @escaping () -> Void) -> Content
 
     @State private var isOpen = false
@@ -293,7 +350,7 @@ struct SettingsSheetHost<Content: View>: View {
     var body: some View {
         content { isOpen = true }
             .sheet(isPresented: $isOpen) {
-                SettingsScreen(settings: settings, library: library, userId: userId, deletion: deletion) { isOpen = false }
+                SettingsScreen(settings: settings, library: library, userId: userId, deletion: deletion, restorer: restorer) { isOpen = false }
                     .appearance(settings)
             }
     }

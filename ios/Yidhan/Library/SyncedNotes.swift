@@ -37,6 +37,8 @@ final class SyncedNotes {
     let actions: NoteActions
     /// The library's sync line and "Retry blocked changes".
     let status: SyncStatusModel
+    /// Restoring a `.yidhan` backup into this session (173-1).
+    let restorer: BackupRestorer
 
     init(session: NoteSyncSession, keyHolder: VaultKeyHolder) {
         self.session = session
@@ -50,6 +52,7 @@ final class SyncedNotes {
         self.registry = registry
         actions = NoteActions(session: session, keys: { keyHolder.keys }, keyHolder: keyHolder)
         status = SyncStatusModel(session: session)
+        restorer = BackupRestorer(session: session, keys: { keyHolder.keys }, keyHolder: keyHolder)
         // A trash made here saves and closes the note's screen first.
         actions.closeOpenNote = { [weak registry] noteId in registry?.closeBeforeLocalChange(noteId) ?? true }
     }
@@ -72,6 +75,7 @@ final class SyncedNotes {
         registry.retire()
         actions.retire()
         status.retire()
+        restorer.retire()
     }
 
     /// The open note was trashed or deleted on another device while its screen held

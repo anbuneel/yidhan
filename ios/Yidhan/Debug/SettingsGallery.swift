@@ -1,6 +1,9 @@
 #if DEBUG
 import SwiftUI
-import YidhanCore
+// Testable: the backup states build with smaller limits, and the restore states run the
+// real restorer over `SyncLab`'s in-memory server. Debug builds only.
+@testable import YidhanCore
+@testable import YidhanStore
 
 /// A debug-only way to open the settings screen over made-up notes, for screenshots
 /// without a server or keys. Compiled out of release builds. The export runs for real,
@@ -18,11 +21,20 @@ import YidhanCore
 /// account-error, letting-go, reauth-password, reauth-password-error, reauth-refused,
 /// reauth-working, reauth-code-send, reauth-code, reauth-code-not-sent. Nothing is sent:
 /// the model's gateway refuses every call.
+/// Backups (173-1), made for real in memory with Argon2id, so each takes a second or two:
+/// backup-passphrase (the passphrase sheet), backup-weak (refused, with the web's words),
+/// backup-mismatch, backup-ready (the summary, a locked note left out), backup-split (two
+/// notes a file, to show the split), backup-share (the share sheet). The restore runs the
+/// real `BackupRestorer` over `SyncLab`'s in-memory server, on a backup of the made-up
+/// notes sealed with "Fake gallery backup 42": restore (the row), restore-passphrase,
+/// restore-wrong, restore-review, restore-done, restore-not-a-backup, restore-too-large.
 struct SettingsGallery: View {
     let state: String
     let settings: AppSettings
 
     @State private var library: Library
+    /// Made once, so a redraw does not start another backup.
+    @State private var backup: BackupController?
 
     init(state: String, settings: AppSettings) {
         self.state = state
@@ -30,6 +42,7 @@ struct SettingsGallery: View {
         let library = Library()
         library.showForGallery(state == "only-locked" ? [LibraryFixtures.locked] : LibraryFixtures.notesWithLockedFirst)
         _library = State(initialValue: library)
+        _backup = State(initialValue: Self.makeBackup(state, library: library))
     }
     private static let userId = LowercaseUUID("e0000000-0000-4000-8000-0000000000aa")!
 
@@ -64,6 +77,15 @@ struct SettingsGallery: View {
                 search: library.search,
                 initialPath: [LibraryFixtures.readerNoteId]
             )
+        case "backup-passphrase", "backup-weak", "backup-mismatch":
+            screen(.backupPassphrase)
+                .environment(\.galleryBackupPassphrase, Self.galleryPassphrase(state))
+        case "backup-ready", "backup-split":
+            screen(.nothing, backup: backup)
+        case "backup-share":
+            screen(.backupShare, backup: backup)
+        case let state where state.hasPrefix("restore"):
+            RestoreGallery(state: state, settings: settings, library: library)
         case "account":
             screen(.nothing, deletion: .forGallery())
         case "account-pending":
@@ -92,8 +114,40 @@ struct SettingsGallery: View {
         }
     }
 
-    private func screen(_ start: SettingsScreen.Start, deletion: AccountDeletionModel? = nil) -> some View {
-        SettingsScreen(settings: settings, library: library, userId: Self.userId, deletion: deletion, start: start) {}
+    private func screen(_ start: SettingsScreen.Start, deletion: AccountDeletionModel? = nil, backup: BackupController? = nil) -> some View {
+        SettingsScreen(settings: settings, library: library, userId: Self.userId, deletion: deletion, backup: backup, start: start) {}
+    }
+
+    static let backupPassphrase = "Fake gallery backup 42"
+
+    private static func makeBackup(_ state: String, library: Library) -> BackupController? {
+        let backup: BackupController
+        switch state {
+        case "backup-ready", "backup-share": backup = BackupController(library: library)
+        case "backup-split": backup = splitBackup(library)
+        default: return nil
+        }
+        backup.start(passphrase: backupPassphrase, confirmation: backupPassphrase)
+        return backup
+    }
+
+    /// Two notes a file, so a few made-up notes show the split.
+    private static func splitBackup(_ library: Library) -> BackupController {
+        BackupController(library: library, now: { Date() }) { notes, passphrase, exportedAt, isCancelled in
+            try AccountBackupWriter.write(
+                notes, passphrase: passphrase, exportedAt: exportedAt, timeZone: .current,
+                limits: AccountBackupWriter.Limits(maxNotes: 2, maxFileBytes: BackupRestore.maxFileByteCount),
+                isCancelled: isCancelled
+            )
+        }
+    }
+
+    private static func galleryPassphrase(_ state: String) -> (String, String)? {
+        switch state {
+        case "backup-weak": ("short pass", "short pass")
+        case "backup-mismatch": (backupPassphrase, "Fake gallery backup 43")
+        default: nil
+        }
     }
 
     private static let pending = AccountDeletionStatus(state: .pending, releaseAt: Date().addingTimeInterval(9 * 86_400 - 60), cancelledAt: nil)
@@ -102,6 +156,79 @@ struct SettingsGallery: View {
 
     private func sheet(_ step: AccountDeletionModel.Step, error: String? = nil, isWorking: Bool = false) -> some View {
         LettingGoSheet(deletion: .forGallery(step: step, error: error, isWorking: isWorking))
+    }
+}
+
+/// The restore states: the real restorer over `SyncLab`, on a backup of the made-up notes.
+private struct RestoreGallery: View {
+    let state: String
+    let settings: AppSettings
+    let library: Library
+
+    @State private var lab: SyncLab?
+    @State private var restorer: BackupRestorer?
+
+    var body: some View {
+        Group {
+            if let restorer {
+                SettingsScreen(settings: settings, library: library, userId: nil, restorer: restorer) {}
+            } else {
+                ProgressView()
+            }
+        }
+        .task { await prepare() }
+    }
+
+    private func prepare() async {
+        guard let keys = try? await SyncLab.makeKeys() else { return }
+        let lab = SyncLab(keys: keys)
+        lab.unlock()
+        await lab.session?.settle()
+        guard let session = lab.session else { return }
+        let holder = lab.holder
+        let restorer = BackupRestorer(session: session, keys: { holder.keys }, keyHolder: holder)
+        self.lab = lab
+        let passphrase = SettingsGallery.backupPassphrase
+        let file = try? await Task.detached {
+            try AccountBackupWriter.write(
+                LibraryFixtures.notesWithLockedFirst, passphrase: passphrase, exportedAt: Date(),
+                timeZone: .current, isCancelled: { false }
+            ).files.first
+        }.value
+        guard let file else { return }
+        switch state {
+        case "restore":
+            break
+        case "restore-not-a-backup":
+            restorer.choose(fileName: "Fake photo.jpg", data: Data([0xFF, 0xD8, 0xFF, 0xE0]))
+        case "restore-too-large":
+            restorer.choose(fileName: "Fake large.yidhan", data: Data(count: BackupRestore.maxFileByteCount + 1))
+        default:
+            restorer.choose(fileName: file.name, data: file.data)
+            if state == "restore-wrong" {
+                restorer.open(passphrase: "Not the fake passphrase 1")
+            } else if state == "restore-review" || state == "restore-done" {
+                restorer.open(passphrase: passphrase)
+            }
+            await restorer.waitForRun()
+            if state == "restore-done" {
+                restorer.confirm()
+                await restorer.waitForRun()
+            }
+        }
+        self.restorer = restorer
+    }
+}
+
+private struct GalleryBackupPassphraseKey: EnvironmentKey {
+    static let defaultValue: (String, String)? = nil
+}
+
+extension EnvironmentValues {
+    /// Typed into the backup passphrase sheet and submitted, for the gallery's refusals.
+    var galleryBackupPassphrase: (String, String)? {
+        get { self[GalleryBackupPassphraseKey.self] }
+        set { self[GalleryBackupPassphraseKey.self] = newValue }
     }
 }
 #endif
