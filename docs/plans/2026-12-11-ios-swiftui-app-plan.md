@@ -320,8 +320,8 @@ starting a session, so two sessions do not build the same thing.
 | 169 | 5 | 5 | 0 | (1) Recovery-key unlock, migration, key-check upgrade. (2) Google and GitHub. (3) Sign in with Apple, on iOS and the web. (4) The Apple code exchange function, token table and worker revocation. (5) Account setup on the phone; deletion request and cancel |
 | 172 | 4 | 1 | 3 | (1) Tags, pin, delete, trash. (2) Search. (3) Letters, as a PR. (4) Export and settings |
 | 178 | 2 | 2 | 0 | (1) Nested bullet and numbered lists: model, gate, serializer, keys, indent and outdent, as a PR. (2) Checklists: task items, tap to tick, the checklist button, nested and mixed task nesting, as a PR. 178-1 merged as #375 on 2026-12-18; 178-2 merged as #376 on 2026-12-19. Owed before 105: the device checks, and the reader's task item spacing |
-| 171 | 4 | 4 | 0 | (1) Marks: underline, strike, inline code, highlight. (2) Links. (3) Blocks: blockquotes, code blocks, horizontal rules. (4) Text alignment, and list items with more than one paragraph. Each is a PR: each changes the fidelity gate and the corpus. Started 2026-12-19; 171-1 merged as #384 the same day |
-| 173 | 2 | 2 | 0 | (1) Encrypted `.yidhan` backups: create and restore, as a PR. (2) Markdown and account JSON export, as a PR. Started 2026-12-19; 173-1 merged as #383 the same day |
+| 171 | 4 | 4 | 0 | (1) Marks: underline, strike, inline code, highlight. (2) Links. (3) Blocks: blockquotes, code blocks, horizontal rules. (4) Text alignment, and list items with more than one paragraph. Each is a PR: each changes the fidelity gate and the corpus. Started 2026-12-19; 171-1 merged as #384 and 171-2 as #386 the same day |
+| 173 | 2 | 2 | 0 | (1) Encrypted `.yidhan` backups: create and restore, as a PR. (2) Markdown and account JSON export, as a PR. Started 2026-12-19; 173-1 merged as #383 and 173-2 as #385 the same day. Item done but for the owner's device test |
 | 106 | 1 | 1 | 0 | Face ID, as one PR |
 | 105 | 1 | 0 | 1 | Privacy manifest, labels, the device checklist |
 
@@ -808,6 +808,19 @@ widens the subset only as far as it can keep the stored HTML byte for byte.
   change and remove a link. A tap in the editor places the caret; opening the link is
   a separate, explicit action. A link with a scheme the web refuses is never made
   editable.
+  **Merged as #386 on 2026-12-19.** A link is editable only as
+  `<a target="_blank" rel="noopener noreferrer" href="…">`, outermost of all marks; any
+  other form keeps the note read-only. A Link button after Highlight, and Command-K,
+  open a sheet with Save, Change, Remove and Open. Editing, autolink and paste follow
+  Tiptap's Link extension, recorded on headless Tiptap. Autolink uses a hand
+  translation of linkifyjs 4.4.0, a derivative work: its MIT licence is in the file
+  header and bundled in the app. `LinkPolicy` now opens `tel:` as well as `http`,
+  `https` and `mailto`, in the reader, the PDF and the sheet. Known differences from the
+  web: relinking part of a link writes one `<a>` where the web writes two; the sheet
+  refuses non-ASCII and IPv6 hosts; a phone link stored with spaces shows as plain text
+  in the reader; undo does not re-run autolink. On the simulator the self-check passes
+  57 of 57 and links match the reader in light and dark. Not checked: a URL pasted over
+  a selection by hand (its two corpus cases pass), VoiceOver by ear, and a real iPhone.
 - **171-3, blocks.** Blockquotes, code blocks and horizontal rules, with the web's
   Return, Backspace and input rules recorded on headless Tiptap.
 - **171-4, alignment and long list items.** Text alignment on paragraphs and headings,
@@ -845,6 +858,17 @@ envelope and its vectors are already in the encryption contract (165-3). Two PRs
   Files picker, and a real iPhone.
 - **173-2, Markdown and account JSON.** Export the library as Markdown and as the
   account JSON, in the web's formats, through the share sheet.
+  **Merged as #385 on 2026-12-19.** Markdown matches the web's `downloadMarkdownZip`
+  byte for byte: one `.md` file, not a zip. The converter is a port of the web's regex
+  chain, with its fallback to sanitized HTML, because only that gives the web's bytes.
+  The full backup is the web's version 2 file; the profile, every account tag and the
+  open share links are read from the server. Offline or on a failed read the phone
+  writes no file and says so; the web writes one with an empty share list. An export
+  now survives a sync refresh and is dropped only by a lock, a sign-out or a new
+  sign-in; that also fixed the JSON export. Left open: an account with no exportable
+  notes gets no full backup, where the web still writes one. On the simulator all ten
+  Settings states draw correctly and a lock closes the share sheet. Not checked: the
+  real share sheet with a `.md` file, larger text sizes, and a real iPhone.
 
 **Done when** a backup made on the phone restores on the web and the reverse, and a
 Markdown export from the phone imports on the web. Evidence: Swift vector tests,
