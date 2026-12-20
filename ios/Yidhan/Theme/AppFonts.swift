@@ -1,3 +1,4 @@
+import CoreText
 import SwiftUI
 import UIKit
 
@@ -77,20 +78,43 @@ enum AppFonts {
         return serifLineHeight * 100 / font.lineHeight
     }()
 
-    /// A text view's caret spans the face's ascender to descender, which in Piazzolla
-    /// is taller than its line and reaches into the line above. This keeps its bottom,
-    /// where the editor reads the baseline from, and cuts it to the line. It changes
-    /// only a caret as tall as the serif face's own line, so Courier Prime, the system
-    /// fonts and a caret UIKit already fits to the line keep theirs.
+    /// UIKit's caret beside Piazzolla is taller than the serif's line and reaches into
+    /// the line above (20.7pt on a 19pt line, iOS 27.2 simulator). This keeps its
+    /// bottom, where the editor reads the baseline from, and cuts it to the line.
+    /// Courier Prime and the system fonts keep theirs.
     @MainActor static func caretRect(_ rect: CGRect, in textView: UITextView, at position: UITextPosition) -> CGRect {
-        guard let font = textView.fontBesideCaret(at: position), font.fontName.hasPrefix("Piazzolla"),
-              abs(rect.height - font.lineHeight) < 1.5
-        else { return rect }
-        let line = rect.height * serifLineMultiple
+        guard let font = textView.fontBesideCaret(at: position), font.fontName.hasPrefix("Piazzolla") else { return rect }
+        let line = font.lineHeight * serifLineMultiple
+        guard rect.height > line + 0.5 else { return rect }
         var cut = rect
         cut.origin.y = rect.maxY - line
         cut.size.height = line
         return cut
+    }
+
+    /// A list's bullet, as a share of the text's size. Newsreader drew "•" as a disc
+    /// 0.248 em across, centred 0.218 em above the baseline: 4.7pt at 19pt. Piazzolla's
+    /// is 0.176 em, 3pt at 17pt, too small for the accent colour to show. The bullet
+    /// is drawn larger and lower so it is Newsreader's disc at 19pt, scaled to the text.
+    static let bulletDiameter: CGFloat = 0.248 * 19 / 17
+    static let bulletCentre: CGFloat = 0.218 * 19 / 17
+
+    /// How to draw the bullet of `face` to `bulletDiameter`: its size as a multiple of
+    /// the text's, and how far below the baseline its own baseline goes, as a share of
+    /// the text's size. Read from the face's glyph. (1, 0) for a face with no bullet.
+    static func bulletFit(face: String) -> (scale: CGFloat, drop: CGFloat) {
+        let font = CTFontCreateWithName(face as CFString, 100, nil)
+        var character: UniChar = 0x2022
+        var glyph: CGGlyph = 0
+        guard (CTFontCopyPostScriptName(font) as String) == face,
+              CTFontGetGlyphsForCharacters(font, &character, &glyph, 1)
+        else { return (1, 0) }
+        var bounds = CGRect.zero
+        CTFontGetBoundingRectsForGlyphs(font, .default, &glyph, &bounds, 1)
+        guard bounds.width > 0 else { return (1, 0) }
+        let scale = bulletDiameter * 100 / bounds.width
+        let drop = (bounds.midY * scale / 100) - bulletCentre
+        return (scale, drop)
     }
 
     /// The paragraph style the serif's lines need in UIKit; `style` is added to.

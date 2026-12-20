@@ -1,4 +1,5 @@
 #if DEBUG
+import CoreText
 import PDFKit
 import SwiftUI
 import UIKit
@@ -70,6 +71,7 @@ struct EditorSelfCheck {
         await check("toolbar heading, bold and italic", toolbarCommands)
         await check("every named font is in the bundle, and scales with Dynamic Type", bundledFonts)
         await check("serif lines are Newsreader's height, in the reader, the editor and the title; code keeps its own", serifLines)
+        await check("list bullets are Newsreader's disc in the accent colour; numbers keep the text's size and lining digits", bulletsAndNumbers)
         await check("underline, strike, inline code and highlight: drawn as the reader draws them", marksDrawn)
         await check("the four marks from the toolbar and the shortcuts, one undo step each", marksToolbarAndShortcuts)
         await check("marks at a caret, over code, after a deleted selection, and leaving code", marksAtTheEdges)
@@ -153,6 +155,69 @@ struct EditorSelfCheck {
         let bar = AppFonts.uiFont(AppFonts.semiboldName, size: AppFonts.barTitleSize, style: .headline)
         try expect(bar.fontName == AppFonts.semiboldName, "the bar title draws in \(bar.fontName)")
         return "\(AppFonts.serifNames.count + AppFonts.monoNames.count) faces"
+    }
+
+    /// Piazzolla's bullet is 0.176 em across, against Newsreader's 0.248, so it is drawn
+    /// larger and lower (`AppFonts.bulletFit`). Read from the glyph, not from pixels:
+    /// the disc's size and centre in every serif face, and in the editor's drawing,
+    /// which is the font and drop the reader's marker takes too.
+    private func bulletsAndNumbers() async throws -> String? {
+        func discBounds(_ font: UIFont) throws -> CGRect {
+            let ct = font as CTFont
+            var character: UniChar = 0x2022
+            var glyph: CGGlyph = 0
+            guard CTFontGetGlyphsForCharacters(ct, &character, &glyph, 1) else { throw Failure(description: "\(font.fontName) has no bullet") }
+            var bounds = CGRect.zero
+            CTFontGetBoundingRectsForGlyphs(ct, .default, &glyph, &bounds, 1)
+            return bounds
+        }
+        for face in AppFonts.serifNames {
+            let fit = AppFonts.bulletFit(face: face)
+            guard let font = UIFont(name: face, size: 17 * fit.scale) else { throw Failure(description: "\(face) missing") }
+            let disc = try discBounds(font)
+            try expect(abs(disc.width - AppFonts.bulletDiameter * 17) < 0.2, "\(face): the bullet is \(disc.width)pt across at 17pt, want \(AppFonts.bulletDiameter * 17)")
+            try expect(abs(disc.midY - fit.drop * 17 - AppFonts.bulletCentre * 17) < 0.2, "\(face): the bullet's centre is \(disc.midY - fit.drop * 17)pt up, want \(AppFonts.bulletCentre * 17)")
+        }
+
+        let c = try await editor("<ul><li><p>dot</p></li></ul><ol><li><p>one</p></li></ol>")
+        guard let layout = c.textView.textLayoutManager else { throw Failure(description: "no layout manager") }
+        var markers: [ListItemLayoutFragment.Marker] = []
+        layout.enumerateTextLayoutFragments(from: layout.documentRange.location, options: [.ensuresLayout]) { fragment in
+            if let item = fragment as? ListItemLayoutFragment, let marker = item.marker { markers.append(marker) }
+            return true
+        }
+        let traits = c.textView.traitCollection
+        let accent = EditorStyle.marker.resolvedColor(with: traits)
+        guard let bullet = markers.first(where: { $0.label == EditorStyle.bulletLabel }),
+              let number = markers.first(where: { $0.label == "1." }),
+              let bulletText = bullet.drawing.text, let numberText = number.drawing.text
+        else { throw Failure(description: "markers \(markers.map(\.label))") }
+        let textSize = c.style.font(for: .bulletItem(list: 1), marks: []).pointSize
+        guard let bulletFont = bulletText.attribute(.font, at: 0, effectiveRange: nil) as? UIFont else { throw Failure(description: "the bullet has no font") }
+        let disc = try discBounds(bulletFont)
+        let drop = bulletFont.ascender - bullet.drawing.ascent
+        try expect(abs(disc.width - AppFonts.bulletDiameter * textSize) < 0.3, "the editor's bullet is \(disc.width)pt across beside \(textSize)pt text")
+        try expect(abs(disc.midY - drop - AppFonts.bulletCentre * textSize) < 0.3, "the editor's bullet is centred \(disc.midY - drop)pt up beside \(textSize)pt text")
+        let bulletColour = (bulletText.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? UIColor)?.resolvedColor(with: traits)
+        try expect(bulletColour == accent, "the bullet is \(String(describing: bulletColour))")
+
+        // Numbers are untouched: the text's size, the accent colour, tabular lining digits.
+        guard let numberFont = numberText.attribute(.font, at: 0, effectiveRange: nil) as? UIFont else { throw Failure(description: "the number has no font") }
+        try expect(abs(numberFont.pointSize - textSize) < 0.01, "the number is \(numberFont.pointSize)pt beside \(textSize)pt text")
+        try expect(abs(number.drawing.ascent - numberFont.ascender) < 0.01, "the number is moved off the baseline")
+        let numberColour = (numberText.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? UIColor)?.resolvedColor(with: traits)
+        try expect(numberColour == accent, "the number is \(String(describing: numberColour))")
+        let features = numberFont.fontDescriptor.object(forKey: .featureSettings) as? [[UIFontDescriptor.FeatureKey: Int]] ?? []
+        try expect(features.contains { $0[.type] == kNumberSpacingType && $0[.selector] == kMonospacedNumbersSelector }, "the number's digits are not of one width: \(features)")
+        for digit in "0123456789" {
+            var character = UniChar(digit.unicodeScalars.first!.value)
+            var glyph: CGGlyph = 0
+            CTFontGetGlyphsForCharacters(numberFont as CTFont, &character, &glyph, 1)
+            var bounds = CGRect.zero
+            CTFontGetBoundingRectsForGlyphs(numberFont as CTFont, .default, &glyph, &bounds, 1)
+            try expect(bounds.minY > -0.03 * numberFont.pointSize && bounds.maxY > 0.55 * numberFont.pointSize, "\(digit) is not a lining figure: \(bounds)")
+        }
+        return String(format: "bullet %.1fpt across, centred %.1fpt up, beside %.0fpt text", disc.width, disc.midY - drop, textSize)
     }
 
     /// Piazzolla's own line is 1.42 em; the app draws it at `AppFonts.serifLineHeight`

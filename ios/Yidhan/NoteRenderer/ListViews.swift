@@ -94,15 +94,23 @@ struct MarkedListView: View {
     /// The marker column is as wide as the widest marker in the list, so numbers line up
     /// and "1000." never clips; it is never narrower than the web's indent.
     private func marker(_ index: Int) -> some View {
-        ZStack(alignment: .trailing) {
+        // A bullet is the face's own, drawn to Newsreader's disc (`AppFonts.bulletFit`);
+        // the editor draws it the same way (`EditorStyle.markerDrawing`).
+        let fit = kind == .bullet
+            ? AppFonts.bulletFit(face: AppFonts.serifName(bold: style.role.isBold, italic: style.role.isItalic))
+            : (scale: 1, drop: 0)
+        let size = style.role.baseSize * readingScale * em / ReadingFonts.bodySize
+        return ZStack(alignment: .trailing) {
             Text(verbatim: label(list.items.count - 1))
+                .baselineOffset(-fit.drop * size)
                 .hidden()
                 .accessibilityHidden(true)
             Text(verbatim: label(index))
+                .baselineOffset(-fit.drop * size)
                 .accessibilityLabel(Text(verbatim: kind == .ordered ? "\(index + 1)" : ""))
                 .accessibilityHidden(kind == .bullet)
         }
-        .font(ReadingFonts.marker(style.role, scale: readingScale))
+        .font(ReadingFonts.marker(style.role, scale: readingScale * fit.scale))
         .foregroundStyle(Theme.accent)
         .fixedSize()
         .padding(.trailing, ListMetrics.markerGap(em: em))

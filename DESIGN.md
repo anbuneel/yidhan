@@ -329,6 +329,10 @@ and the theme tokens is replaced, not kept.
   `.serifLines()` at the root; Courier Prime and system-font text opt out with
   `.naturalLines()`. The editor and the title field set it in their paragraph style,
   and cut their caret to the line.
+- **List bullets.** Piazzolla's own bullet is too small to show the accent colour, so
+  the reader and the editor draw it larger and lower (`AppFonts.bulletFit`): a disc
+  0.277 of the text's size across, centred 0.243 of it above the baseline, as
+  Newsreader's was at 19. Numbers are the text's own size, lining and of one width.
 - **Small text is `textSecondary`.** Text of 16pt or less never takes `textTertiary`,
   which is for disabled controls, icons and larger quiet text. Hints that can wrap use
   `hintStyle()`, which adds 3pt between lines.
