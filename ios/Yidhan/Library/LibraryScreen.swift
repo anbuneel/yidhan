@@ -10,23 +10,23 @@ import YidhanStore
 // pasteboard write, no logging. The navigation path holds note ids only, and it lives in
 // view state that goes when the session leaves `.unlocked`.
 
-/// Fonts for the library, from the bundled Newsreader faces, scaled with Dynamic Type.
+/// Fonts for the library, from the bundled Piazzolla faces, scaled with Dynamic Type.
 enum LibraryFonts {
-    static let rowTitle = Font.custom("Newsreader16pt-Regular", size: 20, relativeTo: .headline)
-    static let preview = Font.custom("Newsreader16pt-Regular", size: 17, relativeTo: .subheadline)
-    static let date = Font.custom("Newsreader16pt-Italic", size: 15, relativeTo: .caption)
-    static let tag = Font.custom("Newsreader16pt-Regular", size: 15, relativeTo: .caption)
+    static let rowTitle = Font.custom(AppFonts.regularName, size: 20, relativeTo: .headline)
+    static let preview = Font.custom(AppFonts.regularName, size: 17, relativeTo: .subheadline)
+    static let date = Font.custom(AppFonts.italicName, size: 15, relativeTo: .caption)
+    static let tag = Font.custom(AppFonts.regularName, size: 15, relativeTo: .caption)
     /// The filter row's words, at the web's `text-sm`. "+ Tag" is weight 500 there; the
     /// bundle has no Medium, so it takes SemiBold, as the session screens' quiet buttons do.
-    static let filterTag = Font.custom("Newsreader16pt-Regular", size: 16, relativeTo: .footnote)
-    static let filterAdd = Font.custom("Newsreader16pt-SemiBold", size: 16, relativeTo: .footnote)
+    static let filterTag = Font.custom(AppFonts.regularName, size: 16, relativeTo: .footnote)
+    static let filterAdd = Font.custom(AppFonts.semiboldName, size: 16, relativeTo: .footnote)
     /// The card's title and preview (`NoteCard.tsx`: `text-xl` semibold, and the preview
     /// at the row's size, which reads better than the web's 14px on a phone).
-    static let cardTitle = Font.custom("Newsreader16pt-SemiBold", size: 22, relativeTo: .title3)
-    static let cardPreview = Font.custom("Newsreader16pt-Regular", size: 17, relativeTo: .subheadline)
-    static let barTitle = Font.custom("Newsreader16pt-SemiBold", size: 20, relativeTo: .headline)
-    static let chapter = Font.custom("Newsreader16pt-SemiBold", size: 16, relativeTo: .footnote)
-    static let readerTitle = Font.custom("Newsreader16pt-Regular", size: 32, relativeTo: .title)
+    static let cardTitle = Font.custom(AppFonts.semiboldName, size: 22, relativeTo: .title3)
+    static let cardPreview = Font.custom(AppFonts.regularName, size: 17, relativeTo: .subheadline)
+    static let barTitle = Font.custom(AppFonts.semiboldName, size: AppFonts.barTitleSize, relativeTo: .headline)
+    static let chapter = Font.custom(AppFonts.semiboldName, size: 16, relativeTo: .footnote)
+    static let readerTitle = Font.custom(AppFonts.regularName, size: AppFonts.noteTitleSize, relativeTo: .title)
 }
 
 struct LibraryScreen: View {
@@ -180,7 +180,7 @@ struct LibraryScreen: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        // Drawn here: this bar ignores the Newsreader title set in `AppFonts`.
+        // Drawn here: this bar ignores the title font set in `AppFonts`.
         ToolbarItem(placement: .principal) {
             Text(LibraryCopy.title)
                 .font(LibraryFonts.barTitle)

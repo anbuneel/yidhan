@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.36.0', date: '2026-12-19', changes: [
+    { type: 'improvement', text: 'The iPhone app has a new typeface for your notes, Piazzolla. Its small letters are taller than the old one\'s, so text is easier to read at the same size' },
+  ] },
   { version: '3.35.0', date: '2026-12-19', changes: [
     { type: 'feature', text: 'The iPhone app can export your notes as Markdown, and make a full backup with your email and letter links, as the web does. Both are plain files, not encrypted, and go to the share sheet' },
   ] },

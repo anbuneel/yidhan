@@ -202,3 +202,11 @@ jobs:
           swift ios/scripts/check-privacy-manifest.swift \
             "$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphonesimulator/Yidhan.app" \
             ios/Yidhan/PrivacyInfo.xcprivacy
+
+      # Every font the code names must be in the built app and registered. A missing
+      # one draws as the system font with no error.
+      - name: Check the bundled fonts
+        run: |
+          swift ios/scripts/check-fonts.swift \
+            "$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphonesimulator/Yidhan.app" \
+            ios/Yidhan

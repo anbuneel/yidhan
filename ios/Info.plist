@@ -4,10 +4,10 @@
 <dict>
 	<key>UIAppFonts</key>
 	<array>
-		<string>Newsreader16pt-Regular.ttf</string>
-		<string>Newsreader16pt-Italic.ttf</string>
-		<string>Newsreader16pt-SemiBold.ttf</string>
-		<string>Newsreader16pt-SemiBoldItalic.ttf</string>
+		<string>Piazzolla-Regular.ttf</string>
+		<string>Piazzolla-Italic.ttf</string>
+		<string>Piazzolla-SemiBold.ttf</string>
+		<string>Piazzolla-SemiBoldItalic.ttf</string>
 		<string>CourierPrime-Regular.ttf</string>
 		<string>CourierPrime-Bold.ttf</string>
 		<string>CourierPrime-Italic.ttf</string>

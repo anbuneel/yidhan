@@ -3,11 +3,11 @@ import SwiftUI
 /// Shared look for the sign-in and vault screens: the page colour with no panel, serif
 /// type, one CTA button per screen. Every colour is a theme token.
 ///
-/// Fonts: Newsreader, the faces `ReadingFonts` bundles, scaled with Dynamic Type. The bundle has
+/// Fonts: Piazzolla, the faces `ReadingFonts` bundles, scaled with Dynamic Type. The bundle has
 /// regular and semibold; semibold stands in for the web's 500 on controls.
 enum SessionFonts {
-    private static let regular = "Newsreader16pt-Regular"
-    private static let semibold = "Newsreader16pt-SemiBold"
+    private static let regular = AppFonts.regularName
+    private static let semibold = AppFonts.semiboldName
 
     static let title = Font.custom(regular, size: 32, relativeTo: .title)
     static let body = Font.custom(regular, size: 18, relativeTo: .subheadline)
@@ -137,7 +137,7 @@ struct SessionQuietButton: View {
 
 extension View {
     /// A hint under a field or a setting: the notice size in `textSecondary`, with room
-    /// between its lines. Newsreader's own line height is tight at this size.
+    /// between its lines. The font's own line height is tight at this size.
     func hintStyle() -> some View {
         font(SessionFonts.notice)
             .foregroundStyle(Theme.textSecondary)

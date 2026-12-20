@@ -68,6 +68,7 @@ struct EditorSelfCheck {
         await check("undo back to the opened state reads unchanged", undoToOpened)
         await check("bold at a paragraph end does not reach the next", boldDoesNotLeak)
         await check("toolbar heading, bold and italic", toolbarCommands)
+        await check("every named font is in the bundle, and scales with Dynamic Type", bundledFonts)
         await check("underline, strike, inline code and highlight: drawn as the reader draws them", marksDrawn)
         await check("the four marks from the toolbar and the shortcuts, one undo step each", marksToolbarAndShortcuts)
         await check("marks at a caret, over code, after a deleted selection, and leaving code", marksAtTheEdges)
@@ -122,6 +123,36 @@ struct EditorSelfCheck {
     }
 
     private struct Failure: Error, CustomStringConvertible { let description: String }
+
+    /// A font the bundle lacks draws as the system font with no error, so each name is
+    /// asked for and the answer's own name is read back. Then the cases the font change
+    /// must not reach: code is still Courier Prime, and every face still grows with
+    /// Dynamic Type.
+    private func bundledFonts() async throws -> String? {
+        for name in AppFonts.serifNames + AppFonts.monoNames {
+            guard let font = UIFont(name: name, size: 19) else { throw Failure(description: "\(name) is not in the bundle") }
+            try expect(font.fontName == name, "asked for \(name), got \(font.fontName)")
+        }
+        let large = UITraitCollection(preferredContentSizeCategory: .large)
+        let largest = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
+        for role in [ReadingFonts.Role.body, .heading1, .heading2, .heading3, .blockquote, .codeBlock] {
+            let plain = ReadingFonts.uiFont(role, bold: false, italic: false, traits: large)
+            let family = role == .codeBlock ? "CourierPrime" : "Piazzolla"
+            try expect(plain.fontName.hasPrefix(family), "\(role) draws in \(plain.fontName)")
+            try expect(abs(plain.pointSize - role.baseSize) < 0.01, "\(role) is \(plain.pointSize)pt at the default size, not \(role.baseSize)")
+            let code = ReadingFonts.uiFont(role, bold: false, italic: false, code: true, traits: large)
+            try expect(code.fontName.hasPrefix("CourierPrime"), "code in \(role) draws in \(code.fontName)")
+            let grown = ReadingFonts.uiFont(role, bold: true, italic: true, traits: largest)
+            try expect(grown.pointSize > role.baseSize * 1.3, "\(role) is \(grown.pointSize)pt at the largest size")
+            try expect(grown.fontName.hasPrefix(family), "\(role) at the largest size draws in \(grown.fontName)")
+        }
+        // The fonts built by hand outside `ReadingFonts`.
+        let title = NoteTitleTextView.titleFont
+        try expect(title.fontName == AppFonts.regularName, "the title field draws in \(title.fontName)")
+        let bar = AppFonts.uiFont(AppFonts.semiboldName, size: AppFonts.barTitleSize, style: .headline)
+        try expect(bar.fontName == AppFonts.semiboldName, "the bar title draws in \(bar.fontName)")
+        return "\(AppFonts.serifNames.count + AppFonts.monoNames.count) faces"
+    }
 
     private func check(_ name: String, _ body: () async throws -> String?) async {
         do {
@@ -489,9 +520,9 @@ struct EditorSelfCheck {
         let code = try font("c"), plain = try font("a"), headingCode = try font("hc"), nested = try font("all")
         try expect(code.fontName.hasPrefix("CourierPrime"), "code font \(code.fontName)")
         try expect(abs(code.pointSize - plain.pointSize * 0.9) < 1.5, "code at \(code.pointSize)pt, text at \(plain.pointSize)pt")
-        try expect(headingCode.fontName == "CourierPrime-Bold", "code in a heading: \(headingCode.fontName)")
+        try expect(headingCode.fontName == AppFonts.monoBoldName, "code in a heading: \(headingCode.fontName)")
         // Every mark at once, except code.
-        try expect(nested.fontName == "Newsreader16pt-SemiBoldItalic", "nested font \(nested.fontName)")
+        try expect(nested.fontName == AppFonts.semiboldItalicName, "nested font \(nested.fontName)")
         try expect(try attribute(.underlineStyle, "all") != nil && attribute(.strikethroughStyle, "all") != nil && background("all") != nil, "nested marks not all drawn")
         // Dark mode resolves the same tokens.
         let dark = UITraitCollection(userInterfaceStyle: .dark)

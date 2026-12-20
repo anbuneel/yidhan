@@ -49,9 +49,9 @@ final class NoteTitleTextView: UITextView, UITextViewDelegate {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    /// The reader's title: Newsreader 32, relative to Title 1 (`LibraryFonts.readerTitle`).
+    /// The reader's title: `AppFonts.noteTitleSize`, relative to Title 1 (`LibraryFonts.readerTitle`).
     static var titleFont: UIFont {
-        let base = UIFont(name: "Newsreader16pt-Regular", size: 32) ?? .systemFont(ofSize: 32)
+        let base = UIFont(name: AppFonts.regularName, size: AppFonts.noteTitleSize) ?? .systemFont(ofSize: AppFonts.noteTitleSize)
         return UIFontMetrics(forTextStyle: .title1).scaledFont(for: base)
     }
 

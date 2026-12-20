@@ -15,8 +15,12 @@ hold.
 ## Progress
 
 - Step 1 (Piazzolla replaces Newsreader, web): in progress.
-- Step 4, serif half (Piazzolla replaces Newsreader, iOS): in progress. The interface
-  font on iOS waits on open question 1.
+- Step 4, serif half (Piazzolla replaces Newsreader, iOS): built, in a PR. The four
+  bundled faces are Piazzolla at optical size 18, weights 400 and 600, roman and
+  italic, with every script upstream has. Sizes are unchanged from 2026-12-16; they
+  are to be chosen from simulator screenshots before the PR merges, and nothing was
+  looked at on a simulator while building it. The interface font on iOS waits on open
+  question 1.
 - Steps 2 and 3: not started. They follow step 1.
 
 ## Why

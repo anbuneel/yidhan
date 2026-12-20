@@ -51,23 +51,11 @@ private enum PrintColor {
 /// Fixed sizes: the paper does not follow Dynamic Type or the reading text size.
 private enum PrintFont {
     static func serif(_ size: CGFloat, bold: Bool = false, italic: Bool = false) -> UIFont {
-        let name = switch (bold, italic) {
-        case (false, false): "Newsreader16pt-Regular"
-        case (false, true): "Newsreader16pt-Italic"
-        case (true, false): "Newsreader16pt-SemiBold"
-        case (true, true): "Newsreader16pt-SemiBoldItalic"
-        }
-        return named(name, size, design: .serif)
+        named(AppFonts.serifName(bold: bold, italic: italic), size, design: .serif)
     }
 
     static func mono(_ size: CGFloat, bold: Bool = false, italic: Bool = false) -> UIFont {
-        let name = switch (bold, italic) {
-        case (false, false): "CourierPrime-Regular"
-        case (false, true): "CourierPrime-Italic"
-        case (true, false): "CourierPrime-Bold"
-        case (true, true): "CourierPrime-BoldItalic"
-        }
-        return named(name, size, design: .monospaced)
+        named(AppFonts.monoName(bold: bold, italic: italic), size, design: .monospaced)
     }
 
     private static func named(_ name: String, _ size: CGFloat, design: UIFontDescriptor.SystemDesign) -> UIFont {

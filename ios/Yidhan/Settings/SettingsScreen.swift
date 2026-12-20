@@ -252,7 +252,7 @@ struct SettingsScreen: View {
 
     private func autoLock(for userId: LowercaseUUID) -> some View {
         Section {
-            // A menu with the row drawn here, so the chosen time is Newsreader too; a
+            // A menu with the row drawn here, so the chosen time is Piazzolla too; a
             // `.menu` picker draws its value in SF.
             Menu {
                 Picker(SettingsCopy.autoLock, selection: Binding(
