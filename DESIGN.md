@@ -313,18 +313,22 @@ and the theme tokens is replaced, not kept.
   (regular, italic, semibold, semibold italic; optical size 18, every script upstream
   has), built by `ios/scripts/build-fonts.py`. `AppFonts` is the only file that writes
   a font's name, and `ios/scripts/check-fonts.swift` fails CI if a named font is not
-  in the built app: iOS draws a missing font as the system font and reports nothing. SF appears only on surfaces the system
-  owns and the app cannot style: the keyboard, the share sheet, context menus, alerts.
+  in the built app: iOS draws a missing font as the system font and reports nothing.
+  SF appears only on surfaces the system owns and the app cannot style: the keyboard, the share sheet, context menus, alerts.
   Every font scales with Dynamic Type through `relativeTo:`, and layouts stack at the
   accessibility sizes. `AppFonts` sets the default and the UIKit appearance at launch;
   a bar with its own background ignores that, so its title is drawn in the view.
-- **Sizes.** The sizes are the ones chosen for Newsreader on 2026-12-16: about 2pt above
-  the size iOS would use for SF, because Newsreader's lowercase letters are about 19%
-  shorter. Piazzolla's are about 14% taller than Newsreader's, so these are to be
-  re-chosen from simulator screenshots and may come down. Until then: note text is 19, card and row previews 17,
-  settings rows and buttons 19, hints and labels 16, dates and tags 15. Nothing the app
-  draws in the serif goes below 15. `ReadingFonts.bodySize` is 1em for a note's margins,
-  indents and line spacing.
+- **Sizes.** iOS's own sizes. Note text is 17, card and row previews 15, settings rows
+  and buttons 17, hints and labels 14, dates and tags 13. Nothing the app draws in the
+  serif goes below 13. Newsreader needed 2pt more (2026-12-16); Piazzolla's lowercase is
+  14% taller, and the owner chose these from simulator screenshots on 2026-12-20.
+  `ReadingFonts.bodySize` is 1em for a note's margins, indents and line spacing.
+- **Lines.** Every serif line is 19/17 of its size (`AppFonts.serifLineHeight`), the
+  line Newsreader gave 2pt larger, so a screen holds as many notes as it did.
+  Piazzolla's own line is 1.42 em and is never used. SwiftUI text takes it from
+  `.serifLines()` at the root; Courier Prime and system-font text opt out with
+  `.naturalLines()`. The editor and the title field set it in their paragraph style,
+  and cut their caret to the line.
 - **Small text is `textSecondary`.** Text of 16pt or less never takes `textTertiary`,
   which is for disabled controls, icons and larger quiet text. Hints that can wrap use
   `hintStyle()`, which adds 3pt between lines.

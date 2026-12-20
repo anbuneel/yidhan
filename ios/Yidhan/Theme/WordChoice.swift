@@ -56,7 +56,7 @@ struct WordChoice<Value: Hashable>: View {
 }
 
 enum WordChoiceFonts {
-    static let size: CGFloat = 18
+    static let size: CGFloat = 16
     static let regular = Font.custom(AppFonts.regularName, size: size, relativeTo: .callout)
     static let selected = Font.custom(AppFonts.semiboldName, size: size, relativeTo: .callout)
 }

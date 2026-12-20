@@ -9,14 +9,14 @@ enum SessionFonts {
     private static let regular = AppFonts.regularName
     private static let semibold = AppFonts.semiboldName
 
-    static let title = Font.custom(regular, size: 32, relativeTo: .title)
-    static let body = Font.custom(regular, size: 18, relativeTo: .subheadline)
-    static let label = Font.custom(regular, size: 16, relativeTo: .footnote)
-    /// 16 pt or more, so an input never sits below the iOS minimum.
-    static let field = Font.custom(regular, size: 19, relativeTo: .body)
-    static let button = Font.custom(semibold, size: 19, relativeTo: .body)
-    static let quietButton = Font.custom(semibold, size: 16, relativeTo: .footnote)
-    static let notice = Font.custom(regular, size: 16, relativeTo: .footnote)
+    static let title = Font.custom(regular, size: 30, relativeTo: .title)
+    static let body = Font.custom(regular, size: 16, relativeTo: .subheadline)
+    static let label = Font.custom(regular, size: 14, relativeTo: .footnote)
+    /// 16 pt or more, so an input never sits below the iOS minimum (17).
+    static let field = Font.custom(regular, size: 17, relativeTo: .body)
+    static let button = Font.custom(semibold, size: 17, relativeTo: .body)
+    static let quietButton = Font.custom(semibold, size: 14, relativeTo: .footnote)
+    static let notice = Font.custom(regular, size: 14, relativeTo: .footnote)
 }
 
 /// A full screen: the content straight on the page colour, 24 pt from the edges. No

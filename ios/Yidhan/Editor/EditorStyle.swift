@@ -277,7 +277,9 @@ struct EditorStyle {
     /// A list item's text is indented by `listIndent`, on every line; the marker is
     /// drawn in that margin by `ListItemLayoutFragment`.
     func paragraphStyle(for kind: EditorBlockKind, after previous: EditorBlockKind?, listIndent: CGFloat) -> NSParagraphStyle {
-        let style = NSMutableParagraphStyle()
+        // The serif's line, as the reader's `.serifLines()` sets it: every editable
+        // block is the serif, and inline code sits inside a serif line.
+        let style = AppFonts.serifParagraph()
         style.lineSpacing = lineSpacing(for: kind)
         style.paragraphSpacingBefore = spacingBefore(kind, after: previous)
         if kind.isListItem {

@@ -69,6 +69,7 @@ struct EditorSelfCheck {
         await check("bold at a paragraph end does not reach the next", boldDoesNotLeak)
         await check("toolbar heading, bold and italic", toolbarCommands)
         await check("every named font is in the bundle, and scales with Dynamic Type", bundledFonts)
+        await check("serif lines are Newsreader's height, in the reader, the editor and the title; code keeps its own", serifLines)
         await check("underline, strike, inline code and highlight: drawn as the reader draws them", marksDrawn)
         await check("the four marks from the toolbar and the shortcuts, one undo step each", marksToolbarAndShortcuts)
         await check("marks at a caret, over code, after a deleted selection, and leaving code", marksAtTheEdges)
@@ -152,6 +153,71 @@ struct EditorSelfCheck {
         let bar = AppFonts.uiFont(AppFonts.semiboldName, size: AppFonts.barTitleSize, style: .headline)
         try expect(bar.fontName == AppFonts.semiboldName, "the bar title draws in \(bar.fontName)")
         return "\(AppFonts.serifNames.count + AppFonts.monoNames.count) faces"
+    }
+
+    /// Piazzolla's own line is 1.42 em; the app draws it at `AppFonts.serifLineHeight`
+    /// (19/17), the line Newsreader gave 2pt larger. Checked where it is set and where
+    /// it must not reach. If `_lineHeightMultiple` stopped working in an iOS release,
+    /// the SwiftUI heights here would come out at the font's own line.
+    private func serifLines() async throws -> String? {
+        let line = AppFonts.serifLineHeight
+        try expect(AppFonts.serifLineMultiple > 0.7 && AppFonts.serifLineMultiple < 0.85, "multiple \(AppFonts.serifLineMultiple)")
+        func height(_ view: some View, width: CGFloat = 390) -> CGFloat {
+            UIHostingController(rootView: view).sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        }
+        let long = String(repeating: "Several words that wrap ", count: 6)
+        var notes: [String] = []
+        for size in [DynamicTypeSize.large, .accessibility5] {
+            let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
+            let points = UIFontMetrics(forTextStyle: .body).scaledValue(for: AppFonts.bodySize, compatibleWith: traits)
+            let one = height(Text(verbatim: "Hello").font(AppFonts.body).serifLines().dynamicTypeSize(size))
+            let three = height(Text(verbatim: long).font(AppFonts.body).lineLimit(3).serifLines().dynamicTypeSize(size))
+            try expect(abs(one - points * line) < 1.5, "\(size): one line is \(one)pt, want \(points * line)")
+            try expect(abs((three - one) / 2 - points * line) < 1.5, "\(size): lines are \((three - one) / 2)pt apart, want \(points * line)")
+            // Should not reach: Courier Prime keeps its own line.
+            let mono = ReadingFonts.uiFont(.codeBlock, bold: false, italic: false, traits: traits)
+            let code = height(Text(verbatim: "Hello").font(ReadingFonts.font(.codeBlock)).naturalLines().serifLines().dynamicTypeSize(size))
+            try expect(code >= mono.lineHeight - 1, "\(size): a code line is \(code)pt, its font's own is \(mono.lineHeight)")
+            notes.append("\(size): \(one)pt, \((three - one) / 2)pt apart")
+        }
+
+        // The editor: a wrapped paragraph's lines sit the reader's distance apart, and
+        // the caret is no taller than a line.
+        let c = try await editor("<p>\(long)</p>")
+        guard let layout = c.textView.textLayoutManager else { throw Failure(description: "no layout manager") }
+        var lines: [CGRect] = []
+        layout.enumerateTextLayoutFragments(from: layout.documentRange.location, options: [.ensuresLayout]) { fragment in
+            for l in fragment.textLineFragments {
+                lines.append(l.typographicBounds.offsetBy(dx: 0, dy: fragment.layoutFragmentFrame.minY))
+            }
+            return true
+        }
+        try expect(lines.count >= 3, "the paragraph laid out \(lines.count) lines")
+        let em = c.style.em
+        let pitch = lines[2].minY - lines[1].minY
+        let wanted = em * line + c.style.lineSpacing(for: .paragraph)
+        try expect(abs(pitch - wanted) < 1, "editor lines are \(pitch)pt apart, want \(wanted)")
+        guard let middle = c.textView.position(from: c.textView.beginningOfDocument, offset: 10) else { throw Failure(description: "no position") }
+        let caret = c.textView.caretRect(for: middle)
+        try expect(caret.height <= em * line + 1, "the editor caret is \(caret.height)pt, the line \(em * line)")
+        try expect(caret.height >= em * line - 2, "the editor caret is \(caret.height)pt, shorter than the line \(em * line)")
+
+        // The title field.
+        let title = NoteTitleTextView()
+        title.frame = CGRect(x: 0, y: 0, width: 390, height: 200)
+        title.text = "A title"
+        title.layoutIfNeeded()
+        let titleLine = NoteTitleTextView.titleFont.pointSize * line
+        let titleHeight = title.sizeThatFits(CGSize(width: 390, height: CGFloat.greatestFiniteMagnitude)).height - title.textContainerInset.top - title.textContainerInset.bottom
+        try expect(abs(titleHeight - titleLine) < 1.5, "the title's line is \(titleHeight)pt, want \(titleLine)")
+        title.text = ""
+        title.insertText("Typed again")
+        let typedHeight = title.sizeThatFits(CGSize(width: 390, height: CGFloat.greatestFiniteMagnitude)).height - title.textContainerInset.top - title.textContainerInset.bottom
+        try expect(abs(typedHeight - titleLine) < 1.5, "after clearing, the title's line is \(typedHeight)pt, want \(titleLine)")
+        let titleCaret = title.caretRect(for: title.endOfDocument)
+        try expect(titleCaret.height <= titleLine + 1, "the title caret is \(titleCaret.height)pt, the line \(titleLine)")
+        notes.append("editor \(pitch)pt apart, caret \(caret.height)pt; title \(titleHeight)pt")
+        return notes.joined(separator: "; ")
     }
 
     private func check(_ name: String, _ body: () async throws -> String?) async {

@@ -177,6 +177,7 @@ struct SetupPassphraseStep: View {
                 .foregroundStyle(Theme.textSecondary)
             Text(suggestion.text ?? " ")
                 .font(.system(.body, design: .monospaced))
+                .naturalLines()
                 .lineSpacing(6)
                 .foregroundStyle(Theme.textPrimary)
                 // No text selection: the system's Copy would put it on the general
@@ -357,6 +358,7 @@ struct SetupKeyStep: View {
 
         Text(recoveryKey)
             .font(.system(.body, design: .monospaced))
+            .naturalLines()
             .tracking(1)
             .lineSpacing(6)
             .foregroundStyle(Theme.textPrimary)
@@ -418,6 +420,7 @@ struct SetupConfirmKeyStep: View {
         SessionField(label: SetupCopy.keyLabel) {
             TextField("", text: $typed)
                 .font(.system(.body, design: .monospaced))
+                .naturalLines()
                 .keyboardType(.asciiCapable)
                 .textInputAutocapitalization(.characters)
                 .autocorrectionDisabled()

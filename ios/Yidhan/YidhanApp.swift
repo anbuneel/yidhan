@@ -51,6 +51,7 @@ struct YidhanApp: App {
             }
             // Piazzolla for any text without a font of its own (`DESIGN.md`, iOS).
             .font(AppFonts.body)
+            .serifLines()
             .appearance(settings)
             // Over everything, so the App Switcher snapshot never shows a note or a title.
             .privacyCover()

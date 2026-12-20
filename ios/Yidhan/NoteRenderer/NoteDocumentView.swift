@@ -271,6 +271,8 @@ struct CodeBlockView: View {
         ScrollView(.horizontal) {
             Text(verbatim: code.text.isEmpty ? " " : code.text)
                 .font(ReadingFonts.font(.codeBlock, scale: readingScale))
+                // Courier Prime keeps its own line; the serif's multiple would cut it.
+                .naturalLines()
                 .foregroundStyle(Theme.textNote)
                 .strikethrough(struck)
                 .lineSpacing(8 * scale * readingScale)

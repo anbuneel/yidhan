@@ -10,16 +10,16 @@ import YidhanCore
 /// Dynamic Type scales it. If a font file fails to load, that face falls back to the
 /// matching system serif or monospaced font instead of drawing nothing.
 ///
-/// The body is the web's 1.2rem, about 19pt. It was 17, iOS's own body size, and went
-/// up for the serif before this one, whose lowercase letters were about 19% shorter than
-/// SF's (`DECISIONS.md`, 2026-12-16). Piazzolla's are about 14% taller than that font's,
-/// so the sizes here are due a second look on the simulator (type plan of 2026-12-19,
-/// step 4). Headings grow less than the web's ratios would make
+/// The body is 17, iOS's own body size. It was 19 for Newsreader, whose lowercase
+/// letters are about 19% shorter than SF's; Piazzolla's are about 14% taller than
+/// Newsreader's, and the owner chose 17 from simulator screenshots (`DECISIONS.md`,
+/// 2026-12-16, erratum of 2026-12-20). Lines are `AppFonts.serifLineHeight`, set where
+/// the text is drawn. Headings grow less than the web's ratios would make
 /// them, so a heading 1 never passes the note's title.
 enum ReadingFonts {
     /// The note body in points at the default Dynamic Type setting. 1em for block margins,
     /// list indents and line spacing, in the reader and the editor.
-    static let bodySize: CGFloat = 19
+    static let bodySize: CGFloat = 17
 
     enum Role {
         case body, heading1, heading2, heading3, blockquote, codeBlock
@@ -40,9 +40,9 @@ enum ReadingFonts {
             switch self {
             case .body: ReadingFonts.bodySize
             case .heading1: 32
-            case .heading2: 26
-            case .heading3: 21
-            case .blockquote: 21
+            case .heading2: 25
+            case .heading3: 19
+            case .blockquote: 19
             case .codeBlock: 15
             }
         }

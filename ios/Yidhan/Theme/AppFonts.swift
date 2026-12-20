@@ -51,13 +51,53 @@ enum AppFonts {
     static let noteTitleSize: CGFloat = 32
 
     // Sizes in points at the default Dynamic Type setting. Each is written once, here
-    // or in `ReadingFonts`, `LibraryFonts`, `SessionFonts` and `WordChoiceFonts`.
+    // or in `ReadingFonts`, `LibraryFonts`, `SessionFonts` and `WordChoiceFonts`. They
+    // are iOS's own sizes: Piazzolla's lowercase is tall enough at them, so the 2pt
+    // added for Newsreader came back off on 2026-12-20 (`DECISIONS.md`, 2026-12-16).
     /// The default text, bar buttons and the search field.
-    static let bodySize: CGFloat = 19
+    static let bodySize: CGFloat = 17
     /// A navigation bar's title, here and where a view draws its own (`LibraryFonts.barTitle`).
-    static let barTitleSize: CGFloat = 20
-    static let largeTitleSize: CGFloat = 34
-    static let segmentSize: CGFloat = 17
+    static let barTitleSize: CGFloat = 18
+    static let largeTitleSize: CGFloat = 32
+    static let segmentSize: CGFloat = 15
+
+    /// The serif's line height, in ems. Piazzolla's own is 1.42 em (ascent 1.11,
+    /// descent 0.31, no gap), against Newsreader's 1.00; left alone, the library held
+    /// four notes where it held five. 19/17 gives each line the height Newsreader gave
+    /// it 2pt larger: note text at 17 sits on Newsreader 19's 19pt line.
+    static let serifLineHeight: CGFloat = 19.0 / 17.0
+
+    /// `serifLineHeight` as a multiple of the face's own line, which is what SwiftUI's
+    /// `_lineHeightMultiple` and UIKit's `lineHeightMultiple` take. Both take the cut
+    /// from above the text: the baseline stays one descent above the line's bottom,
+    /// and the reader and the editor put it in the same place. Read from the bundled
+    /// face, so a rebuilt file keeps the line; 1 if the face is missing.
+    static let serifLineMultiple: CGFloat = {
+        guard let font = UIFont(name: regularName, size: 100), font.lineHeight > 0 else { return 1 }
+        return serifLineHeight * 100 / font.lineHeight
+    }()
+
+    /// A text view's caret spans the face's ascender to descender, which in Piazzolla
+    /// is taller than its line and reaches into the line above. This keeps its bottom,
+    /// where the editor reads the baseline from, and cuts it to the line. It changes
+    /// only a caret as tall as the serif face's own line, so Courier Prime, the system
+    /// fonts and a caret UIKit already fits to the line keep theirs.
+    @MainActor static func caretRect(_ rect: CGRect, in textView: UITextView, at position: UITextPosition) -> CGRect {
+        guard let font = textView.fontBesideCaret(at: position), font.fontName.hasPrefix("Piazzolla"),
+              abs(rect.height - font.lineHeight) < 1.5
+        else { return rect }
+        let line = rect.height * serifLineMultiple
+        var cut = rect
+        cut.origin.y = rect.maxY - line
+        cut.size.height = line
+        return cut
+    }
+
+    /// The paragraph style the serif's lines need in UIKit; `style` is added to.
+    static func serifParagraph(_ style: NSMutableParagraphStyle = NSMutableParagraphStyle()) -> NSMutableParagraphStyle {
+        style.lineHeightMultiple = serifLineMultiple
+        return style
+    }
 
     /// The default for any `Text` with no font of its own.
     static let body = Font.custom(regularName, size: bodySize, relativeTo: .body)
@@ -89,5 +129,30 @@ enum AppFonts {
         UISegmentedControl.appearance().setTitleTextAttributes([.font: segment], for: .normal)
         UISegmentedControl.appearance().setTitleTextAttributes([.font: segmentSelected], for: .selected)
         UISearchTextField.appearance().font = field
+    }
+}
+
+extension View {
+    /// The serif's line height (`AppFonts.serifLineHeight`) for every `Text` inside.
+    /// Set once at the app's root, beside the default font.
+    func serifLines() -> some View {
+        environment(\._lineHeightMultiple, AppFonts.serifLineMultiple)
+    }
+
+    /// The font's own line height, for text that is not the serif: Courier Prime and
+    /// the system fonts. The serif's multiple would cut their lines.
+    func naturalLines() -> some View {
+        environment(\._lineHeightMultiple, 1)
+    }
+}
+
+extension UITextView {
+    /// The font of the text the caret at `position` stands in: the character after it,
+    /// or before it at the end of the text.
+    func fontBesideCaret(at position: UITextPosition) -> UIFont? {
+        let length = textStorage.length
+        guard length > 0 else { return (typingAttributes[.font] as? UIFont) ?? font }
+        let offset = self.offset(from: beginningOfDocument, to: position)
+        return textStorage.attribute(.font, at: min(max(offset, 0), length - 1), effectiveRange: nil) as? UIFont
     }
 }
