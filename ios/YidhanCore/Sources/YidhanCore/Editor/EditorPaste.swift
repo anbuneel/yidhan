@@ -104,10 +104,9 @@ extension EditorEngine {
     ///   rest of that paragraph moves to the end of the last block. The paragraph keeps
     ///   its kind, except at its start, where it takes the first block's kind. Blocks in
     ///   between keep their own kinds.
-    /// - In a list item every block becomes an item of that list. The web puts a pasted
-    ///   paragraph or heading inside the item as a second paragraph, which v1 cannot hold
-    ///   (`outsideSubset` in the corpus); pasted list items join the list on both. In a
-    ///   checklist the new items are unticked, unless they were pasted as ticked task items.
+    /// - In a list item, pasted blocks go inside the item as its later blocks (171-4), and
+    ///   pasted list items join the list. In a checklist the new items are unticked,
+    ///   unless they were pasted as ticked task items.
     /// - Pasted task items keep their ticks (178-2).
     /// - An empty slice changes nothing, not even the selection.
     @discardableResult
@@ -140,8 +139,10 @@ extension EditorEngine {
         var target = paragraph(at: caret)
         // A rule with the caret on it is selected: the paste replaces it (171-3).
         if blockKind(of: target).isRule {
+            // Read before the delete: after it, `target` no longer fits the text.
+            let ruleQuotes = quotes(of: target)
             storage.deleteCharacters(in: target.content)
-            setBlock(.paragraph, quotes: quotes(of: target), of: paragraph(at: target.content.location))
+            setBlock(.paragraph, quotes: ruleQuotes, of: paragraph(at: target.content.location))
             caret = target.content.location
             target = paragraph(at: caret)
         }

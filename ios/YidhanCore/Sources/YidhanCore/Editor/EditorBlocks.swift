@@ -340,7 +340,17 @@ extension EditorEngine {
             return true
         }
         if inItems { return false }
-        let (first, last) = widened(firstSelected, lastSelected, toLevel: common.count)
+        // From a block inside an item to a block outside that item, the web wraps at the
+        // level both share: the whole list goes into the quote (171-4).
+        let holders = Set(selected.map { blockKind(of: $0).isInItem ? holderItem(of: $0)?.content.location : nil })
+        let wholeLists = inItem && (holders.count > 1 || holders.contains(nil))
+        // All in one list, the level both ends share is the list itself, where a quote
+        // cannot go: nothing changes, as on the web.
+        if wholeLists, Set(selected.map { treePath(of: $0)?.levels.first?.number }).count == 1,
+           treePath(of: firstSelected) != nil {
+            return false
+        }
+        let (first, last) = widened(firstSelected, lastSelected, toLevel: common.count, wholeLists: wholeLists)
         let fresh = newListNumber()
         setQuotes(from: first, through: last) { quotes in
             var quotes = quotes
@@ -354,7 +364,15 @@ extension EditorEngine {
     /// The paragraphs from `first` to `last`, widened to whole blocks at quote depth
     /// `level`: a paragraph deeper in a quote takes that whole quote, a list item its
     /// whole list, a code line its whole block.
-    private func widened(_ first: EditorParagraph, _ last: EditorParagraph, toLevel level: Int) -> (EditorParagraph, EditorParagraph) {
+    private func widened(_ first: EditorParagraph, _ last: EditorParagraph, toLevel level: Int, wholeLists: Bool = false) -> (EditorParagraph, EditorParagraph) {
+        /// The item that stands for a paragraph: itself, or with `wholeLists`, the item a
+        /// block inside an item is in.
+        func item(_ paragraph: EditorParagraph) -> EditorParagraph? {
+            let kind = blockKind(of: paragraph)
+            if kind.isListItem { return paragraph }
+            if wholeLists, kind.isInItem { return holderItem(of: paragraph) }
+            return nil
+        }
         func start(of paragraph: EditorParagraph) -> EditorParagraph {
             let quotes = self.quotes(of: paragraph)
             if quotes.count > level {
@@ -363,15 +381,13 @@ extension EditorEngine {
                 while let before = previous(first), self.quotes(of: before).starts(with: prefix) { first = before }
                 return first
             }
-            let kind = blockKind(of: paragraph)
-            if kind.isListItem { return startOfList(from: topLevelItem(paragraph)) }
+            if let item = item(paragraph) { return startOfList(from: topLevelItem(item)) }
             return blockSpan(of: paragraph).first
         }
         func end(of paragraph: EditorParagraph) -> EditorParagraph {
             let quotes = self.quotes(of: paragraph)
             if quotes.count > level { return endOfQuote(Array(quotes.prefix(level + 1)), from: paragraph) }
-            let kind = blockKind(of: paragraph)
-            if kind.isListItem { return endOfList(from: topLevelItem(paragraph)) }
+            if let item = item(paragraph) { return endOfList(from: topLevelItem(item)) }
             return blockSpan(of: paragraph).last
         }
         return (start(of: first), end(of: last))

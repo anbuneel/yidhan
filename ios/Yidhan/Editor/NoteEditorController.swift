@@ -845,7 +845,8 @@ final class NoteEditorController: NSObject {
         var previous: EditorBlockKind? = before.map(engine.blockKind(of:))
         var previousQuotes: [Int] = before.map(engine.quotes(of:)) ?? []
         let style = self.style
-        var indents: [EditorListPath: CGFloat] = [:]
+        // Keyed by levels, not path: a ticked item's path differs from its blocks' (171-4).
+        var indents: [[EditorListLevel]: CGFloat] = [:]
         // How many quotes each item is in, for the blocks inside it (171-4). The run
         // starts at a top-level item, so an item is always met before its blocks.
         var itemQuotes: [[EditorListLevel]: Int] = [:]
@@ -867,11 +868,14 @@ final class NoteEditorController: NSObject {
             if let path = kind.listPath { itemQuotes[path.levels] = quotes.count }
             var listIndent: CGFloat = 0
             if let path = Self.itemPath(kind) {
-                if let known = indents[path] {
+                if let known = indents[path.levels] {
                     listIndent = known
                 } else {
-                    listIndent = style.listIndent(path: path, itemCounts: layout.itemCounts, quoted: quoted)
-                    indents[path] = listIndent
+                    // Measured in the quotes the list is in, not those of a block inside
+                    // an item (171-4), so the block lines up with its item.
+                    let listQuoted = kind.itemLevels.map { (itemQuotes[$0] ?? engine.outerQuoteCount(of: paragraph)) > 0 } ?? quoted
+                    listIndent = style.listIndent(path: path, itemCounts: layout.itemCounts, quoted: listQuoted)
+                    indents[path.levels] = listIndent
                 }
             }
             let inset = kind.itemLevels.map { levels in

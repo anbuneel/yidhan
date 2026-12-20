@@ -55,6 +55,10 @@ extension EditorBlockKind {
     /// or heading.
     public var listKind: EditorListKind? { listPath?.list.kind }
 
+    /// The kind of list the block is in: an item's own list, or for a block inside an
+    /// item (171-4), the list of that item. The toolbar shows it as active.
+    public var enclosingListKind: EditorListKind? { listKind ?? itemLevels?.last?.kind }
+
     var listNumber: Int? { listPath?.list.number }
 
     /// Whether this is a task item whose box is ticked.
@@ -219,6 +223,18 @@ extension EditorEngine {
             return edited(caret)
         }
         let quotes = self.quotes(of: current)
+        // After a list in the same quotes: the text joins the last block of the list's
+        // last item, as the web's `joinBackward` does, also when that block is in a
+        // quote inside the item (171-4).
+        if treePath(of: current) == nil, !kind.isCode, let before = previous(current) {
+            let beforeKind = blockKind(of: before)
+            let beforeQuotes = self.quotes(of: before)
+            let listQuotes = beforeKind.isInItem ? Array(beforeQuotes.prefix(outerQuoteCount(of: before))) : beforeQuotes
+            if beforeKind.isListItem || beforeKind.isInItem, !beforeKind.leafKind.isRule, listQuotes == quotes,
+               !quotes.isEmpty || beforeQuotes.count > quotes.count {
+                return edited(joinBlocks(before, current))
+            }
+        }
         if !ownQuotes(of: current).isEmpty {
             storage.beginEditing()
             defer { storage.endEditing() }
@@ -248,7 +264,8 @@ extension EditorEngine {
             // After a quote. Blockquote's Backspace joins the text to the quote's last
             // block when that is a paragraph, heading or code block directly in it.
             // Otherwise (`joinBackward`) the block moves into the quote, last.
-            if extra.count == 1, !beforeKind.isListItem, !beforeKind.isRule, !kind.isCode {
+            // A block inside an item is in a list, not directly in the quote (171-4).
+            if extra.count == 1, !beforeKind.isListItem, !beforeKind.isInItem, !beforeKind.isRule, !kind.isCode {
                 return edited(joinBlocks(before, current))
             }
             storage.beginEditing()
@@ -336,6 +353,11 @@ extension EditorEngine {
             // A quote ends or starts here (171-3), as ProseMirror's `joinForward` and
             // `deleteBarrier` handle it.
             let shared = Self.sharedPrefix(quotes, afterQuotes)
+            if shared < quotes.count, afterKind.isListItem, kind.isInItem, shared >= outerQuoteCount(of: current) {
+                // The web moves the list into the quote inside the item, which the editor
+                // cannot hold (171-4): nothing changes.
+                return stay
+            }
             if shared < quotes.count {
                 storage.beginEditing()
                 defer { storage.endEditing() }
@@ -420,7 +442,9 @@ extension EditorEngine {
                 storage.beginEditing()
                 let end = endOfList(from: after)
                 let depth = path.depth
-                if let rest = next(subtreeEnd(of: after)), rest.content.location <= end.content.location {
+                // The rest of that item (its blocks and nested lists) goes with its
+                // paragraph into this item, and the rest of the list joins this one.
+                if let rest = next(after), rest.content.location <= end.content.location {
                     rewriteLevels(from: rest, through: end) { levels in
                         if levels.count >= depth, levels[depth - 1] == afterPath.list { levels[depth - 1] = path.list }
                     }
@@ -528,29 +552,37 @@ extension EditorEngine {
         let firstKind = blockKind(of: first)
         let startsAnItem = firstKind.isListItem && range.location == first.content.location
         let endsAParagraph = NSMaxRange(range) == NSMaxRange(last.content)
+        // From the start of an item to the end of one of its own later blocks: the item
+        // stays, emptied, as ProseMirror's `deleteRange` empties the paragraphs (171-4).
+        let lastKind = blockKind(of: last)
+        if startsAnItem, endsAParagraph, lastKind.itemLevels == firstKind.listPath?.levels,
+           !lastKind.leafKind.isRule, ownQuotes(of: last).isEmpty, holderItem(of: last) == first {
+            return replace(range, with: "", marks: [])
+        }
         if startsAnItem, endsAParagraph, subtreeEnd(of: first) == last {
             return deleteParagraphs(from: first, through: last)
         }
         let firstRun = firstKind.isListItem ? startOfList(from: first) : first
         let lastRunEnd = endOfList(from: last)
-        let fromStartOfTopBlock = range.location == first.content.location && firstRun == first
+        // A block after an item's first paragraph is inside the item, not a top block.
+        let fromStartOfTopBlock = range.location == first.content.location && firstRun == first && !firstKind.isInItem
         if fromStartOfTopBlock, firstKind.isListItem, endsAParagraph, endOfList(from: first) == last {
             return deleteParagraphs(from: first, through: last)
         }
-        let sameList = firstKind.isListItem && blockKind(of: last).listPath?.levels == firstKind.listPath?.levels
+        // Into the same list: an item of it, or a block inside one of its items (171-4).
+        let sameList = firstKind.isListItem && (lastKind.listPath?.levels ?? lastKind.itemLevels) == firstKind.listPath?.levels
         let reachesEndOfLastTopBlock = endsAParagraph && (!blockKind(of: last).isListItem || lastRunEnd == last)
         if fromStartOfTopBlock, !sameList, !reachesEndOfLastTopBlock {
+            // Into a block after an item's first paragraph, with the item's first
+            // paragraph going: what is left is the item's first paragraph now (171-4).
+            if lastKind.isInItem, lastKind.leafKind == .paragraph, ownQuotes(of: last).isEmpty,
+               let holder = holderItem(of: last), holder.content.location >= range.location {
+                setKind(blockKind(of: holder), of: last)
+            }
             storage.deleteCharacters(in: range)
             normalize(NSRange(location: range.location, length: 0))
             repairNesting()
             return range.location
-        }
-        // Into an item's first paragraph from outside the item, shallower: what is left
-        // of that paragraph joins the start, and the rest of the item stays an item
-        // (171-4), as ProseMirror's replace keeps the item open.
-        if let lastPath = blockKind(of: last).listPath {
-            let firstLevels = treePath(of: first).map { $0.list.isContinuation ? Array($0.levels.dropLast()) : $0.levels } ?? []
-            if firstLevels.count < lastPath.depth { promoteBlockAfterFirstParagraph(of: last) }
         }
         return replace(range, with: "", marks: [])
     }
@@ -648,7 +680,8 @@ extension EditorEngine {
     @discardableResult
     public func toggleList(_ list: EditorListKind, for selection: NSRange) -> Bool {
         var selected: [EditorParagraph] = []
-        for paragraph in selectedParagraphs(selection) {
+        let covered = selectedParagraphs(selection)
+        for paragraph in covered {
             // A block inside an item (171-4) stands for its item. In a quote inside an
             // item the web makes a list there, which the editor cannot hold.
             if blockKind(of: paragraph).isInItem {
@@ -708,8 +741,12 @@ extension EditorEngine {
         if blockKind(of: selected[0]).isListItem {
             // From a list into other blocks, the web cannot wrap (an item starts with a
             // paragraph), so it clears every block out of its list first: each becomes a
-            // top-level item of the new list, in order.
-            for paragraph in selected { setKind(.listItem(EditorListPath([target])), of: paragraph) }
+            // top-level item of the new list, in order. A block inside an item becomes an
+            // item of its own; the item it was in stays where it is unless it is
+            // selected too (171-4).
+            for paragraph in covered where blockKind(of: paragraph).leafKind == .paragraph || !blockKind(of: paragraph).isInItem {
+                setKind(.listItem(EditorListPath([target])), of: paragraph)
+            }
             mergeAdjacentLists(from: selected[0], through: selected[selected.count - 1])
             return true
         }
@@ -910,6 +947,20 @@ extension EditorEngine {
     /// item in place (171-4). Only a paragraph outside any quote in the item can start
     /// it. Run before the first paragraph changes. Returns whether one did.
     @discardableResult
+    /// Before a range across paragraphs is replaced (deleted, typed or pasted over): when
+    /// it ends in an item's first paragraph from outside the item, shallower, what is left
+    /// of that paragraph joins the start and the rest of the item stays an item (171-4),
+    /// as ProseMirror's replace keeps the item open.
+    func keepItemOpen(across range: NSRange) {
+        guard range.length > 0 else { return }
+        let first = paragraph(at: range.location)
+        let last = paragraph(at: NSMaxRange(range))
+        guard first != last, let lastPath = blockKind(of: last).listPath else { return }
+        let firstLevels = treePath(of: first).map { $0.list.isContinuation ? Array($0.levels.dropLast()) : $0.levels } ?? []
+        if firstLevels.count < lastPath.depth { promoteBlockAfterFirstParagraph(of: last) }
+    }
+
+    @discardableResult
     func promoteBlockAfterFirstParagraph(of item: EditorParagraph) -> Bool {
         guard let path = blockKind(of: item).listPath, let after = blockAfterFirstParagraph(of: item),
               blockKind(of: after).leafKind == .paragraph, ownQuotes(of: after).isEmpty else { return false }
@@ -943,7 +994,7 @@ extension EditorEngine {
     }
 
     /// Whether a path is in the list `prefix` ends with: an item of it, or nested in one.
-    private static func path(_ path: EditorListPath?, isIn prefix: ArraySlice<EditorListLevel>) -> Bool {
+    static func path(_ path: EditorListPath?, isIn prefix: ArraySlice<EditorListLevel>) -> Bool {
         guard let path, path.depth >= prefix.count else { return false }
         return path.levels[0..<prefix.count] == prefix
     }

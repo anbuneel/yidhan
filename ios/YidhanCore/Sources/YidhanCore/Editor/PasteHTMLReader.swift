@@ -282,7 +282,9 @@ enum PasteHTMLReader {
 
         mutating func ensureBlock() {
             guard open == nil else { return }
-            open = PasteSlice.Block(kind: pendingItem ?? .paragraph, inlines: [])
+            // Text after an item's first block (loose, or in a `div`) is a paragraph of
+            // the item (171-4).
+            open = PasteSlice.Block(kind: pendingItem ?? inItem(.paragraph) ?? .paragraph, inlines: [])
             pendingItem = nil
         }
 

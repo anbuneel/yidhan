@@ -1963,6 +1963,99 @@ function longItems() {
  * Editing long items (171-4): the keys, the commands, the input rules and paste in a
  * paragraph or block after an item's first paragraph, and next to one.
  */
+/** Long items, from the review of PR #393: edits over selections that end in a long item,
+ *  and other places where an item's blocks meet older code. Each letter is the review's. */
+function longItemReviewEdits() {
+  const at = (block, offset) => ({ at: [block, offset] });
+  const select = (from, to) => ({ select: [from, to] });
+  const key = (name) => ({ key: name });
+  const keys = (value) => ({ typeKeys: value });
+  const command = (name) => ({ command: name });
+  const html = (text) => ({ pasteHTML: text });
+  const text = (value) => ({ pasteText: value });
+  const ul = (...items) => `<ul>${items.join('')}</ul>`;
+  const ol = (...items) => `<ol>${items.join('')}</ol>`;
+  const li = (...blocks) => `<li>${blocks.join('')}</li>`;
+  const p = (content = '') => `<p>${content}</p>`;
+  const q = (...blocks) => `<blockquote>${blocks.join('')}</blockquote>`;
+  const z = p();
+  const intoLong = `${p('xy')}${ul(li(p('a'), p('b')))}${z}`;
+  const intoShort = `${p('xy')}${ul(li(p('a')), li(p('b')))}${z}`;
+  const intoNested = `${ul(li(p('ab'), ul(li(p('cd'), p('e')))))}${z}`;
+  return [
+    // A: a selection that ends in a long item's first paragraph, replaced
+    edit('longReview/typeOverSelectionIntoLongItem', intoLong, [select([0, 1], [1, 1]), keys('z')]),
+    edit('longReview/pasteTextOverSelectionIntoLongItem', intoLong, [select([0, 1], [1, 1]), text('q')]),
+    edit('longReview/pasteHTMLOverSelectionIntoLongItem', intoLong, [select([0, 1], [1, 1]), html('<p>q</p>')]),
+    edit('longReview/shiftReturnOverSelectionIntoLongItem', intoLong, [select([0, 1], [1, 1]), key('Shift-Enter')]),
+    edit('longReview/quoteMarkOverSelectionIntoLongItem', intoLong, [select([0, 1], [1, 1]), keys('"')]),
+    edit('longReview/typeOverSelectionIntoNestedLongItem', intoNested, [select([0, 1], [1, 1]), keys('z')]),
+    edit('longReview/backspaceOverSelectionIntoNestedLongItem', intoNested, [select([0, 1], [1, 1]), key('Backspace')]),
+    // A, should not fire
+    edit('longReview/typeOverSelectionInFirstParagraph', `${ul(li(p('abc'), p('d')))}${z}`, [select([0, 1], [0, 2]), keys('z')]),
+    edit('longReview/typeOverSelectionInSecondParagraph', `${ul(li(p('a'), p('bcd')))}${z}`, [select([1, 1], [1, 2]), keys('z')]),
+    edit('longReview/typeOverSelectionIntoShortItem', intoShort, [select([0, 1], [1, 1]), keys('z')]),
+    edit('longReview/pasteTextOverSelectionIntoShortItem', intoShort, [select([0, 1], [1, 1]), text('q')]),
+    // B(i): from the start of a list into the first item's own later paragraph
+    edit('longReview/backspaceFromListStartIntoOwnParagraph', `${ul(li(p('ab'), p('cd'), p('e')), li(p('f')))}${z}`, [select([0, 0], [1, 1]), key('Backspace')]),
+    edit('longReview/typeFromListStartIntoOwnParagraph', `${ul(li(p('ab'), p('cd'), p('e')), li(p('f')))}${z}`, [select([0, 0], [1, 1]), keys('z')]),
+    // B(ii): from the start of an item's second paragraph into the next item
+    edit('longReview/backspaceFromSecondParagraphStartIntoNextItem', `${ul(li(p('a'), p('b')), li(p('cd')))}${z}`, [select([1, 0], [2, 1]), key('Backspace')]),
+    edit('longReview/backspaceFromParagraphStartIntoSecondParagraph', `${p('xy')}${ul(li(p('a'), p('bc')))}${z}`, [select([0, 0], [2, 1]), key('Backspace')]),
+    edit('longReview/backspaceFromListStartIntoLaterItemSecondParagraph', `${ul(li(p('ab')), li(p('c'), p('de')))}${z}`, [select([0, 0], [2, 1]), key('Backspace')]),
+    // B, should not fire
+    edit('longReview/backspaceFromListStartIntoNextShortItem', `${ul(li(p('ab')), li(p('cd')))}${z}`, [select([0, 0], [1, 1]), key('Backspace')]),
+    edit('longReview/backspaceFromNoteStartIntoParagraph', `${p('ab')}${p('cd')}`, [select([0, 0], [1, 1]), key('Backspace')]),
+    // G: Return over a whole long item
+    edit('longReview/returnOverWholeLongItem', `${ul(li(p('a'), p('b')), li(p('c')))}${z}`, [select([0, 0], [1, 1]), key('Enter')]),
+    edit('longReview/returnOverWholeLastLongItem', `${ul(li(p('c')), li(p('a'), p('b')))}${z}`, [select([1, 0], [2, 1]), key('Enter')]),
+    edit('longReview/backspaceOverWholeLongItem', `${ul(li(p('a'), p('b')), li(p('c')))}${z}`, [select([0, 0], [1, 1]), key('Backspace')]),
+    edit('longReview/typeOverWholeLongItem', `${ul(li(p('a'), p('b')), li(p('c')))}${z}`, [select([0, 0], [1, 1]), keys('x')]),
+    edit('longReview/returnOverWholeItemInQuote', `${q(p('a'), p('b'))}${z}`, [select([0, 0], [0, 1]), key('Enter')]),
+    edit('longReview/returnOverWholeLastParagraphOfItem', `${ul(li(p('a'), p('b')), li(p('c')))}${z}`, [select([1, 0], [1, 1]), key('Enter')]),
+    edit('longReview/returnOverWholeLongItemWithNestedList', `${ul(li(p('a'), p('b'), ul(li(p('n')))), li(p('c')))}${z}`, [select([0, 0], [1, 1]), key('Enter')]),
+    edit('longReview/backspaceOverWholeItemIntoItsHeading', `${ul(li(p('a'), '<h2>h</h2>'), li(p('c')))}${z}`, [select([0, 0], [1, 1]), key('Backspace')]),
+    edit('longReview/returnInEmptyItemSelectingNothing', `${ul(li(p('a')), li(p()), li(p('c')))}${z}`, [at(1, 0), key('Enter')]),
+    // G, should not fire
+    edit('longReview/returnOverPartOfFirstParagraph', `${ul(li(p('ab'), p('c')), li(p('d')))}${z}`, [select([0, 0], [0, 1]), key('Enter')]),
+    edit('longReview/returnOverWholeShortItem', `${ul(li(p('a')), li(p('c')))}${z}`, [select([0, 0], [0, 1]), key('Enter')]),
+    // C
+    edit('longReview/backspaceIntoLongItemOfNextList', `${ul(li(p('a')))}${ol(li(p('xy'), p('z')), li(p('w')))}${z}`, [select([0, 1], [1, 1]), key('Backspace')]),
+    edit('longReview/backspaceIntoItemWithNestedListOfNextList', `${ul(li(p('a')))}${ol(li(p('xy'), ul(li(p('n')))), li(p('w')))}${z}`, [select([0, 1], [1, 1]), key('Backspace')]),
+    // D
+    edit('longReview/deleteBeforeListStartingWithNestedItem', `${ul(li(p('a')))}${ol(li(p('b'), ul(li(p('n')))), li(p('d')))}${z}`, [at(0, 1), key('Delete')]),
+    edit('longReview/deleteBeforeListStartingWithLongItem', `${ul(li(p('a')))}${ol(li(p('b'), p('c')), li(p('d')))}${z}`, [at(0, 1), key('Delete')]),
+    // E
+    edit('longReview/backspaceAfterQuoteEndingInLongItem', `${q(ul(li(p('a'), p('b'))))}${p('c')}`, [at(2, 0), key('Backspace')]),
+    edit('longReview/backspaceAfterListEndingInQuoteInItem', `${ul(li(p('a'), q(p('b'))))}${p('c')}`, [at(2, 0), key('Backspace')]),
+    edit('longReview/backspaceAfterQuoteEndingInItemWithHeading', `${q(ul(li(p('a'), '<h2>b</h2>')))}${p('c')}`, [at(2, 0), key('Backspace')]),
+    edit('longReview/backspaceAfterListEndingInQuotedHeadingInItem', `${ul(li(p('a'), q('<h2>b</h2>')))}${p('c')}`, [at(2, 0), key('Backspace')]),
+    edit('longReview/backspaceAfterListEndingInQuoteInItemInQuote', `${q(ul(li(p('a'), q(p('b')))), p('c'))}${z}`, [at(2, 0), key('Backspace')]),
+    edit('longReview/backspaceAfterListEndingInQuotedCodeInItem', `${ul(li(p('a'), q('<pre><code>b</code></pre>')))}${p('c')}`, [at(2, 0), key('Backspace')]),
+    edit('longReview/backspaceAfterLongItemInQuote', `${q(ul(li(p('a'), p('b'))), p('c'))}${z}`, [at(2, 0), key('Backspace')]),
+    edit('longReview/backspaceAfterShortItemInQuote', `${q(ul(li(p('a'))), p('c'))}${z}`, [at(1, 0), key('Backspace')]),
+    edit('longReview/backspaceAfterLongItem', `${ul(li(p('a'), p('b')))}${p('c')}`, [at(2, 0), key('Backspace')]),
+    // H
+    edit('longReview/pasteItemWithLooseText', p('z'), [at(0, 1), html('<p>q</p><ul><li><p>a</p>text</li></ul>')]),
+    edit('longReview/pasteItemWithDivs', p('z'), [at(0, 1), html('<p>q</p><ul><li><div>a</div><div>b</div></li></ul>')]),
+    // I, J
+    edit('longReview/quoteOverSecondParagraphAndParagraphAfter', `${ul(li(p('a'), p('b')))}${p('c')}`, [select([1, 0], [2, 1]), command('blockquote')]),
+    edit('longReview/quoteOverParagraphAndLongItem', `${p('x')}${ul(li(p('a'), p('b')))}${z}`, [select([0, 0], [2, 1]), command('blockquote')]),
+    edit('longReview/bulletOverSecondParagraphAndParagraphAfter', `${ul(li(p('a'), p('b')))}${p('c')}`, [select([1, 0], [2, 1]), command('bulletList')]),
+    edit('longReview/orderedOverSecondParagraphAndParagraphAfter', `${ul(li(p('a'), p('b')))}${p('c')}`, [select([1, 0], [2, 1]), command('orderedList')]),
+    edit('longReview/bulletOverWholeLongItemAndParagraphAfter', `${ul(li(p('a'), p('b')))}${p('c')}`, [select([0, 0], [2, 1]), command('bulletList')]),
+    edit('longReview/orderedOverWholeLongItemAndParagraphAfter', `${ul(li(p('a'), p('b')))}${p('c')}`, [select([0, 0], [2, 1]), command('orderedList')]),
+    edit('longReview/quoteOverSecondParagraphAndNextItem', `${ul(li(p('a'), p('b')), li(p('c')))}${z}`, [select([1, 0], [2, 1]), command('blockquote')]),
+    edit('longReview/quoteOverTwoBlocksOfOneItem', `${ul(li(p('a'), p('b'), p('c')))}${z}`, [select([1, 0], [2, 1]), command('blockquote')]),
+    // F
+    edit('longReview/deleteEndOfQuoteBeforeNestedList', `${ul(li(p('a'), q(p('b')), ul(li(p('c')))))}${z}`, [at(1, 1), key('Delete')],
+      { stored: `${ul(li(p('a'), q(p('b')), ul(li(p('c')))))}${z}`, why: 'The web moves the nested list into the quote inside the item, which the editor cannot hold. iOS leaves the note as it is.', reason: 'outsideSubset' }),
+    // M
+    edit('longReview/pasteOnParkedRuleBeforeEmptyLast', `${p('a')}<hr>${p()}${p()}`, [at(1, 0), key('Backspace'), text('x')]),
+    edit('longReview/pasteHTMLOnParkedRuleBeforeEmptyLast', `${p('a')}<hr>${p()}${p()}`, [at(1, 0), key('Backspace'), html('<p>x</p><p>y</p>')]),
+  ];
+}
+
 function longItemEdits() {
   const at = (block, offset) => ({ at: [block, offset] });
   const select = (from, to) => ({ select: [from, to] });
@@ -2239,6 +2332,7 @@ export function corpusCases() {
     ...alignEdits(),
     ...longItems(),
     ...longItemEdits(),
+    ...longItemReviewEdits(),
   ];
 }
 

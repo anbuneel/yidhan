@@ -194,6 +194,8 @@ public final class EditorEngine {
     @discardableResult
     public func replace(_ range: NSRange, with text: String, marks: EditableMarks) -> Int {
         let range = EditorText.graphemeAligned(range, in: string)
+        storage.beginEditing()
+        keepItemOpen(across: range)
         let startParagraph = paragraph(at: range.location)
         let kind = blockKind(of: startParagraph)
         let quotes = self.quotes(of: startParagraph)
@@ -208,7 +210,6 @@ public final class EditorEngine {
             if index > 0 { inserted.append(NSAttributedString(string: "\n", attributes: [.yidhanBlock: value])) }
             inserted.append(NSAttributedString(string: line, attributes: EditorText.attributes(block: value, marks: kind.holdsMarks ? marks : [])))
         }
-        storage.beginEditing()
         storage.replaceCharacters(in: range, with: inserted)
         let caret = range.location + inserted.length
         // The paragraph the edit ends in kept the `\n` of the paragraph the range ended
@@ -226,16 +227,15 @@ public final class EditorEngine {
         // first, as ProseMirror joins the two list nodes when it deletes between them. A
         // checklist and a bullet or numbered list hold different item types and never
         // join (178-2).
+        // The rest of the item the range ended in goes too: its blocks and nested lists
+        // (171-4).
         if let path = kind.listPath, let endPath = endKind.listPath, endPath.levels != path.levels,
            endPath.depth == path.depth, endPath.isTaskItem == path.isTaskItem,
-           let next = self.next(joined), blockKind(of: next).listPath?.levels == endPath.levels {
-            let end = endOfList(from: next)
+           let next = self.next(joined), Self.path(treePath(of: next), isIn: endPath.levels[...]) {
             var paragraph: EditorParagraph? = next
-            while let current = paragraph, current.content.location <= end.content.location {
-                if let currentPath = treePath(of: current) {
-                    let moved = path.levels + currentPath.levels[path.depth...]
-                    setTreePath(currentPath.replacingLevels(Array(moved)), of: current)
-                }
+            while let current = paragraph, let currentPath = treePath(of: current), Self.path(currentPath, isIn: endPath.levels[...]) {
+                let moved = path.levels + currentPath.levels[path.depth...]
+                setTreePath(currentPath.replacingLevels(Array(moved)), of: current)
                 paragraph = self.next(current)
             }
         }
@@ -286,14 +286,17 @@ public final class EditorEngine {
             pending = nil
             return codeReturn(at: start, in: original)
         }
-        if kind.isListItem, original.content.length == 0, !hasNestedItems(original), !acrossParagraphs {
+        // The web checks for an empty block before it deletes the selection, so a
+        // selection never lifts: what it empties splits (171-4).
+        let wasEmpty = range.length == 0 && original.content.length == 0
+        if kind.isListItem, wasEmpty, !hasNestedItems(original) {
             return liftEmptyItem(original)
         }
         let inItemParagraph = kind.isInItem && kind.leafKind == .paragraph && ownQuotes(of: original).isEmpty
-        if inItemParagraph, original.content.length == 0, isLastInItem(original), !acrossParagraphs {
+        if inItemParagraph, wasEmpty, isLastInItem(original) {
             return liftEmptyBlockInItem(original)
         }
-        if !kind.isListItem, original.content.length == 0, !ownQuotes(of: original).isEmpty {
+        if !kind.isListItem, wasEmpty, !ownQuotes(of: original).isEmpty {
             return liftEmptyBlock(original)
         }
         let atEnd = start >= NSMaxRange(original.content)

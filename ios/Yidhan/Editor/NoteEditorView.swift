@@ -127,7 +127,7 @@ struct EditorToolbar: View {
     }
 
     private func listButton(_ kind: EditorListKind, symbol: String, label: String) -> some View {
-        ToolbarButton(isActive: controller.currentBlock.listKind == kind, isDisabled: false, label: label) {
+        ToolbarButton(isActive: controller.currentBlock.enclosingListKind == kind, isDisabled: false, label: label) {
             controller.toggleList(kind)
         } content: {
             Image(systemName: symbol)
@@ -135,7 +135,10 @@ struct EditorToolbar: View {
     }
 
     private func blockButton(_ title: String, label: String, kind: EditorBlockKind) -> some View {
-        ToolbarButton(isActive: controller.currentBlock == kind, isDisabled: false, label: label) {
+        // A heading inside an item (171-4) shows as that heading. Paragraph stays off in
+        // an item, as it is in an item's first paragraph.
+        let current = controller.currentBlock
+        return ToolbarButton(isActive: (kind == .paragraph ? current : current.leafKind) == kind, isDisabled: false, label: label) {
             controller.setBlock(kind)
         } content: {
             Text(verbatim: title).font(SessionFonts.quietButton)

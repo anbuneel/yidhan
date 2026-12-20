@@ -8024,6 +8024,341 @@
       "name": "longEdit/pasteListThenParagraphIntoSecondParagraph storedAfterEdit",
       "html": "<ul><li><p>a</p><p>bx</p></li></ul><p>yc</p><p></p>",
       "markdown": "<ul><li><p>a</p><p>bx</p></li></ul><p>yc</p><p></p>"
+    },
+    {
+      "name": "longReview/typeOverSelectionIntoLongItem storedAfterEdit",
+      "html": "<p>xz</p><ul><li><p>b</p></li></ul><p></p>",
+      "markdown": "<p>xz</p><ul><li><p>b</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/pasteTextOverSelectionIntoLongItem storedAfterEdit",
+      "html": "<p>xq</p><ul><li><p>b</p></li></ul><p></p>",
+      "markdown": "<p>xq</p><ul><li><p>b</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/shiftReturnOverSelectionIntoLongItem storedAfterEdit",
+      "html": "<p>x<br></p><ul><li><p>b</p></li></ul><p></p>",
+      "markdown": "<p>x<br></p><ul><li><p>b</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/quoteMarkOverSelectionIntoLongItem storedAfterEdit",
+      "html": "<p>x\u201d</p><ul><li><p>b</p></li></ul><p></p>",
+      "markdown": "<p>x\u201d</p><ul><li><p>b</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/typeOverSelectionIntoNestedLongItem stored",
+      "html": "<ul><li><p>ab</p><ul><li><p>cd</p><p>e</p></li></ul></li></ul><p></p>",
+      "markdown": "<ul><li><p>ab</p><ul><li><p>cd</p><p>e</p></li></ul></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/typeOverSelectionIntoNestedLongItem storedAfterEdit",
+      "html": "<ul><li><p>azd</p><ul><li><p>e</p></li></ul></li></ul><p></p>",
+      "markdown": "<ul><li><p>azd</p><ul><li><p>e</p></li></ul></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/backspaceOverSelectionIntoNestedLongItem storedAfterEdit",
+      "html": "<ul><li><p>ad</p><ul><li><p>e</p></li></ul></li></ul><p></p>",
+      "markdown": "<ul><li><p>ad</p><ul><li><p>e</p></li></ul></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/typeOverSelectionInFirstParagraph stored",
+      "html": "<ul><li><p>abc</p><p>d</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>abc</p><p>d</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/typeOverSelectionInFirstParagraph storedAfterEdit",
+      "html": "<ul><li><p>azc</p><p>d</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>azc</p><p>d</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/typeOverSelectionInSecondParagraph stored",
+      "html": "<ul><li><p>a</p><p>bcd</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p>bcd</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/typeOverSelectionInSecondParagraph storedAfterEdit",
+      "html": "<ul><li><p>a</p><p>bzd</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p>bzd</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/typeOverSelectionIntoShortItem stored",
+      "html": "<p>xy</p><ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>",
+      "markdown": "<p>xy</p><ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/backspaceFromListStartIntoOwnParagraph stored",
+      "html": "<ul><li><p>ab</p><p>cd</p><p>e</p></li><li><p>f</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>ab</p><p>cd</p><p>e</p></li><li><p>f</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/backspaceFromListStartIntoOwnParagraph storedAfterEdit",
+      "html": "<ul><li><p>d</p><p>e</p></li><li><p>f</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>d</p><p>e</p></li><li><p>f</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/typeFromListStartIntoOwnParagraph storedAfterEdit",
+      "html": "<ul><li><p>zd</p><p>e</p></li><li><p>f</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>zd</p><p>e</p></li><li><p>f</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/backspaceFromSecondParagraphStartIntoNextItem stored",
+      "html": "<ul><li><p>a</p><p>b</p></li><li><p>cd</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p>b</p></li><li><p>cd</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/backspaceFromParagraphStartIntoSecondParagraph stored",
+      "html": "<p>xy</p><ul><li><p>a</p><p>bc</p></li></ul><p></p>",
+      "markdown": "<p>xy</p><ul><li><p>a</p><p>bc</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/backspaceFromParagraphStartIntoSecondParagraph storedAfterEdit",
+      "html": "<ul><li><p>c</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>c</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/backspaceFromListStartIntoLaterItemSecondParagraph stored",
+      "html": "<ul><li><p>ab</p></li><li><p>c</p><p>de</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>ab</p></li><li><p>c</p><p>de</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/backspaceFromListStartIntoLaterItemSecondParagraph storedAfterEdit",
+      "html": "<ul><li><p>e</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>e</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/backspaceFromListStartIntoNextShortItem storedAfterEdit",
+      "html": "<ul><li><p>d</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>d</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/backspaceFromNoteStartIntoParagraph storedAfterEdit",
+      "html": "<p>d</p>",
+      "markdown": "d"
+    },
+    {
+      "name": "longReview/returnOverWholeLongItem storedAfterEdit",
+      "html": "<ul><li><p></p><p></p></li><li><p>c</p></li></ul><p></p>",
+      "markdown": "<ul><li><p></p><p></p></li><li><p>c</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/returnOverWholeLastLongItem stored",
+      "html": "<ul><li><p>c</p></li><li><p>a</p><p>b</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>c</p></li><li><p>a</p><p>b</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/returnOverWholeLastLongItem storedAfterEdit",
+      "html": "<ul><li><p>c</p></li><li><p></p><p></p></li></ul><p></p>",
+      "markdown": "<ul><li><p>c</p></li><li><p></p><p></p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/backspaceOverWholeLongItem storedAfterEdit",
+      "html": "<ul><li><p></p></li><li><p>c</p></li></ul><p></p>",
+      "markdown": "<ul><li><p></p></li><li><p>c</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/typeOverWholeLongItem storedAfterEdit",
+      "html": "<ul><li><p>x</p></li><li><p>c</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>x</p></li><li><p>c</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/returnOverWholeItemInQuote storedAfterEdit",
+      "html": "<blockquote><p></p><p></p><p>b</p></blockquote><p></p>",
+      "markdown": "<blockquote><p></p><p></p><p>b</p></blockquote><p></p>"
+    },
+    {
+      "name": "longReview/returnOverWholeLastParagraphOfItem storedAfterEdit",
+      "html": "<ul><li><p>a</p><p></p></li><li><p></p></li><li><p>c</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p></p></li><li><p></p></li><li><p>c</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/returnOverWholeLongItemWithNestedList stored",
+      "html": "<ul><li><p>a</p><p>b</p><ul><li><p>n</p></li></ul></li><li><p>c</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p>b</p><ul><li><p>n</p></li></ul></li><li><p>c</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/returnOverWholeLongItemWithNestedList storedAfterEdit",
+      "html": "<ul><li><p></p><p></p><ul><li><p>n</p></li></ul></li><li><p>c</p></li></ul><p></p>",
+      "markdown": "<ul><li><p></p><p></p><ul><li><p>n</p></li></ul></li><li><p>c</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/backspaceOverWholeItemIntoItsHeading stored",
+      "html": "<ul><li><p>a</p><h2>h</h2></li><li><p>c</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><h2>h</h2></li><li><p>c</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/returnInEmptyItemSelectingNothing stored",
+      "html": "<ul><li><p>a</p></li><li><p></p></li><li><p>c</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p></li><li><p></p></li><li><p>c</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/returnOverPartOfFirstParagraph stored",
+      "html": "<ul><li><p>ab</p><p>c</p></li><li><p>d</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>ab</p><p>c</p></li><li><p>d</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/returnOverPartOfFirstParagraph storedAfterEdit",
+      "html": "<ul><li><p></p></li><li><p>b</p><p>c</p></li><li><p>d</p></li></ul><p></p>",
+      "markdown": "<ul><li><p></p></li><li><p>b</p><p>c</p></li><li><p>d</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/returnOverWholeShortItem stored",
+      "html": "<ul><li><p>a</p></li><li><p>c</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p></li><li><p>c</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/returnOverWholeShortItem storedAfterEdit",
+      "html": "<ul><li><p></p></li><li><p></p></li><li><p>c</p></li></ul><p></p>",
+      "markdown": "<ul><li><p></p></li><li><p></p></li><li><p>c</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/backspaceIntoLongItemOfNextList stored",
+      "html": "<ul><li><p>a</p></li></ul><ol><li><p>xy</p><p>z</p></li><li><p>w</p></li></ol><p></p>",
+      "markdown": "<ul><li><p>a</p></li></ul><ol><li><p>xy</p><p>z</p></li><li><p>w</p></li></ol><p></p>"
+    },
+    {
+      "name": "longReview/backspaceIntoLongItemOfNextList storedAfterEdit",
+      "html": "<ul><li><p>ay</p><p>z</p></li><li><p>w</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>ay</p><p>z</p></li><li><p>w</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/backspaceIntoItemWithNestedListOfNextList stored",
+      "html": "<ul><li><p>a</p></li></ul><ol><li><p>xy</p><ul><li><p>n</p></li></ul></li><li><p>w</p></li></ol><p></p>",
+      "markdown": "<ul><li><p>a</p></li></ul><ol><li><p>xy</p><ul><li><p>n</p></li></ul></li><li><p>w</p></li></ol><p></p>"
+    },
+    {
+      "name": "longReview/backspaceIntoItemWithNestedListOfNextList storedAfterEdit",
+      "html": "<ul><li><p>ay</p><ul><li><p>n</p></li></ul></li><li><p>w</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>ay</p><ul><li><p>n</p></li></ul></li><li><p>w</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/deleteBeforeListStartingWithNestedItem stored",
+      "html": "<ul><li><p>a</p></li></ul><ol><li><p>b</p><ul><li><p>n</p></li></ul></li><li><p>d</p></li></ol><p></p>",
+      "markdown": "<ul><li><p>a</p></li></ul><ol><li><p>b</p><ul><li><p>n</p></li></ul></li><li><p>d</p></li></ol><p></p>"
+    },
+    {
+      "name": "longReview/deleteBeforeListStartingWithNestedItem storedAfterEdit",
+      "html": "<ul><li><p>a</p><p>b</p><ul><li><p>n</p></li></ul></li><li><p>d</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p>b</p><ul><li><p>n</p></li></ul></li><li><p>d</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/deleteBeforeListStartingWithLongItem stored",
+      "html": "<ul><li><p>a</p></li></ul><ol><li><p>b</p><p>c</p></li><li><p>d</p></li></ol><p></p>",
+      "markdown": "<ul><li><p>a</p></li></ul><ol><li><p>b</p><p>c</p></li><li><p>d</p></li></ol><p></p>"
+    },
+    {
+      "name": "longReview/deleteBeforeListStartingWithLongItem storedAfterEdit",
+      "html": "<ul><li><p>a</p><p>b</p><p>c</p></li><li><p>d</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p>b</p><p>c</p></li><li><p>d</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/backspaceAfterQuoteEndingInLongItem stored",
+      "html": "<blockquote><ul><li><p>a</p><p>b</p></li></ul></blockquote><p>c</p>",
+      "markdown": "<blockquote><ul><li><p>a</p><p>b</p></li></ul></blockquote><p>c</p>"
+    },
+    {
+      "name": "longReview/backspaceAfterQuoteEndingInLongItem storedAfterEdit",
+      "html": "<blockquote><ul><li><p>a</p><p>b</p></li></ul><p>c</p></blockquote><p></p>",
+      "markdown": "<blockquote><ul><li><p>a</p><p>b</p></li></ul><p>c</p></blockquote><p></p>"
+    },
+    {
+      "name": "longReview/backspaceAfterListEndingInQuoteInItem stored",
+      "html": "<ul><li><p>a</p><blockquote><p>b</p></blockquote></li></ul><p>c</p>",
+      "markdown": "<ul><li><p>a</p><blockquote><p>b</p></blockquote></li></ul><p>c</p>"
+    },
+    {
+      "name": "longReview/backspaceAfterQuoteEndingInItemWithHeading stored",
+      "html": "<blockquote><ul><li><p>a</p><h2>b</h2></li></ul></blockquote><p>c</p>",
+      "markdown": "<blockquote><ul><li><p>a</p><h2>b</h2></li></ul></blockquote><p>c</p>"
+    },
+    {
+      "name": "longReview/backspaceAfterQuoteEndingInItemWithHeading storedAfterEdit",
+      "html": "<blockquote><ul><li><p>a</p><h2>b</h2></li></ul><p>c</p></blockquote><p></p>",
+      "markdown": "<blockquote><ul><li><p>a</p><h2>b</h2></li></ul><p>c</p></blockquote><p></p>"
+    },
+    {
+      "name": "longReview/backspaceAfterListEndingInQuotedHeadingInItem stored",
+      "html": "<ul><li><p>a</p><blockquote><h2>b</h2></blockquote></li></ul><p>c</p>",
+      "markdown": "<ul><li><p>a</p><blockquote><h2>b</h2></blockquote></li></ul><p>c</p>"
+    },
+    {
+      "name": "longReview/backspaceAfterListEndingInQuotedHeadingInItem storedAfterEdit",
+      "html": "<ul><li><p>a</p><blockquote><h2>bc</h2></blockquote></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><blockquote><h2>bc</h2></blockquote></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/backspaceAfterListEndingInQuoteInItemInQuote stored",
+      "html": "<blockquote><ul><li><p>a</p><blockquote><p>b</p></blockquote></li></ul><p>c</p></blockquote><p></p>",
+      "markdown": "<blockquote><ul><li><p>a</p><blockquote><p>b</p></blockquote></li></ul><p>c</p></blockquote><p></p>"
+    },
+    {
+      "name": "longReview/backspaceAfterListEndingInQuoteInItemInQuote storedAfterEdit",
+      "html": "<blockquote><ul><li><p>a</p><blockquote><p>bc</p></blockquote></li></ul></blockquote><p></p>",
+      "markdown": "<blockquote><ul><li><p>a</p><blockquote><p>bc</p></blockquote></li></ul></blockquote><p></p>"
+    },
+    {
+      "name": "longReview/backspaceAfterListEndingInQuotedCodeInItem stored",
+      "html": "<ul><li><p>a</p><blockquote><pre><code>b</code></pre></blockquote></li></ul><p>c</p>",
+      "markdown": "<ul><li><p>a</p><blockquote><pre><code>b</code></pre></blockquote></li></ul><p>c</p>"
+    },
+    {
+      "name": "longReview/backspaceAfterListEndingInQuotedCodeInItem storedAfterEdit",
+      "html": "<ul><li><p>a</p><blockquote><pre><code>bc</code></pre></blockquote></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><blockquote><pre><code>bc</code></pre></blockquote></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/backspaceAfterLongItemInQuote storedAfterEdit",
+      "html": "<blockquote><ul><li><p>a</p><p>bc</p></li></ul></blockquote><p></p>",
+      "markdown": "<blockquote><ul><li><p>a</p><p>bc</p></li></ul></blockquote><p></p>"
+    },
+    {
+      "name": "longReview/backspaceAfterShortItemInQuote stored",
+      "html": "<blockquote><ul><li><p>a</p></li></ul><p>c</p></blockquote><p></p>",
+      "markdown": "<blockquote><ul><li><p>a</p></li></ul><p>c</p></blockquote><p></p>"
+    },
+    {
+      "name": "longReview/backspaceAfterShortItemInQuote storedAfterEdit",
+      "html": "<blockquote><ul><li><p>ac</p></li></ul></blockquote><p></p>",
+      "markdown": "<blockquote><ul><li><p>ac</p></li></ul></blockquote><p></p>"
+    },
+    {
+      "name": "longReview/pasteItemWithLooseText storedAfterEdit",
+      "html": "<p>zq</p><ul><li><p>a</p><p>text</p></li></ul><p></p>",
+      "markdown": "<p>zq</p><ul><li><p>a</p><p>text</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/pasteItemWithDivs storedAfterEdit",
+      "html": "<p>zq</p><ul><li><p>a</p><p>b</p></li></ul><p></p>",
+      "markdown": "<p>zq</p><ul><li><p>a</p><p>b</p></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/quoteOverParagraphAndLongItem storedAfterEdit",
+      "html": "<blockquote><p>x</p><ul><li><p>a</p><p>b</p></li></ul></blockquote><p></p>",
+      "markdown": "<blockquote><p>x</p><ul><li><p>a</p><p>b</p></li></ul></blockquote><p></p>"
+    },
+    {
+      "name": "longReview/deleteEndOfQuoteBeforeNestedList stored",
+      "html": "<ul><li><p>a</p><blockquote><p>b</p></blockquote><ul><li><p>c</p></li></ul></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><blockquote><p>b</p></blockquote><ul><li><p>c</p></li></ul></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/deleteEndOfQuoteBeforeNestedList storedAfterEdit",
+      "html": "<ul><li><p>a</p><blockquote><p>b</p><ul><li><p>c</p></li></ul></blockquote></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><blockquote><p>b</p><ul><li><p>c</p></li></ul></blockquote></li></ul><p></p>"
+    },
+    {
+      "name": "longReview/pasteOnParkedRuleBeforeEmptyLast stored",
+      "html": "<p>a</p><hr><p></p><p></p>",
+      "markdown": "<p>a</p><hr><p></p><p></p>"
+    },
+    {
+      "name": "longReview/pasteOnParkedRuleBeforeEmptyLast storedAfterEdit",
+      "html": "<p>a</p><p>x</p><p></p>",
+      "markdown": "<p>a</p><p>x</p><p></p>"
+    },
+    {
+      "name": "longReview/pasteHTMLOnParkedRuleBeforeEmptyLast storedAfterEdit",
+      "html": "<p>a</p><p>x</p><p>y</p><p></p>",
+      "markdown": "<p>a</p><p>x</p><p>y</p><p></p>"
     }
   ],
   "edges": [

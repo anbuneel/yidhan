@@ -63,6 +63,30 @@ struct EditorBlockTests {
         #expect(driver.saved == "<pre><code>abx\nq cd</code></pre><p>z</p>")
     }
 
+    /// A paste with the caret on a rule replaces the rule. With only the empty last
+    /// paragraph after it, it read the rule's quotes past the end of the text and crashed
+    /// (review of PR 393, item M).
+    @Test(arguments: [
+        ("<p>a</p><hr><p></p>", 2, "<p>a</p><p>x</p><p></p>"),
+        ("<blockquote><p>a</p><hr></blockquote><p></p>", 2, "<blockquote><p>a</p><p>x</p></blockquote><p></p>"),
+    ])
+    func aPasteOnARuleBeforeTheLastParagraphReplacesIt(stored: String, rule: Int, expected: String) throws {
+        let driver = try EditorDriver(stored)
+        driver.at(rule)
+        driver.paste(PasteHTMLReader.slice(fromHTML: "<p>x</p>", preserveWhitespace: false))
+        #expect(driver.saved == expected)
+    }
+
+    /// The toolbar's active list and heading inside an item's later blocks (review of PR
+    /// 393, item K).
+    @Test func aBlockInsideAnItemKnowsItsListAndHeading() {
+        let levels = [EditorListLevel(kind: .ordered, number: 1)]
+        #expect(EditorBlockKind.inItem(levels: levels, leaf: .paragraph).enclosingListKind == .ordered)
+        #expect(EditorBlockKind.inItem(levels: levels, leaf: .heading(.two)).leafKind == .heading(.two))
+        #expect(EditorBlockKind.listItem(EditorListPath(levels)).enclosingListKind == .ordered)
+        #expect(EditorBlockKind.paragraph.enclosingListKind == nil)
+    }
+
     // MARK: Input rules mid-line
 
     @Test(arguments: ["> ", "---", "```"])
