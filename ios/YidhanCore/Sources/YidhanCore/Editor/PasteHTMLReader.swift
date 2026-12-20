@@ -81,6 +81,8 @@ enum PasteHTMLReader {
         /// The lists the walk is inside, innermost last, with their slice numbers.
         var lists: [(kind: EditorListKind, number: Int)] = []
         var listCount = 0
+        /// The quotes the walk is inside, outermost first (171-3).
+        var quotes: [Int] = []
 
         /// How deep the walk is. Pasted HTML nests up to SwiftSoup's 512 elements; the
         /// walk is recursive and ran a test thread's stack out at about 180 levels. Past
@@ -156,6 +158,31 @@ enum PasteHTMLReader {
                 pendingItem = nil
                 lists.removeLast()
                 return
+            case "blockquote" where lists.isEmpty:
+                // A quote, kept with what is in it (171-3). In a list item the web puts it
+                // inside the item, which v1 cannot hold, so there it ends a paragraph only.
+                closeBlock()
+                pendingItem = nil
+                listCount += 1
+                quotes.append(listCount)
+                visit(children: element.getChildNodes(), marks: styled(element, marks))
+                closeBlock()
+                quotes.removeLast()
+                return
+            case "hr" where lists.isEmpty:
+                closeBlock()
+                pendingItem = nil
+                blocks.append(PasteSlice.Block(kind: .horizontalRule, inlines: [], quotes: quotes))
+                return
+            case "pre" where lists.isEmpty:
+                // A code block: its text with every line break and space kept, and no
+                // mark (CodeBlock's `preserveWhitespace: 'full'`).
+                closeBlock()
+                pendingItem = nil
+                listCount += 1
+                let text = Self.codeText(element).replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+                blocks.append(PasteSlice.Block(kind: .codeBlock(listCount), inlines: text.isEmpty ? [] : [.text(text, [])], quotes: quotes))
+                return
             case "li":
                 closeBlock()
                 if lists.isEmpty {
@@ -179,7 +206,7 @@ enum PasteHTMLReader {
                 closeBlock()
                 let keepsWhitespace = tag == "pre"
                 if keepsWhitespace {
-                    var pre = Reader(preserveWhitespace: true, blocks: [], open: nil, pendingItem: pendingItem, lists: lists, listCount: listCount, marksAllowed: false)
+                    var pre = Reader(preserveWhitespace: true, blocks: [], open: nil, pendingItem: pendingItem, lists: lists, listCount: listCount, quotes: quotes, marksAllowed: false)
                     pre.visit(children: element.getChildNodes(), marks: [])
                     pre.closeBlock()
                     blocks.append(contentsOf: pre.blocks)
@@ -213,6 +240,27 @@ enum PasteHTMLReader {
         }
 
         static func isIgnored(_ tag: String) -> Bool { PasteHTMLReader.ignoredTags.contains(tag) }
+
+        /// The text of a `pre`, a `br` as a line break, nested elements read through.
+        static func codeText(_ element: Element, depth: Int = 0) -> String {
+            var text = ""
+            for node in element.getChildNodes() {
+                if let textNode = node as? TextNode {
+                    text += textNode.getWholeText()
+                } else if let child = node as? Element {
+                    let tag = child.tagName().lowercased()
+                    if isIgnored(tag) { continue }
+                    if tag == "br" {
+                        text += "\n"
+                    } else if depth < maxDepth {
+                        text += codeText(child, depth: depth + 1)
+                    } else {
+                        text += (try? child.text()) ?? ""
+                    }
+                }
+            }
+            return text
+        }
 
         // MARK: Text
 
@@ -260,6 +308,7 @@ enum PasteHTMLReader {
                 }
             }
             block.inlines = NoteHTMLSerializer.normalized(block.inlines)
+            block.quotes = quotes
             blocks.append(block)
         }
 

@@ -15,14 +15,20 @@ import Foundation
 /// What a paste puts into the note: v1 blocks, one paragraph each, in order.
 public struct PasteSlice: Equatable, Sendable {
     public struct Block: Equatable, Sendable {
-        /// A paragraph, a heading, or a list item. A list item's number only keeps two
-        /// lists of the slice apart; the paste gives each list a fresh number.
+        /// A paragraph, a heading, a list item, a code block or a rule. A list's, quote's
+        /// or code block's number only keeps two of them in the slice apart; the paste
+        /// gives each a fresh number.
         public var kind: EditorBlockKind
+        /// A code block's text is one `.text` holding its lines, `\n` between them. A
+        /// rule has none.
         public var inlines: [EditableInline]
+        /// The quotes the block is in, outermost first (171-3).
+        public var quotes: [Int]
 
-        public init(kind: EditorBlockKind, inlines: [EditableInline]) {
+        public init(kind: EditorBlockKind, inlines: [EditableInline], quotes: [Int] = []) {
             self.kind = kind
             self.inlines = inlines
+            self.quotes = quotes
         }
     }
 
@@ -31,10 +37,15 @@ public struct PasteSlice: Equatable, Sendable {
     /// Link): every block's text run together, before any paste rule. Nil for a Markdown
     /// paste, which the web handles before that plugin sees it (171-2).
     public var linkOnPasteText: String?
+    /// The clipboard's text as it was, for a paste into a code block, which takes text
+    /// only (ProseMirror reads `text/plain` there). Nil for HTML: the paste then uses the
+    /// slice's own text.
+    public var plainText: String?
 
-    public init(blocks: [Block], linkOnPasteText: String? = nil) {
+    public init(blocks: [Block], linkOnPasteText: String? = nil, plainText: String? = nil) {
         self.blocks = blocks
         self.linkOnPasteText = linkOnPasteText
+        self.plainText = plainText
     }
 
     /// Two slices are equal when they paste the same blocks.
@@ -50,6 +61,19 @@ public struct PasteSlice: Equatable, Sendable {
                 }
             }.joined()
         }.joined()
+    }
+
+    /// The slice as code text: its blocks one per line, a hard break a line break, a
+    /// rule left out (171-3).
+    var codeText: String {
+        blocks.filter { !$0.kind.isRule }.map { block in
+            block.inlines.map { inline in
+                switch inline {
+                case .text(let text, _): text
+                case .hardBreak: "\n"
+                }
+            }.joined()
+        }.joined(separator: "\n")
     }
 
     /// This slice with `linkOnPasteText` set from its own text.
@@ -104,52 +128,103 @@ extension EditorEngine {
     private func pasteSlice(_ slice: PasteSlice, over range: NSRange) -> Int {
         storage.beginEditing()
         defer { storage.endEditing() }
-        let caret = range.length > 0 ? replace(range, with: "", marks: []) : range.location
+        var caret = range.length > 0 ? replace(range, with: "", marks: []) : range.location
         pending = nil
         smartRuleUndo = nil
 
-        let target = paragraph(at: caret)
+        var target = paragraph(at: caret)
+        // A rule with the caret on it is selected: the paste replaces it (171-3).
+        if blockKind(of: target).isRule {
+            storage.deleteCharacters(in: target.content)
+            setBlock(.paragraph, quotes: quotes(of: target), of: paragraph(at: target.content.location))
+            caret = target.content.location
+            target = paragraph(at: caret)
+        }
         let targetKind = blockKind(of: target)
+        let targetQuotes = quotes(of: target)
+        // A code block takes text only: the clipboard's text, its lines as code lines.
+        if targetKind.isCode {
+            return replace(NSRange(location: caret, length: 0), with: slice.plainText ?? slice.codeText, marks: [])
+        }
         let atStart = caret == target.content.location && !targetKind.isListItem && targetKind == .paragraph
+        var blocks = slice.blocks
+        if targetKind.isListItem {
+            // An item holds one paragraph: no quote, rule or code block goes in it.
+            blocks = blocks.filter { !$0.kind.isRule }.map { block in
+                var block = block
+                block.quotes = []
+                if block.kind.isCode {
+                    block.kind = .paragraph
+                    block.inlines = Self.codeLinesAsBreaks(block.inlines)
+                }
+                return block
+            }
+            guard !blocks.isEmpty else { return caret }
+        } else {
+            // The text before the caret stays before a rule, and the text after it after.
+            if blocks[0].kind.isRule, !atStart { blocks.insert(PasteSlice.Block(kind: .paragraph, inlines: []), at: 0) }
+            if blocks[blocks.count - 1].kind.isRule { blocks.append(PasteSlice.Block(kind: .paragraph, inlines: [])) }
+        }
 
-        // Each list of the slice gets one fresh number; in a list item, everything joins it.
+        // Each list, quote and code block of the slice gets one fresh number; in a list
+        // item, everything joins it.
         var numbers: [Int: Int] = [:]
+        func fresh(_ number: Int) -> Int {
+            if let known = numbers[number] { return known }
+            let made = newListNumber()
+            numbers[number] = made
+            return made
+        }
         func kind(for block: PasteSlice.Block) -> EditorBlockKind {
             if case .listItem(var path) = targetKind {
                 path.checked = path.isTaskItem && block.kind.isChecked
                 return .listItem(path)
             }
+            if let code = block.kind.codeNumber { return .codeBlock(fresh(code)) }
             guard let listKind = block.kind.listKind, let number = block.kind.listNumber else { return block.kind }
-            let fresh: Int
-            if let known = numbers[number] {
-                fresh = known
-            } else {
-                fresh = newListNumber()
-                numbers[number] = fresh
-            }
-            return listKind == .task ? .taskItem(list: fresh, checked: block.kind.isChecked) : listKind.item(list: fresh)
+            let made = fresh(number)
+            return listKind == .task ? .taskItem(list: made, checked: block.kind.isChecked) : listKind.item(list: made)
         }
-        let kinds = slice.blocks.map(kind(for:))
+        let kinds = blocks.map(kind(for:))
+        let blockQuotes = blocks.map { targetQuotes + $0.quotes.map(fresh) }
+        // The first block joins the paragraph at the caret and takes its kind, except at
+        // the start of an empty or plain paragraph, where it keeps its own.
         let firstKind = atStart ? kinds[0] : targetKind
-        let lastKind = slice.blocks.count == 1 ? firstKind : kinds[kinds.count - 1]
+        let firstQuotes = atStart ? blockQuotes[0] : targetQuotes
+        let lastKind = blocks.count == 1 ? firstKind : kinds[kinds.count - 1]
+        let endQuotes = blocks.count == 1 ? firstQuotes : blockQuotes[blocks.count - 1]
 
         // The rest of the paragraph after the caret, which ends up after the pasted text.
         let tailRange = NSRange(location: caret, length: NSMaxRange(target.content) - caret)
         let tail = NSMutableAttributedString(attributedString: storage.attributedSubstring(from: tailRange))
 
         let inserted = NSMutableAttributedString()
-        for (index, block) in slice.blocks.enumerated() {
-            let blockKind = index == 0 ? firstKind : (index == slice.blocks.count - 1 ? lastKind : kinds[index])
+        var previousValue = ""
+        for (index, block) in blocks.enumerated() {
+            let isFirst = index == 0
+            let isLast = index == blocks.count - 1
+            let blockKind = isFirst ? firstKind : (isLast ? lastKind : kinds[index])
+            let value = EditorText.blockValue(blockKind, quotes: isFirst ? firstQuotes : (isLast ? endQuotes : blockQuotes[index]))
             if index > 0 {
-                let previousKind = index == 1 ? firstKind : kinds[index - 1]
-                inserted.append(NSAttributedString(string: "\n", attributes: [.yidhanBlock: previousKind.attributeValue]))
+                inserted.append(NSAttributedString(string: "\n", attributes: [.yidhanBlock: previousValue]))
             }
-            for inline in block.inlines {
+            previousValue = value
+            if blockKind.isRule {
+                inserted.append(NSAttributedString(string: EditorText.ruleString, attributes: [.yidhanBlock: value]))
+                continue
+            }
+            // Code joined to text brings its lines as hard breaks.
+            let inlines = block.kind.isCode && !blockKind.isCode ? Self.codeLinesAsBreaks(block.inlines) : block.inlines
+            for inline in inlines {
                 switch inline {
                 case .text(let text, let marks):
-                    inserted.append(NSAttributedString(string: text, attributes: EditorText.attributes(block: blockKind.attributeValue, marks: marks)))
+                    inserted.append(NSAttributedString(string: text, attributes: EditorText.attributes(block: value, marks: blockKind.holdsMarks ? marks : [])))
                 case .hardBreak(let marks):
-                    inserted.append(NSAttributedString(string: EditorText.hardBreakString, attributes: EditorText.attributes(block: blockKind.attributeValue, marks: marks)))
+                    if blockKind.isCode {
+                        inserted.append(NSAttributedString(string: "\n", attributes: [.yidhanBlock: value]))
+                    } else {
+                        inserted.append(NSAttributedString(string: EditorText.hardBreakString, attributes: EditorText.attributes(block: value, marks: marks)))
+                    }
                 }
             }
         }
@@ -162,17 +237,32 @@ extension EditorEngine {
         // the first block's kind. `normalize` spreads each kind from its `\n`.
         let end = paragraph(at: newCaret)
         if let terminator = end.terminator {
-            storage.addAttribute(.yidhanBlock, value: lastKind.attributeValue, range: NSRange(location: terminator, length: 1))
+            storage.addAttribute(.yidhanBlock, value: EditorText.blockValue(lastKind, quotes: endQuotes), range: NSRange(location: terminator, length: 1))
         } else {
             lastBlock = lastKind
+            lastQuotes = endQuotes
         }
         normalize(NSRange(location: target.content.location, length: newCaret - target.content.location + tail.length))
+        if lastKind.isCode { settleCode(in: paragraph(at: newCaret)) }
         repairNesting()
         // The web's link rules after the paste (171-2): whitespace pasted at the end of a
         // link leaves it, and a pasted space can end a typed address.
         let pasted = NSRange(location: caret, length: newCaret - caret)
         applyLinkRules(inserted: pasted, changed: pasted)
         return newCaret
+    }
+
+    /// A code block's text as paragraph content: each line break a hard break.
+    static func codeLinesAsBreaks(_ inlines: [EditableInline]) -> [EditableInline] {
+        var result: [EditableInline] = []
+        for inline in inlines {
+            guard case .text(let text, _) = inline else { result.append(inline); continue }
+            for (index, line) in text.components(separatedBy: "\n").enumerated() {
+                if index > 0 { result.append(.hardBreak([])) }
+                if !line.isEmpty { result.append(.text(line, [])) }
+            }
+        }
+        return result
     }
 
     /// Tiptap's link-on-paste (`pasteHandler`): over a selection, text that is exactly one
@@ -213,17 +303,21 @@ extension PasteSlice {
     public static func plainText(_ text: String, marks: EditableMarks) -> PasteSlice {
         guard !text.isEmpty else { return PasteSlice(blocks: []) }
         let lines = PasteText.split(text, onPattern: "(?:\r\n?|\n)+")
-        let slice = PasteSlice(blocks: lines.map { line in
+        var slice = PasteSlice(blocks: lines.map { line in
             Block(kind: .paragraph, inlines: line.isEmpty ? [] : [.text(line, marks)])
         }).readingLinkOnPaste()
-        return PasteMarkRules.apply(to: slice)
+        slice = PasteMarkRules.apply(to: slice)
+        slice.plainText = text
+        return slice
     }
 
     /// What the web makes of plain text on the clipboard: Markdown when it looks like
     /// Markdown (the web's `handlePaste`), otherwise plain paragraphs in the caret's marks.
     public static func pasteText(_ text: String, marks: EditableMarks) -> PasteSlice {
         if PasteMarkdown.looksLikeMarkdown(text) {
-            return PasteHTMLReader.slice(fromHTML: PasteMarkdown.html(from: text), preserveWhitespace: true)
+            var slice = PasteHTMLReader.slice(fromHTML: PasteMarkdown.html(from: text), preserveWhitespace: true)
+            slice.plainText = text
+            return slice
         }
         return plainText(text, marks: marks)
     }
@@ -313,8 +407,10 @@ enum PasteMarkRules {
     static func apply(to slice: PasteSlice) -> PasteSlice {
         var slice = slice
         var paragraphs = slice.blocks.map { PasteCharacters($0.inlines) }
+        // Tiptap's paste rules skip code blocks (171-3).
+        let isCode = slice.blocks.map { !$0.kind.holdsMarks }
         for rule in rules {
-            let found = paragraphs.map { rule.find($0.text) }
+            let found = paragraphs.indices.map { isCode[$0] ? [] : rule.find(paragraphs[$0].text) }
             if rule.mark != .code {
                 let refused = zip(paragraphs, found).contains { characters, matches in
                     matches.contains { characters.hasCode(in: $0.inner.location..<NSMaxRange($0.full)) }
@@ -327,7 +423,7 @@ enum PasteMarkRules {
         }
         // Link's paste rule last: its extension comes first in Tiptap's list (priority
         // 1000), and the rules run in reverse (171-2).
-        let links = paragraphs.map { linkMatches($0.text) }
+        let links = paragraphs.indices.map { isCode[$0] ? [] : linkMatches(paragraphs[$0].text) }
         let refused = zip(paragraphs, links).contains { characters, matches in
             matches.contains { characters.hasCode(in: $0.full.location..<NSMaxRange($0.full)) }
         }

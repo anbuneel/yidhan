@@ -18,8 +18,9 @@ import YidhanCore
 /// result and exits.
 ///
 /// `-EditorGallery -EditorBesideReader lists` (or `hundred`, `emptyLast`, `checklist`,
-/// `marks` or `links`) shows one note in the editor above and the reader below, to
-/// compare list drawing (167-4), task boxes (178), the marks (171-1) and links (171-2).
+/// `marks`, `links` or `blocks`) shows one note in the editor above and the reader below,
+/// to compare list drawing (167-4), task boxes (178), the marks (171-1), links (171-2)
+/// and quotes, code blocks and rules (171-3).
 /// Without `-EditorGallery` the app opens as usual.
 struct EditorGallery: View {
     static var isRequested: Bool {
@@ -166,6 +167,9 @@ struct EditorBesideReaderScreen: View {
         if variant == "links" {
             return Self.linksHTML
         }
+        if variant == "blocks" {
+            return Self.blocksHTML
+        }
         if variant == "hundred" {
             return "<p>Numbers past 99.</p><ol>" + (1...101).map { "<li><p>Step \($0)</p></li>" }.joined() + "</ol><p></p>"
         }
@@ -200,6 +204,29 @@ struct EditorBesideReaderScreen: View {
             + "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label>"
             + "<div><p>A ticked item with \(a("https://example.com/", "a link"))</p></div></li></ul><p></p>"
     }
+
+    /// The `blocks` note (171-3), in the stored form, so the editor opens it editable: each
+    /// block alone, a quote with marks and a link, a quote holding a list, a nested quote,
+    /// a long code line, a code block with blank lines and tabs, a rule between
+    /// paragraphs, and a quote as the last block. The reader scrolls a long code line
+    /// sideways; the editor wraps it.
+    static let blocksHTML = "<p>A quote alone.</p>"
+        + "<blockquote><p>Plant when the soil is warm to the hand.</p></blockquote>"
+        + "<p>A code block alone.</p>"
+        + "<pre><code>let a = 1</code></pre>"
+        + "<p>A rule alone, between two paragraphs.</p>"
+        + "<hr>"
+        + "<p>After the rule.</p>"
+        + "<blockquote><p>A quote with <strong>bold</strong>, <em>italic</em>, <code>code</code> and "
+        + "<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">a link</a>.</p>"
+        + "<p>Its second paragraph.</p></blockquote>"
+        + "<blockquote><p>A quote holding a list:</p><ul><li><p>First</p></li><li><p>Second</p></li></ul></blockquote>"
+        + "<blockquote><p>Outer quote.</p><blockquote><p>Inner quote.</p></blockquote></blockquote>"
+        + "<pre><code>let aLongLine = \"this line of code runs on well past the edge of a phone screen\"</code></pre>"
+        + "<pre><code>func f() {\n\tlet x = 1\n\n\treturn x\n}</code></pre>"
+        + "<p>A quote holding a code block.</p>"
+        + "<blockquote><pre><code>quoted code</code></pre></blockquote>"
+        + "<blockquote><p>A quote as the last block.</p></blockquote><p></p>"
 
     /// The `checklist` note, in the stored form, so the editor opens it editable.
     static var checklistHTML: String {

@@ -2,7 +2,8 @@
 // and checklists): paragraphs, empty paragraphs, hard breaks, headings 1 to 3, bullet,
 // ordered and task lists whose items hold one paragraph followed by any number of nested
 // lists of any of the three kinds, the marks bold, italic, underline, strike, inline
-// code and highlight (171-1), and links (171-2).
+// code and highlight (171-1), links (171-2), and blockquotes, code blocks and horizontal
+// rules (171-3).
 //
 // This is a second model beside `NoteDocument`, not a change to it. `NoteDocument` keeps
 // whatever stored HTML holds, so the read-only renderer can draw any note. This model can
@@ -24,7 +25,8 @@ public struct EditableDocument: Equatable, Sendable {
     }
 }
 
-/// A top-level block. A list item holds one paragraph's content and the lists nested in it.
+/// A block. A list item holds one paragraph's content and the lists nested in it. A
+/// blockquote holds blocks of any kind, as the web's `block+` does.
 public enum EditableBlock: Equatable, Sendable {
     /// `<p>`. Empty content is an empty paragraph, `<p></p>`.
     case paragraph([EditableInline])
@@ -36,6 +38,27 @@ public enum EditableBlock: Equatable, Sendable {
     case orderedList([EditableListItem])
     /// `<ul data-type="taskList">`, a checklist (178-2). Each item carries its tick.
     case taskList([EditableListItem])
+    /// `<blockquote>` holding these blocks; never empty when it comes from the gate (171-3).
+    case blockquote([EditableBlock])
+    /// `<pre><code>…</code></pre>` (171-3): the code exactly as typed, `\n` between lines,
+    /// tabs and runs of spaces kept. It holds no marks and no hard breaks. The web's
+    /// language attribute never reaches storage: the sanitizer strips its class.
+    case codeBlock(EditableCode)
+    /// `<hr>` (171-3).
+    case horizontalRule
+}
+
+/// A code block's text. Compares by UTF-8 bytes, as `EditableInline` does.
+public struct EditableCode: Equatable, Sendable {
+    public var text: String
+
+    public init(_ text: String) {
+        self.text = text
+    }
+
+    public static func == (lhs: EditableCode, rhs: EditableCode) -> Bool {
+        lhs.text.utf8.elementsEqual(rhs.text.utf8)
+    }
 }
 
 /// The heading levels the web editor is configured for (`RichTextEditor.tsx`).

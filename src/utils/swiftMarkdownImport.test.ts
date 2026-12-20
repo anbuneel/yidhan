@@ -133,8 +133,16 @@ describe('Swift Markdown exports, read by the web', () => {
             // does not (bare text from an old import) comes back as the web's own export
             // of it does, wrapped in a paragraph.
             const imported = sanitizeHtml(markdownToHtml(note.content));
-            if (OPENS_WITH_BLOCK.test(sanitizeHtml(source.content))) {
-              expect(imported).toBe(sanitizeHtml(source.content));
+            const sanitized = sanitizeHtml(source.content);
+            const webOwn = sanitizeHtml(markdownToHtml(htmlToMarkdown(source.content)));
+            if (OPENS_WITH_BLOCK.test(sanitized) && webOwn !== sanitized) {
+              // The web's own export loses this body too: kept as raw HTML, a blank line
+              // inside its code block ends the Markdown HTML block on import (171-3
+              // corpus). The phone must match the web, so it comes back as the web's does.
+              expect(source.content).toMatch(/<pre><code>[^<]*\n[ \t]*\n/);
+              expect(imported).toBe(webOwn);
+            } else if (OPENS_WITH_BLOCK.test(sanitized)) {
+              expect(imported).toBe(sanitized);
             } else {
               expect(imported).toBe(sanitizeHtml(markdownToHtml(htmlToMarkdown(source.content))));
               loose += 1;

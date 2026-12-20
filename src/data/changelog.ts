@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.36.0', date: '2026-12-20', changes: [
+    { type: 'feature', text: 'On iPhone, notes with quotes, code blocks or divider lines can now be edited. Before, they opened read-only. Three new buttons in the editor toolbar add them, and typing > , three backticks or --- at the start of a line works as on the web' },
+  ] },
   { version: '3.35.0', date: '2026-12-19', changes: [
     { type: 'feature', text: 'The iPhone app can export your notes as Markdown, and make a full backup with your email and letter links, as the web does. Both are plain files, not encrypted, and go to the share sheet' },
   ] },

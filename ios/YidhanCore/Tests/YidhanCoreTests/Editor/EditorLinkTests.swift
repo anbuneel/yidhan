@@ -13,9 +13,9 @@ import Testing
 
     /// A link does not make a note editable that was not: each of these stays read-only.
     @Test(arguments: [
-        ("<blockquote><p>\(link)</p></blockquote>", ReadOnlyReason.blockquote),
-        ("<pre><code>x</code></pre><p>\(link)</p>", .codeBlock),
-        ("<hr><p>\(link)</p>", .horizontalRule),
+        ("<blockquote class=\"x\"><p>\(link)</p></blockquote>", ReadOnlyReason.notStoredForm),
+        ("<pre class=\"x\"><code>x</code></pre><p>\(link)</p>", .notStoredForm),
+        ("<hr class=\"x\"><p>\(link)</p>", .notStoredForm),
         ("<p style=\"text-align: center;\">\(link)</p>", .textAlign),
         ("<ul><li><p>\(link)</p><p>second</p></li></ul><p></p>", .listItemContent),
     ])

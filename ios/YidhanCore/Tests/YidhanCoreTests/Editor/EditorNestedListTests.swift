@@ -101,7 +101,7 @@ import Testing
         for entry in Self.editable {
             guard case .editable(let document) = FidelityGate.check(entry.stored) else { continue }
             let content = EditorText.content(for: document)
-            let rebuilt = EditorText.document(from: content.text, lastBlock: content.lastBlock, emptyIsNoBlocks: content.emptyIsNoBlocks)
+            let rebuilt = EditorText.document(from: content.text, lastBlock: content.lastBlock, lastQuotes: content.lastQuotes, emptyIsNoBlocks: content.emptyIsNoBlocks)
             #expect(rebuilt == document, "\(entry.name)")
         }
     }

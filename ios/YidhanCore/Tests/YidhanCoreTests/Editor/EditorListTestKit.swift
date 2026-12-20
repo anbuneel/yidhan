@@ -17,19 +17,39 @@ final class EditorDriver {
 
     // MARK: Places
 
-    /// [textblock index, offset] to a storage offset. One paragraph per textblock.
+    /// The web's textblocks in the storage: one paragraph each, except that a code
+    /// block's lines are one textblock (the `\n` between them is its text) and a rule is
+    /// none (171-3).
+    var textblocks: [NSRange] {
+        var result: [NSRange] = []
+        var previousCode: (kind: EditorBlockKind, quotes: [Int])?
+        for paragraph in EditorText.paragraphs(in: engine.string) {
+            let kind = engine.blockKind(of: paragraph)
+            let quotes = engine.quotes(of: paragraph)
+            defer { previousCode = kind.isCode ? (kind, quotes) : nil }
+            if kind.isRule { continue }
+            if kind.isCode, let open = previousCode, open.kind == kind, open.quotes == quotes, let last = result.last {
+                result[result.count - 1] = NSRange(location: last.location, length: NSMaxRange(paragraph.content) - last.location)
+                continue
+            }
+            result.append(paragraph.content)
+        }
+        return result
+    }
+
+    /// [textblock index, offset] to a storage offset.
     func offset(_ point: [Int]) -> Int {
-        let paragraphs = EditorText.paragraphs(in: engine.string)
-        precondition(point[0] < paragraphs.count, "no paragraph \(point[0])")
-        return paragraphs[point[0]].content.location + point[1]
+        let blocks = textblocks
+        precondition(point[0] < blocks.count, "no textblock \(point[0])")
+        return blocks[point[0]].location + point[1]
     }
 
     func point(_ offset: Int) -> [Int] {
-        let paragraphs = EditorText.paragraphs(in: engine.string)
-        for (index, paragraph) in paragraphs.enumerated() where offset <= NSMaxRange(paragraph.content) {
-            return [index, offset - paragraph.content.location]
+        let blocks = textblocks
+        for (index, block) in blocks.enumerated() where offset <= NSMaxRange(block) {
+            return [index, max(0, offset - block.location)]
         }
-        return [paragraphs.count - 1, offset - paragraphs[paragraphs.count - 1].content.location]
+        return [blocks.count - 1, offset - blocks[blocks.count - 1].location]
     }
 
     var caretPoint: [Int] { point(NSMaxRange(selection)) }
@@ -81,6 +101,7 @@ final class EditorDriver {
     /// Typing: UIKit inside one paragraph, the engine across paragraphs (as the app's
     /// delegate routes it).
     func type(_ text: String) {
+        selection = engine.typingRange(selection)
         if selection.length > 0, engine.string.substring(with: selection).contains("\n") {
             let marks = engine.typingMarks(replacing: selection)
             at(engine.type(text, over: selection, marks: marks))
@@ -106,6 +127,11 @@ final class EditorDriver {
         case "heading1": changed = engine.setTextBlock(.heading(.one), for: selection)
         case "heading2": changed = engine.setTextBlock(.heading(.two), for: selection)
         case "heading3": changed = engine.setTextBlock(.heading(.three), for: selection)
+        case "blockquote": changed = engine.toggleBlockquote(for: selection)
+        case "codeBlock": changed = engine.toggleCodeBlock(for: selection)
+        case "horizontalRule":
+            if let caret = engine.insertHorizontalRule(at: selection) { at(caret) }
+            changed = true
         default: preconditionFailure("unknown command \(name)")
         }
         session.contentDidChange()
@@ -136,6 +162,8 @@ final class EditorDriver {
                 arrowRight()
             } else if name == "Shift-Enter" {
                 hardBreak()
+            } else if name == "Mod-Shift-b" {
+                command("blockquote")
             } else {
                 press(Self.key(named: name))
             }
@@ -242,7 +270,7 @@ final class EditorDriver {
     /// engine, anything else is typed as UIKit types it.
     func typeKeys(_ text: String) {
         for character in text.unicodeScalars.map(String.init) {
-            if engine.smartTypographyMatch(typing: character, over: selection) != nil {
+            if engine.typingSetsOffRule(character, over: selection, smartTypography: true) {
                 let marks = engine.typingMarks(replacing: selection)
                 let caret = engine.typeWithSmartTypography(character, over: selection, marks: marks).caret
                 selection = NSRange(location: caret, length: 0)
