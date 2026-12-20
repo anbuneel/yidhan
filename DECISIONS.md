@@ -19,6 +19,64 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-19 — Notes are set in Piazzolla and the interface in Commissioner; Newsreader goes
+
+**Status:** Active
+
+**Why:** The owner was still not satisfied with the fonts and wanted a look other apps
+do not have that is easy to read on laptops and phones. Newsreader's lowercase is 0.426
+of the point size, which is why small text read small (2026-12-16). Measured the same
+way, Piazzolla is 0.487 and Commissioner 0.499. A trial on the real app, with the fonts
+laid over `/demo`, showed dates, tags, counts and toolbar labels clearer in a sans than
+in any serif tried. The owner chose the pairing from those screens.
+
+**Decision:** Words the writer wrote, and headings, are Piazzolla. Words you press or
+scan are Commissioner. Newsreader is removed completely and is not kept as a
+writing-font choice. Piazzolla covers Cyrillic and Greek, so Literata's fallback files
+go; Literata stays as a writing-font choice. Courier Prime and the Fraunces wordmark do
+not change. Dates lose their italic. The order of work and the surface-by-surface split
+belong to `docs/plans/2026-12-19-notes-serif-and-ui-sans-plan.md`. Its first step ships
+Piazzolla alone, still one serif, so the work can stop there if the sans disappoints.
+
+**Rejected:** Piazzolla for every word. It fixes note text, but small labels stay a
+serif at 12 to 14px.
+
+**Rejected:** Petrona, Labrada and Alegreya. Their lowercase is 4 to 7% taller than
+Newsreader's, too little to matter.
+
+**Rejected:** Bitter and Charter, which are common, and Besley, which is 23% wider than
+Newsreader and costs words per line on a phone.
+
+**Rejected:** Faustina for notes. As narrow as Newsreader and taller, but quieter than
+Piazzolla.
+
+**Rejected:** Atkinson Hyperlegible Next, Inclusive Sans and Golos Text for the
+interface. Atkinson's zero has a slash; the other two are wide enough to wrap a line on
+a phone.
+
+**Rejected:** Keeping Newsreader as a writing-font choice. It costs about 81 KB of
+precache for a font the app is leaving.
+
+---
+
+## 2026-12-19 — Up to four plans may be ACTIVE while the type plan runs beside launch and iOS
+
+**Status:** Active
+
+**Why:** The launch plan and the iOS SwiftUI plan are both ACTIVE and neither is ready
+to close. The owner accepted the type plan the same day and wanted it started at once.
+Its web steps touch fonts, tokens and the landing shell; the launch and iOS plans do not
+wait on it.
+
+**Decision:** `MAX_ACTIVE_PLANS` in the pre-commit hook is 4. Three plans are ACTIVE;
+the owner asked for four, which leaves one slot free. The cap comes down by one as each
+plan closes, back to one.
+
+**Rejected:** Holding the type plan as a PROPOSAL until a slot freed. The work is
+independent, and the owner did not want to wait.
+
+---
+
 ## 2026-12-19 — The web editor keeps another device's edit as a new note before saving over it
 
 **Status:** Active
@@ -239,6 +297,10 @@ carries much of the app's character.
 
 **Rejected:** Darkening `textTertiary` itself. The web shares the token, and disabled
 controls need a grey lighter than the text around them.
+
+**Erratum 2026-12-19:** The font does change. Piazzolla replaces Newsreader and the
+interface moves to a sans (entry of 2026-12-19). The sizes raised here are revisited
+for Piazzolla, whose lowercase is 14% taller.
 
 ---
 
@@ -1783,6 +1845,10 @@ would pull the page back toward cream.
 green: marigold is under 3:1 on the light page, too faint for an icon that shows state.
 The day page and the green changed the same day (the entry "The day page becomes a new
 leaf").
+
+**Erratum 2026-12-19:** The *Type* and *Other scripts* paragraphs are reversed by the
+entry of 2026-12-19: Piazzolla for notes, Commissioner for the interface, no Literata
+fallback. Colour, monospace and texture stand.
 
 ---
 
