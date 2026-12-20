@@ -19,6 +19,37 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-20 — A remote edit that lands during a save stays on the banner and counts as stored
+
+**Status:** Active
+
+**Why:** Issue #380. A remote edit that reached the open note while autosave was writing
+the writer's words raised the banner. The save then closed the banner. On the next
+render the screen matched the saved words, so the editor counted itself clean and took
+the remote text into React state, but Tiptap kept showing the writer's words. The next
+keystroke saved them over the remote edit with no copy. A remount during the save lost
+the writer's words the other way: the new Editor took the remote text silently.
+
+**Decision:** A save that ends while the banner shows a version it did not cover and did
+not keep leaves the banner up. It records that version as the stored text, so the words
+on screen are unsaved against it. The #307 path then applies: the next save (autosave,
+a keystroke, leaving, blur) keeps the remote version as "… (other device)" before writing
+the writer's words. "Load changes" and "Keep mine" work as before. A remote copy that
+differs from the words a queued save is writing counts as arriving over unsaved words,
+also in an Editor opened while an earlier one's save runs. The effect that puts a remote
+copy into Tiptap also runs when only the editor's content changes, so the clean path
+never leaves React state and the screen apart.
+
+**Rejected:**
+- Keeping the banner after every save. Undo back to the saved text, with no save since,
+  would keep it too. That case still takes the remote text quietly: nothing is lost.
+- Putting the remote text into Tiptap after the save. The words just saved would leave
+  the screen and the store with no copy.
+- A new choice for the writer when both sides changed mid-save. #307 already decided
+  what a save does over a version on the banner; this reuses it.
+
+---
+
 ## 2026-12-20 — The interface sans raises the landing and precache budgets, and the precache target
 
 **Status:** Active
