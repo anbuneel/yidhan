@@ -12,6 +12,30 @@ extension NSAttributedString.Key {
     /// How a quoted paragraph or code line joins the ones around it, set by the
     /// controller's restyle: a `BlockJoins` as a string. Visual only (171-3).
     static let yidhanBlockJoins = NSAttributedString.Key("YidhanBlockJoins")
+    /// Set on a block inside a list item (171-4) by the controller's restyle: an
+    /// `ItemInset` as a string, for the fragment to place its quote bars, code box or
+    /// rule past the item's indent. Visual only.
+    static let yidhanItemInset = NSAttributedString.Key("YidhanItemInset")
+}
+
+/// Where a block inside a list item draws (171-4): how many of its quotes are around the
+/// list, and how far the item indents its text.
+struct ItemInset: Equatable {
+    var outerQuotes = 0
+    var indent: CGFloat = 0
+
+    var attributeValue: String { "\(outerQuotes) \(indent)" }
+
+    init(outerQuotes: Int, indent: CGFloat) {
+        self.outerQuotes = outerQuotes
+        self.indent = indent
+    }
+
+    init?(attributeValue: String) {
+        let parts = attributeValue.split(separator: " ")
+        guard parts.count == 2, let outer = Int(parts[0]), let indent = Double(parts[1]) else { return nil }
+        self.init(outerQuotes: outer, indent: CGFloat(indent))
+    }
 }
 
 /// How a paragraph joins its neighbours, for drawing quote bars and code boxes that run
@@ -89,6 +113,11 @@ struct BlockDecoration {
     }
 
     var quoteDepth = 0
+    /// For a block inside a list item (171-4): how many of its quotes are around the list,
+    /// and how far the item indents what is in it. The bars of the quotes inside the item,
+    /// and a code box or rule, start past that indent.
+    var outerQuotes = 0
+    var itemIndent: CGFloat = 0
     var joins = BlockJoins()
     var isCode = false
     var isRule = false
@@ -98,7 +127,12 @@ struct BlockDecoration {
     var isEmpty: Bool { quoteDepth == 0 && !isCode && !isRule }
 
     /// The left edge of what the quotes leave: where a code box or rule starts.
-    var contentLeft: CGFloat { CGFloat(quoteDepth) * EditorStyle.quoteIndent }
+    var contentLeft: CGFloat { CGFloat(quoteDepth) * EditorStyle.quoteIndent + itemIndent }
+
+    /// Where the bar of the quote at `level` (from 0) stands.
+    func barX(level: Int) -> CGFloat {
+        CGFloat(level) * EditorStyle.quoteIndent + (level >= outerQuotes ? itemIndent : 0)
+    }
 
     /// Draws into `context` for a paragraph whose space runs from `top` to `bottom` and
     /// whose text runs from `textTop` to `textBottom`, all in the context's coordinates,
@@ -145,7 +179,7 @@ struct BlockDecoration {
             let pad = isCode ? EditorStyle.codePaddingY : 0
             let barTop = level < joins.quotesAbove ? top - overlap : textTop - (joins.codeAbove ? 0 : pad)
             let barBottom = level < joins.quotesBelow ? bottom + overlap : textBottom + (joins.codeBelow ? 0 : pad)
-            let x = left + CGFloat(level) * EditorStyle.quoteIndent
+            let x = left + barX(level: level)
             UIRectFill(CGRect(x: x, y: barTop, width: EditorStyle.quoteBarWidth, height: max(0, barBottom - barTop)))
         }
     }

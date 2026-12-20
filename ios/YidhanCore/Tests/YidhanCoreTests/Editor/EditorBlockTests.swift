@@ -75,19 +75,27 @@ struct EditorBlockTests {
         #expect(!driver.saved.contains("<pre>"))
     }
 
-    @Test func aBlockRuleInAListItemDoesNothing() throws {
+    /// In an item's first paragraph the web runs no quote or code rule: an item starts
+    /// with a paragraph (171-4). The rule rule does run there (the corpus records it).
+    @Test(arguments: ["> ", "``` "])
+    func aQuoteOrCodeRuleInAListItemDoesNothing(typed: String) throws {
         let driver = try EditorDriver("<ul><li><p></p></li></ul>")
         driver.at(0)
-        driver.typeKeys("---")
-        // Smart typography still makes its dash; no rule is drawn.
-        #expect(driver.saved == "<ul><li><p>\u{2014}-</p></li></ul><p></p>")
+        driver.typeKeys(typed)
+        // A trailing space is stored as `&nbsp;`, as the web stores it.
+        let escaped = typed.replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: " ", with: "&nbsp;")
+        #expect(driver.saved == "<ul><li><p>\(escaped)</p></li></ul><p></p>")
     }
 
     // MARK: Rules
 
-    @Test func theRuleCommandIsRefusedInAListItem() throws {
+    /// A rule in a list item goes inside the item, after its first paragraph (171-4).
+    @Test func theRuleCommandGoesInsideAListItem() throws {
         let driver = try EditorDriver("<ul><li><p>a</p></li></ul>")
-        #expect(!driver.engine.canInsertRule(at: NSRange(location: 1, length: 0)))
+        #expect(driver.engine.canInsertRule(at: NSRange(location: 1, length: 0)))
+        driver.at(1)
+        _ = driver.command("horizontalRule")
+        #expect(driver.saved == "<ul><li><p>a</p><hr><p></p></li></ul><p></p>")
     }
 
     @Test func typingOnASelectedRuleReplacesIt() throws {
@@ -137,7 +145,7 @@ struct EditorBlockTests {
 
     @Test(arguments: [
         "<p style=\"text-align:center;\">x</p><blockquote><p>q</p></blockquote>",
-        "<ul><li><p>a</p><p>b</p></li></ul><pre><code>c</code></pre>",
+        "<ul><li><p>a</p><blockquote><ul><li><p>b</p></li></ul></blockquote></li></ul><pre><code>c</code></pre>",
         "<blockquote class=\"x\"><p>q</p></blockquote>",
         "<pre><code class=\"language-js\">c</code></pre>",
         "<pre>c</pre>",

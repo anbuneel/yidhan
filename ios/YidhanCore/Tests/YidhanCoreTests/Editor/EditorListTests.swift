@@ -347,7 +347,15 @@ import Testing
         var seen: Set<EditorListLevel> = []
         var open: [EditorListLevel] = []
         for paragraph in EditorText.paragraphs(in: driver.engine.string) {
-            guard let path = driver.engine.blockKind(of: paragraph).listPath else { open = []; continue }
+            let kind = driver.engine.blockKind(of: paragraph)
+            // A block inside an item (171-4) belongs to an open item, and closes the lists
+            // nested deeper.
+            if let levels = kind.itemLevels {
+                #expect(levels == Array(open.prefix(levels.count)), "\(context): a block in \(levels) hangs from nothing")
+                open = levels
+                continue
+            }
+            guard let path = kind.listPath else { open = []; continue }
             let parents = Array(path.levels.dropLast())
             #expect(parents == Array(open.prefix(parents.count)), "\(context): \(path) hangs from nothing")
             for level in path.levels where !open.contains(level) {

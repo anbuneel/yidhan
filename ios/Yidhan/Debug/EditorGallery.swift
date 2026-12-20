@@ -18,10 +18,12 @@ import YidhanCore
 /// result and exits.
 ///
 /// `-EditorGallery -EditorBesideReader lists` (or `hundred`, `emptyLast`, `checklist`,
-/// `marks`, `links`, `blocks`, `blocksQuoteLast`, `blocksCodeLast` or `blocksRuleLast`)
-/// shows one note in the editor above and the reader below,
-/// to compare list drawing (167-4), task boxes (178), the marks (171-1), links (171-2)
-/// and quotes, code blocks and rules (171-3).
+/// `marks`, `links`, `blocks`, `blocksQuoteLast`, `blocksCodeLast`, `blocksRuleLast`,
+/// `align`, `longItems`, `longItemsParagraphLast`, `longItemsQuoteLast`,
+/// `longItemsCodeLast` or `longItemsRuleLast`) shows one note in the editor above and
+/// the reader below, to compare list drawing (167-4), task boxes (178), the marks
+/// (171-1), links (171-2), quotes, code blocks and rules (171-3), and alignment and
+/// long list items (171-4).
 /// Without `-EditorGallery` the app opens as usual.
 struct EditorGallery: View {
     static var isRequested: Bool {
@@ -171,8 +173,14 @@ struct EditorBesideReaderScreen: View {
         if variant == "blocks" {
             return Self.blocksHTML
         }
-        if let last = Self.blocksLastHTML[variant] {
+        if let last = Self.blocksLastHTML[variant] ?? Self.longItemsLastHTML[variant] {
             return last
+        }
+        if variant == "align" {
+            return Self.alignHTML
+        }
+        if variant == "longItems" {
+            return Self.longItemsHTML
         }
         if variant == "hundred" {
             return "<p>Numbers past 99.</p><ol>" + (1...101).map { "<li><p>Step \($0)</p></li>" }.joined() + "</ol><p></p>"
@@ -238,6 +246,46 @@ struct EditorBesideReaderScreen: View {
         "blocksQuoteLast": "<p>A quote as the last block.</p><blockquote><p>Quoted, and last.</p></blockquote><p></p>",
         "blocksCodeLast": "<p>A code block as the last block.</p><pre><code>let last = 1\n\treturn last</code></pre><p></p>",
         "blocksRuleLast": "<p>A rule as the last block.</p><hr><p></p>",
+    ]
+
+    /// The `align` note (171-4), in the stored form: each alignment on a paragraph, a
+    /// centred heading, a centred paragraph that wraps, and a centred paragraph as the last
+    /// block. The reader cannot justify, and shows that paragraph left aligned.
+    static let alignHTML = "<p>Left is the default; this one says so.</p>"
+        + "<p style=\"text-align: left;\">Aligned left.</p>"
+        + "<p style=\"text-align: center;\">Centred.</p>"
+        + "<p style=\"text-align: right;\">Aligned right.</p>"
+        + "<p style=\"text-align: justify;\">Justified, and long enough to wrap onto a second line, so the spacing between its words shows.</p>"
+        + "<h2 style=\"text-align: center;\">A centred heading</h2>"
+        + "<p style=\"text-align: center;\">A centred paragraph that runs long enough to wrap, so both of its lines are centred.</p>"
+        + "<p>A centred paragraph as the last block:</p>"
+        + "<p style=\"text-align: center;\">Last, and centred.</p><p></p>"
+
+    /// The `longItems` note (171-4), in the stored form: items with a second paragraph, a
+    /// quote, a code block, a rule and a heading after their first paragraph, a long task
+    /// item ticked, one whose second paragraph follows a nested list, and a long item in
+    /// a numbered list. Each block sits at the item's indent, with no marker.
+    static var longItemsHTML: String {
+        let box = "<label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label>"
+        return "<p>Items that hold more than one block.</p>"
+            + "<ul><li><p>An item with a second paragraph</p><p>The second paragraph, which runs long enough to wrap onto another line.</p></li>"
+            + "<li><p>An item holding a quote</p><blockquote><p>Quoted inside the item.</p></blockquote></li>"
+            + "<li><p>An item holding code</p><pre><code>let inside = true</code></pre></li>"
+            + "<li><p>An item holding a rule</p><hr><p>After the rule.</p></li>"
+            + "<li><p>An item holding a heading</p><h3>A heading in an item</h3></li></ul>"
+            + "<ol><li><p>A numbered item</p><p>Its second paragraph.</p></li>"
+            + "<li><p>Then a nested list</p><ul><li><p>Nested</p></li></ul><p>And a paragraph after it.</p></li></ol>"
+            + "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\">\(box)<div><p>A ticked task</p><p>Its second paragraph is faded too.</p></div></li></ul>"
+            + "<blockquote><ul><li><p>A long item in a quote</p><p>Its second paragraph.</p></li></ul></blockquote><p></p>"
+    }
+
+    /// A note ending in a long item whose last block is each kind, then the empty
+    /// paragraph the web saves after it (171-4).
+    static let longItemsLastHTML = [
+        "longItemsParagraphLast": "<p>A second paragraph as the last block.</p><ul><li><p>First</p><p>Second, and last.</p></li></ul><p></p>",
+        "longItemsQuoteLast": "<p>A quote in an item as the last block.</p><ul><li><p>First</p><blockquote><p>Quoted, and last.</p></blockquote></li></ul><p></p>",
+        "longItemsCodeLast": "<p>Code in an item as the last block.</p><ul><li><p>First</p><pre><code>let last = 1</code></pre></li></ul><p></p>",
+        "longItemsRuleLast": "<p>A rule in an item as the last block.</p><ul><li><p>First</p><hr></li></ul><p></p>",
     ]
 
     /// The `checklist` note, in the stored form, so the editor opens it editable.

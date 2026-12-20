@@ -130,7 +130,7 @@ extension EditorText {
             for item in items {
                 position += 1
                 textblock(item.content, item.align)
-                for nested in item.lists { list(nested.items) }
+                walk(item.blocks)
                 position += 1
             }
             position += 1

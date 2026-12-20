@@ -48,6 +48,13 @@ public enum EditorBlockKind: Hashable, Sendable {
     case codeBlock(Int)
     /// A horizontal rule (171-3): a paragraph that holds only `EditorText.ruleCharacter`.
     case horizontalRule
+    /// A block inside a list item after the item's first paragraph (171-4): `leaf` is a
+    /// paragraph, heading, code line or rule. `levels` names the item, the last item of the
+    /// innermost of those lists, as a nested item's path names the item it hangs from.
+    /// The paragraph's quotes hold every quote it is in, as any paragraph's do: first the
+    /// quotes the item is in, then the quotes inside the item. A list inside one of those
+    /// inner quotes is outside what the editor holds (the gate refuses it).
+    indirect case inItem(levels: [EditorListLevel], leaf: EditorBlockKind)
 
     /// An item of a top-level bullet list. Items with the same `list` that sit next to
     /// each other are one list; the number only keeps two adjacent lists apart.
@@ -70,20 +77,44 @@ public enum EditorBlockKind: Hashable, Sendable {
         return false
     }
 
+    /// The block's own kind: for a block inside an item, its leaf; otherwise itself.
+    public var leafKind: EditorBlockKind {
+        if case .inItem(_, let leaf) = self { return leaf }
+        return self
+    }
+
+    /// Whether this block is inside a list item after the item's first paragraph (171-4).
+    public var isInItem: Bool {
+        if case .inItem = self { return true }
+        return false
+    }
+
+    /// The levels of the item a block inside an item belongs to (171-4); nil otherwise.
+    public var itemLevels: [EditorListLevel]? {
+        if case .inItem(let levels, _) = self { return levels }
+        return nil
+    }
+
+    /// The same block with another leaf kind, inside the same item.
+    public func withLeaf(_ leaf: EditorBlockKind) -> EditorBlockKind {
+        if case .inItem(let levels, _) = self { return .inItem(levels: levels, leaf: leaf) }
+        return leaf
+    }
+
     /// Whether this is a line of a code block.
     public var isCode: Bool {
-        if case .codeBlock = self { return true }
+        if case .codeBlock = leafKind { return true }
         return false
     }
 
     /// The code block this line belongs to; nil for anything else.
     public var codeNumber: Int? {
-        if case .codeBlock(let number) = self { return number }
+        if case .codeBlock(let number) = leafKind { return number }
         return nil
     }
 
     /// Whether this is a horizontal rule.
-    public var isRule: Bool { self == .horizontalRule }
+    public var isRule: Bool { leafKind == .horizontalRule }
 
     /// Whether marks and inline text belong here: a paragraph, heading or list item. Code
     /// holds plain text; a rule holds nothing.
@@ -112,6 +143,8 @@ public enum EditorBlockKind: Hashable, Sendable {
             path.levels.map(\.attributeValue).joined(separator: "/") + (path.isTaskItem && path.checked ? "/x" : "")
         case .codeBlock(let number): "pre \(number)"
         case .horizontalRule: "hr"
+        case .inItem(let levels, let leaf):
+            levels.map(\.attributeValue).joined(separator: "/") + "/" + leaf.attributeValue
         }
     }
 
@@ -128,16 +161,40 @@ public enum EditorBlockKind: Hashable, Sendable {
             guard let number = Int(value.dropFirst(4)) else { return nil }
             self = .codeBlock(number)
         default:
-            var parts = value.split(separator: "/", omittingEmptySubsequences: false)
-            let checked = parts.last == "x"
-            if checked { parts.removeLast() }
+            // List levels, then nothing (an item), `x` (a ticked task item), or the quotes
+            // and leaf kind of a block inside the item (171-4).
+            let parts = value.split(separator: "/", omittingEmptySubsequences: false)
             var levels: [EditorListLevel] = []
-            for part in parts {
-                guard let level = EditorListLevel(attributeValue: part) else { return nil }
+            var index = 0
+            while index < parts.count, let level = EditorListLevel(attributeValue: parts[index]) {
                 levels.append(level)
+                index += 1
             }
-            guard !levels.isEmpty, !checked || levels[levels.count - 1].kind == .task else { return nil }
-            self = .listItem(EditorListPath(levels, checked: checked))
+            guard !levels.isEmpty else { return nil }
+            let rest = parts[index...]
+            if rest.isEmpty || rest == ["x"] {
+                let checked = !rest.isEmpty
+                guard !checked || levels[levels.count - 1].kind == .task else { return nil }
+                self = .listItem(EditorListPath(levels, checked: checked))
+                return
+            }
+            guard rest.count == 1, let leaf = EditorBlockKind(leafValue: rest.first!) else { return nil }
+            self = .inItem(levels: levels, leaf: leaf)
+        }
+    }
+
+    /// A leaf kind's own value: a paragraph, heading, code line or rule.
+    private init?(leafValue value: Substring) {
+        switch value {
+        case "p": self = .paragraph
+        case "h1": self = .heading(.one)
+        case "h2": self = .heading(.two)
+        case "h3": self = .heading(.three)
+        case "hr": self = .horizontalRule
+        case _ where value.hasPrefix("pre "):
+            guard let number = Int(value.dropFirst(4)) else { return nil }
+            self = .codeBlock(number)
+        default: return nil
         }
     }
 }
@@ -316,8 +373,36 @@ public enum EditorText {
             let path = parents + [EditorListLevel(kind: kind, number: number)]
             for item in items {
                 paragraphs.append((.listItem(EditorListPath(path, checked: kind == .task && item.checked)), quotes, item.content, item.align))
-                for nested in item.lists {
-                    flatten(nested.items, kind: nested.kind, parents: path, quotes: quotes)
+                addInItem(item.blocks, levels: path, inner: [], quotes: quotes)
+            }
+        }
+        // The blocks after an item's first paragraph (171-4): nested lists as items of
+        // their own, everything else as blocks inside the item.
+        func addInItem(_ blocks: [EditableBlock], levels: [EditorListLevel], inner: [Int], quotes: [Int]) {
+            func leaf(_ kind: EditorBlockKind) -> EditorBlockKind { .inItem(levels: levels, leaf: kind) }
+            let all = quotes + inner
+            for block in blocks {
+                switch block {
+                case .paragraph(let content, let align):
+                    paragraphs.append((leaf(.paragraph), all, content, align))
+                case .heading(let level, let content, let align):
+                    paragraphs.append((leaf(.heading(level)), all, content, align))
+                case .bulletList(let items):
+                    flatten(items, kind: .bullet, parents: levels, quotes: quotes)
+                case .orderedList(let items):
+                    flatten(items, kind: .ordered, parents: levels, quotes: quotes)
+                case .taskList(let items):
+                    flatten(items, kind: .task, parents: levels, quotes: quotes)
+                case .blockquote(let quoted):
+                    number += 1
+                    addInItem(quoted, levels: levels, inner: inner + [number], quotes: quotes)
+                case .codeBlock(let code):
+                    number += 1
+                    for line in code.text.components(separatedBy: "\n") {
+                        paragraphs.append((leaf(.codeBlock(number)), all, line.isEmpty ? [] : [.text(line, [])], nil))
+                    }
+                case .horizontalRule:
+                    paragraphs.append((leaf(.horizontalRule), all, [.text(ruleString, [])], nil))
                 }
             }
         }
@@ -425,7 +510,7 @@ public enum EditorText {
             let kind = blockKind(of: paragraph, in: text, lastBlock: lastBlock)
             let quotes = paragraph.terminator.map { quotes(at: $0, in: text) } ?? lastQuotes
             let align = paragraph.terminator.map { alignment(at: $0, in: text) } ?? lastAlign
-            switch kind {
+            switch kind.leafKind {
             case .codeBlock:
                 builder.add(kind, quotes: quotes, code: string.substring(with: paragraph.content))
             default:
@@ -562,8 +647,19 @@ struct BlockTreeBuilder {
 
     /// The document, then each quote open now, outermost first.
     private var frames = [Frame(number: nil)]
+    /// How many quotes the latest item of each list path is in: a block inside an item
+    /// (171-4) is in those, and then in the quotes inside the item.
+    private var itemQuotes: [[EditorListLevel]: Int] = [:]
 
     mutating func add(_ kind: EditorBlockKind, quotes: [Int], inlines: [EditableInline], align: TextAlign? = nil) {
+        if case .listItem(let path) = kind { itemQuotes[path.levels] = quotes.count }
+        if case .inItem(let levels, let leaf) = kind {
+            let outer = min(itemQuotes[levels] ?? quotes.count, quotes.count)
+            let frame = enter(Array(quotes.prefix(outer)))
+            frame.closeCode()
+            frame.lists.addInItem(levels: levels, quotes: Array(quotes.dropFirst(outer))) { $0.add(leaf, quotes: $1, inlines: inlines, align: align) }
+            return
+        }
         let frame = enter(quotes)
         if kind.isRule {
             frame.settle()
@@ -575,6 +671,13 @@ struct BlockTreeBuilder {
     }
 
     mutating func add(_ kind: EditorBlockKind, quotes: [Int], code text: String) {
+        if case .inItem(let levels, let leaf) = kind {
+            let outer = min(itemQuotes[levels] ?? quotes.count, quotes.count)
+            let frame = enter(Array(quotes.prefix(outer)))
+            frame.closeCode()
+            frame.lists.addInItem(levels: levels, quotes: Array(quotes.dropFirst(outer))) { $0.add(leaf, quotes: $1, code: text) }
+            return
+        }
         guard let number = kind.codeNumber else { return add(kind, quotes: quotes, inlines: [.text(text, [])]) }
         let frame = enter(quotes)
         if var open = frame.code, open.number == number {
@@ -628,15 +731,29 @@ struct ListTreeBuilder {
     private final class OpenList {
         let level: EditorListLevel
         var items: [EditableListItem] = []
+        /// The blocks after the last item's first paragraph that are not nested lists
+        /// (171-4), still being built. Moved into the item before a nested list opens
+        /// under it, before the next item, and when the list closes.
+        var inner: BlockTreeBuilder?
         init(level: EditorListLevel) { self.level = level }
+
+        func flushInner() {
+            guard var builder = inner, !items.isEmpty else { inner = nil; return }
+            items[items.count - 1].blocks.append(contentsOf: builder.finish())
+            inner = nil
+        }
     }
 
     private var blocks: [EditableBlock] = []
     /// The lists open now, outermost first. Each one past the first belongs to the last
     /// item of the list before it.
     private var open: [OpenList] = []
+    /// Blocks inside an item whose item is not open. The engine never leaves one
+    /// (`EditorEngine.repairNesting`); if one comes anyway it lands as a block of its own.
+    private var stray: BlockTreeBuilder?
 
     mutating func add(_ kind: EditorBlockKind, _ inlines: [EditableInline], align: TextAlign? = nil) {
+        flushStray()
         guard case .listItem(let path) = kind else {
             closeAll()
             switch kind {
@@ -653,14 +770,43 @@ struct ListTreeBuilder {
         // first level always opens when nothing is open, so `open` is never empty after.
         for level in path.levels[shared...] {
             if !open.isEmpty, open[open.count - 1].items.isEmpty { continue }
+            open.last?.flushInner()
             open.append(OpenList(level: level))
         }
+        open[open.count - 1].flushInner()
         open[open.count - 1].items.append(EditableListItem(content: inlines, align: align, checked: path.isTaskItem && path.checked))
+    }
+
+    /// Adds a block to the item `levels` names (171-4): closes the lists nested deeper,
+    /// then builds it with that item's own blocks, in `quotes`, the quotes inside the item.
+    mutating func addInItem(levels: [EditorListLevel], quotes: [Int], _ body: (inout BlockTreeBuilder, [Int]) -> Void) {
+        var shared = 0
+        while shared < open.count, shared < levels.count, open[shared].level == levels[shared] { shared += 1 }
+        guard shared > 0, shared == levels.count, !open[shared - 1].items.isEmpty else {
+            closeAll()
+            var builder = stray ?? BlockTreeBuilder()
+            body(&builder, quotes)
+            stray = builder
+            return
+        }
+        flushStray()
+        close(downTo: shared)
+        let list = open[shared - 1]
+        var builder = list.inner ?? BlockTreeBuilder()
+        body(&builder, quotes)
+        list.inner = builder
     }
 
     mutating func finish() -> [EditableBlock] {
         closeAll()
+        flushStray()
         return blocks
+    }
+
+    private mutating func flushStray() {
+        guard var builder = stray else { return }
+        blocks.append(contentsOf: builder.finish())
+        stray = nil
     }
 
     private mutating func closeAll() { close(downTo: 0) }
@@ -670,15 +816,13 @@ struct ListTreeBuilder {
     private mutating func close(downTo count: Int) {
         while open.count > count {
             let list = open.removeLast()
+            list.flushInner()
+            let block: EditableBlock = .list(list.level.kind, list.items)
             if let parent = open.last {
-                let nested = EditableNestedList(kind: list.level.kind, items: list.items)
-                parent.items[parent.items.count - 1].lists.append(nested)
+                parent.flushInner()
+                parent.items[parent.items.count - 1].blocks.append(block)
             } else {
-                switch list.level.kind {
-                case .bullet: blocks.append(.bulletList(list.items))
-                case .ordered: blocks.append(.orderedList(list.items))
-                case .task: blocks.append(.taskList(list.items))
-                }
+                blocks.append(block)
             }
         }
     }

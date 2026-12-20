@@ -154,23 +154,13 @@ extension EditorEngine {
         }
         let atStart = caret == target.content.location && !targetKind.isListItem && targetKind == .paragraph
         var blocks = slice.blocks
-        if targetKind.isListItem {
-            // An item holds one paragraph: no quote, rule or code block goes in it.
-            blocks = blocks.filter { !$0.kind.isRule }.map { block in
-                var block = block
-                block.quotes = []
-                if block.kind.isCode {
-                    block.kind = .paragraph
-                    block.inlines = Self.codeLinesAsBreaks(block.inlines)
-                }
-                return block
-            }
-            guard !blocks.isEmpty else { return caret }
-        } else {
-            // The text before the caret stays before a rule, and the text after it after.
-            if blocks[0].kind.isRule, !atStart { blocks.insert(PasteSlice.Block(kind: .paragraph, inlines: []), at: 0) }
-            if blocks[blocks.count - 1].kind.isRule { blocks.append(PasteSlice.Block(kind: .paragraph, inlines: [])) }
-        }
+        // The text before the caret stays before a rule, and the text after it after.
+        if blocks[0].kind.isRule, !atStart { blocks.insert(PasteSlice.Block(kind: .paragraph, inlines: []), at: 0) }
+        if blocks[blocks.count - 1].kind.isRule { blocks.append(PasteSlice.Block(kind: .paragraph, inlines: [])) }
+        // The item the caret is in, if any: its first paragraph or a block after it.
+        let itemLevels = targetKind.listPath?.levels ?? targetKind.itemLevels
+        let listFirst = blocks[0].kind.isListItem
+        var leftList = false
 
         // Each list, quote and code block of the slice gets one fresh number; in a list
         // item, everything joins it.
@@ -181,15 +171,51 @@ extension EditorEngine {
             numbers[number] = made
             return made
         }
+        func mapped(_ level: EditorListLevel) -> EditorListLevel {
+            EditorListLevel(kind: level.kind, number: fresh(level.number))
+        }
         func kind(for block: PasteSlice.Block) -> EditorBlockKind {
-            if case .listItem(var path) = targetKind {
-                path.checked = path.isTaskItem && block.kind.isChecked
-                return .listItem(path)
-            }
+            if let itemLevels { return kindInItem(block, itemLevels) }
+            // A paragraph inside a pasted item stays in it (171-4). When the item joined
+            // the paragraph at the caret, `repairNesting` takes it out again, as the web
+            // does.
+            if case .inItem(let levels, let leaf) = block.kind { return .inItem(levels: levels.map(mapped), leaf: leaf) }
             if let code = block.kind.codeNumber { return .codeBlock(fresh(code)) }
             guard let listKind = block.kind.listKind, let number = block.kind.listNumber else { return block.kind }
             let made = fresh(number)
             return listKind == .task ? .taskItem(list: made, checked: block.kind.isChecked) : listKind.item(list: made)
+        }
+        // Into an item (171-4), as ProseMirror fits the slice there. A slice that starts
+        // with a list: its items are items of the item's list, and what follows the list
+        // goes after that list. Otherwise every block after the first goes inside the
+        // item, a list as a list nested in it.
+        func kindInItem(_ block: PasteSlice.Block, _ levels: [EditorListLevel]) -> EditorBlockKind {
+            let leaf: EditorBlockKind = block.kind.codeNumber.map { .codeBlock(fresh($0)) } ?? block.kind
+            if listFirst {
+                if block.kind.isListItem, !leftList {
+                    var path = EditorListPath(levels)
+                    path.checked = path.isTaskItem && block.kind.isChecked
+                    return .listItem(path)
+                }
+                if block.kind.isInItem, !leftList { return .inItem(levels: levels, leaf: block.kind.leafKind) }
+                leftList = true
+                if case .inItem(let sliceLevels, let leaf) = block.kind {
+                    return .inItem(levels: Array(levels.dropLast()) + sliceLevels.map(mapped), leaf: leaf)
+                }
+                if let listKind = block.kind.listKind, let number = block.kind.listNumber {
+                    let level = EditorListLevel(kind: listKind, number: fresh(number))
+                    return .listItem(EditorListPath(Array(levels.dropLast()) + [level], checked: block.kind.isChecked))
+                }
+                return levels.count == 1 ? leaf : .inItem(levels: Array(levels.dropLast()), leaf: leaf)
+            }
+            if let listKind = block.kind.listKind, let number = block.kind.listNumber {
+                let level = EditorListLevel(kind: listKind, number: fresh(number))
+                return .listItem(EditorListPath(levels + [level], checked: block.kind.isChecked))
+            }
+            if case .inItem(let sliceLevels, let leaf) = block.kind {
+                return .inItem(levels: levels + sliceLevels.map(mapped), leaf: leaf)
+            }
+            return .inItem(levels: levels, leaf: leaf)
         }
         let kinds = blocks.map(kind(for:))
         let blockQuotes = blocks.map { targetQuotes + $0.quotes.map(fresh) }

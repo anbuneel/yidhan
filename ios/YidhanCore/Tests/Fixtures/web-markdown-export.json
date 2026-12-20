@@ -6999,6 +6999,971 @@
       "name": "blockPaste/markdownQuoteAndRule storedAfterEdit",
       "html": "<p>a</p><blockquote><p>q</p></blockquote><hr><p>b</p>",
       "markdown": "<p>a</p><blockquote><p>q</p></blockquote><hr><p>b</p>"
+    },
+    {
+      "name": "alignForm/leftIsWritten stored",
+      "html": "<p style=\"text-align: left;\">a</p>",
+      "markdown": "<p style=\"text-align: left;\">a</p>"
+    },
+    {
+      "name": "alignForm/everyValueInOneNote stored",
+      "html": "<h1 style=\"text-align: left;\">a</h1><h2 style=\"text-align: center;\">b</h2><h3 style=\"text-align: right;\">c</h3><p style=\"text-align: justify;\">d</p>",
+      "markdown": "<h1 style=\"text-align: left;\">a</h1><h2 style=\"text-align: center;\">b</h2><h3 style=\"text-align: right;\">c</h3><p style=\"text-align: justify;\">d</p>"
+    },
+    {
+      "name": "alignForm/emptyParagraph stored",
+      "html": "<p>a</p><p style=\"text-align: center;\"></p>",
+      "markdown": "<p>a</p><p style=\"text-align: center;\"></p>"
+    },
+    {
+      "name": "alignForm/emptyHeadingLast stored",
+      "html": "<h2 style=\"text-align: right;\"></h2>",
+      "markdown": "<h2 style=\"text-align: right;\"></h2>"
+    },
+    {
+      "name": "alignForm/emptyHeadingLast storedAfterFirstTransaction",
+      "html": "<h2 style=\"text-align: right;\"></h2><p></p>",
+      "markdown": "<h2 style=\"text-align: right;\"></h2><p></p>"
+    },
+    {
+      "name": "alignForm/inQuote stored",
+      "html": "<blockquote><p style=\"text-align: justify;\">a</p><h2 style=\"text-align: center;\">h</h2></blockquote><p></p>",
+      "markdown": "<blockquote><p style=\"text-align: justify;\">a</p><h2 style=\"text-align: center;\">h</h2></blockquote><p></p>"
+    },
+    {
+      "name": "alignForm/inListItem stored",
+      "html": "<ol><li><p style=\"text-align: right;\">a</p><ol><li><p style=\"text-align: center;\">b</p></li></ol></li></ol><p></p>",
+      "markdown": "<ol><li><p style=\"text-align: right;\">a</p><ol><li><p style=\"text-align: center;\">b</p></li></ol></li></ol><p></p>"
+    },
+    {
+      "name": "alignForm/listItemLast stored",
+      "html": "<ul><li><p style=\"text-align: center;\">a</p></li></ul>",
+      "markdown": "<ul><li><p style=\"text-align: center;\">a</p></li></ul>"
+    },
+    {
+      "name": "alignForm/listItemLast storedAfterFirstTransaction",
+      "html": "<ul><li><p style=\"text-align: center;\">a</p></li></ul><p></p>",
+      "markdown": "<ul><li><p style=\"text-align: center;\">a</p></li></ul><p></p>"
+    },
+    {
+      "name": "alignForm/withMarksAndBreaks stored",
+      "html": "<p style=\"text-align: center;\"><strong>a</strong><br><em>b</em></p>",
+      "markdown": "<p style=\"text-align: center;\"><strong>a</strong><br><em>b</em></p>"
+    },
+    {
+      "name": "alignForm/importNoSpace stored",
+      "html": "<p style=\"text-align: center;\">a</p>",
+      "markdown": "<p style=\"text-align: center;\">a</p>"
+    },
+    {
+      "name": "alignForm/importUpperCase stored",
+      "html": "<h2 style=\"text-align: right;\">a</h2><p></p>",
+      "markdown": "<h2 style=\"text-align: right;\">a</h2><p></p>"
+    },
+    {
+      "name": "alignForm/noSpace stored",
+      "html": "<p style=\"text-align:center;\">a</p>",
+      "markdown": "<p style=\"text-align: center;\">a</p>"
+    },
+    {
+      "name": "alignForm/noSemicolon stored",
+      "html": "<p style=\"text-align: center\">a</p>",
+      "markdown": "<p style=\"text-align: center;\">a</p>"
+    },
+    {
+      "name": "alignForm/upperCaseValue stored",
+      "html": "<p style=\"text-align: CENTER;\">a</p>",
+      "markdown": "<p style=\"text-align: center;\">a</p>"
+    },
+    {
+      "name": "alignForm/start stored",
+      "html": "<p style=\"text-align: start;\">a</p>",
+      "markdown": "a"
+    },
+    {
+      "name": "alignForm/twoDeclarations stored",
+      "html": "<p style=\"text-align: center; color: red;\">a</p>",
+      "markdown": "a"
+    },
+    {
+      "name": "alignForm/withClass stored",
+      "html": "<p style=\"text-align: center;\" class=\"x\">a</p>",
+      "markdown": "<p style=\"text-align: center;\">a</p>"
+    },
+    {
+      "name": "alignForm/onRule stored",
+      "html": "<p>a</p><hr style=\"text-align: center;\"><p>b</p>",
+      "markdown": "<p>a</p><hr><p>b</p>"
+    },
+    {
+      "name": "alignEdit/centerParagraph storedAfterEdit",
+      "html": "<p style=\"text-align: center;\">ab</p>",
+      "markdown": "<p style=\"text-align: center;\">ab</p>"
+    },
+    {
+      "name": "alignEdit/centerOverRight stored",
+      "html": "<p style=\"text-align: right;\">ab</p>",
+      "markdown": "<p style=\"text-align: right;\">ab</p>"
+    },
+    {
+      "name": "alignEdit/centerHeading storedAfterEdit",
+      "html": "<h2 style=\"text-align: center;\">ab</h2><p></p>",
+      "markdown": "<h2 style=\"text-align: center;\">ab</h2><p></p>"
+    },
+    {
+      "name": "alignEdit/centerEmptyLastParagraph storedAfterEdit",
+      "html": "<p>a</p><p style=\"text-align: center;\">b</p>",
+      "markdown": "<p>a</p><p style=\"text-align: center;\">b</p>"
+    },
+    {
+      "name": "alignEdit/centerTaskItem storedAfterEdit",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p style=\"text-align: center;\">a</p></div></li></ul><p></p>",
+      "markdown": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p style=\"text-align: center;\">a</p></div></li></ul><p></p>"
+    },
+    {
+      "name": "alignEdit/centerInQuote stored",
+      "html": "<blockquote><p>a</p></blockquote><p></p>",
+      "markdown": "<blockquote><p>a</p></blockquote><p></p>"
+    },
+    {
+      "name": "alignEdit/centerInQuote storedAfterEdit",
+      "html": "<blockquote><p style=\"text-align: center;\">a</p></blockquote><p></p>",
+      "markdown": "<blockquote><p style=\"text-align: center;\">a</p></blockquote><p></p>"
+    },
+    {
+      "name": "alignEdit/centerSelectionMixed stored",
+      "html": "<p>a</p><p style=\"text-align: center;\">b</p><h2>c</h2>",
+      "markdown": "<p>a</p><p style=\"text-align: center;\">b</p><h2>c</h2>"
+    },
+    {
+      "name": "alignEdit/centerSelectionMixed storedAfterEdit",
+      "html": "<p style=\"text-align: center;\">a</p><p style=\"text-align: center;\">b</p><h2 style=\"text-align: center;\">c</h2><p></p>",
+      "markdown": "<p style=\"text-align: center;\">a</p><p style=\"text-align: center;\">b</p><h2 style=\"text-align: center;\">c</h2><p></p>"
+    },
+    {
+      "name": "alignEdit/centerSelectionFirstCentred stored",
+      "html": "<p style=\"text-align: center;\">a</p><p>b</p>",
+      "markdown": "<p style=\"text-align: center;\">a</p><p>b</p>"
+    },
+    {
+      "name": "alignEdit/centerSelectionFirstCentred storedAfterEdit",
+      "html": "<p style=\"text-align: center;\">a</p><p style=\"text-align: center;\">b</p>",
+      "markdown": "<p style=\"text-align: center;\">a</p><p style=\"text-align: center;\">b</p>"
+    },
+    {
+      "name": "alignEdit/centerSelectionTwoCentredItems stored",
+      "html": "<ul><li><p style=\"text-align: center;\">a</p></li><li><p style=\"text-align: center;\">b</p></li></ul><p></p>",
+      "markdown": "<ul><li><p style=\"text-align: center;\">a</p></li><li><p style=\"text-align: center;\">b</p></li></ul><p></p>"
+    },
+    {
+      "name": "alignEdit/centerSelectionIntoCentredQuote stored",
+      "html": "<p style=\"text-align: center;\">a</p><blockquote><p style=\"text-align: center;\">b</p></blockquote><p></p>",
+      "markdown": "<p style=\"text-align: center;\">a</p><blockquote><p style=\"text-align: center;\">b</p></blockquote><p></p>"
+    },
+    {
+      "name": "alignEdit/centerSelectionOverCode stored",
+      "html": "<p style=\"text-align: center;\">abcdef</p><pre><code>x</code></pre><p></p>",
+      "markdown": "<p style=\"text-align: center;\">abcdef</p><pre><code>x</code></pre><p></p>"
+    },
+    {
+      "name": "alignEdit/centerSelectionOverRule stored",
+      "html": "<p style=\"text-align: center;\">abcdef</p><hr><p style=\"text-align: center;\">x</p>",
+      "markdown": "<p style=\"text-align: center;\">abcdef</p><hr><p style=\"text-align: center;\">x</p>"
+    },
+    {
+      "name": "alignEdit/centerSelectionInsideOneParagraph stored",
+      "html": "<p style=\"text-align: center;\">abcdef</p>",
+      "markdown": "<p style=\"text-align: center;\">abcdef</p>"
+    },
+    {
+      "name": "alignEdit/centerSelectionInsideOneParagraph storedAfterEdit",
+      "html": "<p>abcdef</p>",
+      "markdown": "abcdef"
+    },
+    {
+      "name": "alignEdit/shortcutLeft storedAfterEdit",
+      "html": "<p style=\"text-align: left;\">ab</p>",
+      "markdown": "<p style=\"text-align: left;\">ab</p>"
+    },
+    {
+      "name": "alignEdit/shortcutJustifyHeading storedAfterEdit",
+      "html": "<h2 style=\"text-align: justify;\">ab</h2><p></p>",
+      "markdown": "<h2 style=\"text-align: justify;\">ab</h2><p></p>"
+    },
+    {
+      "name": "alignEdit/shortcutSelectionOverCode stored",
+      "html": "<p>a</p><pre><code>x</code></pre><p>b</p>",
+      "markdown": "a\n\n```\nx\n```\n\nb"
+    },
+    {
+      "name": "alignEdit/shortcutSelectionOverCode storedAfterEdit",
+      "html": "<p style=\"text-align: right;\">a</p><pre><code>x</code></pre><p style=\"text-align: right;\">b</p>",
+      "markdown": "<p style=\"text-align: right;\">a</p><pre><code>x</code></pre><p style=\"text-align: right;\">b</p>"
+    },
+    {
+      "name": "alignEdit/returnEnd storedAfterEdit",
+      "html": "<p style=\"text-align: center;\">ab</p><p style=\"text-align: center;\"></p>",
+      "markdown": "<p style=\"text-align: center;\">ab</p><p style=\"text-align: center;\"></p>"
+    },
+    {
+      "name": "alignEdit/returnStart storedAfterEdit",
+      "html": "<p style=\"text-align: center;\"></p><p style=\"text-align: center;\">ab</p>",
+      "markdown": "<p style=\"text-align: center;\"></p><p style=\"text-align: center;\">ab</p>"
+    },
+    {
+      "name": "alignEdit/returnEndOfHeading stored",
+      "html": "<h2 style=\"text-align: right;\">ab</h2><p></p>",
+      "markdown": "<h2 style=\"text-align: right;\">ab</h2><p></p>"
+    },
+    {
+      "name": "alignEdit/returnEndOfHeading storedAfterEdit",
+      "html": "<h2 style=\"text-align: right;\">ab</h2><p style=\"text-align: right;\"></p><p></p>",
+      "markdown": "<h2 style=\"text-align: right;\">ab</h2><p style=\"text-align: right;\"></p><p></p>"
+    },
+    {
+      "name": "alignEdit/returnMiddleOfHeading storedAfterEdit",
+      "html": "<h2 style=\"text-align: right;\">a</h2><h2 style=\"text-align: right;\">b</h2><p></p>",
+      "markdown": "<h2 style=\"text-align: right;\">a</h2><h2 style=\"text-align: right;\">b</h2><p></p>"
+    },
+    {
+      "name": "alignEdit/returnInItem stored",
+      "html": "<ul><li><p style=\"text-align: center;\">ab</p></li></ul><p></p>",
+      "markdown": "<ul><li><p style=\"text-align: center;\">ab</p></li></ul><p></p>"
+    },
+    {
+      "name": "alignEdit/returnInTaskItem stored",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p style=\"text-align: center;\">ab</p></div></li></ul><p></p>",
+      "markdown": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p style=\"text-align: center;\">ab</p></div></li></ul><p></p>"
+    },
+    {
+      "name": "alignEdit/returnInTaskItem storedAfterEdit",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p style=\"text-align: center;\">a</p></div></li><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p style=\"text-align: center;\">b</p></div></li></ul><p></p>",
+      "markdown": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p style=\"text-align: center;\">a</p></div></li><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p style=\"text-align: center;\">b</p></div></li></ul><p></p>"
+    },
+    {
+      "name": "alignEdit/returnInEmptyItem stored",
+      "html": "<ul><li><p>a</p></li><li><p style=\"text-align: center;\"></p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p></li><li><p style=\"text-align: center;\"></p></li></ul><p></p>"
+    },
+    {
+      "name": "alignEdit/returnInEmptyItem storedAfterEdit",
+      "html": "<ul><li><p>a</p></li></ul><p style=\"text-align: center;\"></p><p></p>",
+      "markdown": "<ul><li><p>a</p></li></ul><p style=\"text-align: center;\"></p><p></p>"
+    },
+    {
+      "name": "alignEdit/returnInEmptyQuotedParagraph stored",
+      "html": "<blockquote><p>a</p><p style=\"text-align: center;\"></p></blockquote><p></p>",
+      "markdown": "<blockquote><p>a</p><p style=\"text-align: center;\"></p></blockquote><p></p>"
+    },
+    {
+      "name": "alignEdit/returnInEmptyQuotedParagraph storedAfterEdit",
+      "html": "<blockquote><p>a</p></blockquote><p style=\"text-align: center;\"></p><p></p>",
+      "markdown": "<blockquote><p>a</p></blockquote><p style=\"text-align: center;\"></p><p></p>"
+    },
+    {
+      "name": "alignEdit/hardBreak storedAfterEdit",
+      "html": "<p style=\"text-align: center;\">a<br>b</p>",
+      "markdown": "<p style=\"text-align: center;\">a<br>b</p>"
+    },
+    {
+      "name": "alignEdit/backspaceJoinsIntoCentred stored",
+      "html": "<p style=\"text-align: center;\">a</p><p style=\"text-align: right;\">b</p>",
+      "markdown": "<p style=\"text-align: center;\">a</p><p style=\"text-align: right;\">b</p>"
+    },
+    {
+      "name": "alignEdit/backspaceJoinsIntoPlain stored",
+      "html": "<p>a</p><p style=\"text-align: right;\">b</p>",
+      "markdown": "<p>a</p><p style=\"text-align: right;\">b</p>"
+    },
+    {
+      "name": "alignEdit/backspaceAfterEmptyParagraph stored",
+      "html": "<p></p><p style=\"text-align: right;\">b</p>",
+      "markdown": "<p></p><p style=\"text-align: right;\">b</p>"
+    },
+    {
+      "name": "alignEdit/backspaceAfterEmptyParagraph storedAfterEdit",
+      "html": "<p style=\"text-align: right;\">b</p>",
+      "markdown": "<p style=\"text-align: right;\">b</p>"
+    },
+    {
+      "name": "alignEdit/backspaceIntoEmptyCentred stored",
+      "html": "<p style=\"text-align: center;\"></p><p>b</p>",
+      "markdown": "<p style=\"text-align: center;\"></p><p>b</p>"
+    },
+    {
+      "name": "alignEdit/backspaceIntoEmptyCentred storedAfterEdit",
+      "html": "<p>b</p>",
+      "markdown": "b"
+    },
+    {
+      "name": "alignEdit/backspaceLiftsItem storedAfterEdit",
+      "html": "<p style=\"text-align: center;\">a</p><p></p>",
+      "markdown": "<p style=\"text-align: center;\">a</p><p></p>"
+    },
+    {
+      "name": "alignEdit/backspaceAfterItem stored",
+      "html": "<ul><li><p>a</p></li></ul><p style=\"text-align: center;\">b</p>",
+      "markdown": "<ul><li><p>a</p></li></ul><p style=\"text-align: center;\">b</p>"
+    },
+    {
+      "name": "alignEdit/deleteBeforeCentredParagraph storedAfterEdit",
+      "html": "<ul><li><p>a</p></li><li><p style=\"text-align: center;\">b</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p></li><li><p style=\"text-align: center;\">b</p></li></ul><p></p>"
+    },
+    {
+      "name": "alignEdit/backspaceAfterQuote stored",
+      "html": "<blockquote><p>a</p></blockquote><p style=\"text-align: center;\">b</p>",
+      "markdown": "<blockquote><p>a</p></blockquote><p style=\"text-align: center;\">b</p>"
+    },
+    {
+      "name": "alignEdit/backspaceAfterQuote storedAfterEdit",
+      "html": "<blockquote><p>ab</p></blockquote><p></p>",
+      "markdown": "<blockquote><p>ab</p></blockquote><p></p>"
+    },
+    {
+      "name": "alignEdit/backspaceCodeAfterCentred stored",
+      "html": "<p style=\"text-align: center;\">a</p><pre><code>b</code></pre><p></p>",
+      "markdown": "<p style=\"text-align: center;\">a</p><pre><code>b</code></pre><p></p>"
+    },
+    {
+      "name": "alignEdit/backspaceCodeAfterCentred storedAfterEdit",
+      "html": "<p style=\"text-align: center;\">ab</p><p></p>",
+      "markdown": "<p style=\"text-align: center;\">ab</p><p></p>"
+    },
+    {
+      "name": "alignEdit/backspaceCentredAfterCode stored",
+      "html": "<pre><code>a</code></pre><p style=\"text-align: center;\">b</p>",
+      "markdown": "<pre><code>a</code></pre><p style=\"text-align: center;\">b</p>"
+    },
+    {
+      "name": "alignEdit/backspaceCentredAfterCode storedAfterEdit",
+      "html": "<pre><code>ab</code></pre><p></p>",
+      "markdown": "<pre><code>ab</code></pre><p></p>"
+    },
+    {
+      "name": "alignEdit/selectionAcross stored",
+      "html": "<p style=\"text-align: center;\">ab</p><p style=\"text-align: right;\">cd</p>",
+      "markdown": "<p style=\"text-align: center;\">ab</p><p style=\"text-align: right;\">cd</p>"
+    },
+    {
+      "name": "alignEdit/selectionAcross storedAfterEdit",
+      "html": "<p style=\"text-align: center;\">ad</p>",
+      "markdown": "<p style=\"text-align: center;\">ad</p>"
+    },
+    {
+      "name": "alignEdit/selectionOfEverything stored",
+      "html": "<p style=\"text-align: center;\">ab</p><p>cd</p>",
+      "markdown": "<p style=\"text-align: center;\">ab</p><p>cd</p>"
+    },
+    {
+      "name": "alignEdit/typeOverEverything storedAfterEdit",
+      "html": "<p style=\"text-align: center;\">x</p>",
+      "markdown": "<p style=\"text-align: center;\">x</p>"
+    },
+    {
+      "name": "alignEdit/selectionFromStartOfBlock stored",
+      "html": "<p style=\"text-align: center;\">ab</p><p style=\"text-align: right;\">cd</p><p>e</p>",
+      "markdown": "<p style=\"text-align: center;\">ab</p><p style=\"text-align: right;\">cd</p><p>e</p>"
+    },
+    {
+      "name": "alignEdit/selectionFromStartOfBlock storedAfterEdit",
+      "html": "<p style=\"text-align: right;\">d</p><p>e</p>",
+      "markdown": "<p style=\"text-align: right;\">d</p><p>e</p>"
+    },
+    {
+      "name": "alignEdit/headingKeepsIt storedAfterEdit",
+      "html": "<h2 style=\"text-align: center;\">a</h2><p></p>",
+      "markdown": "<h2 style=\"text-align: center;\">a</h2><p></p>"
+    },
+    {
+      "name": "alignEdit/headingInsideOneParagraphKeepsIt stored",
+      "html": "<p style=\"text-align: center;\">abc</p>",
+      "markdown": "<p style=\"text-align: center;\">abc</p>"
+    },
+    {
+      "name": "alignEdit/headingInsideOneParagraphKeepsIt storedAfterEdit",
+      "html": "<h2 style=\"text-align: center;\">abc</h2><p></p>",
+      "markdown": "<h2 style=\"text-align: center;\">abc</h2><p></p>"
+    },
+    {
+      "name": "alignEdit/headingOverTwoBlocksDropsIt stored",
+      "html": "<h1 style=\"text-align: center;\">a</h1><p>b</p>",
+      "markdown": "<h1 style=\"text-align: center;\">a</h1><p>b</p>"
+    },
+    {
+      "name": "alignEdit/headingOverTwoBlocksDropsIt storedAfterEdit",
+      "html": "<h1>a</h1><h1>b</h1><p></p>",
+      "markdown": "<h1>a</h1><h1>b</h1><p></p>"
+    },
+    {
+      "name": "alignEdit/paragraphOverTwoBlocksDropsIt stored",
+      "html": "<h2 style=\"text-align: center;\">a</h2><h2 style=\"text-align: center;\">b</h2><p></p>",
+      "markdown": "<h2 style=\"text-align: center;\">a</h2><h2 style=\"text-align: center;\">b</h2><p></p>"
+    },
+    {
+      "name": "alignEdit/checklistKeepsIt storedAfterEdit",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p style=\"text-align: center;\">a</p></div></li></ul><p></p>",
+      "markdown": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p style=\"text-align: center;\">a</p></div></li></ul><p></p>"
+    },
+    {
+      "name": "alignEdit/ruleSplitsCentred storedAfterEdit",
+      "html": "<p style=\"text-align: center;\">a</p><hr><p style=\"text-align: center;\">b</p>",
+      "markdown": "<p style=\"text-align: center;\">a</p><hr><p style=\"text-align: center;\">b</p>"
+    },
+    {
+      "name": "alignEdit/ruleAtEndOfCentred storedAfterEdit",
+      "html": "<p style=\"text-align: center;\">ab</p><hr><p></p>",
+      "markdown": "<p style=\"text-align: center;\">ab</p><hr><p></p>"
+    },
+    {
+      "name": "alignEdit/exitCodeAfterCentred stored",
+      "html": "<p style=\"text-align: center;\">x</p><pre><code>a</code></pre><p></p>",
+      "markdown": "<p style=\"text-align: center;\">x</p><pre><code>a</code></pre><p></p>"
+    },
+    {
+      "name": "alignEdit/exitCodeAfterCentred storedAfterEdit",
+      "html": "<p style=\"text-align: center;\">x</p><pre><code>a</code></pre><p></p><p></p>",
+      "markdown": "<p style=\"text-align: center;\">x</p><pre><code>a</code></pre><p></p><p></p>"
+    },
+    {
+      "name": "alignEdit/quoteRuleKeepsIt stored",
+      "html": "<p style=\"text-align: center;\"></p>",
+      "markdown": "<p style=\"text-align: center;\"></p>"
+    },
+    {
+      "name": "alignEdit/ruleRuleKeepsItBelow storedAfterEdit",
+      "html": "<hr><p style=\"text-align: center;\"></p>",
+      "markdown": "<hr><p style=\"text-align: center;\"></p>"
+    },
+    {
+      "name": "alignEdit/pasteTextLinesIntoCentred storedAfterEdit",
+      "html": "<p style=\"text-align: center;\">ax</p><p>yb</p>",
+      "markdown": "<p style=\"text-align: center;\">ax</p><p>yb</p>"
+    },
+    {
+      "name": "alignEdit/pasteTextLineIntoCentred storedAfterEdit",
+      "html": "<p style=\"text-align: center;\">axb</p>",
+      "markdown": "<p style=\"text-align: center;\">axb</p>"
+    },
+    {
+      "name": "alignEdit/pasteTextAtStartOfCentred storedAfterEdit",
+      "html": "<p style=\"text-align: center;\">x</p><p>yab</p>",
+      "markdown": "<p style=\"text-align: center;\">x</p><p>yab</p>"
+    },
+    {
+      "name": "alignEdit/pasteParagraphsIntoEmptyCentred storedAfterEdit",
+      "html": "<p>a</p><p style=\"text-align: center;\">x</p><p>y</p>",
+      "markdown": "<p>a</p><p style=\"text-align: center;\">x</p><p>y</p>"
+    },
+    {
+      "name": "alignEdit/pasteCentredHeadingAtStart storedAfterEdit",
+      "html": "<h2 style=\"text-align: center;\">x</h2><p>yab</p>",
+      "markdown": "<h2 style=\"text-align: center;\">x</h2><p>yab</p>"
+    },
+    {
+      "name": "alignEdit/pasteCentredHeadingInMiddle storedAfterEdit",
+      "html": "<p>ax</p><p>yb</p>",
+      "markdown": "ax\n\nyb"
+    },
+    {
+      "name": "alignEdit/pasteAlignedLastBlock storedAfterEdit",
+      "html": "<p>ax</p><p style=\"text-align: right;\">yb</p>",
+      "markdown": "<p>ax</p><p style=\"text-align: right;\">yb</p>"
+    },
+    {
+      "name": "alignEdit/pasteAlignedMiddleBlock storedAfterEdit",
+      "html": "<p>ax</p><p style=\"text-align: right;\">y</p><p>zb</p>",
+      "markdown": "<p>ax</p><p style=\"text-align: right;\">y</p><p>zb</p>"
+    },
+    {
+      "name": "alignEdit/pasteIntoCentredHeading storedAfterEdit",
+      "html": "<h2 style=\"text-align: center;\">ax</h2><p>yb</p><p></p>",
+      "markdown": "<h2 style=\"text-align: center;\">ax</h2><p>yb</p><p></p>"
+    },
+    {
+      "name": "alignEdit/pasteAlignedIntoEmptyNote storedAfterEdit",
+      "html": "<h2 style=\"text-align: center;\">x</h2><p style=\"text-align: right;\">y</p>",
+      "markdown": "<h2 style=\"text-align: center;\">x</h2><p style=\"text-align: right;\">y</p>"
+    },
+    {
+      "name": "alignEdit/pasteAlignedListItem storedAfterEdit",
+      "html": "<p>ax</p><ul><li><p style=\"text-align: right;\">yb</p></li></ul><p></p>",
+      "markdown": "<p>ax</p><ul><li><p style=\"text-align: right;\">yb</p></li></ul><p></p>"
+    },
+    {
+      "name": "alignEdit/pasteAlignedInQuote storedAfterEdit",
+      "html": "<p>ax</p><blockquote><p style=\"text-align: right;\">y</p></blockquote><p>zb</p>",
+      "markdown": "<p>ax</p><blockquote><p style=\"text-align: right;\">y</p></blockquote><p>zb</p>"
+    },
+    {
+      "name": "alignEdit/pasteMarkdownIntoCentred storedAfterEdit",
+      "html": "<p style=\"text-align: center;\">a<strong>x</strong></p><p>yb</p>",
+      "markdown": "<p style=\"text-align: center;\">a<strong>x</strong></p><p>yb</p>"
+    },
+    {
+      "name": "longForm/threeParagraphsInSecondItem stored",
+      "html": "<ul><li><p>a</p></li><li><p>b</p><p>c</p><p>d</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p></li><li><p>b</p><p>c</p><p>d</p></li></ul><p></p>"
+    },
+    {
+      "name": "longForm/emptySecondParagraph stored",
+      "html": "<ul><li><p>a</p><p></p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p></p></li></ul><p></p>"
+    },
+    {
+      "name": "longForm/headingAfter stored",
+      "html": "<ul><li><p>a</p><h2>h</h2></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><h2>h</h2></li></ul><p></p>"
+    },
+    {
+      "name": "longForm/codeAfter stored",
+      "html": "<ul><li><p>a</p><pre><code>c\nd</code></pre></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><pre><code>c\nd</code></pre></li></ul><p></p>"
+    },
+    {
+      "name": "longForm/ruleAfter stored",
+      "html": "<ul><li><p>a</p><hr><p>b</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><hr><p>b</p></li></ul><p></p>"
+    },
+    {
+      "name": "longForm/ruleLast stored",
+      "html": "<ul><li><p>a</p><hr></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><hr></li></ul><p></p>"
+    },
+    {
+      "name": "longForm/quoteAfter stored",
+      "html": "<ul><li><p>a</p><blockquote><p>q</p><p>r</p></blockquote></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><blockquote><p>q</p><p>r</p></blockquote></li></ul><p></p>"
+    },
+    {
+      "name": "longForm/quoteInQuote stored",
+      "html": "<ul><li><p>a</p><blockquote><p>q</p><blockquote><p>r</p></blockquote></blockquote></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><blockquote><p>q</p><blockquote><p>r</p></blockquote></blockquote></li></ul><p></p>"
+    },
+    {
+      "name": "longForm/codeInQuote stored",
+      "html": "<ul><li><p>a</p><blockquote><pre><code>c</code></pre></blockquote></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><blockquote><pre><code>c</code></pre></blockquote></li></ul><p></p>"
+    },
+    {
+      "name": "longForm/paragraphBetweenLists stored",
+      "html": "<ul><li><p>a</p><ul><li><p>b</p></li></ul><p>c</p><ul><li><p>d</p></li></ul></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><ul><li><p>b</p></li></ul><p>c</p><ul><li><p>d</p></li></ul></li></ul><p></p>"
+    },
+    {
+      "name": "longForm/orderedItem stored",
+      "html": "<ol><li><p>a</p><p>b</p></li></ol><p></p>",
+      "markdown": "<ol><li><p>a</p><p>b</p></li></ol><p></p>"
+    },
+    {
+      "name": "longForm/alignedSecondParagraph stored",
+      "html": "<ul><li><p>a</p><p style=\"text-align: center;\">b</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p style=\"text-align: center;\">b</p></li></ul><p></p>"
+    },
+    {
+      "name": "longForm/marksAndLinks stored",
+      "html": "<ul><li><p>a</p><p><strong>b</strong><br><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">c</a></p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p><strong>b</strong><br><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">c</a></p></li></ul><p></p>"
+    },
+    {
+      "name": "longForm/lastBlockOfTheNote stored",
+      "html": "<ul><li><p>a</p><p>b</p></li></ul>",
+      "markdown": "<ul><li><p>a</p><p>b</p></li></ul>"
+    },
+    {
+      "name": "longForm/listInQuoteInItem stored",
+      "html": "<ul><li><p>a</p><blockquote><ul><li><p>b</p></li></ul></blockquote></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><blockquote><ul><li><p>b</p></li></ul></blockquote></li></ul><p></p>"
+    },
+    {
+      "name": "longForm/taskListInQuoteInItem stored",
+      "html": "<ul><li><p>a</p><blockquote><p>q</p><ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>b</p></div></li></ul></blockquote></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><blockquote><p>q</p><ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>b</p></div></li></ul></blockquote></li></ul><p></p>"
+    },
+    {
+      "name": "longForm/headingFirst stored",
+      "html": "<ul><li><h2>h</h2><p>a</p></li></ul><p></p>",
+      "markdown": "<ul><li><h2>h</h2><p>a</p></li></ul><p></p>"
+    },
+    {
+      "name": "longForm/ruleFirst stored",
+      "html": "<ul><li><hr><p>a</p></li></ul><p></p>",
+      "markdown": "<ul><li><hr><p>a</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnMiddleOfSecondParagraph stored",
+      "html": "<ul><li><p>a</p><p>bc</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p>bc</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnEndOfSecondParagraph storedAfterEdit",
+      "html": "<ul><li><p>a</p><p>b</p></li><li><p>x</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p>b</p></li><li><p>x</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnStartOfSecondParagraph storedAfterEdit",
+      "html": "<ul><li><p>a</p><p></p></li><li><p>b</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p></p></li><li><p>b</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnMiddleOfFirstParagraph stored",
+      "html": "<ul><li><p>ab</p><p>c</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>ab</p><p>c</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnMiddleOfFirstParagraph storedAfterEdit",
+      "html": "<ul><li><p>a</p></li><li><p>b</p><p>c</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p></li><li><p>b</p><p>c</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnEndOfFirstParagraph storedAfterEdit",
+      "html": "<ul><li><p>a</p></li><li><p></p><p>b</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p></li><li><p></p><p>b</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnInEmptyLastParagraph storedAfterEdit",
+      "html": "<ul><li><p>a</p></li></ul><p></p><p></p>",
+      "markdown": "<ul><li><p>a</p></li></ul><p></p><p></p>"
+    },
+    {
+      "name": "longEdit/returnInEmptyLastParagraphOfMiddleItem stored",
+      "html": "<ul><li><p>a</p><p></p></li><li><p>c</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p></p></li><li><p>c</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnInEmptyLastParagraphOfMiddleItem storedAfterEdit",
+      "html": "<ul><li><p>a</p></li></ul><p></p><ul><li><p>c</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p></li></ul><p></p><ul><li><p>c</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnInEmptyLastParagraphOfNestedItem stored",
+      "html": "<ul><li><p>a</p><ul><li><p>b</p><p></p></li></ul></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><ul><li><p>b</p><p></p></li></ul></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnInEmptyMiddleParagraph stored",
+      "html": "<ul><li><p>a</p><p></p><p>c</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p></p><p>c</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnInEmptyMiddleParagraph storedAfterEdit",
+      "html": "<ul><li><p>a</p><p></p></li><li><p></p><p>c</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p></p></li><li><p></p><p>c</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnInSecondParagraphOfTaskItem stored",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>a</p><p>bc</p></div></li></ul><p></p>",
+      "markdown": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>a</p><p>bc</p></div></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnInSecondParagraphOfTaskItem storedAfterEdit",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>a</p><p>b</p></div></li><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>c</p></div></li></ul><p></p>",
+      "markdown": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>a</p><p>b</p></div></li><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>c</p></div></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnInEmptyLastParagraphOfTaskItem stored",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>a</p><p></p></div></li></ul><p></p>",
+      "markdown": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>a</p><p></p></div></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnInEmptyLastParagraphOfTaskItem storedAfterEdit",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>a</p></div></li></ul><p></p><p></p>",
+      "markdown": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>a</p></div></li></ul><p></p><p></p>"
+    },
+    {
+      "name": "longEdit/returnEndOfHeading storedAfterEdit",
+      "html": "<ul><li><p>a</p><h2>h</h2><p>x</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><h2>h</h2><p>x</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnMiddleOfHeading stored",
+      "html": "<ul><li><p>a</p><h2>hi</h2></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><h2>hi</h2></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnMiddleOfHeading storedAfterEdit",
+      "html": "<ul><li><p>a</p><h2>h</h2><h2>i</h2></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><h2>h</h2><h2>i</h2></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnInCode stored",
+      "html": "<ul><li><p>a</p><pre><code>c</code></pre></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><pre><code>c</code></pre></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnInQuote stored",
+      "html": "<ul><li><p>a</p><blockquote><p>bc</p></blockquote></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><blockquote><p>bc</p></blockquote></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnInQuote storedAfterEdit",
+      "html": "<ul><li><p>a</p><blockquote><p>b</p><p>c</p></blockquote></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><blockquote><p>b</p><p>c</p></blockquote></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnInEmptyLastParagraphOfQuote stored",
+      "html": "<ul><li><p>a</p><blockquote><p>b</p><p></p></blockquote></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><blockquote><p>b</p><p></p></blockquote></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnInEmptyLastParagraphOfQuote storedAfterEdit",
+      "html": "<ul><li><p>a</p><blockquote><p>b</p></blockquote><p></p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><blockquote><p>b</p></blockquote><p></p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnInSecondParagraphBeforeNestedList stored",
+      "html": "<ul><li><p>a</p><p>bc</p><ul><li><p>d</p></li></ul></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p>bc</p><ul><li><p>d</p></li></ul></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnInSecondParagraphBeforeNestedList storedAfterEdit",
+      "html": "<ul><li><p>a</p><p>b</p></li><li><p>c</p><ul><li><p>d</p></li></ul></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p>b</p></li><li><p>c</p><ul><li><p>d</p></li></ul></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnInParagraphAfterNestedList stored",
+      "html": "<ul><li><p>a</p><ul><li><p>b</p></li></ul><p>cd</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><ul><li><p>b</p></li></ul><p>cd</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnInParagraphAfterNestedList storedAfterEdit",
+      "html": "<ul><li><p>a</p><ul><li><p>b</p></li></ul><p>c</p></li><li><p>d</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><ul><li><p>b</p></li></ul><p>c</p></li><li><p>d</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnOverSelectionAcrossParagraphs stored",
+      "html": "<ul><li><p>ab</p><p>cd</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>ab</p><p>cd</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/returnOverSelectionAcrossParagraphs storedAfterEdit",
+      "html": "<ul><li><p>a</p><p>d</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p>d</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/backspaceStartOfItemAfterLongItem storedAfterEdit",
+      "html": "<ul><li><p>a</p><p>b</p></li></ul><p>c</p><p></p>",
+      "markdown": "<ul><li><p>a</p><p>b</p></li></ul><p>c</p><p></p>"
+    },
+    {
+      "name": "longEdit/backspaceParagraphAfterLongItem stored",
+      "html": "<ul><li><p>a</p><p>b</p></li></ul><p>c</p>",
+      "markdown": "<ul><li><p>a</p><p>b</p></li></ul><p>c</p>"
+    },
+    {
+      "name": "longEdit/backspaceStartOfHeading storedAfterEdit",
+      "html": "<ul><li><p>ah</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>ah</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/backspaceStartOfSecondQuotedParagraph storedAfterEdit",
+      "html": "<ul><li><p>a</p><blockquote><p>b</p></blockquote><p>c</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><blockquote><p>b</p></blockquote><p>c</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/backspaceOverSelectionIntoNextItem stored",
+      "html": "<ul><li><p>a</p><p>bc</p></li><li><p>de</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p>bc</p></li><li><p>de</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/backspaceOverSelectionIntoNextItem storedAfterEdit",
+      "html": "<ul><li><p>a</p><p>be</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p>be</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/backspaceOverSelectionFromParagraphIntoItem stored",
+      "html": "<p>xy</p><ul><li><p>a</p><p>b</p></li></ul><p></p>",
+      "markdown": "<p>xy</p><ul><li><p>a</p><p>b</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/backspaceOverSelectionFromParagraphIntoItem storedAfterEdit",
+      "html": "<p>x</p><ul><li><p>b</p></li></ul><p></p>",
+      "markdown": "<p>x</p><ul><li><p>b</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/deleteEndOfSecondParagraphBeforeNestedList storedAfterEdit",
+      "html": "<ul><li><p>a</p><p>b</p><p>c</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p>b</p><p>c</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/deleteEndOfSecondParagraphBeforeRule stored",
+      "html": "<ul><li><p>a</p><p>b</p><hr></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p>b</p><hr></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/bulletOffFromHeading storedAfterEdit",
+      "html": "<p>a</p><h2>h</h2><p></p>",
+      "markdown": "<p>a</p><h2>h</h2><p></p>"
+    },
+    {
+      "name": "longEdit/bulletOverSelectionAcrossParagraphs stored",
+      "html": "<p>x</p><ul><li><p>a</p><p>b</p></li></ul><p></p>",
+      "markdown": "<p>x</p><ul><li><p>a</p><p>b</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/bulletOverSelectionAcrossParagraphs storedAfterEdit",
+      "html": "<ul><li><p>x</p><ul><li><p>a</p><p>b</p></li></ul></li></ul><p></p>",
+      "markdown": "<ul><li><p>x</p><ul><li><p>a</p><p>b</p></li></ul></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/headingOnSecondParagraph storedAfterEdit",
+      "html": "<ul><li><p>a</p><h2>b</h2></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><h2>b</h2></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/headingOnFirstParagraph storedAfterEdit",
+      "html": "<h2>a</h2><ul><li><p>b</p></li></ul><p></p>",
+      "markdown": "<h2>a</h2><ul><li><p>b</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/paragraphOnHeading storedAfterEdit",
+      "html": "<ul><li><p>a</p><p>h</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p>h</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/codeOnSecondParagraph storedAfterEdit",
+      "html": "<ul><li><p>a</p><pre><code>b</code></pre></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><pre><code>b</code></pre></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/codeOnFirstParagraphOfLongItem storedAfterEdit",
+      "html": "<pre><code>a</code></pre><ul><li><p>b</p></li></ul><p></p>",
+      "markdown": "<pre><code>a</code></pre><ul><li><p>b</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/codeOffInItem storedAfterEdit",
+      "html": "<ul><li><p>a</p><p>c</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p>c</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/ruleInSecondParagraph storedAfterEdit",
+      "html": "<ul><li><p>a</p><p>b</p><hr><p>c</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p>b</p><hr><p>c</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/ruleAtEndOfFirstParagraph storedAfterEdit",
+      "html": "<ul><li><p>ab</p><hr><p>x</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>ab</p><hr><p>x</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/ruleInTaskItem storedAfterEdit",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>ab</p><hr><p></p></div></li></ul><p></p>",
+      "markdown": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>ab</p><hr><p></p></div></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/ruleAtStartOfItem storedAfterEdit",
+      "html": "<ul><li><p></p><hr><p>ab</p></li></ul><p></p>",
+      "markdown": "<ul><li><p></p><hr><p>ab</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/ruleInEmptyItem storedAfterEdit",
+      "html": "<ul><li><p></p><hr><p></p></li></ul><p></p>",
+      "markdown": "<ul><li><p></p><hr><p></p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/ruleAtEndOfLastParagraphBeforeNextItem storedAfterEdit",
+      "html": "<ul><li><p>a</p><p>b</p><hr><p></p></li><li><p>c</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p>b</p><hr><p></p></li><li><p>c</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/ruleInEmptySecondParagraph storedAfterEdit",
+      "html": "<ul><li><p>a</p><hr><p></p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><hr><p></p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/ruleRuleBeforeTextInFirstParagraph stored",
+      "html": "<ul><li><p>x</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>x</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/ruleRuleBeforeTextInFirstParagraph storedAfterEdit",
+      "html": "<ul><li><p></p><hr><p>x</p></li></ul><p></p>",
+      "markdown": "<ul><li><p></p><hr><p>x</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/quoteRuleInSecondParagraph storedAfterEdit",
+      "html": "<ul><li><p>a</p><blockquote><p>q</p></blockquote></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><blockquote><p>q</p></blockquote></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/codeRuleInSecondParagraph storedAfterEdit",
+      "html": "<ul><li><p>a</p><pre><code>q</code></pre></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><pre><code>q</code></pre></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/ruleRuleInSecondParagraph storedAfterEdit",
+      "html": "<ul><li><p>a</p><hr><p>x</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><hr><p>x</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/quoteRuleInFirstParagraph storedAfterEdit",
+      "html": "<ul><li><p>&gt; q</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>&gt; q</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/codeRuleInFirstParagraph storedAfterEdit",
+      "html": "<ul><li><p>``` q</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>``` q</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/pasteParagraphsIntoSecondParagraph storedAfterEdit",
+      "html": "<ul><li><p>a</p><p>bx</p><p>y</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p>bx</p><p>y</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/pasteListIntoSecondParagraph storedAfterEdit",
+      "html": "<ul><li><p>a</p><p>bx</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p>bx</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/pasteLongItem storedAfterEdit",
+      "html": "<p>zx</p><p>y</p>",
+      "markdown": "zx\n\ny"
+    },
+    {
+      "name": "longEdit/pasteHeadingIntoItem storedAfterEdit",
+      "html": "<ul><li><p>ax</p><h2>h</h2><p>yb</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>ax</p><h2>h</h2><p>yb</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/pasteQuoteIntoItem storedAfterEdit",
+      "html": "<ul><li><p>ax</p><blockquote><p>q</p></blockquote><p>yb</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>ax</p><blockquote><p>q</p></blockquote><p>yb</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/pasteRuleIntoItem storedAfterEdit",
+      "html": "<ul><li><p>ax</p><hr><p>yb</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>ax</p><hr><p>yb</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/pasteCodeIntoItem storedAfterEdit",
+      "html": "<ul><li><p>ax</p><pre><code>c</code></pre><p>yb</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>ax</p><pre><code>c</code></pre><p>yb</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/pasteParagraphThenListIntoItem storedAfterEdit",
+      "html": "<ul><li><p>ax</p><ul><li><p>yb</p></li></ul></li></ul><p></p>",
+      "markdown": "<ul><li><p>ax</p><ul><li><p>yb</p></li></ul></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/pasteListThenParagraphIntoItem storedAfterEdit",
+      "html": "<ul><li><p>ax</p></li></ul><p>yb</p><p></p>",
+      "markdown": "<ul><li><p>ax</p></li></ul><p>yb</p><p></p>"
+    },
+    {
+      "name": "longEdit/pasteParagraphThenLongItemIntoItem storedAfterEdit",
+      "html": "<ul><li><p>ax</p><ul><li><p>y</p><p>zb</p></li></ul></li></ul><p></p>",
+      "markdown": "<ul><li><p>ax</p><ul><li><p>y</p><p>zb</p></li></ul></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/pasteQuoteIntoSecondParagraph storedAfterEdit",
+      "html": "<ul><li><p>a</p><p>bx</p><blockquote><p>q</p></blockquote><p>yc</p></li></ul><p></p>",
+      "markdown": "<ul><li><p>a</p><p>bx</p><blockquote><p>q</p></blockquote><p>yc</p></li></ul><p></p>"
+    },
+    {
+      "name": "longEdit/pasteListThenParagraphIntoSecondParagraph storedAfterEdit",
+      "html": "<ul><li><p>a</p><p>bx</p></li></ul><p>yc</p><p></p>",
+      "markdown": "<ul><li><p>a</p><p>bx</p></li></ul><p>yc</p><p></p>"
     }
   ],
   "edges": [

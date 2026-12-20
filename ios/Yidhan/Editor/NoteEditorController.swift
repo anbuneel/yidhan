@@ -343,8 +343,8 @@ final class NoteEditorController: NSObject {
         }
     }
 
-    /// The Rule button: Tiptap's `setHorizontalRule` (171-3). Refused in a list item, as
-    /// on the web, where the rule cannot go in one.
+    /// The Rule button: Tiptap's `setHorizontalRule` (171-3). In a list item the rule goes
+    /// inside the item, as on the web (171-4).
     func insertHorizontalRule() {
         perform("Rule") {
             let selection = textView.selectedRange
@@ -695,7 +695,7 @@ final class NoteEditorController: NSObject {
         let selection = textView.selectedRange
         let state = engine.typingState(at: selection)
         currentBlock = state.block
-        canIndent = state.block.isListItem && engine.canSinkListItems(for: selection)
+        canIndent = Self.inList(state.block) && engine.canSinkListItems(for: selection)
         isInQuote = engine.isInQuote(selection)
         isInCodeBlock = engine.isInCodeBlock(selection)
         canInsertRule = engine.canInsertRule(at: selection)
@@ -793,7 +793,7 @@ final class NoteEditorController: NSObject {
             align: engine.align(of: paragraph),
             after: previous,
             previousQuotes: previousParagraph.map(engine.quotes(of:)) ?? [],
-            listIndent: state.block.listPath.map { style.listIndent(path: $0, itemCounts: listLayout(around: paragraph).itemCounts, quoted: quoted) } ?? 0
+            listIndent: Self.itemPath(state.block).map { style.listIndent(path: $0, itemCounts: listLayout(around: paragraph).itemCounts, quoted: quoted) } ?? 0
         )
         textView.typingAttributes = attributes
     }
@@ -821,17 +821,17 @@ final class NoteEditorController: NSObject {
         // Back one paragraph: its quote bars and code box join the touched one's
         // (171-3).
         if first.content.location > 0 { first = engine.paragraph(at: first.content.location - 1) }
-        // Back to the start of a run of list items.
+        // Back to the start of a run of list items, and the blocks inside them (171-4).
         while first.content.location > 0 {
             let previous = engine.paragraph(at: first.content.location - 1)
-            guard engine.blockKind(of: first).isListItem, engine.blockKind(of: previous).isListItem else { break }
+            guard Self.inList(engine.blockKind(of: first)), Self.inList(engine.blockKind(of: previous)) else { break }
             first = previous
         }
         // On past the next paragraph, and to the end of a run of list items.
         var extendedOnce = false
         while let terminator = last.terminator {
             let next = engine.paragraph(at: terminator + 1)
-            if extendedOnce, !(engine.blockKind(of: last).isListItem && engine.blockKind(of: next).isListItem) { break }
+            if extendedOnce, !(Self.inList(engine.blockKind(of: last)) && Self.inList(engine.blockKind(of: next))) { break }
             last = next
             extendedOnce = true
         }
@@ -846,6 +846,9 @@ final class NoteEditorController: NSObject {
         var previousQuotes: [Int] = before.map(engine.quotes(of:)) ?? []
         let style = self.style
         var indents: [EditorListPath: CGFloat] = [:]
+        // How many quotes each item is in, for the blocks inside it (171-4). The run
+        // starts at a top-level item, so an item is always met before its blocks.
+        var itemQuotes: [[EditorListLevel]: Int] = [:]
         let tickedAncestors = EditorBlockKind.tickedAncestors(kinds)
         for (position, paragraph) in paragraphs.enumerated() {
             let kind = kinds[position]
@@ -861,14 +864,19 @@ final class NoteEditorController: NSObject {
             let ancestors = tickedAncestors[position]
             let struck = ancestors > 0 || kind.isChecked
             guard paragraph.full.length > 0 else { continue }
+            if let path = kind.listPath { itemQuotes[path.levels] = quotes.count }
             var listIndent: CGFloat = 0
-            if let path = kind.listPath {
+            if let path = Self.itemPath(kind) {
                 if let known = indents[path] {
                     listIndent = known
                 } else {
                     listIndent = style.listIndent(path: path, itemCounts: layout.itemCounts, quoted: quoted)
                     indents[path] = listIndent
                 }
+            }
+            let inset = kind.itemLevels.map { levels in
+                let outer = min(itemQuotes[levels] ?? engine.outerQuoteCount(of: paragraph), quotes.count)
+                return ItemInset(outerQuotes: outer, indent: listIndent).attributeValue
             }
             let paragraphStyle = style.paragraphStyle(for: kind, quotes: quotes, align: engine.align(of: paragraph), after: previous, previousQuotes: previousQuotes, listIndent: listIndent)
             let marker = kind.isListItem ? EditorStyle.markerLabel(kind: kind, ordinal: layout.ordinals[position]) : nil
@@ -877,6 +885,7 @@ final class NoteEditorController: NSObject {
                (storage.attribute(.paragraphStyle, at: paragraph.full.location, effectiveRange: nil) as? NSParagraphStyle) == paragraphStyle,
                storage.attribute(.yidhanListMarker, at: paragraph.full.location, effectiveRange: nil) as? String == marker,
                storage.attribute(.yidhanBlockJoins, at: paragraph.full.location, effectiveRange: nil) as? String == joins,
+               storage.attribute(.yidhanItemInset, at: paragraph.full.location, effectiveRange: nil) as? String == inset,
                // The `\n` carries no marks, so its strike is the item's tick alone. The
                // last paragraph has none, and its first character stands in.
                (storage.attribute(.strikethroughStyle, at: paragraph.terminator ?? paragraph.full.location, effectiveRange: nil) != nil) == struck,
@@ -891,6 +900,11 @@ final class NoteEditorController: NSObject {
                 storage.addAttribute(.yidhanBlockJoins, value: joins, range: paragraph.full)
             } else {
                 storage.removeAttribute(.yidhanBlockJoins, range: paragraph.full)
+            }
+            if let inset {
+                storage.addAttribute(.yidhanItemInset, value: inset, range: paragraph.full)
+            } else {
+                storage.removeAttribute(.yidhanItemInset, range: paragraph.full)
             }
             Self.setAccessibility(kind: kind, quoted: quoted, in: storage, range: paragraph.full)
             if let marker {
@@ -933,6 +947,15 @@ final class NoteEditorController: NSObject {
         }
     }
 
+    /// Whether a paragraph is part of a list: an item, or a block inside one (171-4).
+    static func inList(_ kind: EditorBlockKind) -> Bool { kind.isListItem || kind.isInItem }
+
+    /// The path that sets a paragraph's list indent: an item's own, or for a block inside
+    /// an item, the item's (171-4).
+    static func itemPath(_ kind: EditorBlockKind) -> EditorListPath? {
+        kind.listPath ?? kind.itemLevels.map { EditorListPath($0) }
+    }
+
     /// Each item's number in its own list (from 1), and how many items each list has.
     /// Items of lists nested in between do not count. Lists never share a number, so
     /// counting by `EditorListLevel` keeps every list apart.
@@ -953,13 +976,13 @@ final class NoteEditorController: NSObject {
         var first = paragraph
         while first.content.location > 0 {
             let previous = engine.paragraph(at: first.content.location - 1)
-            guard engine.blockKind(of: previous).isListItem else { break }
+            guard Self.inList(engine.blockKind(of: previous)) else { break }
             first = previous
         }
         var kinds: [EditorBlockKind] = []
         var index = 0
         var current: EditorParagraph? = first
-        while let item = current, engine.blockKind(of: item).isListItem || item == paragraph {
+        while let item = current, Self.inList(engine.blockKind(of: item)) || item == paragraph {
             if item == paragraph { index = kinds.count }
             kinds.append(engine.blockKind(of: item))
             current = item.terminator.map { engine.paragraph(at: $0 + 1) }
@@ -1030,7 +1053,12 @@ final class NoteEditorController: NSObject {
         trailingDecoration.frame = CGRect(x: inset.left, y: top, width: width, height: bottom - top)
         trailingDecoration.textTop = caret.minY - top
         trailingDecoration.textBottom = caret.maxY - top
-        trailingDecoration.decoration = BlockDecoration(quoteDepth: quotes.count, joins: joins, isCode: kind.isCode, isRule: false, width: width)
+        var decoration = BlockDecoration(quoteDepth: quotes.count, joins: joins, isCode: kind.isCode, isRule: false, width: width)
+        if let path = Self.itemPath(kind), kind.isInItem {
+            decoration.outerQuotes = engine.outerQuoteCount(of: last)
+            decoration.itemIndent = style.listIndent(path: path, itemCounts: listLayout(around: last).itemCounts, quoted: !quotes.isEmpty)
+        }
+        trailingDecoration.decoration = decoration
         trailingDecoration.isHidden = false
     }
 
@@ -1268,8 +1296,11 @@ extension NoteEditorController: @preconcurrency NSTextLayoutManagerDelegate {
             )
         }
         let joins = (paragraph.attributedString.attribute(.yidhanBlockJoins, at: 0, effectiveRange: nil) as? String).flatMap(BlockJoins.init(attributeValue:)) ?? BlockJoins()
+        let inset = (paragraph.attributedString.attribute(.yidhanItemInset, at: 0, effectiveRange: nil) as? String).flatMap(ItemInset.init(attributeValue:))
         fragment.decoration = BlockDecoration(
             quoteDepth: quoteDepth,
+            outerQuotes: inset?.outerQuotes ?? 0,
+            itemIndent: inset?.indent ?? 0,
             joins: joins,
             isCode: kind.isCode,
             isRule: kind.isRule,

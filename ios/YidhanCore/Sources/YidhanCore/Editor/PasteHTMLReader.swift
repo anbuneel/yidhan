@@ -78,6 +78,9 @@ enum PasteHTMLReader {
         /// The kind the next implicit textblock takes: a paragraph, or the list item an
         /// `li` is waiting to fill.
         var pendingItem: EditorBlockKind?
+        /// The item the walk is inside, once its first paragraph is read: a paragraph
+        /// after that is a block inside the item (171-4).
+        var currentItem: EditorBlockKind?
         /// The lists the walk is inside, innermost last, with their slice numbers.
         var lists: [(kind: EditorListKind, number: Int)] = []
         var listCount = 0
@@ -130,8 +133,8 @@ enum PasteHTMLReader {
                 return
             case "p":
                 closeBlock()
-                // A second paragraph inside a list item is a paragraph of its own.
-                let kind = pendingItem ?? .paragraph
+                // A second paragraph inside a list item is a block inside it (171-4).
+                let kind = pendingItem ?? currentItem.flatMap { $0.listPath.map { .inItem(levels: $0.levels, leaf: .paragraph) } } ?? .paragraph
                 pendingItem = nil
                 open = PasteSlice.Block(kind: kind, inlines: [], align: Self.alignment(element))
                 visit(children: element.getChildNodes(), marks: styled(element, marks))
@@ -230,6 +233,9 @@ enum PasteHTMLReader {
                 pendingItem = list.kind.item(list: list.number)
             }
             let before = blocks.count
+            let outerItem = currentItem
+            currentItem = pendingItem
+            defer { currentItem = outerItem }
             visit(children: element.getChildNodes(), marks: styled(element, marks))
             if pendingItem != nil, blocks.count == before, open == nil {
                 // An empty item is still an item.

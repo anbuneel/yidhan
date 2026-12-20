@@ -24,6 +24,15 @@ import Foundation
 /// checklist holds `taskItem`. Tab, Shift-Tab and the list commands look for the
 /// innermost list of one family, so a key in a bullet item nested in a task item can act
 /// on the task item. `isTask` names the family.
+extension EditorListLevel {
+    /// Ends a tree path that stands for a block inside an item (171-4): never a list of
+    /// its own, and never in the text view, where `EditorBlockKind.inItem` holds the
+    /// item's levels alone.
+    static let continuation = EditorListLevel(kind: .bullet, number: -1)
+
+    var isContinuation: Bool { number < 0 }
+}
+
 public enum EditorListKind: Hashable, Sendable {
     case bullet
     case ordered
@@ -60,6 +69,12 @@ extension EditorBlockKind {
         // Whether the item at each depth is ticked, for the items nested in it.
         var tickedAtDepth: [Bool] = []
         return kinds.map { kind in
+            if let levels = kind.itemLevels {
+                // A block inside an item (171-4) is inside the item and those around it,
+                // so the item's own tick fades and strikes it.
+                tickedAtDepth = Array(tickedAtDepth.prefix(levels.count))
+                return tickedAtDepth.filter { $0 }.count
+            }
             guard let path = kind.listPath else {
                 tickedAtDepth = []
                 return 0
@@ -135,7 +150,8 @@ extension EditorEngine {
             }
             return key == .deleteBackward ? deleteBackward(at: selection.location) : deleteForward(at: selection.location)
         case .tab:
-            return sinkListItems(for: selection) ? .edited(selection) : .unchanged
+            if sinkListItems(for: selection) { return .edited(selection) }
+            return moveIntoChecklistBefore(selection) ? .edited(selection) : .unchanged
         case .shiftTab:
             return liftListItems(for: selection) ? .edited(selection) : .unchanged
         }
@@ -190,8 +206,20 @@ extension EditorEngine {
             }
             return .edited(NSRange(location: caret, length: 0))
         }
+        // A paragraph inside an item right after a list nested in that item joins that
+        // list as its last item, as ProseMirror's `joinBackward` wraps it (171-4).
+        if let levels = kind.itemLevels, kind.leafKind == .paragraph, ownQuotes(of: current).isEmpty,
+           let before = previous(current), let beforePath = treePath(of: before),
+           beforePath.depth > levels.count + (beforePath.list.isContinuation ? 1 : 0), beforePath.levels.starts(with: levels) {
+            storage.beginEditing()
+            setKind(.listItem(EditorListPath(Array(beforePath.levels.prefix(levels.count + 1)))), of: current)
+            repairNesting()
+            storage.endEditing()
+            pending = nil
+            return edited(caret)
+        }
         let quotes = self.quotes(of: current)
-        if !quotes.isEmpty {
+        if !ownQuotes(of: current).isEmpty {
             storage.beginEditing()
             defer { storage.endEditing() }
             pending = nil
@@ -213,18 +241,21 @@ extension EditorEngine {
         guard let before = previous(current) else { return .system }
         let beforeKind = blockKind(of: before)
         let beforeQuotes = self.quotes(of: before)
-        if !beforeQuotes.isEmpty {
+        // The quotes before that this block is not in. A block inside an item is in its
+        // item's quotes (171-4); anything else here is in none.
+        if beforeQuotes.count > quotes.count, beforeQuotes.starts(with: quotes) {
+            let extra = Array(beforeQuotes.dropFirst(quotes.count))
             // After a quote. Blockquote's Backspace joins the text to the quote's last
             // block when that is a paragraph, heading or code block directly in it.
             // Otherwise (`joinBackward`) the block moves into the quote, last.
-            if beforeQuotes.count == 1, !beforeKind.isListItem, !beforeKind.isRule, !kind.isCode {
+            if extra.count == 1, !beforeKind.isListItem, !beforeKind.isRule, !kind.isCode {
                 return edited(joinBlocks(before, current))
             }
             storage.beginEditing()
             defer { storage.endEditing() }
             pending = nil
             let span = blockSpan(of: current)
-            setQuotes(from: span.first, through: span.last) { _ in [beforeQuotes[0]] }
+            setQuotes(from: span.first, through: span.last) { _ in quotes + [extra[0]] }
             repairNesting()
             return edited(caret)
         }
@@ -265,7 +296,10 @@ extension EditorEngine {
             current = before
         }
         let joined = paragraph(at: lines.first.content.location)
-        setBlock(.paragraph, quotes: [], of: joined)
+        // Inside an item (171-4), only the quotes inside the item go.
+        let own = ownQuotes(of: joined)
+        let all = quotes(of: joined)
+        setBlock(.paragraph, quotes: blockKind(of: joined).isInItem ? Array(all.dropLast(own.count)) : [], of: joined)
         normalize(joined.full)
         repairNesting()
         return joined.content.location
@@ -341,12 +375,71 @@ extension EditorEngine {
             deleteRule(after)
             return stay
         }
+        // Long items (171-4). A block inside an item after this one: its text joins.
+        if afterKind.isInItem {
+            return .edited(NSRange(location: join(current, after), length: 0))
+        }
+        if let levels = kind.itemLevels ?? kind.listPath?.levels, !kind.isCode,
+           let afterPath = afterKind.listPath, afterPath.depth == levels.count + 1, afterPath.levels.starts(with: levels) {
+            // Before the first item of a list nested in this item: that item's paragraph
+            // moves into this item, after this block, as Tiptap's `joinItemForward` does.
+            storage.beginEditing()
+            setKind(.inItem(levels: levels, leaf: .paragraph), of: after)
+            repairNesting()
+            storage.endEditing()
+            pending = nil
+            return stay
+        }
+        if let levels = kind.itemLevels, !kind.isCode {
+            if afterKind.isListItem || afterKind.leafKind != .paragraph || levels.count > 1 {
+                return .edited(NSRange(location: join(current, after), length: 0))
+            }
+            if current.content.length == 0 { return .moved(NSRange(location: after.content.location, length: 0)) }
+            // A paragraph after the item becomes the list's next item.
+            storage.beginEditing()
+            setKind(.listItem(EditorListPath(levels)), of: after)
+            mergeAdjacentLists(around: after)
+            storage.endEditing()
+            pending = nil
+            return stay
+        }
         if kind.isCode, afterKind == kind {
             // Two lines of one code block join.
             return .edited(NSRange(location: replace(NSRange(location: caret, length: 1), with: "", marks: []), length: 0))
         }
         if kind.isListItem, afterKind.isCode {
             return .edited(NSRange(location: join(current, after), length: 0))
+        }
+        if let path = kind.listPath, let afterPath = afterKind.listPath, !(path.depth == 1 && afterPath.depth == 1 && path.isTaskItem != afterPath.isTaskItem) {
+            // Long items (171-4), as Tiptap's `joinItemForward` makes them.
+            if afterPath.depth == path.depth, afterPath.list != path.list,
+               afterPath.levels.dropLast() == path.levels.dropLast(), afterPath.isTaskItem == path.isTaskItem {
+                // The first item of the next list: its paragraph moves into this item,
+                // and the rest of that list joins this one.
+                storage.beginEditing()
+                let end = endOfList(from: after)
+                let depth = path.depth
+                if let rest = next(subtreeEnd(of: after)), rest.content.location <= end.content.location {
+                    rewriteLevels(from: rest, through: end) { levels in
+                        if levels.count >= depth, levels[depth - 1] == afterPath.list { levels[depth - 1] = path.list }
+                    }
+                }
+                setKind(.inItem(levels: path.levels, leaf: .paragraph), of: after)
+                repairNesting()
+                storage.endEditing()
+                pending = nil
+                return stay
+            }
+            if afterPath.levels == Array(path.levels.dropLast()), afterPath.isTaskItem != path.isTaskItem {
+                // An item of the list around, of the other family: its paragraph moves
+                // into the item before it, after this nested list.
+                storage.beginEditing()
+                setKind(.inItem(levels: afterPath.levels, leaf: .paragraph), of: after)
+                repairNesting()
+                storage.endEditing()
+                pending = nil
+                return stay
+            }
         }
         if let path = kind.listPath {
             if let afterPath = afterKind.listPath, path.depth == 1, afterPath.depth == 1,
@@ -451,6 +544,13 @@ extension EditorEngine {
             repairNesting()
             return range.location
         }
+        // Into an item's first paragraph from outside the item, shallower: what is left
+        // of that paragraph joins the start, and the rest of the item stays an item
+        // (171-4), as ProseMirror's replace keeps the item open.
+        if let lastPath = blockKind(of: last).listPath {
+            let firstLevels = treePath(of: first).map { $0.list.isContinuation ? Array($0.levels.dropLast()) : $0.levels } ?? []
+            if firstLevels.count < lastPath.depth { promoteBlockAfterFirstParagraph(of: last) }
+        }
         return replace(range, with: "", marks: [])
     }
 
@@ -491,12 +591,37 @@ extension EditorEngine {
     ///
     /// A lifted task item starts unticked: Tiptap makes a new item there.
     func liftEmptyItem(_ item: EditorParagraph) -> Int {
+        if let path = blockKind(of: item).listPath, path.depth > 1, nextSibling(of: item) != nil {
+            // Not the last of a nested list: `splitListItem` leaves an empty paragraph in
+            // the item around it, between the two halves of the list (171-4).
+            setKind(.inItem(levels: Array(path.levels.dropLast()), leaf: .paragraph), of: item)
+            repairNesting()
+            pending = nil
+            return item.content.location
+        }
         liftOneLevel([item])
         let lifted = paragraph(at: item.content.location)
         if blockKind(of: lifted).isChecked { setKind(blockKind(of: lifted).unchecked, of: lifted) }
         repairNesting()
         pending = nil
         return item.content.location
+    }
+
+    /// Return in an empty paragraph that ends an item, after its first paragraph
+    /// (171-4): it leaves the item, one level out, as ProseMirror lifts an empty block at
+    /// the end of a list item. In a top-level item it becomes a paragraph after the list
+    /// (splitting the list when items follow); in a nested item, an item of the list
+    /// around it.
+    func liftEmptyBlockInItem(_ paragraph: EditorParagraph) -> Int {
+        guard let levels = blockKind(of: paragraph).itemLevels else { return paragraph.content.location }
+        if levels.count == 1 {
+            setBlockOutsideItem(.paragraph, quotes: quotes(of: paragraph), align: align(of: paragraph), of: paragraph)
+        } else {
+            setKind(.listItem(EditorListPath(Array(levels.dropLast()))), of: paragraph)
+        }
+        repairNesting()
+        pending = nil
+        return paragraph.content.location
     }
 
     // MARK: Commands
@@ -521,7 +646,18 @@ extension EditorEngine {
     /// whether anything changed.
     @discardableResult
     public func toggleList(_ list: EditorListKind, for selection: NSRange) -> Bool {
-        let selected = selectedParagraphs(selection)
+        var selected: [EditorParagraph] = []
+        for paragraph in selectedParagraphs(selection) {
+            // A block inside an item (171-4) stands for its item. In a quote inside an
+            // item the web makes a list there, which the editor cannot hold.
+            if blockKind(of: paragraph).isInItem {
+                guard ownQuotes(of: paragraph).isEmpty, let item = holderItem(of: paragraph) else { return false }
+                if !selected.contains(item) { selected.append(item) }
+            } else {
+                selected.append(paragraph)
+            }
+        }
+        guard !selected.isEmpty else { return false }
         let paths = selected.compactMap { blockKind(of: $0).listPath }
         storage.beginEditing()
         defer { storage.endEditing() }
@@ -532,7 +668,7 @@ extension EditorEngine {
                 // Tiptap acts on the list the selection starts in (`findParentNode` from
                 // `$from`), not on the list both ends share. So a selection from a nested
                 // list into a later outer item leaves the outer list, and its ticks, alone.
-                let own = path(of: selected[0])!
+                let own = treePath(of: selected[0])!
                 if own.list.kind == list {
                     // `liftListItem` lifts the items of the innermost list of the command's
                     // item type that holds both ends; with none, nothing changes.
@@ -620,6 +756,22 @@ extension EditorEngine {
         return true
     }
 
+    /// Tab in a paragraph right after a checklist: the paragraph goes into the list's last
+    /// top-level item, after what is in it, as the web's task item Tab does (171-4).
+    /// Returns whether it did.
+    func moveIntoChecklistBefore(_ selection: NSRange) -> Bool {
+        let selected = selectedParagraphs(selection)
+        guard selected.count == 1, blockKind(of: selected[0]) == .paragraph, quotes(of: selected[0]).isEmpty,
+              let before = previous(selected[0]), let beforePath = treePath(of: before),
+              beforePath.levels[0].kind == .task, quotes(of: before).isEmpty else { return false }
+        storage.beginEditing()
+        setKind(.inItem(levels: [beforePath.levels[0]], leaf: .paragraph), of: selected[0])
+        repairNesting()
+        storage.endEditing()
+        pending = nil
+        return true
+    }
+
     /// Whether Tab would nest anything at this selection: the toolbar's Indent button.
     public func canSinkListItems(for selection: NSRange) -> Bool {
         sinkableItems(selectedParagraphs(selection)) != nil
@@ -649,10 +801,10 @@ extension EditorEngine {
         let selected = selectedParagraphs(selection)
         guard let items = sinkableItems(selected), let first = items.first,
               let path = blockKind(of: first).listPath, let before = previous(first),
-              let beforePath = blockKind(of: before).listPath else { return false }
+              let beforePath = treePath(of: before) else { return false }
         let depth = path.depth
         let into: EditorListLevel
-        if beforePath.depth > depth, beforePath.levels[depth].kind == path.list.kind {
+        if beforePath.depth > depth, !beforePath.levels[depth].isContinuation, beforePath.levels[depth].kind == path.list.kind {
             into = beforePath.levels[depth]
         } else {
             into = EditorListLevel(kind: path.list.kind, number: newListNumber())
@@ -661,10 +813,10 @@ extension EditorEngine {
         var paragraph: EditorParagraph? = first
         let end = subtreeEnd(of: items[items.count - 1])
         while let current = paragraph, current.content.location <= end.content.location {
-            if let currentPath = blockKind(of: current).listPath {
+            if let currentPath = treePath(of: current) {
                 var levels = currentPath.levels
                 levels.insert(into, at: depth)
-                setKind(.listItem(currentPath.replacingLevels(levels)), of: current)
+                setTreePath(currentPath.replacingLevels(levels), of: current)
             }
             paragraph = next(current)
         }
@@ -696,8 +848,97 @@ extension EditorEngine {
 
     // MARK: The list tree
 
-    private func path(of paragraph: EditorParagraph) -> EditorListPath? {
-        blockKind(of: paragraph).listPath
+    /// A paragraph's place in the list tree: an item's path, or, for a block inside an
+    /// item after its first paragraph (171-4), the item's levels and then
+    /// `EditorListLevel.continuation`, so it reads as part of what is nested in the item.
+    func treePath(of paragraph: EditorParagraph) -> EditorListPath? {
+        switch blockKind(of: paragraph) {
+        case .listItem(let path): path
+        case .inItem(let levels, _): EditorListPath(levels + [.continuation])
+        default: nil
+        }
+    }
+
+    /// Puts a paragraph at this place in the list tree, as `treePath` reads it: an item, or
+    /// a block inside the item the levels before `continuation` name.
+    func setTreePath(_ path: EditorListPath, of paragraph: EditorParagraph) {
+        if path.list.isContinuation {
+            guard path.depth > 1 else { return }
+            let kind = blockKind(of: paragraph)
+            setKind(.inItem(levels: Array(path.levels.dropLast()), leaf: kind.leafKind), of: paragraph)
+        } else {
+            setKind(.listItem(path), of: paragraph)
+        }
+    }
+
+    /// The item a block inside an item belongs to (171-4); an item is its own.
+    func holderItem(of paragraph: EditorParagraph) -> EditorParagraph? {
+        switch blockKind(of: paragraph) {
+        case .listItem: return paragraph
+        case .inItem(let levels, _):
+            var current = paragraph
+            while let before = previous(current) {
+                if blockKind(of: before).listPath?.levels == levels { return before }
+                guard let beforePath = treePath(of: before), beforePath.levels.starts(with: levels) else { return nil }
+                current = before
+            }
+            return nil
+        default: return nil
+        }
+    }
+
+    /// The kind of a new `leaf` block beside `paragraph`: inside the same item when
+    /// `paragraph` is an item or a block inside one (171-4), else `leaf` itself.
+    func kindBeside(_ paragraph: EditorParagraph, _ leaf: EditorBlockKind) -> EditorBlockKind {
+        switch blockKind(of: paragraph) {
+        case .listItem(let path): .inItem(levels: path.levels, leaf: leaf)
+        case .inItem(let levels, _): .inItem(levels: levels, leaf: leaf)
+        default: leaf
+        }
+    }
+
+    /// The block inside `item` right after its first paragraph (171-4), if there is one.
+    func blockAfterFirstParagraph(of item: EditorParagraph) -> EditorParagraph? {
+        guard let path = blockKind(of: item).listPath, let after = next(item),
+              blockKind(of: after).itemLevels == path.levels else { return nil }
+        return after
+    }
+
+    /// When an item's first paragraph leaves it, the paragraph after it in the item
+    /// starts the item instead, ticked as it was, as ProseMirror leaves the rest of the
+    /// item in place (171-4). Only a paragraph outside any quote in the item can start
+    /// it. Run before the first paragraph changes. Returns whether one did.
+    @discardableResult
+    func promoteBlockAfterFirstParagraph(of item: EditorParagraph) -> Bool {
+        guard let path = blockKind(of: item).listPath, let after = blockAfterFirstParagraph(of: item),
+              blockKind(of: after).leafKind == .paragraph, ownQuotes(of: after).isEmpty else { return false }
+        setKind(.listItem(path), of: after)
+        return true
+    }
+
+    /// Whether a block inside an item is the item's last: nothing after it is in the
+    /// item, neither another block nor a nested list.
+    func isLastInItem(_ paragraph: EditorParagraph) -> Bool {
+        guard let levels = blockKind(of: paragraph).itemLevels else { return false }
+        guard let after = next(paragraph), let afterPath = treePath(of: after) else { return true }
+        return !(afterPath.depth > levels.count && afterPath.levels.starts(with: levels))
+    }
+
+    /// How many of a block's quotes are around the list it is in (171-4): for a block
+    /// inside an item, the item's quotes; for anything else, none. Quote
+    /// bars up to this count are drawn at the quote's edge, the rest past the item's
+    /// indent.
+    public func outerQuoteCount(of paragraph: EditorParagraph) -> Int {
+        quotes(of: paragraph).count - ownQuotes(of: paragraph).count
+    }
+
+    /// The quotes a paragraph is in at its own level: for a block inside an item (171-4),
+    /// the quotes inside the item, past those the item is in; for anything else, all.
+    func ownQuotes(of paragraph: EditorParagraph) -> [Int] {
+        let quotes = self.quotes(of: paragraph)
+        guard blockKind(of: paragraph).isInItem else { return quotes }
+        let outer = holderItem(of: paragraph).map { self.quotes(of: $0).count } ?? 0
+        return Array(quotes.dropFirst(min(outer, quotes.count)))
     }
 
     /// Whether a path is in the list `prefix` ends with: an item of it, or nested in one.
@@ -709,9 +950,9 @@ extension EditorEngine {
     /// The last paragraph of an item with everything nested in it; the item itself when
     /// nothing is.
     func subtreeEnd(of item: EditorParagraph) -> EditorParagraph {
-        guard let own = path(of: item) else { return item }
+        guard let own = treePath(of: item) else { return item }
         var last = item
-        while let after = next(last), let afterPath = path(of: after), own.isPrefix(of: afterPath) { last = after }
+        while let after = next(last), let afterPath = treePath(of: after), own.isPrefix(of: afterPath) { last = after }
         return last
     }
 
@@ -721,35 +962,42 @@ extension EditorEngine {
 
     /// The first item of the list this item is in.
     func startOfList(from item: EditorParagraph) -> EditorParagraph {
-        guard let own = path(of: item) else { return item }
+        guard let own = treePath(of: item) else { return item }
         var first = item
-        while let before = previous(first), Self.path(path(of: before), isIn: own.levels[...]) { first = before }
+        while let before = previous(first), Self.path(treePath(of: before), isIn: own.levels[...]) { first = before }
         return first
     }
 
     /// The last paragraph of the list this item is in, what is nested in it included.
     func endOfList(from item: EditorParagraph) -> EditorParagraph {
-        guard let own = path(of: item) else { return item }
+        guard let own = treePath(of: item) else { return item }
         var last = item
-        while let after = next(last), Self.path(path(of: after), isIn: own.levels[...]) { last = after }
+        while let after = next(last), Self.path(treePath(of: after), isIn: own.levels[...]) { last = after }
         return last
     }
 
     /// The item before this one in its own list, past whatever is nested in it.
     func previousSibling(of item: EditorParagraph) -> EditorParagraph? {
-        guard let own = path(of: item) else { return nil }
+        guard let own = treePath(of: item) else { return nil }
         var before = previous(item)
-        while let candidate = before, let candidatePath = path(of: candidate), own.isPrefix(of: candidatePath) {
+        while let candidate = before, let candidatePath = treePath(of: candidate), own.isPrefix(of: candidatePath) {
             before = previous(candidate)
         }
-        guard let candidate = before, path(of: candidate)?.levels == own.levels else { return nil }
+        guard let candidate = before, treePath(of: candidate)?.levels == own.levels else { return nil }
         return candidate
+    }
+
+    /// The item after this one in its own list, past whatever is nested in it.
+    func nextSibling(of item: EditorParagraph) -> EditorParagraph? {
+        guard let own = treePath(of: item), let after = next(subtreeEnd(of: item)),
+              treePath(of: after)?.levels == own.levels else { return nil }
+        return after
     }
 
     /// The top-level item this item is in, or the item itself.
     private func topLevelItem(of item: EditorParagraph) -> EditorParagraph {
         var current = item
-        while let own = path(of: current), own.depth > 1, let before = previous(current) { current = before }
+        while let own = treePath(of: current), own.depth > 1, let before = previous(current) { current = before }
         return current
     }
 
@@ -762,9 +1010,11 @@ extension EditorEngine {
     /// list of its own item type: true for the innermost checklist, false for the
     /// innermost bullet or numbered list, nil for the innermost list of any kind.
     func itemRange(_ selected: [EditorParagraph], tasks: Bool? = nil) -> [EditorParagraph]? {
-        let paths = selected.compactMap(path(of:))
+        let paths = selected.compactMap(treePath(of:))
         guard paths.count == selected.count, let firstPath = paths.first else { return nil }
         var depth = paths.reduce(firstPath.depth) { min($0, firstPath.sharedDepth(with: $1)) }
+        // A block inside an item (171-4) stands for its item.
+        while depth >= 1, firstPath.levels[depth - 1].isContinuation { depth -= 1 }
         if let tasks {
             while depth >= 1, firstPath.levels[depth - 1].kind.isTask != tasks { depth -= 1 }
         }
@@ -772,7 +1022,7 @@ extension EditorEngine {
         let list = Array(firstPath.levels[0..<depth])
         func holder(of paragraph: EditorParagraph) -> EditorParagraph {
             var current = paragraph
-            while path(of: current)?.levels != list, let before = previous(current) { current = before }
+            while treePath(of: current)?.levels != list, let before = previous(current) { current = before }
             return current
         }
         let firstItem = holder(of: selected[0])
@@ -780,7 +1030,7 @@ extension EditorEngine {
         var items = [firstItem]
         var current = firstItem
         while current != lastItem {
-            guard let after = next(subtreeEnd(of: current)), path(of: after)?.levels == list else { break }
+            guard let after = next(subtreeEnd(of: current)), treePath(of: after)?.levels == list else { break }
             items.append(after)
             current = after
         }
@@ -806,16 +1056,30 @@ extension EditorEngine {
     /// nested list is the same kind, they join that list, as the web joins them.
     func liftOneLevel(_ items: [EditorParagraph]) {
         for (index, item) in items.enumerated() {
-            guard let itemPath = path(of: item) else { continue }
+            guard let itemPath = treePath(of: item) else { continue }
             if itemPath.depth == 1 {
                 setKind(.paragraph, of: item)
                 continue
             }
             let depth = itemPath.depth
+            if itemPath.list.kind.isTask != itemPath.levels[depth - 2].kind.isTask {
+                // Out of a checklist into a bullet or numbered item, or the other way:
+                // Tiptap lifts it out of its own list only, so its paragraph stays in the
+                // item around it, after what comes before it there (171-4).
+                setKind(.inItem(levels: Array(itemPath.levels.dropLast()), leaf: .paragraph), of: item)
+                continue
+            }
             let end = subtreeEnd(of: item)
-            if index == items.count - 1, end != item, let endPath = path(of: end),
+            // A paragraph of the item around it, right after: it stays where it is, so it
+            // starts an item of its own, as ProseMirror splits that item (171-4).
+            if index == items.count - 1, let after = next(end), case .inItem(let levels, .paragraph) = blockKind(of: after),
+               levels == Array(itemPath.levels.dropLast()), ownQuotes(of: after).isEmpty {
+                setKind(.listItem(EditorListPath(levels)), of: after)
+            }
+            if index == items.count - 1, end != item, let endPath = treePath(of: end),
+               !endPath.levels[depth].isContinuation,
                endPath.levels[depth].kind == itemPath.list.kind, let after = next(end),
-               Self.path(path(of: after), isIn: itemPath.levels[0..<depth]) {
+               Self.path(treePath(of: after), isIn: itemPath.levels[0..<depth]) {
                 let nestedList = endPath.levels[depth]
                 rewriteLevels(from: after, through: endOfList(from: after)) { levels in
                     if levels.count >= depth, levels[depth - 1] == itemPath.list { levels[depth - 1] = nestedList }
@@ -838,7 +1102,7 @@ extension EditorEngine {
     /// a checklist, every list nested in it takes the new kind too, as Tiptap's
     /// `convertListItems` rebuilds them; the items come out unticked.
     private func changeKind(of item: EditorParagraph, to kind: EditorListKind) {
-        guard let own = path(of: item) else { return }
+        guard let own = treePath(of: item) else { return }
         let depth = own.depth
         let convertsNested = own.list.kind.isTask != kind.isTask
         var level = own.list
@@ -846,15 +1110,15 @@ extension EditorEngine {
         var paragraph: EditorParagraph? = startOfList(from: item)
         let end = endOfList(from: item)
         while let current = paragraph, current.content.location <= end.content.location {
-            if let currentPath = path(of: current), currentPath.depth >= depth, currentPath.levels[depth - 1] == own.list {
+            if let currentPath = treePath(of: current), currentPath.depth >= depth, currentPath.levels[depth - 1] == own.list {
                 var levels = currentPath.levels
                 levels[depth - 1] = level
                 if convertsNested {
-                    for index in depth..<levels.count { levels[index].kind = kind }
+                    for index in depth..<levels.count where !levels[index].isContinuation { levels[index].kind = kind }
                 }
                 var changed = currentPath.replacingLevels(levels)
                 if convertsNested { changed.checked = false }
-                if changed != currentPath { setKind(.listItem(changed), of: current) }
+                if changed != currentPath { setTreePath(changed, of: current) }
             }
             paragraph = next(current)
         }
@@ -875,10 +1139,10 @@ extension EditorEngine {
     private func rewriteLevels(from first: EditorParagraph, through last: EditorParagraph, _ change: (inout [EditorListLevel]) -> Void) {
         var paragraph: EditorParagraph? = first
         while let current = paragraph, current.content.location <= last.content.location {
-            if let currentPath = path(of: current) {
+            if let currentPath = treePath(of: current) {
                 var levels = currentPath.levels
                 change(&levels)
-                if levels != currentPath.levels { setKind(.listItem(currentPath.replacingLevels(levels)), of: current) }
+                if levels != currentPath.levels { setTreePath(currentPath.replacingLevels(levels), of: current) }
             }
             paragraph = next(current)
         }
@@ -893,7 +1157,8 @@ extension EditorEngine {
         var current = previous(start) ?? start
         let end = NSMaxRange(endOfList(from: topLevelItem(of: last)).full)
         while current.content.location < end, let after = next(current) {
-            if let currentPath = path(of: current), let afterPath = path(of: after), afterPath.depth <= currentPath.depth {
+            if let currentPath = treePath(of: current), let afterPath = treePath(of: after), afterPath.depth <= currentPath.depth,
+               !afterPath.list.isContinuation, !currentPath.levels[afterPath.depth - 1].isContinuation {
                 let depth = afterPath.depth
                 let shareParent = currentPath.levels[0..<(depth - 1)] == afterPath.levels[0..<(depth - 1)]
                 let before = currentPath.levels[depth - 1]
@@ -912,12 +1177,12 @@ extension EditorEngine {
     /// at the same depth in the same item, as Tiptap's `joinListBackwards` and
     /// `joinListForwards` join the list a command made. Lists nested in it are left alone.
     func joinNeighbours(ofListAt item: EditorParagraph) {
-        guard let own = path(of: item) else { return }
+        guard let own = treePath(of: item) else { return }
         let depth = own.depth
         let parent = own.levels[0..<(depth - 1)]
         func sibling(_ paragraph: EditorParagraph?) -> EditorListLevel? {
-            guard let paragraph, let other = path(of: paragraph), other.depth >= depth,
-                  other.levels[0..<(depth - 1)] == parent, other.levels[depth - 1] != own.list,
+            guard let paragraph, let other = treePath(of: paragraph), other.depth >= depth,
+                  other.levels[0..<(depth - 1)] == parent, !other.levels[depth - 1].isContinuation, other.levels[depth - 1] != own.list,
                   other.levels[depth - 1].kind == own.list.kind else { return nil }
             return other.levels[depth - 1]
         }
@@ -957,13 +1222,33 @@ extension EditorEngine {
         var renamed: [EditorListLevel: EditorListLevel] = [:]
         var paragraph: EditorParagraph? = self.paragraph(at: 0)
         var openQuotes: [Int] = []
+        // The quotes the item each open list level hangs from is in.
         while let current = paragraph {
             defer { paragraph = next(current) }
-            // A list never runs across the edge of a quote (171-3).
-            let currentQuotes = quotes(of: current)
+            // A list never runs across the edge of a quote (171-3). A block inside an item
+            // is in the item's quotes, then in quotes of its own (171-4).
+            let allQuotes = quotes(of: current)
+            if case .inItem(let wanted, let leaf) = blockKind(of: current) {
+                var shared = 0
+                if allQuotes.starts(with: openQuotes) {
+                    while shared < open.count, shared < wanted.count, open[shared] == (renamed[wanted[shared]] ?? wanted[shared]) { shared += 1 }
+                }
+                guard shared > 0 else {
+                    // Its item is gone: it is a block of its own now.
+                    setBlockOutsideItem(leaf, quotes: allQuotes, align: align(of: current), of: current)
+                    open = []
+                    openQuotes = allQuotes
+                    continue
+                }
+                let levels = Array(open[0..<shared])
+                if levels != wanted { setKind(.inItem(levels: levels, leaf: leaf), of: current) }
+                open = levels
+                continue
+            }
+            let currentQuotes = allQuotes
             if currentQuotes != openQuotes { open = [] }
             openQuotes = currentQuotes
-            guard let itemPath = path(of: current) else {
+            guard let itemPath = treePath(of: current) else {
                 open = []
                 continue
             }

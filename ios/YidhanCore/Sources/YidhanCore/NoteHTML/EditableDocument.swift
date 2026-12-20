@@ -69,8 +69,9 @@ public enum HeadingLevel: Int, CaseIterable, Sendable {
 
 /// `<li><p>…</p></li>`: Tiptap wraps every item's text in a paragraph. Lists nested in
 /// the item follow the paragraph: `<li><p>…</p><ul>…</ul><ol>…</ol></li>` (178). Tiptap's
-/// list item allows any blocks after its first paragraph; the editor holds only lists
-/// there, so a second paragraph, a heading or a quote in an item still opens read-only.
+/// list item is `paragraph block*`: after its first paragraph it holds any blocks, and
+/// since 171-4 the editor holds them too: paragraphs, headings, code blocks, rules, lists,
+/// and quotes holding anything but a list.
 ///
 /// A task item is the same, in the web's task item form: `<li data-checked="…"
 /// data-type="taskItem"><label>…</label><div><p>…</p>…lists…</div></li>` (178-2).
@@ -78,29 +79,40 @@ public struct EditableListItem: Equatable, Sendable {
     public var content: [EditableInline]
     /// The alignment of the item's paragraph (171-4).
     public var align: TextAlign?
-    /// The lists inside the item, in order. Two neighbours of the same kind stay two lists,
-    /// as ProseMirror keeps them.
-    public var lists: [EditableNestedList]
+    /// The blocks after the item's first paragraph, in order (171-4): nested lists (two
+    /// neighbours of the same kind stay two lists, as ProseMirror keeps them), and any
+    /// other block.
+    public var blocks: [EditableBlock]
     /// Whether the item's box is ticked (`data-checked="true"`). Only an item of a task
     /// list has a box; in a bullet or ordered list this is false and never written.
     public var checked: Bool
 
-    public init(content: [EditableInline], align: TextAlign? = nil, lists: [EditableNestedList] = [], checked: Bool = false) {
+    public init(content: [EditableInline], align: TextAlign? = nil, blocks: [EditableBlock] = [], checked: Bool = false) {
         self.content = content
         self.align = align
-        self.lists = lists
+        self.blocks = blocks
         self.checked = checked
     }
 }
 
-/// A bullet, ordered or task list inside a list item. Never empty when it comes from the gate.
-public struct EditableNestedList: Equatable, Sendable {
-    public var kind: EditorListKind
-    public var items: [EditableListItem]
+extension EditableBlock {
+    /// A list of this kind holding these items.
+    public static func list(_ kind: EditorListKind, _ items: [EditableListItem]) -> EditableBlock {
+        switch kind {
+        case .bullet: .bulletList(items)
+        case .ordered: .orderedList(items)
+        case .task: .taskList(items)
+        }
+    }
 
-    public init(kind: EditorListKind, items: [EditableListItem]) {
-        self.kind = kind
-        self.items = items
+    /// The kind and items of a list; nil for any other block.
+    public var listItems: (kind: EditorListKind, items: [EditableListItem])? {
+        switch self {
+        case .bulletList(let items): (.bullet, items)
+        case .orderedList(let items): (.ordered, items)
+        case .taskList(let items): (.task, items)
+        default: nil
+        }
     }
 }
 

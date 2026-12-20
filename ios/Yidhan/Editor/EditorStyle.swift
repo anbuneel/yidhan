@@ -57,6 +57,7 @@ struct EditorStyle {
         case .heading(let level): .heading(level: level.rawValue)
         case .codeBlock: codeBlockText
         case .paragraph, .listItem, .horizontalRule: quoted ? .blockquote : .body
+        case .inItem(_, let leaf): textStyle(for: leaf, quoted: quoted)
         }
     }
 
@@ -149,7 +150,7 @@ struct EditorStyle {
     static let quoteText = uiColor(Theme.textSecondary)
 
     func color(for kind: EditorBlockKind, quoted: Bool = false) -> UIColor {
-        switch kind {
+        switch kind.leafKind {
         case .heading: Self.textPrimary
         case .codeBlock: Self.textNote
         default: quoted ? Self.quoteText : Self.textNote
@@ -203,7 +204,10 @@ struct EditorStyle {
         let spacing = lineSpacing(for: kind, quoted: quoted)
         if kind.isCode, kind == previous, quotes == previousQuotes { return 0 }
         let gap: CGFloat
-        if quotes == previousQuotes, let path = kind.listPath, let previousPath = previous.listPath, path.levels[0] == previousPath.levels[0] {
+        if kind.isInItem || previous.isInItem, let levels = Self.itemLevels(kind), let previousLevels = Self.itemLevels(previous),
+           levels[0] == previousLevels[0] {
+            gap = itemBlockGap(kind, levels: levels, quotes: quotes, after: previous, previousLevels: previousLevels, previousQuotes: previousQuotes)
+        } else if quotes == previousQuotes, let path = kind.listPath, let previousPath = previous.listPath, path.levels[0] == previousPath.levels[0] {
             // A tick is not part of which list an item is in.
             let sibling = path.levels == previousPath.levels
             let margin = sibling ? (path.isTaskItem ? ListMetrics.taskItemGap : ListMetrics.itemGap) : Self.topMargin(kind)
@@ -217,6 +221,55 @@ struct EditorStyle {
             gap = max(base, above, below) * em + Self.codePadding(previous) + Self.codePadding(kind)
         }
         return max(0, gap - spacing)
+    }
+
+    /// The levels of the item a paragraph is in: an item's own, or the item a block inside
+    /// one belongs to (171-4).
+    static func itemLevels(_ kind: EditorBlockKind) -> [EditorListLevel]? {
+        kind.listPath?.levels ?? kind.itemLevels
+    }
+
+    /// The gap above a paragraph when it or the one above is a block inside an item, both
+    /// in one top-level list (171-4). An item's blocks are spaced by their own margins, as
+    /// the web collapses them inside an `li`: a paragraph has none, so a second paragraph
+    /// sits right under the first, a line's spacing below it, as in the reader. A new
+    /// item keeps its gap from the item above, and a nested list its margin from the
+    /// block above it and from the block after it.
+    func itemBlockGap(
+        _ kind: EditorBlockKind,
+        levels: [EditorListLevel],
+        quotes: [Int],
+        after previous: EditorBlockKind,
+        previousLevels: [EditorListLevel],
+        previousQuotes: [Int]
+    ) -> CGFloat {
+        let listMargin: CGFloat = 12 / 19.2
+        var margins: [CGFloat] = []
+        if let path = kind.listPath {
+            if levels.count > previousLevels.count {
+                // A nested list starts after a block inside its parent item.
+                margins.append(Self.topMargin(kind))
+            } else if levels.count == previousLevels.count {
+                // The next item of the same list.
+                margins.append(path.isTaskItem ? ListMetrics.taskItemGap : ListMetrics.itemGap)
+            } else {
+                // A nested list ends before an item of a list around it.
+                margins.append(listMargin)
+            }
+        } else {
+            margins.append(Self.topMargin(kind.leafKind))
+            // A nested list ends before a block of its parent item.
+            if previousLevels.count > levels.count { margins.append(listMargin) }
+        }
+        // An item's first paragraph has no bottom margin; a block inside an item has its own.
+        if previous.isInItem { margins.append(Self.bottomMargin(previous.leafKind)) }
+        var shared = 0
+        while shared < min(quotes.count, previousQuotes.count), quotes[shared] == previousQuotes[shared] { shared += 1 }
+        if quotes.count > shared || previousQuotes.count > shared { margins.append(Self.quoteMargin) }
+        // The reader adds an item's line spacing between the blocks inside it, as each
+        // line on the web keeps its full line height (`ListMetrics.leading`).
+        let leading = lineSpacing(for: .paragraph, quoted: !quotes.isEmpty)
+        return (margins.max() ?? 0) * em + leading + Self.codePadding(previous) + Self.codePadding(kind)
     }
 
     /// The reader's padding above or below a code block's text.
@@ -235,6 +288,7 @@ struct EditorStyle {
         case .codeBlock: 20 / 19.2
         case .horizontalRule: 40 / 19.2
         case .paragraph: 0
+        case .inItem(_, let leaf): topMargin(leaf)
         }
     }
 
@@ -252,6 +306,8 @@ struct EditorStyle {
         case .codeBlock: 20 / 19.2
         case .horizontalRule: 40 / 19.2
         case .paragraph: 0
+        // Only met when the list ends after it: the list's margin, or its own if larger.
+        case .inItem(_, let leaf): max(12 / 19.2, bottomMargin(leaf))
         }
     }
 
@@ -360,6 +416,9 @@ struct EditorStyle {
     /// An alignment (171-4) sets the paragraph's own: left, centre and right as the reader
     /// draws them, and justify as the web justifies (the reader's SwiftUI text cannot, and
     /// shows it left aligned). A list item's marker stays in the margin.
+    ///
+    /// A block inside an item (171-4) is indented as far as the item's text, with no
+    /// marker; the quotes inside the item indent it from there. `listIndent` is its item's.
     func paragraphStyle(
         for kind: EditorBlockKind,
         quotes: [Int] = [],
@@ -382,7 +441,7 @@ struct EditorStyle {
         style.lineSpacing = lineSpacing(for: kind, quoted: !quotes.isEmpty)
         style.paragraphSpacingBefore = spacingBefore(kind, quotes: quotes, after: previous, previousQuotes: previousQuotes)
         var indent = CGFloat(quotes.count) * Self.quoteIndent
-        if kind.isListItem { indent += listIndent }
+        if kind.isListItem || kind.isInItem { indent += listIndent }
         if kind.isCode {
             indent += Self.codePaddingX
             style.tailIndent = -Self.codePaddingX

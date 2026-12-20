@@ -232,9 +232,9 @@ public final class EditorEngine {
             let end = endOfList(from: next)
             var paragraph: EditorParagraph? = next
             while let current = paragraph, current.content.location <= end.content.location {
-                if let currentPath = blockKind(of: current).listPath {
+                if let currentPath = treePath(of: current) {
                     let moved = path.levels + currentPath.levels[path.depth...]
-                    setKind(.listItem(currentPath.replacingLevels(Array(moved))), of: current)
+                    setTreePath(currentPath.replacingLevels(Array(moved)), of: current)
                 }
                 paragraph = self.next(current)
             }
@@ -262,6 +262,10 @@ public final class EditorEngine {
     public func insertParagraphBreak(replacing range: NSRange) -> Int {
         let marks = marksKeptOnSplit(range)
         let range = EditorText.graphemeAligned(range, in: string)
+        // Over a selection across paragraphs, ProseMirror's `splitListItem` does not run
+        // (the selection's ends are in two blocks) and `splitBlock` splits the joined
+        // paragraph inside the item (171-4).
+        let acrossParagraphs = range.length > 0 && paragraph(at: range.location) != paragraph(at: NSMaxRange(range))
         storage.beginEditing()
         defer { storage.endEditing() }
         // Tiptap runs its input rules on Enter too, reading it as "\n": `>`, three
@@ -282,19 +286,30 @@ public final class EditorEngine {
             pending = nil
             return codeReturn(at: start, in: original)
         }
-        if kind.isListItem, original.content.length == 0, !hasNestedItems(original) {
+        if kind.isListItem, original.content.length == 0, !hasNestedItems(original), !acrossParagraphs {
             return liftEmptyItem(original)
         }
-        if !kind.isListItem, original.content.length == 0, !quotes(of: original).isEmpty {
+        let inItemParagraph = kind.isInItem && kind.leafKind == .paragraph && ownQuotes(of: original).isEmpty
+        if inItemParagraph, original.content.length == 0, isLastInItem(original), !acrossParagraphs {
+            return liftEmptyBlockInItem(original)
+        }
+        if !kind.isListItem, original.content.length == 0, !ownQuotes(of: original).isEmpty {
             return liftEmptyBlock(original)
         }
         let atEnd = start >= NSMaxRange(original.content)
         let atStart = start == original.content.location
         let caret = replace(NSRange(location: start, length: 0), with: "\n", marks: [])
-        if case .heading = kind, atEnd {
+        if case .heading = kind.leafKind, atEnd {
             setKind(.paragraph, of: paragraph(at: caret))
         }
-        if kind.isChecked {
+        if acrossParagraphs, case .listItem(let path) = kind {
+            setKind(.inItem(levels: path.levels, leaf: .paragraph), of: paragraph(at: caret))
+        } else if inItemParagraph, !acrossParagraphs, let levels = kind.itemLevels {
+            // `splitListItem`: the rest of the item, from the caret on, is a new item.
+            setKind(.listItem(EditorListPath(levels)), of: paragraph(at: caret))
+            repairNesting()
+        }
+        if kind.isChecked, !acrossParagraphs {
             let fresh = atStart ? paragraph(at: start) : paragraph(at: caret)
             setKind(kind.unchecked, of: fresh)
         }
@@ -358,14 +373,25 @@ public final class EditorEngine {
         let selected = selectedParagraphs(selection)
         if selected.count == 1, let path = blockKind(of: selected[0]).listPath {
             let item = selected[0]
+            if blockAfterFirstParagraph(of: item) != nil {
+                // A long item (171-4): the first paragraph leaves the list as this kind
+                // and the paragraph after it starts the item. Only a paragraph can.
+                storage.beginEditing()
+                defer { storage.endEditing() }
+                guard promoteBlockAfterFirstParagraph(of: item) else { return false }
+                lift([item], to: kind)
+                repairNesting()
+                pending = nil
+                return true
+            }
             if hasNestedItems(item) {
                 guard path.depth > 1 else { return false }
                 storage.beginEditing()
                 let end = subtreeEnd(of: item)
                 var paragraph: EditorParagraph? = item
                 while let current = paragraph, current.content.location <= end.content.location {
-                    if let currentPath = blockKind(of: current).listPath {
-                        setKind(.listItem(currentPath.replacingLevels(Array(currentPath.levels[(path.depth - 1)...]))), of: current)
+                    if let currentPath = treePath(of: current) {
+                        setTreePath(currentPath.replacingLevels(Array(currentPath.levels[(path.depth - 1)...])), of: current)
                     }
                     paragraph = next(current)
                 }
@@ -391,7 +417,7 @@ public final class EditorEngine {
             if let done, paragraph.content.location >= done { continue }
             let current = blockKind(of: paragraph)
             guard !current.isListItem, !current.isRule else { continue }
-            if current == kind {
+            if current.leafKind == kind {
                 if acrossBlocks, align(of: paragraph) != nil {
                     setBlock(kind, quotes: quotes(of: paragraph), align: nil, of: paragraph)
                     changed = true
@@ -443,8 +469,19 @@ public final class EditorEngine {
         setBlock(kind, quotes: quotes, align: align(of: paragraph), of: paragraph)
     }
 
-    /// Gives a paragraph this kind in these quotes, with this alignment.
+    /// Gives a paragraph this kind in these quotes, with this alignment. A block inside an
+    /// item (171-4) given a paragraph, heading, code or rule kind stays inside its item;
+    /// only a list kind takes it out (`setBlockOutsideItem` lifts it out whole).
     func setBlock(_ kind: EditorBlockKind, quotes: [Int], align: TextAlign?, of paragraph: EditorParagraph) {
+        var kind = kind
+        if !kind.isListItem, !kind.isInItem, case .inItem = blockKind(of: paragraph) {
+            kind = blockKind(of: paragraph).withLeaf(kind)
+        }
+        setBlockOutsideItem(kind, quotes: quotes, align: align, of: paragraph)
+    }
+
+    /// Gives a paragraph exactly this kind, in these quotes, with this alignment.
+    func setBlockOutsideItem(_ kind: EditorBlockKind, quotes: [Int], align: TextAlign?, of paragraph: EditorParagraph) {
         let align = kind.holdsAlignment ? align : nil
         if paragraph.terminator == nil {
             lastBlock = kind

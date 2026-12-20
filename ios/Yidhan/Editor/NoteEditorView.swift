@@ -67,7 +67,7 @@ struct EditorToolbar: View {
                 } content: {
                     Image(systemName: "increase.indent")
                 }
-                ToolbarButton(isActive: false, isDisabled: !controller.currentBlock.isListItem, label: "Outdent") {
+                ToolbarButton(isActive: false, isDisabled: !NoteEditorController.inList(controller.currentBlock), label: "Outdent") {
                     controller.press(.shiftTab)
                 } content: {
                     Image(systemName: "decrease.indent")

@@ -7,7 +7,8 @@
 /// - Alignment (171-4): `style="text-align: X;"` on a paragraph or heading, wherever it
 ///   is, and no attribute for none.
 /// - Tags: `<p>`, `<h1>` to `<h3>`, `<ul>`, `<ol>`, `<li><p>…</p></li>`, with nested
-///   lists after the item's paragraph (`<li><p>…</p><ul>…</ul></li>`), `<strong>`,
+///   lists and any other blocks after the item's paragraph (`<li><p>…</p><ul>…</ul></li>`,
+///   171-4), `<strong>`,
 ///   `<code>`, `<em>`, `<s>`, `<u>`, `<mark>`, `<a>`, and `<br>` with no slash. No
 ///   attributes, except on a checklist, which is written exactly as `taskItemOpen` gives
 ///   it, and on a link, written as `linkOpen` gives it. Nothing between tags.
@@ -75,9 +76,7 @@ public enum NoteHTMLSerializer {
             out += openTag("p", item.align)
             writeInline(item.content, into: &out)
             out += "</p>"
-            for list in item.lists {
-                writeList(list.kind, items: list.items, into: &out)
-            }
+            out += serialize(EditableDocument(blocks: item.blocks))
             out += kind == .task ? "</div></li>" : "</li>"
         }
         out += kind == .ordered ? "</ol>" : "</ul>"
@@ -259,7 +258,7 @@ extension EditableDocument {
         EditableListItem(
             content: settlingWhitespace(item.content),
             align: item.align,
-            lists: item.lists.map { EditableNestedList(kind: $0.kind, items: $0.items.map(settlingWhitespace)) },
+            blocks: settlingWhitespace(item.blocks),
             checked: item.checked
         )
     }
