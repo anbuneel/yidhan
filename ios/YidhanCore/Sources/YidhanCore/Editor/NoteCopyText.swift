@@ -56,7 +56,7 @@ public enum NoteCopyText {
     private static func blockLines(_ blocks: [EditableBlock], into lines: inout [String]) {
         for block in blocks {
             switch block {
-            case .paragraph(let content), .heading(_, let content):
+            case .paragraph(let content, _), .heading(_, let content, _):
                 lines.append(line(content))
             case .bulletList(let items):
                 listLines(items, kind: .bullet, depth: 1, into: &lines)
@@ -89,8 +89,18 @@ public enum NoteCopyText {
             case .task: item.checked ? "[x] " : "[ ] "
             }
             lines.append(indent + marker + line(item.content))
-            for list in item.lists {
-                listLines(list.items, kind: list.kind, depth: depth + 1, into: &lines)
+            // The item's other blocks (171-4): a nested list two spaces further in, the
+            // rest at the item's indent with no marker, as a printed item's are.
+            for block in item.blocks {
+                if let (kind, items) = block.listItems {
+                    listLines(items, kind: kind, depth: depth + 1, into: &lines)
+                } else {
+                    var inner: [String] = []
+                    blockLines([block], into: &inner)
+                    for text in inner {
+                        lines.append(contentsOf: text.split(separator: "\n", omittingEmptySubsequences: false).map { indent + $0 })
+                    }
+                }
             }
         }
     }

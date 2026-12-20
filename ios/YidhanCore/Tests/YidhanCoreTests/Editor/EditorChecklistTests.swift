@@ -29,6 +29,17 @@ import Testing
         #expect(Self.tickedAncestors("tl 1", "tl 1/tl 2/x", "tl 1/tl 2/tl 3", "tl 1/tl 4") == [0, 0, 1, 0])
     }
 
+    /// A block inside an item (171-4) is inside the item: the item's own tick fades it,
+    /// as the web fades all of `li[data-checked="true"] > div`.
+    @Test func aBlockInsideATickedItemIsFadedByItsTick() {
+        #expect(Self.tickedAncestors("tl 1/x", "tl 1/p", "tl 1/pre 2", "tl 1") == [0, 1, 1, 0])
+        // Not by a ticked item it is not in: an earlier sibling, or one nested in it.
+        #expect(Self.tickedAncestors("tl 1/x", "tl 1", "tl 1/p") == [0, 0, 0])
+        #expect(Self.tickedAncestors("tl 1", "tl 1/tl 2/x", "tl 1/p") == [0, 0, 0])
+        // Inside a ticked nested item: faded once for each ticked item it is in.
+        #expect(Self.tickedAncestors("tl 1/x", "tl 1/tl 2/x", "tl 1/tl 2/p", "tl 1/p") == [0, 1, 2, 1])
+    }
+
     @Test func aTickedItemInsideATickedItemCountsTwice() {
         // The web's opacity compounds: what sits in two ticked items is faded twice.
         #expect(Self.tickedAncestors("tl 1/x", "tl 1/tl 2/x", "tl 1/tl 2/tl 3", "tl 1/tl 2/tl 3/ul 4", "tl 1/tl 2") == [0, 1, 2, 2, 1])
@@ -154,13 +165,14 @@ import Testing
     }
 
     @Test func aTickedItemLiftedOutOfItsChecklistIsSavedWithoutATick() throws {
-        // Shift-Tab in a ticked item nested in a bullet item makes it a bullet item.
+        // Shift-Tab in a ticked item nested in a bullet item makes it a second paragraph
+        // of the bullet item, as the web does (171-4); its tick goes.
         let driver = try EditorDriver("<ul><li><p>a</p>\(Self.checklist(Self.item("b", checked: true)))</li></ul><p></p>")
         driver.at(driver.offset([1, 0]))
         driver.press(.shiftTab)
-        #expect(driver.saved == "<ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>")
-        driver.press(.tab)
-        #expect(driver.saved == "<ul><li><p>a</p><ul><li><p>b</p></li></ul></li></ul><p></p>")
+        #expect(driver.saved == "<ul><li><p>a</p><p>b</p></li></ul><p></p>")
+        driver.press(.shiftTab)
+        #expect(driver.saved == "<p>a</p><p>b</p><p></p>")
     }
 
     // MARK: A list command acts on the list the selection starts in

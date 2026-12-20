@@ -132,10 +132,22 @@ final class EditorDriver {
         case "horizontalRule":
             if let caret = engine.insertHorizontalRule(at: selection) { at(caret) }
             changed = true
+        case "alignCenter": changed = engine.toggleCenter(for: selection)
         default: preconditionFailure("unknown command \(name)")
         }
         session.contentDidChange()
         return changed
+    }
+
+    /// TextAlign's shortcuts (171-4): each sets one alignment.
+    static func shortcutAlignment(named name: String) -> TextAlign? {
+        switch name {
+        case "Mod-Shift-l": .left
+        case "Mod-Shift-e": .center
+        case "Mod-Shift-r": .right
+        case "Mod-Shift-j": .justify
+        default: nil
+        }
     }
 
     static func key(named name: String) -> EditorKey {
@@ -164,6 +176,9 @@ final class EditorDriver {
                 hardBreak()
             } else if name == "Mod-Shift-b" {
                 command("blockquote")
+            } else if let align = Self.shortcutAlignment(named: name) {
+                engine.setAlignment(align, for: selection)
+                session.contentDidChange()
             } else {
                 press(Self.key(named: name))
             }

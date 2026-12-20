@@ -126,7 +126,19 @@ extension EditorEngine {
             repairNesting()
             return rule.content.location
         }
+        if blockKind(of: rule).isInItem, previous(rule) != nil {
+            // The last block of the note, inside an item (171-4): the list is the note's
+            // last block now, so the web's trailing paragraph takes the caret. The
+            // rule's paragraph becomes that paragraph.
+            storage.deleteCharacters(in: rule.content)
+            lastBlock = .paragraph
+            lastQuotes = []
+            lastAlign = nil
+            repairNesting()
+            return rule.content.location
+        }
         if let before = previous(rule), let terminator = before.terminator {
+            lastAlign = align(of: before)
             lastBlock = blockKind(of: before)
             lastQuotes = quotes(of: before)
             storage.deleteCharacters(in: NSRange(location: terminator, length: storage.length - terminator))
@@ -135,29 +147,33 @@ extension EditorEngine {
             return terminator
         }
         lastBlock = .paragraph
+        lastAlign = nil
         storage.deleteCharacters(in: NSRange(location: 0, length: storage.length))
         return 0
     }
 
-    /// Inserts a rule paragraph before `paragraph`, in its quotes. Returns where
-    /// `paragraph` starts now.
+    /// Inserts a rule paragraph before `paragraph`, in its quotes and in its item.
+    /// Returns where `paragraph` starts now. Never before an item's first paragraph.
     func insertRule(before paragraph: EditorParagraph) -> Int {
-        let value = EditorText.blockValue(.horizontalRule, quotes: quotes(of: paragraph))
+        let value = EditorText.blockValue(kindBeside(paragraph, .horizontalRule), quotes: quotes(of: paragraph))
         storage.insert(NSAttributedString(string: EditorText.ruleString + "\n", attributes: [.yidhanBlock: value]), at: paragraph.content.location)
         return paragraph.content.location + 2
     }
 
-    /// Inserts an empty paragraph after `paragraph`, in its quotes. Returns its start.
+    /// Inserts an empty paragraph after `paragraph`, in its quotes and in its item
+    /// (171-4). Returns its start.
     func insertEmptyParagraph(after paragraph: EditorParagraph) -> Int {
         let quotes = self.quotes(of: paragraph)
+        let kind = kindBeside(paragraph, .paragraph)
         let end = NSMaxRange(paragraph.content)
         if paragraph.terminator == nil {
             // The paragraph keeps its kind on the new `\n`; the new one is the last.
             storage.insert(NSAttributedString(string: "\n", attributes: [.yidhanBlock: blockValue(of: paragraph)]), at: end)
-            lastBlock = .paragraph
+            lastBlock = kind
             lastQuotes = quotes
+            lastAlign = nil
         } else {
-            storage.insert(NSAttributedString(string: "\n", attributes: [.yidhanBlock: EditorText.blockValue(.paragraph, quotes: quotes)]), at: end + 1)
+            storage.insert(NSAttributedString(string: "\n", attributes: [.yidhanBlock: EditorText.blockValue(kind, quotes: quotes)]), at: end + 1)
         }
         return end + 1
     }
@@ -297,7 +313,13 @@ extension EditorEngine {
         let allQuotes = selected.map(quotes(of:))
         let shared = allQuotes.dropFirst().reduce(allQuotes[0].count) { min($0, Self.sharedPrefix(allQuotes[0], $1)) }
         let common = Array(allQuotes[0].prefix(shared))
-        let inItems = itemRange(selected) != nil && allQuotes.allSatisfy { $0 == allQuotes[0] }
+        // Blocks inside an item (171-4) take a quote of their own inside it, and leave
+        // only the quotes inside it.
+        let inItem = selected.contains { blockKind(of: $0).isInItem }
+        if inItem, isInQuote(selection), selected.contains(where: { blockKind(of: $0).isInItem && ownQuotes(of: $0).isEmpty }) {
+            return false
+        }
+        let inItems = !inItem && itemRange(selected) != nil && allQuotes.allSatisfy { $0 == allQuotes[0] }
         storage.beginEditing()
         defer { storage.endEditing() }
         pending = nil
@@ -318,7 +340,17 @@ extension EditorEngine {
             return true
         }
         if inItems { return false }
-        let (first, last) = widened(firstSelected, lastSelected, toLevel: common.count)
+        // From a block inside an item to a block outside that item, the web wraps at the
+        // level both share: the whole list goes into the quote (171-4).
+        let holders = Set(selected.map { blockKind(of: $0).isInItem ? holderItem(of: $0)?.content.location : nil })
+        let wholeLists = inItem && (holders.count > 1 || holders.contains(nil))
+        // All in one list, the level both ends share is the list itself, where a quote
+        // cannot go: nothing changes, as on the web.
+        if wholeLists, Set(selected.map { treePath(of: $0)?.levels.first?.number }).count == 1,
+           treePath(of: firstSelected) != nil {
+            return false
+        }
+        let (first, last) = widened(firstSelected, lastSelected, toLevel: common.count, wholeLists: wholeLists)
         let fresh = newListNumber()
         setQuotes(from: first, through: last) { quotes in
             var quotes = quotes
@@ -332,7 +364,15 @@ extension EditorEngine {
     /// The paragraphs from `first` to `last`, widened to whole blocks at quote depth
     /// `level`: a paragraph deeper in a quote takes that whole quote, a list item its
     /// whole list, a code line its whole block.
-    private func widened(_ first: EditorParagraph, _ last: EditorParagraph, toLevel level: Int) -> (EditorParagraph, EditorParagraph) {
+    private func widened(_ first: EditorParagraph, _ last: EditorParagraph, toLevel level: Int, wholeLists: Bool = false) -> (EditorParagraph, EditorParagraph) {
+        /// The item that stands for a paragraph: itself, or with `wholeLists`, the item a
+        /// block inside an item is in.
+        func item(_ paragraph: EditorParagraph) -> EditorParagraph? {
+            let kind = blockKind(of: paragraph)
+            if kind.isListItem { return paragraph }
+            if wholeLists, kind.isInItem { return holderItem(of: paragraph) }
+            return nil
+        }
         func start(of paragraph: EditorParagraph) -> EditorParagraph {
             let quotes = self.quotes(of: paragraph)
             if quotes.count > level {
@@ -341,15 +381,13 @@ extension EditorEngine {
                 while let before = previous(first), self.quotes(of: before).starts(with: prefix) { first = before }
                 return first
             }
-            let kind = blockKind(of: paragraph)
-            if kind.isListItem { return startOfList(from: topLevelItem(paragraph)) }
+            if let item = item(paragraph) { return startOfList(from: topLevelItem(item)) }
             return blockSpan(of: paragraph).first
         }
         func end(of paragraph: EditorParagraph) -> EditorParagraph {
             let quotes = self.quotes(of: paragraph)
             if quotes.count > level { return endOfQuote(Array(quotes.prefix(level + 1)), from: paragraph) }
-            let kind = blockKind(of: paragraph)
-            if kind.isListItem { return endOfList(from: topLevelItem(paragraph)) }
+            if let item = item(paragraph) { return endOfList(from: topLevelItem(item)) }
             return blockSpan(of: paragraph).last
         }
         return (start(of: first), end(of: last))
@@ -357,7 +395,8 @@ extension EditorEngine {
 
     private func topLevelItem(_ item: EditorParagraph) -> EditorParagraph {
         var current = item
-        while let path = blockKind(of: current).listPath, path.depth > 1, let before = previous(current) { current = before }
+        // On the tree path, so a block inside an item (171-4) does not stop the walk.
+        while let path = treePath(of: current), path.depth > 1, let before = previous(current) { current = before }
         return current
     }
 
@@ -394,6 +433,10 @@ extension EditorEngine {
             let kind = blockKind(of: paragraph)
             if kind.isCode { continue }
             if kind.isListItem && !onlyItems { continue }
+            if kind.isListItem, blockAfterFirstParagraph(of: paragraph) != nil {
+                // A long item (171-4): the paragraph after the first starts the item.
+                guard promoteBlockAfterFirstParagraph(of: paragraph) else { continue }
+            }
             let quotes = onlyItems ? [] : self.quotes(of: paragraph)
             setBlock(.codeBlock(newListNumber()), quotes: quotes, of: paragraph)
             settleCode(in: paragraph)
@@ -414,10 +457,10 @@ extension EditorEngine {
         normalize(NSRange(location: first.content.location, length: 0))
     }
 
-    /// Whether the Rule button can insert a rule here: not in a list item, where the web
-    /// puts the rule inside the item (outside the subset).
+    /// Whether the Rule button can insert a rule here: anywhere. In a list item the rule
+    /// goes inside the item, after its first paragraph (171-4).
     public func canInsertRule(at selection: NSRange) -> Bool {
-        !blockKind(of: paragraph(at: selection.location)).isListItem
+        true
     }
 
     /// The Rule button: Tiptap's `setHorizontalRule`. A selection is deleted first. The
@@ -436,17 +479,30 @@ extension EditorEngine {
         let caret = selection.length > 0 ? deleteSelection(selection) : selection.location
         let current = paragraph(at: caret)
         let kind = blockKind(of: current)
-        guard !kind.isListItem else { return caret }
+        // In a list item the rule goes inside the item (171-4). An item starts with a
+        // paragraph, so at its start or in an empty one the paragraph stays, before it.
+        let isItem = kind.isListItem
         let quotes = self.quotes(of: current)
-        let ruleValue = EditorText.blockValue(.horizontalRule, quotes: quotes)
+        let ruleValue = EditorText.blockValue(kindBeside(current, .horizontalRule), quotes: quotes)
         let rule: Int
         if kind.isRule {
             rule = current.content.location
+        } else if isItem, current.content.length == 0 {
+            storage.insert(NSAttributedString(string: "\n", attributes: [.yidhanBlock: blockValue(of: current)]), at: caret)
+            storage.insert(NSAttributedString(string: EditorText.ruleString, attributes: [.yidhanBlock: ruleValue]), at: caret + 1)
+            rule = caret + 1
+            if let terminator = paragraph(at: rule).terminator {
+                storage.addAttribute(.yidhanBlock, value: ruleValue, range: NSRange(location: terminator, length: 1))
+            } else {
+                lastBlock = kindBeside(current, .horizontalRule)
+                lastQuotes = quotes
+                lastAlign = nil
+            }
         } else if current.content.length == 0 && !isMultilineCode(current) {
             storage.replaceCharacters(in: current.content, with: NSAttributedString(string: EditorText.ruleString, attributes: [.yidhanBlock: ruleValue]))
             setBlock(.horizontalRule, quotes: quotes, of: paragraph(at: current.content.location))
             rule = current.content.location
-        } else if caret == current.content.location {
+        } else if caret == current.content.location, !isItem {
             insertRule(before: current)
             rule = current.content.location
         } else {
@@ -461,14 +517,23 @@ extension EditorEngine {
             if let terminator = paragraph(at: rule).terminator {
                 storage.addAttribute(.yidhanBlock, value: ruleValue, range: NSRange(location: terminator, length: 1))
             } else {
-                lastBlock = .horizontalRule
+                lastBlock = kindBeside(current, .horizontalRule)
                 lastQuotes = quotes
+                lastAlign = nil
+            }
+            // The rest of an item's first paragraph stays in the item, after the rule.
+            if isItem, !atEnd, let rest = next(paragraph(at: rule)) {
+                setKind(kindBeside(current, .paragraph), of: rest)
             }
         }
         normalize(NSRange(location: current.content.location, length: rule - current.content.location + 1))
         repairNesting()
         let ruleParagraph = paragraph(at: rule)
-        if let after = next(ruleParagraph), self.quotes(of: after).starts(with: quotes) {
+        // The caret goes to the block after the rule when it is in the same quote and,
+        // inside an item, in the same item.
+        let ruleLevels = blockKind(of: ruleParagraph).itemLevels
+        if let after = next(ruleParagraph), self.quotes(of: after).starts(with: quotes),
+           ruleLevels.map({ levels in treePath(of: after).map { $0.depth > levels.count && $0.levels.starts(with: levels) } ?? false }) ?? true {
             return after.content.location
         }
         let fresh = insertEmptyParagraph(after: ruleParagraph)
@@ -491,7 +556,10 @@ extension EditorEngine {
         guard typed.length > 0 else { return nil }
         let paragraph = self.paragraph(at: selection.location)
         let kind = blockKind(of: paragraph)
-        guard kind == .paragraph || { if case .heading = kind { return true } else { return false } }() else { return nil }
+        // Inside an item past its first paragraph, as anywhere (171-4); in an item's
+        // first paragraph only the rule, which goes after it, inside the item.
+        let leaf = kind.isListItem ? .paragraph : kind.leafKind
+        guard leaf == .paragraph || { if case .heading = leaf { return true } else { return false } }() else { return nil }
         let offset = selection.location - paragraph.content.location
         guard offset <= 64 else { return nil }
         if offset > 0, EditorText.marks(at: selection.location - 1, in: storage).contains(.code) { return nil }
@@ -510,6 +578,7 @@ extension EditorEngine {
         } else {
             return nil
         }
+        if kind.isListItem, rule != .horizontalRule { return nil }
         return (rule, NSRange(location: paragraph.content.location, length: offset + typed.length))
     }
 
@@ -542,6 +611,10 @@ extension EditorEngine {
             pending = nil
             return current.content.location
         case .horizontalRule:
+            if blockKind(of: current).isListItem {
+                // After the item's first paragraph, inside the item (171-4).
+                return insertHorizontalRule(at: NSRange(location: current.content.location, length: 0)) ?? current.content.location
+            }
             let caret = insertRule(before: current)
             normalize(NSRange(location: current.content.location, length: 2))
             repairNesting()
@@ -584,25 +657,25 @@ extension EditorEngine {
             var repairedKind = kind
             if let number = kind.codeNumber {
                 if let open = code, open.original == number, open.quotes == repaired {
-                    repairedKind = .codeBlock(open.repaired)
+                    repairedKind = kind.withLeaf(.codeBlock(open.repaired))
                 } else {
                     let fresh = seenCode.contains(number) ? newListNumber() : number
                     seenCode.insert(number)
                     seenCode.insert(fresh)
                     code = (number, fresh, repaired)
-                    repairedKind = .codeBlock(fresh)
+                    repairedKind = kind.withLeaf(.codeBlock(fresh))
                 }
                 if current.content.length > 0, hasMarks(in: current.content) { EditorText.setMarks([], range: current.content, in: storage) }
             } else {
                 code = nil
             }
             if kind.isRule, string.substring(with: current.content) != EditorText.ruleString {
-                repairedKind = .paragraph
+                repairedKind = kind.withLeaf(.paragraph)
             }
             if repairedKind != kind || repaired != original {
                 setBlock(repairedKind, quotes: repaired, of: current)
             }
-            if kind.isRule, repairedKind == .paragraph { removeRuleCharacters(in: current) }
+            if kind.isRule, !repairedKind.isRule { removeRuleCharacters(in: current) }
             paragraph = next(self.paragraph(at: current.content.location))
         }
     }

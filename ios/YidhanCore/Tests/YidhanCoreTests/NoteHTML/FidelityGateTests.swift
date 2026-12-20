@@ -27,22 +27,24 @@ private func model(_ html: String) -> EditableDocument? {
         ("<pre>plain</pre><p></p>", .notStoredForm),
         ("<pre><code>a\u{2028}b</code></pre><p></p>", .whitespace),
         ("<blockquote></blockquote><p></p>", .notStoredForm),
-        ("<blockquote><p style=\"text-align: center;\">c</p></blockquote><p></p>", .textAlign),
-        ("<blockquote><ul><li><p>a</p><p>b</p></li></ul></blockquote><p></p>", .listItemContent),
-        ("<p style=\"text-align: center;\"><u>centred</u></p>", .textAlign),
-        ("<ul><li><p><u>one</u></p><p><code>two</code></p></li></ul><p></p>", .listItemContent),
+        ("<blockquote><p style=\"text-align:center;\">c</p></blockquote><p></p>", .textAlign),
+        ("<blockquote><ul><li><p>a</p><blockquote><ul><li><p>b</p></li></ul></blockquote></li></ul></blockquote><p></p>", .listItemContent),
+        ("<p style=\"text-align: centre;\"><u>centred</u></p>", .textAlign),
+        ("<ul><li><p><u>one</u></p><blockquote><ul><li><p><code>two</code></p></li></ul></blockquote></li></ul><p></p>", .listItemContent),
         ("<blockquote style=\"text-align: center;\"><p>quote</p></blockquote><p></p>", .attribute),
         ("<p>a</p><hr/><p>b</p>", .notStoredForm),
-        ("<p style=\"text-align: center;\">centred</p>", .textAlign),
-        ("<h2 style=\"text-align: right;\">right</h2><p></p>", .textAlign),
+        ("<p style=\"text-align: start;\">centred</p>", .textAlign),
+        ("<h2 style=\"TEXT-ALIGN: right;\">right</h2><p></p>", .textAlign),
+        ("<p style=\"text-align: center; color: red;\">two</p>", .textAlign),
+        ("<p style=\"color: red;\">red</p>", .attribute),
         ("<h4>four</h4>", .headingLevel),
-        ("<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>todo</p><p>two</p></div></li></ul><p></p>", .listItemContent),
-        ("<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p><u>done</u></p><p>two</p></div></li></ul><p></p>", .listItemContent),
-        ("<ul><li><p>outer</p><ul><li><p>one</p><p>two</p></li></ul></li></ul><p></p>", .listItemContent),
-        ("<ul><li><p>outer</p><ul><li><p>inner</p></li></ul><p>after</p></li></ul><p></p>", .listItemContent),
+        ("<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><h2>todo</h2><p>two</p></div></li></ul><p></p>", .listItemContent),
+        ("<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p><u>done</u></p><blockquote><p>q</p><ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>two</p></div></li></ul></blockquote></div></li></ul><p></p>", .listItemContent),
+        ("<ul><li><p>outer</p><ul><li><hr><p>two</p></li></ul></li></ul><p></p>", .listItemContent),
+        ("<ul><li><p>outer</p><ul><li><p>inner</p></li></ul><blockquote><ol><li><p>after</p></li></ol></blockquote></li></ul><p></p>", .listItemContent),
         ("<ul><li><p>outer</p><ul><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"javascript:alert(1)\">inner</a></p></li></ul></li></ul><p></p>", .link),
-        ("<ul><li><p>outer</p><ul><li><p>inner</p><blockquote><p>q</p></blockquote></li></ul></li></ul><p></p>", .listItemContent),
-        ("<ul><li><p>one</p><p>two</p></li></ul><p></p>", .listItemContent),
+        ("<ul><li><p>outer</p><ul><li><p>inner</p><blockquote><blockquote><ul><li><p>q</p></li></ul></blockquote></blockquote></li></ul></li></ul><p></p>", .listItemContent),
+        ("<ul><li><h2>one</h2><p>two</p></li></ul><p></p>", .listItemContent),
     ])
     func featureOutsideTheSubsetIsReadOnly(html: String, expected: ReadOnlyReason) {
         #expect(reason(html) == expected)
@@ -102,6 +104,21 @@ private func model(_ html: String) -> EditableDocument? {
     /// with their bytes unchanged.
     @Test(arguments: ["<p>a</p><h1></h1>", "<ul><li><p>a</p></li><li><p></p></li></ul>", "<h2></h2>", "<ol><li><p></p></li></ol>"])
     func aNoteEndingInAnEmptyBlockIsEditable(html: String) throws {
+        let document = try #require(model(html))
+        #expect(NoteHTMLSerializer.serialize(document).utf8.elementsEqual(html.utf8))
+    }
+
+    /// Long items (171-4): an item that holds blocks after its first paragraph opens
+    /// editable, and the serializer writes it back byte for byte. Close to the read-only
+    /// forms above: a quote in an item, but no list in that quote.
+    @Test(arguments: [
+        "<ul><li><p>one</p><p>two</p></li></ul><p></p>",
+        "<ul><li><p>a</p><blockquote><p>q</p><blockquote><p>r</p></blockquote></blockquote></li></ul><p></p>",
+        "<ul><li><p>a</p><ul><li><p>b</p></li></ul><p>c</p><hr><pre><code>d</code></pre><h3>e</h3></li></ul><p></p>",
+        "<blockquote><ol><li><p>a</p><p style=\"text-align: right;\">b</p></li></ol></blockquote><p></p>",
+        "<ul><li><p>a</p><p></p></li></ul>",
+    ])
+    func aLongItemIsEditable(html: String) throws {
         let document = try #require(model(html))
         #expect(NoteHTMLSerializer.serialize(document).utf8.elementsEqual(html.utf8))
     }

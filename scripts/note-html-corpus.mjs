@@ -113,8 +113,8 @@ function spikeNotEditable() {
     editor('spike/blockquote', '<blockquote><p>quote</p></blockquote>', 'editable'),
     editor('spike/horizontalRule', '<p>a</p><hr><p>b</p>', 'editable'),
     imported('spike/heading4', '<h4>four</h4>', 'headingLevel'),
-    editor('spike/textAlign', '<p style="text-align: center;">centred</p>', 'textAlign'),
-    editor('spike/twoParagraphItem', '<ul><li><p>one</p><p>two</p></li></ul><p></p>', 'listItemContent'),
+    editor('spike/textAlign', '<p style="text-align: center;">centred</p>', 'editable'),
+    editor('spike/twoParagraphItem', '<ul><li><p>one</p><p>two</p></li></ul><p></p>', 'editable'),
     verbatim('spike/orderedStart', '<ol start="3"><li><p>three</p></li></ol><p></p>', 'notStoredForm'),
     imported('spike/unknownTag', '<p><span>x</span></p>', 'otherElement'),
     verbatim('spike/unknownAttribute', '<p class="x">x</p>', 'notStoredForm'),
@@ -176,13 +176,13 @@ function everyNodeAndMark() {
     editor('mark/javascriptLinkDroppedByEditor', '<p><a href="javascript:alert(1)">x</a></p>', 'editable'),
     imported('mark/javascriptLinkThroughSanitizer', '<p><a href="javascript:alert(1)">x</a></p>', 'link'),
     ...['left', 'center', 'right', 'justify'].flatMap((align) => [
-      editor(`align/p-${align}`, `<p style="text-align: ${align};">aligned</p>`, 'textAlign'),
-      editor(`align/h1-${align}`, `<h1 style="text-align: ${align};">aligned</h1><p></p>`, 'textAlign'),
+      editor(`align/p-${align}`, `<p style="text-align: ${align};">aligned</p>`, 'editable'),
+      editor(`align/h1-${align}`, `<h1 style="text-align: ${align};">aligned</h1><p></p>`, 'editable'),
     ]),
-    editor('align/h2-center', '<h2 style="text-align: center;">aligned</h2><p></p>', 'textAlign'),
-    editor('align/h3-right', '<h3 style="text-align: right;">aligned</h3><p></p>', 'textAlign'),
+    editor('align/h2-center', '<h2 style="text-align: center;">aligned</h2><p></p>', 'editable'),
+    editor('align/h3-right', '<h3 style="text-align: right;">aligned</h3><p></p>', 'editable'),
     imported('align/blockquote', '<blockquote style="text-align: center;"><p>q</p></blockquote>', 'attribute'),
-    editor('mixed/everything', '<h1>Title</h1><p>Some <strong>bold</strong>, <em>italic</em>, <u>under</u>, <s>struck</s>, <code>code</code>, <mark>marked</mark> and <a href="https://example.com">a link</a>.</p><ul><li><p>bullet</p></li></ul><ol><li><p>ordered</p></li></ol><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>task</p></li></ul><blockquote><p>quote</p></blockquote><pre><code>code</code></pre><hr><p style="text-align: center;">centred</p>', 'textAlign'),
+    editor('mixed/everything', '<h1>Title</h1><p>Some <strong>bold</strong>, <em>italic</em>, <u>under</u>, <s>struck</s>, <code>code</code>, <mark>marked</mark> and <a href="https://example.com">a link</a>.</p><ul><li><p>bullet</p></li></ul><ol><li><p>ordered</p></li></ol><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>task</p></li></ul><blockquote><p>quote</p></blockquote><pre><code>code</code></pre><hr><p style="text-align: center;">centred</p>', 'editable'),
   ];
 }
 
@@ -371,16 +371,16 @@ function nestedLists() {
     editor('nested/taskListInOrdered', `${ol(li('a', task('b')))}<p></p>`, 'editable'),
     editor('nested/bulletInTaskItem', '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>a</p><ul><li><p>b</p></li></ul></li></ul><p></p>', 'editable'),
     // Still read-only: what else an item can hold, and what the nested items hold.
-    editor('nested/paragraphAfterNestedList', `${ul('<li><p>a</p><ul><li><p>b</p></li></ul><p>c</p></li>')}<p></p>`, 'listItemContent'),
-    editor('nested/twoParagraphsThenList', `${ul('<li><p>a</p><p>b</p><ul><li><p>c</p></li></ul></li>')}<p></p>`, 'listItemContent'),
-    editor('nested/twoParagraphsInNestedItem', `${ul(li('a', ul('<li><p>b</p><p>c</p></li>')))}<p></p>`, 'listItemContent'),
-    editor('nested/blockquoteInNestedItem', `${ul(li('a', ul('<li><p>b</p><blockquote><p>q</p></blockquote></li>')))}<p></p>`, 'listItemContent'),
-    editor('nested/headingAfterNestedList', `${ul('<li><p>a</p><ul><li><p>b</p></li></ul><h2>h</h2></li>')}<p></p>`, 'listItemContent'),
+    editor('nested/paragraphAfterNestedList', `${ul('<li><p>a</p><ul><li><p>b</p></li></ul><p>c</p></li>')}<p></p>`, 'editable'),
+    editor('nested/twoParagraphsThenList', `${ul('<li><p>a</p><p>b</p><ul><li><p>c</p></li></ul></li>')}<p></p>`, 'editable'),
+    editor('nested/twoParagraphsInNestedItem', `${ul(li('a', ul('<li><p>b</p><p>c</p></li>')))}<p></p>`, 'editable'),
+    editor('nested/blockquoteInNestedItem', `${ul(li('a', ul('<li><p>b</p><blockquote><p>q</p></blockquote></li>')))}<p></p>`, 'editable'),
+    editor('nested/headingAfterNestedList', `${ul('<li><p>a</p><ul><li><p>b</p></li></ul><h2>h</h2></li>')}<p></p>`, 'editable'),
     editor('nested/linkInNestedItem', `${ul(li('a', ul(li('<a href="https://example.com">b</a>'))))}<p></p>`, 'editable'),
     editor('nested/codeInNestedItem', `${ul(li('a', ul(li('<code>b</code>'))))}<p></p>`, 'editable'),
-    editor('nested/codeBlockInNestedItem', `${ul(li('a', ul('<li><p>b</p><pre><code>c</code></pre></li>')))}<p></p>`, 'listItemContent'),
+    editor('nested/codeBlockInNestedItem', `${ul(li('a', ul('<li><p>b</p><pre><code>c</code></pre></li>')))}<p></p>`, 'editable'),
     editor('nested/underlineInNestedItem', `${ul(li('a', ul(li('<u>b</u>'))))}<p></p>`, 'editable'),
-    editor('nested/alignedNestedItem', `${ul(li('a', ul('<li><p style="text-align: center;">b</p></li>')))}<p></p>`, 'textAlign'),
+    editor('nested/alignedNestedItem', `${ul(li('a', ul('<li><p style="text-align: center;">b</p></li>')))}<p></p>`, 'editable'),
     imported('nested/emptyNestedList', '<ul><li><p>a</p><ul></ul></li></ul><p></p>', 'emptyList'),
     imported('nested/attributeOnNestedList', '<ul><li><p>a</p><ul data-type="x"><li><p>b</p></li></ul></li></ul><p></p>', 'attribute'),
     imported('nested/newlineInNestedList', '<ul><li><p>a</p>\n<ul><li><p>b</p></li></ul></li></ul><p></p>', 'notStoredForm'),
@@ -394,7 +394,7 @@ function refusals() {
     // The editor lifts the heading out of the item and leaves an empty paragraph there.
     editor('refuse/headingInListItemByEditor', '<ul><li><h2>head</h2></li></ul><p></p>', 'editable'),
     imported('refuse/headingInListItem', '<ul><li><h2>head</h2></li></ul><p></p>', 'listItemContent'),
-    editor('refuse/blockquoteInListItem', '<ul><li><p>a</p><blockquote><p>b</p></blockquote></li></ul><p></p>', 'listItemContent'),
+    editor('refuse/blockquoteInListItem', '<ul><li><p>a</p><blockquote><p>b</p></blockquote></li></ul><p></p>', 'editable'),
         verbatim('refuse/boldTagB', '<p><b>x</b></p>', 'notStoredForm'),
     verbatim('refuse/italicTagI', '<p><i>x</i></p>', 'notStoredForm'),
     imported('refuse/emptyMark', '<p><strong></strong></p>', 'notStoredForm'),
@@ -413,7 +413,7 @@ function refusals() {
     verbatim('refuse/uppercaseTag', '<P>x</P>', 'notStoredForm'),
     verbatim('refuse/styleNotTextAlign', '<p style="color: red;">x</p>', 'attribute'),
     verbatim('refuse/unknownAttributeOnHeading', '<h1 id="x">x</h1><p></p>', 'notStoredForm'),
-    verbatim('refuse/singleQuotedAttribute', "<p style='text-align: center;'>x</p>", 'textAlign'),
+    verbatim('refuse/singleQuotedAttribute', "<p style='text-align: center;'>x</p>", 'notStoredForm'),
     verbatim('refuse/unclosedParagraph', '<p>x', 'notStoredForm'),
     verbatim('refuse/comment', '<p>a<!-- note -->b</p>', 'notStoredForm'),
     verbatim('refuse/script', '<p>a</p><script>alert(1)</script>', 'notStoredForm'),
@@ -435,8 +435,8 @@ function refusals() {
     editor('mixed/codeMarkWithQuote', '<p><code>a</code></p><blockquote><p>q</p></blockquote>', 'editable'),
     editor('mixed/highlightWithCodeBlock', '<p><mark>a</mark></p><pre><code>x</code></pre><p></p>', 'editable'),
     editor('mixed/strikeWithRule', '<p><s>a</s></p><hr><p>b</p>', 'editable'),
-    editor('refuse/underlineAligned', '<p style="text-align: center;"><u>a</u></p>', 'textAlign'),
-    editor('refuse/marksInATwoParagraphItem', '<ul><li><p><u>a</u></p><p><code>b</code></p></li></ul><p></p>', 'listItemContent'),
+    editor('refuse/underlineAligned', '<p style="text-align: center;"><u>a</u></p>', 'editable'),
+    editor('refuse/marksInATwoParagraphItem', '<ul><li><p><u>a</u></p><p><code>b</code></p></li></ul><p></p>', 'editable'),
     imported('refuse/underlineInHeadingFour', '<h4><u>a</u></h4>', 'headingLevel'),
     verbatim('refuse/nbspLiteral', '<p>a b</p>', 'notStoredForm'),
   ];
@@ -455,8 +455,6 @@ function listEdits() {
   const command = (name) => ({ command: name });
   const ul = (...items) => `<ul>${items.map((item) => `<li><p>${item}</p></li>`).join('')}</ul>`;
   const ol = (...items) => `<ol>${items.map((item) => `<li><p>${item}</p></li>`).join('')}</ol>`;
-  const twoParagraphItem = 'The web puts two paragraphs in one item, which v1 cannot hold. iOS joins them into one.';
-  const outsideSubset = (stored, why, caret) => ({ stored, ...(caret ? { caret } : {}), why, reason: 'outsideSubset' });
   return [
     // Return
     edit('list/returnInsideItem', `${ul('abcd', 'x')}<p></p>`, [at(0, 2), key('Enter')]),
@@ -479,10 +477,8 @@ function listEdits() {
     edit('list/returnBeforeBoldHardBreak', `${ul('<strong>a<br>b</strong>')}<p></p>`, [at(0, 1), key('Enter')]),
     edit('list/returnOverSelectionInItem', `${ul('abcd')}<p></p>`, [select([0, 1], [0, 3]), key('Enter')]),
     edit('list/returnOverSelectionParagraphToItem', `<p>abcd</p>${ul('efgh')}<p></p>`, [select([0, 2], [1, 2]), key('Enter')]),
-    edit('list/returnOverSelectionAcrossItems', `${ul('abcd', 'efgh')}<p></p>`, [select([0, 2], [1, 2]), key('Enter')],
-      outsideSubset(`${ul('ab', 'gh')}<p></p>`, twoParagraphItem.replace('iOS joins them into one.', 'iOS deletes the selection, then splits the item.'))),
-    edit('list/returnOverSelectionItemToParagraph', `${ul('abcd')}<p>efgh</p>`, [select([0, 2], [1, 2]), key('Enter')],
-      outsideSubset(`${ul('ab', 'gh')}<p></p>`, twoParagraphItem.replace('iOS joins them into one.', 'iOS deletes the selection, then splits the item.'))),
+    edit('list/returnOverSelectionAcrossItems', `${ul('abcd', 'efgh')}<p></p>`, [select([0, 2], [1, 2]), key('Enter')]),
+    edit('list/returnOverSelectionItemToParagraph', `${ul('abcd')}<p>efgh</p>`, [select([0, 2], [1, 2]), key('Enter')]),
     edit('list/liftedThenTyped', `${ol('a', '', 'c')}<p></p>`, [at(1, 0), key('Enter'), type('x')]),
     edit('list/liftedThenBackspace', `${ol('a', '', 'c')}<p></p>`, [at(1, 0), key('Enter'), key('Backspace')]),
     edit('list/liftedThenDelete', `${ol('a', '', 'c')}<p></p>`, [at(1, 0), key('Enter'), key('Delete')]),
@@ -524,8 +520,7 @@ function listEdits() {
     edit('list/deleteAtEndOfLastItemBeforeEmptyHeading', `${ul('ab')}<h2></h2><p>z</p>`, [at(0, 2), key('Delete')]),
     edit('list/deleteInEmptyLastItemMovesTheCaret', `${ul('a', '')}<p>cd</p>`, [at(1, 0), key('Delete')]),
     edit('list/deleteInEmptyOnlyItemMovesTheCaret', `${ul('')}<p>cd</p>`, [at(0, 0), key('Delete')]),
-    edit('list/deleteAtEndOfLastItemBeforeAnotherList', `${ul('ab')}${ol('cd', 'ef')}<p></p>`, [at(0, 2), key('Delete')],
-      outsideSubset(`${ul('abcd', 'ef')}<p></p>`, twoParagraphItem)),
+    edit('list/deleteAtEndOfLastItemBeforeAnotherList', `${ul('ab')}${ol('cd', 'ef')}<p></p>`, [at(0, 2), key('Delete')]),
     edit('list/deleteAtEndOfParagraphBeforeList', `<p>ab</p>${ul('cd', 'ef')}<p></p>`, [at(0, 2), key('Delete')]),
     edit('list/deleteAtEndOfBoldParagraphBeforeList', `<p><strong>ab</strong></p>${ul('cd')}<p></p>`, [at(0, 2), key('Delete')]),
     edit('list/deleteAtEndOfHeadingBeforeList', `<h2>q</h2>${ul('a')}<p></p>`, [at(0, 1), key('Delete')]),
@@ -620,7 +615,6 @@ function listEdits() {
  * document order, so a nested item is the textblock after its parent's.
  */
 function nestedListEdits() {
-  const outsideSubset = (stored, why, caret) => ({ stored, ...(caret ? { caret } : {}), why, reason: 'outsideSubset' });
   const at = (block, offset) => ({ at: [block, offset] });
   const select = (from, to) => ({ select: [from, to] });
   const key = (name) => ({ key: name });
@@ -666,10 +660,8 @@ function nestedListEdits() {
     edit('nested/returnAtStartOfParentItem', `${ul(li('ab', ul('c')))}<p></p>`, [at(0, 0), key('Enter')]),
     edit('nested/returnInEmptyLastNestedItem', `${ul(li('a', ul('b', '')), 'c')}<p></p>`, [at(2, 0), key('Enter')]),
     edit('nested/returnInEmptyOnlyNestedItem', `${ol(li('a', ol('')), 'c')}<p></p>`, [at(1, 0), key('Enter')]),
-    edit('nested/returnInEmptyMiddleNestedItem', `${ul(li('a', ul('b', '', 'd')))}<p></p>`, [at(2, 0), key('Enter')],
-      outsideSubset(`${ul(li('a', ul('b')), li('', ul('d')))}<p></p>`, 'The web leaves an empty paragraph inside the item, between two lists, which the editor cannot hold. iOS lifts the item a level, as the web does for the last item of a nested list.')),
-    edit('nested/returnInEmptyFirstNestedItem', `${ul(li('a', ul('', 'c')))}<p></p>`, [at(1, 0), key('Enter')],
-      outsideSubset(`${ul('a', li('', ul('c')))}<p></p>`, 'The web leaves a second paragraph inside the item, which the editor cannot hold. iOS lifts the item a level, as the web does for the last item of a nested list.')),
+    edit('nested/returnInEmptyMiddleNestedItem', `${ul(li('a', ul('b', '', 'd')))}<p></p>`, [at(2, 0), key('Enter')]),
+    edit('nested/returnInEmptyFirstNestedItem', `${ul(li('a', ul('', 'c')))}<p></p>`, [at(1, 0), key('Enter')]),
     edit('nested/returnInEmptyThirdLevelItem', `${ul(li('a', ul(li('b', ul('')))))}<p></p>`, [at(2, 0), key('Enter')]),
     edit('nested/returnTwiceInNestedItem', `${ul(li('a', ul('b')), 'c')}<p></p>`, [at(1, 1), key('Enter'), key('Enter'), type('x')]),
     edit('nested/returnInEmptyNestedItemWithChildren', `${ul(li('a', ul(li('', ul('c')))))}<p></p>`, [at(1, 0), key('Enter')]),
@@ -690,8 +682,7 @@ function nestedListEdits() {
     edit('nested/backspaceAtStartOfParagraphAfterNested', `${ul(li('a', ul('b')))}<p>c</p>`, [at(2, 0), key('Backspace')]),
 
     // Delete
-    edit('nested/deleteAtEndOfParentItem', `${ul(li('a', ul('b')))}<p></p>`, [at(0, 1), key('Delete')],
-      outsideSubset(`${ul('ab')}<p></p>`, 'The web moves the nested item into the item as a second paragraph, which the editor cannot hold. iOS joins the two into one.')),
+    edit('nested/deleteAtEndOfParentItem', `${ul(li('a', ul('b')))}<p></p>`, [at(0, 1), key('Delete')]),
     edit('nested/deleteAtEndOfItemWithChildrenBeforeSibling', `${ul(li('a', ul('b')), 'c')}<p></p>`, [at(1, 1), key('Delete')]),
     edit('nested/deleteAtEndOfEmptyNestedItem', `${ul(li('a', ul('', 'c')))}<p></p>`, [at(1, 0), key('Delete')]),
     edit('nested/deleteAtEndOfNestedItem', `${ul(li('a', ul('b', 'c')))}<p></p>`, [at(1, 1), key('Delete')]),
@@ -729,11 +720,9 @@ function nestedListEdits() {
     edit('nested/bulletListOverParagraphAndNestedList', `<p>q</p>${ul(li('a', ol('b')))}<p></p>`, [select([0, 0], [2, 1]), command('bulletList')]),
 
     // Paste into a nested item
-    edit('nested/pasteParagraphsIntoNestedItem', `${ul(li('a', ul('bc')))}<p></p>`, [at(1, 1), { pasteHTML: '<p>x</p><p>y</p>' }],
-      outsideSubset(`${ul(li('a', ul('bx', 'yc')))}<p></p>`, 'The web puts the pasted paragraphs inside the item, as a second paragraph, which the editor cannot hold. iOS makes each one an item of the same list, as in a list that is not nested.')),
+    edit('nested/pasteParagraphsIntoNestedItem', `${ul(li('a', ul('bc')))}<p></p>`, [at(1, 1), { pasteHTML: '<p>x</p><p>y</p>' }]),
     edit('nested/pasteListIntoNestedItem', `${ul(li('a', ul('bc')))}<p></p>`, [at(1, 1), { pasteHTML: '<ul><li>x</li><li>y</li></ul>' }]),
-    edit('nested/pasteTextLinesIntoNestedItem', `${ol(li('a', ol('bc')))}<p></p>`, [at(1, 2), { pasteText: 'x\ny' }],
-      outsideSubset(`${ol(li('a', ol('bcx', 'y')))}<p></p>`, 'The web puts the second line inside the item, as a second paragraph, which the editor cannot hold. iOS makes it an item of the same list, as in a list that is not nested.')),
+    edit('nested/pasteTextLinesIntoNestedItem', `${ol(li('a', ol('bc')))}<p></p>`, [at(1, 2), { pasteText: 'x\ny' }]),
   ];
 }
 
@@ -784,17 +773,17 @@ function checklists() {
     editor('checklist/withQuote', `${tl(t(false, 'a'))}<blockquote><p>q</p></blockquote><p></p>`, 'editable'),
     editor('checklist/withCodeBlock', `${tl(t(false, 'a'))}<pre><code>c</code></pre><p></p>`, 'editable'),
     editor('checklist/withUnderline', `${tl(t(false, 'a'))}<p><u>u</u></p>`, 'editable'),
-    editor('checklist/withAlignedParagraph', `${tl(t(false, 'a'))}<p style="text-align: center;">c</p>`, 'textAlign'),
-    editor('checklist/withTwoParagraphItem', `${tl(t(false, 'a'))}${ul('<li><p>b</p><p>c</p></li>')}<p></p>`, 'listItemContent'),
+    editor('checklist/withAlignedParagraph', `${tl(t(false, 'a'))}<p style="text-align: center;">c</p>`, 'editable'),
+    editor('checklist/withTwoParagraphItem', `${tl(t(false, 'a'))}${ul('<li><p>b</p><p>c</p></li>')}<p></p>`, 'editable'),
     editor('checklist/linkInTaskItem', `${tl(t(false, '<a href="https://example.com">a</a>'))}<p></p>`, 'editable'),
     editor('checklist/codeInTaskItem', `${tl(t(true, '<code>a</code>'))}<p></p>`, 'editable'),
     editor('checklist/highlightInTaskItem', `${tl(t(false, '<mark>a</mark>'))}<p></p>`, 'editable'),
     editor('checklist/strikeInTaskItem', `${tl(t(true, '<s>a</s>'))}<p></p>`, 'editable'),
-    editor('checklist/alignedTaskItem', `${tl('<li data-type="taskItem" data-checked="false"><p style="text-align: right;">a</p></li>')}<p></p>`, 'textAlign'),
-    editor('checklist/twoParagraphsInTaskItem', `${tl('<li data-type="taskItem" data-checked="false"><p>a</p><p>b</p></li>')}<p></p>`, 'listItemContent'),
-    editor('checklist/paragraphAfterTaskSublist', `${tl(t(false, 'a', tl(t(false, 'b'))).replace('</p></li></ul></li>', '</p></li></ul><p>c</p></li>'))}<p></p>`, 'listItemContent'),
-    editor('checklist/quoteInTaskItem', `${tl('<li data-type="taskItem" data-checked="false"><p>a</p><blockquote><p>q</p></blockquote></li>')}<p></p>`, 'listItemContent'),
-    editor('checklist/codeBlockInNestedTaskItem', `${tl(t(false, 'a', tl('<li data-type="taskItem" data-checked="true"><p>b</p><pre><code>c</code></pre></li>')))}<p></p>`, 'listItemContent'),
+    editor('checklist/alignedTaskItem', `${tl('<li data-type="taskItem" data-checked="false"><p style="text-align: right;">a</p></li>')}<p></p>`, 'editable'),
+    editor('checklist/twoParagraphsInTaskItem', `${tl('<li data-type="taskItem" data-checked="false"><p>a</p><p>b</p></li>')}<p></p>`, 'editable'),
+    editor('checklist/paragraphAfterTaskSublist', `${tl(t(false, 'a', tl(t(false, 'b'))).replace('</p></li></ul></li>', '</p></li></ul><p>c</p></li>'))}<p></p>`, 'editable'),
+    editor('checklist/quoteInTaskItem', `${tl('<li data-type="taskItem" data-checked="false"><p>a</p><blockquote><p>q</p></blockquote></li>')}<p></p>`, 'editable'),
+    editor('checklist/codeBlockInNestedTaskItem', `${tl(t(false, 'a', tl('<li data-type="taskItem" data-checked="true"><p>b</p><pre><code>c</code></pre></li>')))}<p></p>`, 'editable'),
     editor('checklist/linkInTaskItemInBullet', `${ul(li('a', tl(t(false, '<a href="https://example.com">b</a>'))))}<p></p>`, 'editable'),
     // What only an import or a hand-written note holds. The gate refuses, never repairs.
     imported('checklist/emptyTaskList', '<ul data-type="taskList"></ul><p></p>', 'emptyList'),
@@ -825,10 +814,6 @@ function checklistKeyEdits() {
   const tl = taskList;
   const done = doneItem;
   const open = (text, ...lists) => taskItem(false, text, ...lists);
-  const outsideSubset = (stored, why, caret) => ({ stored, ...(caret ? { caret } : {}), why, reason: 'outsideSubset' });
-  const secondParagraph = 'The web leaves a second paragraph inside an item, which the editor cannot hold.';
-  const liftedItem = (where) => `The web leaves an empty paragraph inside the ${where}, after its sublist, which the editor cannot hold. iOS lifts the item a level, as the web does in a sublist of the same kind.`;
-  const joined = `${secondParagraph} iOS joins the two into one.`;
   return [
     // Return
     edit('checklist/returnAtEndOfItem', `${tl('a', 'b')}<p></p>`, [at(0, 1), key('Enter'), type('x')]),
@@ -844,13 +829,10 @@ function checklistKeyEdits() {
     edit('checklist/returnInEmptyLastNestedItem', `${tl(open('a', tl('b', '')), 'c')}<p></p>`, [at(2, 0), key('Enter')]),
     edit('checklist/returnInEmptyTickedLastNestedItem', `${tl(open('a', tl('b', done(''))), 'c')}<p></p>`, [at(2, 0), key('Enter')]),
     edit('checklist/returnInTaskItemInBullet', `${ul(li('a', tl(done('b'))))}<p></p>`, [at(1, 1), key('Enter'), type('x')]),
-    edit('checklist/returnInEmptyTaskItemInBullet', `${ul(li('a', tl('b', '')))}<p></p>`, [at(2, 0), key('Enter')],
-      outsideSubset(`${ul(li('a', tl('b')), '')}<p></p>`, liftedItem('bullet item'))),
+    edit('checklist/returnInEmptyTaskItemInBullet', `${ul(li('a', tl('b', '')))}<p></p>`, [at(2, 0), key('Enter')]),
     edit('checklist/returnInBulletItemInTask', `${tl(done('a', ul('b')))}<p></p>`, [at(1, 1), key('Enter'), type('x')]),
-    edit('checklist/returnInEmptyBulletItemInTask', `${tl(open('a', ul('b', '')))}<p></p>`, [at(2, 0), key('Enter')],
-      outsideSubset(`${tl(open('a', ul('b')), '')}<p></p>`, liftedItem('task item'))),
-    edit('checklist/returnOverSelectionInTwoItems', `${tl(done('ab'), 'cd')}<p></p>`, [select([0, 1], [1, 1]), key('Enter')],
-      outsideSubset(`${tl(done('a'), 'd')}<p></p>`, `${secondParagraph} iOS deletes the selection, then splits the item.`)),
+    edit('checklist/returnInEmptyBulletItemInTask', `${tl(open('a', ul('b', '')))}<p></p>`, [at(2, 0), key('Enter')]),
+    edit('checklist/returnOverSelectionInTwoItems', `${tl(done('ab'), 'cd')}<p></p>`, [select([0, 1], [1, 1]), key('Enter')]),
 
     // Backspace
     edit('checklist/backspaceAtStartOfFirstItem', `${tl(done('a'), 'b')}<p></p>`, [at(0, 0), key('Backspace')]),
@@ -863,10 +845,8 @@ function checklistKeyEdits() {
     edit('checklist/backspaceAtStartOfItemWithChildren', `${tl('q', open('a', tl('b')))}<p></p>`, [at(1, 0), key('Backspace')]),
     edit('checklist/backspaceAtStartOfItemAfterNestedList', `${tl(open('a', tl('b')), done('c'))}<p></p>`, [at(2, 0), key('Backspace')]),
     edit('checklist/backspaceAtStartOfParagraphAfterChecklist', `${tl(done('a'))}<p>b</p>`, [at(1, 0), key('Backspace')]),
-    edit('checklist/backspaceAtStartOfTaskItemInBullet', `${ul(li('a', tl(done('b'))))}<p></p>`, [at(1, 0), key('Backspace')],
-      outsideSubset(`${ul('a', 'b')}<p></p>`, `${secondParagraph} iOS lifts the item a level, so it becomes an item of the bullet list.`)),
-    edit('checklist/backspaceAtStartOfBulletItemInTask', `${tl(done('a', ul('b')))}<p></p>`, [at(1, 0), key('Backspace')],
-      outsideSubset(`${tl(done('a'), 'b')}<p></p>`, `${secondParagraph} iOS lifts the item a level, so it becomes an item of the checklist.`)),
+    edit('checklist/backspaceAtStartOfTaskItemInBullet', `${ul(li('a', tl(done('b'))))}<p></p>`, [at(1, 0), key('Backspace')]),
+    edit('checklist/backspaceAtStartOfBulletItemInTask', `${tl(done('a', ul('b')))}<p></p>`, [at(1, 0), key('Backspace')]),
     edit('checklist/backspaceAtStartOfItemAfterBulletList', `${ul('a')}${tl('b')}<p></p>`, [at(1, 0), key('Backspace')]),
     edit('checklist/backspaceAtStartOfBulletItemAfterChecklist', `${tl('a')}${ul('b')}<p></p>`, [at(1, 0), key('Backspace')]),
     edit('checklist/backspaceAtStartOfTaskItemAfterNestedBullet', `${tl(open('a', ul('b')), done('c'))}<p></p>`, [at(2, 0), key('Backspace')]),
@@ -885,16 +865,11 @@ function checklistKeyEdits() {
     edit('checklist/deleteAtEndOfBulletItemBeforeChecklist', `${ul('a')}${tl(done('b'))}<p></p>`, [at(0, 1), key('Delete')]),
     edit('checklist/deleteAtEndOfNestedItem', `${tl(open('a', tl('b', done('c'))))}<p></p>`, [at(1, 1), key('Delete')]),
     edit('checklist/deleteAtEndOfLastNestedItem', `${tl(open('a', tl(done('b'))), 'c')}<p></p>`, [at(1, 1), key('Delete')]),
-    edit('checklist/deleteAtEndOfTaskItemBeforeBulletSublist', `${tl(open('a', ul('b')))}<p></p>`, [at(0, 1), key('Delete')],
-      outsideSubset(`${tl('ab')}<p></p>`, joined)),
-    edit('checklist/deleteAtEndOfBulletItemBeforeTaskSublist', `${ul(li('a', tl(done('b'))))}<p></p>`, [at(0, 1), key('Delete')],
-      outsideSubset(`${ul('ab')}<p></p>`, joined)),
-    edit('checklist/deleteAtEndOfNestedBulletItemBeforeTaskItem', `${tl(open('a', ul('b')), done('c'))}<p></p>`, [at(1, 1), key('Delete')],
-      outsideSubset(`${tl(open('a', ul('bc')))}<p></p>`, joined)),
-    edit('checklist/deleteAtEndOfNestedTaskItemBeforeBulletItem', `${ul(li('a', tl(done('b'))), 'c')}<p></p>`, [at(1, 1), key('Delete')],
-      outsideSubset(`${ul(li('a', tl(done('bc'))))}<p></p>`, joined)),
-    edit('checklist/deleteAtEndOfParentItem', `${tl(open('a', tl(done('b'))))}<p></p>`, [at(0, 1), key('Delete')],
-      outsideSubset(`${tl('ab')}<p></p>`, joined)),
+    edit('checklist/deleteAtEndOfTaskItemBeforeBulletSublist', `${tl(open('a', ul('b')))}<p></p>`, [at(0, 1), key('Delete')]),
+    edit('checklist/deleteAtEndOfBulletItemBeforeTaskSublist', `${ul(li('a', tl(done('b'))))}<p></p>`, [at(0, 1), key('Delete')]),
+    edit('checklist/deleteAtEndOfNestedBulletItemBeforeTaskItem', `${tl(open('a', ul('b')), done('c'))}<p></p>`, [at(1, 1), key('Delete')]),
+    edit('checklist/deleteAtEndOfNestedTaskItemBeforeBulletItem', `${ul(li('a', tl(done('b'))), 'c')}<p></p>`, [at(1, 1), key('Delete')]),
+    edit('checklist/deleteAtEndOfParentItem', `${tl(open('a', tl(done('b'))))}<p></p>`, [at(0, 1), key('Delete')]),
 
     // Tab
     edit('checklist/tabInSecondItem', `${tl('a', done('b'), 'c')}<p></p>`, [at(1, 0), key('Tab')]),
@@ -912,8 +887,7 @@ function checklistKeyEdits() {
     // Tiptap runs the task item's Tab before the list item's: in a bullet item nested in a
     // task item, Tab nests the task item when it can.
     edit('checklist/tabInSecondBulletItemInSecondTaskItem', `${tl('q', open('a', ul('b', 'c')))}<p></p>`, [at(3, 0), key('Tab')]),
-    edit('checklist/tabInParagraphAfterChecklist', `${tl('a')}<p>b</p><p></p>`, [at(1, 0), key('Tab')],
-      outsideSubset(`${tl('a')}<p>b</p><p></p>`, 'The web moves the paragraph into the last item, as a second paragraph, which the editor cannot hold. iOS leaves it, as Tab in a paragraph does nothing.')),
+    edit('checklist/tabInParagraphAfterChecklist', `${tl('a')}<p>b</p><p></p>`, [at(1, 0), key('Tab')]),
     edit('checklist/deleteAtEndOfEmptyItemBeforeBulletList', `${tl('a', '')}${ul('b')}<p></p>`, [at(1, 0), key('Delete')]),
     edit('checklist/tabInBulletItemAfterTaskSublist', `${ul(li('a', tl('b')), 'c')}<p></p>`, [at(2, 0), key('Tab')]),
 
@@ -923,11 +897,9 @@ function checklistKeyEdits() {
     edit('checklist/shiftTabInFirstNestedItem', `${tl(open('a', tl('b', done('c'))))}<p></p>`, [at(1, 0), key('Shift-Tab')]),
     edit('checklist/shiftTabInMiddleNestedItem', `${tl(open('a', tl('b', done('c'), 'd')))}<p></p>`, [at(2, 0), key('Shift-Tab')]),
     edit('checklist/shiftTabTakesTheChildren', `${tl(open('a', tl(open('b', tl(done('c'))))))}<p></p>`, [at(1, 0), key('Shift-Tab')]),
-    edit('checklist/shiftTabInTaskItemInBullet', `${ul(li('a', tl(done('b'))), 'c')}<p></p>`, [at(1, 0), key('Shift-Tab')],
-      outsideSubset(`${ul('a', 'b', 'c')}<p></p>`, `${secondParagraph} iOS lifts the item a level, so it becomes an item of the bullet list.`)),
+    edit('checklist/shiftTabInTaskItemInBullet', `${ul(li('a', tl(done('b'))), 'c')}<p></p>`, [at(1, 0), key('Shift-Tab')]),
     edit('checklist/shiftTabInBulletItemInTask', `${tl(done('a', ul('b')), 'c')}<p></p>`, [at(1, 0), key('Shift-Tab')]),
-    edit('checklist/shiftTabInTaskItemInOrdered', `${ol(li('a', tl('b', done('c'))))}<p></p>`, [at(1, 0), key('Shift-Tab')],
-      outsideSubset(`${ol('a', li('b', tl(done('c'))))}<p></p>`, `${secondParagraph} iOS lifts the item a level, so it becomes an item of the numbered list, and the items after it nest in it.`)),
+    edit('checklist/shiftTabInTaskItemInOrdered', `${ol(li('a', tl('b', done('c'))))}<p></p>`, [at(1, 0), key('Shift-Tab')]),
     edit('checklist/shiftTabOverTwoNestedItems', `${tl(open('a', tl('b', done('c'), 'd')))}<p></p>`, [select([1, 0], [2, 1]), key('Shift-Tab')]),
 
     // The bullet and numbered list buttons on a checklist
@@ -995,8 +967,7 @@ function checklistCommandEdits() {
     listEdit('checklist/checklistOffMiddleItem', `${tl('a', done('b'), 'c')}<p></p>`, [at(1, 0), checklist]),
     listEdit('checklist/checklistOffNestedItem', `${tl(open('a', tl(done('b'), 'c')))}<p></p>`, [at(1, 0), checklist]),
     listEdit('checklist/checklistOffParentItem', `${tl(open('a', tl(done('b'))), 'c')}<p></p>`, [at(0, 0), checklist]),
-    listEdit('checklist/checklistOffTaskItemInBullet', `${ul(li('a', tl(done('b'))), 'c')}<p></p>`, [at(1, 0), checklist],
-      { stored: `${ul('a', 'b', 'c')}<p></p>`, why: 'The web lifts the item out of its checklist into the bullet item as a second paragraph, which the editor cannot hold. iOS lifts it a level, so it becomes an item of the bullet list.', reason: 'outsideSubset' }),
+    listEdit('checklist/checklistOffTaskItemInBullet', `${ul(li('a', tl(done('b'))), 'c')}<p></p>`, [at(1, 0), checklist]),
     listEdit('checklist/checklistOnBulletList', `${ul('a', 'b')}<p></p>`, [at(0, 0), checklist]),
     listEdit('checklist/checklistOnOrderedList', `${ol('a', 'b')}<p></p>`, [at(1, 1), checklist]),
     listEdit('checklist/checklistOnBulletListWithSublists', `${ul(li('a', ol('b'), ul('c')))}<p></p>`, [at(0, 0), checklist]),
@@ -1111,7 +1082,6 @@ function pasteEdits() {
   const ul = (...items) => `<ul>${items.map((item) => `<li><p>${item}</p></li>`).join('')}</ul>`;
   const ol = (...items) => `<ol>${items.map((item) => `<li><p>${item}</p></li>`).join('')}</ol>`;
   const outsideSubset = (stored, why, caret) => ({ stored, ...(caret ? { caret } : {}), why, reason: 'outsideSubset' });
-  const itemParagraphs = 'The web puts the pasted paragraphs inside the list item, as a second paragraph, which v1 cannot hold. iOS makes each one an item of the same list.';
   return [
     // HTML: what v1 keeps
     edit('paste/htmlBoldAndItalic', '<p>ab</p>', [at(0, 1), html('<b>x</b> and <i>y</i>')]),
@@ -1125,8 +1095,7 @@ function pasteEdits() {
     edit('paste/htmlListIntoAnEmptyParagraph', '<p>q</p><p></p>', [at(1, 0), html('<ol><li>x</li><li>y</li></ol>')]),
     edit('paste/htmlListIntoAListItem', `${ul('ab', 'cd')}<p></p>`, [at(0, 1), html('<ul><li>x</li><li>y</li></ul>')]),
     edit('paste/htmlOrderedListIntoABulletItem', `${ul('ab')}<p></p>`, [at(0, 2), html('<ol><li>x</li><li>y</li></ol>')]),
-    edit('paste/htmlParagraphsIntoAListItem', `${ul('ab')}<p></p>`, [at(0, 1), html('<p>one</p><p>two</p>')],
-      outsideSubset(`${ul('aone', 'twob')}<p></p>`, itemParagraphs)),
+    edit('paste/htmlParagraphsIntoAListItem', `${ul('ab')}<p></p>`, [at(0, 1), html('<p>one</p><p>two</p>')]),
     edit('paste/htmlInlineIntoAListItem', `${ol('ab')}<p></p>`, [at(0, 1), html('<i>x</i>')]),
     edit('paste/htmlOverASelectionInAParagraph', '<p>abcd</p>', [select([0, 1], [0, 3]), html('<b>x</b>')]),
     edit('paste/htmlOverASelectionAcrossParagraphs', '<p>abcd</p><p>efgh</p>', [select([0, 2], [1, 2]), html('<p>one</p><p>two</p>')]),
@@ -1145,10 +1114,8 @@ function pasteEdits() {
     edit('paste/htmlHeadingIntoAHeading', '<h1>ab</h1><p></p>', [at(0, 1), html('<h2>T</h2><p>x</p>')]),
     edit('paste/htmlListIntoAnEmptyListItem', `${ul('a', '')}<p></p>`, [at(1, 0), html('<ul><li>x</li><li>y</li></ul>')]),
     edit('paste/htmlListAtTheStartOfAListItem', `${ul('ab')}<p></p>`, [at(0, 0), html('<ol><li>x</li><li>y</li></ol>')]),
-    edit('paste/htmlParagraphsAtTheStartOfAListItem', `${ul('ab')}<p></p>`, [at(0, 0), html('<p>one</p><p>two</p>')],
-      outsideSubset(`${ul('one', 'twoab')}<p></p>`, itemParagraphs)),
-    edit('paste/htmlHeadingIntoAListItem', `${ul('ab')}<p></p>`, [at(0, 1), html('<h2>T</h2><p>x</p>')],
-      outsideSubset(`${ul('aT', 'xb')}<p></p>`, itemParagraphs)),
+    edit('paste/htmlParagraphsAtTheStartOfAListItem', `${ul('ab')}<p></p>`, [at(0, 0), html('<p>one</p><p>two</p>')]),
+    edit('paste/htmlHeadingIntoAListItem', `${ul('ab')}<p></p>`, [at(0, 1), html('<h2>T</h2><p>x</p>')]),
     edit('paste/htmlEmptyParagraphsInside', '<p>ab</p>', [at(0, 1), html('<p>one</p><p></p><p>two</p>')]),
     edit('paste/htmlOverEverythingWithAList', '<p>ab</p><p>cd</p>', [select([0, 0], [1, 2]), html('<ul><li>x</li><li>y</li></ul>')]),
     edit('paste/htmlStarsInHtml', '<p>ab</p>', [at(0, 1), html('<p>an *em* word</p>')]),
@@ -1205,8 +1172,10 @@ function pasteEdits() {
     edit('paste/textTrailingNewline', '<p>ab</p>', [at(0, 1), text('one\n')]),
     edit('paste/textIntoBold', '<p><strong>abcd</strong></p>', [at(0, 2), text('x\ny')]),
     edit('paste/textIntoAHeading', '<h2>ab</h2><p></p>', [at(0, 1), text('one\ntwo')]),
-    edit('paste/textIntoAListItem', `${ul('ab')}<p></p>`, [at(0, 1), text('one\ntwo')],
-      outsideSubset(`${ul('aone', 'twob')}<p></p>`, itemParagraphs)),
+    edit('paste/textIntoAListItem', `${ul('ab')}<p></p>`, [at(0, 1), text('one\ntwo')]),
+    edit('paste/textIntoATaskItem', '<ul data-type="taskList"><li data-checked="false" data-type="taskItem"><label><input type="checkbox" disabled=""><span></span></label><div><p>ab</p></div></li></ul><p></p>', [at(0, 1), text('one\ntwo')]),
+    edit('paste/textIntoATickedTaskItem', '<ul data-type="taskList"><li data-checked="true" data-type="taskItem"><label><input type="checkbox" checked="" disabled=""><span></span></label><div><p>ab</p></div></li></ul><p></p>', [at(0, 1), text('one\ntwo')]),
+    edit('paste/textIntoANumberedItem', '<ol><li><p>ab</p></li><li><p>c</p></li></ol><p></p>', [at(0, 1), text('one\ntwo')]),
     edit('paste/textOneLineIntoAListItem', `${ol('ab', 'cd')}<p></p>`, [at(1, 2), text('xy')]),
     edit('paste/textOverASelectionAcrossLists', `${ul('abcd')}${ol('efgh')}<p></p>`, [select([0, 2], [1, 2]), text('x')]),
     edit('paste/textUrl', '<p>ab</p>', [at(0, 1), text('https://example.com/page')]),
@@ -1285,7 +1254,6 @@ function markEdits() {
   const key = (name) => ({ key: name });
   const type = (text) => ({ type: text });
   const mark = (name) => ({ mark: name });
-  const outsideSubset = (stored, why, caret) => ({ stored, ...(caret ? { caret } : {}), why, reason: 'outsideSubset' });
   const ul = (...items) => `<ul>${items.map((item) => `<li><p>${item}</p></li>`).join('')}</ul>`;
   const cases = [];
   // Each of the four on a selection, and at a caret then typed.
@@ -1404,8 +1372,8 @@ function links() {
     editor('link/withBlockquote', '<p><a href="https://example.com">x</a></p><blockquote><p>q</p></blockquote>', 'editable'),
     editor('link/withCodeBlock', '<p><a href="https://example.com">x</a></p><pre><code>y</code></pre><p></p>', 'editable'),
     editor('link/withRule', '<p><a href="https://example.com">x</a></p><hr><p></p>', 'editable'),
-    editor('link/aligned', '<p style="text-align: center;"><a href="https://example.com">x</a></p>', 'textAlign'),
-    editor('link/inATwoParagraphItem', `<ul><li><p><a href="https://example.com">x</a></p><p>y</p></li></ul><p></p>`, 'listItemContent'),
+    editor('link/aligned', '<p style="text-align: center;"><a href="https://example.com">x</a></p>', 'editable'),
+    editor('link/inATwoParagraphItem', `<ul><li><p><a href="https://example.com">x</a></p><p>y</p></li></ul><p></p>`, 'editable'),
     editor('link/inBlockquote', '<blockquote><p><a href="https://example.com">x</a></p></blockquote><p></p>', 'editable'),
     // Forms only an import or a hand-written note holds.
     imported('link/javascriptHrefRemoved', '<p><a target="_blank" rel="noopener noreferrer" href="javascript:alert(1)">x</a></p>', 'link'),
@@ -1696,8 +1664,8 @@ function blocks() {
     editor('quote/styleDroppedByEditor', '<blockquote style="text-align: center;"><p>q</p></blockquote><p></p>', 'editable'),
     editor('quote/marksAndLink', '<blockquote><p><strong>b</strong> <em>i</em> <a href="https://example.com">l</a></p></blockquote><p></p>', 'editable'),
     editor('quote/twoQuotes', '<blockquote><p>a</p></blockquote><blockquote><p>b</p></blockquote><p></p>', 'editable'),
-    editor('quote/alignedParagraphInside', '<blockquote><p style="text-align: center;">c</p></blockquote><p></p>', 'textAlign'),
-    editor('quote/twoParagraphItemInside', '<blockquote><ul><li><p>a</p><p>b</p></li></ul></blockquote><p></p>', 'listItemContent'),
+    editor('quote/alignedParagraphInside', '<blockquote><p style="text-align: center;">c</p></blockquote><p></p>', 'editable'),
+    editor('quote/twoParagraphItemInside', '<blockquote><ul><li><p>a</p><p>b</p></li></ul></blockquote><p></p>', 'editable'),
     imported('quote/emptyImported', '<blockquote></blockquote>', 'notStoredForm'),
     verbatim('quote/classAttribute', '<blockquote class="x"><p>q</p></blockquote><p></p>', 'notStoredForm'),
     editor('rule/betweenParagraphs', '<p>above</p><hr><p>below</p>', 'editable'),
@@ -1880,8 +1848,7 @@ function blockEdits() {
     edit('ruleEdit/commandAtEndOfQuote', `${q(p('ab'))}${z}`, [at(0, 2), command('horizontalRule'), keys('X')]),
     edit('ruleEdit/commandOverSelection', `${p('abcd')}${p('efgh')}${z}`, [select([0, 2], [1, 2]), command('horizontalRule'), keys('X')]),
     edit('ruleEdit/commandKeepsBold', `${p('<strong>abcd</strong>')}${z}`, [at(0, 2), command('horizontalRule'), keys('X')]),
-    edit('ruleEdit/commandInListItem', `${ul('ab')}${z}`, [at(0, 1), command('horizontalRule')],
-      outsideSubset(`${ul('ab')}${z}`, 'The web puts the rule inside the item, which v1 cannot hold. iOS inserts nothing there.', [0, 1])),
+    edit('ruleEdit/commandInListItem', `${ul('ab')}${z}`, [at(0, 1), command('horizontalRule')]),
     // Rules: Backspace and Delete beside one
     edit('ruleEdit/backspaceAfterRule', `${p('a')}<hr>${p('bc')}`, [at(1, 0), key('Backspace')]),
     edit('ruleEdit/backspaceEmptyAfterRuleTwice', `${p('a')}<hr>${p()}${z}`, [at(1, 0), key('Backspace'), key('Backspace')]),
@@ -1917,6 +1884,442 @@ function blockEdits() {
   ];
 }
 
+/**
+ * Text alignment (171-4): the stored forms the web writes, which iOS opens editable, and
+ * forms it would not write, which stay read-only. TextAlign covers paragraphs and headings
+ * (`RichTextEditor.tsx`), wherever they are; it writes `left` too, since it has no default.
+ */
+function alignment() {
+  const c = (tag, value = 'center') => `<${tag} style="text-align: ${value};">`;
+  return [
+    editor('alignForm/leftIsWritten', `${c('p', 'left')}a</p>`, 'editable'),
+    editor('alignForm/everyValueInOneNote', `${c('h1', 'left')}a</h1>${c('h2', 'center')}b</h2>${c('h3', 'right')}c</h3>${c('p', 'justify')}d</p>`, 'editable'),
+    editor('alignForm/emptyParagraph', `<p>a</p>${c('p')}</p>`, 'editable'),
+    editor('alignForm/emptyHeadingLast', `${c('h2', 'right')}</h2>`, 'editable'),
+    editor('alignForm/inQuote', `<blockquote>${c('p', 'justify')}a</p>${c('h2')}h</h2></blockquote><p></p>`, 'editable'),
+    editor('alignForm/inListItem', `<ol><li>${c('p', 'right')}a</p><ol><li>${c('p')}b</p></li></ol></li></ol><p></p>`, 'editable'),
+    editor('alignForm/listItemLast', `<ul><li>${c('p')}a</p></li></ul>`, 'editable'),
+    editor('alignForm/withMarksAndBreaks', `${c('p')}<strong>a</strong><br><em>b</em></p>`, 'editable'),
+    editor('alignForm/codeDropsIt', `<pre style="text-align: center;"><code>a</code></pre><p></p>`, 'editable'),
+    editor('alignForm/listItemDropsIt', `<ul><li style="text-align: center;"><p>a</p></li></ul><p></p>`, 'editable'),
+    editor('alignForm/upperCaseDropped', '<p style="text-align: CENTER;">a</p>', 'editable'),
+    imported('alignForm/importNoSpace', '<p style="text-align:center">a</p>', 'editable'),
+    imported('alignForm/importUpperCase', '<h2 style="TEXT-ALIGN: Right">a</h2><p></p>', 'editable'),
+    imported('alignForm/importOnCode', '<pre style="text-align: center;"><code>a</code></pre><p></p>', 'editable'),
+    imported('alignForm/importOnListItem', '<ul><li style="text-align: center;"><p>a</p></li></ul><p></p>', 'editable'),
+    verbatim('alignForm/noSpace', '<p style="text-align:center;">a</p>', 'textAlign'),
+    verbatim('alignForm/noSemicolon', '<p style="text-align: center">a</p>', 'textAlign'),
+    verbatim('alignForm/upperCaseValue', '<p style="text-align: CENTER;">a</p>', 'textAlign'),
+    verbatim('alignForm/start', '<p style="text-align: start;">a</p>', 'textAlign'),
+    verbatim('alignForm/twoDeclarations', '<p style="text-align: center; color: red;">a</p>', 'textAlign'),
+    verbatim('alignForm/withClass', '<p style="text-align: center;" class="x">a</p>', 'notStoredForm'),
+    verbatim('alignForm/onRule', '<p>a</p><hr style="text-align: center;"><p>b</p>', 'attribute'),
+  ];
+}
+
+/**
+ * Long list items (171-4): an item that holds more than one paragraph, or a block after
+ * its first paragraph (a quote, a code block, a rule or a heading). The web's schema is
+ * `paragraph block*` for an item; these are the forms its editor writes. A list inside a
+ * quote inside an item stays read-only (`listItemContent`).
+ */
+function longItems() {
+  const ul = (...items) => `<ul>${items.join('')}</ul>`;
+  const li = (...blocks) => `<li>${blocks.join('')}</li>`;
+  const p = (content = '') => `<p>${content}</p>`;
+  const tl = (...items) => `<ul data-type="taskList">${items.join('')}</ul>`;
+  const t = (checked, ...blocks) => `<li data-checked="${checked}" data-type="taskItem"><label><input type="checkbox"${checked ? ' checked=""' : ''} disabled=""><span></span></label><div>${blocks.join('')}</div></li>`;
+  const z = p();
+  return [
+    editor('longForm/twoParagraphs', `${ul(li(p('a'), p('b')))}${z}`, 'editable'),
+    editor('longForm/threeParagraphsInSecondItem', `${ul(li(p('a')), li(p('b'), p('c'), p('d')))}${z}`, 'editable'),
+    editor('longForm/emptySecondParagraph', `${ul(li(p('a'), p()))}${z}`, 'editable'),
+    editor('longForm/headingAfter', `${ul(li(p('a'), '<h2>h</h2>'))}${z}`, 'editable'),
+    editor('longForm/codeAfter', `${ul(li(p('a'), '<pre><code>c\nd</code></pre>'))}${z}`, 'editable'),
+    editor('longForm/ruleAfter', `${ul(li(p('a'), '<hr>', p('b')))}${z}`, 'editable'),
+    editor('longForm/ruleLast', `${ul(li(p('a'), '<hr>'))}${z}`, 'editable'),
+    editor('longForm/quoteAfter', `${ul(li(p('a'), `<blockquote>${p('q')}${p('r')}</blockquote>`))}${z}`, 'editable'),
+    editor('longForm/quoteInQuote', `${ul(li(p('a'), `<blockquote>${p('q')}<blockquote>${p('r')}</blockquote></blockquote>`))}${z}`, 'editable'),
+    editor('longForm/codeInQuote', `${ul(li(p('a'), `<blockquote><pre><code>c</code></pre></blockquote>`))}${z}`, 'editable'),
+    editor('longForm/paragraphBetweenLists', `${ul(li(p('a'), ul(li(p('b'))), p('c'), ul(li(p('d')))))}${z}`, 'editable'),
+    editor('longForm/orderedItem', `<ol>${li(p('a'), p('b'))}</ol>${z}`, 'editable'),
+    editor('longForm/taskItem', `${tl(t(true, p('a'), p('b')))}${z}`, 'editable'),
+    editor('longForm/nestedTaskItem', `${tl(t(false, p('a'), tl(t(true, p('b'), '<pre><code>c</code></pre>'))))}${z}`, 'editable'),
+    editor('longForm/inAQuote', `<blockquote>${ul(li(p('a'), p('b')))}</blockquote>${z}`, 'editable'),
+    editor('longForm/alignedSecondParagraph', `${ul(li(p('a'), '<p style="text-align: center;">b</p>'))}${z}`, 'editable'),
+    editor('longForm/marksAndLinks', `${ul(li(p('a'), p('<strong>b</strong><br><a target="_blank" rel="noopener noreferrer nofollow" href="https://example.com">c</a>')))}${z}`, 'editable'),
+    editor('longForm/lastBlockOfTheNote', ul(li(p('a'), p('b'))), 'editable'),
+    // What stays read-only: a list in a quote in an item, and an item that does not start
+    // with a paragraph. The web loads the second kind but its own commands never make it.
+    editor('longForm/listInQuoteInItem', `${ul(li(p('a'), `<blockquote>${ul(li(p('b')))}</blockquote>`))}${z}`, 'listItemContent'),
+    editor('longForm/taskListInQuoteInItem', `${ul(li(p('a'), `<blockquote>${p('q')}${tl(t(false, p('b')))}</blockquote>`))}${z}`, 'listItemContent'),
+    imported('longForm/headingFirst', `${ul(li('<h2>h</h2>', p('a')))}${z}`, 'listItemContent'),
+    imported('longForm/ruleFirst', `${ul(li('<hr>', p('a')))}${z}`, 'listItemContent'),
+    imported('longForm/emptyItem', `${ul(li())}${z}`, 'listItemContent'),
+  ];
+}
+
+/**
+ * Editing long items (171-4): the keys, the commands, the input rules and paste in a
+ * paragraph or block after an item's first paragraph, and next to one.
+ */
+/** Long items, from the review of PR #393: edits over selections that end in a long item,
+ *  and other places where an item's blocks meet older code. Each letter is the review's. */
+function longItemReviewEdits() {
+  const at = (block, offset) => ({ at: [block, offset] });
+  const select = (from, to) => ({ select: [from, to] });
+  const key = (name) => ({ key: name });
+  const keys = (value) => ({ typeKeys: value });
+  const command = (name) => ({ command: name });
+  const html = (text) => ({ pasteHTML: text });
+  const text = (value) => ({ pasteText: value });
+  const ul = (...items) => `<ul>${items.join('')}</ul>`;
+  const ol = (...items) => `<ol>${items.join('')}</ol>`;
+  const li = (...blocks) => `<li>${blocks.join('')}</li>`;
+  const p = (content = '') => `<p>${content}</p>`;
+  const q = (...blocks) => `<blockquote>${blocks.join('')}</blockquote>`;
+  const z = p();
+  const intoLong = `${p('xy')}${ul(li(p('a'), p('b')))}${z}`;
+  const intoShort = `${p('xy')}${ul(li(p('a')), li(p('b')))}${z}`;
+  const intoNested = `${ul(li(p('ab'), ul(li(p('cd'), p('e')))))}${z}`;
+  return [
+    // A: a selection that ends in a long item's first paragraph, replaced
+    edit('longReview/typeOverSelectionIntoLongItem', intoLong, [select([0, 1], [1, 1]), keys('z')]),
+    edit('longReview/pasteTextOverSelectionIntoLongItem', intoLong, [select([0, 1], [1, 1]), text('q')]),
+    edit('longReview/pasteHTMLOverSelectionIntoLongItem', intoLong, [select([0, 1], [1, 1]), html('<p>q</p>')]),
+    edit('longReview/shiftReturnOverSelectionIntoLongItem', intoLong, [select([0, 1], [1, 1]), key('Shift-Enter')]),
+    edit('longReview/quoteMarkOverSelectionIntoLongItem', intoLong, [select([0, 1], [1, 1]), keys('"')]),
+    edit('longReview/typeOverSelectionIntoNestedLongItem', intoNested, [select([0, 1], [1, 1]), keys('z')]),
+    edit('longReview/backspaceOverSelectionIntoNestedLongItem', intoNested, [select([0, 1], [1, 1]), key('Backspace')]),
+    // A, should not fire
+    edit('longReview/typeOverSelectionInFirstParagraph', `${ul(li(p('abc'), p('d')))}${z}`, [select([0, 1], [0, 2]), keys('z')]),
+    edit('longReview/typeOverSelectionInSecondParagraph', `${ul(li(p('a'), p('bcd')))}${z}`, [select([1, 1], [1, 2]), keys('z')]),
+    edit('longReview/typeOverSelectionIntoShortItem', intoShort, [select([0, 1], [1, 1]), keys('z')]),
+    edit('longReview/pasteTextOverSelectionIntoShortItem', intoShort, [select([0, 1], [1, 1]), text('q')]),
+    // B(i): from the start of a list into the first item's own later paragraph
+    edit('longReview/backspaceFromListStartIntoOwnParagraph', `${ul(li(p('ab'), p('cd'), p('e')), li(p('f')))}${z}`, [select([0, 0], [1, 1]), key('Backspace')]),
+    edit('longReview/typeFromListStartIntoOwnParagraph', `${ul(li(p('ab'), p('cd'), p('e')), li(p('f')))}${z}`, [select([0, 0], [1, 1]), keys('z')]),
+    // B(ii): from the start of an item's second paragraph into the next item
+    edit('longReview/backspaceFromSecondParagraphStartIntoNextItem', `${ul(li(p('a'), p('b')), li(p('cd')))}${z}`, [select([1, 0], [2, 1]), key('Backspace')]),
+    edit('longReview/backspaceFromParagraphStartIntoSecondParagraph', `${p('xy')}${ul(li(p('a'), p('bc')))}${z}`, [select([0, 0], [2, 1]), key('Backspace')]),
+    edit('longReview/backspaceFromListStartIntoLaterItemSecondParagraph', `${ul(li(p('ab')), li(p('c'), p('de')))}${z}`, [select([0, 0], [2, 1]), key('Backspace')]),
+    // B, should not fire
+    edit('longReview/backspaceFromListStartIntoNextShortItem', `${ul(li(p('ab')), li(p('cd')))}${z}`, [select([0, 0], [1, 1]), key('Backspace')]),
+    edit('longReview/backspaceFromNoteStartIntoParagraph', `${p('ab')}${p('cd')}`, [select([0, 0], [1, 1]), key('Backspace')]),
+    // G: Return over a whole long item
+    edit('longReview/returnOverWholeLongItem', `${ul(li(p('a'), p('b')), li(p('c')))}${z}`, [select([0, 0], [1, 1]), key('Enter')]),
+    edit('longReview/returnOverWholeLastLongItem', `${ul(li(p('c')), li(p('a'), p('b')))}${z}`, [select([1, 0], [2, 1]), key('Enter')]),
+    edit('longReview/backspaceOverWholeLongItem', `${ul(li(p('a'), p('b')), li(p('c')))}${z}`, [select([0, 0], [1, 1]), key('Backspace')]),
+    edit('longReview/typeOverWholeLongItem', `${ul(li(p('a'), p('b')), li(p('c')))}${z}`, [select([0, 0], [1, 1]), keys('x')]),
+    edit('longReview/returnOverWholeItemInQuote', `${q(p('a'), p('b'))}${z}`, [select([0, 0], [0, 1]), key('Enter')]),
+    edit('longReview/returnOverWholeLastParagraphOfItem', `${ul(li(p('a'), p('b')), li(p('c')))}${z}`, [select([1, 0], [1, 1]), key('Enter')]),
+    edit('longReview/returnOverWholeLongItemWithNestedList', `${ul(li(p('a'), p('b'), ul(li(p('n')))), li(p('c')))}${z}`, [select([0, 0], [1, 1]), key('Enter')]),
+    edit('longReview/backspaceOverWholeItemIntoItsHeading', `${ul(li(p('a'), '<h2>h</h2>'), li(p('c')))}${z}`, [select([0, 0], [1, 1]), key('Backspace')]),
+    edit('longReview/returnInEmptyItemSelectingNothing', `${ul(li(p('a')), li(p()), li(p('c')))}${z}`, [at(1, 0), key('Enter')]),
+    // G, should not fire
+    edit('longReview/returnOverPartOfFirstParagraph', `${ul(li(p('ab'), p('c')), li(p('d')))}${z}`, [select([0, 0], [0, 1]), key('Enter')]),
+    edit('longReview/returnOverWholeShortItem', `${ul(li(p('a')), li(p('c')))}${z}`, [select([0, 0], [0, 1]), key('Enter')]),
+    // C
+    edit('longReview/backspaceIntoLongItemOfNextList', `${ul(li(p('a')))}${ol(li(p('xy'), p('z')), li(p('w')))}${z}`, [select([0, 1], [1, 1]), key('Backspace')]),
+    edit('longReview/backspaceIntoItemWithNestedListOfNextList', `${ul(li(p('a')))}${ol(li(p('xy'), ul(li(p('n')))), li(p('w')))}${z}`, [select([0, 1], [1, 1]), key('Backspace')]),
+    // D
+    edit('longReview/deleteBeforeListStartingWithNestedItem', `${ul(li(p('a')))}${ol(li(p('b'), ul(li(p('n')))), li(p('d')))}${z}`, [at(0, 1), key('Delete')]),
+    edit('longReview/deleteBeforeListStartingWithLongItem', `${ul(li(p('a')))}${ol(li(p('b'), p('c')), li(p('d')))}${z}`, [at(0, 1), key('Delete')]),
+    // E
+    edit('longReview/backspaceAfterQuoteEndingInLongItem', `${q(ul(li(p('a'), p('b'))))}${p('c')}`, [at(2, 0), key('Backspace')]),
+    edit('longReview/backspaceAfterListEndingInQuoteInItem', `${ul(li(p('a'), q(p('b'))))}${p('c')}`, [at(2, 0), key('Backspace')]),
+    edit('longReview/backspaceAfterQuoteEndingInItemWithHeading', `${q(ul(li(p('a'), '<h2>b</h2>')))}${p('c')}`, [at(2, 0), key('Backspace')]),
+    edit('longReview/backspaceAfterListEndingInQuotedHeadingInItem', `${ul(li(p('a'), q('<h2>b</h2>')))}${p('c')}`, [at(2, 0), key('Backspace')]),
+    edit('longReview/backspaceAfterListEndingInQuoteInItemInQuote', `${q(ul(li(p('a'), q(p('b')))), p('c'))}${z}`, [at(2, 0), key('Backspace')]),
+    edit('longReview/backspaceAfterListEndingInQuotedCodeInItem', `${ul(li(p('a'), q('<pre><code>b</code></pre>')))}${p('c')}`, [at(2, 0), key('Backspace')]),
+    edit('longReview/backspaceAfterLongItemInQuote', `${q(ul(li(p('a'), p('b'))), p('c'))}${z}`, [at(2, 0), key('Backspace')]),
+    edit('longReview/backspaceAfterShortItemInQuote', `${q(ul(li(p('a'))), p('c'))}${z}`, [at(1, 0), key('Backspace')]),
+    edit('longReview/backspaceAfterLongItem', `${ul(li(p('a'), p('b')))}${p('c')}`, [at(2, 0), key('Backspace')]),
+    // Second review: 1
+    edit('longReview/backspaceAfterQuoteInItem', `${ul(li(p('a'), q(p('b')), p('c')))}${z}`, [at(2, 0), key('Backspace')]),
+    edit('longReview/backspaceEmptyAfterQuoteInItem', `${ul(li(p('a'), q(p('b')), p()))}${z}`, [at(2, 0), key('Backspace')]),
+    edit('longReview/backspaceTwiceEmptyAfterQuoteInItem', `${ul(li(p('a'), q(p('b')), p()))}${z}`, [at(2, 0), key('Backspace'), key('Backspace')]),
+    edit('longReview/returnThenBackspaceInQuoteInItem', `${ul(li(p('a'), q(p('b'))))}${z}`, [at(1, 1), key('Enter'), key('Enter'), key('Backspace')]),
+    // Second review: 2
+    edit('longReview/backspaceFromParagraphStartToEndOfMiddleBlock', `${p('xy')}${ul(li(p('a'), p('bc'), p('d')))}${z}`, [select([0, 0], [2, 2]), key('Backspace')]),
+    edit('longReview/backspaceIntoMiddleBlockOfItem', `${p('xy')}${ul(li(p('a'), p('bc'), p('d')))}${z}`, [select([0, 1], [2, 1]), key('Backspace')]),
+    edit('longReview/typeIntoMiddleBlockOfItem', `${p('xy')}${ul(li(p('a'), p('bc'), p('d')))}${z}`, [select([0, 1], [2, 1]), keys('z')]),
+    edit('longReview/typeIntoSecondBlockBeforeNestedList', `${p('xy')}${ul(li(p('a'), p('bc'), ul(li(p('n')))))}${z}`, [select([0, 1], [2, 1]), keys('z')]),
+    edit('longReview/backspaceFromParagraphStartToEndOfBlockBeforeNestedList', `${p('xy')}${ul(li(p('a'), p('bc'), ul(li(p('n')))))}${z}`, [select([0, 0], [2, 2]), key('Backspace')]),
+    // Second review: 3
+    edit('longReview/quoteFromParagraphToNestedListAfterBlock', `${p('x')}${ul(li(p('a'), p('b'), ul(li(p('n')))))}${z}`, [select([0, 0], [3, 1]), command('blockquote')]),
+    edit('longReview/quoteFromNestedListAfterBlockToParagraph', `${ul(li(p('a'), p('b'), ul(li(p('n')))))}${p('y')}`, [select([2, 0], [3, 1]), command('blockquote')]),
+    // Second review: 5
+    edit('longReview/deleteEndOfQuoteInItemBeforeNextItem', `${ul(li(p('a'), q(p('b'))), li(p('c')))}${z}`, [at(1, 1), key('Delete')]),
+    // H
+    edit('longReview/pasteItemWithLooseText', p('z'), [at(0, 1), html('<p>q</p><ul><li><p>a</p>text</li></ul>')]),
+    edit('longReview/pasteItemWithDivs', p('z'), [at(0, 1), html('<p>q</p><ul><li><div>a</div><div>b</div></li></ul>')]),
+    // I, J
+    edit('longReview/quoteOverSecondParagraphAndParagraphAfter', `${ul(li(p('a'), p('b')))}${p('c')}`, [select([1, 0], [2, 1]), command('blockquote')]),
+    edit('longReview/quoteOverParagraphAndLongItem', `${p('x')}${ul(li(p('a'), p('b')))}${z}`, [select([0, 0], [2, 1]), command('blockquote')]),
+    edit('longReview/bulletOverSecondParagraphAndParagraphAfter', `${ul(li(p('a'), p('b')))}${p('c')}`, [select([1, 0], [2, 1]), command('bulletList')]),
+    edit('longReview/orderedOverSecondParagraphAndParagraphAfter', `${ul(li(p('a'), p('b')))}${p('c')}`, [select([1, 0], [2, 1]), command('orderedList')]),
+    edit('longReview/bulletOverWholeLongItemAndParagraphAfter', `${ul(li(p('a'), p('b')))}${p('c')}`, [select([0, 0], [2, 1]), command('bulletList')]),
+    edit('longReview/orderedOverWholeLongItemAndParagraphAfter', `${ul(li(p('a'), p('b')))}${p('c')}`, [select([0, 0], [2, 1]), command('orderedList')]),
+    edit('longReview/quoteOverSecondParagraphAndNextItem', `${ul(li(p('a'), p('b')), li(p('c')))}${z}`, [select([1, 0], [2, 1]), command('blockquote')]),
+    edit('longReview/quoteOverTwoBlocksOfOneItem', `${ul(li(p('a'), p('b'), p('c')))}${z}`, [select([1, 0], [2, 1]), command('blockquote')]),
+    // F
+    edit('longReview/deleteEndOfQuoteBeforeNestedList', `${ul(li(p('a'), q(p('b')), ul(li(p('c')))))}${z}`, [at(1, 1), key('Delete')],
+      { stored: `${ul(li(p('a'), q(p('b')), ul(li(p('c')))))}${z}`, why: 'The web moves the nested list into the quote inside the item, which the editor cannot hold. iOS leaves the note as it is.', reason: 'outsideSubset' }),
+    // M
+    edit('longReview/pasteOnParkedRuleBeforeEmptyLast', `${p('a')}<hr>${p()}${p()}`, [at(1, 0), key('Backspace'), text('x')]),
+    edit('longReview/pasteHTMLOnParkedRuleBeforeEmptyLast', `${p('a')}<hr>${p()}${p()}`, [at(1, 0), key('Backspace'), html('<p>x</p><p>y</p>')]),
+  ];
+}
+
+function longItemEdits() {
+  const at = (block, offset) => ({ at: [block, offset] });
+  const select = (from, to) => ({ select: [from, to] });
+  const key = (name) => ({ key: name });
+  const keys = (value) => ({ typeKeys: value });
+  const command = (name) => ({ command: name });
+  const html = (text) => ({ pasteHTML: text });
+  const text = (value) => ({ pasteText: value });
+  const ul = (...items) => `<ul>${items.join('')}</ul>`;
+  const li = (...blocks) => `<li>${blocks.join('')}</li>`;
+  const p = (content = '') => `<p>${content}</p>`;
+  const q = (...blocks) => `<blockquote>${blocks.join('')}</blockquote>`;
+  const code = (content = '') => `<pre><code>${content}</code></pre>`;
+  const tl = (...items) => `<ul data-type="taskList">${items.join('')}</ul>`;
+  const t = (checked, ...blocks) => `<li data-checked="${checked}" data-type="taskItem"><label><input type="checkbox"${checked ? ' checked=""' : ''} disabled=""><span></span></label><div>${blocks.join('')}</div></li>`;
+  const z = p();
+  const two = `${ul(li(p('a'), p('b')))}${z}`;
+  return [
+    // Return
+    edit('longEdit/returnMiddleOfSecondParagraph', `${ul(li(p('a'), p('bc')))}${z}`, [at(1, 1), key('Enter')]),
+    edit('longEdit/returnEndOfSecondParagraph', two, [at(1, 1), key('Enter'), keys('x')]),
+    edit('longEdit/returnStartOfSecondParagraph', two, [at(1, 0), key('Enter')]),
+    edit('longEdit/returnMiddleOfFirstParagraph', `${ul(li(p('ab'), p('c')))}${z}`, [at(0, 1), key('Enter')]),
+    edit('longEdit/returnEndOfFirstParagraph', two, [at(0, 1), key('Enter')]),
+    edit('longEdit/returnInEmptyLastParagraph', `${ul(li(p('a'), p()))}${z}`, [at(1, 0), key('Enter')]),
+    edit('longEdit/returnInEmptyLastParagraphOfMiddleItem', `${ul(li(p('a'), p()), li(p('c')))}${z}`, [at(1, 0), key('Enter')]),
+    edit('longEdit/returnInEmptyLastParagraphOfNestedItem', `${ul(li(p('a'), ul(li(p('b'), p()))))}${z}`, [at(2, 0), key('Enter')]),
+    edit('longEdit/returnInEmptyMiddleParagraph', `${ul(li(p('a'), p(), p('c')))}${z}`, [at(1, 0), key('Enter')]),
+    edit('longEdit/returnInSecondParagraphOfTaskItem', `${tl(t(true, p('a'), p('bc')))}${z}`, [at(1, 1), key('Enter')]),
+    edit('longEdit/returnInEmptyLastParagraphOfTaskItem', `${tl(t(true, p('a'), p()))}${z}`, [at(1, 0), key('Enter')]),
+    edit('longEdit/returnEndOfHeading', `${ul(li(p('a'), '<h2>h</h2>'))}${z}`, [at(1, 1), key('Enter'), keys('x')]),
+    edit('longEdit/returnMiddleOfHeading', `${ul(li(p('a'), '<h2>hi</h2>'))}${z}`, [at(1, 1), key('Enter')]),
+    edit('longEdit/returnInCode', `${ul(li(p('a'), code('c')))}${z}`, [at(1, 1), key('Enter'), keys('d')]),
+    edit('longEdit/returnInQuote', `${ul(li(p('a'), q(p('bc'))))}${z}`, [at(1, 1), key('Enter')]),
+    edit('longEdit/returnInEmptyLastParagraphOfQuote', `${ul(li(p('a'), q(p('b'), p())))}${z}`, [at(2, 0), key('Enter')]),
+    edit('longEdit/returnInSecondParagraphBeforeNestedList', `${ul(li(p('a'), p('bc'), ul(li(p('d')))))}${z}`, [at(1, 1), key('Enter')]),
+    edit('longEdit/returnInParagraphAfterNestedList', `${ul(li(p('a'), ul(li(p('b'))), p('cd')))}${z}`, [at(2, 1), key('Enter')]),
+    edit('longEdit/returnOverSelectionAcrossParagraphs', `${ul(li(p('ab'), p('cd')))}${z}`, [select([0, 1], [1, 1]), key('Enter')]),
+    // Backspace
+    edit('longEdit/backspaceStartOfSecondParagraph', two, [at(1, 0), key('Backspace')]),
+    edit('longEdit/backspaceStartOfItemAfterLongItem', `${ul(li(p('a'), p('b')), li(p('c')))}${z}`, [at(2, 0), key('Backspace')]),
+    edit('longEdit/backspaceStartOfLongItem', two, [at(0, 0), key('Backspace')]),
+    edit('longEdit/backspaceStartOfNestedLongItem', `${ul(li(p('a'), ul(li(p('b'), p('c')))))}${z}`, [at(1, 0), key('Backspace')]),
+    edit('longEdit/backspaceParagraphAfterLongItem', `${ul(li(p('a'), p('b')))}${p('c')}`, [at(2, 0), key('Backspace')]),
+    edit('longEdit/backspaceParagraphAfterNestedListInItem', `${ul(li(p('a'), ul(li(p('b'))), p('c')))}${z}`, [at(2, 0), key('Backspace')]),
+    edit('longEdit/backspaceStartOfHeading', `${ul(li(p('a'), '<h2>h</h2>'))}${z}`, [at(1, 0), key('Backspace')]),
+    edit('longEdit/backspaceStartOfCode', `${ul(li(p('a'), code('c')))}${z}`, [at(1, 0), key('Backspace')]),
+    edit('longEdit/backspaceAfterRule', `${ul(li(p('a'), '<hr>', p('b')))}${z}`, [at(1, 0), key('Backspace')]),
+    edit('longEdit/returnOnSelectedRuleAtEndOfNote', ul(li(p('a'), '<hr>', p())), [at(1, 0), key('Backspace'), key('Enter')]),
+    edit('longEdit/backspaceTwiceAfterRuleAtEndOfNote', ul(li(p('a'), '<hr>', p())), [at(1, 0), key('Backspace'), key('Backspace')]),
+    edit('longEdit/returnOnSelectedRuleInItem', `${ul(li(p('a'), '<hr>', p()))}${z}`, [at(1, 0), key('Backspace'), key('Enter')]),
+    edit('longEdit/backspaceTwiceAfterRuleInItem', `${ul(li(p('a'), '<hr>', p()))}${z}`, [at(1, 0), key('Backspace'), key('Backspace')]),
+    edit('longEdit/backspaceStartOfQuote', `${ul(li(p('a'), q(p('b'))))}${z}`, [at(1, 0), key('Backspace')]),
+    edit('longEdit/backspaceStartOfSecondQuotedParagraph', `${ul(li(p('a'), q(p('b'), p('c'))))}${z}`, [at(2, 0), key('Backspace')]),
+    edit('longEdit/backspaceEmptySecondParagraph', `${ul(li(p('a'), p()))}${z}`, [at(1, 0), key('Backspace')]),
+    edit('longEdit/backspaceStartOfSecondParagraphOfTaskItem', `${tl(t(true, p('a'), p('b')))}${z}`, [at(1, 0), key('Backspace')]),
+    edit('longEdit/backspaceOverSelectionIntoNextItem', `${ul(li(p('a'), p('bc')), li(p('de')))}${z}`, [select([1, 1], [2, 1]), key('Backspace')]),
+    edit('longEdit/backspaceOverSelectionFromParagraphIntoItem', `${p('xy')}${ul(li(p('a'), p('b')))}${z}`, [select([0, 1], [1, 1]), key('Backspace')]),
+    // Delete
+    edit('longEdit/deleteEndOfFirstParagraph', two, [at(0, 1), key('Delete')]),
+    edit('longEdit/deleteEndOfSecondParagraphBeforeItem', `${ul(li(p('a'), p('b')), li(p('c')))}${z}`, [at(1, 1), key('Delete')]),
+    edit('longEdit/deleteEndOfSecondParagraphBeforeParagraph', `${ul(li(p('a'), p('b')))}${p('c')}`, [at(1, 1), key('Delete')]),
+    edit('longEdit/deleteEndOfSecondParagraphBeforeNestedList', `${ul(li(p('a'), p('b'), ul(li(p('c')))))}${z}`, [at(1, 1), key('Delete')]),
+    edit('longEdit/deleteEndOfNestedItemBeforeParagraph', `${ul(li(p('a'), ul(li(p('b'))), p('c')))}${z}`, [at(1, 1), key('Delete')]),
+    edit('longEdit/deleteEndOfSecondParagraphBeforeRule', `${ul(li(p('a'), p('b'), '<hr>'))}${z}`, [at(1, 1), key('Delete')]),
+    edit('longEdit/deleteEndOfItemBeforeCode', `${ul(li(p('a'), code('c')))}${z}`, [at(0, 1), key('Delete')]),
+    // Tab and Shift-Tab
+    edit('longEdit/tabInItemAfterLongItem', `${ul(li(p('a'), p('b')), li(p('c')))}${z}`, [at(2, 0), key('Tab')]),
+    edit('longEdit/tabInSecondParagraph', `${ul(li(p('a')), li(p('b'), p('c')))}${z}`, [at(2, 0), key('Tab')]),
+    edit('longEdit/tabInFirstParagraph', `${ul(li(p('a')), li(p('b'), p('c')))}${z}`, [at(1, 0), key('Tab')]),
+    edit('longEdit/tabInFirstItemDoesNothing', two, [at(1, 0), key('Tab')]),
+    edit('longEdit/shiftTabInSecondParagraph', two, [at(1, 0), key('Shift-Tab')]),
+    edit('longEdit/shiftTabInFirstParagraph', two, [at(0, 0), key('Shift-Tab')]),
+    edit('longEdit/shiftTabNestedLongItem', `${ul(li(p('a'), ul(li(p('b'), p('c')))))}${z}`, [at(1, 0), key('Shift-Tab')]),
+    edit('longEdit/shiftTabNestedLongItemFromSecond', `${ul(li(p('a'), ul(li(p('b'), p('c')))))}${z}`, [at(2, 0), key('Shift-Tab')]),
+    edit('longEdit/shiftTabNestedItemBeforeParagraph', `${ul(li(p('a'), ul(li(p('b'))), p('c')))}${z}`, [at(1, 0), key('Shift-Tab')]),
+    // List commands
+    edit('longEdit/bulletOffFromFirstParagraph', two, [at(0, 0), command('bulletList')]),
+    edit('longEdit/bulletOffFromSecondParagraph', two, [at(1, 0), command('bulletList')]),
+    edit('longEdit/orderedFromSecondParagraph', two, [at(1, 0), command('orderedList')]),
+    edit('longEdit/checklistFromFirstParagraph', two, [at(0, 0), command('taskList')]),
+    edit('longEdit/bulletOffFromHeading', `${ul(li(p('a'), '<h2>h</h2>'))}${z}`, [at(1, 0), command('bulletList')]),
+    edit('longEdit/bulletInQuoteInItem', `${ul(li(p('a'), q(p('b'))))}${z}`, [at(1, 0), command('bulletList')],
+      { stored: `${ul(li(p('a'), q(p('b'))))}${z}`, why: 'The web makes a list inside the quote inside the item, which the editor cannot hold. iOS leaves the quote as it is.', reason: 'outsideSubset' }),
+    edit('longEdit/bulletOverSelectionAcrossParagraphs', `${p('x')}${ul(li(p('a'), p('b')))}${z}`, [select([0, 0], [2, 1]), command('bulletList')]),
+    // Block commands
+    edit('longEdit/headingOnSecondParagraph', two, [at(1, 0), command('heading2')]),
+    edit('longEdit/headingOnFirstParagraph', two, [at(0, 0), command('heading2')]),
+    edit('longEdit/paragraphOnHeading', `${ul(li(p('a'), '<h2>h</h2>'))}${z}`, [at(1, 0), command('paragraph')]),
+    edit('longEdit/quoteOnSecondParagraph', two, [at(1, 0), command('blockquote')]),
+    edit('longEdit/quoteOnFirstParagraphOfLongItem', two, [at(0, 0), command('blockquote')]),
+    edit('longEdit/quoteOffInItem', `${ul(li(p('a'), q(p('b'))))}${z}`, [at(1, 0), command('blockquote')]),
+    edit('longEdit/codeOnSecondParagraph', two, [at(1, 0), command('codeBlock')]),
+    edit('longEdit/codeOnFirstParagraphOfLongItem', two, [at(0, 0), command('codeBlock')]),
+    edit('longEdit/codeOffInItem', `${ul(li(p('a'), code('c')))}${z}`, [at(1, 0), command('codeBlock')]),
+    edit('longEdit/ruleInSecondParagraph', `${ul(li(p('a'), p('bc')))}${z}`, [at(1, 1), command('horizontalRule')]),
+    edit('longEdit/ruleAtEndOfFirstParagraph', `${ul(li(p('ab')))}${z}`, [at(0, 2), command('horizontalRule'), keys('x')]),
+    edit('longEdit/ruleInMiddleOfItem', `${ul(li(p('ab')))}${z}`, [at(0, 1), command('horizontalRule')]),
+    edit('longEdit/ruleInTaskItem', `${tl(t(false, p('ab')))}${z}`, [at(0, 2), command('horizontalRule')]),
+    edit('longEdit/ruleAtStartOfItem', `${ul(li(p('ab')))}${z}`, [at(0, 0), command('horizontalRule')]),
+    edit('longEdit/ruleInEmptyItem', `${ul(li(p()))}${z}`, [at(0, 0), command('horizontalRule')]),
+    edit('longEdit/ruleAtEndOfFirstParagraphBeforeSecond', two, [at(0, 1), command('horizontalRule')]),
+    edit('longEdit/ruleAtEndOfLastParagraphBeforeNextItem', `${ul(li(p('a'), p('b')), li(p('c')))}${z}`, [at(1, 1), command('horizontalRule')]),
+    edit('longEdit/ruleInEmptySecondParagraph', `${ul(li(p('a'), p()))}${z}`, [at(1, 0), command('horizontalRule')]),
+    edit('longEdit/ruleAtStartOfSecondParagraph', two, [at(1, 0), command('horizontalRule')]),
+    edit('longEdit/ruleRuleBeforeTextInFirstParagraph', `${ul(li(p('x')))}${z}`, [at(0, 0), keys('---')]),
+    edit('longEdit/centerSecondParagraph', two, [at(1, 0), command('alignCenter')]),
+    // Input rules
+    edit('longEdit/quoteRuleInSecondParagraph', `${ul(li(p('a'), p()))}${z}`, [at(1, 0), keys('> q')]),
+    edit('longEdit/codeRuleInSecondParagraph', `${ul(li(p('a'), p()))}${z}`, [at(1, 0), keys('``` q')]),
+    edit('longEdit/ruleRuleInSecondParagraph', `${ul(li(p('a'), p()))}${z}`, [at(1, 0), keys('---x')]),
+    edit('longEdit/quoteRuleInFirstParagraph', `${ul(li(p()))}${z}`, [at(0, 0), keys('> q')]),
+    edit('longEdit/codeRuleInFirstParagraph', `${ul(li(p()))}${z}`, [at(0, 0), keys('``` q')]),
+    edit('longEdit/ruleRuleInFirstParagraph', `${ul(li(p()))}${z}`, [at(0, 0), keys('---x')]),
+    // Paste
+    edit('longEdit/pasteParagraphsIntoSecondParagraph', two, [at(1, 1), html('<p>x</p><p>y</p>')]),
+    edit('longEdit/pasteTextLinesIntoSecondParagraph', two, [at(1, 1), text('x\ny')]),
+    edit('longEdit/pasteHeadingIntoSecondParagraph', two, [at(1, 1), html('<h2>x</h2><p>y</p>')]),
+    edit('longEdit/pasteListIntoSecondParagraph', two, [at(1, 1), html('<ul><li><p>x</p></li></ul>')]),
+    edit('longEdit/pasteLongItem', p('z'), [at(0, 1), html('<ul><li><p>x</p><p>y</p></li></ul>')]),
+    edit('longEdit/pasteItemWithHeadingIntoParagraph', p('z'), [at(0, 1), html('<p>q</p><ul><li><p>x</p><h2>h</h2></li></ul>')]),
+    edit('longEdit/pasteItemWithCodeIntoParagraph', p('z'), [at(0, 1), html('<p>q</p><ul><li><p>x</p><pre><code>c</code></pre></li></ul>')]),
+    edit('longEdit/pasteItemWithHeadingIntoItem', `${ul(li(p('ab')))}${z}`, [at(0, 1), html('<p>q</p><ul><li><p>x</p><h2>h</h2></li></ul>')]),
+    edit('longEdit/pasteItemWithCodeIntoItem', `${ul(li(p('ab')))}${z}`, [at(0, 1), html('<p>q</p><ul><li><p>x</p><pre><code>c</code></pre></li></ul>')]),
+    edit('longEdit/pasteItemWithQuoteIntoParagraph', p('z'), [at(0, 1), html('<p>q</p><ul><li><p>x</p><blockquote><p>y</p></blockquote></li></ul>')]),
+    edit('longEdit/pasteItemWithRuleIntoParagraph', p('z'), [at(0, 1), html('<p>q</p><ul><li><p>x</p><hr><p>y</p></li></ul>')]),
+    edit('longEdit/pasteItemWithQuoteIntoItem', `${ul(li(p('ab')))}${z}`, [at(0, 1), html('<p>q</p><ul><li><p>x</p><blockquote><p>y</p></blockquote></li></ul>')]),
+    edit('longEdit/pasteHeadingIntoItem', `${ul(li(p('ab')))}${z}`, [at(0, 1), html('<p>x</p><h2>h</h2><p>y</p>')]),
+    edit('longEdit/pasteQuoteIntoItem', `${ul(li(p('ab')))}${z}`, [at(0, 1), html('<p>x</p><blockquote><p>q</p></blockquote><p>y</p>')]),
+    edit('longEdit/pasteRuleIntoItem', `${ul(li(p('ab')))}${z}`, [at(0, 1), html('<p>x</p><hr><p>y</p>')]),
+    edit('longEdit/pasteCodeIntoItem', `${ul(li(p('ab')))}${z}`, [at(0, 1), html('<p>x</p><pre><code>c</code></pre><p>y</p>')]),
+    edit('longEdit/pasteParagraphThenListIntoItem', `${ul(li(p('ab')))}${z}`, [at(0, 1), html('<p>x</p><ul><li><p>y</p></li></ul>')]),
+    edit('longEdit/pasteListThenParagraphIntoItem', `${ul(li(p('ab')))}${z}`, [at(0, 1), html('<ul><li><p>x</p></li></ul><p>y</p>')]),
+    edit('longEdit/pasteParagraphThenLongItemIntoItem', `${ul(li(p('ab')))}${z}`, [at(0, 1), html('<p>x</p><ul><li><p>y</p><p>z</p></li></ul>')]),
+    edit('longEdit/pasteQuoteIntoSecondParagraph', `${ul(li(p('a'), p('bc')))}${z}`, [at(1, 1), html('<p>x</p><blockquote><p>q</p></blockquote><p>y</p>')]),
+    edit('longEdit/pasteListThenParagraphIntoSecondParagraph', `${ul(li(p('a'), p('bc')))}${z}`, [at(1, 1), html('<ul><li><p>x</p></li></ul><p>y</p>')]),
+  ];
+}
+
+/**
+ * Editing alignment (171-4): the Align center toggle, TextAlign's shortcuts, and what
+ * Return, Backspace, Delete, the block and list commands, the input rules and paste do to
+ * a block's alignment, recorded on headless Tiptap.
+ */
+function alignEdits() {
+  const at = (block, offset) => ({ at: [block, offset] });
+  const select = (from, to) => ({ select: [from, to] });
+  const key = (name) => ({ key: name });
+  const keys = (value) => ({ typeKeys: value });
+  const command = (name) => ({ command: name });
+  const html = (text) => ({ pasteHTML: text });
+  const text = (value) => ({ pasteText: value });
+  const al = (tag, content = '', value = 'center') => `<${tag} style="text-align: ${value};">${content}</${tag}>`;
+  const p = (content = '') => `<p>${content}</p>`;
+  const center = command('alignCenter');
+  const task = (inner) => `<ul data-type="taskList"><li data-checked="true" data-type="taskItem"><label><input type="checkbox" checked="" disabled=""><span></span></label><div>${inner}</div></li></ul>`;
+  return [
+    // The Align center button
+    edit('alignEdit/centerParagraph', p('ab'), [at(0, 1), center]),
+    edit('alignEdit/centerTogglesOff', al('p', 'ab'), [at(0, 1), center]),
+    edit('alignEdit/centerOverRight', al('p', 'ab', 'right'), [at(0, 1), center]),
+    edit('alignEdit/centerHeading', `<h2>ab</h2>${p()}`, [at(0, 0), center]),
+    edit('alignEdit/centerEmptyLastParagraph', `${p('a')}${p()}`, [at(1, 0), center, keys('b')]),
+    edit('alignEdit/centerListItem', `<ul><li>${p('a')}</li></ul>${p()}`, [at(0, 0), center]),
+    edit('alignEdit/centerTaskItem', `${task(p('a'))}${p()}`, [at(0, 0), center]),
+    edit('alignEdit/centerInQuote', `<blockquote>${p('a')}</blockquote>${p()}`, [at(0, 0), center]),
+    edit('alignEdit/centerInCodeDoesNothing', `<pre><code>a</code></pre>${p()}`, [at(0, 0), center]),
+    edit('alignEdit/centerSelectionMixed', `${p('a')}${al('p', 'b')}<h2>c</h2>`, [select([0, 0], [2, 1]), center]),
+    edit('alignEdit/centerSelectionFirstCentred', `${al('p', 'a')}${p('b')}`, [select([0, 0], [1, 1]), center]),
+    edit('alignEdit/centerSelectionBothCentred', `${al('p', 'a')}${al('p', 'b')}`, [select([0, 0], [1, 1]), center]),
+    edit('alignEdit/centerSelectionTwoCentredItems', `<ul><li>${al('p', 'a')}</li><li>${al('p', 'b')}</li></ul>${p()}`, [select([0, 0], [1, 1]), center]),
+    edit('alignEdit/centerSelectionIntoCentredQuote', `${al('p', 'a')}<blockquote>${al('p', 'b')}</blockquote>${p()}`, [select([0, 0], [1, 1]), center]),
+    edit('alignEdit/centerSelectionOverCode', `${al('p', 'abcdef')}<pre><code>x</code></pre>${p()}`, [select([0, 0], [1, 1]), center]),
+    edit('alignEdit/centerSelectionOverRule', `${al('p', 'abcdef')}<hr>${al('p', 'x')}`, [select([0, 0], [1, 1]), center]),
+    edit('alignEdit/centerSelectionInsideOneParagraph', al('p', 'abcdef'), [select([0, 1], [0, 3]), center]),
+    // TextAlign's shortcuts
+    edit('alignEdit/shortcutLeft', p('ab'), [at(0, 1), key('Mod-Shift-l')]),
+    edit('alignEdit/shortcutCenter', p('ab'), [at(0, 1), key('Mod-Shift-e')]),
+    edit('alignEdit/shortcutCenterOnCentredKeepsIt', al('p', 'ab'), [at(0, 1), key('Mod-Shift-e')]),
+    edit('alignEdit/shortcutRight', p('ab'), [at(0, 1), key('Mod-Shift-r')]),
+    edit('alignEdit/shortcutJustifyHeading', `<h2>ab</h2>${p()}`, [at(0, 1), key('Mod-Shift-j')]),
+    edit('alignEdit/shortcutInCodeDoesNothing', `<pre><code>a</code></pre>${p()}`, [at(0, 0), key('Mod-Shift-r')]),
+    edit('alignEdit/shortcutSelectionOverCode', `${p('a')}<pre><code>x</code></pre>${p('b')}`, [select([0, 0], [2, 1]), key('Mod-Shift-r')]),
+    // Return and a hard break
+    edit('alignEdit/returnMiddle', al('p', 'ab'), [at(0, 1), key('Enter')]),
+    edit('alignEdit/returnEnd', al('p', 'ab'), [at(0, 2), key('Enter')]),
+    edit('alignEdit/returnStart', al('p', 'ab'), [at(0, 0), key('Enter')]),
+    edit('alignEdit/returnEndOfHeading', `${al('h2', 'ab', 'right')}${p()}`, [at(0, 2), key('Enter')]),
+    edit('alignEdit/returnMiddleOfHeading', `${al('h2', 'ab', 'right')}${p()}`, [at(0, 1), key('Enter')]),
+    edit('alignEdit/returnInItem', `<ul><li>${al('p', 'ab')}</li></ul>${p()}`, [at(0, 1), key('Enter')]),
+    edit('alignEdit/returnInTaskItem', `${task(al('p', 'ab'))}${p()}`, [at(0, 1), key('Enter')]),
+    edit('alignEdit/returnInEmptyItem', `<ul><li>${p('a')}</li><li>${al('p')}</li></ul>${p()}`, [at(1, 0), key('Enter')]),
+    edit('alignEdit/returnInEmptyQuotedParagraph', `<blockquote>${p('a')}${al('p')}</blockquote>${p()}`, [at(1, 0), key('Enter')]),
+    edit('alignEdit/hardBreak', al('p', 'ab'), [at(0, 1), key('Shift-Enter')]),
+    // Backspace, Delete and a selection
+    edit('alignEdit/backspaceJoinsIntoCentred', `${al('p', 'a')}${al('p', 'b', 'right')}`, [at(1, 0), key('Backspace')]),
+    edit('alignEdit/backspaceJoinsIntoPlain', `${p('a')}${al('p', 'b', 'right')}`, [at(1, 0), key('Backspace')]),
+    edit('alignEdit/backspaceAfterEmptyParagraph', `${p()}${al('p', 'b', 'right')}`, [at(1, 0), key('Backspace')]),
+    edit('alignEdit/backspaceIntoEmptyCentred', `${al('p')}${p('b')}`, [at(1, 0), key('Backspace')]),
+    edit('alignEdit/deleteJoins', `${al('p', 'a')}${al('p', 'b', 'right')}`, [at(0, 1), key('Delete')]),
+    edit('alignEdit/backspaceLiftsItem', `<ul><li>${al('p', 'a')}</li></ul>${p()}`, [at(0, 0), key('Backspace')]),
+    edit('alignEdit/backspaceAfterItem', `<ul><li>${p('a')}</li></ul>${al('p', 'b')}`, [at(1, 0), key('Backspace')]),
+    edit('alignEdit/deleteBeforeCentredParagraph', `<ul><li>${p('a')}</li></ul>${al('p', 'b')}`, [at(0, 1), key('Delete')]),
+    edit('alignEdit/backspaceAfterQuote', `<blockquote>${p('a')}</blockquote>${al('p', 'b')}`, [at(1, 0), key('Backspace')]),
+    edit('alignEdit/backspaceCodeAfterCentred', `${al('p', 'a')}<pre><code>b</code></pre>${p()}`, [at(1, 0), key('Backspace')]),
+    edit('alignEdit/backspaceCentredAfterCode', `<pre><code>a</code></pre>${al('p', 'b')}`, [at(1, 0), key('Backspace')]),
+    edit('alignEdit/selectionAcross', `${al('p', 'ab')}${al('p', 'cd', 'right')}`, [select([0, 1], [1, 1]), key('Backspace')]),
+    edit('alignEdit/selectionOfEverything', `${al('p', 'ab')}${p('cd')}`, [select([0, 0], [1, 2]), key('Backspace')]),
+    edit('alignEdit/typeOverEverything', `${al('p', 'ab')}${p('cd')}`, [select([0, 0], [1, 2]), keys('x')]),
+    edit('alignEdit/selectionFromStartOfBlock', `${al('p', 'ab')}${al('p', 'cd', 'right')}${p('e')}`, [select([0, 0], [1, 1]), key('Backspace')]),
+    // Block and list commands
+    edit('alignEdit/headingKeepsIt', al('p', 'a'), [at(0, 0), command('heading2')]),
+    edit('alignEdit/paragraphFromHeadingKeepsIt', `${al('h2', 'a')}${p()}`, [at(0, 0), command('paragraph')]),
+    edit('alignEdit/headingInsideOneParagraphKeepsIt', al('p', 'abc'), [select([0, 0], [0, 2]), command('heading2')]),
+    edit('alignEdit/headingOverTwoBlocksDropsIt', `${al('h1', 'a')}${p('b')}`, [select([0, 0], [1, 1]), command('heading1')]),
+    edit('alignEdit/paragraphOverTwoBlocksDropsIt', `${al('h2', 'a')}${al('h2', 'b')}${p()}`, [select([0, 0], [1, 1]), command('paragraph')]),
+    edit('alignEdit/bulletListKeepsIt', al('p', 'a'), [at(0, 0), command('bulletList')]),
+    edit('alignEdit/bulletListOffKeepsIt', `<ul><li>${al('p', 'a')}</li></ul>${p()}`, [at(0, 0), command('bulletList')]),
+    edit('alignEdit/checklistKeepsIt', al('p', 'a'), [at(0, 0), command('taskList')]),
+    edit('alignEdit/tabKeepsIt', `<ul><li>${p('a')}</li><li>${al('p', 'b')}</li></ul>${p()}`, [at(1, 0), key('Tab')]),
+    edit('alignEdit/quoteKeepsIt', al('p', 'a'), [at(0, 0), command('blockquote')]),
+    edit('alignEdit/quoteOffKeepsIt', `<blockquote>${al('p', 'a')}</blockquote>${p()}`, [at(0, 0), command('blockquote')]),
+    edit('alignEdit/codeBlockDropsIt', al('p', 'a'), [at(0, 0), command('codeBlock')]),
+    edit('alignEdit/ruleSplitsCentred', al('p', 'ab'), [at(0, 1), command('horizontalRule')]),
+    edit('alignEdit/ruleAtEndOfCentred', al('p', 'ab'), [at(0, 2), command('horizontalRule')]),
+    edit('alignEdit/exitCodeAfterCentred', `${al('p', 'x')}<pre><code>a</code></pre>${p()}`, [at(1, 1), key('Shift-Enter')]),
+    // Input rules
+    edit('alignEdit/quoteRuleKeepsIt', al('p'), [at(0, 0), keys('> a')]),
+    edit('alignEdit/codeRuleDropsIt', al('p'), [at(0, 0), keys('``` a')]),
+    edit('alignEdit/ruleRuleKeepsItBelow', al('p'), [at(0, 0), keys('---')]),
+    // Paste
+    edit('alignEdit/pasteTextLinesIntoCentred', al('p', 'ab'), [at(0, 1), text('x\ny')]),
+    edit('alignEdit/pasteTextLineIntoCentred', al('p', 'ab'), [at(0, 1), text('x')]),
+    edit('alignEdit/pasteTextAtStartOfCentred', al('p', 'ab'), [at(0, 0), text('x\ny')]),
+    edit('alignEdit/pasteParagraphsIntoEmptyCentred', `${p('a')}${al('p')}`, [at(1, 0), html('<p>x</p><p>y</p>')]),
+    edit('alignEdit/pasteCentredParagraphJoins', p('ab'), [at(0, 1), html(al('p', 'x'))]),
+    edit('alignEdit/pasteCentredHeadingAtStart', p('ab'), [at(0, 0), html(`${al('h2', 'x')}<p>y</p>`)]),
+    edit('alignEdit/pasteCentredHeadingInMiddle', p('ab'), [at(0, 1), html(`${al('h2', 'x')}<p>y</p>`)]),
+    edit('alignEdit/pasteAlignedLastBlock', p('ab'), [at(0, 1), html(`<p>x</p>${al('p', 'y', 'right')}`)]),
+    edit('alignEdit/pasteAlignedMiddleBlock', p('ab'), [at(0, 1), html(`<p>x</p>${al('p', 'y', 'right')}<p>z</p>`)]),
+    edit('alignEdit/pasteIntoCentredHeading', `${al('h2', 'ab')}${p()}`, [at(0, 1), html(`${al('p', 'x', 'right')}<p>y</p>`)]),
+    edit('alignEdit/pasteAlignedIntoEmptyNote', p(), [at(0, 0), html(`${al('h2', 'x')}${al('p', 'y', 'right')}`)]),
+    edit('alignEdit/pasteAlignedListItem', p('ab'), [at(0, 1), html(`<p>x</p><ul><li>${al('p', 'y', 'right')}</li></ul>`)]),
+    edit('alignEdit/pasteAlignedInQuote', p('ab'), [at(0, 1), html(`<p>x</p><blockquote>${al('p', 'y', 'right')}</blockquote><p>z</p>`)]),
+    edit('alignEdit/pasteMarkdownIntoCentred', al('p', 'ab'), [at(0, 1), text('**x**\n\ny')]),
+  ];
+}
+
 export function corpusCases() {
   return [
     ...spikeEditable(),
@@ -1941,6 +2344,11 @@ export function corpusCases() {
     ...linkEdits(),
     ...blocks(),
     ...blockEdits(),
+    ...alignment(),
+    ...alignEdits(),
+    ...longItems(),
+    ...longItemEdits(),
+    ...longItemReviewEdits(),
   ];
 }
 

@@ -16,8 +16,8 @@ import Testing
         ("<blockquote class=\"x\"><p>\(link)</p></blockquote>", ReadOnlyReason.notStoredForm),
         ("<pre class=\"x\"><code>x</code></pre><p>\(link)</p>", .notStoredForm),
         ("<hr class=\"x\"><p>\(link)</p>", .notStoredForm),
-        ("<p style=\"text-align: center;\">\(link)</p>", .textAlign),
-        ("<ul><li><p>\(link)</p><p>second</p></li></ul><p></p>", .listItemContent),
+        ("<p style=\"text-align:center;\">\(link)</p>", .textAlign),
+        ("<ul><li><p>\(link)</p><blockquote><ul><li><p>second</p></li></ul></blockquote></li></ul><p></p>", .listItemContent),
     ])
     func aNoteOutsideTheSubsetStaysReadOnlyWithALink(html: String, reason: ReadOnlyReason) {
         #expect(FidelityGate.check(html) == .readOnly(reason))

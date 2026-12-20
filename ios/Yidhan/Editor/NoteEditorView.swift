@@ -35,7 +35,8 @@ struct NoteTextViewRepresentable: UIViewRepresentable {
 
 /// Paragraph, headings 1 to 3, bullet and numbered lists, checklists, indent and outdent, bold,
 /// italic, underline, strikethrough, inline code, highlight, link, quote, code block, rule,
-/// line break, undo and redo. Quote, Code block and Rule (171-3) sit after Link.
+/// align center, line break, undo and redo. Quote, Code block and Rule (171-3) sit after
+/// Link, and Align center (171-4) after Rule.
 /// Link (171-2) sits after Highlight and opens the Link sheet; it is on while the caret
 /// or selection is on a link.
 /// Indent and outdent are Tab and Shift-Tab, for a phone with no keyboard; they work only
@@ -66,7 +67,7 @@ struct EditorToolbar: View {
                 } content: {
                     Image(systemName: "increase.indent")
                 }
-                ToolbarButton(isActive: false, isDisabled: !controller.currentBlock.isListItem, label: "Outdent") {
+                ToolbarButton(isActive: false, isDisabled: !NoteEditorController.inList(controller.currentBlock), label: "Outdent") {
                     controller.press(.shiftTab)
                 } content: {
                     Image(systemName: "decrease.indent")
@@ -91,6 +92,12 @@ struct EditorToolbar: View {
                 }
                 ToolbarButton(isActive: false, isDisabled: !controller.canInsertRule, label: "Rule", action: controller.insertHorizontalRule) {
                     Image(systemName: "minus")
+                }
+                // Align center (171-4), the one alignment the web's toolbar lists, after its
+                // Code block: on while the selection is centred, off in code and on a rule.
+                // Left, right and justify are the keyboard's Command-Shift-L, R and J.
+                ToolbarButton(isActive: controller.isCentred, isDisabled: !controller.canAlign, label: "Align center", action: controller.toggleCenter) {
+                    Image(systemName: "text.aligncenter")
                 }
                 ToolbarButton(isActive: false, isDisabled: false, label: "Line break", action: controller.insertHardBreak) {
                     Image(systemName: "arrow.turn.down.left")
@@ -120,7 +127,7 @@ struct EditorToolbar: View {
     }
 
     private func listButton(_ kind: EditorListKind, symbol: String, label: String) -> some View {
-        ToolbarButton(isActive: controller.currentBlock.listKind == kind, isDisabled: false, label: label) {
+        ToolbarButton(isActive: controller.currentBlock.enclosingListKind == kind, isDisabled: false, label: label) {
             controller.toggleList(kind)
         } content: {
             Image(systemName: symbol)
@@ -128,7 +135,10 @@ struct EditorToolbar: View {
     }
 
     private func blockButton(_ title: String, label: String, kind: EditorBlockKind) -> some View {
-        ToolbarButton(isActive: controller.currentBlock == kind, isDisabled: false, label: label) {
+        // A heading inside an item (171-4) shows as that heading. Paragraph stays off in
+        // an item, as it is in an item's first paragraph.
+        let current = controller.currentBlock
+        return ToolbarButton(isActive: (kind == .paragraph ? current : current.leafKind) == kind, isDisabled: false, label: label) {
             controller.setBlock(kind)
         } content: {
             Text(verbatim: title).font(SessionFonts.quietButton)

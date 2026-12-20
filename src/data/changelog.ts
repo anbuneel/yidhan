@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.41.0', date: '2026-12-20', changes: [
+    { type: 'feature', text: 'On iPhone, notes with centred or aligned text, and list items that hold more than one paragraph, a quote, code or a divider, can now be edited. Before, they opened read-only. A new Align center button in the editor toolbar centres text, and a hardware keyboard has the same alignment shortcuts as the web' },
+  ] },
   { version: '3.40.3', date: '2026-12-20', changes: [
     { type: 'fix', text: 'If another device changed a note while your words were being saved, typing on could write over that change with no copy. Now the "Updated on another device" notice stays, and the other device\'s version is kept as a new note before your words are saved over it' },
   ] },

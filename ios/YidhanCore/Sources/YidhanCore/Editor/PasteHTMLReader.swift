@@ -78,6 +78,9 @@ enum PasteHTMLReader {
         /// The kind the next implicit textblock takes: a paragraph, or the list item an
         /// `li` is waiting to fill.
         var pendingItem: EditorBlockKind?
+        /// The item the walk is inside, once its first paragraph is read: a paragraph
+        /// after that is a block inside the item (171-4).
+        var currentItem: EditorBlockKind?
         /// The lists the walk is inside, innermost last, with their slice numbers.
         var lists: [(kind: EditorListKind, number: Int)] = []
         var listCount = 0
@@ -130,20 +133,21 @@ enum PasteHTMLReader {
                 return
             case "p":
                 closeBlock()
-                // A second paragraph inside a list item is a paragraph of its own.
-                let kind = pendingItem ?? .paragraph
+                // A second paragraph inside a list item is a block inside it (171-4).
+                let kind = pendingItem ?? currentItem.flatMap { $0.listPath.map { .inItem(levels: $0.levels, leaf: .paragraph) } } ?? .paragraph
                 pendingItem = nil
-                open = PasteSlice.Block(kind: kind, inlines: [])
+                open = PasteSlice.Block(kind: kind, inlines: [], align: Self.alignment(element))
                 visit(children: element.getChildNodes(), marks: styled(element, marks))
                 closeBlock()
                 return
             case "h1", "h2", "h3":
                 closeBlock()
                 let level = HeadingLevel(rawValue: Int(String(tag.last!))!)!
-                // Inside a list item a heading is a paragraph of the item on the web.
-                let kind = pendingItem ?? .heading(level)
+                // Inside a list item a heading is a paragraph of the item on the web; after
+                // the item's first paragraph it is a heading inside the item (171-4).
+                let kind = pendingItem ?? inItem(.heading(level)) ?? .heading(level)
                 pendingItem = nil
-                open = PasteSlice.Block(kind: kind, inlines: [])
+                open = PasteSlice.Block(kind: kind, inlines: [], align: Self.alignment(element))
                 visit(children: element.getChildNodes(), marks: styled(element, marks))
                 closeBlock()
                 return
@@ -158,9 +162,10 @@ enum PasteHTMLReader {
                 pendingItem = nil
                 lists.removeLast()
                 return
-            case "blockquote" where lists.isEmpty:
-                // A quote, kept with what is in it (171-3). In a list item the web puts it
-                // inside the item, which v1 cannot hold, so there it ends a paragraph only.
+            case "blockquote" where lists.isEmpty || inItem(.paragraph) != nil:
+                // A quote, kept with what is in it (171-3). After a list item's first
+                // paragraph it stays inside the item (171-4); as an item's first block it
+                // ends a paragraph only.
                 closeBlock()
                 pendingItem = nil
                 listCount += 1
@@ -169,19 +174,20 @@ enum PasteHTMLReader {
                 closeBlock()
                 quotes.removeLast()
                 return
-            case "hr" where lists.isEmpty:
+            case "hr" where lists.isEmpty || inItem(.horizontalRule) != nil:
                 closeBlock()
                 pendingItem = nil
-                blocks.append(PasteSlice.Block(kind: .horizontalRule, inlines: [], quotes: quotes))
+                blocks.append(PasteSlice.Block(kind: inItem(.horizontalRule) ?? .horizontalRule, inlines: [], quotes: quotes))
                 return
-            case "pre" where lists.isEmpty:
+            case "pre" where lists.isEmpty || inItem(.paragraph) != nil:
                 // A code block: its text with every line break and space kept, and no
                 // mark (CodeBlock's `preserveWhitespace: 'full'`).
                 closeBlock()
                 pendingItem = nil
                 listCount += 1
                 let text = EditorEngine.codeLineBreaks(Self.codeText(element))
-                blocks.append(PasteSlice.Block(kind: .codeBlock(listCount), inlines: text.isEmpty ? [] : [.text(text, [])], quotes: quotes))
+                let kind = inItem(.codeBlock(listCount)) ?? .codeBlock(listCount)
+                blocks.append(PasteSlice.Block(kind: kind, inlines: text.isEmpty ? [] : [.text(text, [])], quotes: quotes))
                 return
             case "li":
                 closeBlock()
@@ -230,6 +236,9 @@ enum PasteHTMLReader {
                 pendingItem = list.kind.item(list: list.number)
             }
             let before = blocks.count
+            let outerItem = currentItem
+            currentItem = pendingItem
+            defer { currentItem = outerItem }
             visit(children: element.getChildNodes(), marks: styled(element, marks))
             if pendingItem != nil, blocks.count == before, open == nil {
                 // An empty item is still an item.
@@ -264,9 +273,18 @@ enum PasteHTMLReader {
 
         // MARK: Text
 
+        /// `leaf` as a block inside the item the walk is in, once that item's first
+        /// paragraph is read (171-4). Nil outside an item, and for its first block.
+        func inItem(_ leaf: EditorBlockKind) -> EditorBlockKind? {
+            guard pendingItem == nil, let levels = currentItem?.listPath?.levels else { return nil }
+            return .inItem(levels: levels, leaf: leaf)
+        }
+
         mutating func ensureBlock() {
             guard open == nil else { return }
-            open = PasteSlice.Block(kind: pendingItem ?? .paragraph, inlines: [])
+            // Text after an item's first block (loose, or in a `div`) is a paragraph of
+            // the item (171-4).
+            open = PasteSlice.Block(kind: pendingItem ?? inItem(.paragraph) ?? .paragraph, inlines: [])
             pendingItem = nil
         }
 
@@ -384,6 +402,20 @@ enum PasteHTMLReader {
             default: break
             }
             return marks
+        }
+
+        /// A paragraph's or heading's alignment as Tiptap's TextAlign reads it
+        /// (`element.style.textAlign`, kept only when it is one of the four values as
+        /// written): the last `text-align` declaration, its value in lower case (171-4).
+        static func alignment(_ element: Element) -> TextAlign? {
+            guard let style = try? element.attr("style"), !style.isEmpty else { return nil }
+            var found: TextAlign?
+            for declaration in style.split(separator: ";") {
+                guard let colon = declaration.firstIndex(of: ":"),
+                      declaration[..<colon].trimmingCharacters(in: .whitespaces).lowercased() == "text-align" else { continue }
+                found = TextAlign(rawValue: declaration[declaration.index(after: colon)...].trimmingCharacters(in: .whitespaces))
+            }
+            return found
         }
 
         /// An element's inline style as lowercase property to value, as a browser reads it.

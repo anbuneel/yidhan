@@ -8,10 +8,15 @@ public enum ReadOnlyReason: String, CaseIterable, Codable, Sendable {
     case unparseable
     /// `<h4>` to `<h6>`. The web editor writes 1 to 3; imports can carry the rest.
     case headingLevel
-    /// `style="text-align: …"` on a paragraph or heading.
+    /// A `text-align` on a paragraph or heading in a form the web's editor does not write:
+    /// it writes exactly `style="text-align: X;"`, X one of left, right, center and
+    /// justify (171-4). Any other spelling or value, or a second declaration, is an
+    /// import's. A style with no `text-align` in it is `attribute`.
     case textAlign
-    /// A list or task item that is not one paragraph followed by lists: two paragraphs, a
-    /// heading, a blockquote, a list first, bare text, or nothing.
+    /// A list or task item the editor cannot hold: one that does not start with a
+    /// paragraph (a heading, a list or bare text first, or nothing), or one holding a
+    /// quote with a list in it. Since 171-4 an item holds any other block after its first
+    /// paragraph.
     case listItemContent
     /// `<ul></ul>`, `<ol></ol>` or an empty task list. ProseMirror would not keep it.
     case emptyList
@@ -97,12 +102,12 @@ enum EditableConversion {
     private static func editableBlock(_ block: NoteBlock) throws(Refusal) -> EditableBlock {
         switch block {
         case .paragraph(let paragraph):
-            return .paragraph(try paragraphContent(paragraph))
+            let (content, align) = try paragraphContent(paragraph)
+            return .paragraph(content, align: align)
         case .heading(let heading):
             guard let level = HeadingLevel(rawValue: heading.level) else { throw Refusal(.headingLevel) }
-            if heading.textAlign != nil { throw Refusal(.textAlign) }
-            if !heading.attributes.isEmpty { throw Refusal(.attribute) }
-            return .heading(level, try inlineContent(heading.content))
+            let align = try alignment(heading.attributes)
+            return .heading(level, try inlineContent(heading.content), align: align)
         case .bulletList(let list):
             return .bulletList(try listItems(list))
         case .orderedList(let list):
@@ -151,10 +156,22 @@ enum EditableConversion {
         return EditableCode(code.text)
     }
 
-    private static func paragraphContent(_ paragraph: Paragraph) throws(Refusal) -> [EditableInline] {
-        if paragraph.textAlign != nil { throw Refusal(.textAlign) }
-        if !paragraph.attributes.isEmpty { throw Refusal(.attribute) }
-        return try inlineContent(paragraph.content)
+    private static func paragraphContent(_ paragraph: Paragraph) throws(Refusal) -> ([EditableInline], TextAlign?) {
+        let align = try alignment(paragraph.attributes)
+        return (try inlineContent(paragraph.content), align)
+    }
+
+    /// A paragraph's or heading's alignment, as the web's editor writes it (171-4): a
+    /// `style` and no other attribute, exactly `text-align: X;` (TextAlign's `renderHTML`,
+    /// then the sanitizer's normal form). The value is compared as stored, so a spelling
+    /// the sanitizer would normalise is refused here rather than by the byte compare.
+    private static func alignment(_ attributes: [HTMLAttribute]) throws(Refusal) -> TextAlign? {
+        if attributes.contains(where: { $0.name != "style" }) { throw Refusal(.attribute) }
+        guard let style = attributes.value(of: "style") else { return nil }
+        if let align = TextAlign.allCases.first(where: { $0.storedStyle == style }), attributes.count == 1 { return align }
+        // An alignment the editor would have written in its own form; any other style is
+        // an attribute the editor never writes.
+        throw Refusal(style.lowercased().contains("text-align") ? .textAlign : .attribute)
     }
 
     private static func listItems(_ list: NoteList) throws(Refusal) -> [EditableListItem] {
@@ -163,8 +180,8 @@ enum EditableConversion {
         var items: [EditableListItem] = []
         for item in list.items {
             if !item.attributes.isEmpty { throw Refusal(.attribute) }
-            let (content, lists) = try itemContent(item.blocks)
-            items.append(EditableListItem(content: content, lists: lists))
+            let (content, align, blocks) = try itemContent(item.blocks)
+            items.append(EditableListItem(content: content, align: align, blocks: blocks))
         }
         return items
     }
@@ -181,31 +198,33 @@ enum EditableConversion {
             if item.attributes.contains(where: { $0.name != "data-checked" && $0.name != "data-type" }) {
                 throw Refusal(.attribute)
             }
-            let (content, lists) = try itemContent(item.blocks)
-            items.append(EditableListItem(content: content, lists: lists, checked: item.isChecked))
+            let (content, align, blocks) = try itemContent(item.blocks)
+            items.append(EditableListItem(content: content, align: align, blocks: blocks, checked: item.isChecked))
         }
         return items
     }
 
-    /// An item's blocks: one paragraph, then only lists. The editor holds nothing else in
-    /// an item, so a list first, a second paragraph or a quote is refused.
-    private static func itemContent(_ blocks: [NoteBlock]) throws(Refusal) -> ([EditableInline], [EditableNestedList]) {
+    /// An item's blocks: a paragraph first, as Tiptap's `paragraph block*` requires, then
+    /// any blocks (171-4). The editor's text view holds a quote inside an item only when it
+    /// holds no list, so a list in a quote in an item is refused.
+    private static func itemContent(_ blocks: [NoteBlock]) throws(Refusal) -> ([EditableInline], TextAlign?, [EditableBlock]) {
         guard case .paragraph(let paragraph)? = blocks.first else { throw Refusal(.listItemContent) }
-        let content = try paragraphContent(paragraph)
-        var lists: [EditableNestedList] = []
+        let (content, align) = try paragraphContent(paragraph)
+        var rest: [EditableBlock] = []
         for block in blocks.dropFirst() {
-            switch block {
-            case .bulletList(let nested):
-                lists.append(EditableNestedList(kind: .bullet, items: try listItems(nested)))
-            case .orderedList(let nested):
-                lists.append(EditableNestedList(kind: .ordered, items: try listItems(nested)))
-            case .taskList(let nested):
-                lists.append(EditableNestedList(kind: .task, items: try taskItems(nested)))
-            default:
-                throw Refusal(.listItemContent)
-            }
+            let editable = try editableBlock(block)
+            if case .blockquote(let quoted) = editable, quoteHoldsList(quoted) { throw Refusal(.listItemContent) }
+            rest.append(editable)
         }
-        return (content, lists)
+        return (content, align, rest)
+    }
+
+    private static func quoteHoldsList(_ blocks: [EditableBlock]) -> Bool {
+        blocks.contains { block in
+            if block.listItems != nil { return true }
+            if case .blockquote(let inner) = block { return quoteHoldsList(inner) }
+            return false
+        }
     }
 
     private static func inlineContent(_ content: [NoteInline]) throws(Refusal) -> [EditableInline] {

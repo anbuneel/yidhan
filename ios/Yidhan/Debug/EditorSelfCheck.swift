@@ -83,6 +83,9 @@ struct EditorSelfCheck {
         await check("quotes, code blocks and rules: the toolbar, one undo step each", blockCommands)
         await check("quotes, code blocks and rules: input rules, keys, and a rule as an atom", blockTyping)
         await check("quotes, code blocks and rules: drawn as the reader draws them, read by VoiceOver", blocksDrawn)
+        await check("alignment: each one drawn where the reader puts it", alignmentDrawn)
+        await check("long list items: blocks at the item's indent, no marker, bars and boxes past it", longItemsDrawn)
+        await check("long list items: Return, Backspace and the Rule button inside an item", longItemsEdited)
         await check("a heading command changes only the caret's block", headingOnlyCaretBlock)
         await check("unicode keeps its bytes and carets snap", unicode)
         await check("lists edited only in a paragraph come back byte for byte", listsUntouched)
@@ -546,12 +549,17 @@ struct EditorSelfCheck {
         await settle()
         controller.undo()
         try expect(html(controller) == stored && !controller.session.isChanged, "undo code: \(html(controller))")
-        // Rule: refused in a list item, one undo step elsewhere.
+        // Rule: inside a list item at its start, as on the web (171-4), and one undo step
+        // there and elsewhere.
         await settle()
         controller.setSelection(NSRange(location: try location(of: "item", in: controller), length: 0))
-        try expect(!controller.canInsertRule, "Rule is offered in a list item")
+        try expect(controller.canInsertRule, "Rule is not offered in a list item")
         controller.insertHorizontalRule()
-        try expect(html(controller) == stored, "a rule went into a list item: \(html(controller))")
+        let inItem = stored.replacingOccurrences(of: "<li><p>item</p></li>", with: "<li><p></p><hr><p>item</p></li>")
+        try expect(html(controller) == inItem, "rule in a list item: \(html(controller))")
+        await settle()
+        controller.undo()
+        try expect(html(controller) == stored, "undo rule in a list item: \(html(controller))")
         controller.setSelection(NSRange(location: try location(of: "ab", in: controller) + 2, length: 0))
         try expect(controller.canInsertRule, "Rule is not offered after text")
         controller.insertHorizontalRule()
@@ -687,6 +695,146 @@ struct EditorSelfCheck {
             try expect(span.upperBound <= block.frame.maxY + 0.5, "\(variant): drawn past its paragraph")
         }
         return "\(found.count) decorated paragraphs"
+    }
+
+    // MARK: Checks: alignment and long list items (171-4)
+
+    /// Where a paragraph's text starts on screen: the caret before its first character.
+    private func caretAt(_ text: String, in controller: NoteEditorController) throws -> CGRect {
+        let view = controller.textView
+        guard let position = view.position(from: view.beginningOfDocument, offset: try location(of: text, in: controller)) else {
+            throw Failure(description: "no position for \(text)")
+        }
+        return view.caretRect(for: position)
+    }
+
+    private func alignmentDrawn() async throws -> String? {
+        let controller = try await editor(EditorBesideReaderScreen.alignHTML, focus: false)
+        let storage = controller.textView.textStorage
+        func alignment(_ text: String) throws -> NSTextAlignment? {
+            (storage.attribute(.paragraphStyle, at: try location(of: text, in: controller), effectiveRange: nil) as? NSParagraphStyle)?.alignment
+        }
+        try expect(try alignment("Left is the default") == .natural, "no alignment is not natural")
+        try expect(try alignment("Aligned left.") == .left, "left")
+        try expect(try alignment("Centred.") == .center, "centre")
+        try expect(try alignment("Aligned right.") == .right, "right")
+        try expect(try alignment("Justified") == .justified, "justify")
+        try expect(try alignment("A centred heading") == .center, "heading centre")
+        // On screen: left text starts at the inset, centred text past it, right text further.
+        let left = try caretAt("Aligned left.", in: controller).minX
+        let centre = try caretAt("Centred.", in: controller).minX
+        let right = try caretAt("Aligned right.", in: controller).minX
+        try expect(left < centre && centre < right, "left \(left), centre \(centre), right \(right)")
+        // The last block, centred, before the empty paragraph the web saves after it.
+        let last = try caretAt("Last, and centred.", in: controller).minX
+        try expect(abs(last - centre) < controller.textView.bounds.width / 4, "the last centred paragraph starts at \(last)")
+        try expect(try alignment("Last, and centred.") == .center, "last centre")
+        return nil
+    }
+
+    private func longItemsDrawn() async throws -> String? {
+        let controller = try await editor(EditorBesideReaderScreen.longItemsHTML, focus: false)
+        let storage = controller.textView.textStorage
+        func headIndent(_ text: String) throws -> CGFloat {
+            (storage.attribute(.paragraphStyle, at: try location(of: text, in: controller), effectiveRange: nil) as? NSParagraphStyle)?.headIndent ?? -1
+        }
+        func marker(_ text: String) throws -> String? {
+            storage.attribute(.yidhanListMarker, at: try location(of: text, in: controller), effectiveRange: nil) as? String
+        }
+        // A second paragraph: the item's indent, no marker, right under the first.
+        let item = try headIndent("An item with a second paragraph")
+        let secondIndent = try headIndent("The second paragraph")
+        try expect(item > 0 && secondIndent == item, "second paragraph indent \(secondIndent), item \(item)")
+        try expect(try marker("An item with a second") != nil && (try marker("The second paragraph")) == nil, "the second paragraph has a marker")
+        let first = try caretAt("An item with a second", in: controller)
+        let second = try caretAt("The second paragraph", in: controller)
+        try expect(abs(first.minX - second.minX) < 0.5, "second paragraph x \(second.minX), first \(first.minX)")
+        try expect(second.minY > first.maxY && second.minY - first.maxY < first.height, "second paragraph y \(second.minY), first ends \(first.maxY)")
+        let found = decorations(controller)
+        func decoration(_ text: String) throws -> (decoration: BlockDecoration, frame: CGRect, xSpan: ClosedRange<CGFloat>?) {
+            guard let match = found.first(where: { $0.text.hasPrefix(text) }) else { throw Failure(description: "no decoration for \(text)") }
+            return (match.decoration, match.frame, match.xSpan)
+        }
+        // A quote in an item: its bar at the item's indent, its text a quote further in.
+        let quote = try decoration("Quoted inside the item")
+        try expect(quote.decoration.quoteDepth == 1 && quote.decoration.outerQuotes == 0 && abs(quote.decoration.itemIndent - item) < 0.5,
+                   "quote in item: depth \(quote.decoration.quoteDepth), outer \(quote.decoration.outerQuotes), indent \(quote.decoration.itemIndent)")
+        try expect(abs(quote.decoration.barX(level: 0) - item) < 0.5, "quote bar at \(quote.decoration.barX(level: 0))")
+        try expect(abs((try headIndent("Quoted inside the item")) - item - EditorStyle.quoteIndent) < 0.5, "quoted text indent")
+        // Code in an item: the box from the item's indent to the container's edge.
+        let width = controller.textView.textContainer.size.width
+        let code = try decoration("let inside")
+        guard let box = code.xSpan else { throw Failure(description: "code in item: no box") }
+        try expect(code.decoration.isCode && abs(box.lowerBound - item) < 0.5 && abs(box.upperBound - width) < 0.5, "code box runs \(box), item at \(item)")
+        try expect(abs((try headIndent("let inside")) - item - EditorStyle.codePaddingX) < 0.5, "code text indent")
+        // A rule in an item: centred in what the item leaves.
+        guard let rule = found.first(where: { $0.decoration.isRule }), let line = rule.xSpan else { throw Failure(description: "rule in item: no line") }
+        try expect(abs((line.lowerBound + line.upperBound) / 2 - (item + width) / 2) < 0.5, "rule in item centred at \((line.lowerBound + line.upperBound) / 2)")
+        // A paragraph after a nested list in a numbered item: the item's indent again.
+        try expect(abs((try caretAt("And a paragraph after it", in: controller)).minX - (try caretAt("Then a nested list", in: controller)).minX) < 0.5, "paragraph after a nested list")
+        // A ticked task's second paragraph: struck, as on the web.
+        try expect(storage.attribute(.strikethroughStyle, at: try location(of: "Its second paragraph is faded", in: controller), effectiveRange: nil) != nil, "a ticked task's second paragraph is not struck")
+        // A long item in a quote: the quote's bar stays at the quote's edge.
+        guard let inQuote = found.last(where: { $0.text.hasPrefix("Its second paragraph.") }) else { throw Failure(description: "no decoration for the long item in a quote") }
+        try expect(inQuote.decoration.outerQuotes == 1 && inQuote.decoration.barX(level: 0) == 0, "long item in a quote: bar at \(inQuote.decoration.barX(level: 0))")
+        // Each kind as the last block of the item and the note: drawn at the item's
+        // indent, and stopping at its own text.
+        for (variant, html) in EditorBesideReaderScreen.longItemsLastHTML.sorted(by: { $0.key < $1.key }) {
+            let ending = try await editor(html, focus: false, zeroWidthFirst: true)
+            let firstX = try caretAt("First", in: ending).minX
+            let endWidth = ending.textView.textContainer.size.width
+            if variant == "longItemsParagraphLast" {
+                try expect(abs((try caretAt("Second, and last.", in: ending)).minX - firstX) < 0.5, "\(variant): x")
+                continue
+            }
+            let drawn = decorations(ending)
+            guard let block = drawn.last, let span = block.span else { throw Failure(description: "\(variant): nothing drawn") }
+            let indent = block.decoration.itemIndent
+            try expect(indent > 0, "\(variant): no item indent")
+            if block.decoration.isCode, let xSpan = block.xSpan {
+                try expect(abs(xSpan.lowerBound - indent) < 0.5 && abs(xSpan.upperBound - endWidth) < 0.5, "\(variant): box runs \(xSpan), indent \(indent)")
+            }
+            if block.decoration.isRule, let xSpan = block.xSpan {
+                try expect(abs((xSpan.lowerBound + xSpan.upperBound) / 2 - (indent + endWidth) / 2) < 0.5, "\(variant): rule at \(xSpan)")
+            }
+            if block.decoration.quoteDepth > 0 {
+                try expect(abs(block.decoration.barX(level: 0) - indent) < 0.5, "\(variant): bar at \(block.decoration.barX(level: 0))")
+            }
+            let lineHeight = ending.style.font(for: .paragraph, marks: []).lineHeight * 1.8
+            try expect(span.upperBound - span.lowerBound <= lineHeight, "\(variant): drawn over \(span.upperBound - span.lowerBound)pt")
+            try expect(span.upperBound <= block.frame.maxY + 0.5, "\(variant): drawn past its paragraph")
+        }
+        return "\(found.count) decorated paragraphs"
+    }
+
+    private func longItemsEdited() async throws -> String? {
+        // Return at the end of an item's second paragraph makes a new item, as on the web.
+        let controller = try await editor("<ul><li><p>a</p><p>b</p></li></ul><p></p>")
+        controller.setSelection(NSRange(location: try location(of: "b", in: controller) + 1, length: 0))
+        type("\n", in: controller)
+        type("c", in: controller)
+        try expect(html(controller) == "<ul><li><p>a</p><p>b</p></li><li><p>c</p></li></ul><p></p>", "Return: \(html(controller))")
+        // Backspace at the start of the second paragraph joins it to the first.
+        let join = try await editor("<ul><li><p>a</p><p>b</p></li></ul><p></p>")
+        join.setSelection(NSRange(location: try location(of: "b", in: join), length: 0))
+        backspace(in: join)
+        try expect(html(join) == "<ul><li><p>ab</p></li></ul><p></p>", "Backspace: \(html(join))")
+        // The Rule button at the end of an item's paragraph puts the rule inside the
+        // item, with an empty paragraph after it, in one undo step.
+        let rule = try await editor("<ul><li><p>ab</p></li></ul><p>z</p>")
+        rule.setSelection(NSRange(location: 2, length: 0))
+        try expect(rule.canInsertRule, "the Rule button is off in an item")
+        rule.insertHorizontalRule()
+        try expect(html(rule) == "<ul><li><p>ab</p><hr><p></p></li></ul><p>z</p>", "Rule: \(html(rule))")
+        rule.textView.undoManager?.undo()
+        try expect(html(rule) == "<ul><li><p>ab</p></li></ul><p>z</p>", "undo Rule: \(html(rule))")
+        // Should not fire: the Quote button in an item's first paragraph changes nothing,
+        // as on the web.
+        let quote = try await editor("<ul><li><p>a</p><p>b</p></li></ul><p></p>")
+        quote.setSelection(NSRange(location: 0, length: 0))
+        quote.toggleBlockquote()
+        try expect(html(quote) == "<ul><li><p>a</p><p>b</p></li></ul><p></p>", "Quote on a first paragraph: \(html(quote))")
+        return nil
     }
 
     // MARK: Checks
@@ -2036,11 +2184,12 @@ extension EditorSelfCheck {
         try expect(saved(c) == "<p>plain <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\"><strong>bold</strong></a></p><p><em>next</em></p>", "rtf paste: \(saved(c))")
         c.textView.removeFromSuperview()
 
-        // Plain text in a list item, and Markdown.
+        // Plain text in a list item, and Markdown. The second line is a second paragraph
+        // of the same item, as the web stores it (`paste/textIntoAListItem`, 171-4).
         c = try await editor("<ul><li><p>ab</p></li></ul><p></p>")
         c.textView.selectedRange = NSRange(location: 1, length: 0)
         c.paste(from: try pasteboard(text: "one\ntwo"), plainTextOnly: false)
-        try expect(saved(c) == "<ul><li><p>aone</p></li><li><p>twob</p></li></ul><p></p>", "text in a list: \(saved(c))")
+        try expect(saved(c) == "<ul><li><p>aone</p><p>twob</p></li></ul><p></p>", "text in a list: \(saved(c))")
         c.textView.removeFromSuperview()
         c = try await editor("<p></p>")
         c.paste(from: try pasteboard(text: "# Title\n\n- **one**\n- two"), plainTextOnly: false)
@@ -2236,11 +2385,12 @@ extension EditorSelfCheck {
             }
         }
 
-        // Read-only: outside the subset (centred text; links are editable since 171-2, and
-        // quotes since 171-3). No text view takes input; paste, Undo and the shortcuts sent
-        // up the responder chain reach nothing; nothing is saved.
-        let readOnly = model(try opening("<p style=\"text-align: center;\">centred</p><p></p>", title: "Fake", sealedWith: key, openedWith: key))
-        guard case .readOnly(let note, _) = readOnly.content, note.why == .outsideSubset(.textAlign) else { throw Failure(description: "not read-only") }
+        // Read-only: outside the subset (a fourth-level heading, which the web's editor never
+        // writes; links are editable since 171-2, quotes since 171-3, centred text since
+        // 171-4). No text view takes input; paste, Undo and the shortcuts sent up the
+        // responder chain reach nothing; nothing is saved.
+        let readOnly = model(try opening("<h4>fourth</h4><p></p>", title: "Fake", sealedWith: key, openedWith: key))
+        guard case .readOnly(let note, _) = readOnly.content, note.why == .outsideSubset(.headingLevel) else { throw Failure(description: "not read-only") }
         let readOnlyHost = await host(readOnly)
         try expect(textInputs(in: readOnlyHost.view).isEmpty, "read-only has a text input")
         for action in [#selector(UIResponderStandardEditActions.paste(_:)), #selector(UIResponderStandardEditActions.toggleBoldface(_:)), #selector(UIResponderStandardEditActions.cut(_:)), #selector(UIResponderStandardEditActions.delete(_:))] {

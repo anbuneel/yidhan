@@ -86,6 +86,10 @@ public enum TextAlign: String, Equatable, Sendable, CaseIterable {
         guard let value = TextAlign(rawValue: String(rest)) else { return nil }
         self = value
     }
+
+    /// The `style` value the web stores for this alignment: TextAlign's `renderHTML`
+    /// writes `text-align: X`, and the sanitizer rewrites it as `text-align: X;` (171-4).
+    public var storedStyle: String { "text-align: \(rawValue);" }
 }
 
 public struct Paragraph: Equatable, Sendable {
