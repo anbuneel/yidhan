@@ -302,6 +302,10 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
   // The remote version already kept as a new note (issue #307), so a retried save
   // does not keep it twice.
   const keptRemoteRef = useRef<NoteSnapshot | null>(null);
+  // The remote version that reached the banner while a save of this note was in flight
+  // (issue #380), by this Editor or by one the writer left. That save may land after it,
+  // so the screen matching the saved text then does not mean the writer has seen it.
+  const remoteDuringSaveRef = useRef<NoteSnapshot | null>(null);
   // What keeping a copy needs, read by the save without making it change on every
   // App render (`onKeptReplacedDraft` is an inline function there).
   const keepCopyRef = useRef({ userId, vaultKeys, tags, onKeptReplacedDraft });
@@ -332,9 +336,17 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
       titleOrContentChangedAgainstInFlight &&
       !sameSnapshot(dismissedRemoteRef.current, incomingSnapshot)
     ) {
+      // A save of this note still running, here or in an Editor the writer left, of
+      // words other than the incoming copy. Those words are not on disk yet, so they
+      // count as unsaved (issue #380). A save with no waiting draft (words typed during
+      // Keep, written into the kept note) or of these same words (its echo) does not.
+      const writingDraft = noteSaveQueue.get(note.id) !== undefined ? noteSaveQueue.pendingDraft(note.id) : undefined;
+      const saveInFlight = writingDraft !== undefined
+        && (writingDraft.title !== note.title || writingDraft.content !== note.content);
       const hasUnsavedChanges =
         title !== committedSnapshot.title ||
-        content !== committedSnapshot.content;
+        content !== committedSnapshot.content ||
+        saveInFlight;
       // The incoming copy is exactly what is on screen: an earlier Editor's save of
       // these same words landing (issue #288). Nothing differs, so nothing to show.
       const matchesScreen = title === note.title && content === note.content;
@@ -343,9 +355,20 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
         committedSnapshotRef.current = incomingSnapshot;
         if (remoteUpdate !== null) setRemoteUpdate(null);
       } else if (hasUnsavedChanges) {
+        if (saveInFlight) remoteDuringSaveRef.current = incomingSnapshot;
         if (!sameSnapshot(remoteUpdate, incomingSnapshot)) {
           setRemoteUpdate(incomingSnapshot);
         }
+      } else if (
+        sameSnapshot(remoteUpdate, incomingSnapshot) &&
+        sameSnapshot(remoteDuringSaveRef.current, incomingSnapshot)
+      ) {
+        // The banner's version arrived during a save that has since landed: the screen
+        // matches the saved text, but the writer has not chosen. Count the remote
+        // version as stored, so the words on screen are unsaved against it and the next
+        // save keeps it as a new note first (#307). Taking it here would drop the words
+        // just saved from the screen with no copy.
+        committedSnapshotRef.current = incomingSnapshot;
       } else {
         if (title !== note.title) setTitle(note.title);
         if (content !== note.content) {
@@ -363,8 +386,12 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
     // Another device's text: undo must not bring back what it replaced (issue #284).
     applyRemoteContent(editor, pendingEditorContentRef.current);
     pendingEditorContentRef.current = null;
-  // note.content included so same-note remote updates also trigger this effect (not just note switches)
-  }, [editor, note.id, note.content]);
+  // note.content included so same-note remote updates also trigger this effect (not just
+  // note switches). content too: the clean path can take a remote copy that arrived on
+  // an earlier render, once the screen is back at the saved text (undo), and then only
+  // content changes. Without it React held the remote text while Tiptap showed the
+  // writer's words, and the next keystroke saved them over it (issue #380).
+  }, [editor, note.id, note.content, content]);
 
   // null sentinel ensures the block fires on first mount, not just note switches
   const resumeNoteIdRef = useRef<string | null>(null);
@@ -651,13 +678,28 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
         });
         saved = true;
 
-        committedSnapshotRef.current = draftSnapshot;
+        // Another device's edit reached the banner while these words were written
+        // (issue #380). Nothing kept it, and the list now holds it. Count it as the
+        // stored text and leave the banner up: the words on screen are unsaved against
+        // it, so the writer can still choose, and the next save keeps it as a new note
+        // before writing over it, as above.
+        const remoteDuringSave = remoteUpdateRef.current;
+        const remoteUncovered = remoteDuringSave !== null
+          && !sameTitleAndContent(remoteDuringSave, draftSnapshot)
+          && !sameTitleAndContent(remoteDuringSave, keptRemoteRef.current);
+        committedSnapshotRef.current = remoteUncovered ? remoteDuringSave : draftSnapshot;
         if (sameSnapshot(inFlightSnapshotRef.current, draftSnapshot)) {
           inFlightSnapshotRef.current = null;
         }
         if (heldBefore !== undefined) heldSaves.release(instanceKey, heldBefore);
         if (!mountedRef.current) return true;
 
+        if (remoteUncovered) {
+          setCopyFailed(false);
+          setHasSaveError(false);
+          setSaveStatus('idle');
+          return true;
+        }
         setRemoteUpdate(null);
 
         // Show success state. A save that worked closes out the whole failure

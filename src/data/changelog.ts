@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.40.3', date: '2026-12-20', changes: [
+    { type: 'fix', text: 'If another device changed a note while your words were being saved, typing on could write over that change with no copy. Now the "Updated on another device" notice stays, and the other device\'s version is kept as a new note before your words are saved over it' },
+  ] },
   { version: '3.40.2', date: '2026-12-20', changes: [
     { type: 'fix', text: 'On iPhone, Full backup (JSON) now makes a file when you have no notes, or none this phone can open. It holds your email, tags and letter links, as the web\'s backup does' },
   ] },

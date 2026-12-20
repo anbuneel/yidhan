@@ -334,9 +334,13 @@ describe('undo after a remote update (issue #284)', () => {
     expect(editor().getText()).toBe('Alpha unsaved');
     expect(screen.getByText('Updated on another device')).toBeInTheDocument();
     expect(onKeptReplacedDraft).not.toHaveBeenCalled();
-    // Their own typing still undoes.
+    // Their own typing still undoes. That puts the screen back at the saved text, so the
+    // editor is clean and takes the remote text, on screen as in its state. It used to
+    // show "Alpha" while its state held the remote text, and the next keystroke saved
+    // "Alpha" over it (issue #380).
     undo();
-    expect(editor().getText()).toBe('Alpha');
+    expect(editor().getText()).toBe('Remote words');
+    expect(screen.queryByText('Updated on another device')).not.toBeInTheDocument();
   });
 
   it('"Load changes" leaves words typed while the copy was written on screen', async () => {
@@ -808,5 +812,353 @@ describe('the caret after a remote update', () => {
 
     expect(editor().getHTML()).toBe('<h2>New</h2><ol><li><p>a</p></li></ol><p></p>');
     expect(save).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * A remote edit that lands while a save is in flight (issue #380). The save then
+ * cleared the banner, and the next render took the clean-editor path: React state took
+ * the remote text, Tiptap kept the writer's words, and the next keystroke saved those
+ * words over the remote edit with no copy kept.
+ *
+ * The rule in every ordering: the other device's text and the writer's words both stay
+ * reachable, and the screen never silently differs from what is stored. Either the
+ * banner offers the remote edit, or it is kept as a new note before a save writes over it.
+ */
+describe('a remote edit that lands during a save (issue #380)', () => {
+  let api: { current: HarnessApi | null };
+  let save: Mock<Save>;
+  let onKeptReplacedDraft: Mock<(note: Note) => void>;
+  const remoteCopy = createMockNote({ id: 'note-remote-copy', title: 'Shared (other device)', content: '<p>Remote words</p>' });
+  const mineCopy = createMockNote({ id: 'note-mine-copy', title: 'Shared (my version)', content: '<p>Alpha unsaved</p>' });
+  const BANNER = 'Updated on another device';
+  const REMOTE = '<p>Remote words</p>';
+  let releases: Array<() => void>;
+
+  async function mount() {
+    render(<Harness save={save} api={api} released={false} onKeptReplacedDraft={onKeptReplacedDraft} />);
+    await waitFor(() => expect(tiptap.current).not.toBeNull());
+  }
+
+  async function settle() {
+    await act(async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); });
+  }
+
+  /** The next save waits until `finishSave` lets it land. */
+  function holdNextSave() {
+    save.mockImplementationOnce(() => new Promise<void>((resolve) => { releases.push(resolve); }));
+  }
+
+  async function finishSave() {
+    const release = releases.shift();
+    if (!release) throw new Error('no save is held');
+    await act(async () => { release(); });
+    await settle();
+  }
+
+  /** Every place the writer can still reach a version: the stored note and every copy. */
+  function reachable(): string[] {
+    const kept = keep.keepReleasedDraft.mock.calls.map((call) => call[3] as string);
+    return [api.current!.stored().content, ...kept];
+  }
+
+  /** What React holds for the open note and what Tiptap shows agree. */
+  function screenMatchesStateOrBanner() {
+    const banner = screen.queryByText(BANNER) !== null;
+    const stored = api.current!.stored().content;
+    if (!banner) expect(editor().getHTML()).toBe(stored);
+  }
+
+  beforeEach(() => {
+    tiptap.current = null;
+    api = { current: null };
+    releases = [];
+    save = vi.fn<Save>().mockResolvedValue(undefined);
+    onKeptReplacedDraft = vi.fn();
+    keep.keepReleasedDraft.mockReset().mockImplementation(
+      async (_user: string, _keys: unknown, title: string) => (title.endsWith('(my version)') ? mineCopy : remoteCopy),
+    );
+    resetNoteSaveQueue();
+    resetHeldSaves();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(useAuth).mockReturnValue({ user: { id: 'user-1' } } as unknown as ReturnType<typeof useAuth>);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Type, the save starts and is held, the remote edit lands, the save ends. */
+  async function remoteDuringSave() {
+    await mount();
+    holdNextSave();
+    typeText(' unsaved');
+    await autosave();
+    expect(savedContents(save)).toEqual(['<p>Alpha unsaved</p>']);
+    api.current!.remote(REMOTE);
+    expect(screen.getByText(BANNER)).toBeInTheDocument();
+    await finishSave();
+  }
+
+  it('the issue: the next keystroke keeps the remote edit before saving over it', async () => {
+    await remoteDuringSave();
+    typeText(' x');
+    await autosave();
+
+    expect(keep.keepReleasedDraft).toHaveBeenCalledTimes(1);
+    expect(keep.keepReleasedDraft.mock.calls[0][3]).toBe(REMOTE);
+    expect(keep.keepReleasedDraft.mock.invocationCallOrder[0]).toBeLessThan(save.mock.invocationCallOrder[1]);
+    expect(savedContents(save)).toEqual(['<p>Alpha unsaved</p>', '<p>Alpha unsaved x</p>']);
+    expect(reachable()).toEqual(['<p>Alpha unsaved x</p>', REMOTE]);
+    expect(editor().getText()).toBe('Alpha unsaved x');
+    expect(screen.queryByText(BANNER)).not.toBeInTheDocument();
+  });
+
+  it('after the save, the banner still offers the remote edit and the writer\'s words stay on screen', async () => {
+    await remoteDuringSave();
+
+    expect(screen.getByText(BANNER)).toBeInTheDocument();
+    expect(editor().getText()).toBe('Alpha unsaved');
+    expect(api.current!.stored().content).toBe(REMOTE);
+    expect(keep.keepReleasedDraft).not.toHaveBeenCalled();
+    // Then autosave runs as #307's does with the banner up: the copy first, then the
+    // writer's words.
+    await autosave();
+    expect(keep.keepReleasedDraft).toHaveBeenCalledTimes(1);
+    expect(keep.keepReleasedDraft.mock.calls[0][3]).toBe(REMOTE);
+    expect(savedContents(save)).toEqual(['<p>Alpha unsaved</p>', '<p>Alpha unsaved</p>']);
+    expect(reachable()).toEqual(['<p>Alpha unsaved</p>', REMOTE]);
+    expect(screen.queryByText(BANNER)).not.toBeInTheDocument();
+    expect(editor().getText()).toBe('Alpha unsaved');
+  });
+
+  it('leaving the note keeps the remote edit, then saves the writer\'s words', async () => {
+    await remoteDuringSave();
+    api.current!.leave();
+    await settle();
+
+    expect(keep.keepReleasedDraft).toHaveBeenCalledTimes(1);
+    expect(keep.keepReleasedDraft.mock.calls[0][3]).toBe(REMOTE);
+    expect(savedContents(save)).toEqual(['<p>Alpha unsaved</p>', '<p>Alpha unsaved</p>']);
+    expect(reachable()).toEqual(['<p>Alpha unsaved</p>', REMOTE]);
+  });
+
+  it('"Load changes" keeps the writer\'s words as a new note and shows the remote edit', async () => {
+    await remoteDuringSave();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /load changes/i })); });
+    await settle();
+
+    expect(keep.keepReleasedDraft).toHaveBeenCalledTimes(1);
+    expect(keep.keepReleasedDraft.mock.calls[0][3]).toBe('<p>Alpha unsaved</p>');
+    expect(editor().getHTML()).toBe(REMOTE);
+    expect(api.current!.stored().content).toBe(REMOTE);
+    expect(screen.queryByText(BANNER)).not.toBeInTheDocument();
+    await autosave();
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('"Keep mine" saves the writer\'s words over the remote edit when they leave', async () => {
+    await remoteDuringSave();
+    act(() => { fireEvent.click(screen.getByRole('button', { name: /keep mine/i })); });
+    expect(screen.queryByText(BANNER)).not.toBeInTheDocument();
+    api.current!.leave();
+    await settle();
+
+    expect(keep.keepReleasedDraft).not.toHaveBeenCalled();
+    expect(savedContents(save)).toEqual(['<p>Alpha unsaved</p>', '<p>Alpha unsaved</p>']);
+    expect(api.current!.stored().content).toBe('<p>Alpha unsaved</p>');
+  });
+
+  it('a keystroke during the save, then the remote edit: the queued save keeps the remote edit first', async () => {
+    await mount();
+    holdNextSave();
+    typeText(' unsaved');
+    await autosave();
+    typeText(' x');
+    await autosave();
+    api.current!.remote(REMOTE);
+    await finishSave();
+    await settle();
+
+    expect(keep.keepReleasedDraft).toHaveBeenCalledTimes(1);
+    expect(keep.keepReleasedDraft.mock.calls[0][3]).toBe(REMOTE);
+    expect(savedContents(save)).toEqual(['<p>Alpha unsaved</p>', '<p>Alpha unsaved x</p>']);
+    expect(reachable()).toEqual(['<p>Alpha unsaved x</p>', REMOTE]);
+    expect(editor().getText()).toBe('Alpha unsaved x');
+  });
+
+  it('the remote edit, then a keystroke during the save: the same', async () => {
+    await mount();
+    holdNextSave();
+    typeText(' unsaved');
+    await autosave();
+    api.current!.remote(REMOTE);
+    typeText(' x');
+    await autosave();
+    await finishSave();
+    await settle();
+
+    expect(keep.keepReleasedDraft).toHaveBeenCalledTimes(1);
+    expect(keep.keepReleasedDraft.mock.calls[0][3]).toBe(REMOTE);
+    expect(savedContents(save)).toEqual(['<p>Alpha unsaved</p>', '<p>Alpha unsaved x</p>']);
+    expect(editor().getText()).toBe('Alpha unsaved x');
+  });
+
+  it('the remote edit before the save starts: the save keeps it first, as #307 does', async () => {
+    await mount();
+    typeText(' unsaved');
+    api.current!.remote(REMOTE);
+    holdNextSave();
+    await autosave();
+    await finishSave();
+
+    expect(keep.keepReleasedDraft).toHaveBeenCalledTimes(1);
+    expect(savedContents(save)).toEqual(['<p>Alpha unsaved</p>']);
+    expect(screen.queryByText(BANNER)).not.toBeInTheDocument();
+    expect(reachable()).toEqual(['<p>Alpha unsaved</p>', REMOTE]);
+  });
+
+  it('a second remote edit during the same save: the banner offers the newest, and one copy is kept', async () => {
+    await mount();
+    holdNextSave();
+    typeText(' unsaved');
+    await autosave();
+    api.current!.remote('<p>Remote one</p>');
+    api.current!.remote(REMOTE);
+    await finishSave();
+    typeText(' x');
+    await autosave();
+
+    expect(keep.keepReleasedDraft).toHaveBeenCalledTimes(1);
+    expect(keep.keepReleasedDraft.mock.calls[0][3]).toBe(REMOTE);
+  });
+
+  it('a save that fails with the remote edit on the banner keeps both on screen', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await mount();
+    let fail!: (error: Error) => void;
+    save.mockImplementationOnce(() => new Promise<void>((_resolve, reject) => { fail = reject; }));
+    typeText(' unsaved');
+    await autosave();
+    api.current!.remote(REMOTE);
+    await act(async () => { fail(new Error('disk full')); });
+    await settle();
+
+    expect(screen.getByText(BANNER)).toBeInTheDocument();
+    expect(editor().getText()).toBe('Alpha unsaved');
+    typeText(' x');
+    await autosave();
+    expect(keep.keepReleasedDraft).toHaveBeenCalledTimes(1);
+    expect(keep.keepReleasedDraft.mock.calls[0][3]).toBe(REMOTE);
+    expect(reachable()).toContain(REMOTE);
+  });
+
+  // Where it should not fire.
+
+  it('a remote edit with no save in flight, to a clean editor, shows on screen with no banner or copy', async () => {
+    await mount();
+    typeText(' unsaved');
+    await autosave();
+    api.current!.remote(REMOTE);
+    await settle();
+
+    expect(screen.queryByText(BANNER)).not.toBeInTheDocument();
+    expect(editor().getHTML()).toBe(REMOTE);
+    screenMatchesStateOrBanner();
+    typeText(' x');
+    await autosave();
+    expect(keep.keepReleasedDraft).not.toHaveBeenCalled();
+    expect(savedContents(save)).toEqual(['<p>Alpha unsaved</p>', '<p>Remote words x</p>']);
+  });
+
+  it('the echo of the writer\'s own save during the save raises nothing', async () => {
+    await mount();
+    holdNextSave();
+    typeText(' unsaved');
+    await autosave();
+    api.current!.remoteNote({ content: '<p>Alpha unsaved</p>', updatedAt: new Date(Date.now() + 5000) });
+    await finishSave();
+    typeText(' x');
+    await autosave();
+
+    expect(screen.queryByText(BANNER)).not.toBeInTheDocument();
+    expect(keep.keepReleasedDraft).not.toHaveBeenCalled();
+    expect(savedContents(save)).toEqual(['<p>Alpha unsaved</p>', '<p>Alpha unsaved x</p>']);
+  });
+
+  it('a change elsewhere in the list during the save, with this note unchanged, raises nothing', async () => {
+    await mount();
+    holdNextSave();
+    typeText(' unsaved');
+    await autosave();
+    // Another note's edit re-renders the app; this note's copy is the same words.
+    api.current!.remoteNote({});
+    await finishSave();
+    typeText(' x');
+    await autosave();
+
+    expect(screen.queryByText(BANNER)).not.toBeInTheDocument();
+    expect(keep.keepReleasedDraft).not.toHaveBeenCalled();
+    expect(savedContents(save)).toEqual(['<p>Alpha unsaved</p>', '<p>Alpha unsaved x</p>']);
+  });
+
+  it('undo back to the saved text with the banner up, and no save since, still takes the remote edit quietly', async () => {
+    await mount();
+    typeText(' unsaved');
+    api.current!.remote(REMOTE);
+    expect(screen.getByText(BANNER)).toBeInTheDocument();
+    undo();
+    await settle();
+
+    expect(screen.queryByText(BANNER)).not.toBeInTheDocument();
+    expect(editor().getHTML()).toBe(REMOTE);
+    await autosave();
+    expect(save).not.toHaveBeenCalled();
+    expect(keep.keepReleasedDraft).not.toHaveBeenCalled();
+  });
+
+  it('a remount during the save loses neither version', async () => {
+    await mount();
+    holdNextSave();
+    typeText(' unsaved');
+    await autosave();
+    api.current!.leave();
+    api.current!.reopen();
+    await settle();
+    await waitFor(() => expect(editor().getText()).toBe('Alpha unsaved'));
+    api.current!.remote(REMOTE);
+    // The left Editor's save is still running, so the new one offers the remote edit.
+    expect(screen.getByText(BANNER)).toBeInTheDocument();
+    await finishSave();
+    expect(screen.getByText(BANNER)).toBeInTheDocument();
+    expect(editor().getText()).toBe('Alpha unsaved');
+    typeText(' x');
+    await autosave();
+    await settle();
+
+    expect(keep.keepReleasedDraft).toHaveBeenCalledTimes(1);
+    expect(keep.keepReleasedDraft.mock.calls[0][3]).toBe(REMOTE);
+    expect(reachable()).toEqual(['<p>Alpha unsaved x</p>', REMOTE]);
+    expect(editor().getText()).toBe('Alpha unsaved x');
+  });
+
+  it('a remount during the save with no remote edit raises nothing', async () => {
+    await mount();
+    holdNextSave();
+    typeText(' unsaved');
+    await autosave();
+    api.current!.leave();
+    api.current!.reopen();
+    await settle();
+    await waitFor(() => expect(editor().getText()).toBe('Alpha unsaved'));
+    await finishSave();
+    typeText(' x');
+    await autosave();
+    await settle();
+
+    expect(screen.queryByText(BANNER)).not.toBeInTheDocument();
+    expect(keep.keepReleasedDraft).not.toHaveBeenCalled();
+    expect(api.current!.stored().content).toBe('<p>Alpha unsaved x</p>');
+    screenMatchesStateOrBanner();
   });
 });
