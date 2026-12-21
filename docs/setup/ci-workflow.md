@@ -3,8 +3,9 @@
 ## Overview
 
 Yidhan uses GitHub Actions for continuous integration. `fast-checks` gates everything;
-`full-tests`, `service-worker`, `perf` and `e2e` run after it, in parallel. The diagram
-below leaves out `perf`; it runs on everything, like `service-worker`.
+`full-tests`, `database`, `service-worker`, `perf` and `e2e` run after it, in parallel.
+The diagram below leaves out `perf` and `database`; they run on everything, like
+`service-worker`.
 
 The iOS app has its own workflow, `.github/workflows/ios.yml`, which runs only when an
 iOS-related path changes. See **iOS workflow** below.
@@ -81,6 +82,15 @@ Runs after fast-checks pass, only when needed:
 
 Runs `npm run test:coverage`, so the coverage thresholds in `vite.config.ts` are enforced
 here and not in `npm run check`.
+
+### database
+
+Runs `npm run test:db`: migrations against a real Postgres 15 service, with
+`supabase/tests/supabase-stand-in.sql` in place of Supabase's roles and `auth` schema. It
+exists because the vault table's rules are about two devices writing at once, which needs
+two connections. It gets no secrets. `npm run check` does not run it. To run it locally,
+start any local Postgres and set `TEST_DATABASE_URL`; the tests refuse a host that is not
+local, because they create roles and drop databases.
 
 ### service-worker
 

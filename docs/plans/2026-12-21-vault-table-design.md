@@ -1,10 +1,10 @@
-Status: PROPOSAL
+Status: ACTIVE
 Last verified: 2026-12-21
 
 # Move the vault into its own table (item 136)
 
-The design for roadmap item 136. No code is written. The owner's answers so far are under
-**Decisions**; the shape of the move still needs approval.
+The design for roadmap item 136. Approved by the owner on 2026-12-21; the answers are under
+**Decisions**. Pull request 1 (the database) adds `add_account_vaults.sql`.
 
 It replaces two parts of `2026-09-07-key-migration-and-rotation-design.md`: where the
 vault lives (§1.1) and how a write is made conditional (§4.1). The keys, wraps and key
@@ -43,23 +43,9 @@ checks do not change. No note is re-encrypted.
 
 ## The table
 
-```sql
-CREATE TABLE public.account_vaults (
-  user_id    uuid PRIMARY KEY DEFAULT auth.uid()
-             REFERENCES auth.users(id) ON DELETE CASCADE,
-  data       jsonb NOT NULL,
-  revision   bigint NOT NULL DEFAULT 1,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT account_vaults_shape CHECK (
-    jsonb_typeof(data) = 'object'
-    AND jsonb_typeof(data -> 'encryption_salt') = 'string'
-    AND octet_length(data::text) <= 16384
-  )
-);
-```
-
-This SQL is a sketch and has not been run.
+`supabase/migrations/add_account_vaults.sql` is the definition. One row per account:
+`user_id` (primary key), `data` (JSON, at most 16 KB, with a non-empty `encryption_salt`),
+`revision`, `created_at` and `updated_at`.
 
 **`data` keeps today's names**: `encryption_salt`, `encryption_key_check`,
 `encryption_key_check_iv`, `encryption_key_check_version`, `encryption_version` and
@@ -78,29 +64,34 @@ write. The item's "done when" names `wrap_version`; this is stricter.
 | Who | May |
 |---|---|
 | `anon` | Nothing |
-| `authenticated` | Read its own row. Insert `data` for itself. Update `data` on its own row |
-| Any client | Never delete, and never set `revision` or `user_id` (column grants) |
+| `authenticated` | Read its own row. Insert `data` for itself. Update `data` and `revision` on its own row |
+| Any client | Never delete, and never set `user_id` (column grants) |
+| `service_role` | Nothing. The server needs no access |
 
-The insert policy also refuses an account whose `user_metadata` still holds
-`encryption_salt`. A client that wrongly believes an account is new cannot give it a
+An insert trigger also refuses an account whose `user_metadata` still holds a salt or a
+vault. A client that wrongly believes an account is new cannot give it a
 second key.
 
-**A trigger on update** adds one to `revision`, sets `updated_at`, and refuses a write
-that lowers `wrapVersion`, `keyCheckVersion` or `recoveryVersion`, or that removes the
-vault.
+**A trigger on update** refuses a write unless it sends the stored `revision` plus one. It
+also refuses one that lowers or drops `wrapVersion`, `keyCheckVersion` or
+`recoveryVersion`, or that removes the vault. The draft had the trigger add the one
+itself. Then a client that forgot the `WHERE revision = n` filter would have overwritten
+another device's change, and the rule would have been a convention again.
 
 **Account deletion** needs no change. The worker's last step deletes the auth user, and
 the row goes with it.
 
 ## How clients read and write
 
-**A write** is an update with `WHERE user_id = me AND revision = n` that returns the row.
+**A write** is an update that sends `revision: n + 1`, with
+`WHERE user_id = me AND revision = n`, and returns the row. Never an upsert: the database
+refuses it.
 
 - One row back: done.
 - No row back: read again. If the stored wrap is the one this device just sent, the
   earlier write landed and only its answer was lost. Otherwise another device won: say
   so and ask for the passphrase again. Never retry over it.
-- Account setup is an insert. A `23505` (duplicate key) goes through the same check.
+- Account setup is an insert of `data` alone. A `23505` (duplicate key) goes through the same check.
 
 **A read** needs a request, where today the fields arrive with the session. That changes
 three things on the web and Android.
@@ -242,8 +233,8 @@ The undo script copies the rows back into `user_metadata`. It is written and tes
 ## Tests
 
 The database tests need real Postgres with two connections, because the point is a race.
-The repo has none today. Add a Postgres service to a CI job, with a small stand-in for
-`auth.users` and `auth.uid()`. Item 35 needs the same job.
+They are in `supabase/tests/`, run by `npm run test:db` and the `database` CI job, with a
+small stand-in for `auth.users` and `auth.uid()`. Item 35 needs the same job.
 
 | # | Test | Asserts |
 |---|---|---|
@@ -278,11 +269,14 @@ The web and Swift vectors keep their values. The fake account in
 
 ## The work, as pull requests
 
-1. **Database.** Migration A, the verify rows, the Postgres CI job, T1 to T6. Nothing
+1. **Database.** Migration A, the verify rows, the Postgres CI job, T1 to T6 and N3. Nothing
    uses it yet.
 2. **Web.** One vault store module, the four states, the local copy, and the four writers
    (`vaultUnlock`, `recoveryKit`, `accountSetup`, the key-check upgrade). Every reader of
-   `user_metadata.vault` in `src/` moves to the store.
+   `user_metadata.vault` in `src/` moves to the store. `src/types/database.ts` gains the
+   table and `REQUIRED_SCHEMA_VERSION` becomes 2. `recoveryKit.ts` restarts
+   `recoveryVersion` at 1 over a damaged recovery wrap, which the database would refuse;
+   it must count on from the stored number.
 3. **iOS.** The reader, the two stores and the vectors.
 4. **Clean-up.** Migration B, its undo script, T7 to T10.
 
@@ -295,7 +289,7 @@ change with them: `technical-spec.md`, `outbound-data.md`, the security invarian
 
 | # | Question | Answer |
 |---|---|---|
-| 1 | Two migrations on one day, no window for old clients | **Open.** Recommended, because of answer 2 |
+| 1 | Two migrations on one day, no window for old clients | Yes (owner, 2026-12-21), because of answer 2 |
 | 2 | Who else has the app? | No users yet (owner, 2026-12-21) |
 | 3 | The iOS change lands before the first TestFlight build | Yes (owner, 2026-12-21). Closes open question 4 in the iOS plan |
 | 4 | Items 25 and 103 wait for migration B | Yes (owner, 2026-12-21) |
@@ -304,6 +298,7 @@ If real users arrive before this ships, answer 1 has to be asked again.
 
 ## Not checked
 
-- None of the SQL has been run.
+- Migration A has run only on plain Postgres 15 with a stand-in for Supabase's roles and
+  `auth` schema, not on a Supabase project.
 - How many accounts exist, and how many were never migrated to a wrapped key. The site is
   public, so someone may have signed up. Step 1 of the order counts them.
