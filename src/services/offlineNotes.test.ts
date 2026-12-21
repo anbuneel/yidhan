@@ -5,8 +5,8 @@
  * Every user action (create/update/delete/pin/tag) flows through this layer
  * before reaching the sync engine → Supabase.
  *
- * Uses fake-indexeddb for Dexie. Supabase is mocked at module level
- * (only needed for hydrateFromServer).
+ * Uses fake-indexeddb for Dexie. Supabase is mocked at module level and must not be
+ * called. Hydration has its own file, offlineNotes.hydration.test.ts.
  */
 
 import 'fake-indexeddb/auto';
@@ -15,17 +15,14 @@ import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
 import Dexie from 'dexie';
 
 // Mock Supabase before importing offlineNotes (it imports supabase at module level).
-// The mock throws by default — offline-only tests should never hit Supabase.
-// Tests that exercise server paths (e.g. hydrateFromServer) must override per-test.
+// It throws: these tests are offline only and should never reach Supabase.
 vi.mock('../lib/supabase', () => ({
   supabase: {
     from: vi.fn().mockImplementation((table: string) => {
       throw new Error(`Unexpected Supabase call to table "${table}" in offline-only test`);
     }),
   },
-  // fetchAllPaginated is a safety net — returns empty data to prevent unintended
-  // server fetches. Override in tests that exercise hydrateFromServer.
-  fetchAllPaginated: vi.fn().mockResolvedValue({ data: [], error: null }),
+  fetchAllPaginated: vi.fn().mockRejectedValue(new Error('Unexpected paged read in offline-only test')),
 }));
 
 import {
@@ -34,7 +31,6 @@ import {
   getSyncQueueSnapshot,
 } from './offlineNotes';
 import { getOfflineDb, type LocalTag } from '../lib/offlineDb';
-import { supabase } from '../lib/supabase';
 
 const TEST_USER_ID = 'test-user-offline-notes';
 
@@ -514,116 +510,6 @@ describe('offlineNotes', () => {
       expect(resetEntry?.blockedAt).toBeNull();
       expect(await getBlockedSyncCount(TEST_USER_ID)).toBe(0);
       expect(await getPendingSyncCount(TEST_USER_ID)).toBe(1);
-    });
-  });
-
-  describe('hydration', () => {
-    it('should skip hydration when queued work exists', async () => {
-      const { hydrateFromServer } = await import('./offlineNotes');
-      const fromMock = vi.mocked(supabase.from);
-
-      const note = await seedOfflineNote(TEST_USER_ID, 'Local only', '<p>Keep me</p>');
-
-      await hydrateFromServer(TEST_USER_ID);
-
-      const db = getOfflineDb(TEST_USER_ID);
-      const preserved = await db.notes.get(note.id);
-      expect(preserved?.title).toBe('Local only');
-      expect(fromMock).not.toHaveBeenCalled();
-    });
-
-    it('should preserve non-synced local rows during merge hydration', async () => {
-      const { hydrateFromServer } = await import('./offlineNotes');
-      const db = getOfflineDb(TEST_USER_ID);
-      const fromMock = vi.mocked(supabase.from);
-
-      await db.notes.put({
-        id: 'conflict-note',
-        userId: TEST_USER_ID,
-        title: 'Keep conflict',
-        content: '<p>Local</p>',
-        pinned: false,
-        deletedAt: null,
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-        syncStatus: 'conflict',
-        lastSyncedAt: null,
-        serverUpdatedAt: null,
-        localUpdatedAt: Date.now(),
-        encryptedPayload: null,
-        encryptionIv: null,
-        encryptionVersion: null,
-        contentHash: null,
-      });
-
-      fromMock.mockImplementation((table: string) => {
-        if (table === 'notes') {
-          return {
-            select: vi.fn().mockReturnValue({
-              order: vi.fn().mockResolvedValue({
-                data: [
-                  {
-                    id: 'conflict-note',
-                    user_id: TEST_USER_ID,
-                    title: '',
-                    content: '',
-                    pinned: true,
-                    deleted_at: null,
-                    created_at: new Date('2026-03-01T00:00:00Z').toISOString(),
-                    updated_at: new Date('2026-03-10T00:00:00Z').toISOString(),
-                    encrypted_payload: 'ciphertext-conflict-note',
-                    encryption_iv: 'iv-conflict-note',
-                    encryption_version: 1,
-                    content_hash: 'hash-conflict-note',
-                  },
-                ],
-                error: null,
-              }),
-            }),
-          };
-        }
-
-        if (table === 'tags' || table === 'note_tags') {
-          return {
-            select: vi.fn().mockResolvedValue({ data: [], error: null }),
-          };
-        }
-
-        throw new Error(`Unexpected hydration table "${table}"`);
-      });
-
-      await hydrateFromServer(TEST_USER_ID);
-
-      const preserved = await db.notes.get('conflict-note');
-      const meta = await db.meta.get('hydration');
-
-      expect(preserved?.syncStatus).toBe('conflict');
-      expect(preserved?.title).toBe('Keep conflict');
-      expect(preserved?.content).toBe('<p>Local</p>');
-      expect(meta?.status).toBe('complete');
-    });
-
-    it('should reset hydration metadata after a failed hydration attempt', async () => {
-      const { hydrateFromServer } = await import('./offlineNotes');
-      const db = getOfflineDb(TEST_USER_ID);
-      const fromMock = vi.mocked(supabase.from);
-
-      fromMock.mockImplementation((table: string) => {
-        if (table === 'notes') {
-          return {
-            select: vi.fn().mockReturnValue({
-              order: vi.fn().mockResolvedValue({ data: null, error: new Error('notes down') }),
-            }),
-          };
-        }
-
-        throw new Error(`Unexpected hydration table "${table}"`);
-      });
-
-      await expect(hydrateFromServer(TEST_USER_ID)).rejects.toThrow('notes down');
-
-      const meta = await db.meta.get('hydration');
-      expect(meta?.status).toBe('never');
     });
   });
 
