@@ -6,6 +6,9 @@
  *
  *   TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres npm run test:db
  *
+ * `test:db` runs this file directly. With `node --test` in package.json, knip counts every
+ * file under src/test/ as used and `lint:exports` stops checking them.
+ *
  * Each test makes its own database and drops it. T and N numbers are the design's:
  * docs/plans/2026-12-21-vault-table-design.md.
  */

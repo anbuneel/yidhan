@@ -110,7 +110,7 @@
     "test": "vitest",
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "test:db": "node --test supabase/tests/account-vaults.test.mjs",
+    "test:db": "node supabase/tests/account-vaults.test.mjs",
     "typecheck": "tsc -b",
     "check": "npm run typecheck && npm run lint && npm run lint:exports && npm run test:run && npm run build",
     "e2e": "playwright test",
