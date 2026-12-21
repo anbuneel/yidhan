@@ -55,15 +55,17 @@ vi.mock('../../utils/reliabilityTelemetry', () => ({
   addReliabilityBreadcrumb: vi.fn(),
 }));
 
-// The three hydration reads, answered from the fixture.
+// The three hydration reads, answered from the fixture. Notes and tags go through
+// fetchAllPaginated; tag links are read from the client, a page at a time.
 vi.mock('../supabase', () => {
   const answer = (table: string) => {
-    const data = table === 'notes' ? serverRows : [];
-    const result = Promise.resolve({ data, error: null });
-    return Object.assign(result, { order: () => result });
+    const result = Promise.resolve({ data: table === 'notes' ? serverRows : [], error: null });
+    const query = Object.assign(result, { order: () => query, range: () => result });
+    return query;
   };
   return {
     supabase: { from: (table: string) => ({ select: () => answer(table) }) },
+    fetchAllPaginated: (query: () => PromiseLike<unknown>) => query(),
   };
 });
 

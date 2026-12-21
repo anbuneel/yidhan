@@ -2,6 +2,24 @@ import { supabase } from '../lib/supabase';
 import { getOfflineDb } from '../lib/offlineDb';
 import { subscribeRealtime } from './realtimeSubscribe';
 
+/**
+ * Every note_tags row the account can see, or one note's. Paged, because the server
+ * caps a reply at 1,000 rows. `fetchAllPaginated` cannot do it: it orders by `id`,
+ * which this table does not have. Throws if any page fails, so a caller never infers
+ * removals from a partial listing.
+ */
+export async function fetchNoteTagRows(noteId?: string): Promise<{ note_id: string; tag_id: string }[]> {
+  const rows: { note_id: string; tag_id: string }[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    let query = supabase.from('note_tags').select('note_id, tag_id').order('note_id').order('tag_id');
+    if (noteId) query = query.eq('note_id', noteId);
+    const { data, error } = await query.range(offset, offset + 999);
+    if (error) throw error;
+    rows.push(...(data ?? []));
+    if (!data || data.length < 1000) return rows;
+  }
+}
+
 // Junction rows have no clock column. Realtime pulls only the affected note;
 // a complete, ordered membership scan repairs events missed while disconnected.
 //
@@ -11,15 +29,7 @@ import { subscribeRealtime } from './realtimeSubscribe';
 // through notes.user_id = auth.uid() and tags.user_id = auth.uid(); Supabase
 // Realtime enforces RLS for postgres_changes, so a client sees only its rows.
 export async function reconcileNoteTags(userId: string, noteId?: string): Promise<number> {
-  const rows: { note_id: string; tag_id: string }[] = [];
-  for (let offset = 0; ; offset += 1000) {
-    let query = supabase.from('note_tags').select('note_id, tag_id').order('note_id').order('tag_id');
-    if (noteId) query = query.eq('note_id', noteId);
-    const { data, error } = await query.range(offset, offset + 999);
-    if (error) throw error; // Never infer removals from a partial listing.
-    rows.push(...(data ?? []));
-    if (!data || data.length < 1000) break;
-  }
+  const rows = await fetchNoteTagRows(noteId);
   const db = getOfflineDb(userId);
   let changed = 0;
   await db.transaction('rw', db.notes, db.noteTags, db.syncQueue, async () => {

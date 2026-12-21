@@ -105,7 +105,10 @@ export interface ConflictRecord {
 // guard in processNoteOperation still fires).
 export const MIGRATION_SYNC_SENTINEL = 1;
 export const HYDRATION_META_KEY = 'hydration';
-export const OFFLINE_CACHE_SCHEMA_VERSION = 1;
+// Raise it when every device must read its library from the server again; a stored
+// record with another value makes `needsHydration` true. 2: version 1 reads were not
+// paged, so a device could be marked complete while holding only 1,000 notes.
+export const OFFLINE_CACHE_SCHEMA_VERSION = 2;
 
 interface CreateSyncQueueEntryInput {
   clientMutationId?: string;
