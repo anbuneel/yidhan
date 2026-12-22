@@ -3,6 +3,8 @@ import { resolve } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { changelog } from '../data/changelog';
+import { YIDHAN } from '../data/comparison';
+import { OTHER_APPS } from '../data/comparisonApps';
 import { roadmap } from '../data/roadmap';
 import { publicPageForPath } from '../../scripts/public-page-documents.mjs';
 import {
@@ -23,6 +25,7 @@ const asText = (text: string) => renderToStaticMarkup(<>{text}</>);
 const HEADINGS: Record<(typeof PUBLIC_PAGE_NAMES)[number], RegExp> = {
   changelog: /<h1[^>]*>What&#x27;s new<\/h1>/,
   roadmap: /<h1[^>]*>Roadmap<\/h1>/,
+  compare: /<h1[^>]*>Compare note and writing apps<\/h1>/,
   privacy: /<h1[^>]*>Privacy<\/h1>/,
   terms: /<h1[^>]*>Terms[^<]*<\/h1>/,
   support: /<h1[^>]*>Support<\/h1>/,
@@ -30,8 +33,8 @@ const HEADINGS: Record<(typeof PUBLIC_PAGE_NAMES)[number], RegExp> = {
 };
 
 describe('public page documents', () => {
-  it('covers exactly the six public pages', () => {
-    expect([...PUBLIC_PAGE_NAMES].sort()).toEqual(['changelog', 'privacy', 'roadmap', 'security', 'support', 'terms']);
+  it('covers exactly the public pages', () => {
+    expect([...PUBLIC_PAGE_NAMES].sort()).toEqual(['changelog', 'compare', 'privacy', 'roadmap', 'security', 'support', 'terms']);
   });
 
   describe.each(PUBLIC_PAGE_NAMES)('/%s', (page) => {
@@ -49,7 +52,7 @@ describe('public page documents', () => {
       expect(html).toContain('<script src="/boot.js"></script>');
       expect(html).toContain('<script type="module" src="/src/main.tsx"></script>');
       expect(html.match(/<title>/g)).toHaveLength(1);
-      expect(html).toMatch(/<title>[A-Z][a-z]+ · Yidhan<\/title>/);
+      expect(html).toMatch(/<title>[A-Z][a-z ]+ · Yidhan<\/title>/);
       expect(html).toContain(`<link rel="canonical" href="https://yidhan.vercel.app/${page}" />`);
       expect(html).toContain(`<meta property="og:url" content="https://yidhan.vercel.app/${page}" />`);
     });
@@ -66,6 +69,11 @@ describe('public page documents', () => {
   it('turns the in-text links on /privacy and /terms into plain links too', () => {
     expect(renderPublicPageBody('privacy')).toMatch(/<a href="\/security"[^>]*>security page<\/a>/);
     expect(renderPublicPageBody('terms')).toMatch(/<a href="\/privacy"[^>]*>Privacy Policy<\/a>/);
+  });
+
+  it('renders every app on /compare', () => {
+    const body = renderPublicPageBody('compare');
+    for (const app of [YIDHAN, ...OTHER_APPS]) expect(body).toContain(`<span>${asText(app.name)}</span></th>`);
   });
 
   it('renders every changelog entry from src/data/changelog.ts', () => {
@@ -144,7 +152,7 @@ describe('public page documents', () => {
 });
 
 describe('which requests get a static document', () => {
-  it('matches the six pages, with or without a trailing slash', () => {
+  it('matches the public pages, with or without a trailing slash', () => {
     for (const page of PUBLIC_PAGE_NAMES) {
       expect(publicPageForPath(`/${page}`, PUBLIC_PAGE_NAMES)).toBe(page);
       expect(publicPageForPath(`/${page}/`, PUBLIC_PAGE_NAMES)).toBe(page);

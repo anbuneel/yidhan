@@ -1,9 +1,9 @@
 /**
- * Static documents for the six public pages, for visitors with JavaScript off (item 60).
+ * Static documents for the public pages, for visitors with JavaScript off (item 60).
  *
  * `index.html` carries a static copy of the landing's first screen, which React replaces
  * on mount. This does the same for `/privacy`, `/terms`, `/support`, `/security`,
- * `/changelog` and `/roadmap`: the page component is rendered to plain markup at build
+ * `/changelog`, `/roadmap` and `/compare`: the page component is rendered to plain markup at build
  * time and put where the landing shell sits in a copy of the built `index.html`. Same
  * head, same stylesheet, same boot.js, same bundle. Nothing is hydrated.
  *
@@ -18,6 +18,7 @@
 
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ChangelogPage } from '../components/ChangelogPage';
+import { ComparePage } from '../components/ComparePage';
 import { PrivacyPage } from '../components/PrivacyPage';
 import { RoadmapPage } from '../components/RoadmapPage';
 import { SecurityPage } from '../components/SecurityPage';
@@ -54,6 +55,8 @@ export function renderPublicPageBody(page: PublicPageName): string {
         return <ChangelogPage {...shared} />;
       case 'roadmap':
         return <RoadmapPage {...shared} />;
+      case 'compare':
+        return <ComparePage {...shared} />;
       case 'privacy':
         return <PrivacyPage {...shared} />;
       case 'terms':

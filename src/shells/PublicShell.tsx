@@ -1,5 +1,5 @@
 /**
- * The public shell (item 61, step 5): the landing page and the six public pages,
+ * The public shell (item 61, step 5): the landing page and the public pages,
  * rendered without Supabase, Dexie, the sync engine or the rest of the app.
  *
  * It renders only for a visitor src/appGate.ts found signed out. It never signs
@@ -93,6 +93,7 @@ export function PublicShell({ onStartApp }: PublicShellProps) {
       onSecurityClick={publicPageNav.onSecurityClick}
       onChangelogClick={publicPageNav.onChangelogClick}
       onRoadmapClick={publicPageNav.onRoadmapClick}
+      onCompareClick={publicPageNav.onCompareClick}
       onPrivacyClick={publicPageNav.onPrivacyClick}
       onTermsClick={publicPageNav.onTermsClick}
       onSupportClick={publicPageNav.onSupportClick}

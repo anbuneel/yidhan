@@ -304,6 +304,23 @@ test.describe('first visit', () => {
     expect(scripts.filter((url) => MINISEARCH_CHUNK.test(url)), 'MiniSearch requested on /s/*').toEqual([]);
   });
 
+  test('Compare, which is not precached, says so offline and opens once back online', async ({ page, context }) => {
+    await page.goto(baseURL, { waitUntil: 'networkidle' });
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+
+    await context.setOffline(true);
+    await page.getByRole('button', { name: 'Compare', exact: true }).click();
+    await expect(page.getByText('The comparison needs a connection.')).toBeVisible();
+    await page.getByRole('button', { name: 'Go back to Yidhan' }).click();
+    await expect(page.getByRole('button', { name: /^try writing$/i }).first()).toBeVisible();
+
+    await page.getByRole('button', { name: 'Compare', exact: true }).click();
+    await context.setOffline(false);
+    await page.getByRole('link', { name: 'Try again' }).click();
+    await expect(page.getByRole('table')).toBeVisible();
+  });
+
   test('the landing, the library and the changelog open offline', async ({ page, context }) => {
     await page.goto(baseURL, { waitUntil: 'networkidle' });
     await page.evaluate(() => navigator.serviceWorker.ready);

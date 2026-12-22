@@ -1,4 +1,4 @@
-import { Suspense, type ReactNode } from 'react';
+import { Suspense, type ComponentType, type ReactNode } from 'react';
 import type { Theme } from '../types';
 import type { PublicPageName } from '../routing';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -13,14 +13,39 @@ const ChangelogPage = lazyWithRetry(() =>
   import('./ChangelogPage').then((m) => ({ default: m.ChangelogPage }))
 );
 
-// The other five are lazy too (item 61, step 5): this module is on the landing page's
-// critical path, and the landing reads none of them. Each is precached, so they open
-// offline, and the Suspense below covers the fetch.
+// The others are lazy too (item 61, step 5): this module is on the landing page's
+// critical path, and the landing reads none of them. All but Compare are precached, so
+// they open offline, and the Suspense below covers the fetch.
 const RoadmapPage = lazyWithRetry(() => import('./RoadmapPage').then((m) => ({ default: m.RoadmapPage })));
 const PrivacyPage = lazyWithRetry(() => import('./PrivacyPage').then((m) => ({ default: m.PrivacyPage })));
 const TermsPage = lazyWithRetry(() => import('./TermsPage').then((m) => ({ default: m.TermsPage })));
 const SupportPage = lazyWithRetry(() => import('./SupportPage').then((m) => ({ default: m.SupportPage })));
 const SecurityPage = lazyWithRetry(() => import('./SecurityPage').then((m) => ({ default: m.SecurityPage })));
+
+// Not precached (vite.config.ts), so without a connection there is no chunk to load. Say
+// so here: the error boundary would reload the page, and offline that reload has no page.
+const ComparePage = lazyWithRetry<ComponentType<PageProps>>(() =>
+  import('./ComparePage').then(
+    (m) => ({ default: m.ComparePage }),
+    (error: unknown) => {
+      if (navigator.onLine) throw error;
+      return { default: CompareOffline };
+    }
+  )
+);
+
+function CompareOffline({ onLogoClick }: PageProps) {
+  return (
+    <main className="min-h-screen flex flex-col items-center justify-center gap-4 px-6 text-center">
+      <p>The comparison needs a connection.</p>
+      {/* A full load: React keeps this screen for the rest of the session. */}
+      <a href="/compare" className="focus-ring font-medium underline">Try again</a>
+      <button type="button" onClick={onLogoClick} className="focus-ring font-medium underline">
+        Go back to Yidhan
+      </button>
+    </main>
+  );
+}
 
 /**
  * The public pages differ only in their body. Each was written out in App with its own
@@ -32,6 +57,7 @@ export interface PublicPageNav {
   onLogoClick: () => void;
   onChangelogClick: () => void;
   onRoadmapClick: () => void;
+  onCompareClick: () => void;
   onPrivacyClick: () => void;
   onTermsClick: () => void;
   onSupportClick: () => void;
@@ -43,6 +69,23 @@ export interface PublicPageNav {
    */
   onSecurityClick: () => void;
 }
+
+interface PageProps extends PublicPageNav {
+  theme: Theme;
+  onThemeToggle: () => void;
+  onSignIn: () => void;
+  onSettingsClick: () => void;
+}
+
+const PAGES: Record<PublicPageName, ComponentType<PageProps>> = {
+  changelog: ChangelogPage,
+  roadmap: RoadmapPage,
+  compare: ComparePage,
+  privacy: PrivacyPage,
+  terms: TermsPage,
+  support: SupportPage,
+  security: SecurityPage,
+};
 
 interface PublicPageProps {
   page: PublicPageName;
@@ -64,81 +107,21 @@ export function PublicPage({
   nav,
   authModal,
 }: PublicPageProps) {
-  // Each page omits the link to itself, so the props are picked per page rather than
-  // spread from one bundle.
-  const shared = { theme, onThemeToggle, onSignIn, onSettingsClick, onLogoClick: nav.onLogoClick };
-
-  const body = (() => {
-    switch (page) {
-      case 'changelog':
-        return (
-          <ChangelogPage
-            {...shared}
-            onRoadmapClick={nav.onRoadmapClick}
-            onPrivacyClick={nav.onPrivacyClick}
-            onTermsClick={nav.onTermsClick}
-            onSupportClick={nav.onSupportClick}
-          />
-        );
-      case 'roadmap':
-        return (
-          <RoadmapPage
-            {...shared}
-            onChangelogClick={nav.onChangelogClick}
-            onPrivacyClick={nav.onPrivacyClick}
-            onTermsClick={nav.onTermsClick}
-            onSupportClick={nav.onSupportClick}
-          />
-        );
-      case 'privacy':
-        return (
-          <PrivacyPage
-            {...shared}
-            onChangelogClick={nav.onChangelogClick}
-            onRoadmapClick={nav.onRoadmapClick}
-            onTermsClick={nav.onTermsClick}
-            onSupportClick={nav.onSupportClick}
-            onSecurityClick={nav.onSecurityClick}
-          />
-        );
-      case 'terms':
-        return (
-          <TermsPage
-            {...shared}
-            onChangelogClick={nav.onChangelogClick}
-            onRoadmapClick={nav.onRoadmapClick}
-            onPrivacyClick={nav.onPrivacyClick}
-            onSupportClick={nav.onSupportClick}
-          />
-        );
-      case 'support':
-        return (
-          <SupportPage
-            {...shared}
-            onChangelogClick={nav.onChangelogClick}
-            onRoadmapClick={nav.onRoadmapClick}
-            onPrivacyClick={nav.onPrivacyClick}
-            onTermsClick={nav.onTermsClick}
-          />
-        );
-      case 'security':
-        return (
-          <SecurityPage
-            {...shared}
-            onChangelogClick={nav.onChangelogClick}
-            onRoadmapClick={nav.onRoadmapClick}
-            onPrivacyClick={nav.onPrivacyClick}
-            onTermsClick={nav.onTermsClick}
-            onSupportClick={nav.onSupportClick}
-          />
-        );
-    }
-  })();
+  const Page = PAGES[page];
 
   return (
     <>
       <ErrorBoundary>
-        <Suspense fallback={<LoadingFallback />}>{body}</Suspense>
+        <Suspense fallback={<LoadingFallback />}>
+          {/* Every page gets every link and leaves out the one to itself. */}
+          <Page
+            theme={theme}
+            onThemeToggle={onThemeToggle}
+            onSignIn={onSignIn}
+            onSettingsClick={onSettingsClick}
+            {...nav}
+          />
+        </Suspense>
       </ErrorBoundary>
       {authModal}
     </>

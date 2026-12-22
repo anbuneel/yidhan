@@ -82,7 +82,7 @@ describe('parseRoute', () => {
   });
 
   it('reads every public page', () => {
-    for (const page of ['changelog', 'roadmap', 'privacy', 'terms', 'support', 'security'] as const) {
+    for (const page of ['changelog', 'roadmap', 'compare', 'privacy', 'terms', 'support', 'security'] as const) {
       expect(parseRoute(`/${page}`)).toEqual({ name: page });
     }
   });
@@ -94,7 +94,7 @@ describe('parseRoute', () => {
    * renderer now asks.
    */
   it('agrees with itself about which routes are public pages', () => {
-    for (const page of ['changelog', 'roadmap', 'privacy', 'terms', 'support', 'security'] as const) {
+    for (const page of ['changelog', 'roadmap', 'compare', 'privacy', 'terms', 'support', 'security'] as const) {
       expect(isPublicPageRoute(parseRoute(`/${page}`))).toBe(true);
     }
     for (const route of [
@@ -178,6 +178,7 @@ describe('routeToDocumentTitle', () => {
     ['/support', 'Support · Yidhan'],
     ['/changelog', 'Changelog · Yidhan'],
     ['/roadmap', 'Roadmap · Yidhan'],
+    ['/compare', 'Compare apps · Yidhan'],
     ['/demo', 'Practice space · Yidhan'],
     ['/demo/new', 'Practice space · Yidhan'],
     ['/demo/n/starter-used-books', 'Practice space · Yidhan'],

@@ -44,7 +44,7 @@ export type NoteDeleteHandler = (
   id: string
 ) => boolean | Promise<boolean>;
 
-export type ViewMode = 'library' | 'editor' | 'changelog' | 'roadmap' | 'faded' | 'privacy' | 'terms' | 'support' | 'security';
+export type ViewMode = 'library' | 'editor' | 'changelog' | 'roadmap' | 'compare' | 'faded' | 'privacy' | 'terms' | 'support' | 'security';
 
 export interface NoteShare {
   id: string;

@@ -186,6 +186,7 @@ base.describe('Addresses without an account', () => {
     ['/support', 'Support'],
     ['/changelog', 'Changelog'],
     ['/roadmap', 'Roadmap'],
+    ['/compare', 'Compare apps'],
     ['/demo', 'Practice space'],
     ['/definitely-not-a-route', 'Not found'],
   ] as const) {
@@ -215,7 +216,7 @@ base.describe('Addresses without an account', () => {
     expect(body).toMatch(/^<\?xml /);
     expect(body).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
     expect(body).not.toContain('<html');
-    for (const path of ['/', '/demo', '/security', '/privacy', '/terms', '/support', '/changelog', '/roadmap']) {
+    for (const path of ['/', '/demo', '/security', '/privacy', '/terms', '/support', '/changelog', '/roadmap', '/compare']) {
       expect(body).toContain(`<loc>https://yidhan.vercel.app${path}</loc>`);
     }
 
@@ -232,6 +233,8 @@ base.describe('Addresses without an account', () => {
     const denied = (path: string) => NAVIGATE_FALLBACK_DENYLIST.some((rule) => rule.test(path));
 
     expect(denied('/sitemap.xml')).toBe(true);
+    expect(denied('/compare')).toBe(true);
+    expect(denied('/changelog')).toBe(false);
     expect(denied('/.well-known/security.txt')).toBe(true);
     // Pages themselves must still open offline.
     for (const path of ['/', '/privacy', '/security', '/demo', '/n/abc']) {
