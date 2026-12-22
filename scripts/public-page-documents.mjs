@@ -1,4 +1,4 @@
-// Static documents for the six public pages, for visitors with JavaScript off (item 60).
+// Static documents for the public pages, for visitors with JavaScript off (item 60).
 // The markup comes from src/prerender/publicPageDocument.tsx; this file runs it.
 //
 // - `node scripts/public-page-documents.mjs` after `vite build` writes

@@ -19,6 +19,40 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-22 — `/compare` compares Yidhan with other note and writing apps, from sourced answers, outside the precache
+
+**Status:** Active
+
+**Why:** The owner asked for the Apple Notes comparison (`docs/reference/apple-notes-comparison.html`)
+to become a page in the app that covers note and writing apps in general, so readers can judge for
+themselves. That page was written from general knowledge and said so. A public page makes claims
+about other companies' products, so each claim needs a source a reader can open.
+
+**Decision:**
+- Every answer comes from the maker's own pages and links to the page used. What could not be
+  confirmed says "Not confirmed". `src/data/comparison.test.ts` fails on an answer with no source.
+- One rule for all apps, Yidhan included. A device row means an app for that device, so Yidhan
+  answers No for iPhone, Android, Mac, Windows and Linux until it ships there.
+- The reader picks the apps and marks what they need. Marked needs sort the apps, and Yidhan gets
+  no preference in that order. There is no score or verdict of ours.
+- The choice lives in the URL fragment, which never reaches the server.
+- No prices in figures: they differ by country and change often. The page links to each maker's
+  price page.
+- The page's chunk is not precached, and `/compare` is on the service worker's navigation
+  denylist. The table is large, the precache had 0.7 KB of its budget left, and nobody needs the
+  page offline. With the denylist, its document always comes from the network and names a chunk
+  the server still has. Offline, the page says it needs a connection.
+
+**Rejected:**
+- Raising the precache budget. Every signed-in browser would download the table.
+- A fixed table of all apps. It is too wide to read, and it decides for the reader what matters.
+- Leaving out the rows where Yidhan is behind.
+
+**Cost accepted:** the answers go out of date. `COMPARISON_CHECKED` is the date on the page; move it
+only after rechecking the table.
+
+---
+
 ## 2026-12-20 — A remote edit that lands during a save stays on the banner and counts as stored
 
 **Status:** Active

@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.42.0', date: '2026-12-22', changes: [
+    { type: 'feature', text: 'A new page, Compare, puts Yidhan beside other note and writing apps. Mark what you need, pick the apps, and read them side by side. Every answer links to where we checked it. The link is at the foot of each page' },
+  ] },
   { version: '3.41.0', date: '2026-12-20', changes: [
     { type: 'feature', text: 'On iPhone, notes with centred or aligned text, and list items that hold more than one paragraph, a quote, code or a divider, can now be edited. Before, they opened read-only. A new Align center button in the editor toolbar centres text, and a hardware keyboard has the same alignment shortcuts as the web' },
   ] },

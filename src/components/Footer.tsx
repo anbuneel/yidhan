@@ -10,6 +10,7 @@ interface FooterProps {
    */
   onChangelogClick?: () => void;
   onRoadmapClick?: () => void;
+  onCompareClick?: () => void;
   onShortcutsClick?: () => void;
   onPrivacyClick?: () => void;
   onTermsClick?: () => void;
@@ -51,6 +52,7 @@ export function Footer({
   ref,
   onChangelogClick,
   onRoadmapClick,
+  onCompareClick,
   onShortcutsClick,
   onPrivacyClick,
   onTermsClick,
@@ -71,6 +73,10 @@ export function Footer({
         <span aria-hidden="true">·</span>
         <FooterItem href="/roadmap" onClick={onRoadmapClick}>
           Roadmap
+        </FooterItem>
+        <span aria-hidden="true">·</span>
+        <FooterItem href="/compare" onClick={onCompareClick}>
+          Compare
         </FooterItem>
         {onShortcutsClick && (
           <>

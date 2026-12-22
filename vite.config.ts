@@ -93,7 +93,7 @@ export default defineConfig({
     slimIndexHtml,
     react(),
     tailwindcss(),
-    // The JavaScript-off documents for the six public pages, served by the dev server.
+    // The JavaScript-off documents for the public pages, served by the dev server.
     // A production build writes them after `vite build` instead (item 60).
     publicPageDocumentsPlugin(),
     VitePWA({
@@ -127,6 +127,9 @@ export default defineConfig({
       workbox: {
         // No png/svg/ico glob: the PNGs worth precaching are named in includeAssets.
         globPatterns: ['**/*.{js,css,html,webp,woff2}'],
+        // The comparison table is large and nobody needs it offline. The navigation
+        // denylist and PublicPage.tsx cover what follows from leaving it out.
+        globIgnores: ['**/node_modules/**/*', 'assets/ComparePage-*.js'],
         // Serve index.html for all navigation requests (full offline-first)
         navigateFallback: 'index.html',
         // Real files (security.txt, sitemap.xml) must reach the network, never the

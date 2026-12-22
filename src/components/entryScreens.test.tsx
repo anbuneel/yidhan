@@ -29,6 +29,7 @@ function baseProps(overrides: Partial<EntryScreenProps> = {}): EntryScreenProps 
       onLogoClick: vi.fn(),
       onChangelogClick: vi.fn(),
       onRoadmapClick: vi.fn(),
+      onCompareClick: vi.fn(),
       onPrivacyClick: vi.fn(),
       onTermsClick: vi.fn(),
       onSupportClick: vi.fn(),

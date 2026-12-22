@@ -63,8 +63,8 @@ sample cards show instead of four.
   block that mirrors the landing CSS and both themes. `public/boot.js` runs first: it
   sets `data-theme` the way `useAppTheme` would, and hides the shell on any path but
   `/` or when a Supabase session key exists. React replaces the shell on mount.
-- The six public pages (`/privacy`, `/terms`, `/support`, `/security`, `/changelog`,
-  `/roadmap`) each have their own document, `dist/<page>.html`, built from the page
+- The public pages (`/privacy`, `/terms`, `/support`, `/security`, `/changelog`,
+  `/roadmap`, `/compare`) each have their own document, `dist/<page>.html`, built from the page
   component, with the page where the landing shell would be. Without JavaScript it
   shows in the OS theme, with plain links in the footer and no theme toggle or Sign
   in. With JavaScript, boot.js hides it and the app renders the page as usual. Every

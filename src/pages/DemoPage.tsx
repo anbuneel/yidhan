@@ -69,6 +69,7 @@ interface DemoPageProps {
   onHomeClick: () => void;
   onChangelogClick: () => void;
   onRoadmapClick: () => void;
+  onCompareClick: () => void;
   onPrivacyClick: () => void;
   onTermsClick: () => void;
   onSupportClick: () => void;
@@ -87,6 +88,7 @@ export function DemoPage({
   onHomeClick,
   onChangelogClick,
   onRoadmapClick,
+  onCompareClick,
   onPrivacyClick,
   onTermsClick,
   onSupportClick,
@@ -714,6 +716,7 @@ export function DemoPage({
           ref={libraryFooterRef}
           onChangelogClick={onChangelogClick}
           onRoadmapClick={onRoadmapClick}
+          onCompareClick={onCompareClick}
           onShortcutsClick={() => setShowShortcutsModal(true)}
           onPrivacyClick={onPrivacyClick}
           onTermsClick={onTermsClick}

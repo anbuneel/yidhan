@@ -1,9 +1,9 @@
 /**
- * Static documents for the six public pages, for visitors with JavaScript off (item 60).
+ * Static documents for the public pages, for visitors with JavaScript off (item 60).
  *
  * `index.html` carries a static copy of the landing's first screen, which React replaces
  * on mount. This does the same for `/privacy`, `/terms`, `/support`, `/security`,
- * `/changelog` and `/roadmap`: the page component is rendered to plain markup at build
+ * `/changelog`, `/roadmap` and `/compare`: the page component is rendered to plain markup at build
  * time and put where the landing shell sits in a copy of the built `index.html`. Same
  * head, same stylesheet, same boot.js, same bundle. Nothing is hydrated.
  *
@@ -18,6 +18,7 @@
 
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ChangelogPage } from '../components/ChangelogPage';
+import { ComparePage } from '../components/ComparePage';
 import { PrivacyPage } from '../components/PrivacyPage';
 import { RoadmapPage } from '../components/RoadmapPage';
 import { SecurityPage } from '../components/SecurityPage';
@@ -54,6 +55,8 @@ export function renderPublicPageBody(page: PublicPageName): string {
         return <ChangelogPage {...shared} />;
       case 'roadmap':
         return <RoadmapPage {...shared} />;
+      case 'compare':
+        return <ComparePage {...shared} showAllApps />;
       case 'privacy':
         return <PrivacyPage {...shared} />;
       case 'terms':
@@ -72,6 +75,7 @@ export function renderPublicPageBody(page: PublicPageName): string {
  *
  * - Hidden once boot.js has run, which is only when the app will render the page.
  * - The header's theme toggle and Sign in do nothing without JavaScript.
+ * - Compare's checkboxes do nothing without JavaScript, and its sources start hidden.
  * - Changelog and roadmap items start transparent and fade in from an
  *   IntersectionObserver, which never runs here.
  * - The theme: index.css keys the dark tokens on `data-theme`, which only boot.js sets.
@@ -83,6 +87,8 @@ export function staticPageCss(): string {
     `html.boot-hidden .${STATIC_PAGE_CLASS} { display: none; }`,
     `.${STATIC_PAGE_CLASS} header button { display: none; }`,
     `.${STATIC_PAGE_CLASS} .changelog-item, .${STATIC_PAGE_CLASS} .roadmap-item { opacity: inherit; transform: none; }`,
+    `.${STATIC_PAGE_CLASS} .compare-controls { display: none; }`,
+    `.${STATIC_PAGE_CLASS} .compare-hide-sources .compare-source { display: block; }`,
     `@media (prefers-color-scheme: dark) {\n  :root:not([data-theme]) {\n${themeToCss(ACTIVE_DARK_THEME.colors, '    ')}\n  }\n}`,
     footerCss,
   ].join('\n');
