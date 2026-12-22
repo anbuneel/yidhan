@@ -14,10 +14,10 @@ iOS-related path changes. See **iOS workflow** below.
 
 | Change Type | fast-checks | full-tests | service-worker | e2e |
 |-------------|-------------|------------|----------------|-----|
-| Docs only (`docs/**`, `*.md`) | ~1min | Skipped | ~1min | ~3min |
-| Config only (`.yml`, `.json`, etc.) | ~1min | Skipped | ~1min | ~3min |
-| Source code (`src/**`) | ~1min | ~1min | ~1min | ~3min |
-| Pull Request (any files) | ~1min | ~1min | ~1min | ~3min |
+| Docs only (`docs/**`, root `*.md` except `README.md` and `PRODUCT.md`) | ~1min | Skipped | ~1min | ~3min |
+| iOS only (`ios/**` except `Fixtures/`) | ~1min | Skipped | ~1min | ~3min |
+| Anything else (`src/**`, config, migrations) | ~1min | Runs | ~1min | ~3min |
+| Pull Request (any files) | ~1min | Runs | ~1min | ~3min |
 
 Only `full-tests` is conditional. `service-worker` and `e2e` run on everything on purpose:
 each is the only thing that exercises its path in a real browser, and a job that skips on
@@ -46,8 +46,8 @@ the change that breaks it guards nothing.
          ├──────────────────────┬──────────────────────┐
          ▼                      ▼                      ▼
     ┌────────────┐      ┌─────────────────┐   ┌─────────────────┐
-    │ PR or src/ │      │ service-worker  │   │      e2e        │
-    │ changed?   │      │                 │   │                 │
+    │ PR or tests│      │ service-worker  │   │      e2e        │
+    │ needed?    │      │                 │   │                 │
     └────┬───────┘      │ • e2e:sw        │   │ • npm run e2e   │
          │ yes          │   (2 tests,     │   │   always runs   │
          ▼              │   real build)   │   │   + auth tests  │
@@ -78,7 +78,13 @@ Runs on every qualifying push/PR. Quick validation that catches most issues.
 Runs after fast-checks pass, only when needed:
 
 - **All PRs** - Ensures PR code is tested before merge
-- **Push with src/ changes** - Catches issues from direct pushes to main
+- **Pushes to `main`**, unless every changed file is one no test reads: `docs/`, `ios/`
+  outside `Fixtures/`, and Markdown at the repo root. `README.md`, `PRODUCT.md` and the iOS
+  fixtures are read by tests, so they count. If a new test reads another file from the
+  skipped set, add that file to the step.
+
+The `Decide whether this push needs the full tests` step in `fast-checks` makes the choice.
+It compares the push with the commit before it, and runs the tests if it cannot.
 
 Runs `npm run test:coverage`, so the coverage thresholds in `vite.config.ts` are enforced
 here and not in `npm run check`.
@@ -226,11 +232,12 @@ Branch protection on `main` (classic, not a ruleset):
 ```yaml
 full-tests:
   needs: fast-checks
-  if: |
-    github.event_name == 'pull_request' ||
-    (github.event_name == 'push' && contains(join(github.event.commits.*.modified, ','), 'src/')) ||
-    (github.event_name == 'push' && contains(join(github.event.commits.*.added, ','), 'src/'))
+  if: needs.fast-checks.outputs.full_tests != 'false'
 ```
+
+The output comes from `git diff`, not from the push event: GitHub leaves the per-commit file
+lists out of the event it gives Actions, so a rule that reads
+`github.event.commits.*.modified` is always false.
 
 ## Local Equivalent
 
@@ -267,19 +274,18 @@ run rather than bypassing the rule.
 
 ### Tests not running on push
 
-Tests only run on push if `src/` files were modified. Check git diff:
-```bash
-git diff HEAD~1 --name-only | grep "^src/"
-```
+The push touched only files no test reads. The `Decide whether this push needs the full
+tests` step in `fast-checks` prints `full_tests=true` or `full_tests=false`.
 
 ### Forcing full tests
 
-If you need to force full tests on a non-src change, you can:
-1. Create a PR instead of pushing directly
-2. Touch a file in `src/` (not recommended)
+If you need the full tests on a change that skips them, open a PR instead of pushing
+directly.
 
 ## History
 
+- **2026-12-22**: `full-tests` runs on pushes to `main` again. Its rule read file lists that
+  GitHub does not send, so it had skipped every push. It now uses `git diff`.
 - **2026-12-13**: `ios.yml` checks the golden vectors both ways and caches Swift
   packages; the `theme-swift` job is now `generated-files`. (iOS session 165-1)
 - **2026-12-13**: Added the `iOS` workflow (`ios.yml`): `swift test` and an unsigned
