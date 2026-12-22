@@ -34,7 +34,8 @@ import { RecoveryKitError } from './recoveryKit';
 import { KdfCancelledError, KdfLoadError } from '../lib/argon2';
 import type { PreparedRecoveryKit } from './recoveryKit';
 import type { VaultData, VaultRow, VaultStore } from './vaultStore';
-import { insertVaultRow, markMetadataMoved } from './vaultWrites';
+import { markMetadataMoved } from './vaultMarker';
+import { insertVaultRow } from './vaultWrites';
 
 /** `EncryptionContext` enforces the policy. Exported here, so the app shell does not carry it. */
 export { validatePassphrasePolicy } from '../utils/passphrasePolicy';
@@ -218,6 +219,9 @@ export async function prepareAccountSetup({
           if (!holdsSetup(after, built, recoveryWrap)) throw takenElsewhere();
         }
 
+        // The row is stored. The setup has succeeded without this, so it is not waited for.
+        void markMetadataMoved(userId);
+
         if (discarded) {
           // Put away while the write was in flight: the keys are already zeroed.
           // The account is set up on the server; the next sign-in unlocks it.
@@ -225,15 +229,6 @@ export async function prepareAccountSetup({
         }
 
         committed = true;
-        // The setup has succeeded without it, so it is not waited for.
-        markMetadataMoved().catch((err: unknown) => {
-          reportReliabilityIssue({
-            category: 'vault',
-            message: 'Could not mark user_metadata as moved',
-            level: 'warning',
-            data: { source: 'account_setup' },
-          }, err);
-        });
         kitDiscard();
         currentKit = null;
         built.master.fill(0);

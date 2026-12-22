@@ -149,8 +149,8 @@ In one transaction:
 2. Replaces the six fields in `user_metadata` with a fixed marker, the same for every
    account that has a row: `encryption_salt` as the word `moved`, and
    `vault: { "version": 2 }`. An account set up on the new web build already has it: the
-   web writes the marker itself once the row is stored, so an old client does not offer
-   that account a setup. The checks in step 1 skip an account whose salt is the marker.
+   web writes the marker itself once the row is stored, or at the next passphrase unlock
+   if that was lost, so an old client does not offer that account a setup. The checks in step 1 skip an account whose salt is the marker.
 
 The snapshot is dropped by hand a week or so later, once nobody needs the undo script.
 

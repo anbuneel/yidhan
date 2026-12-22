@@ -90,7 +90,7 @@ holds ciphertext and no key. `expires_at` is capped at 30 days in the database.
 | `auth.signInWithOAuth` | Provider name; the redirect happens at the provider |
 | `auth.resetPasswordForEmail` | Email |
 | `auth.signOut`, `auth.getSession`, `auth.getUser` | The session token |
-| `auth.updateUser` | `user_metadata`: `full_name`, and after a setup a fixed marker that holds no key material (`encryption_salt: "moved"`, `vault: {version: 2}`). The iOS app also still sends the `account_vaults` fields below here |
+| `auth.updateUser`, and `PUT /auth/v1/user` from `vaultMarker.ts` | `user_metadata`: `full_name`, and for an account set up in `account_vaults` a fixed marker that holds no key material (`encryption_salt: "moved"`, `vault: {version: 2}`). The iOS app also still sends the `account_vaults` fields below here |
 | `account_vaults` read | The user id |
 | `account_vaults` insert and update | `data`: `encryption_salt`, `encryption_key_check`, `encryption_key_check_iv`, `encryption_key_check_version`, `encryption_version`, `vault`; and `revision` on an update |
 

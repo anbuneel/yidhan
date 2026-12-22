@@ -127,8 +127,8 @@ const fakeAccount = { user: null, row: null, store: null, writes: [] };
 const fakeSupabase = {
   auth: {
     getUser: async () => ({ data: { user: fakeAccount.user ? structuredClone(fakeAccount.user) : null }, error: null }),
-    // The marker a setup leaves for old clients. Not an encryption field, so not recorded.
-    updateUser: async () => ({ data: { user: null }, error: null }),
+    // No session: the marker a setup leaves for old clients is not written here.
+    getSession: async () => ({ data: { session: null }, error: null }),
   },
 };
 

@@ -51,6 +51,7 @@ vi.mock('../lib/argon2', async (importOriginal) => {
   return { ...actual, deriveArgon2id: vi.fn(actual.deriveArgon2id) };
 });
 
+import { MOVED_METADATA } from '../test/accountVaultServer';
 import { EncryptionProvider, useEncryption } from './EncryptionContext';
 import type { PreparedRecoveryKit } from './EncryptionContext';
 import { createKeyCheck, decryptNote, deriveKeys, encryptNote, toBase64, verifyKeyCheck } from '../lib/encryption';
@@ -665,6 +666,16 @@ describe('two devices write at once (item 136, T2)', () => {
     app.unmount();
     expect(await freshPassphraseUnlock(PASSPHRASE)).toBe(true);
   }, 60_000);
+
+  it('a passphrase unlock leaves the marker when the setup could not, a wrong passphrase does not', async () => {
+    server.account.user_metadata = {};
+    const app = await openApp();
+    await act(async () => { await h.ctx.unlockWithPassphrase('not the right passphrase 9'); });
+    expect(server.updateUser).not.toHaveBeenCalled();
+    await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
+    await waitFor(() => expect(server.account.user_metadata).toEqual(MOVED_METADATA));
+    app.unmount();
+  }, 30_000);
 
   it('an earlier attempt that lands late is recognised: the key on screen is the stored one', async () => {
     const app = await openApp();

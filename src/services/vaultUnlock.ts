@@ -12,6 +12,7 @@ import { buildMigratedVault, copyMasterKey, unlockVault } from '../lib/vaultKey'
 import { KdfCancelledError } from '../lib/argon2';
 import { parseKeyCheckVersion, readRecoveryWrap, readVaultMetadata } from '../lib/vaultMetadata';
 import type { VaultStore } from './vaultStore';
+import { markMetadataMoved } from './vaultMarker';
 import { updateVaultRow } from './vaultWrites';
 
 export { selectKeyCheck } from '../lib/vaultMetadata';
@@ -233,19 +234,28 @@ export interface PassphraseUnlockResult {
  *
  * Design §3.3: read the wrapped key first; fall back to the legacy derivation.
  */
-export async function passphraseUnlock({
-  store,
-  passphrase,
-  salt,
-  userId,
-  metadata,
-}: {
+export async function passphraseUnlock(options: PassphraseUnlockOptions): Promise<PassphraseUnlockResult | null> {
+  const result = await openVault(options);
+  // For a setup whose marker was lost. It writes only when `user_metadata` holds no key.
+  if (result) void markMetadataMoved(options.userId);
+  return result;
+}
+
+interface PassphraseUnlockOptions {
   store: VaultStore;
   passphrase: string;
   salt: Uint8Array;
   userId: string;
   metadata: Record<string, unknown> | undefined;
-}): Promise<PassphraseUnlockResult | null> {
+}
+
+async function openVault({
+  store,
+  passphrase,
+  salt,
+  userId,
+  metadata,
+}: PassphraseUnlockOptions): Promise<PassphraseUnlockResult | null> {
   const legacyKeyCheckVersion = parseKeyCheckVersion(metadata?.encryption_key_check_version);
   const vaultRead = readVaultMetadata(metadata?.vault);
   if (vaultRead.status === 'valid') {

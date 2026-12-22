@@ -58,13 +58,3 @@ export async function insertVaultRow(
   store.remember(userId, row);
   return row;
 }
-
-/**
- * Leave the marker migration B uses in `user_metadata`, where an old client looks. Without
- * it, a tab or app from before the table sees a new account and makes it a second key.
- * Only after the insert: the database refuses to set up an account that has a salt there.
- */
-export async function markMetadataMoved(): Promise<void> {
-  const { error } = await supabase.auth.updateUser({ data: { encryption_salt: 'moved', vault: { version: 2 } } });
-  if (error) throw new Error(error.message);
-}

@@ -82,7 +82,16 @@ export function createVaultServer() {
   const write = vi.fn<(write: VaultWrite) => Promise<Answer>>();
   const read = vi.fn<(userId: string) => Promise<Answer>>();
   const getUser = vi.fn();
-  const updateUser = vi.fn();
+  /** The marker write: the token's account, and the fields. */
+  const updateUser = vi.fn<(id: string, fields: Data) => Promise<Response>>();
+  const getSession = async () => ({
+    data: { session: { access_token: account.id, user: structuredClone(account) } }, error: null,
+  });
+  /** The one direct request the vault code makes, `PUT /auth/v1/user`. */
+  const authFetch = async (url: string, init: { method: string; headers: Record<string, string>; body: string }) => {
+    if (init.method !== 'PUT' || !String(url).endsWith('/auth/v1/user')) throw new Error(`unexpected request: ${url}`);
+    return updateUser(init.headers.Authorization.replace('Bearer ', ''), (JSON.parse(init.body) as { data: Data }).data);
+  };
 
   const from = (table: string) => {
     if (table !== 'account_vaults') throw new Error(`unexpected table: ${table}`);
@@ -100,7 +109,7 @@ export function createVaultServer() {
   };
 
   return {
-    client: { auth: { getUser, updateUser }, from },
+    client: { auth: { getUser, getSession }, from },
     account,
     write,
     read,
@@ -124,10 +133,11 @@ export function createVaultServer() {
       if (data) rows.set(id, { data: structuredClone(data), revision: 1 });
       write.mockReset().mockImplementation(async (sent) => apply(sent));
       read.mockReset().mockImplementation(async (userId) => select(userId));
-      updateUser.mockReset().mockImplementation(async ({ data: fields }: { data: Data }) => {
-        Object.assign(account.user_metadata, structuredClone(fields));
-        return { data: { user: structuredClone(account) }, error: null };
+      updateUser.mockReset().mockImplementation(async (tokenOwner, fields) => {
+        if (tokenOwner === account.id) Object.assign(account.user_metadata, structuredClone(fields));
+        return new Response('{}', { status: 200 });
       });
+      vi.stubGlobal('fetch', authFetch);
       getUser.mockReset().mockImplementation(async () => ({ data: { user: structuredClone(account) }, error: null }));
     },
   };
