@@ -10,7 +10,9 @@ const columns = () => screen.getAllByRole('columnheader').slice(1).map((th) => t
 const app = (name: string) => screen.getByRole('checkbox', { name: new RegExp(`^${name}`) });
 const need = (name: string) =>
   within(screen.getByRole('region', { name: 'What do you need?' })).getByRole('checkbox', { name });
-const row = (name: RegExp) => screen.queryByRole('row', { name });
+// Not by role: a row's name is all its text, and working that out for every row takes
+// seconds on CI.
+const row = (label: string) => screen.queryByText(label, { selector: 'th' });
 
 describe('ComparePage', () => {
   beforeEach(() => window.history.replaceState({ yidhanHistoryKey: 7 }, '', '/compare'));
@@ -52,11 +54,11 @@ describe('ComparePage', () => {
     render(<ComparePage {...props} />);
     await userEvent.click(need('Tables'));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Only what I marked' }));
-    expect(row(/^Tables/)).toBeInTheDocument();
-    expect(row(/^Images/)).not.toBeInTheDocument();
+    expect(row('Tables')).toBeInTheDocument();
+    expect(row('Images')).not.toBeInTheDocument();
     // Unmarking the last need must not leave an empty table behind a hidden checkbox.
     await userEvent.click(need('Tables'));
-    expect(row(/^Images/)).toBeInTheDocument();
+    expect(row('Images')).toBeInTheDocument();
   });
 
   it('asks for an app when none is picked', async () => {
