@@ -21,8 +21,8 @@ const holdsKeyFields = (metadata: Fields) => metadata?.encryption_salt != null |
  * would erase another account's only key. So this sends the token it checked.
  */
 export async function markMetadataMoved(userId: string): Promise<void> {
-  if (navigator.onLine === false) return;
   try {
+    if (navigator.onLine === false) return;
     const { data: { session } } = await supabase.auth.getSession();
     if (!session || session.user.id !== userId || holdsKeyFields(session.user.user_metadata)) return;
     const token = session.access_token;

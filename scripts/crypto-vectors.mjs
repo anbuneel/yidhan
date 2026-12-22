@@ -230,6 +230,9 @@ async function waitFor(done, what) {
 // The web code
 // ---------------------------------------------------------------------------
 
+// CI runs Node 20, which has no `navigator`. The vault code asks it whether it is online.
+globalThis.navigator ??= { onLine: true };
+
 const FAKE_SUPABASE_MODULE = '\0yidhan-vectors-fake-supabase';
 const FAKE_SANITIZE_MODULE = '\0yidhan-vectors-fake-sanitize';
 
