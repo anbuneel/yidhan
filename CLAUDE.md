@@ -104,7 +104,7 @@ not after every edit.
 
 **A docs-only change needs `node scripts/sync-agents.mjs --check`, not `npm run check`.**
 That is the only gate it can fail. CI agrees: the `full-tests` job skips a push to `main`
-that does not touch `src/`.
+that touches only docs or iOS files no test reads (`docs/setup/ci-workflow.md`).
 
 **Playwright is not in `npm run check`, but the suite does run in CI** — the `e2e` job
 runs `npm run e2e` on every PR, so a red spec blocks the merge. Still do not run
