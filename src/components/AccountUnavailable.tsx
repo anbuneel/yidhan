@@ -46,6 +46,9 @@ export function AccountUnavailable() {
         Yidhan needs it once on this device before it can unlock your notes. Check your
         connection and try again. Nothing has changed.
       </p>
+      <p>
+        If it keeps happening, <a href="/support" className="focus-ring underline underline-offset-4">write to us</a>.
+      </p>
     </AccountNotice>
   );
 }

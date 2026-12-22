@@ -25,7 +25,7 @@ import { test, expect, E2E_CREDENTIALS_CONFIGURED, TEST_USER } from './fixtures'
 type VaultData = Record<string, unknown>;
 
 interface FakeServer {
-  row: { data: VaultData; revision: number } | null;
+  row: { user_id: string; data: VaultData; revision: number } | null;
   /** Every write to the row the app made, in order. */
   writes: VaultData[];
 }
@@ -33,7 +33,12 @@ interface FakeServer {
 async function playVaultServer(page: Page): Promise<FakeServer> {
   const fake: FakeServer = { row: null, writes: [] };
 
-  const asNewAccount = (user: Record<string, unknown>) => ({ ...user, user_metadata: {} });
+  let userId = '';
+  let metadata: Record<string, unknown> = {};
+  const asNewAccount = (user: Record<string, unknown>) => {
+    userId = user.id as string;
+    return { ...user, user_metadata: metadata };
+  };
 
   // Sign-in and token refresh: the session's user has no key in its metadata.
   await page.route(/\/auth\/v1\/token(\?|$)/, async (route: Route) => {
@@ -45,7 +50,9 @@ async function playVaultServer(page: Page): Promise<FakeServer> {
 
   await page.route(/\/auth\/v1\/user(\?|$)/, async (route: Route) => {
     if (route.request().method() !== 'GET') {
-      await route.abort('blockedbyclient');
+      // The marker a finished setup leaves for old clients. Kept here, never forwarded.
+      metadata = { ...metadata, ...route.request().postDataJSON().data };
+      await route.fulfill({ json: { id: userId, aud: 'authenticated', user_metadata: metadata, app_metadata: {}, created_at: '2026-01-01T00:00:00Z' } });
       return;
     }
     const response = await route.fetch();
@@ -58,7 +65,7 @@ async function playVaultServer(page: Page): Promise<FakeServer> {
     if (request.method() !== 'GET') {
       const { data, revision = 1 } = request.postDataJSON() as { data: VaultData; revision?: number };
       fake.writes.push(data);
-      fake.row = { data, revision };
+      fake.row = { user_id: userId, data, revision };
     }
     const wantsObject = (request.headers()['accept'] ?? '').includes('vnd.pgrst.object');
     await route.fulfill({ json: wantsObject ? fake.row : fake.row ? [fake.row] : [] });

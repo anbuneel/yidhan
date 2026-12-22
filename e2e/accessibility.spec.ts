@@ -135,7 +135,7 @@ function fakeJwt(sub: string): string {
  */
 async function playSupabase(page: Page) {
   const userId = '00000000-0000-4000-8000-000000000160';
-  let row: { data: Record<string, unknown>; revision: number } | null = null;
+  let row: { user_id: string; data: Record<string, unknown>; revision: number } | null = null;
   const user = () => ({
     id: userId,
     aud: 'authenticated',
@@ -193,7 +193,7 @@ async function playSupabase(page: Page) {
       if (url.pathname === '/rest/v1/account_vaults') {
         if (method !== 'GET') {
           const { data, revision = 1 } = request.postDataJSON();
-          row = { data, revision };
+          row = { user_id: userId, data, revision };
         }
         await route.fulfill({ json: wantsObject ? row : row ? [row] : [] });
         return;
@@ -375,5 +375,27 @@ test.describe('Signed-in list view', () => {
       Object.entries(window.localStorage).filter(([key]) => key.endsWith('-library-view'))
     );
     expect(stored).toEqual([['yidhan-00000000-0000-4000-8000-000000000160-library-view', 'list']]);
+  });
+});
+
+/** Item 136: a failed read of the vault row must never look like a new account. */
+test.describe('Account that cannot be read', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, storageState: { cookies: [], origins: [] } });
+
+  test('says so instead of offering a setup, and recovers with Try again', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium', 'One project is enough for the wiring.');
+    await playSupabase(page);
+    const vaultRow = /\/rest\/v1\/account_vaults/;
+    await page.route(vaultRow, (route) => route.abort('connectionfailed'));
+
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Could not reach your account.' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: 'Choose a passphrase', exact: true })).toHaveCount(0);
+    expect(await scan(page, testInfo, 'account-unavailable', 'Light 100%')).toEqual([]);
+    if (REPORT_DIR) await page.screenshot({ path: join(REPORT_DIR, 'account-unavailable.png') });
+
+    await page.unroute(vaultRow);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByRole('heading', { name: 'Choose a passphrase', exact: true })).toBeVisible({ timeout: 20_000 });
   });
 });

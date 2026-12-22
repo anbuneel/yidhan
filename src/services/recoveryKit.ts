@@ -183,8 +183,8 @@ export async function prepareRecoveryKit({
   const rk = generateRecoveryKey();
   const displayKey = formatRecoveryKey(rk);
   let done = false;
-  /** The wrap the last commit wrote, so a landed write reported as an error is recognised. */
-  let written: string | null = null;
+  /** Every wrap this kit sent, so a landed write reported as an error is recognised. */
+  const written = new Set<string>();
 
   const discard = () => {
     done = true;
@@ -201,8 +201,8 @@ export async function prepareRecoveryKit({
     try {
       const fresh = await readFreshVault(store, userId);
       const current = fresh.vault.recoveryWrap?.wrappedKey ?? null;
-      if (written !== null && current === written) {
-        // The last attempt landed and only its confirmation was lost.
+      if (current !== null && written.has(current)) {
+        // An earlier attempt landed and only its confirmation was lost.
         discard();
         return;
       }
@@ -226,13 +226,14 @@ export async function prepareRecoveryKit({
       }
       if (done) throw new RecoveryKitError('failed', 'The recovery key was put away before saving');
 
-      written = recoveryWrap.wrappedKey;
+      written.add(recoveryWrap.wrappedKey);
       await saveVault(
         store,
         userId,
         fresh,
         { ...fresh.row.data, vault: { ...fresh.raw, recoveryWrap } },
-        (vault) => vault.recoveryWrap?.wrappedKey === recoveryWrap.wrappedKey
+        // Any of them holds the key on screen.
+        (vault) => vault.recoveryWrap !== undefined && written.has(vault.recoveryWrap.wrappedKey)
       );
 
       addReliabilityBreadcrumb({

@@ -34,7 +34,8 @@ open library never closes because a later read failed. The copy in localStorage 
 what the server already has, is kept on lock so offline unlock works, and goes on sign-out
 or account switch. An unlock waits up to 3 seconds for the current row, then uses the copy.
 The store belongs to the provider and is passed to the lazy modules, so no key state sits
-in a module.
+in a module. After a setup the web leaves the `moved` marker in `user_metadata`. Without
+it, an old tab, APK or iOS build sees a new account and makes a second key.
 
 Size: the app shell had 0.6 KB left. The two account notices, the passphrase policy and the
 practice-notes migration now load on demand, which keeps it at its 285 KB limit. The
@@ -46,6 +47,9 @@ measured 1207.8 KB rounded up plus 1 KB.
   old passphrase would still open this one while online.
 - *Retrying a write that lost its revision.* The other device may have changed the
   passphrase. The write is worked out again from the new row, or refused.
+- *Letting clients send `user_id` with the setup insert.* It would stop a write that lands in
+  another account when a second tab switches the session in the milliseconds before it. The
+  client checks which account the row landed in instead, so the first account is safe.
 - *Loading the conflict or session-timeout dialog on demand to save more.* They guard
   unsaved work and stay in the shell on purpose.
 

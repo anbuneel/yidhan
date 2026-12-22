@@ -46,9 +46,9 @@ const ACCOUNT_UNREACHABLE = 'Could not reach your account. Check your connection
  * account (design §1.2), the legacy one otherwise. Takes the metadata as JSON so
  * the effects that call it can depend on a string, not an object identity.
  */
-async function resolveRestoreKeyCheck(metadataJson: string) {
+async function resolveRestoreKeyCheck(data: Record<string, unknown> | null) {
   const { selectKeyCheck } = await loadVaultUnlock();
-  return selectKeyCheck(JSON.parse(metadataJson) as Record<string, unknown>);
+  return selectKeyCheck(data ?? {});
 }
 
 export type LockReason = 'auto-lock' | 'manual' | 'sign-out';
@@ -420,10 +420,6 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
   const vaultStatus = vaultState.status;
   const isEncryptionSetup = vaultData !== null;
 
-  // What the restore key-check is chosen from, as a string so the server's row
-  // arriving over an equal copy does not re-run (and abort) a restore.
-  const keyCheckMetadataJson = JSON.stringify(vaultData ?? {});
-
   // Clear keyState when user signs out or switches accounts.
   // Uses React's "adjusting state during render" pattern (not an effect).
   const prevUserIdRef = useRef<string | null>(null);
@@ -475,7 +471,9 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
     return () => window.clearTimeout(handle);
   }, [currentUserId]);
 
-  // Attempt to restore keys from sessionStorage (then localStorage) on mount/user change
+  // Attempt to restore keys from sessionStorage (then localStorage) on mount/user change.
+  // The fields come from the store, not from a dependency: the server's row arrives while
+  // this runs, and a re-run would cancel the restore and leave the writer locked out.
   useEffect(() => {
     if (!currentUserId || !isEncryptionSetup || keyState.keys !== null) {
       return;
@@ -490,7 +488,7 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
     const attempt = ++restoreAttemptRef.current;
     (async () => {
       try {
-        const { keyCheck, keyCheckIv, keyCheckVersion } = await resolveRestoreKeyCheck(keyCheckMetadataJson);
+        const { keyCheck, keyCheckIv, keyCheckVersion } = await resolveRestoreKeyCheck(store.getState().data);
         // Try sessionStorage first (fast path for page refresh)
         let restored = await restoreSession(currentUserId);
         restored = await verifyRestoredKeys({
@@ -562,7 +560,7 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
       }
     })();
     return () => { cancelled = true; };
-  }, [store, currentUserId, isEncryptionSetup, keyState.keys, keyCheckMetadataJson]);
+  }, [store, currentUserId, isEncryptionSetup, keyState.keys]);
 
   // Activity-gated restore: after auto-lock with rememberBrowser, wait for user activity
   // before restoring keys from localStorage. Calls restoreLocal() directly because
@@ -585,7 +583,7 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
       detachListeners();
 
       try {
-        const { keyCheck, keyCheckIv, keyCheckVersion } = await resolveRestoreKeyCheck(keyCheckMetadataJson);
+        const { keyCheck, keyCheckIv, keyCheckVersion } = await resolveRestoreKeyCheck(store.getState().data);
         if (aborted) return;
         let restored = await restoreLocal(currentUserId);
         if (aborted) return;
@@ -660,7 +658,7 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
       aborted = true;
       detachListeners();
     };
-  }, [store, currentUserId, isEncryptionSetup, keyState.keys, keyCheckMetadataJson]);
+  }, [store, currentUserId, isEncryptionSetup, keyState.keys]);
 
   const keys = useMemo(() => {
     if (keyState.userId === null || keyState.userId !== currentUserId) {
@@ -706,9 +704,19 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
     const { prepareAccountSetup, validatePassphrasePolicy } = await loadAccountSetup();
     const policyError = validatePassphrasePolicy(passphrase);
     if (policyError) throw new Error(policyError);
+    if (epoch !== setupEpochRef.current) throw new KdfCancelledError();
+    if (store.getState().status !== 'not-set-up') throw new Error('Encryption is already set up for this account.');
     // Keep this screen up from here to step 3, whatever the vault row says.
     setSetupFlow((prev) => (prev?.userId === userId ? prev : { userId, keys: null, epoch }));
-    const prepared = await prepareAccountSetup({ store, passphrase, userId });
+    /** End the setup screen, so the gate goes by the vault row again. */
+    const endFlow = () => setSetupFlow((prev) => (prev?.userId === userId && prev.keys === null ? null : prev));
+    let prepared: Awaited<ReturnType<typeof prepareAccountSetup>>;
+    try {
+      prepared = await prepareAccountSetup({ store, passphrase, userId });
+    } catch (err) {
+      endFlow();
+      throw err;
+    }
     /** Set when a lock or user change passed while the write was in flight. */
     let dropped = false;
 
@@ -743,12 +751,9 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
       discard: () => {
         prepared.discard();
         // Put away before its write was confirmed: the screen was left, or Back
-        // was used. End the setup screen, so the gate goes by the vault row again:
-        // step 1 if nothing landed, the unlock screen if a write in flight did.
+        // was used. The gate goes by the vault row again: step 1 if nothing landed, the unlock screen if a write in flight did.
         // A setup whose write was confirmed keeps step 3 for a remount.
-        if (!prepared.committed || dropped) {
-          setSetupFlow((prev) => (prev?.userId === userId && prev.keys === null ? null : prev));
-        }
+        if (!prepared.committed || dropped) endFlow();
       },
     };
   }, [user, store, vaultStatus, isEncryptionSetup, markRestoreSettled]);

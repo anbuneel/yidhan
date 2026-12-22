@@ -127,6 +127,8 @@ const fakeAccount = { user: null, row: null, store: null, writes: [] };
 const fakeSupabase = {
   auth: {
     getUser: async () => ({ data: { user: fakeAccount.user ? structuredClone(fakeAccount.user) : null }, error: null }),
+    // The marker a setup leaves for old clients. Not an encryption field, so not recorded.
+    updateUser: async () => ({ data: { user: null }, error: null }),
   },
 };
 
@@ -142,7 +144,7 @@ function writeRow(data, revision) {
   }
   fakeAccount.writes.push(structuredClone(Object.fromEntries(fields.map((key) => [key, data[key]]))));
   fakeAccount.row = { data: structuredClone(data), revision };
-  return { data: structuredClone(fakeAccount.row), error: null };
+  return { data: { user_id: fakeAccount.user.id, ...structuredClone(fakeAccount.row) }, error: null };
 }
 
 const fakeVaultTable = {

@@ -1033,6 +1033,7 @@ describe('EncryptionContext and the vault row (item 136)', () => {
         <button type="button" onClick={() => { void retryVault(); }}>Retry</button>
         <button type="button" onClick={() => { unlockWithPassphrase('p').catch((err: Error) => setError(err.message)); }}>Unlock</button>
         <button type="button" onClick={() => lockVault('manual')}>Manual lock</button>
+        <button type="button" onClick={() => lockVault('auto-lock')}>Auto lock</button>
       </div>
     );
   }
@@ -1061,6 +1062,48 @@ describe('EncryptionContext and the vault row (item 136)', () => {
     await act(async () => { window.dispatchEvent(new Event('online')); });
     expect(screen.getByText('unlocked')).toBeInTheDocument();
     expect(screen.getByTestId('status')).not.toHaveTextContent('not-set-up');
+  });
+
+  // Review finding: the row arrives while the restore runs, and used to cancel it for good.
+  it.each([
+    ['the fields the session held', () => {
+      localStorage.clear();
+      mockUseAuth.mockReturnValue({ user: { ...server.user(), user_metadata: { ...baseData, full_name: 'Writer' } } });
+    }],
+    ["this device's older copy", () => { server.data = { ...baseData, vault: validVault }; }],
+  ])('a restore is not cancelled by a row that differs from %s', async (_name, arrange) => {
+    arrange();
+    sessionStorage.setItem(`yidhan-${USER_ID}-vault-session`, JSON.stringify({ encKey: 'enc', hashKey: 'hash', salt: 'salt' }));
+    let finish!: () => void;
+    mockImportSessionKeys.mockImplementation(() => new Promise((resolve) => { finish = () => resolve(createFakeKeys()); }));
+    mockVerifyKeyCheck.mockResolvedValue(true);
+    render(tree);
+    await waitFor(() => expect(localStorage.getItem(copyKey)).toBe(JSON.stringify({ data: server.data, revision: server.revision })));
+    await waitFor(() => expect(mockImportSessionKeys).toHaveBeenCalled());
+    await act(async () => { finish(); });
+    await waitFor(() => expect(screen.getByText('unlocked')).toBeInTheDocument());
+  });
+
+  it('coming back after an auto-lock restores the remembered keys although the row changed', async () => {
+    localStorage.setItem(`yidhan-${USER_ID}-vault-remember-browser`, 'true');
+    localStorage.setItem(
+      `yidhan-${USER_ID}-vault-persisted-keys`,
+      JSON.stringify({ version: 2, encKey: 'enc', hashKey: 'hash', salt: 'salt', checksum: 'deadbeef' })
+    );
+    mockVerifyKeyCheck.mockResolvedValue(true);
+    mockImportSessionKeys.mockImplementation(async () => createFakeKeys());
+    render(tree);
+    await waitFor(() => expect(screen.getByText('unlocked')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Auto lock' }));
+    await waitFor(() => expect(screen.getByText('locked')).toBeInTheDocument());
+
+    server.data = { ...baseData, vault: validVault };
+    let finish!: () => void;
+    mockImportSessionKeys.mockImplementation(() => new Promise((resolve) => { finish = () => resolve(createFakeKeys()); }));
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    await waitFor(() => expect(screen.getByTestId('vault')).toHaveTextContent('wrappedKey'));
+    await act(async () => { finish(); });
+    await waitFor(() => expect(screen.getByText('unlocked')).toBeInTheDocument());
   });
 
   it("another device's change arrives when the app comes back to the foreground", async () => {

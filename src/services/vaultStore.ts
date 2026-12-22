@@ -193,7 +193,7 @@ export function createVaultStore(): VaultStore {
       // A row was confirmed while this ran, such as this tab's own setup. Rows never go.
       if (latest && state.userId === userId) return { status: 'row', row: latest };
       const old = user.user_metadata;
-      return { status: old?.encryption_salt || old?.vault ? 'stray' : 'none' };
+      return { status: old?.encryption_salt != null || old?.vault != null ? 'stray' : 'none' };
     } catch {
       return FAILED;
     }

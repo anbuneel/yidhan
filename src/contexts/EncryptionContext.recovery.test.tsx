@@ -666,6 +666,27 @@ describe('two devices write at once (item 136, T2)', () => {
     expect(await freshPassphraseUnlock(PASSPHRASE)).toBe(true);
   }, 60_000);
 
+  it('an earlier attempt that lands late is recognised: the key on screen is the stored one', async () => {
+    const app = await openApp();
+    await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
+    let kit!: PreparedRecoveryKit;
+    await act(async () => { kit = await h.ctx.prepareRecoveryKit(); });
+    const { displayKey } = kit;
+    let land!: () => void;
+    server.write.mockImplementationOnce(async (sent) => {
+      land = () => { server.apply(sent); };
+      return { data: null, error: { message: 'timeout', code: '' } };
+    });
+    await act(async () => { await expect(kit.commit()).rejects.toMatchObject({ code: 'failed' }); });
+    server.write.mockImplementationOnce(async (sent) => { land(); return server.apply(sent); });
+    await act(async () => { await kit.commit(); });
+    act(() => h.ctx.lockVault('manual'));
+    let status = '';
+    await act(async () => { status = await h.ctx.unlockWithRecoveryKey(displayKey); });
+    expect(status).toBe('ok');
+    app.unmount();
+  }, 30_000);
+
   it('a damaged recovery wrap is replaced with the next number, not with 1', async () => {
     server.data = { ...server.data, vault: { ...migratedVault, recoveryWrap: { version: 1, recoveryVersion: 4 } } };
     const app = await openApp();

@@ -36,22 +36,35 @@ export async function updateVaultRow(
  */
 const ALREADY_SET_UP = new Set(['23505', '23514']);
 
-/** Create the row that sets the account up. Null when the account already has a key. */
+/** Create the row that sets the account up. Null when that did not happen: read again to see why. */
 export async function insertVaultRow(
   store: VaultStore,
   userId: string,
   data: VaultData
 ): Promise<VaultRow | null> {
   // `user_id` is the column's default, `auth.uid()`: a client may not send it.
-  const { data: row, error } = await supabase
+  const { data: created, error } = await supabase
     .from('account_vaults')
     .insert({ data })
-    .select('data, revision')
+    .select('user_id, data, revision')
     .single();
   if (error) {
     if (ALREADY_SET_UP.has(error.code)) return null;
     throw new Error(error.message);
   }
+  // Another tab switched the session just before the write, so it went to that account.
+  if (created.user_id !== userId) return null;
+  const row = { data: created.data, revision: created.revision };
   store.remember(userId, row);
   return row;
+}
+
+/**
+ * Leave the marker migration B uses in `user_metadata`, where an old client looks. Without
+ * it, a tab or app from before the table sees a new account and makes it a second key.
+ * Only after the insert: the database refuses to set up an account that has a salt there.
+ */
+export async function markMetadataMoved(): Promise<void> {
+  const { error } = await supabase.auth.updateUser({ data: { encryption_salt: 'moved', vault: { version: 2 } } });
+  if (error) throw new Error(error.message);
 }

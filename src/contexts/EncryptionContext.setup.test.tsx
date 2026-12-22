@@ -54,6 +54,12 @@ vi.mock('../utils/reliabilityTelemetry', () => ({
   reportReliabilityIssue: mockReportReliabilityIssue,
 }));
 
+// The real Argon2id, wrapped so a test can make one call fail.
+vi.mock('../lib/argon2', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/argon2')>();
+  return { ...actual, deriveArgon2id: vi.fn(actual.deriveArgon2id) };
+});
+
 vi.mock('../services/encryptedNotes', () => ({
   createEncryptedNote: (...args: unknown[]) => mockCreateEncryptedNote(...args),
 }));
@@ -71,6 +77,8 @@ import { createKeyCheck, deriveKeys, fromBase64, toBase64, verifyKeyCheck } from
 import { parseKeyCheckVersion, readVaultMetadata } from '../lib/vaultMetadata';
 import type { VaultMetadata } from '../lib/vaultMetadata';
 import { generatePassphrase } from '../lib/passphraseGenerator';
+import { deriveArgon2id } from '../lib/argon2';
+import { MOVED_METADATA } from '../test/accountVaultServer';
 
 const USER_ID = '770e8400-e29b-41d4-a716-446655440002';
 const OTHER_USER_ID = '880e8400-e29b-41d4-a716-446655440003';
@@ -366,6 +374,53 @@ describe('three-step setup (item 27)', () => {
     expect(server.write).toHaveBeenCalledTimes(1);
     expect(setup.committedKeys()).not.toBeNull();
     expect(h.ctx.setupScreen).toBe(true);
+    app.unmount();
+  }, 60_000);
+
+  it('leaves the marker for old clients, only after the row is stored', async () => {
+    const app = await openApp();
+    const setup = await begin();
+    const kit = setup.prepareRecoveryKit();
+    expect(server.updateUser).not.toHaveBeenCalled();
+    await commit(kit);
+    await waitFor(() => expect(server.account.user_metadata).toEqual(MOVED_METADATA));
+    expect(server.write.mock.invocationCallOrder[0]).toBeLessThan(server.updateUser.mock.invocationCallOrder[0]);
+    app.unmount();
+  }, 60_000);
+
+  it('a marker that does not land changes nothing about the setup, and is reported', async () => {
+    server.updateUser.mockRejectedValue(new TypeError('Failed to fetch'));
+    const app = await openApp();
+    const setup = await begin();
+    await commit(setup.prepareRecoveryKit());
+    expect(setup.committedKeys()).not.toBeNull();
+    await waitFor(() => expect(mockReportReliabilityIssue).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Could not mark user_metadata as moved' }), expect.any(Error)
+    ));
+    app.unmount();
+  }, 60_000);
+
+  it('a write that went to another account is not taken for this one', async () => {
+    const app = await openApp();
+    const setup = await begin();
+    const kit = setup.prepareRecoveryKit();
+    server.write.mockImplementationOnce(async (sent) => {
+      // Another tab signed in to a second account after the check.
+      server.account.id = OTHER_USER_ID;
+      return server.apply(sent);
+    });
+    await act(async () => { await expect(kit.commit()).rejects.toMatchObject({ code: 'changed' }); });
+    expect(setup.committedKeys()).toBeNull();
+    expect(localStorage.getItem(`yidhan-${USER_ID}-vault-copy`)).toBeNull();
+    expect(server.updateUser).not.toHaveBeenCalled();
+    app.unmount();
+  }, 60_000);
+
+  it('a Continue that failed does not hold the setup screen once the account is set up elsewhere', async () => {
+    const app = await openApp();
+    vi.mocked(deriveArgon2id).mockRejectedValueOnce(new Error('no chunk'));
+    await act(async () => { await expect(h.ctx.beginAccountSetup(passphrase)).rejects.toThrow(); });
+    expect(h.ctx.setupScreen).toBe(false);
     app.unmount();
   }, 60_000);
 

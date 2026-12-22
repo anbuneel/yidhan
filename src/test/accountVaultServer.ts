@@ -27,7 +27,7 @@ export interface VaultWrite {
   userId?: string;
 }
 
-interface Answer { data: Row | null; error: { message: string; code: string } | null }
+interface Answer { data: (Row & { user_id?: string }) | null; error: { message: string; code: string } | null }
 
 /** What migration B leaves in `user_metadata`. A client that still reads it cannot unlock. */
 export const MOVED_METADATA = { encryption_salt: 'moved', vault: { version: 2 } };
@@ -44,9 +44,13 @@ export function createVaultServer() {
 
   const apply = (write: VaultWrite): Answer => {
     const stored = rows.get(account.id);
+    const salt = write.data.encryption_salt;
+    if (typeof salt !== 'string' || salt === '' || salt === 'moved' || JSON.stringify(write.data).length > 16384) {
+      return refused('new row for relation "account_vaults" violates check constraint "account_vaults_shape"');
+    }
     if (write.kind === 'insert') {
       if (stored) return refused('duplicate key value violates unique constraint "account_vaults_pkey"', '23505');
-      if (account.user_metadata.encryption_salt || account.user_metadata.vault) {
+      if (account.user_metadata.encryption_salt != null || account.user_metadata.vault != null) {
         return refused('account_vaults: this account already has a key in user_metadata');
       }
       rows.set(account.id, { data: structuredClone(write.data), revision: 1 });
@@ -64,7 +68,9 @@ export function createVaultServer() {
       }
       rows.set(account.id, { data: structuredClone(write.data), revision: write.revision });
     }
-    return { data: structuredClone(rows.get(account.id)!), error: null };
+    // Only the insert asks for the account it landed in.
+    const owner = write.kind === 'insert' ? { user_id: account.id } : {};
+    return { data: { ...owner, ...structuredClone(rows.get(account.id)!) }, error: null };
   };
 
   const select = (userId: string): Answer => ({
@@ -76,6 +82,7 @@ export function createVaultServer() {
   const write = vi.fn<(write: VaultWrite) => Promise<Answer>>();
   const read = vi.fn<(userId: string) => Promise<Answer>>();
   const getUser = vi.fn();
+  const updateUser = vi.fn();
 
   const from = (table: string) => {
     if (table !== 'account_vaults') throw new Error(`unexpected table: ${table}`);
@@ -93,11 +100,12 @@ export function createVaultServer() {
   };
 
   return {
-    client: { auth: { getUser }, from },
+    client: { auth: { getUser, updateUser }, from },
     account,
     write,
     read,
     getUser,
+    updateUser,
     apply,
     select,
     /** The signed-in user, as the auth context hands it over. */
@@ -116,6 +124,10 @@ export function createVaultServer() {
       if (data) rows.set(id, { data: structuredClone(data), revision: 1 });
       write.mockReset().mockImplementation(async (sent) => apply(sent));
       read.mockReset().mockImplementation(async (userId) => select(userId));
+      updateUser.mockReset().mockImplementation(async ({ data: fields }: { data: Data }) => {
+        Object.assign(account.user_metadata, structuredClone(fields));
+        return { data: { user: structuredClone(account) }, error: null };
+      });
       getUser.mockReset().mockImplementation(async () => ({ data: { user: structuredClone(account) }, error: null }));
     },
   };
