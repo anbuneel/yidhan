@@ -127,7 +127,7 @@ export default defineConfig({
       workbox: {
         // No png/svg/ico glob: the PNGs worth precaching are named in includeAssets.
         globPatterns: ['**/*.{js,css,html,webp,woff2}'],
-        // The comparison table is large and nobody needs it offline. The navigation
+        // The precache is full and nobody needs the comparison page offline. The navigation
         // denylist and PublicPage.tsx cover what follows from leaving it out.
         globIgnores: ['**/node_modules/**/*', 'assets/ComparePage-*.js'],
         // Serve index.html for all navigation requests (full offline-first)

@@ -19,7 +19,7 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
-## 2026-12-22 — `/compare` compares Yidhan with other note and writing apps, from sourced answers, outside the precache
+## 2026-12-22 — `/compare` is one table of popular note and writing apps, from sourced answers, outside the precache
 
 **Status:** Active
 
@@ -29,24 +29,25 @@ themselves. That page was written from general knowledge and said so. A public p
 about other companies' products, so each claim needs a source a reader can open.
 
 **Decision:**
-- Every answer comes from the maker's own pages and links to the page used. What could not be
-  confirmed says "Not confirmed". `src/data/comparison.test.ts` fails on an answer with no source.
+- One table: Yidhan and 11 other apps, 16 features, in marks alone, sized to fit a phone. The owner
+  chose the apps. Below it, each app opens to its notes and sources.
+- Every confirmed answer links to the page it was checked on, nearly always the maker's own. What
+  could not be confirmed says "Not confirmed". `src/data/comparison.test.ts` fails on an answer with
+  no source.
 - One rule for all apps, Yidhan included. A device row means an app for that device, so Yidhan
-  answers No for iPhone, Android, Mac, Windows and Linux until it ships there.
-- The reader picks the apps and marks what they need. Marked needs sort the apps, and Yidhan gets
-  no preference in that order. There is no score or verdict of ours.
-- The choice lives in the URL fragment, which never reaches the server.
+  answers No for iPhone, Android, Mac and Windows until it ships there. The rows where Yidhan is
+  behind stay in.
 - No prices in figures: they differ by country and change often. The page links to each maker's
   price page.
 - The page's chunk is not precached, and `/compare` is on the service worker's navigation
-  denylist. The table is large, the precache had 0.7 KB of its budget left, and nobody needs the
-  page offline. With the denylist, its document always comes from the network and names a chunk
-  the server still has. Offline, the page says it needs a connection.
+  denylist. The precache is full and nobody needs the page offline. With the denylist, its document
+  always comes from the network and names a chunk the server still has. Offline, the page says it
+  needs a connection.
 
 **Rejected:**
-- Raising the precache budget. Every signed-in browser would download the table.
-- A fixed table of all apps. It is too wide to read, and it decides for the reader what matters.
-- Leaving out the rows where Yidhan is behind.
+- A first version with 24 apps, 34 features, and pickers to mark needs and choose apps. The owner saw
+  it and called it overkill.
+- Raising the precache budget for a page most people open once, if at all.
 
 **Cost accepted:** the answers go out of date. `COMPARISON_CHECKED` is the date on the page; move it
 only after rechecking the table.

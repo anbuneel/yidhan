@@ -8,7 +8,7 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   { version: '3.42.0', date: '2026-12-22', changes: [
-    { type: 'feature', text: 'A new page, Compare, puts Yidhan beside other note and writing apps. Mark what you need, pick the apps, and read them side by side. Every answer links to where we checked it. The link is at the foot of each page' },
+    { type: 'feature', text: 'A new page, Compare, puts Yidhan beside 11 popular note and writing apps in one table. Open an app below the table for the details and where we checked them. The link is at the foot of each page' },
   ] },
   { version: '3.41.1', date: '2026-12-21', changes: [
     { type: 'fix', text: 'Signing in on a new browser or Android device now brings down your whole library. With more than 1,000 notes, the older ones could be missing on that device, though they were always safe on the server. The app reads your library once more the next time it opens, so a device that missed some gets them back' },

@@ -238,9 +238,9 @@ for (const theme of THEMES) {
         all.landing = await scan(page, testInfo, 'landing', label);
         motion.landing = await runningAnimations(page);
 
-        await page.goto('/compare#apps=yidhan,apple-notes,notion&need=e2ee');
+        await page.goto('/compare');
         await expect(page.getByRole('table')).toBeVisible();
-        await page.getByRole('checkbox', { name: 'Show sources' }).check();
+        await page.locator('summary', { hasText: 'Notion' }).click();
         all.compare = await scan(page, testInfo, 'compare', label);
         motion.compare = await runningAnimations(page);
 

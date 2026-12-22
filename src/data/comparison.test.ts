@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { COMPARISON_GROUPS, YIDHAN } from './comparison';
+import { COMPARISON_FEATURES, YIDHAN } from './comparison';
 import { OTHER_APPS } from './comparisonApps';
 
-const FEATURES = COMPARISON_GROUPS.flatMap((group) => group.features.map((feature) => feature.id));
+const FEATURES = COMPARISON_FEATURES.map((feature) => feature.id);
 const APPS = [YIDHAN, ...OTHER_APPS];
 
 it('names each app once', () => {
   expect(new Set(APPS.map((app) => app.id)).size).toBe(APPS.length);
-  // The ids go into the URL fragment as a comma-separated list.
-  for (const app of APPS) expect(app.id).toMatch(/^[a-z0-9-]+$/);
 });
 
 // The page promises each of these to the reader, about other people's products.

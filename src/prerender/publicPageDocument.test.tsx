@@ -71,11 +71,9 @@ describe('public page documents', () => {
     expect(renderPublicPageBody('terms')).toMatch(/<a href="\/privacy"[^>]*>Privacy Policy<\/a>/);
   });
 
-  it('renders every app on /compare, with its sources showing and no dead checkboxes', () => {
+  it('renders every app on /compare', () => {
     const body = renderPublicPageBody('compare');
-    for (const app of [YIDHAN, ...OTHER_APPS]) expect(body).toContain(`scope="col">${asText(app.name)}</th>`);
-    expect(staticPageCss()).toContain(`.${STATIC_PAGE_CLASS} .compare-controls { display: none; }`);
-    expect(staticPageCss()).toContain(`.${STATIC_PAGE_CLASS} .compare-hide-sources .compare-source { display: block; }`);
+    for (const app of [YIDHAN, ...OTHER_APPS]) expect(body).toContain(`<span>${asText(app.name)}</span></th>`);
   });
 
   it('renders every changelog entry from src/data/changelog.ts', () => {

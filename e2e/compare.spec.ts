@@ -7,29 +7,25 @@ test.describe('Compare', () => {
     await page.evaluate(() => Object.assign(window, { sameDocument: true }));
     await page.getByRole('button', { name: 'Compare', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Compare note and writing apps' })).toBeVisible();
-
-    // Choices replace the address, so one Back leaves the page however many were made.
-    await page.getByRole('checkbox', { name: 'Tables' }).check();
-    await page.getByRole('checkbox', { name: 'Images' }).check();
-    await expect(page).toHaveURL(/\/compare#.*need=images,tables|\/compare#.*need=tables,images/);
     await page.goBack();
     await expect(page).toHaveURL(/\/$/);
     expect(await page.evaluate(() => 'sameDocument' in window)).toBe(true);
   });
 
-  test('a reload keeps the comparison', async ({ page }) => {
-    await page.goto('/compare#apps=yidhan,notion&need=e2ee');
-    await page.reload();
-    await expect(page.getByRole('checkbox', { name: /^Notion/ })).toBeChecked();
-    await expect(page.getByRole('checkbox', { name: /^Obsidian/ })).not.toBeChecked();
+  test('the whole table fits the screen, phone included', async ({ page }) => {
+    await page.goto('/compare');
+    const table = page.getByRole('region', { name: 'Features and apps' });
+    await expect(table).toBeVisible();
+    expect(await table.evaluate((box) => box.scrollWidth - box.clientWidth)).toBeLessThanOrEqual(0);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
   });
 
-  test('the page itself never scrolls sideways, even with every app picked', async ({ page }) => {
+  test('an app opens to its sources', async ({ page }) => {
     await page.goto('/compare');
-    for (const box of await page.locator('.compare-apps input').all()) await box.check();
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
-    );
-    expect(overflow).toBeLessThanOrEqual(0);
+    const source = page.getByRole('link', { name: 'Source for Notion, Tables' });
+    await expect(source).toBeHidden();
+    await page.locator('summary', { hasText: 'Notion' }).click();
+    await expect(source).toBeVisible();
   });
 });
