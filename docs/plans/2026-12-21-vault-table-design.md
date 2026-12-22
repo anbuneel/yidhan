@@ -1,0 +1,304 @@
+Status: ACTIVE
+Last verified: 2026-12-21
+
+# Move the vault into its own table (item 136)
+
+The design for roadmap item 136. Approved by the owner on 2026-12-21; the answers are under
+**Decisions**. Pull request 1 (the database) adds `add_account_vaults.sql`.
+
+It replaces two parts of `2026-09-07-key-migration-and-rotation-design.md`: where the
+vault lives (§1.1) and how a write is made conditional (§4.1). The keys, wraps and key
+checks do not change. No note is re-encrypted.
+
+## In short
+
+- A new table, `account_vaults`, holds one row per account with the six encryption
+  fields that are in `user_metadata` today.
+- Every write names the revision it read. If another device wrote first, the database
+  refuses it.
+- The move takes two hand-run migrations, which can run on the same day. The first copies
+  every account. The second runs once the new clients are live, and removes the fields
+  from `user_metadata`.
+- There are no users yet (owner, 2026-12-21), so nothing keeps old clients working
+  through the move. That removes the riskiest part, triggers on `auth.users`.
+- No client copies anything, so there is no half-moved account to recover from.
+- It lands before the first TestFlight build.
+
+## Why move it
+
+1. **Writes cannot be made safe where it is.** `updateUser` has no condition, so two
+   devices can both change the passphrase and both report success. Items 25 (passphrase
+   change) and 103 (key rotation) wait on this.
+2. **The auth server rewrites the whole column.** `UpdateUserMetaData` in
+   `supabase/auth` loads the user, merges in memory and writes all of
+   `raw_user_meta_data`. It does this for a profile name change and for every Google or
+   GitHub sign-in. One that overlaps a vault write can put the old vault back. Read in
+   the source on 2026-12-21, not reproduced.
+3. **Two devices can set up one account.** `accountSetup.ts` checks for
+   `encryption_salt`, then writes. If two devices pass the check, the second write
+   replaces the first one's `K`, and notes written under the first key cannot be opened.
+   The window is short, but the loss is permanent. A primary key closes it.
+4. **The JWT carries the salt and the wraps** on every request. This is untidy, not a
+   hole: none of them opens anything without the passphrase or the recovery key.
+
+## The table
+
+`supabase/migrations/add_account_vaults.sql` is the definition. One row per account:
+`user_id` (primary key), `data` (JSON, at most 16 KB, with a non-empty `encryption_salt`),
+`revision`, `created_at` and `updated_at`.
+
+**`data` keeps today's names**: `encryption_salt`, `encryption_key_check`,
+`encryption_key_check_iv`, `encryption_key_check_version`, `encryption_version` and
+`vault`. The functions that take `metadata` (`passphraseUnlock`, `selectKeyCheck`,
+`readVaultMetadata` and their Swift ports) then work on it unchanged. One JSON value also
+lets a client keep fields it does not know, which the contract requires. The display
+name stays in `user_metadata`.
+
+**`revision` is the condition on every write**, not `wrapVersion`. A new recovery key
+changes the vault without moving `wrapVersion`, so a condition on `wrapVersion` would let
+a passphrase change and a new recovery key overwrite each other. `revision` covers every
+write. The item's "done when" names `wrap_version`; this is stricter.
+
+**Access**
+
+| Who | May |
+|---|---|
+| `anon` | Nothing |
+| `authenticated` | Read its own row. Insert `data` for itself. Update `data` and `revision` on its own row |
+| Any client | Never delete, and never set `user_id` (column grants) |
+| `service_role` | Nothing. The server needs no access |
+
+An insert trigger also refuses an account whose `user_metadata` still holds a salt or a
+vault. A client that wrongly believes an account is new cannot give it a
+second key.
+
+**A trigger on update** refuses a write unless it sends the stored `revision` plus one. It
+also refuses one that lowers or drops `wrapVersion`, `keyCheckVersion` or
+`recoveryVersion`, or that removes the vault. The draft had the trigger add the one
+itself. Then a client that forgot the `WHERE revision = n` filter would have overwritten
+another device's change, and the rule would have been a convention again.
+
+**Account deletion** needs no change. The worker's last step deletes the auth user, and
+the row goes with it.
+
+## How clients read and write
+
+**A write** is an update that sends `revision: n + 1`, with
+`WHERE user_id = me AND revision = n`, and returns the row. Never an upsert: the database
+refuses it.
+
+- One row back: done.
+- No row back: read again. If the stored wrap is the one this device just sent, the
+  earlier write landed and only its answer was lost. Otherwise another device won: say
+  so and ask for the passphrase again. Never retry over it.
+- Account setup is an insert of `data` alone. A `23505` (duplicate key) goes through the same check.
+
+**A read** needs a request, where today the fields arrive with the session. That changes
+three things on the web and Android.
+
+1. **There is a fourth answer: "not known yet".** Today a missing salt means "new
+   account" and shows passphrase setup. A failed read must never do that.
+
+   | State | When | Screen |
+   |---|---|---|
+   | Loading | No cached copy, read in progress | The boot screen |
+   | Set up | A row, or a cached copy | Unlock |
+   | Not set up | The server answered for this user, there is no row, and a fresh `getUser` shows no `encryption_salt` | Setup |
+   | Unavailable | The read failed with no cached copy, or there is no row but `getUser` shows a salt | "Could not reach your account", with Retry |
+
+2. **Offline unlock needs a local copy.** Today it works because the session is in
+   `localStorage`. The client keeps the last row it read there, per user. It is cleared
+   on sign-out and account switch, as the session is, and kept on lock. It is as exposed
+   as today and no more. It is used to unlock, never as the base for a write.
+   - On the first launch after the update there is no copy yet. If the stored session
+     still holds real fields, they seed it, so a writer who updates and then goes
+     offline is not locked out.
+   - Online, an unlock waits up to 3 seconds for a fresh row, then uses the copy.
+3. **Changes from other devices** arrived with the hourly token refresh. The client now
+   reads the row at sign-in, on return to the foreground and on reconnect.
+
+**iOS** reads the account from the server on every passphrase unlock and keeps what
+Face ID needs in the Keychain, so it needs no local copy. The change stays in the
+metadata reader and the two stores (`SupabaseMetadataStore`, setup and vault).
+
+## The move
+
+### Migration A: create and copy
+
+In one transaction:
+
+- creates the table, its policies and its update trigger
+- copies every account that has an `encryption_salt`, including any never migrated to a
+  wrapped key
+- keeps a second, untouched copy in `account_vaults_snapshot`, which no client role can
+  read
+- raises `schema_version`
+
+`user_metadata` is not changed, so the live site keeps working until the new build is out.
+From then on the new build reads and writes the table only.
+
+### Migration B: remove the old copy
+
+In one transaction:
+
+1. Compares `user_metadata` with the snapshot for every account, and checks that every
+   account with a salt has a row. A difference means an old client wrote the old place
+   after migration A. **Any difference stops it with nothing changed**, and the owner
+   looks at that account by hand.
+2. Replaces the six fields in `user_metadata` with a fixed marker, the same for every
+   copied account: `encryption_salt` as the word `moved`, and `vault: { "version": 2 }`.
+
+The snapshot is dropped by hand a week or so later, once nobody needs the undo script.
+
+**Why a marker and not an empty space.** An old client, such as a tab left open or an old
+APK, reads a missing salt as a new account and offers setup. It would then write notes
+under a second key. The marker stops that.
+
+**Why `moved`, which is not valid base64.** The old web client stops while decoding it and
+shows "Unlock failed" with a technical message. That is ugly but safe: it writes nothing
+and counts no failed attempt. The two tidier markers are worse. A valid salt with no key
+check makes the old client say "Please sign out and sign back in", and on the web
+sign-out deletes the offline database without asking, unsent notes included. A key check
+that never verifies says "Incorrect passphrase", which is false and locks the writer out
+for a while.
+
+**What an old client loses.** It cannot unlock until it is updated, and it forgets a
+remembered key. Notes on the device are untouched, and a signed-in client that is locked
+still sends its queue, because queued notes are already encrypted. A web tab updates on
+reload. An Android install needs a new APK.
+
+Tokens issued before migration B carry the old fields until they refresh, normally within
+an hour.
+
+### Order
+
+1. Count the accounts. It should match "no users yet": the owner's and the test accounts.
+   If it does not, stop and bring back a window for old clients.
+2. Run migration A by hand, then `verify_migration_state.sql`.
+3. Merge the web change. Vercel deploys on merge, so the database must be ready first.
+   If it is not, the existing "database update pending" screen shows.
+4. Install the new Android APK and the new iOS build, and reload every open tab.
+5. Unlock on each device once.
+6. Run migration B by hand. Items 25 and 103 can start.
+
+Between steps 2 and 4, do not change the passphrase, replace the recovery key or set up an
+account on an old client. Migration B catches it if that happens.
+
+### Interruption and rollback
+
+| Point | Interrupted | Undo |
+|---|---|---|
+| Migration A | Rolls back whole | Drop the table and the snapshot. `user_metadata` was never changed |
+| Between A and B | Nothing to resume | If no vault has changed since A, redeploy the old web build. If one has, run the undo script first |
+| Migration B | Rolls back whole | The undo script, then redeploy the old build |
+
+The undo script copies the rows back into `user_metadata`. It is written and tested
+**before** migration B is run.
+
+## Accounts that need care
+
+- **Never migrated to a wrapped key.** The legacy fields are copied as they are. The next
+  passphrase unlock wraps the key as today, but writes to the table.
+- **A vault this client cannot read.** Copied byte for byte, never overwritten. The
+  legacy fallback still works (`DECISIONS.md`, 2026-11-08).
+- **Recovery key.** It moves inside `vault`. A printed key keeps working, because the
+  wrap and its bound data do not change.
+- **Remembered browser and Face ID.** Both still verify the key check. Asking again after
+  a passphrase change stays with item 25.
+- **Passkeys.** `vault_passkey_wraps` stays a separate table, as its design recommends.
+- **Key rotation.** Item 103 adds its own column for the lock and cursor. Not built here.
+
+## What was rejected
+
+- **A database function that updates `user_metadata` only if the version matches.** Much
+  smaller, with no move. But the auth server still rewrites the column on every OAuth
+  sign-in, so the guarantee would not hold, and rotation progress would sit in every JWT.
+- **Hiding the fields from the JWT with an access-token hook.** It fixes the least
+  important reason and none of the others.
+- **Each client moves its own account at unlock.** Accounts would move over months, every
+  interrupted case would need handling, and the old copy could never be removed safely.
+- **One migration.** Between running it and the deploy finishing, the live site could not
+  unlock anyone, and there would be no point at which the new build is proven before the
+  old copy goes. Splitting it costs one more script.
+- **A two-week window with triggers that keep both places in step.** The first draft of
+  this document. It protects users on old clients, and there are none. A bug in a trigger
+  on `auth.users` could block every sign-in.
+- **A permanent trigger that strips the fields from `user_metadata`.** Also in the first
+  draft. No current client reads or writes them after the move, and the marker covers a
+  leftover old one.
+- **Falling back to `user_metadata` when the table read fails.** After migration B the
+  fallback is a marker, and before it a second source of truth. The seed for the local
+  copy is the only exception, and only for unlocking.
+
+## Tests
+
+The database tests need real Postgres with two connections, because the point is a race.
+They are in `supabase/tests/`, run by `npm run test:db` and the `database` CI job, with a
+small stand-in for `auth.users` and `auth.uid()`. Item 35 needs the same job.
+
+| # | Test | Asserts |
+|---|---|---|
+| T1 | Two connections write at the same revision | One lands. The other changes no row |
+| T2 | A passphrase change races a new recovery key | One is refused; neither is lost silently |
+| T3 | Two devices set up one account | The second gets `23505`; the first device's `K` is stored |
+| T4 | Another user, and `anon` | Cannot read, insert, update or delete the row |
+| T5 | A client sets `revision`, lowers a version, or deletes | Refused |
+| T6 | Migration A | Every account matches field by field: migrated, legacy, unreadable vault, unknown extra field |
+| T7 | Migration B with one account that differs, and with a salt but no row | Stops, and changes nothing |
+| T8 | Migration B after a new client changed a vault | Runs, and the row keeps the change |
+| T9 | Undo script after migration B | An old client unlocks again, with the current passphrase |
+| T10 | End to end after migration B | A fresh JWT holds only the marker, or nothing for a new account; unlock works on the web and iOS |
+
+**Where it should not fire**
+
+| # | Test | Asserts |
+|---|---|---|
+| N1 | Read fails, times out, or answers for another user | Setup is never shown |
+| N2 | No row, but `getUser` shows a salt | "Unavailable" and a report, never setup |
+| N3 | Setup insert while `user_metadata` holds a salt | Refused by the database |
+| N4 | A profile name change and an OAuth sign-in | The row and its revision do not move |
+| N5 | Old client after migration B, existing account | Nothing is written; it sees no setup screen, no "sign out" advice and no failed attempt |
+| N6 | Offline launch, with a copy and with only a session | Unlocks |
+| N7 | Offline launch after sign-out | No copy remains |
+| N8 | The seed when the session holds the marker | Not used |
+| N9 | A write whose answer was lost | Recognised as this device's own; not sent twice |
+| N10 | A lock or sign-out during a write | Keys are wiped; no wrap of zeroes is written |
+
+The web and Swift vectors keep their values. The fake account in
+`scripts/crypto-vectors.mjs` writes to a row instead of `user_metadata`.
+
+## The work, as pull requests
+
+1. **Database.** Migration A, the verify rows, the Postgres CI job, T1 to T6 and N3. Nothing
+   uses it yet.
+2. **Web.** One vault store module, the four states, the local copy, and the four writers
+   (`vaultUnlock`, `recoveryKit`, `accountSetup`, the key-check upgrade). Every reader of
+   `user_metadata.vault` in `src/` moves to the store. `src/types/database.ts` gains the
+   table and `REQUIRED_SCHEMA_VERSION` becomes 2. `recoveryKit.ts` restarts
+   `recoveryVersion` at 1 over a damaged recovery wrap, which the database would refuse;
+   it must count on from the stored number.
+3. **iOS.** The reader, the two stores and the vectors.
+4. **Clean-up.** Migration B, its undo script, T7 to T10.
+
+Encryption and auth are touched, so 1, 2 and 4 get a multi-agent review. The docs that
+change with them: `technical-spec.md`, `outbound-data.md`, the security invariants in
+`CLAUDE.md`, the iOS encryption contract, and `DECISIONS.md`. Item 35 also raises
+`schema_version`, so whichever merges second takes the next number.
+
+## Decisions
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Two migrations on one day, no window for old clients | Yes (owner, 2026-12-21), because of answer 2 |
+| 2 | Who else has the app? | No users yet (owner, 2026-12-21) |
+| 3 | The iOS change lands before the first TestFlight build | Yes (owner, 2026-12-21). Closes open question 4 in the iOS plan |
+| 4 | Items 25 and 103 wait for migration B | Yes (owner, 2026-12-21) |
+
+If real users arrive before this ships, answer 1 has to be asked again.
+
+## Not checked
+
+- Migration A has run only on plain Postgres 15 with a stand-in for Supabase's roles and
+  `auth` schema, not on a Supabase project.
+- How many accounts exist, and how many were never migrated to a wrapped key. The site is
+  public, so someone may have signed up. Step 1 of the order counts them.

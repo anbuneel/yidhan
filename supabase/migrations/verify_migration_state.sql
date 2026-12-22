@@ -92,6 +92,28 @@ WITH checks(check_name, ok) AS (
       SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
       WHERE n.nspname = 'public' AND p.proname = 'request_account_deletion')),
 
+    -- add_account_vaults.sql
+    -- Existence and access only, for the same reason as schema_version above. A NULL
+    -- from has_*_privilege means the table is not there, so it counts as MISSING.
+    ('account_vaults policy set, with RLS on', (
+      SELECT count(*) = 3 FROM pg_policies WHERE schemaname = 'public'
+        AND tablename = 'account_vaults'
+        AND policyname IN (
+          'account_vaults_select_own',
+          'account_vaults_insert_own',
+          'account_vaults_update_own'))
+      AND EXISTS (
+        SELECT 1 FROM pg_class
+        WHERE oid = to_regclass('public.account_vaults') AND relrowsecurity)),
+    ('account_vaults triggers', (
+      SELECT count(*) = 2 FROM pg_trigger
+      WHERE tgrelid = to_regclass('public.account_vaults') AND tgenabled = 'O'
+        AND tgname IN ('account_vaults_before_insert', 'account_vaults_before_update'))),
+    ('account_vaults cannot be read by anon or deleted by a client', COALESCE(
+      NOT has_table_privilege('anon', to_regclass('public.account_vaults')::oid, 'SELECT')
+      AND NOT has_table_privilege('authenticated', to_regclass('public.account_vaults')::oid, 'DELETE'),
+      false)),
+
     -- enable_realtime_publication.sql
     -- A table outside the publication sends no live changes, and nothing errors:
     -- the client's socket opens and stays silent.
