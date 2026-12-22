@@ -1,8 +1,7 @@
 /**
  * Item 27: the three-step setup, through the real provider with real Web Crypto
- * and real Argon2id. Only Supabase auth and the auth context are faked, by a
- * single in-memory `user_metadata` that plays the server, as in
- * `EncryptionContext.recovery.test.tsx`.
+ * and real Argon2id. Only Supabase and the auth context are faked, by the in-memory
+ * `account_vaults` in `src/test/accountVaultServer.ts`.
  *
  * The last test drives the real `PassphraseSetup` screen through all three
  * steps against the same fake server.
@@ -25,8 +24,6 @@ beforeAll(() => {
 
 const {
   mockUseAuth,
-  mockUpdateUser,
-  mockGetUser,
   mockReportReliabilityIssue,
   mockAddBreadcrumb,
   mockCreateEncryptedNote,
@@ -34,8 +31,6 @@ const {
   mockAddTagToNoteOffline,
 } = vi.hoisted(() => ({
   mockUseAuth: vi.fn(),
-  mockUpdateUser: vi.fn(),
-  mockGetUser: vi.fn(),
   mockReportReliabilityIssue: vi.fn(),
   mockAddBreadcrumb: vi.fn(),
   mockCreateEncryptedNote: vi.fn(),
@@ -43,23 +38,27 @@ const {
   mockAddTagToNoteOffline: vi.fn(),
 }));
 
+const { server } = await vi.hoisted(async () => {
+  const { createVaultServer } = await import('../test/accountVaultServer');
+  return { server: createVaultServer() };
+});
+
 vi.mock('./AuthContext', () => ({
   useAuth: () => mockUseAuth(),
 }));
 
-vi.mock('../lib/supabase', () => ({
-  supabase: {
-    auth: {
-      updateUser: mockUpdateUser,
-      getUser: mockGetUser,
-    },
-  },
-}));
+vi.mock('../lib/supabase', () => ({ supabase: server.client }));
 
 vi.mock('../utils/reliabilityTelemetry', () => ({
   addReliabilityBreadcrumb: mockAddBreadcrumb,
   reportReliabilityIssue: mockReportReliabilityIssue,
 }));
+
+// The real Argon2id, wrapped so a test can make one call fail.
+vi.mock('../lib/argon2', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/argon2')>();
+  return { ...actual, deriveArgon2id: vi.fn(actual.deriveArgon2id) };
+});
 
 vi.mock('../services/encryptedNotes', () => ({
   createEncryptedNote: (...args: unknown[]) => mockCreateEncryptedNote(...args),
@@ -78,23 +77,14 @@ import { createKeyCheck, deriveKeys, fromBase64, toBase64, verifyKeyCheck } from
 import { parseKeyCheckVersion, readVaultMetadata } from '../lib/vaultMetadata';
 import type { VaultMetadata } from '../lib/vaultMetadata';
 import { generatePassphrase } from '../lib/passphraseGenerator';
+import { deriveArgon2id } from '../lib/argon2';
+import { MOVED_METADATA } from '../test/accountVaultServer';
 
 const USER_ID = '770e8400-e29b-41d4-a716-446655440002';
 const OTHER_USER_ID = '880e8400-e29b-41d4-a716-446655440003';
 
-let server: Record<string, unknown>;
 let passphrase: string;
 const h = { ctx: null as unknown as ReturnType<typeof useEncryption> };
-let generation = 0;
-let signedInAs = USER_ID;
-
-function serverUser(id = signedInAs) {
-  return { id, email: 'new-writer@example.com', user_metadata: structuredClone(server) };
-}
-
-function applyUpdate({ data }: { data: Record<string, unknown> }) {
-  server = { ...server, ...structuredClone(data) };
-}
 
 function Harness() {
   const value = useEncryption();
@@ -113,19 +103,22 @@ function tree(withScreen = false) {
   );
 }
 
-function openApp(withScreen = false) {
-  mockUseAuth.mockReturnValue({ user: serverUser() });
-  return render(tree(withScreen));
+async function openApp(withScreen = false) {
+  mockUseAuth.mockReturnValue({ user: server.user() });
+  const app = render(tree(withScreen));
+  // The first read has answered: nothing below runs on the boot screen.
+  await waitFor(() => expect(h.ctx.vaultStatus).not.toBe('loading'));
+  return app;
 }
 
 /** Hand the provider the server's current user, as AuthContext does on USER_UPDATED. */
-function refreshAuth(app: ReturnType<typeof openApp>, withScreen = false) {
-  mockUseAuth.mockReturnValue({ user: serverUser() });
+function refreshAuth(app: Awaited<ReturnType<typeof openApp>>, withScreen = false) {
+  mockUseAuth.mockReturnValue({ user: server.user() });
   app.rerender(tree(withScreen));
 }
 
 function serverVault(): VaultMetadata {
-  const read = readVaultMetadata(server.vault);
+  const read = readVaultMetadata(server.data.vault);
   if (read.status !== 'valid') throw new Error(`vault is ${read.status}`);
   return read.vault;
 }
@@ -150,11 +143,8 @@ async function commit(kit: PreparedRecoveryKit) {
 beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
-  server = {};
-  signedInAs = USER_ID;
+  server.reset(USER_ID);
   passphrase = generatePassphrase();
-  mockUpdateUser.mockReset();
-  mockGetUser.mockReset();
   mockReportReliabilityIssue.mockReset();
   mockAddBreadcrumb.mockReset();
   mockCreateEncryptedNote.mockReset();
@@ -164,37 +154,28 @@ beforeEach(() => {
   let noteCount = 0;
   mockCreateEncryptedNote.mockImplementation(async () => ({ id: `starter-${++noteCount}` }));
   mockAddTagToNoteOffline.mockResolvedValue(undefined);
-  const current = ++generation;
-  mockUpdateUser.mockImplementation(async (arg: { data: Record<string, unknown> }) => {
-    if (current !== generation) {
-      return { data: { user: null }, error: { message: 'write from an earlier test' } };
-    }
-    applyUpdate(arg);
-    return { data: { user: serverUser() }, error: null };
-  });
-  mockGetUser.mockImplementation(async () => ({ data: { user: serverUser() }, error: null }));
 });
 
 describe('three-step setup (item 27)', () => {
   it('writes nothing until the recovery key is confirmed, then sets the account up in one write', async () => {
-    const app = openApp();
+    const app = await openApp();
     expect(h.ctx.isEncryptionSetup).toBe(false);
     expect(h.ctx.setupScreen).toBe(false);
 
     const setup = await begin();
     expect(h.ctx.setupScreen).toBe(true);
     const kit = setup.prepareRecoveryKit();
-    expect(mockUpdateUser).not.toHaveBeenCalled();
-    expect(server).toEqual({});
+    expect(server.write).not.toHaveBeenCalled();
+    expect(server.data).toEqual({});
     expect(setup.committedKeys()).toBeNull();
     expect(h.ctx.isUnlocked).toBe(false);
 
     await commit(kit);
-    expect(mockUpdateUser).toHaveBeenCalledTimes(1);
+    expect(server.write).toHaveBeenCalledTimes(1);
 
     // Every field in the one write: salt, retired legacy key-check, vault with
     // its key-check and recovery wrap.
-    const written = mockUpdateUser.mock.calls[0][0].data as Record<string, unknown>;
+    const written = server.write.mock.calls[0][0].data;
     expect(Object.keys(written).sort()).toEqual([
       'encryption_key_check',
       'encryption_key_check_iv',
@@ -208,7 +189,7 @@ describe('three-step setup (item 27)', () => {
     expect(vault.keyCheckVersion).toBe(1);
     expect(vault.recoveryWrap?.recoveryVersion).toBe(1);
 
-    // Set up, even before the auth context sees the new metadata, and the setup
+    // Set up as soon as the row lands, and the setup
     // screen stays up for step 3. The keys wait for the writer to leave it, so
     // the library first loads after the starter notes are written.
     expect(h.ctx.isEncryptionSetup).toBe(true);
@@ -229,7 +210,7 @@ describe('three-step setup (item 27)', () => {
     app.unmount();
 
     // Neither secret left the device, in the write or in telemetry.
-    const sent = JSON.stringify(mockUpdateUser.mock.calls);
+    const sent = JSON.stringify(server.write.mock.calls);
     expect(sent).not.toContain(passphrase);
     expect(sent).not.toContain(kit.displayKey);
     expect(sent.replace(/-/g, '')).not.toContain(kit.displayKey.replace(/-/g, ''));
@@ -240,7 +221,7 @@ describe('three-step setup (item 27)', () => {
   // Gemini, PR 314: a new account never runs a restore, so nothing settled it and
   // isRestoringKeys stayed true at step 3 and, for good, after a manual lock.
   it('is never restoring keys during or after setup, including after a manual lock', async () => {
-    const app = openApp();
+    const app = await openApp();
     expect(h.ctx.isRestoringKeys).toBe(false);
     const setup = await begin();
     await commit(setup.prepareRecoveryKit());
@@ -259,7 +240,7 @@ describe('three-step setup (item 27)', () => {
   }, 60_000);
 
   it('opens on the next sign-in with the passphrase, and with the recovery key, and with nothing else', async () => {
-    const first = openApp();
+    const first = await openApp();
     const setup = await begin();
     const kit = setup.prepareRecoveryKit();
     const recoveryKey = kit.displayKey;
@@ -271,7 +252,7 @@ describe('three-step setup (item 27)', () => {
     // A fresh tab: no session to restore. The passphrase opens it, and since a
     // recovery key exists, no offer and no setup follow.
     sessionStorage.clear();
-    const second = openApp();
+    const second = await openApp();
     expect(h.ctx.isEncryptionSetup).toBe(true);
     expect(h.ctx.setupScreen).toBe(false);
     let ok = false;
@@ -283,7 +264,7 @@ describe('three-step setup (item 27)', () => {
     second.unmount();
 
     sessionStorage.clear();
-    const third = openApp();
+    const third = await openApp();
     let status = '';
     await act(async () => { status = await h.ctx.unlockWithRecoveryKey(recoveryKey); });
     expect(status).toBe('ok');
@@ -293,36 +274,36 @@ describe('three-step setup (item 27)', () => {
 
     // The legacy derivation never produces a random K, and the legacy key-check
     // is a retired one: an old client answers "wrong passphrase", never opens.
-    const legacy = await deriveKeys(passphrase, fromBase64(server.encryption_salt as string));
+    const legacy = await deriveKeys(passphrase, fromBase64(server.data.encryption_salt as string));
     expect(await verifyKeyCheck(
       legacy.encryptionKey,
-      server.encryption_key_check as string,
-      server.encryption_key_check_iv as string,
+      server.data.encryption_key_check as string,
+      server.data.encryption_key_check_iv as string,
       USER_ID,
-      parseKeyCheckVersion(server.encryption_key_check_version)!
+      parseKeyCheckVersion(server.data.encryption_key_check_version)!
     )).toBe(false);
     sessionStorage.clear();
-    const fourth = openApp();
+    const fourth = await openApp();
     await act(async () => { ok = await h.ctx.unlockWithPassphrase('not the passphrase at all 9'); });
     expect(ok).toBe(false);
     fourth.unmount();
   }, 90_000);
 
   it('leaves the account untouched when the tab closes before the recovery key is saved', async () => {
-    const app = openApp();
+    const app = await openApp();
     const setup = await begin();
     const kit = setup.prepareRecoveryKit();
     expect(kit.displayKey).toBeTruthy();
     app.unmount();
     setup.discard();
 
-    expect(mockUpdateUser).not.toHaveBeenCalled();
-    expect(server).toEqual({});
+    expect(server.write).not.toHaveBeenCalled();
+    expect(server.data).toEqual({});
     await expect(kit.commit()).rejects.toMatchObject({ code: 'failed' });
-    expect(mockUpdateUser).not.toHaveBeenCalled();
+    expect(server.write).not.toHaveBeenCalled();
 
     // The next sign-in starts setup again from step 1, and it can finish.
-    const next = openApp();
+    const next = await openApp();
     expect(h.ctx.isEncryptionSetup).toBe(false);
     expect(h.ctx.setupScreen).toBe(false);
     const again = await begin();
@@ -332,7 +313,7 @@ describe('three-step setup (item 27)', () => {
   }, 60_000);
 
   it('a discarded setup zeroes its key; one discarded after its write keeps the installed keys', async () => {
-    const app = openApp();
+    const app = await openApp();
     const dropped = await begin();
     const droppedKeys = dropped.committedKeys();
     expect(droppedKeys).toBeNull();
@@ -351,37 +332,37 @@ describe('three-step setup (item 27)', () => {
   }, 60_000);
 
   it('never overwrites an account set up in another tab meanwhile', async () => {
-    const app = openApp();
+    const app = await openApp();
     const setup = await begin();
     const kit = setup.prepareRecoveryKit();
 
     // Another tab finished first.
     const elsewhere = await deriveKeys('another tab passphrase 7');
     const check = await createKeyCheck(elsewhere.encryptionKey, USER_ID);
-    server = {
+    server.data = {
       encryption_salt: toBase64(elsewhere.salt),
       encryption_key_check: check.keyCheck,
       encryption_key_check_iv: check.keyCheckIv,
       encryption_key_check_version: check.keyCheckVersion,
     };
-    const before = structuredClone(server);
+    const before = structuredClone(server.data);
 
     let caught: unknown;
     await act(async () => { await kit.commit().catch((err: unknown) => { caught = err; }); });
     expect(caught).toMatchObject({ code: 'changed' });
-    expect(mockUpdateUser).not.toHaveBeenCalled();
-    expect(server).toEqual(before);
+    expect(server.write).not.toHaveBeenCalled();
+    expect(server.data).toEqual(before);
     expect(h.ctx.isUnlocked).toBe(false);
     app.unmount();
   }, 60_000);
 
   it('a write that landed but reported an error is recognised on retry, not written twice', async () => {
-    const app = openApp();
+    const app = await openApp();
     const setup = await begin();
     const kit = setup.prepareRecoveryKit();
-    mockUpdateUser.mockImplementationOnce(async (arg: { data: Record<string, unknown> }) => {
-      applyUpdate(arg);
-      return { data: { user: null }, error: { message: 'gateway timeout' } };
+    server.write.mockImplementationOnce(async (sent) => {
+      server.apply(sent);
+      return { data: null, error: { message: 'gateway timeout', code: '' } };
     });
 
     let caught: unknown;
@@ -390,24 +371,72 @@ describe('three-step setup (item 27)', () => {
     expect(setup.committedKeys()).toBeNull();
 
     await commit(kit);
-    expect(mockUpdateUser).toHaveBeenCalledTimes(1);
+    expect(server.write).toHaveBeenCalledTimes(1);
     expect(setup.committedKeys()).not.toBeNull();
     expect(h.ctx.setupScreen).toBe(true);
     app.unmount();
   }, 60_000);
 
-  it('replaces a stale vault that was left without a salt', async () => {
-    server = { vault: { version: 1, wrapVersion: 4, leftover: true } };
-    const app = openApp();
+  it('leaves the marker for old clients, only after the row is stored', async () => {
+    const app = await openApp();
     const setup = await begin();
-    await commit(setup.prepareRecoveryKit());
-    expect(serverVault().wrapVersion).toBe(1);
-    expect((server.vault as Record<string, unknown>).leftover).toBeUndefined();
+    const kit = setup.prepareRecoveryKit();
+    expect(server.updateUser).not.toHaveBeenCalled();
+    await commit(kit);
+    await waitFor(() => expect(server.account.user_metadata).toEqual(MOVED_METADATA));
+    expect(server.write.mock.invocationCallOrder[0]).toBeLessThan(server.updateUser.mock.invocationCallOrder[0]);
     app.unmount();
   }, 60_000);
 
+  it('a marker that does not land changes nothing about the setup, and is reported', async () => {
+    server.updateUser.mockRejectedValue(new TypeError('Failed to fetch'));
+    const app = await openApp();
+    const setup = await begin();
+    await commit(setup.prepareRecoveryKit());
+    expect(setup.committedKeys()).not.toBeNull();
+    await waitFor(() => expect(mockReportReliabilityIssue).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Could not mark user_metadata as moved' }), expect.any(Error)
+    ));
+    app.unmount();
+  }, 60_000);
+
+  it('a write that went to another account is not taken for this one', async () => {
+    const app = await openApp();
+    const setup = await begin();
+    const kit = setup.prepareRecoveryKit();
+    server.write.mockImplementationOnce(async (sent) => {
+      // Another tab signed in to a second account after the check.
+      server.account.id = OTHER_USER_ID;
+      return server.apply(sent);
+    });
+    await act(async () => { await expect(kit.commit()).rejects.toMatchObject({ code: 'changed' }); });
+    expect(setup.committedKeys()).toBeNull();
+    expect(localStorage.getItem(`yidhan-${USER_ID}-vault-copy`)).toBeNull();
+    expect(server.updateUser).not.toHaveBeenCalled();
+    app.unmount();
+  }, 60_000);
+
+  it('a Continue that failed does not hold the setup screen once the account is set up elsewhere', async () => {
+    const app = await openApp();
+    vi.mocked(deriveArgon2id).mockRejectedValueOnce(new Error('no chunk'));
+    await act(async () => { await expect(h.ctx.beginAccountSetup(passphrase)).rejects.toThrow(); });
+    expect(h.ctx.setupScreen).toBe(false);
+    app.unmount();
+  }, 60_000);
+
+  it('never sets up over a key that is only in user_metadata', async () => {
+    // An old client set this account up after migration A, so the table has no row.
+    server.account.user_metadata = { encryption_salt: 'c2FsdA==', vault: { version: 1 } };
+    mockUseAuth.mockReturnValue({ user: { ...server.user(), user_metadata: {} } });
+    const app = render(tree());
+    await waitFor(() => expect(h.ctx.vaultStatus).toBe('unavailable'));
+    await expect(h.ctx.beginAccountSetup(passphrase)).rejects.toThrow(/Could not reach your account/);
+    expect(server.write).not.toHaveBeenCalled();
+    app.unmount();
+  });
+
   it('enforces the strength policy in the context, not only on the screen', async () => {
-    const app = openApp();
+    const app = await openApp();
     await expect(h.ctx.beginAccountSetup('short')).rejects.toThrow(/at least 12/);
     await expect(h.ctx.beginAccountSetup('alllowercaseletters')).rejects.toThrow(/stronger/);
     expect(h.ctx.setupScreen).toBe(false);
@@ -417,13 +446,13 @@ describe('three-step setup (item 27)', () => {
   it('an existing account never enters the setup, whether it unlocks or restores', async () => {
     const existingKeys = await deriveKeys('an existing writer passphrase 5');
     const check = await createKeyCheck(existingKeys.encryptionKey, USER_ID);
-    server = {
+    server.data = {
       encryption_salt: toBase64(existingKeys.salt),
       encryption_key_check: check.keyCheck,
       encryption_key_check_iv: check.keyCheckIv,
       encryption_key_check_version: check.keyCheckVersion,
     };
-    const app = openApp();
+    const app = await openApp();
     expect(h.ctx.isEncryptionSetup).toBe(true);
     expect(h.ctx.setupScreen).toBe(false);
     await expect(h.ctx.beginAccountSetup(passphrase)).rejects.toThrow(/already set up/);
@@ -435,17 +464,17 @@ describe('three-step setup (item 27)', () => {
     app.unmount();
 
     // A refresh restores from sessionStorage: still no setup.
-    const restored = openApp();
+    const restored = await openApp();
     await waitFor(() => expect(h.ctx.isUnlocked).toBe(true));
     expect(h.ctx.setupScreen).toBe(false);
     restored.unmount();
   }, 60_000);
 
-  it('still counts as set up after step 3 when the auth context has not caught up', async () => {
-    const app = openApp();
+  it('still counts as set up after step 3, with no help from the auth context', async () => {
+    const app = await openApp();
     const setup = await begin();
     await commit(setup.prepareRecoveryKit());
-    // No refreshAuth: the provider still holds the metadata from before the write.
+    // No refreshAuth: the auth context knows nothing about the row.
     act(() => { h.ctx.finishAccountSetup(); });
     expect(h.ctx.setupScreen).toBe(false);
     expect(h.ctx.isEncryptionSetup).toBe(true);
@@ -455,20 +484,19 @@ describe('three-step setup (item 27)', () => {
   }, 60_000);
 
   it('a lock while the write is in flight holds nothing afterwards', async () => {
-    const app = openApp();
+    const app = await openApp();
     const setup = await begin();
     const kit = setup.prepareRecoveryKit();
     let release!: () => void;
     const gate = new Promise<void>((resolve) => { release = resolve; });
-    mockUpdateUser.mockImplementationOnce(async (arg: { data: Record<string, unknown> }) => {
+    server.write.mockImplementationOnce(async (sent) => {
       await gate;
-      applyUpdate(arg);
-      return { data: { user: serverUser() }, error: null };
+      return server.apply(sent);
     });
 
     let pending!: Promise<void>;
     act(() => { pending = kit.commit(); });
-    await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(server.write).toHaveBeenCalledTimes(1));
     act(() => { h.ctx.lockVault('sign-out'); });
     await act(async () => { release(); await pending; });
 
@@ -484,10 +512,10 @@ describe('three-step setup (item 27)', () => {
   }, 60_000);
 
   it('a setup that sent its write cannot make a second recovery key', async () => {
-    const app = openApp();
+    const app = await openApp();
     const setup = await begin();
     const kit = setup.prepareRecoveryKit();
-    mockUpdateUser.mockImplementationOnce(async () => ({ data: { user: null }, error: { message: 'gateway timeout' } }));
+    server.write.mockImplementationOnce(async () => ({ data: null, error: { message: 'gateway timeout', code: '' } }));
     await act(async () => { await kit.commit().catch(() => undefined); });
     expect(setup.writeAttempted()).toBe(true);
     expect(() => setup.prepareRecoveryKit()).toThrow();
@@ -495,7 +523,7 @@ describe('three-step setup (item 27)', () => {
   }, 60_000);
 
   it('a sign-out between the write and step 3 ends the setup screen', async () => {
-    const app = openApp();
+    const app = await openApp();
     const setup = await begin();
     await commit(setup.prepareRecoveryKit());
     const held = setup.committedKeys()!;
@@ -514,17 +542,17 @@ describe('three-step setup (item 27)', () => {
   }, 60_000);
 
   it('a different account signing in before the write never receives the keys', async () => {
-    const app = openApp();
+    const app = await openApp();
     const setup = await begin();
     const kit = setup.prepareRecoveryKit();
-    signedInAs = OTHER_USER_ID;
+    server.account.id = OTHER_USER_ID;
     refreshAuth(app);
     expect(h.ctx.setupScreen).toBe(false);
 
     let caught: unknown;
     await act(async () => { await kit.commit().catch((err: unknown) => { caught = err; }); });
     expect(caught).toMatchObject({ code: 'changed' });
-    expect(mockUpdateUser).not.toHaveBeenCalled();
+    expect(server.write).not.toHaveBeenCalled();
     expect(h.ctx.isUnlocked).toBe(false);
     app.unmount();
   }, 60_000);
@@ -545,12 +573,17 @@ describe('three-step setup (item 27)', () => {
       );
     }
     function renderGate(show: boolean, app?: ReturnType<typeof render>) {
-      mockUseAuth.mockReturnValue({ user: serverUser() });
+      mockUseAuth.mockReturnValue({ user: server.user() });
       if (app) {
         app.rerender(gateTree(show));
         return app;
       }
       return render(gateTree(show));
+    }
+    async function openGate() {
+      const app = renderGate(true);
+      await waitFor(() => expect(h.ctx.vaultStatus).not.toBe('loading'));
+      return app;
     }
 
     async function reachSave() {
@@ -562,16 +595,15 @@ describe('three-step setup (item 27)', () => {
     }
 
     it('a write that lands after the screen was left leads to the unlock screen, not a dead step 1', async () => {
-      const app = renderGate(true);
+      const app = await openGate();
       let release!: () => void;
       const held = new Promise<void>((resolve) => { release = resolve; });
-      mockUpdateUser.mockImplementationOnce(async (arg: { data: Record<string, unknown> }) => {
+      server.write.mockImplementationOnce(async (sent) => {
         await held;
-        applyUpdate(arg);
-        return { data: { user: serverUser() }, error: null };
+        return server.apply(sent);
       });
       await reachSave();
-      await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(server.write).toHaveBeenCalledTimes(1));
 
       // The writer goes to a public page while the write is in flight.
       renderGate(false, app);
@@ -579,7 +611,7 @@ describe('three-step setup (item 27)', () => {
       await waitFor(() => expect(serverVault().recoveryWrap).toBeDefined());
       await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 
-      // Back to the app, with the metadata the auth context now holds.
+      // Back to the app, which knows about the row by now.
       renderGate(true, app);
       expect(await screen.findByText('unlock screen')).toBeInTheDocument();
       expect(screen.queryByText('Step 1 of 3')).toBeNull();
@@ -587,7 +619,7 @@ describe('three-step setup (item 27)', () => {
     }, 60_000);
 
     it('a remount after the write landed still comes back to step 3', async () => {
-      const app = renderGate(true);
+      const app = await openGate();
       await reachSave();
       expect(await screen.findByText('Step 3 of 3', {}, { timeout: 20_000 })).toBeInTheDocument();
       renderGate(false, app);
@@ -600,13 +632,13 @@ describe('three-step setup (item 27)', () => {
     }, 60_000);
 
     it('leaving before Save, then coming back, starts again at step 1 and can finish', async () => {
-      const app = renderGate(true);
+      const app = await openGate();
       fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
       await screen.findByTestId('recovery-key', {}, { timeout: 20_000 });
       renderGate(false, app);
       renderGate(true, app);
       expect(screen.getByText('Step 1 of 3')).toBeInTheDocument();
-      expect(mockUpdateUser).not.toHaveBeenCalled();
+      expect(server.write).not.toHaveBeenCalled();
       await reachSave();
       expect(await screen.findByText('Step 3 of 3', {}, { timeout: 20_000 })).toBeInTheDocument();
       app.unmount();
@@ -614,14 +646,14 @@ describe('three-step setup (item 27)', () => {
   });
 
   it('the screen: suggested passphrase, Back, a new key, the key typed back, done, and the starter notes', async () => {
-    const app = openApp(true);
+    const app = await openApp(true);
     const suggested = screen.getByTestId('suggested-passphrase').textContent!;
     expect(suggested.split('-')).toHaveLength(6);
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     const firstKey = (await screen.findByTestId('recovery-key', {}, { timeout: 20_000 })).textContent!;
     expect(screen.queryByRole('button', { name: 'Not now' })).toBeNull();
-    expect(mockUpdateUser).not.toHaveBeenCalled();
+    expect(server.write).not.toHaveBeenCalled();
 
     // Back returns to step 1 with the same suggestion; the key is put away.
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
@@ -638,7 +670,7 @@ describe('three-step setup (item 27)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save recovery key' }));
 
     expect(await screen.findByRole('heading', { name: 'Your notes are ready' }, { timeout: 20_000 })).toBeInTheDocument();
-    expect(mockUpdateUser).toHaveBeenCalledTimes(1);
+    expect(server.write).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(mockCreateEncryptedNote).toHaveBeenCalledTimes(2));
     expect(mockAddTagToNoteOffline).not.toHaveBeenCalled();
     expect(h.ctx.isUnlocked).toBe(false);
@@ -652,7 +684,7 @@ describe('three-step setup (item 27)', () => {
     // The suggested passphrase is what the vault opens with.
     app.unmount();
     sessionStorage.clear();
-    const next = openApp();
+    const next = await openApp();
     let ok = false;
     await act(async () => { ok = await h.ctx.unlockWithPassphrase(suggested); });
     expect(ok).toBe(true);

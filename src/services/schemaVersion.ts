@@ -21,7 +21,7 @@ import { supabase } from '../lib/supabase';
  * `schema_version.version` in the SQL editor when that migration is applied. A build
  * that requires more than the database has is what the guard exists to catch.
  */
-export const REQUIRED_SCHEMA_VERSION = 1;
+export const REQUIRED_SCHEMA_VERSION = 2;
 
 export type SchemaCompatibility =
   /** The database is at or ahead of what this build needs. Write freely. */

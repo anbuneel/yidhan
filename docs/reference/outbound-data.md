@@ -90,7 +90,9 @@ holds ciphertext and no key. `expires_at` is capped at 30 days in the database.
 | `auth.signInWithOAuth` | Provider name; the redirect happens at the provider |
 | `auth.resetPasswordForEmail` | Email |
 | `auth.signOut`, `auth.getSession`, `auth.getUser` | The session token |
-| `auth.updateUser` | `user_metadata`: `encryption_salt`, `encryption_key_check`, `encryption_key_check_iv`, `encryption_key_check_version`, `encryption_version`, `vault`, `full_name` |
+| `auth.updateUser`, and `PUT /auth/v1/user` from `vaultMarker.ts` | `user_metadata`: `full_name`, and for an account set up in `account_vaults` a fixed marker that holds no key material (`encryption_salt: "moved"`, `vault: {version: 2}`). The iOS app also still sends the `account_vaults` fields below here |
+| `account_vaults` read | The user id |
+| `account_vaults` insert and update | `data`: `encryption_salt`, `encryption_key_check`, `encryption_key_check_iv`, `encryption_key_check_version`, `encryption_version`, `vault`; and `revision` on an update |
 
 `encryption_key_check` is a short ciphertext of a fixed sentinel. It proves a
 passphrase without carrying anything the reader wrote. `vault` (item 24) holds the wrapped
@@ -99,8 +101,9 @@ with its IV, and a key-check under the key. It is useless without the passphrase
 derived keys and the raw key bytes are never sent anywhere** — not to Supabase, not to
 Sentry, not in a URL.
 
-Note that `user_metadata` rides in the JWT, so the salt is visible to anything holding
-the token. Item 136 moves it out.
+Note that `user_metadata` rides in the JWT. An account set up before `account_vaults`
+existed still has its salt there, visible to anything holding the token, until the second
+migration of item 136 removes it.
 
 ## 5 · Supabase — account deletion
 

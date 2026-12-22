@@ -5,7 +5,7 @@
  *
  * Real provider, real Web Crypto, real Argon2id at the real parameters, behind a
  * fake Worker (jsdom has none; src/test/fakeArgon2Worker.ts runs the worker's real
- * handler). Only Supabase auth and the auth context are faked.
+ * handler). Only Supabase and the auth context are faked.
  */
 
 import { useEffect } from 'react';
@@ -19,18 +19,19 @@ beforeAll(() => {
   }
 });
 
-const { mockUseAuth, mockUpdateUser, mockGetUser, mockReportReliabilityIssue, mockAddBreadcrumb } = vi.hoisted(() => ({
+const { mockUseAuth, mockReportReliabilityIssue, mockAddBreadcrumb } = vi.hoisted(() => ({
   mockUseAuth: vi.fn(),
-  mockUpdateUser: vi.fn(),
-  mockGetUser: vi.fn(),
   mockReportReliabilityIssue: vi.fn(),
   mockAddBreadcrumb: vi.fn(),
 }));
 
+const { server } = await vi.hoisted(async () => {
+  const { createVaultServer } = await import('../test/accountVaultServer');
+  return { server: createVaultServer() };
+});
+
 vi.mock('./AuthContext', () => ({ useAuth: () => mockUseAuth() }));
-vi.mock('../lib/supabase', () => ({
-  supabase: { auth: { updateUser: mockUpdateUser, getUser: mockGetUser } },
-}));
+vi.mock('../lib/supabase', () => ({ supabase: server.client }));
 vi.mock('../utils/reliabilityTelemetry', () => ({
   addReliabilityBreadcrumb: mockAddBreadcrumb,
   reportReliabilityIssue: mockReportReliabilityIssue,
@@ -41,6 +42,7 @@ import { createKeyCheck, deriveKeys, toBase64 } from '../lib/encryption';
 import { buildMigratedVault, copyMasterKey } from '../lib/vaultKey';
 import { KdfCancelledError, cancelArgon2Derivations } from '../lib/argon2';
 import type { VaultMetadata } from '../lib/vaultMetadata';
+import { forgetVaultCopies } from '../test/accountVaultServer';
 import { FakeArgon2Worker, installFakeArgon2Worker, resetFakeArgon2Worker, usedWorkers } from '../test/fakeArgon2Worker';
 
 const PASSPHRASE = 'correct horse battery staple 42';
@@ -53,13 +55,7 @@ const OTHER_SALT = new Uint8Array(16).fill(4);
 /** Legacy (unmigrated) metadata and a migrated vault for each passphrase. */
 let legacy: Record<string, Record<string, unknown>>;
 let vaults: Record<string, VaultMetadata>;
-let server: Record<string, unknown>;
-let userId = USER_ID;
 const h = { ctx: null as unknown as ReturnType<typeof useEncryption> };
-
-function serverUser() {
-  return { id: userId, email: 'writer@example.com', user_metadata: structuredClone(server) };
-}
 
 function Harness() {
   const value = useEncryption();
@@ -75,12 +71,15 @@ const tree = () => (
   </EncryptionProvider>
 );
 
-function openApp() {
-  mockUseAuth.mockReturnValue({ user: serverUser() });
-  return render(tree());
+async function openApp() {
+  mockUseAuth.mockReturnValue({ user: server.user() });
+  const app = render(tree());
+  // The first read has answered: nothing below runs on the boot screen.
+  await waitFor(() => expect(h.ctx.vaultStatus).not.toBe('loading'));
+  return app;
 }
 
-function rerenderWithUser(app: ReturnType<typeof openApp>, user: ReturnType<typeof serverUser> | null) {
+function rerenderWithUser(app: Awaited<ReturnType<typeof openApp>>, user: ReturnType<typeof server.user> | null) {
   mockUseAuth.mockReturnValue({ user });
   app.rerender(tree());
 }
@@ -134,14 +133,9 @@ beforeAll(async () => {
 beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
-  userId = USER_ID;
-  server = { ...legacy.mine, vault: structuredClone(vaults.mine) };
-  mockUpdateUser.mockReset();
-  mockGetUser.mockReset();
+  server.reset(USER_ID, { ...legacy.mine, vault: vaults.mine });
   mockReportReliabilityIssue.mockReset();
   mockAddBreadcrumb.mockReset();
-  mockUpdateUser.mockResolvedValue({ data: { user: serverUser() }, error: null });
-  mockGetUser.mockImplementation(async () => ({ data: { user: serverUser() }, error: null }));
   installFakeArgon2Worker();
 });
 
@@ -155,7 +149,7 @@ afterEach(() => {
 
 describe('passphrase unlock through the worker', () => {
   it('unlocks, and the worker that derived the key is terminated', async () => {
-    const app = openApp();
+    const app = await openApp();
     let ok = false;
     await act(async () => { ok = await h.ctx.unlockWithPassphrase(PASSPHRASE); });
     expect(ok).toBe(true);
@@ -166,7 +160,7 @@ describe('passphrase unlock through the worker', () => {
   }, 30_000);
 
   it('a wrong passphrase still fails the key check', async () => {
-    const app = openApp();
+    const app = await openApp();
     let ok = true;
     await act(async () => { ok = await h.ctx.unlockWithPassphrase('not the passphrase at all'); });
     expect(ok).toBe(false);
@@ -176,8 +170,8 @@ describe('passphrase unlock through the worker', () => {
   }, 30_000);
 
   it('a legacy account (no vault) unlocks through the worker too', async () => {
-    server = { ...legacy.mine };
-    const app = openApp();
+    server.reset(USER_ID, legacy.mine);
+    const app = await openApp();
     let ok = false;
     await act(async () => { ok = await h.ctx.unlockWithPassphrase(PASSPHRASE); });
     expect(ok).toBe(true);
@@ -189,7 +183,7 @@ describe('passphrase unlock through the worker', () => {
 describe('nothing unlocks after the derivation was overtaken', () => {
   for (const reason of ['manual', 'sign-out', 'auto-lock'] as const) {
     it(`lockVault('${reason}') during the derivation: terminated, no unlock, no late state`, async () => {
-      const app = openApp();
+      const app = await openApp();
       const { worker, settled } = await startHeldUnlock();
 
       act(() => h.ctx.lockVault(reason));
@@ -211,7 +205,7 @@ describe('nothing unlocks after the derivation was overtaken', () => {
   }
 
   it('signing out (user becomes null) during the derivation', async () => {
-    const app = openApp();
+    const app = await openApp();
     const { worker, settled } = await startHeldUnlock();
     rerenderWithUser(app, null);
     await waitFor(() => expect(worker.terminated).toBe(true));
@@ -223,10 +217,10 @@ describe('nothing unlocks after the derivation was overtaken', () => {
   }, 30_000);
 
   it('switching account during the derivation installs nothing into the new one', async () => {
-    const app = openApp();
+    const app = await openApp();
     const { worker, settled } = await startHeldUnlock();
-    userId = OTHER_USER_ID;
-    rerenderWithUser(app, serverUser());
+    server.account.id = OTHER_USER_ID;
+    rerenderWithUser(app, server.user());
     await waitFor(() => expect(worker.terminated).toBe(true));
     await waitFor(() => expect(settled()).toEqual({ error: expect.any(KdfCancelledError) }));
     worker.release();
@@ -239,7 +233,7 @@ describe('nothing unlocks after the derivation was overtaken', () => {
   }, 30_000);
 
   it('a second attempt while one runs: only the newer one unlocks, once', async () => {
-    const app = openApp();
+    const app = await openApp();
     const first = await startHeldUnlock();
     const second = await startHeldUnlock();
     expect(second.worker).not.toBe(first.worker);
@@ -258,7 +252,7 @@ describe('nothing unlocks after the derivation was overtaken', () => {
   }, 60_000);
 
   it('a second attempt that answers first does not let the older wrong one count', async () => {
-    const app = openApp();
+    const app = await openApp();
     const first = await startHeldUnlock('not the passphrase at all');
     const second = await startHeldUnlock();
     // A wrong passphrase on a vault account also tries the legacy derivation, so
@@ -277,7 +271,7 @@ describe('nothing unlocks after the derivation was overtaken', () => {
 
 describe('a cancellation before or around the derivation', () => {
   it('a lock during the vault chunk load starts no derivation with that passphrase', async () => {
-    const app = openApp();
+    const app = await openApp();
     let outcome: unknown = null;
     act(() => {
       h.ctx.unlockWithPassphrase(PASSPHRASE).then(
@@ -294,8 +288,8 @@ describe('a cancellation before or around the derivation', () => {
   }, 30_000);
 
   it('a lock during account setup cancels its derivation and reports nothing', async () => {
-    server = {};
-    const app = openApp();
+    server.reset(USER_ID);
+    const app = await openApp();
     FakeArgon2Worker.hold = true;
     let outcome: unknown = null;
     act(() => {
@@ -309,14 +303,14 @@ describe('a cancellation before or around the derivation', () => {
     await waitFor(() => expect(outcome).toBeInstanceOf(KdfCancelledError));
     expect(usedWorkers()[0].terminated).toBe(true);
     expect(mockReportReliabilityIssue).not.toHaveBeenCalled();
-    expect(mockUpdateUser).not.toHaveBeenCalled();
+    expect(server.write).not.toHaveBeenCalled();
     app.unmount();
   }, 30_000);
 });
 
 describe('restore still verifies the key check', () => {
   async function unlockOnce() {
-    const app = openApp();
+    const app = await openApp();
     await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
     expect(h.ctx.isUnlocked).toBe(true);
     app.unmount();
@@ -326,8 +320,9 @@ describe('restore still verifies the key check', () => {
     await unlockOnce();
     expect(sessionStorage.length).toBeGreaterThan(0);
     // Another device changed the passphrase and the account now holds another key.
-    server = { ...legacy.changed, vault: structuredClone(vaults.changed) };
-    const app = openApp();
+    server.data = { ...legacy.changed, vault: vaults.changed };
+    forgetVaultCopies();
+    const app = await openApp();
     await waitFor(() => expect(sessionStorage.length).toBe(0));
     expect(h.ctx.isUnlocked).toBe(false);
     expect(h.ctx.keys).toBeNull();
@@ -340,8 +335,9 @@ describe('restore still verifies the key check', () => {
     const remembered = `yidhan-${USER_ID}-vault-persisted-keys`;
     expect(localStorage.getItem(remembered)).not.toBeNull();
     sessionStorage.clear();
-    server = { ...legacy.changed, vault: structuredClone(vaults.changed) };
-    const app = openApp();
+    server.data = { ...legacy.changed, vault: vaults.changed };
+    forgetVaultCopies();
+    const app = await openApp();
     await waitFor(() => expect(localStorage.getItem(remembered)).toBeNull());
     expect(h.ctx.isUnlocked).toBe(false);
     expect(h.ctx.keys).toBeNull();

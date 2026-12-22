@@ -1,4 +1,4 @@
-import { Logo } from './Logo';
+import { AccountNotice } from './AccountNotice';
 
 /**
  * Shown when this build needs a migration the database has not had applied (item 36).
@@ -24,60 +24,22 @@ export function DatabaseUpdatePending({
   isRetrying,
 }: DatabaseUpdatePendingProps) {
   return (
-    <div
-      className="min-h-screen flex flex-col items-center justify-center px-6 text-center"
-      style={{ background: 'var(--page-background)' }}
-      data-testid="database-update-pending"
+    <AccountNotice
+      testId="database-update-pending"
+      title="A database update is pending."
+      action="Check again"
+      onAction={onRetry}
+      isBusy={isRetrying}
+      footer={<p>Database at version {appliedVersion} · this version needs {requiredVersion}</p>}
     >
-      <Logo className="mb-12 opacity-40" />
-
-      <h1
-        className="text-3xl md:text-4xl mb-4"
-        style={{
-          fontFamily: 'var(--font-display)',
-          color: 'var(--color-text-primary)',
-          fontWeight: 400,
-        }}
-      >
-        A database update is pending.
-      </h1>
-
-      <p
-        className="mb-3 text-lg max-w-md"
-        style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-text-secondary)' }}
-      >
+      <p className="text-lg">
         This version of Yidhan is newer than the database it syncs with, so it is
         holding off on writing anything until they match.
       </p>
-
-      <p
-        className="mb-8 max-w-md"
-        style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-text-secondary)' }}
-      >
+      <p>
         Your notes are safe and unchanged. Nothing has been lost, and nothing you write
         now would reach them — so it is better to wait a few minutes and try again.
       </p>
-
-      <button
-        type="button"
-        onClick={onRetry}
-        disabled={isRetrying}
-        className="focus-ring bg-transparent border-none text-base cursor-pointer underline underline-offset-4 disabled:cursor-default"
-        style={{
-          fontFamily: 'var(--font-ui)',
-          color: 'var(--color-accent-text)',
-          opacity: isRetrying ? 0.5 : 1,
-        }}
-      >
-        {isRetrying ? 'Checking…' : 'Check again'}
-      </button>
-
-      <p
-        className="mt-10 text-xs"
-        style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-text-tertiary)' }}
-      >
-        Database at version {appliedVersion} · this version needs {requiredVersion}
-      </p>
-    </div>
+    </AccountNotice>
   );
 }

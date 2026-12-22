@@ -21,7 +21,7 @@ import { join } from 'node:path';
  * **No server.** The library and editor are the Practice Space (`/demo`), which
  * needs no account. Setup, unlock and Settings need a session, so this plants a
  * placeholder one in localStorage and answers every Supabase request inside the
- * browser: auth, `user_metadata` and the REST tables. Nothing is forwarded, so a
+ * browser: auth, `account_vaults` and the other REST tables. Nothing is forwarded, so a
  * run with real `VITE_SUPABASE_*` values still never reaches that server. The setup
  * runs for real (Argon2id in wasm), which gives the unlock screen and Settings a
  * real vault to open.
@@ -135,7 +135,7 @@ function fakeJwt(sub: string): string {
  */
 async function playSupabase(page: Page) {
   const userId = '00000000-0000-4000-8000-000000000160';
-  let metadata: Record<string, unknown> = {};
+  let row: { user_id: string; data: Record<string, unknown>; revision: number } | null = null;
   const user = () => ({
     id: userId,
     aud: 'authenticated',
@@ -143,7 +143,7 @@ async function playSupabase(page: Page) {
     email: 'a11y@example.invalid',
     email_confirmed_at: '2026-01-01T00:00:00Z',
     app_metadata: { provider: 'email', providers: ['email'] },
-    user_metadata: structuredClone(metadata),
+    user_metadata: {},
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
   });
@@ -169,10 +169,6 @@ async function playSupabase(page: Page) {
     const method = request.method();
 
     if (url.pathname.startsWith('/auth/v1/user')) {
-      if (method === 'PUT') {
-        const data = (request.postDataJSON()?.data ?? {}) as Record<string, unknown>;
-        metadata = { ...metadata, ...structuredClone(data) };
-      }
       await route.fulfill({ json: user() });
       return;
     }
@@ -191,7 +187,15 @@ async function playSupabase(page: Page) {
     if (url.pathname.startsWith('/rest/v1/')) {
       const wantsObject = (request.headers()['accept'] ?? '').includes('vnd.pgrst.object');
       if (url.pathname === '/rest/v1/schema_version') {
-        await route.fulfill({ json: wantsObject ? { version: 1 } : [{ version: 1 }] });
+        await route.fulfill({ json: wantsObject ? { version: 2 } : [{ version: 2 }] });
+        return;
+      }
+      if (url.pathname === '/rest/v1/account_vaults') {
+        if (method !== 'GET') {
+          const { data, revision = 1 } = request.postDataJSON();
+          row = { user_id: userId, data, revision };
+        }
+        await route.fulfill({ json: wantsObject ? row : row ? [row] : [] });
         return;
       }
       if (method === 'GET' || method === 'HEAD') {
@@ -371,5 +375,27 @@ test.describe('Signed-in list view', () => {
       Object.entries(window.localStorage).filter(([key]) => key.endsWith('-library-view'))
     );
     expect(stored).toEqual([['yidhan-00000000-0000-4000-8000-000000000160-library-view', 'list']]);
+  });
+});
+
+/** Item 136: a failed read of the vault row must never look like a new account. */
+test.describe('Account that cannot be read', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, storageState: { cookies: [], origins: [] } });
+
+  test('says so instead of offering a setup, and recovers with Try again', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium', 'One project is enough for the wiring.');
+    await playSupabase(page);
+    const vaultRow = /\/rest\/v1\/account_vaults/;
+    await page.route(vaultRow, (route) => route.abort('connectionfailed'));
+
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Could not reach your account.' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: 'Choose a passphrase', exact: true })).toHaveCount(0);
+    expect(await scan(page, testInfo, 'account-unavailable', 'Light 100%')).toEqual([]);
+    if (REPORT_DIR) await page.screenshot({ path: join(REPORT_DIR, 'account-unavailable.png') });
+
+    await page.unroute(vaultRow);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByRole('heading', { name: 'Choose a passphrase', exact: true })).toBeVisible({ timeout: 20_000 });
   });
 });

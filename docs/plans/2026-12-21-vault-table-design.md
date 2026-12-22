@@ -4,7 +4,8 @@ Last verified: 2026-12-21
 # Move the vault into its own table (item 136)
 
 The design for roadmap item 136. Approved by the owner on 2026-12-21; the answers are under
-**Decisions**. Pull request 1 (the database) adds `add_account_vaults.sql`.
+**Decisions**. Pull request 1 (the database) added `add_account_vaults.sql`. Pull request 2
+(the web) moves the web and Android to the table.
 
 It replaces two parts of `2026-09-07-key-migration-and-rotation-design.md`: where the
 vault lives (§1.1) and how a write is made conditional (§4.1). The keys, wraps and key
@@ -146,7 +147,10 @@ In one transaction:
    after migration A. **Any difference stops it with nothing changed**, and the owner
    looks at that account by hand.
 2. Replaces the six fields in `user_metadata` with a fixed marker, the same for every
-   copied account: `encryption_salt` as the word `moved`, and `vault: { "version": 2 }`.
+   account that has a row: `encryption_salt` as the word `moved`, and
+   `vault: { "version": 2 }`. An account set up on the new web build already has it: the
+   web writes the marker itself once the row is stored, or at the next passphrase unlock
+   if that was lost, so an old client does not offer that account a setup. The checks in step 1 skip an account whose salt is the marker.
 
 The snapshot is dropped by hand a week or so later, once nobody needs the undo script.
 
@@ -182,7 +186,8 @@ an hour.
 6. Run migration B by hand. Items 25 and 103 can start.
 
 Between steps 2 and 4, do not change the passphrase, replace the recovery key or set up an
-account on an old client. Migration B catches it if that happens.
+account on an old client. Migration B catches it if that happens. The iOS app is an old
+client until its part ships: it cannot open an account set up on the new web build.
 
 ### Interruption and rollback
 
@@ -247,7 +252,7 @@ small stand-in for `auth.users` and `auth.uid()`. Item 35 needs the same job.
 | T7 | Migration B with one account that differs, and with a salt but no row | Stops, and changes nothing |
 | T8 | Migration B after a new client changed a vault | Runs, and the row keeps the change |
 | T9 | Undo script after migration B | An old client unlocks again, with the current passphrase |
-| T10 | End to end after migration B | A fresh JWT holds only the marker, or nothing for a new account; unlock works on the web and iOS |
+| T10 | End to end after migration B | A fresh JWT holds only the marker; unlock works on the web and iOS |
 
 **Where it should not fire**
 

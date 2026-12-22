@@ -7,6 +7,10 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.42.0', date: '2026-12-21', changes: [
+    { type: 'improvement', text: 'If you save a new passphrase or recovery key on two devices at once, the second is now told, and neither change is lost. A change made on another device is picked up when you come back to the app' },
+    { type: 'fix', text: 'If Yidhan cannot reach your account on a new device, it now says so and lets you try again' },
+  ] },
   { version: '3.41.1', date: '2026-12-21', changes: [
     { type: 'fix', text: 'Signing in on a new browser or Android device now brings down your whole library. With more than 1,000 notes, the older ones could be missing on that device, though they were always safe on the server. The app reads your library once more the next time it opens, so a device that missed some gets them back' },
   ] },

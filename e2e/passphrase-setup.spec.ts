@@ -5,11 +5,11 @@ import { test, expect, E2E_CREDENTIALS_CONFIGURED, TEST_USER } from './fixtures'
  * Item 27 — the three-step setup, in a real browser with real Argon2id.
  *
  * A fresh account needs a confirmed email, and the E2E fixtures have no inbox.
- * So this signs in as the shared test account and then plays the server for its
- * `user_metadata` inside the browser: every auth response the app sees carries an
- * empty metadata object, as a new account's would, and every metadata write the
- * app makes lands in that in-browser copy. **The real account's metadata is never
- * written:** `PUT /auth/v1/user` is answered here and never forwarded. Note, tag
+ * So this signs in as the shared test account and then plays its `account_vaults`
+ * row inside the browser: the account starts with no row and empty `user_metadata`,
+ * as a new one would, and every write the app makes lands in that in-browser copy.
+ * **The real account's vault is never read or written:** no request for that table,
+ * and no `PUT /auth/v1/user`, is forwarded. Note, tag
  * and membership writes are blocked too, so the starter notes, encrypted under a
  * key the real account does not hold, never reach the shared database.
  *
@@ -22,52 +22,53 @@ import { test, expect, E2E_CREDENTIALS_CONFIGURED, TEST_USER } from './fixtures'
  * Skips without E2E credentials.
  */
 
-type Metadata = Record<string, unknown>;
+type VaultData = Record<string, unknown>;
 
 interface FakeServer {
-  metadata: Metadata;
-  /** Every metadata write the app made, in order. */
-  writes: Metadata[];
+  row: { user_id: string; data: VaultData; revision: number } | null;
+  /** Every write to the row the app made, in order. */
+  writes: VaultData[];
 }
 
-async function playMetadataServer(page: Page): Promise<FakeServer> {
-  const fake: FakeServer = { metadata: {}, writes: [] };
-  let realUser: Record<string, unknown> | null = null;
+async function playVaultServer(page: Page): Promise<FakeServer> {
+  const fake: FakeServer = { row: null, writes: [] };
 
-  const withFakeMetadata = (user: Record<string, unknown>) => ({
-    ...user,
-    user_metadata: structuredClone(fake.metadata),
-  });
+  let userId = '';
+  let metadata: Record<string, unknown> = {};
+  const asNewAccount = (user: Record<string, unknown>) => {
+    userId = user.id as string;
+    return { ...user, user_metadata: metadata };
+  };
 
-  // Sign-in and token refresh: the session's user carries the fake metadata.
+  // Sign-in and token refresh: the session's user has no key in its metadata.
   await page.route(/\/auth\/v1\/token(\?|$)/, async (route: Route) => {
     const response = await route.fetch();
     const body = await response.json();
-    if (body?.user) {
-      realUser = body.user;
-      body.user = withFakeMetadata(body.user);
-    }
+    if (body?.user) body.user = asNewAccount(body.user);
     await route.fulfill({ response, json: body });
   });
 
   await page.route(/\/auth\/v1\/user(\?|$)/, async (route: Route) => {
-    const request = route.request();
-    if (request.method() === 'PUT') {
-      // Never forwarded: the shared account keeps its own vault.
-      const data = (request.postDataJSON()?.data ?? {}) as Metadata;
-      fake.writes.push(structuredClone(data));
-      fake.metadata = { ...fake.metadata, ...structuredClone(data) };
-      if (!realUser) {
-        await route.fulfill({ status: 500, json: { message: 'no user yet' } });
-        return;
-      }
-      await route.fulfill({ status: 200, json: withFakeMetadata(realUser) });
+    if (route.request().method() !== 'GET') {
+      // The marker a finished setup leaves for old clients. Kept here, never forwarded.
+      metadata = { ...metadata, ...route.request().postDataJSON().data };
+      await route.fulfill({ json: { id: userId, aud: 'authenticated', user_metadata: metadata, app_metadata: {}, created_at: '2026-01-01T00:00:00Z' } });
       return;
     }
     const response = await route.fetch();
-    const body = await response.json();
-    realUser = body;
-    await route.fulfill({ response, json: withFakeMetadata(body) });
+    await route.fulfill({ response, json: asNewAccount(await response.json()) });
+  });
+
+  // Never forwarded: the shared account keeps its own vault.
+  await page.route(/\/rest\/v1\/account_vaults(\?|$)/, async (route: Route) => {
+    const request = route.request();
+    if (request.method() !== 'GET') {
+      const { data, revision = 1 } = request.postDataJSON() as { data: VaultData; revision?: number };
+      fake.writes.push(data);
+      fake.row = { user_id: userId, data, revision };
+    }
+    const wantsObject = (request.headers()['accept'] ?? '').includes('vnd.pgrst.object');
+    await route.fulfill({ json: wantsObject ? fake.row : fake.row ? [fake.row] : [] });
   });
 
   // No note, tag or membership write leaves the browser.
@@ -100,7 +101,7 @@ test.describe('Three-step passphrase setup', () => {
   test('passphrase, recovery key, done; an interruption before the key is saved changes nothing', async ({ page, browserName }) => {
     test.setTimeout(180_000);
 
-    const fake = await playMetadataServer(page);
+    const fake = await playVaultServer(page);
     await signIn(page);
 
     // Step 1: a generated passphrase is the default.
@@ -154,8 +155,8 @@ test.describe('Three-step passphrase setup', () => {
     // Step 3: done.
     await expect(page.getByRole('heading', { name: 'Your notes are ready', exact: true })).toBeVisible({ timeout: 30_000 });
     expect(fake.writes).toHaveLength(1);
-    const vault = fake.metadata.vault as { recoveryWrap?: { recoveryVersion: number }; keyCheck?: string } | undefined;
-    expect(fake.metadata.encryption_salt).toEqual(expect.any(String));
+    const vault = fake.row?.data.vault as { recoveryWrap?: { recoveryVersion: number }; keyCheck?: string } | undefined;
+    expect(fake.row?.data.encryption_salt).toEqual(expect.any(String));
     expect(vault?.keyCheck).toEqual(expect.any(String));
     expect(vault?.recoveryWrap?.recoveryVersion).toBe(1);
     const written = JSON.stringify(fake.writes);
