@@ -23,9 +23,7 @@ const mockLockVault = vi.fn();
 const mockSignOut = vi.fn();
 const mockSetRememberBrowser = vi.fn();
 const mockUnlockWithRecoveryKey = vi.fn();
-const authState = vi.hoisted(() => ({
-  user: { id: 'user-unlock-1' } as { id: string; user_metadata?: Record<string, unknown> },
-}));
+const vaultState = vi.hoisted(() => ({ storedVault: undefined as Record<string, unknown> | undefined }));
 
 const b64 = (length: number) => btoa(String.fromCharCode(...new Uint8Array(length).fill(1)));
 const VALID_VAULT = {
@@ -52,12 +50,13 @@ vi.mock('../contexts/EncryptionContext', () => ({
     unlockWithPassphrase: mockUnlockWithPassphrase,
     unlockWithRecoveryKey: mockUnlockWithRecoveryKey,
     lockVault: mockLockVault,
+    storedVault: vaultState.storedVault,
   }),
 }));
 
 vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({
-    user: authState.user,
+    user: { id: 'user-unlock-1' },
     signOut: mockSignOut,
   }),
 }));
@@ -72,8 +71,8 @@ vi.mock('../hooks/useVaultSettings', () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vaultState.storedVault = undefined;
   localStorage.clear();
-  authState.user = { id: 'user-unlock-1' };
 });
 
 describe('PassphraseUnlock', () => {
@@ -345,7 +344,7 @@ describe('PassphraseUnlock', () => {
 
   describe('recovery key (item 26)', () => {
     it('still offers the recovery key when this tab knows of none: it may have been made on another device', async () => {
-      authState.user = { id: 'user-unlock-1', user_metadata: { vault: VALID_VAULT } };
+      vaultState.storedVault = VALID_VAULT;
       mockUnlockWithRecoveryKey.mockResolvedValueOnce('unavailable');
       render(<PassphraseUnlock />);
       expect(screen.getByText(/Without a recovery key, a forgotten passphrase cannot be recovered/)).toBeInTheDocument();
@@ -356,7 +355,7 @@ describe('PassphraseUnlock', () => {
     });
 
     it('switches to the recovery key form and back', async () => {
-      authState.user = { id: 'user-unlock-1', user_metadata: { vault: { ...VALID_VAULT, recoveryWrap: RECOVERY_WRAP } } };
+      vaultState.storedVault = { ...VALID_VAULT, recoveryWrap: RECOVERY_WRAP };
       render(<PassphraseUnlock />);
       expect(screen.getByText(/or your recovery key if you’ve forgotten it/)).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Use your recovery key' }));
@@ -370,7 +369,7 @@ describe('PassphraseUnlock', () => {
     });
 
     it('says plainly when a recovery key does not open the notes, and never echoes it', async () => {
-      authState.user = { id: 'user-unlock-1', user_metadata: { vault: { ...VALID_VAULT, recoveryWrap: RECOVERY_WRAP } } };
+      vaultState.storedVault = { ...VALID_VAULT, recoveryWrap: RECOVERY_WRAP };
       mockUnlockWithRecoveryKey.mockResolvedValueOnce('wrong').mockResolvedValueOnce('invalid');
       render(<PassphraseUnlock />);
       fireEvent.click(screen.getByRole('button', { name: 'Use your recovery key' }));

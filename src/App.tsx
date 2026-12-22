@@ -70,7 +70,7 @@ const HeldSavesLayer = lazy(loadHeldSavesLayer);
 function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
   const libraryFooterRef = useRef<HTMLElement>(null);
   const { user, loading: authLoading, isPasswordRecovery, clearPasswordRecovery, isDeparting, daysUntilRelease, isHydrating, signOut } = useAuth();
-  const { keys, isEncryptionSetup, isUnlocked, isRestoringKeys, lockVault, persistToLocal, recoveryScreen, setupScreen } = useEncryption();
+  const { keys, isEncryptionSetup, vaultStatus, isUnlocked, isRestoringKeys, lockVault, persistToLocal, recoveryScreen, setupScreen } = useEncryption();
   // Ref for encryption keys — used in realtime handlers to avoid stale closures
   // when the vault is locked/unlocked (avoids resubscribing Supabase channels)
   const keysRef = useRef(keys);
@@ -161,9 +161,9 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     signOut,
   });
 
-  // Boot is auth, the first key restore and the first notes read. Without the restore,
-  // a reload would paint the unlock screen for the frames before the keys arrive.
-  const bootPhase = useAppBoot(!fromPublicShell && (authLoading || isRestoringKeys || loading));
+  // Boot is auth, the vault row, the first key restore and the first notes read. Without
+  // the restore, a reload would paint the unlock screen for the frames before the keys arrive.
+  const bootPhase = useAppBoot(!fromPublicShell && (authLoading || vaultStatus === 'loading' || isRestoringKeys || loading));
 
   const { LoadedEditor, preloadEditorRoute, warmEditorRoute } = useEditorChunk();
 
@@ -673,7 +673,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     schemaCompatibility,
     isCheckingSchema,
     onRecheckSchema: recheckSchema,
-    isEncryptionSetup,
+    vaultStatus,
     isUnlocked,
     recoveryScreen,
     setupScreen,

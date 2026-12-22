@@ -19,6 +19,38 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-21 — The web reads the vault from its table, and never treats a failed read as a new account
+
+**Status:** Active
+
+**Why:** The encryption fields used to arrive with the session, so they were always there.
+In a table they take a request, which can fail. Showing the setup screen on a failed read
+would let a writer make a second key for an account that has one.
+
+**Decision:** The account is loading, set up, not set up, or unavailable. "Not set up"
+needs two answers: no row, and no key in a freshly read `user_metadata`. No row on a device
+that holds a copy is reported and shown as unavailable, because rows are never deleted. An
+open library never closes because a later read failed. The copy in localStorage holds only
+what the server already has, is kept on lock so offline unlock works, and goes on sign-out
+or account switch. An unlock waits up to 3 seconds for the current row, then uses the copy.
+The store belongs to the provider and is passed to the lazy modules, so no key state sits
+in a module.
+
+Size: the app shell had 0.6 KB left. The two account notices, the passphrase policy and the
+practice-notes migration now load on demand, which keeps it at its 285 KB limit. The
+precache still grows by the new code: its limit and target go from 1205 to 1209 KB, the
+measured 1207.8 KB rounded up plus 1 KB.
+
+**Rejected:**
+- *Sending an unlock straight to the copy.* After a passphrase change on another device the
+  old passphrase would still open this one while online.
+- *Retrying a write that lost its revision.* The other device may have changed the
+  passphrase. The write is worked out again from the new row, or refused.
+- *Loading the conflict or session-timeout dialog on demand to save more.* They guard
+  unsaved work and stay in the shell on purpose.
+
+---
+
 ## 2026-12-21 — The vault moves to its own table, in two migrations with no window for old clients
 
 **Status:** Active

@@ -8,8 +8,6 @@ const {
   mockCreateKeyCheck,
   mockImportSessionKeys,
   mockExportSessionKeys,
-  mockGetUser,
-  mockUpdateUser,
   mockVerifyKeyCheck,
   mockReportReliabilityIssue,
   mockAddReliabilityBreadcrumb,
@@ -24,25 +22,21 @@ const {
   mockCreateKeyCheck: vi.fn(),
   mockImportSessionKeys: vi.fn(),
   mockExportSessionKeys: vi.fn(),
-  mockGetUser: vi.fn(),
-  mockUpdateUser: vi.fn(),
   mockVerifyKeyCheck: vi.fn(),
   mockReportReliabilityIssue: vi.fn(),
   mockAddReliabilityBreadcrumb: vi.fn(),
 }));
 
+const { server } = await vi.hoisted(async () => {
+  const { createVaultServer } = await import('../test/accountVaultServer');
+  return { server: createVaultServer() };
+});
+
 vi.mock('./AuthContext', () => ({
   useAuth: () => mockUseAuth(),
 }));
 
-vi.mock('../lib/supabase', () => ({
-  supabase: {
-    auth: {
-      updateUser: mockUpdateUser,
-      getUser: mockGetUser,
-    },
-  },
-}));
+vi.mock('../lib/supabase', () => ({ supabase: server.client }));
 
 vi.mock('../lib/encryption', () => ({
   deriveKeys: mockDeriveKeys,
@@ -134,25 +128,28 @@ const validVault = {
   migratedAt: '2026-11-07T00:00:00.000Z',
 };
 
-const baseUser = {
-  id: 'vault-user-1',
-  user_metadata: {
-    encryption_salt: 'c2FsdA==',
-    encryption_key_check: 'key-check',
-    encryption_key_check_iv: 'key-check-iv',
-    encryption_key_check_version: 2,
-  },
+const USER_ID = 'vault-user-1';
+const baseData = {
+  encryption_salt: 'c2FsdA==',
+  encryption_key_check: 'key-check',
+  encryption_key_check_iv: 'key-check-iv',
+  encryption_key_check_version: 2,
 };
+
+/** Sign in to an account whose row holds `data`, with this device's copy of it. */
+function signIn(data: Record<string, unknown>) {
+  server.reset(USER_ID, data);
+  localStorage.setItem(`yidhan-${USER_ID}-vault-copy`, JSON.stringify({ data, revision: 1 }));
+  mockUseAuth.mockReturnValue({ user: server.user() });
+}
 
 beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
-  mockUseAuth.mockReturnValue({ user: baseUser });
+  signIn(baseData);
   mockCreateKeyCheck.mockReset();
   mockImportSessionKeys.mockReset();
   mockExportSessionKeys.mockReset();
-  mockGetUser.mockReset();
-  mockUpdateUser.mockReset();
   mockVerifyKeyCheck.mockReset();
   mockReportReliabilityIssue.mockReset();
   mockAddReliabilityBreadcrumb.mockReset();
@@ -172,8 +169,6 @@ beforeEach(() => {
     salt: 'salt',
     checksum: 'deadbeef',
   });
-  mockUpdateUser.mockResolvedValue({ error: null });
-  mockGetUser.mockResolvedValue({ data: { user: baseUser } });
 });
 
 describe('EncryptionContext telemetry', () => {
@@ -269,15 +264,10 @@ describe('EncryptionContext telemetry', () => {
   it('upgrades legacy key-check metadata after a successful restore', async () => {
     const fakeKeys = createFakeKeys();
 
-    mockUseAuth.mockReturnValue({
-      user: {
-        ...baseUser,
-        user_metadata: {
-          encryption_salt: 'c2FsdA==',
-          encryption_key_check: 'key-check',
-          encryption_key_check_iv: 'key-check-iv',
-        },
-      },
+    signIn({
+      encryption_salt: 'c2FsdA==',
+      encryption_key_check: 'key-check',
+      encryption_key_check_iv: 'key-check-iv',
     });
     sessionStorage.setItem(
       'yidhan-vault-user-1-vault-session',
@@ -304,12 +294,11 @@ describe('EncryptionContext telemetry', () => {
       1
     );
     await waitFor(() => {
-      expect(mockUpdateUser).toHaveBeenCalledWith({
-        data: {
-          encryption_key_check: 'key-check-v2',
-          encryption_key_check_iv: 'key-check-iv-v2',
-          encryption_key_check_version: 2,
-        },
+      expect(server.data).toEqual({
+        encryption_salt: 'c2FsdA==',
+        encryption_key_check: 'key-check-v2',
+        encryption_key_check_iv: 'key-check-iv-v2',
+        encryption_key_check_version: 2,
       });
     });
   });
@@ -346,13 +335,8 @@ describe('EncryptionContext telemetry', () => {
   it('fails closed when session restore cannot be verified', async () => {
     const fakeKeys = createFakeKeys();
 
-    mockUseAuth.mockReturnValue({
-      user: {
-        ...baseUser,
-        user_metadata: {
-          encryption_salt: 'c2FsdA==',
-        },
-      },
+    signIn({
+      encryption_salt: 'c2FsdA==',
     });
     sessionStorage.setItem(
       'yidhan-vault-user-1-vault-session',
@@ -618,16 +602,11 @@ describe('EncryptionContext vault state machine', () => {
 
 describe('EncryptionContext unlockWithPassphrase', () => {
   it('throws for incomplete vault metadata instead of treating it as an incorrect passphrase', async () => {
-    mockUseAuth.mockReturnValue({
-      user: {
-        ...baseUser,
-        user_metadata: {
-          encryption_salt: 'c2FsdA==',
-          encryption_key_check: undefined,
-          encryption_key_check_iv: undefined,
-          encryption_key_check_version: 2,
-        },
-      },
+    signIn({
+      encryption_salt: 'c2FsdA==',
+      encryption_key_check: undefined,
+      encryption_key_check_iv: undefined,
+      encryption_key_check_version: 2,
     });
 
     render(
@@ -684,7 +663,7 @@ describe('EncryptionContext wrapped-key migration (item 24)', () => {
   }
 
   function vaultWrites() {
-    return mockUpdateUser.mock.calls.filter(([arg]) => 'vault' in (arg?.data ?? {}));
+    return server.write.mock.calls.filter(([sent]) => 'vault' in sent.data);
   }
 
   function renderProbe() {
@@ -700,7 +679,7 @@ describe('EncryptionContext wrapped-key migration (item 24)', () => {
   }
 
   it('unlocks a migrated account through the vault without deriving legacy keys or migrating again', async () => {
-    mockUseAuth.mockReturnValue({ user: { ...baseUser, user_metadata: { ...baseUser.user_metadata, vault: validVault } } });
+    signIn({ ...baseData, vault: validVault });
     mockUnlockVault.mockResolvedValue(filledKeys(3));
 
     renderProbe();
@@ -711,11 +690,11 @@ describe('EncryptionContext wrapped-key migration (item 24)', () => {
     expect(mockUnlockVault).toHaveBeenCalledWith('correct-passphrase', validVault, 'vault-user-1', undefined);
     expect(mockDeriveKeys).not.toHaveBeenCalled();
     expect(mockBuildMigratedVault).not.toHaveBeenCalled();
-    expect(mockUpdateUser).not.toHaveBeenCalled();
+    expect(server.write).not.toHaveBeenCalled();
   });
 
   it('reports a wrong passphrase on a migrated account and does not migrate', async () => {
-    mockUseAuth.mockReturnValue({ user: { ...baseUser, user_metadata: { ...baseUser.user_metadata, vault: validVault } } });
+    signIn({ ...baseData, vault: validVault });
     mockUnlockVault.mockResolvedValue(null);
     mockDeriveKeys.mockResolvedValue(filledKeys(3));
     mockVerifyKeyCheck.mockResolvedValue(false);
@@ -727,11 +706,11 @@ describe('EncryptionContext wrapped-key migration (item 24)', () => {
 
     expect(screen.getByText('locked')).toBeInTheDocument();
     expect(mockBuildMigratedVault).not.toHaveBeenCalled();
-    expect(mockUpdateUser).not.toHaveBeenCalled();
+    expect(server.write).not.toHaveBeenCalled();
   });
 
   it('falls back to the legacy path when the vault does not open, and never overwrites the vault', async () => {
-    mockUseAuth.mockReturnValue({ user: { ...baseUser, user_metadata: { ...baseUser.user_metadata, vault: validVault } } });
+    signIn({ ...baseData, vault: validVault });
     mockUnlockVault.mockResolvedValue(null);
     mockDeriveKeys.mockResolvedValue(filledKeys(3));
     mockVerifyKeyCheck.mockResolvedValue(true);
@@ -749,9 +728,7 @@ describe('EncryptionContext wrapped-key migration (item 24)', () => {
   });
 
   it('does not migrate over a vault version this client does not understand', async () => {
-    mockUseAuth.mockReturnValue({
-      user: { ...baseUser, user_metadata: { ...baseUser.user_metadata, vault: { ...validVault, version: 2 } } },
-    });
+    signIn({ ...baseData, vault: { ...validVault, version: 2 } });
     mockDeriveKeys.mockResolvedValue(filledKeys(3));
     mockVerifyKeyCheck.mockResolvedValue(true);
 
@@ -775,7 +752,7 @@ describe('EncryptionContext wrapped-key migration (item 24)', () => {
     await settle();
 
     expect(mockBuildMigratedVault).not.toHaveBeenCalled();
-    expect(mockUpdateUser).not.toHaveBeenCalled();
+    expect(server.write).not.toHaveBeenCalled();
   });
 
   it('wraps a copy of K, so locking during the migration cannot make it wrap zeroed bytes', async () => {
@@ -804,59 +781,71 @@ describe('EncryptionContext wrapped-key migration (item 24)', () => {
     expect(masterAtWrapTime.slice(32).every((b) => b === 8)).toBe(true);
   });
 
-  it('does not write the vault into a different account if the session changed during the migration', async () => {
+  /** Change what the server holds once the migration is wrapping the key. */
+  function whileMigrating(change: () => void) {
     mockDeriveKeys.mockResolvedValue(filledKeys(3));
     mockVerifyKeyCheck.mockResolvedValue(true);
-    mockGetUser.mockResolvedValue({ data: { user: { ...baseUser, id: 'someone-else' } } });
+    mockBuildMigratedVault.mockImplementation(async () => {
+      change();
+      return validVault;
+    });
+  }
 
+  async function unlockAndMigrate() {
     renderProbe();
     fireEvent.click(screen.getByRole('button', { name: 'Unlock' }));
     await waitFor(() => expect(screen.getByText('unlocked')).toBeInTheDocument());
-    await waitFor(() => expect(mockGetUser).toHaveBeenCalled());
+    await waitFor(() => expect(mockBuildMigratedVault).toHaveBeenCalled());
     await settle();
+  }
 
+  it('does not write the vault into a different account if the session changed during the migration', async () => {
+    whileMigrating(() => { server.account.id = 'someone-else'; });
+    await unlockAndMigrate();
     expect(vaultWrites()).toHaveLength(0);
+    expect(mockReportReliabilityIssue).not.toHaveBeenCalled();
   });
 
   it('does not overwrite a vault another device wrote while this one was migrating', async () => {
-    mockDeriveKeys.mockResolvedValue(filledKeys(3));
-    mockVerifyKeyCheck.mockResolvedValue(true);
-    mockGetUser.mockResolvedValue({
-      data: { user: { ...baseUser, user_metadata: { ...baseUser.user_metadata, vault: validVault } } },
-    });
-
-    renderProbe();
-    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }));
-    await waitFor(() => expect(screen.getByText('unlocked')).toBeInTheDocument());
-    await waitFor(() => expect(mockGetUser).toHaveBeenCalled());
-    await settle();
-
+    const theirs = { ...validVault, migratedAt: '2026-12-01T00:00:00.000Z' };
+    whileMigrating(() => { server.data = { ...baseData, vault: theirs }; });
+    await unlockAndMigrate();
     expect(vaultWrites()).toHaveLength(0);
+    expect(server.data.vault).toEqual(theirs);
   });
 
-  it('reports a migration whose write did not read back, and stays unlocked', async () => {
-    mockDeriveKeys.mockResolvedValue(filledKeys(3));
-    mockVerifyKeyCheck.mockResolvedValue(true);
-    // getUser never shows the vault: the first call (pre-write) and the read-back.
-    mockGetUser.mockResolvedValue({ data: { user: baseUser } });
+  it('a write that lands between the read and the write is kept, and the migration still lands', async () => {
+    whileMigrating(() => {
+      server.write.mockImplementationOnce(async (sent) => {
+        // Another tab upgrades the legacy key-check first.
+        server.data = { ...baseData, encryption_key_check: 'upgraded' };
+        return server.apply(sent);
+      });
+    });
+    await unlockAndMigrate();
+    await waitFor(() => expect(server.data.vault).toEqual(validVault));
+    expect(server.data.encryption_key_check).toBe('upgraded');
+    expect(vaultWrites()).toHaveLength(2);
+  });
 
-    renderProbe();
-    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }));
-    await waitFor(() => expect(mockReportReliabilityIssue).toHaveBeenCalledWith(
-      expect.objectContaining({ message: 'Vault migration to wrapped master key failed' }),
-      expect.any(Error)
-    ));
+  it('a vault that lands between the read and the write is not overwritten', async () => {
+    const theirs = { ...validVault, migratedAt: '2026-12-01T00:00:00.000Z' };
+    whileMigrating(() => {
+      server.write.mockImplementationOnce(async (sent) => {
+        server.data = { ...baseData, vault: theirs };
+        return server.apply(sent);
+      });
+    });
+    await unlockAndMigrate();
     expect(vaultWrites()).toHaveLength(1);
-    expect(screen.getByText('unlocked')).toBeInTheDocument();
+    expect(server.data.vault).toEqual(theirs);
   });
 
-  it('reports a migration as failed, not skipped, when the current user cannot be read', async () => {
-    mockDeriveKeys.mockResolvedValue(filledKeys(3));
-    mockVerifyKeyCheck.mockResolvedValue(true);
-    mockGetUser.mockResolvedValue({ data: { user: null }, error: { message: 'offline' } });
-
-    renderProbe();
-    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }));
+  it('reports a migration as failed, not skipped, when the row cannot be read', async () => {
+    whileMigrating(() => {
+      server.read.mockImplementation(async () => ({ data: null, error: { message: 'offline', code: '' } }));
+    });
+    await unlockAndMigrate();
     await waitFor(() => expect(mockReportReliabilityIssue).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'Vault migration to wrapped master key failed' }),
       expect.any(Error)
@@ -866,7 +855,7 @@ describe('EncryptionContext wrapped-key migration (item 24)', () => {
   });
 
   it('restores a migrated account against the vault key-check, not the legacy one', async () => {
-    mockUseAuth.mockReturnValue({ user: { ...baseUser, user_metadata: { ...baseUser.user_metadata, vault: validVault } } });
+    signIn({ ...baseData, vault: validVault });
     sessionStorage.setItem(
       'yidhan-vault-user-1-vault-session',
       JSON.stringify({ encKey: 'enc', hashKey: 'hash', salt: 'salt' })
@@ -886,7 +875,7 @@ describe('EncryptionContext wrapped-key migration (item 24)', () => {
       'vault-user-1',
       2
     );
-    expect(mockUpdateUser).not.toHaveBeenCalled();
+    expect(server.write).not.toHaveBeenCalled();
   });
 });
 
@@ -999,7 +988,8 @@ describe('EncryptionContext isRestoringKeys (shell-size plan C7)', () => {
     expect(screen.getByText('restoring')).toBeInTheDocument();
 
     // Switch to user B, who has nothing to restore. B's restore settles first.
-    mockUseAuth.mockReturnValue({ user: { ...baseUser, id: 'vault-user-2' } });
+    server.reset('vault-user-2', baseData);
+    mockUseAuth.mockReturnValue({ user: server.user() });
     view.rerender(
       <EncryptionProvider>
         <StateProbe seen={seen} />
@@ -1015,14 +1005,103 @@ describe('EncryptionContext isRestoringKeys (shell-size plan C7)', () => {
     expect(seen[seen.length - 1]).toBe('locked');
   });
 
-  it('is never restoring for an account without encryption set up', () => {
-    mockUseAuth.mockReturnValue({ user: { id: 'new-user', user_metadata: {} } });
+  it('is never restoring for an account without encryption set up', async () => {
+    server.reset('new-user');
+    mockUseAuth.mockReturnValue({ user: server.user() });
     const seen: string[] = [];
     render(
       <EncryptionProvider>
         <StateProbe seen={seen} />
       </EncryptionProvider>
     );
+    await waitFor(() => expect(server.getUser).toHaveBeenCalled());
+    await act(async () => { await Promise.resolve(); });
     expect(seen).toEqual(['locked']);
+  });
+});
+
+describe('EncryptionContext and the vault row (item 136)', () => {
+  function RowProbe() {
+    const { isUnlocked, vaultStatus, storedVault, retryVault, unlockWithPassphrase, lockVault } = useEncryption();
+    const [error, setError] = useState('');
+    return (
+      <div>
+        <div>{isUnlocked ? 'unlocked' : 'locked'}</div>
+        <div data-testid="status">{vaultStatus}</div>
+        <div data-testid="vault">{JSON.stringify(storedVault ?? null)}</div>
+        <div data-testid="error">{error}</div>
+        <button type="button" onClick={() => { void retryVault(); }}>Retry</button>
+        <button type="button" onClick={() => { unlockWithPassphrase('p').catch((err: Error) => setError(err.message)); }}>Unlock</button>
+        <button type="button" onClick={() => lockVault('manual')}>Manual lock</button>
+      </div>
+    );
+  }
+  const readFails = async () => ({ data: null, error: { message: 'offline', code: '' } });
+  const copyKey = `yidhan-${USER_ID}-vault-copy`;
+  const tree = <EncryptionProvider><RowProbe /></EncryptionProvider>;
+
+  async function openUnlocked() {
+    sessionStorage.setItem(
+      `yidhan-${USER_ID}-vault-session`,
+      JSON.stringify({ encKey: 'enc', hashKey: 'hash', salt: 'salt' })
+    );
+    mockImportSessionKeys.mockResolvedValue(createFakeKeys());
+    mockVerifyKeyCheck.mockResolvedValue(true);
+    render(tree);
+    await waitFor(() => expect(screen.getByText('unlocked')).toBeInTheDocument());
+    await waitFor(() => expect(server.read).toHaveBeenCalledTimes(1));
+  }
+
+  it('an unlocked library stays unlocked when a later read fails, or finds no row', async () => {
+    await openUnlocked();
+    server.read.mockImplementation(readFails);
+    await act(async () => { window.dispatchEvent(new Event('online')); });
+    expect(screen.getByText('unlocked')).toBeInTheDocument();
+    server.read.mockImplementation(async () => ({ data: null, error: null }));
+    await act(async () => { window.dispatchEvent(new Event('online')); });
+    expect(screen.getByText('unlocked')).toBeInTheDocument();
+    expect(screen.getByTestId('status')).not.toHaveTextContent('not-set-up');
+  });
+
+  it("another device's change arrives when the app comes back to the foreground", async () => {
+    await openUnlocked();
+    server.data = { ...baseData, vault: validVault };
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    await waitFor(() => expect(screen.getByTestId('vault')).toHaveTextContent('wrappedKey'));
+    expect(screen.getByText('unlocked')).toBeInTheDocument();
+  });
+
+  it('going to the background reads nothing', async () => {
+    await openUnlocked();
+    const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    hidden.mockRestore();
+    expect(server.read).toHaveBeenCalledTimes(1);
+  });
+
+  it('a manual lock keeps the copy of the row, and signing out removes it', async () => {
+    signIn(baseData);
+    const app = render(tree);
+    fireEvent.click(screen.getByRole('button', { name: 'Manual lock' }));
+    expect(localStorage.getItem(copyKey)).not.toBeNull();
+    mockUseAuth.mockReturnValue({ user: null });
+    app.rerender(<EncryptionProvider><RowProbe /></EncryptionProvider>);
+    await waitFor(() => expect(localStorage.getItem(copyKey)).toBeNull());
+    window.dispatchEvent(new Event('online'));
+    expect(localStorage.getItem(copyKey)).toBeNull();
+  });
+
+  it('with no row and no copy an unlock says the account could not be reached, and a retry recovers', async () => {
+    localStorage.clear();
+    server.read.mockImplementation(readFails);
+    render(tree);
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('unavailable'));
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }));
+    await waitFor(() => expect(screen.getByTestId('error')).toHaveTextContent('Could not reach your account'));
+    expect(mockDeriveKeys).not.toHaveBeenCalled();
+
+    server.read.mockImplementation(async (userId) => server.select(userId));
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('set-up'));
   });
 });

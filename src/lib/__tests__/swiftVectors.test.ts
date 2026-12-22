@@ -45,6 +45,7 @@ import { parseKeyCheckVersion, readRecoveryWrap, readVaultMetadata, selectKeyChe
 import { openVaultWithRecoveryKey } from '../recoveryKey';
 import { formatRecoveryKey, parseRecoveryKey, recoveryKeysMatch } from '../recoveryKeyFormat';
 import { passphraseUnlock } from '../../services/vaultUnlock';
+import { createVaultStore } from '../../services/vaultStore';
 import { evaluatePassphraseStrength, validatePassphrasePolicy, MIN_PASSPHRASE_LENGTH } from '../../utils/passphrasePolicy';
 import { validateNoteTitle } from '../../utils/validation';
 import { parseShareRoute } from '../../utils/shareRoute';
@@ -52,11 +53,11 @@ import { BackupPassphraseError, openEncryptedBackup, parseBackupEnvelope } from 
 
 // The unlock service imports the Supabase client. Nothing here may reach it: an unlock
 // of these accounts writes nothing, and the stub records a call if one happens.
-const supabaseAuth = vi.hoisted(() => ({
-  getUser: vi.fn(async () => ({ data: { user: null }, error: null })),
-  updateUser: vi.fn(async () => ({ data: { user: null }, error: null })),
-}));
-vi.mock('../supabase', () => ({ supabase: { auth: supabaseAuth } }));
+const { server } = await vi.hoisted(async () => {
+  const { createVaultServer } = await import('../../test/accountVaultServer');
+  return { server: createVaultServer() };
+});
+vi.mock('../supabase', () => ({ supabase: server.client }));
 
 interface SwiftVaultAccount {
   name: string;
@@ -381,7 +382,7 @@ describe('swift-vectors.json, read by the web code', () => {
   describe('vault accounts the Swift procedures built', () => {
     const salt = (account: SwiftVaultAccount) => fromBase64(account.metadata.encryption_salt as string);
     const unlock = (account: SwiftVaultAccount, passphrase: string, userId = account.userId) =>
-      passphraseUnlock({ passphrase, salt: salt(account), userId, metadata: account.metadata });
+      passphraseUnlock({ passphrase, salt: salt(account), userId, metadata: account.metadata, store: createVaultStore() });
     const validVault = (account: SwiftVaultAccount) => {
       const read = readVaultMetadata(account.metadata.vault);
       if (read.status !== 'valid') throw new Error(`${account.name} has no valid vault`);
@@ -409,8 +410,7 @@ describe('swift-vectors.json, read by the web code', () => {
     });
 
     it('unlocks each account with its passphrase, to the same K, and writes nothing', async () => {
-      supabaseAuth.getUser.mockClear();
-      supabaseAuth.updateUser.mockClear();
+      server.reset(OTHER_ID);
       for (const account of vectors.vault.accounts) {
         expect(utf8Hex(account.passphrase), account.name).toBe(account.passphraseUtf8Hex);
         const result = await unlock(account, account.passphrase);
@@ -429,8 +429,8 @@ describe('swift-vectors.json, read by the web code', () => {
       }
       // The web upgrades a v1 legacy key check by writing. No write means the check
       // Swift upgraded was read as v2.
-      expect(supabaseAuth.updateUser).not.toHaveBeenCalled();
-      expect(supabaseAuth.getUser).not.toHaveBeenCalled();
+      expect(server.read).not.toHaveBeenCalled();
+      expect(server.write).not.toHaveBeenCalled();
     }, 60_000);
 
     it('does not unlock with a wrong passphrase, the old passphrase or another user id', async () => {
@@ -442,7 +442,7 @@ describe('swift-vectors.json, read by the web code', () => {
         }
       }
       expect(vectors.vault.accounts.some((account) => account.oldPassphrase)).toBe(true);
-      expect(supabaseAuth.updateUser).not.toHaveBeenCalled();
+      expect(server.write).not.toHaveBeenCalled();
     }, 60_000);
 
     it('opens each vault through the vault path, not the legacy fallback', async () => {

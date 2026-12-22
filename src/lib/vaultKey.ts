@@ -456,7 +456,7 @@ export interface RewrapVaultOptions {
   userId: string;
 }
 
-/** The legacy key-check fields, as written to `user_metadata`. */
+/** The legacy key-check fields, as stored. */
 interface LegacyKeyCheckFields {
   encryption_key_check: string;
   encryption_key_check_iv: string;

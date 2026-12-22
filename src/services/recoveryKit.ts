@@ -6,20 +6,18 @@
  * - `recoveryUnlock` opens the vault with a recovery key and verifies the vault
  *   key-check before handing back any key.
  * - `RecoveryReset.setPassphrase` then runs §2.1: a new passphrase wrap, both
- *   versions advanced, the legacy key-check retired, in one `updateUser` write.
+ *   versions advanced, the legacy key-check retired, in one write.
  *
  * The recovery key itself never leaves the device. It is not logged, not sent to
  * telemetry and not stored; only the wrap is written.
  *
- * `user_metadata` has no compare-and-set (item 136). Each write is preceded by a
- * fresh read and followed by a read-back. That narrows the window but does not
- * close it; the pull request and `DECISIONS.md` (2026-11-08) say so.
+ * Each write names the revision it read (item 136). When another device wrote
+ * first, the database changes nothing and the writer is told.
  *
  * Loaded with import() from `EncryptionContext`. Never import it statically from
  * app code.
  */
 
-import { supabase } from '../lib/supabase';
 import type { DerivedKeys } from '../lib/encryption';
 import { copyMasterKey, masterVerifiesVault, rewrapVault } from '../lib/vaultKey';
 import { openVaultWithRecoveryKey, unwrapWithRecoveryKey, wrapWithRecoveryKey } from '../lib/recoveryKey';
@@ -28,7 +26,12 @@ import { readRecoveryWrap, readVaultMetadata } from '../lib/vaultMetadata';
 import type { VaultMetadata } from '../lib/vaultMetadata';
 import { addReliabilityBreadcrumb, reportReliabilityIssue } from '../utils/reliabilityTelemetry';
 import { migrationInFlight } from './vaultUnlock';
+import type { VaultData, VaultRow, VaultStore } from './vaultStore';
+import { updateVaultRow } from './vaultWrites';
 import { KdfCancelledError, KdfLoadError } from '../lib/argon2';
+
+/** `EncryptionContext` enforces the policy. Exported here, so the app shell does not carry it. */
+export { validatePassphrasePolicy } from '../utils/passphrasePolicy';
 
 /**
  * Why a recovery-kit step did not finish. The UI turns the code into copy.
@@ -55,43 +58,62 @@ function isOffline(): boolean {
 }
 
 interface FreshVault {
+  row: VaultRow;
+  /** `row.data.vault` as stored, with any field this build does not know. */
   raw: Record<string, unknown>;
   vault: VaultMetadata;
 }
 
 /** Read the server's current vault for `userId`. Throws a `RecoveryKitError`. */
-async function readFreshVault(userId: string): Promise<FreshVault> {
-  let result: Awaited<ReturnType<typeof supabase.auth.getUser>>;
-  try {
-    result = await supabase.auth.getUser();
-  } catch {
+async function readFreshVault(store: VaultStore, userId: string): Promise<FreshVault> {
+  const read = await store.read(userId);
+  if (read.status === 'failed') {
     throw new RecoveryKitError(isOffline() ? 'offline' : 'failed', 'Could not read the account');
   }
-  const { data: { user }, error } = result;
-  if (error || !user) {
-    throw new RecoveryKitError(isOffline() ? 'offline' : 'failed', 'Could not read the account');
-  }
-  if (user.id !== userId) {
+  if (read.status === 'other-account') {
     throw new RecoveryKitError('changed', 'The signed-in account changed');
   }
-  const raw = user.user_metadata?.vault;
-  const read = readVaultMetadata(raw);
-  if (read.status !== 'valid') {
+  const raw = read.status === 'row' ? read.row.data.vault : undefined;
+  const parsed = readVaultMetadata(raw);
+  if (read.status !== 'row' || parsed.status !== 'valid') {
     throw new RecoveryKitError('not-ready', 'The account has no usable vault');
   }
-  return { raw: raw as Record<string, unknown>, vault: read.vault };
+  return { row: read.row, raw: raw as Record<string, unknown>, vault: parsed.vault };
 }
 
-async function writeMetadata(data: Record<string, unknown>): Promise<void> {
-  let error: { message: string } | null;
+/**
+ * Write over the row `base` came from, and return the vault now stored. When another
+ * write came first, `isOurs` decides whether it was this device's own, whose answer
+ * was lost. Anything else is `changed`, and is never written over.
+ */
+async function saveVault(
+  store: VaultStore,
+  userId: string,
+  base: FreshVault,
+  data: VaultData,
+  isOurs: (vault: VaultMetadata) => boolean
+): Promise<VaultMetadata> {
+  let row: VaultRow | null;
   try {
-    ({ error } = await supabase.auth.updateUser({ data }));
+    row = await updateVaultRow(store, userId, base.row, data);
   } catch {
-    throw new RecoveryKitError(isOffline() ? 'offline' : 'failed', 'The write did not reach the server');
-  }
-  if (error) {
     throw new RecoveryKitError(isOffline() ? 'offline' : 'failed', 'The server did not accept the write');
   }
+  const stored = row ? readVaultMetadata(row.data.vault) : null;
+  const vault = stored?.status === 'valid' ? stored.vault : (await readFreshVault(store, userId)).vault;
+  if (!isOurs(vault)) {
+    throw new RecoveryKitError('changed', 'Another device changed the vault first');
+  }
+  return vault;
+}
+
+/**
+ * The number after the stored `recoveryVersion`. Read from the raw field, so a damaged
+ * wrap still counts: the database refuses a number that goes down.
+ */
+function nextRecoveryVersion(rawRecoveryWrap: unknown): number {
+  const stored = (rawRecoveryWrap as { recoveryVersion?: unknown } | null | undefined)?.recoveryVersion;
+  return typeof stored === 'number' && stored > 0 ? Math.floor(stored) + 1 : 1;
 }
 
 // ============================================================================
@@ -102,8 +124,8 @@ export interface PreparedRecoveryKit {
   /** The recovery key, grouped. Shown once; nothing else keeps it. */
   readonly displayKey: string;
   /**
-   * Store `wrap(RK, K)`. Resolves only once a read-back shows the new wrap on the
-   * server. Can be retried after a failure; the same key is written.
+   * Store `wrap(RK, K)`. Resolves only once the server holds the new wrap. Can be
+   * retried after a failure; the same key is written.
    */
   commit(): Promise<void>;
   /** Zero the recovery key and `K`. Safe to call more than once. */
@@ -120,10 +142,12 @@ export interface PreparedRecoveryKit {
  * key made elsewhere.
  */
 export async function prepareRecoveryKit({
+  store,
   keys,
   userId,
   replace = false,
 }: {
+  store: VaultStore;
   keys: DerivedKeys;
   userId: string;
   replace?: boolean;
@@ -138,7 +162,7 @@ export async function prepareRecoveryKit({
     if ((await migrationInFlight(userId)) === false) {
       throw new RecoveryKitError('not-ready', 'The migration did not land');
     }
-    const fresh = await readFreshVault(userId);
+    const fresh = await readFreshVault(store, userId);
     if (!(await masterVerifiesVault(master, fresh.vault, userId))) {
       throw new RecoveryKitError('failed', 'The vault key is no longer available');
     }
@@ -175,7 +199,7 @@ export async function prepareRecoveryKit({
     const ownRk = rk.slice();
     const ownMaster = master.slice();
     try {
-      const fresh = await readFreshVault(userId);
+      const fresh = await readFreshVault(store, userId);
       const current = fresh.vault.recoveryWrap?.wrappedKey ?? null;
       if (written !== null && current === written) {
         // The last attempt landed and only its confirmation was lost.
@@ -188,7 +212,7 @@ export async function prepareRecoveryKit({
       if (!(await masterVerifiesVault(ownMaster, fresh.vault, userId))) {
         throw new RecoveryKitError('changed', 'The vault key changed on another device');
       }
-      const recoveryVersion = (fresh.vault.recoveryWrap?.recoveryVersion ?? 0) + 1;
+      const recoveryVersion = nextRecoveryVersion(fresh.raw.recoveryWrap);
       const recoveryWrap = await wrapWithRecoveryKey(ownRk, ownMaster, userId, recoveryVersion);
 
       // Self-check before writing: the wrap must open with this key to these bytes.
@@ -203,12 +227,13 @@ export async function prepareRecoveryKit({
       if (done) throw new RecoveryKitError('failed', 'The recovery key was put away before saving');
 
       written = recoveryWrap.wrappedKey;
-      await writeMetadata({ vault: { ...fresh.raw, recoveryWrap } });
-
-      const after = await readFreshVault(userId);
-      if (after.vault.recoveryWrap?.wrappedKey !== recoveryWrap.wrappedKey) {
-        throw new RecoveryKitError('failed', 'The recovery wrap was not persisted');
-      }
+      await saveVault(
+        store,
+        userId,
+        fresh,
+        { ...fresh.row.data, vault: { ...fresh.raw, recoveryWrap } },
+        (vault) => vault.recoveryWrap?.wrappedKey === recoveryWrap.wrappedKey
+      );
 
       addReliabilityBreadcrumb({
         category: 'vault',
@@ -275,16 +300,18 @@ export type RecoveryUnlockResult =
  * the caller holds them back until `reset.setPassphrase` succeeds.
  */
 export async function recoveryUnlock({
+  store,
   recoveryKey,
   userId,
   salt,
   metadata,
 }: {
+  store: VaultStore;
   recoveryKey: string;
   userId: string;
   /** The legacy `encryption_salt`, decoded. Carried on the keys, as on every unlock. */
   salt: Uint8Array;
-  /** The metadata this client already holds. Used when the server cannot be read. */
+  /** The fields this client already holds. Used when the server cannot be read. */
   metadata: Record<string, unknown> | undefined;
 }): Promise<RecoveryUnlockResult> {
   const rk = parseRecoveryKey(recoveryKey);
@@ -295,7 +322,7 @@ export async function recoveryUnlock({
     // tab loaded is only there.
     let vault: VaultMetadata | null = null;
     try {
-      vault = (await readFreshVault(userId)).vault;
+      vault = (await readFreshVault(store, userId)).vault;
     } catch (err) {
       if (err instanceof RecoveryKitError && err.code === 'changed') throw err;
       const local = readVaultMetadata(metadata?.vault);
@@ -320,13 +347,14 @@ export async function recoveryUnlock({
       level: 'info',
       data: { source: 'recovery_unlock' },
     });
-    return { status: 'ok', keys, reset: createRecoveryReset(keys, vault, userId, salt) };
+    return { status: 'ok', keys, reset: createRecoveryReset(store, keys, vault, userId, salt) };
   } finally {
     rk.fill(0);
   }
 }
 
 function createRecoveryReset(
+  store: VaultStore,
   keys: DerivedKeys,
   unlockedVault: VaultMetadata,
   userId: string,
@@ -347,7 +375,7 @@ function createRecoveryReset(
     try {
       // Read before deriving, so a retry after a landed-but-unconfirmed write
       // builds on it with one Argon2id run, not two.
-      let fresh = await readFreshVault(userId);
+      let fresh = await readFreshVault(store, userId);
       if (fresh.vault.wrappedKey !== base.wrappedKey) {
         if (!ownWraps.has(fresh.vault.wrappedKey)) {
           throw new RecoveryKitError('changed', 'The passphrase was changed on another device');
@@ -364,7 +392,7 @@ function createRecoveryReset(
       });
 
       // Read again as late as possible: Argon2id ran above, and the write follows.
-      fresh = await readFreshVault(userId);
+      fresh = await readFreshVault(store, userId);
       if (fresh.vault.wrappedKey !== base.wrappedKey) {
         throw new RecoveryKitError('changed', 'The passphrase was changed on another device');
       }
@@ -375,16 +403,13 @@ function createRecoveryReset(
       // key-check retired. The stored recovery wrap is carried over untouched,
       // so whatever happens to this write the recovery key still opens the
       // vault.
-      await writeMetadata({
-        vault: { ...fresh.raw, ...next },
-        ...retiredLegacyKeyCheck,
-      });
-
-      const after = await readFreshVault(userId);
-      if (after.vault.wrappedKey !== next.wrappedKey) {
-        throw new RecoveryKitError('failed', 'The new passphrase was not persisted');
-      }
-      base = after.vault;
+      base = await saveVault(
+        store,
+        userId,
+        fresh,
+        { ...fresh.row.data, vault: { ...fresh.raw, ...next }, ...retiredLegacyKeyCheck },
+        (vault) => vault.wrappedKey === next.wrappedKey
+      );
       addReliabilityBreadcrumb({
         category: 'vault',
         message: 'New passphrase set after recovery',

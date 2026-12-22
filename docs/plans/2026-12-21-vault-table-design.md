@@ -4,7 +4,8 @@ Last verified: 2026-12-21
 # Move the vault into its own table (item 136)
 
 The design for roadmap item 136. Approved by the owner on 2026-12-21; the answers are under
-**Decisions**. Pull request 1 (the database) adds `add_account_vaults.sql`.
+**Decisions**. Pull request 1 (the database) added `add_account_vaults.sql`. Pull request 2
+(the web) moves the web and Android to the table.
 
 It replaces two parts of `2026-09-07-key-migration-and-rotation-design.md`: where the
 vault lives (§1.1) and how a write is made conditional (§4.1). The keys, wraps and key

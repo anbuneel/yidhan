@@ -6,7 +6,7 @@ import type { UseVaultSettingsResult } from '../hooks/useVaultSettings';
 // Tests for the Security tab. The recovery key status comes from the
 // account's vault metadata; the parsers are mocked so each case sets it directly.
 const mockUser: { user_metadata: Record<string, unknown>; app_metadata: Record<string, unknown>; email: string } = {
-  user_metadata: { vault: {} },
+  user_metadata: {},
   app_metadata: { provider: 'email' },
   email: 'writer@example.test',
 };
@@ -19,6 +19,9 @@ vi.mock('../contexts/AuthContext', () => ({
     updatePassword: vi.fn(),
     verifyPassword: vi.fn(),
   }),
+}));
+vi.mock('../contexts/EncryptionContext', () => ({
+  useOptionalEncryption: () => ({ storedVault: {} }),
 }));
 vi.mock('../lib/vaultMetadata', () => ({
   readVaultMetadata: () => ({ status: 'valid' }),

@@ -1,0 +1,130 @@
+/**
+ * An in-memory `account_vaults` for the vault tests (item 136), with the rules
+ * `add_account_vaults.sql` puts in the database: a user sees one row, an update has to
+ * name the stored revision, counters never go down, and setup is refused when a key
+ * already exists. The rules themselves are tested on Postgres in `supabase/tests/`.
+ *
+ * Make it inside `vi.hoisted`, so `vi.resetModules()` does not make a second one:
+ *
+ *   const { server } = await vi.hoisted(async () => {
+ *     const { createVaultServer } = await import('../test/accountVaultServer');
+ *     return { server: createVaultServer() };
+ *   });
+ *   vi.mock('../lib/supabase', () => ({ supabase: server.client }));
+ */
+
+import { vi } from 'vitest';
+
+type Data = Record<string, unknown>;
+interface Row { data: Data; revision: number }
+
+export interface VaultWrite {
+  kind: 'insert' | 'update';
+  data: Data;
+  /** The new revision an update asks for, and the one it filters on. */
+  revision?: number;
+  expected?: number;
+  userId?: string;
+}
+
+interface Answer { data: Row | null; error: { message: string; code: string } | null }
+
+/** What migration B leaves in `user_metadata`. A client that still reads it cannot unlock. */
+export const MOVED_METADATA = { encryption_salt: 'moved', vault: { version: 2 } };
+
+const COUNTERS = [['vault', 'wrapVersion'], ['vault', 'keyCheckVersion'], ['vault', 'recoveryWrap', 'recoveryVersion']];
+const at = (data: unknown, path: string[]): unknown =>
+  path.reduce<unknown>((value, key) => (value as Data | null | undefined)?.[key], data);
+
+const refused = (message: string, code = '23514'): Answer => ({ data: null, error: { message, code } });
+
+export function createVaultServer() {
+  const rows = new Map<string, Row>();
+  const account = { id: 'user-1', email: 'writer@example.com', user_metadata: {} as Data };
+
+  const apply = (write: VaultWrite): Answer => {
+    const stored = rows.get(account.id);
+    if (write.kind === 'insert') {
+      if (stored) return refused('duplicate key value violates unique constraint "account_vaults_pkey"', '23505');
+      if (account.user_metadata.encryption_salt || account.user_metadata.vault) {
+        return refused('account_vaults: this account already has a key in user_metadata');
+      }
+      rows.set(account.id, { data: structuredClone(write.data), revision: 1 });
+    } else {
+      // Row level security and the revision filter: no match is no row, not an error.
+      if (!stored || write.userId !== account.id || write.expected !== stored.revision) return { data: null, error: null };
+      if (write.revision !== stored.revision + 1) return refused('account_vaults: stale revision');
+      if (stored.data.vault && !write.data.vault) return refused('account_vaults: the vault cannot be removed');
+      for (const path of COUNTERS) {
+        const before = at(stored.data, path);
+        const after = at(write.data, path);
+        if (typeof before === 'number' && !(typeof after === 'number' && after >= before)) {
+          return refused(`account_vaults: ${path.at(-1)} cannot go down`);
+        }
+      }
+      rows.set(account.id, { data: structuredClone(write.data), revision: write.revision });
+    }
+    return { data: structuredClone(rows.get(account.id)!), error: null };
+  };
+
+  const select = (userId: string): Answer => ({
+    data: userId === account.id ? structuredClone(rows.get(userId) ?? null) : null,
+    error: null,
+  });
+
+  /** Every write that reached the server. Override once to fail one, or to lose its answer. */
+  const write = vi.fn<(write: VaultWrite) => Promise<Answer>>();
+  const read = vi.fn<(userId: string) => Promise<Answer>>();
+  const getUser = vi.fn();
+
+  const from = (table: string) => {
+    if (table !== 'account_vaults') throw new Error(`unexpected table: ${table}`);
+    return {
+      select: () => ({ eq: (_column: string, userId: string) => ({ maybeSingle: () => read(userId) }) }),
+      insert: ({ data }: { data: Data }) => ({ select: () => ({ single: () => write({ kind: 'insert', data }) }) }),
+      update: ({ data, revision }: Row) => ({
+        eq: (_userColumn: string, userId: string) => ({
+          eq: (_revisionColumn: string, expected: number) => ({
+            select: () => ({ maybeSingle: () => write({ kind: 'update', data, revision, expected, userId }) }),
+          }),
+        }),
+      }),
+    };
+  };
+
+  return {
+    client: { auth: { getUser }, from },
+    account,
+    write,
+    read,
+    getUser,
+    apply,
+    select,
+    /** The signed-in user, as the auth context hands it over. */
+    user: () => structuredClone(account),
+    /** The row's fields. Assigning them is another device's write: the revision moves. */
+    get data(): Data { return rows.get(account.id)?.data ?? {}; },
+    set data(data: Data) {
+      rows.set(account.id, { data: structuredClone(data), revision: (rows.get(account.id)?.revision ?? 0) + 1 });
+    },
+    get revision(): number { return rows.get(account.id)?.revision ?? 0; },
+    /** Sign in as `id`. With `data` the account is set up; without, it is new. */
+    reset(id: string, data?: Data) {
+      rows.clear();
+      account.id = id;
+      account.user_metadata = data ? structuredClone(MOVED_METADATA) : {};
+      if (data) rows.set(id, { data: structuredClone(data), revision: 1 });
+      write.mockReset().mockImplementation(async (sent) => apply(sent));
+      read.mockReset().mockImplementation(async (userId) => select(userId));
+      getUser.mockReset().mockImplementation(async () => ({ data: { user: structuredClone(account) }, error: null }));
+    },
+  };
+}
+
+/** Drop the device's copy of the row, so the next launch waits for the server's. */
+export function forgetVaultCopies(): void {
+  const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? '');
+  for (const key of keys) {
+    if (key.endsWith('-vault-copy')) localStorage.removeItem(key);
+  }
+}

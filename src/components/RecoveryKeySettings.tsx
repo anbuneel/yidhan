@@ -10,14 +10,13 @@ import { RecoveryKeyKit } from './RecoveryKeyKit';
  */
 export function RecoveryKeySettings() {
   const { user } = useAuth();
-  const { prepareRecoveryKit } = useEncryption();
+  const { prepareRecoveryKit, storedVault } = useEncryption();
   const [isOpen, setIsOpen] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  const vault = (user?.user_metadata as Record<string, unknown> | undefined)?.vault;
-  const vaultRead = readVaultMetadata(vault);
+  const vaultRead = readVaultMetadata(storedVault);
   const recovery = vaultRead.status === 'valid'
-    ? readRecoveryWrap((vault as Record<string, unknown>).recoveryWrap)
+    ? readRecoveryWrap((storedVault as Record<string, unknown>).recoveryWrap)
     : { status: 'absent' as const };
   const hasKey = recovery.status === 'valid';
   // A vault or a recovery wrap from a newer app: leave it alone.

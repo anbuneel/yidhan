@@ -96,7 +96,7 @@ function recordFailedUnlockAttempt(userId: string | null): UnlockLockoutState {
 }
 
 export function PassphraseUnlock() {
-  const { unlockWithPassphrase, lockVault } = useEncryption();
+  const { unlockWithPassphrase, lockVault, storedVault } = useEncryption();
   const { user, signOut } = useAuth();
   const userId = user?.id ?? null;
   const vaultSettings = useVaultSettings(user?.id ?? null);
@@ -107,10 +107,9 @@ export function PassphraseUnlock() {
   const [lockoutNow, setLockoutNow] = useState(() => Date.now());
   const [useRecoveryKey, setUseRecoveryKey] = useState(false);
   // Only for the wording. The recovery-key option is always offered: this tab's
-  // metadata can predate a key made on another device, and the form reads the
+  // copy can predate a key made on another device, and the form reads the
   // server's vault and says so when there is none.
-  const canUseRecoveryKey = (user?.user_metadata?.vault as { recoveryWrap?: unknown } | undefined)
-    ?.recoveryWrap != null;
+  const canUseRecoveryKey = (storedVault as { recoveryWrap?: unknown } | null | undefined)?.recoveryWrap != null;
   const isLockedOut = lockoutState.lockedUntil !== null && lockoutState.lockedUntil > lockoutNow;
   const remainingLockoutSeconds = isLockedOut
     ? Math.max(1, Math.ceil((lockoutState.lockedUntil! - lockoutNow) / 1000))

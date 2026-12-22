@@ -1,8 +1,8 @@
 /**
  * Item 26: the recovery kit, through the real provider with real Web Crypto and
- * real Argon2id. Only Supabase auth and the auth context are faked, by a single
- * in-memory `user_metadata` that plays the server. The Supabase mock has no
- * tables, so any note write would throw: that is part of 26-T4.
+ * real Argon2id. Only Supabase and the auth context are faked, by the in-memory
+ * `account_vaults` in `src/test/accountVaultServer.ts`. It has no other table, so any
+ * note write would throw: that is part of 26-T4.
  *
  * Test ids refer to §5 of docs/plans/2026-09-07-key-migration-and-rotation-design.md.
  */
@@ -22,26 +22,22 @@ beforeAll(() => {
   }
 });
 
-const { mockUseAuth, mockUpdateUser, mockGetUser, mockReportReliabilityIssue, mockAddBreadcrumb } = vi.hoisted(() => ({
+const { mockUseAuth, mockReportReliabilityIssue, mockAddBreadcrumb } = vi.hoisted(() => ({
   mockUseAuth: vi.fn(),
-  mockUpdateUser: vi.fn(),
-  mockGetUser: vi.fn(),
   mockReportReliabilityIssue: vi.fn(),
   mockAddBreadcrumb: vi.fn(),
 }));
+
+const { server } = await vi.hoisted(async () => {
+  const { createVaultServer } = await import('../test/accountVaultServer');
+  return { server: createVaultServer() };
+});
 
 vi.mock('./AuthContext', () => ({
   useAuth: () => mockUseAuth(),
 }));
 
-vi.mock('../lib/supabase', () => ({
-  supabase: {
-    auth: {
-      updateUser: mockUpdateUser,
-      getUser: mockGetUser,
-    },
-  },
-}));
+vi.mock('../lib/supabase', () => ({ supabase: server.client }));
 
 vi.mock('../utils/reliabilityTelemetry', () => ({
   addReliabilityBreadcrumb: mockAddBreadcrumb,
@@ -70,22 +66,12 @@ const USER_ID = '660e8400-e29b-41d4-a716-446655440001';
 const NOTE_ID = '550e8400-e29b-41d4-a716-446655440000';
 const LEGACY_SALT = new Uint8Array([9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 1, 2, 3, 4, 5, 6]);
 
-let server: Record<string, unknown>;
 let legacyKeys: DerivedKeys;
 let legacyMetadata: Record<string, unknown>;
 let migratedVault: VaultMetadata;
 let noteRow: EncryptedNote;
 /** The provider's current value, updated after every render. */
 const h = { ctx: null as unknown as ReturnType<typeof useEncryption> };
-let generation = 0;
-
-function serverUser() {
-  return { id: USER_ID, email: 'writer@example.com', user_metadata: structuredClone(server) };
-}
-
-function applyUpdate({ data }: { data: Record<string, unknown> }) {
-  server = { ...server, ...structuredClone(data) };
-}
 
 function Harness() {
   const value = useEncryption();
@@ -95,18 +81,21 @@ function Harness() {
   return null;
 }
 
-function openApp() {
-  mockUseAuth.mockReturnValue({ user: serverUser() });
-  return render(
+async function openApp() {
+  mockUseAuth.mockReturnValue({ user: server.user() });
+  const app = render(
     <EncryptionProvider>
       <Harness />
     </EncryptionProvider>
   );
+  // The first read has answered: nothing below runs on the boot screen.
+  await waitFor(() => expect(h.ctx.vaultStatus).not.toBe('loading'));
+  return app;
 }
 
 /** Hand the provider the server's current user, as AuthContext does on USER_UPDATED. */
-function refreshAuth(app: ReturnType<typeof openApp>) {
-  mockUseAuth.mockReturnValue({ user: serverUser() });
+function refreshAuth(app: Awaited<ReturnType<typeof openApp>>) {
+  mockUseAuth.mockReturnValue({ user: server.user() });
   app.rerender(
     <EncryptionProvider>
       <Harness />
@@ -115,7 +104,7 @@ function refreshAuth(app: ReturnType<typeof openApp>) {
 }
 
 function serverVault(): VaultMetadata {
-  const read = readVaultMetadata(server.vault);
+  const read = readVaultMetadata(server.data.vault);
   if (read.status !== 'valid') throw new Error(`vault is ${read.status}`);
   return read.vault;
 }
@@ -149,7 +138,7 @@ function telemetryText(): string {
 /** A passphrase unlock as a fresh tab would do it: no session to restore. */
 async function freshPassphraseUnlock(passphrase: string): Promise<boolean> {
   sessionStorage.clear();
-  const app = openApp();
+  const app = await openApp();
   let ok = false;
   await act(async () => { ok = await h.ctx.unlockWithPassphrase(passphrase); });
   app.unmount();
@@ -179,26 +168,15 @@ beforeAll(async () => {
 beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
-  server = { ...legacyMetadata, vault: structuredClone(migratedVault) };
-  mockUpdateUser.mockReset();
-  mockGetUser.mockReset();
+  server.reset(USER_ID, { ...legacyMetadata, vault: migratedVault });
   mockReportReliabilityIssue.mockReset();
   mockAddBreadcrumb.mockReset();
-  const current = ++generation;
-  mockUpdateUser.mockImplementation(async (arg: { data: Record<string, unknown> }) => {
-    if (current !== generation) {
-      return { data: { user: null }, error: { message: 'write from an earlier test' } };
-    }
-    applyUpdate(arg);
-    return { data: { user: serverUser() }, error: null };
-  });
-  mockGetUser.mockImplementation(async () => ({ data: { user: serverUser() }, error: null }));
 });
 
 describe('recovery kit (item 26)', () => {
   it('26-T2 + 26-T4: kit, forgotten passphrase, recovery key, new passphrase; the old wrap is gone and no note changed', async () => {
     const rowBefore = JSON.stringify(noteRow);
-    const app = openApp();
+    const app = await openApp();
     await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
     expect(h.ctx.recoveryScreen).toBe('offer');
 
@@ -235,10 +213,10 @@ describe('recovery kit (item 26)', () => {
     expect(newVault.keyCheckVersion).toBe(oldVault.keyCheckVersion + 1);
     expect(newVault.wrappedKey).not.toBe(oldVault.wrappedKey);
     expect(newVault.recoveryWrap).toEqual(oldVault.recoveryWrap);
-    const resetWrite = mockUpdateUser.mock.calls.at(-1)![0].data;
-    expect(Object.keys(resetWrite).sort()).toEqual([
-      'encryption_key_check', 'encryption_key_check_iv', 'encryption_key_check_version', 'vault',
-    ]);
+    // The salt stays; the legacy key-check is a retired one now.
+    const resetWrite = server.write.mock.calls.at(-1)![0].data;
+    expect(resetWrite.encryption_salt).toBe(legacyMetadata.encryption_salt);
+    expect(resetWrite.encryption_key_check).not.toBe(legacyMetadata.encryption_key_check);
     app.unmount();
 
     // The old passphrase no longer opens, on the vault or on the legacy fallback.
@@ -247,8 +225,8 @@ describe('recovery kit (item 26)', () => {
     const derivedOld = await deriveKeys(PASSPHRASE, LEGACY_SALT);
     expect(await verifyKeyCheck(
       derivedOld.encryptionKey,
-      server.encryption_key_check as string,
-      server.encryption_key_check_iv as string,
+      server.data.encryption_key_check as string,
+      server.data.encryption_key_check_iv as string,
       USER_ID,
       2
     )).toBe(false);
@@ -257,7 +235,7 @@ describe('recovery kit (item 26)', () => {
 
     // The recovery key still opens.
     sessionStorage.clear();
-    openApp();
+    await openApp();
     await act(async () => { status = await h.ctx.unlockWithRecoveryKey(recoveryKey); });
     expect(status).toBe('ok');
 
@@ -269,7 +247,7 @@ describe('recovery kit (item 26)', () => {
   }, 90_000);
 
   it('26-T3: the key is shown once; after saving, nothing can show it again', async () => {
-    openApp();
+    await openApp();
     await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
     let kit!: PreparedRecoveryKit;
     await act(async () => { kit = await h.ctx.prepareRecoveryKit(); });
@@ -279,7 +257,7 @@ describe('recovery kit (item 26)', () => {
     // A second save of the same kit is refused: it was put away.
     await expect(kit.commit()).rejects.toThrow();
     // Not stored anywhere on the device, nor on the server.
-    const stored = JSON.stringify({ ...sessionStorage, ...localStorage }) + JSON.stringify(server);
+    const stored = JSON.stringify({ ...sessionStorage, ...localStorage }) + JSON.stringify(server.data);
     expect(stored).not.toContain(recoveryKey);
     expect(stored).not.toContain(recoveryKey.replace(/-/g, ''));
     // The context holds no copy of it.
@@ -288,18 +266,18 @@ describe('recovery kit (item 26)', () => {
   }, 30_000);
 
   it('a kit that is never confirmed writes nothing', async () => {
-    openApp();
+    await openApp();
     await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
     let kit!: PreparedRecoveryKit;
     await act(async () => { kit = await h.ctx.prepareRecoveryKit(); });
     kit.discard();
     await expect(kit.commit()).rejects.toThrow();
-    expect(mockUpdateUser).not.toHaveBeenCalled();
+    expect(server.write).not.toHaveBeenCalled();
     expect(serverVault().recoveryWrap).toBeUndefined();
   }, 30_000);
 
   it('a new kit replaces the old one, and the old key stops opening', async () => {
-    const app = openApp();
+    const app = await openApp();
     await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
     const first = await makeKit();
     const second = await makeKit(true);
@@ -314,7 +292,7 @@ describe('recovery kit (item 26)', () => {
   }, 30_000);
 
   it('does not offer a recovery key after a restore, after a recovery unlock, or when one exists', async () => {
-    let app = openApp();
+    let app = await openApp();
     await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
     expect(h.ctx.recoveryScreen).toBe('offer');
     // A lock clears the offer: it never shows over the unlock screen.
@@ -328,14 +306,14 @@ describe('recovery kit (item 26)', () => {
     app.unmount();
 
     // A refresh restores from sessionStorage: no passphrase, no offer.
-    app = openApp();
+    app = await openApp();
     await waitFor(() => expect(h.ctx.isUnlocked).toBe(true));
     expect(h.ctx.recoveryScreen).not.toBe('offer');
     app.unmount();
 
     // A passphrase unlock on an account that already has one: no offer.
     sessionStorage.clear();
-    app = openApp();
+    app = await openApp();
     await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
     expect(h.ctx.recoveryScreen).not.toBe('offer');
 
@@ -348,22 +326,22 @@ describe('recovery kit (item 26)', () => {
   }, 90_000);
 
   it('an account that has not migrated migrates first, then saves the recovery key', async () => {
-    server = { ...legacyMetadata };
-    openApp();
+    server.reset(USER_ID, legacyMetadata);
+    await openApp();
     await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
     expect(h.ctx.recoveryScreen).toBe('offer');
     // prepareRecoveryKit waits for the migration this unlock started.
     const recoveryKey = await makeKit();
     const vault = serverVault();
     expect(vault.recoveryWrap).toBeDefined();
-    const writes = mockUpdateUser.mock.calls.map(([arg]) => arg.data.vault);
+    const writes = server.write.mock.calls.map(([sent]) => sent.data.vault as VaultMetadata);
     expect(writes[0].recoveryWrap).toBeUndefined();
     expect(writes[1].recoveryWrap).toBeDefined();
     expect(recoveryKey).toMatch(/^([A-Z2-7]{4}-){12}[A-Z2-7]{4}$/);
   }, 60_000);
 
   it('refuses a wrong, malformed or absent recovery key without unlocking', async () => {
-    const app = openApp();
+    const app = await openApp();
     let status = '';
     // No recovery wrap on the account yet.
     await act(async () => { status = await h.ctx.unlockWithRecoveryKey('AAAA-'.repeat(12) + 'AAAA'); });
@@ -383,34 +361,34 @@ describe('recovery kit (item 26)', () => {
   }, 30_000);
 
   it('a failed reset write changes nothing: the old passphrase and the recovery key both still open', async () => {
-    const app = openApp();
+    const app = await openApp();
     await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
     const recoveryKey = await makeKit();
-    const before = JSON.stringify(server);
+    const before = JSON.stringify(server.data);
     act(() => h.ctx.lockVault('manual'));
     refreshAuth(app);
     await act(async () => { await h.ctx.unlockWithRecoveryKey(recoveryKey); });
 
-    mockUpdateUser.mockImplementationOnce(async () => ({ data: { user: null }, error: { message: 'offline' } }));
+    server.write.mockImplementationOnce(async () => ({ data: null, error: { message: 'offline', code: '' } }));
     await act(async () => {
       await expect(h.ctx.setPassphraseAfterRecovery(NEW_PASSPHRASE)).rejects.toMatchObject({ code: 'failed' });
     });
     // Still pending, still locked, nothing on the server moved.
     expect(h.ctx.recoveryScreen).toBe('reset');
     expect(h.ctx.isUnlocked).toBe(false);
-    expect(JSON.stringify(server)).toBe(before);
+    expect(JSON.stringify(server.data)).toBe(before);
     app.unmount();
 
     expect(await freshPassphraseUnlock(PASSPHRASE)).toBe(true);
     sessionStorage.clear();
-    openApp();
+    await openApp();
     let status = '';
     await act(async () => { status = await h.ctx.unlockWithRecoveryKey(recoveryKey); });
     expect(status).toBe('ok');
   }, 60_000);
 
   it('a reset write that landed but reported an error is recognised on retry', async () => {
-    const app = openApp();
+    const app = await openApp();
     await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
     const recoveryKey = await makeKit();
     const wrapVersion = serverVault().wrapVersion;
@@ -418,9 +396,9 @@ describe('recovery kit (item 26)', () => {
     refreshAuth(app);
     await act(async () => { await h.ctx.unlockWithRecoveryKey(recoveryKey); });
 
-    mockUpdateUser.mockImplementationOnce(async (arg: { data: Record<string, unknown> }) => {
-      applyUpdate(arg);
-      return { data: { user: null }, error: { message: 'network error after commit' } };
+    server.write.mockImplementationOnce(async (sent) => {
+      server.apply(sent);
+      return { data: null, error: { message: 'network error after commit', code: '' } };
     });
     await act(async () => {
       await expect(h.ctx.setPassphraseAfterRecovery(NEW_PASSPHRASE)).rejects.toMatchObject({ code: 'failed' });
@@ -436,7 +414,7 @@ describe('recovery kit (item 26)', () => {
   }, 90_000);
 
   it('a passphrase changed on another device in the meantime is not overwritten', async () => {
-    const app = openApp();
+    const app = await openApp();
     await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
     const recoveryKey = await makeKit();
     act(() => h.ctx.lockVault('manual'));
@@ -444,23 +422,23 @@ describe('recovery kit (item 26)', () => {
     await act(async () => { await h.ctx.unlockWithRecoveryKey(recoveryKey); });
 
     // Another device re-wraps: a different wrappedKey at the next version.
-    const other = structuredClone(server.vault) as Record<string, unknown>;
+    const other = structuredClone(server.data.vault) as Record<string, unknown>;
     other.wrapVersion = (other.wrapVersion as number) + 1;
     other.wrappedKey = btoa(String.fromCharCode(...new Uint8Array(80).fill(3)));
-    server = { ...server, vault: other };
-    const before = JSON.stringify(server);
+    server.data = { ...server.data, vault: other };
+    const before = JSON.stringify(server.data);
 
     await act(async () => {
       await expect(h.ctx.setPassphraseAfterRecovery(NEW_PASSPHRASE)).rejects.toMatchObject({ code: 'changed' });
     });
-    expect(JSON.stringify(server)).toBe(before);
+    expect(JSON.stringify(server.data)).toBe(before);
     // Still pending, so the screen can say why; trying again does not overwrite either.
     expect(h.ctx.recoveryScreen).toBe('reset');
     expect(h.ctx.isUnlocked).toBe(false);
     await act(async () => {
       await expect(h.ctx.setPassphraseAfterRecovery(NEW_PASSPHRASE)).rejects.toMatchObject({ code: 'changed' });
     });
-    expect(JSON.stringify(server)).toBe(before);
+    expect(JSON.stringify(server.data)).toBe(before);
     // Cancel leaves the recovery and drops the held keys.
     act(() => h.ctx.cancelRecovery());
     expect(h.ctx.recoveryScreen).not.toBe('reset');
@@ -468,7 +446,7 @@ describe('recovery kit (item 26)', () => {
   }, 60_000);
 
   it('a lock while the reset is pending drops the held keys', async () => {
-    const app = openApp();
+    const app = await openApp();
     await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
     const recoveryKey = await makeKit();
     act(() => h.ctx.lockVault('manual'));
@@ -484,29 +462,29 @@ describe('recovery kit (item 26)', () => {
   }, 30_000);
 
   it('the new passphrase must meet the passphrase policy', async () => {
-    const app = openApp();
+    const app = await openApp();
     await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
     const recoveryKey = await makeKit();
     act(() => h.ctx.lockVault('manual'));
     refreshAuth(app);
     await act(async () => { await h.ctx.unlockWithRecoveryKey(recoveryKey); });
-    const writes = mockUpdateUser.mock.calls.length;
+    const writes = server.write.mock.calls.length;
     await act(async () => {
       await expect(h.ctx.setPassphraseAfterRecovery('short')).rejects.toThrow();
     });
-    expect(mockUpdateUser.mock.calls.length).toBe(writes);
+    expect(server.write.mock.calls.length).toBe(writes);
     expect(h.ctx.recoveryScreen).toBe('reset');
   }, 30_000);
 
   describe('review findings', () => {
     it('a lock while the new passphrase is being saved never writes a vault of zeroed key bytes', async () => {
-      const app = openApp();
+      const app = await openApp();
       await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
       const recoveryKey = await makeKit();
       act(() => h.ctx.lockVault('manual'));
       refreshAuth(app);
       await act(async () => { await h.ctx.unlockWithRecoveryKey(recoveryKey); });
-      const before = JSON.stringify(server);
+      const before = JSON.stringify(server.data);
 
       let saving!: Promise<void>;
       act(() => { saving = h.ctx.setPassphraseAfterRecovery(NEW_PASSPHRASE); });
@@ -514,13 +492,13 @@ describe('recovery kit (item 26)', () => {
       act(() => h.ctx.lockVault('sign-out'));
       await act(async () => { await expect(saving).rejects.toThrow(); });
 
-      expect(JSON.stringify(server)).toBe(before);
+      expect(JSON.stringify(server.data)).toBe(before);
       app.unmount();
       expect(await freshPassphraseUnlock(PASSPHRASE)).toBe(true);
     }, 60_000);
 
     it('a kit put away while saving never writes a wrap of zeroed bytes', async () => {
-      openApp();
+      await openApp();
       await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
       let kit!: PreparedRecoveryKit;
       await act(async () => { kit = await h.ctx.prepareRecoveryKit(); });
@@ -531,7 +509,7 @@ describe('recovery kit (item 26)', () => {
     }, 30_000);
 
     it('does not silently replace a recovery key made on another device', async () => {
-      const app = openApp();
+      const app = await openApp();
       await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
       const first = await makeKit();
       // This tab's offer was decided before the other key existed.
@@ -550,7 +528,7 @@ describe('recovery kit (item 26)', () => {
     }, 30_000);
 
     it('a kit whose stored wrap changed after it was shown is not saved over it', async () => {
-      openApp();
+      await openApp();
       await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
       let kit!: PreparedRecoveryKit;
       await act(async () => { kit = await h.ctx.prepareRecoveryKit(); });
@@ -566,9 +544,9 @@ describe('recovery kit (item 26)', () => {
     }, 30_000);
 
     it('a failed migration shows no recovery key that could never be saved', async () => {
-      server = { ...legacyMetadata };
-      mockUpdateUser.mockImplementationOnce(async () => ({ data: { user: null }, error: { message: 'offline' } }));
-      openApp();
+      server.reset(USER_ID, legacyMetadata);
+      server.write.mockImplementationOnce(async () => ({ data: null, error: { message: 'offline', code: '' } }));
+      await openApp();
       await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
       expect(h.ctx.recoveryScreen).toBe('offer');
       await act(async () => {
@@ -577,13 +555,13 @@ describe('recovery kit (item 26)', () => {
     }, 30_000);
 
     it('a kit write that landed but reported an error is recognised on retry', async () => {
-      openApp();
+      await openApp();
       await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
       let kit!: PreparedRecoveryKit;
       await act(async () => { kit = await h.ctx.prepareRecoveryKit(); });
-      mockUpdateUser.mockImplementationOnce(async (arg: { data: Record<string, unknown> }) => {
-        applyUpdate(arg);
-        return { data: { user: null }, error: { message: 'network error after commit' } };
+      server.write.mockImplementationOnce(async (sent) => {
+        server.apply(sent);
+        return { data: null, error: { message: 'network error after commit', code: '' } };
       });
       await act(async () => { await expect(kit.commit()).rejects.toMatchObject({ code: 'failed' }); });
       const stored = serverVault().recoveryWrap;
@@ -592,19 +570,19 @@ describe('recovery kit (item 26)', () => {
       expect(serverVault().recoveryWrap).toEqual(stored);
     }, 30_000);
   
-    /** Hold the next getUser until released: a slow recovery lookup. */
+    /** Hold the next read of the row until released: a slow recovery lookup. */
     function slowNextLookup() {
       let release!: () => void;
       const gate = new Promise<void>((resolve) => { release = resolve; });
-      mockGetUser.mockImplementationOnce(async () => {
+      server.read.mockImplementationOnce(async (userId) => {
         await gate;
-        return { data: { user: serverUser() }, error: null };
+        return server.select(userId);
       });
       return () => release();
     }
 
     it('a recovery lookup that finishes after a passphrase unlock does not take over the library', async () => {
-      const app = openApp();
+      const app = await openApp();
       await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
       const recoveryKey = await makeKit();
       act(() => h.ctx.lockVault('manual'));
@@ -612,7 +590,10 @@ describe('recovery kit (item 26)', () => {
 
       const release = slowNextLookup();
       let late!: Promise<string>;
+      const reads = server.read.mock.calls.length;
       act(() => { late = h.ctx.unlockWithRecoveryKey(recoveryKey); });
+      // The held read is the recovery's, not the one the passphrase unlock makes.
+      await waitFor(() => expect(server.read.mock.calls.length).toBe(reads + 1));
       // The writer gives up on the recovery key and unlocks with the passphrase.
       await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
       expect(h.ctx.isUnlocked).toBe(true);
@@ -624,7 +605,7 @@ describe('recovery kit (item 26)', () => {
     }, 30_000);
 
     it('a recovery lookup that finishes after a manual lock installs no held keys', async () => {
-      const app = openApp();
+      const app = await openApp();
       await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
       const recoveryKey = await makeKit();
       act(() => h.ctx.lockVault('manual'));
@@ -643,9 +624,61 @@ describe('recovery kit (item 26)', () => {
   });
 });
 
+/** Another device's write lands after this one has read the row and before it writes. */
+function otherDeviceWritesFirst(change: (vault: Record<string, unknown>) => Record<string, unknown>) {
+  server.write.mockImplementationOnce(async (sent) => {
+    server.data = { ...server.data, vault: change(server.data.vault as Record<string, unknown>) };
+    return server.apply(sent);
+  });
+}
+
+describe('two devices write at once (item 136, T2)', () => {
+  it('a new recovery key loses to a passphrase change, says so, and saves on the retry without undoing it', async () => {
+    const app = await openApp();
+    await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
+    let kit!: PreparedRecoveryKit;
+    await act(async () => { kit = await h.ctx.prepareRecoveryKit(); });
+    otherDeviceWritesFirst((vault) => ({ ...vault, wrapVersion: 7 }));
+    await act(async () => { await expect(kit.commit()).rejects.toMatchObject({ code: 'changed' }); });
+    expect(serverVault().recoveryWrap).toBeUndefined();
+    expect(serverVault().wrapVersion).toBe(7);
+
+    await act(async () => { await kit.commit(); });
+    expect(serverVault().recoveryWrap?.recoveryVersion).toBe(1);
+    expect(serverVault().wrapVersion).toBe(7);
+    app.unmount();
+  }, 30_000);
+
+  it('a passphrase reset loses to a new recovery key, and does not undo it', async () => {
+    const app = await openApp();
+    await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
+    const recoveryKey = await makeKit();
+    act(() => h.ctx.lockVault('manual'));
+    await act(async () => { await h.ctx.unlockWithRecoveryKey(recoveryKey); });
+    const theirs = { ...serverVault().recoveryWrap, recoveryVersion: 2, wrappedKey: toBase64(new Uint8Array(80).fill(9)) };
+    otherDeviceWritesFirst((vault) => ({ ...vault, recoveryWrap: theirs }));
+    await act(async () => {
+      await expect(h.ctx.setPassphraseAfterRecovery(NEW_PASSPHRASE)).rejects.toMatchObject({ code: 'changed' });
+    });
+    expect(serverVault().recoveryWrap).toEqual(theirs);
+    expect(h.ctx.isUnlocked).toBe(false);
+    app.unmount();
+    expect(await freshPassphraseUnlock(PASSPHRASE)).toBe(true);
+  }, 60_000);
+
+  it('a damaged recovery wrap is replaced with the next number, not with 1', async () => {
+    server.data = { ...server.data, vault: { ...migratedVault, recoveryWrap: { version: 1, recoveryVersion: 4 } } };
+    const app = await openApp();
+    await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
+    await makeKit();
+    expect(serverVault().recoveryWrap?.recoveryVersion).toBe(5);
+    app.unmount();
+  }, 30_000);
+});
+
 describe('a cancelled derivation (shell-size plan C1)', () => {
   it('saving a new passphrase after recovery: rethrown as a cancellation, not reported, nothing written', async () => {
-    const app = openApp();
+    const app = await openApp();
     await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
     const recoveryKey = await makeKit();
     act(() => h.ctx.lockVault('manual'));
@@ -653,7 +686,7 @@ describe('a cancelled derivation (shell-size plan C1)', () => {
     let status = '';
     await act(async () => { status = await h.ctx.unlockWithRecoveryKey(recoveryKey); });
     expect(status).toBe('ok');
-    const vaultBefore = JSON.stringify(server.vault);
+    const vaultBefore = JSON.stringify(server.data.vault);
     mockReportReliabilityIssue.mockClear();
 
     // What a lock mid-derivation makes deriveArgon2id throw.
@@ -664,7 +697,7 @@ describe('a cancelled derivation (shell-size plan C1)', () => {
     });
     expect(failure).toBeInstanceOf(KdfCancelledError);
     expect(mockReportReliabilityIssue).not.toHaveBeenCalled();
-    expect(JSON.stringify(server.vault)).toBe(vaultBefore);
+    expect(JSON.stringify(server.data.vault)).toBe(vaultBefore);
     expect(h.ctx.isUnlocked).toBe(false);
     app.unmount();
   }, 30_000);
@@ -674,7 +707,7 @@ describe('when the hash-wasm chunk does not load (item 61, step 7)', () => {
   const chunkFailure = () => new KdfLoadError(new TypeError('Failed to fetch dynamically imported module'));
 
   it('a passphrase unlock throws a retryable error, not a wrong passphrase, and the retry unlocks', async () => {
-    const app = openApp();
+    const app = await openApp();
     vi.mocked(deriveArgon2id).mockRejectedValueOnce(chunkFailure());
     let failure: unknown;
     await act(async () => {
@@ -694,7 +727,7 @@ describe('when the hash-wasm chunk does not load (item 61, step 7)', () => {
   }, 30_000);
 
   it('saving a new passphrase after a recovery unlock throws, writes nothing, and the retry saves', async () => {
-    const app = openApp();
+    const app = await openApp();
     await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
     const recoveryKey = await makeKit();
     act(() => h.ctx.lockVault('manual'));
@@ -702,7 +735,7 @@ describe('when the hash-wasm chunk does not load (item 61, step 7)', () => {
     let status = '';
     await act(async () => { status = await h.ctx.unlockWithRecoveryKey(recoveryKey); });
     expect(status).toBe('ok');
-    const writesBefore = mockUpdateUser.mock.calls.length;
+    const writesBefore = server.write.mock.calls.length;
 
     vi.mocked(deriveArgon2id).mockRejectedValueOnce(chunkFailure());
     let failure: unknown;
@@ -715,13 +748,17 @@ describe('when the hash-wasm chunk does not load (item 61, step 7)', () => {
     // The reset path reports every failure as 'failed', which the reset screen
     // shows as "Try again" (RecoveryPassphraseReset.tsx).
     expect(failure).toMatchObject({ name: 'RecoveryKitError', code: 'failed' });
-    expect(mockUpdateUser.mock.calls.length).toBe(writesBefore);
+    expect(server.write.mock.calls.length).toBe(writesBefore);
     expect(h.ctx.recoveryScreen).toBe('reset');
     expect(h.ctx.isUnlocked).toBe(false);
 
-    // Offline, the same failure is the offline case, which says nothing changed.
-    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    vi.mocked(deriveArgon2id).mockRejectedValueOnce(chunkFailure());
+    // When the connection drops during the derivation, the same failure is the
+    // offline case, which says nothing changed.
+    const onLine = vi.spyOn(navigator, 'onLine', 'get');
+    vi.mocked(deriveArgon2id).mockImplementationOnce(async () => {
+      onLine.mockReturnValue(false);
+      throw chunkFailure();
+    });
     await act(async () => {
       await h.ctx.setPassphraseAfterRecovery(NEW_PASSPHRASE).then(
         () => { failure = 'resolved'; },
@@ -730,7 +767,7 @@ describe('when the hash-wasm chunk does not load (item 61, step 7)', () => {
     });
     onLine.mockRestore();
     expect(failure).toMatchObject({ name: 'RecoveryKitError', code: 'offline' });
-    expect(mockUpdateUser.mock.calls.length).toBe(writesBefore);
+    expect(server.write.mock.calls.length).toBe(writesBefore);
 
     await act(async () => { await h.ctx.setPassphraseAfterRecovery(NEW_PASSPHRASE); });
     expect(h.ctx.isUnlocked).toBe(true);
