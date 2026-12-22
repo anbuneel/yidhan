@@ -19,6 +19,35 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-22 — Web sign-out always ends the session on this device, with or without the server
+
+**Status:** Active
+
+**Why:** `supabase.auth.signOut()` sends its request first and keeps the stored session if
+that fails, even with `scope: 'local'`. The app ignored the error, after it had deleted the
+offline notes, so an offline sign-out left the reader signed in to an empty library.
+
+**Decision:** The app no longer calls `supabase.auth.signOut()`. `src/services/endSession.ts`
+sends the sign-out for the token it holds, waits at most 5 seconds, and asks nothing when
+the browser says it is offline. Then it removes the stored session itself, whatever the
+answer. The result with a connection is unchanged: every session of the account ends.
+Without one, only this device signs out, and the server's record of this session stays
+until it expires or a later sign-out ends it. Other tabs hear of it through the `storage`
+event. A refresh that was already running can store the session again; it is recognised by
+its `session_id`, removed, and ended on the server.
+
+**Rejected:**
+- *Refusing to sign out while offline.* Someone leaving a shared computer must be able to.
+- *Calling `signOut()` and giving up on it after 5 seconds.* It keeps running, waits for the
+  auth client's lock, and ends whichever session is stored by then. The review reproduced it
+  ending a new sign-in.
+- *Keeping the token to end the session later.* A token kept after sign-out is what
+  sign-out is meant to remove.
+- *Asking before unsynced notes are deleted.* The web still does not
+  (2026-12-14, iOS editing turns on for real accounts).
+
+---
+
 ## 2026-12-21 — The vault moves to its own table, in two migrations with no window for old clients
 
 **Status:** Active

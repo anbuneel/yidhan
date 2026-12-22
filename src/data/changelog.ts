@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.41.2', date: '2026-12-22', changes: [
+    { type: 'fix', text: 'Signing out now works with no connection. Before, the notes on the device were removed but you stayed signed in, to an empty library. Other devices stay signed in if you sign out while offline' },
+  ] },
   { version: '3.41.1', date: '2026-12-21', changes: [
     { type: 'fix', text: 'Signing in on a new browser or Android device now brings down your whole library. With more than 1,000 notes, the older ones could be missing on that device, though they were always safe on the server. The app reads your library once more the next time it opens, so a device that missed some gets them back' },
   ] },

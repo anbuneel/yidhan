@@ -89,7 +89,7 @@ holds ciphertext and no key. `expires_at` is capped at 30 days in the database.
 | `auth.signInWithPassword` | Email, password |
 | `auth.signInWithOAuth` | Provider name; the redirect happens at the provider |
 | `auth.resetPasswordForEmail` | Email |
-| `auth.signOut`, `auth.getSession`, `auth.getUser` | The session token |
+| `auth.admin.signOut` (sign-out), `auth.getSession`, `auth.getUser` | The session token |
 | `auth.updateUser` | `user_metadata`: `encryption_salt`, `encryption_key_check`, `encryption_key_check_iv`, `encryption_key_check_version`, `encryption_version`, `vault`, `full_name` |
 
 `encryption_key_check` is a short ciphertext of a fixed sentinel. It proves a
