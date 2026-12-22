@@ -36,9 +36,14 @@ export function forgetSession(session: Session | null): void {
   if (id) forgotten.add(id);
 }
 
+/** Empty where localStorage is blocked. */
 function sessionKeys(): string[] {
-  return Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i))
-    .filter((key): key is string => isSupabaseSessionKey(key));
+  try {
+    return Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i))
+      .filter((key): key is string => isSupabaseSessionKey(key));
+  } catch {
+    return [];
+  }
 }
 
 async function serverSignOut(session: Session): Promise<void> {
@@ -61,14 +66,14 @@ async function serverSignOut(session: Session): Promise<void> {
 }
 
 /** Ends the session on the server if it can, and on this device always. Never throws. */
-export async function endSession(session: Session | null): Promise<void> {
+export async function endSession(session: Session | null, reload = () => location.reload()): Promise<void> {
+  const stored = sessionKeys().length > 0;
   if (session && navigator.onLine) await serverSignOut(session);
   forgetSession(session);
-  try {
-    sessionKeys().forEach((key) => localStorage.removeItem(key));
-  } catch (error) {
-    console.warn('Could not remove the stored session:', error);
-  }
+  sessionKeys().forEach((key) => localStorage.removeItem(key));
+  // Where localStorage is blocked the auth client keeps the session in memory, out of
+  // reach from here. Only a reload clears it.
+  if (session && !stored) reload();
 }
 
 /**
@@ -78,15 +83,11 @@ export async function endSession(session: Session | null): Promise<void> {
  */
 export function dropIfForgotten(session: Session | null, live: Session | null): boolean {
   if (!session || !forgotten.has(sessionIdOf(session) ?? '')) return false;
-  try {
-    for (const key of sessionKeys().filter((k) => k.endsWith('-auth-token'))) {
-      // Another tab may have stored a newer sign-in already.
-      if (sessionIdOf(JSON.parse(localStorage.getItem(key)!)) !== sessionIdOf(session)) continue;
-      if (live) localStorage.setItem(key, JSON.stringify(live));
-      else localStorage.removeItem(key);
-    }
-  } catch (error) {
-    console.warn('Could not remove the stored session:', error);
+  for (const key of sessionKeys()) {
+    // Another tab may have stored a newer sign-in already.
+    if (!localStorage.getItem(key)?.includes(session.access_token)) continue;
+    if (live) localStorage.setItem(key, JSON.stringify(live));
+    else localStorage.removeItem(key);
   }
   void supabase.auth.admin.signOut(session.access_token, 'local').catch(() => {});
   return true;

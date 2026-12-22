@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuth } from './authState';
 import { AuthProvider } from './AuthContext';
 import { clearOfflineData } from '../services/offlineNotes';
-import { SERVER_SIGN_OUT_MS } from '../services/endSession';
+import { endSession, SERVER_SIGN_OUT_MS } from '../services/endSession';
 
 const holder = vi.hoisted(() => ({ client: null as unknown }));
 vi.mock('../lib/supabase', () => ({ get supabase() { return holder.client; } }));
@@ -65,10 +65,20 @@ function Probe() {
 const client = () => holder.client as SupabaseClient;
 const logouts = () => requests.filter((url) => url.includes('/logout'));
 
-async function start() {
-  localStorage.setItem(SESSION_KEY, JSON.stringify(makeSession(sessionId)));
+/** `memory` stands for the auth client's own fallback where localStorage is blocked. */
+async function start({ memory }: { memory?: Map<string, string> } = {}) {
+  const stored = JSON.stringify(makeSession(sessionId));
+  if (memory) memory.set(SESSION_KEY, stored);
+  else localStorage.setItem(SESSION_KEY, stored);
   holder.client = createClient('https://abcdefghijklmnop.supabase.co', 'anon', {
-    auth: { autoRefreshToken: false },
+    auth: {
+      autoRefreshToken: false,
+      ...(memory && { storage: {
+        getItem: (key: string) => memory.get(key) ?? null,
+        setItem: (key: string, value: string) => { memory.set(key, value); },
+        removeItem: (key: string) => { memory.delete(key); },
+      } }),
+    },
     global: {
       fetch: (input, init) => {
         requests.push(String(input));
@@ -177,6 +187,26 @@ describe('sign-out without the server', () => {
     await act(() => latest.auth.signOut());
     expect(screen.getByText('signed out')).toBeInTheDocument();
     expect(localStorage.getItem(SESSION_KEY)).toBeNull();
+  });
+});
+
+describe('where localStorage is blocked', () => {
+  it.each([true, false])('reloads, to clear the session held in memory (online: %s)', async (isOnline) => {
+    await start({ memory: new Map() });
+    online = isOnline;
+    const reload = vi.fn();
+    await endSession(latest.auth.session, reload);
+    expect(logouts()).toHaveLength(isOnline ? 1 : 0);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it.each([true, false])('does not reload when the session was stored (online: %s)', async (isOnline) => {
+    await start();
+    online = isOnline;
+    const reload = vi.fn();
+    await endSession(latest.auth.session, reload);
+    expect(localStorage.getItem(SESSION_KEY)).toBeNull();
+    expect(reload).not.toHaveBeenCalled();
   });
 });
 
