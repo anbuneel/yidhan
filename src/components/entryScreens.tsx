@@ -156,6 +156,7 @@ export function renderEntryScreen({
             onHomeClick={nav.onLogoClick}
             onChangelogClick={nav.onChangelogClick}
             onRoadmapClick={nav.onRoadmapClick}
+            onCompareClick={nav.onCompareClick}
             onPrivacyClick={nav.onPrivacyClick}
             onTermsClick={nav.onTermsClick}
             onSupportClick={nav.onSupportClick}
@@ -194,6 +195,7 @@ export function renderEntryScreen({
           onSecurityClick={nav.onSecurityClick}
           onChangelogClick={nav.onChangelogClick}
           onRoadmapClick={nav.onRoadmapClick}
+          onCompareClick={nav.onCompareClick}
           onPrivacyClick={nav.onPrivacyClick}
           onTermsClick={nav.onTermsClick}
           onSupportClick={nav.onSupportClick}

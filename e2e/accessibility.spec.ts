@@ -238,6 +238,12 @@ for (const theme of THEMES) {
         all.landing = await scan(page, testInfo, 'landing', label);
         motion.landing = await runningAnimations(page);
 
+        await page.goto('/compare');
+        await expect(page.getByRole('table')).toBeVisible();
+        await page.locator('summary', { hasText: 'Notion' }).click();
+        all.compare = await scan(page, testInfo, 'compare', label);
+        motion.compare = await runningAnimations(page);
+
         await page.goto('/demo');
         await expect(page.getByTestId('library-view')).toBeVisible();
         all.library = await scan(page, testInfo, 'library', label);
@@ -257,8 +263,8 @@ for (const theme of THEMES) {
         motion.editor = await runningAnimations(page);
 
         writeMotion(label, 'public', motion);
-        expect.soft(motion, 'animations left running under reduced motion').toEqual({ landing: [], library: [], libraryList: [], editor: [] });
-        expect(all).toEqual({ landing: [], library: [], libraryList: [], editor: [] });
+        expect.soft(motion, 'animations left running under reduced motion').toEqual({ landing: [], compare: [], library: [], libraryList: [], editor: [] });
+        expect(all).toEqual({ landing: [], compare: [], library: [], libraryList: [], editor: [] });
       });
 
       test('setup, unlock and settings', async ({ page }, testInfo) => {

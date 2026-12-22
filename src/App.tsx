@@ -774,6 +774,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
           ref: libraryFooterRef,
           onChangelogClick: publicPageNav.onChangelogClick,
           onRoadmapClick: publicPageNav.onRoadmapClick,
+          onCompareClick: publicPageNav.onCompareClick,
           onShortcutsClick: () => setShowShortcutsModal(true),
           onPrivacyClick: publicPageNav.onPrivacyClick,
           onTermsClick: publicPageNav.onTermsClick,

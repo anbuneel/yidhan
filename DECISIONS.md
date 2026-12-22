@@ -48,6 +48,41 @@ its `session_id`, removed, and ended on the server.
 
 ---
 
+## 2026-12-22 — `/compare` is one table of popular note and writing apps, from sourced answers, outside the precache
+
+**Status:** Active
+
+**Why:** The owner asked for the Apple Notes comparison (`docs/reference/apple-notes-comparison.html`)
+to become a page in the app that covers note and writing apps in general, so readers can judge for
+themselves. That page was written from general knowledge and said so. A public page makes claims
+about other companies' products, so each claim needs a source a reader can open.
+
+**Decision:**
+- One table: Yidhan and 11 other apps, 16 features, in marks alone, sized to fit a phone. The owner
+  chose the apps. Below it, each app opens to its notes and sources.
+- Every confirmed answer links to the page it was checked on, nearly always the maker's own. What
+  could not be confirmed says "Not confirmed". `src/data/comparison.test.ts` fails on an answer with
+  no source.
+- One rule for all apps, Yidhan included. A device row means an app for that device, so Yidhan
+  answers No for iPhone, Android, Mac and Windows until it ships there. The rows where Yidhan is
+  behind stay in.
+- No prices in figures: they differ by country and change often. The page links to each maker's
+  price page.
+- The page's chunk is not precached, and `/compare` is on the service worker's navigation
+  denylist. The precache is full and nobody needs the page offline. With the denylist, its document
+  always comes from the network and names a chunk the server still has. Offline, the page says it
+  needs a connection.
+
+**Rejected:**
+- A first version with 24 apps, 34 features, and pickers to mark needs and choose apps. The owner saw
+  it and called it overkill.
+- Raising the precache budget for a page most people open once, if at all.
+
+**Cost accepted:** the answers go out of date. `COMPARISON_CHECKED` is the date on the page; move it
+only after rechecking the table.
+
+---
+
 ## 2026-12-21 — The vault moves to its own table, in two migrations with no window for old clients
 
 **Status:** Active

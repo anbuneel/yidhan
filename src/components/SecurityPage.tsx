@@ -19,6 +19,7 @@ interface SecurityPageProps {
   onLogoClick?: () => void;
   onChangelogClick?: () => void;
   onRoadmapClick?: () => void;
+  onCompareClick?: () => void;
   onPrivacyClick?: () => void;
   onTermsClick?: () => void;
   onSupportClick?: () => void;
@@ -67,6 +68,7 @@ export function SecurityPage({
   onChangelogClick,
   onRoadmapClick,
   onPrivacyClick,
+  onCompareClick,
   onTermsClick,
   onSupportClick,
   onSettingsClick,
@@ -267,6 +269,7 @@ export function SecurityPage({
       <Footer
         onChangelogClick={onChangelogClick}
         onRoadmapClick={onRoadmapClick}
+        onCompareClick={onCompareClick}
         onPrivacyClick={onPrivacyClick}
         onTermsClick={onTermsClick}
         onSupportClick={onSupportClick}

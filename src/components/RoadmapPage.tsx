@@ -10,6 +10,7 @@ interface RoadmapPageProps {
   onSignIn: () => void;
   onLogoClick?: () => void;
   onChangelogClick?: () => void;
+  onCompareClick?: () => void;
   onPrivacyClick?: () => void;
   onTermsClick?: () => void;
   onSupportClick?: () => void;
@@ -110,6 +111,7 @@ export function RoadmapPage({
   onLogoClick,
   onChangelogClick,
   onPrivacyClick,
+  onCompareClick,
   onTermsClick,
   onSupportClick,
   onSettingsClick,
@@ -243,6 +245,7 @@ export function RoadmapPage({
       <Footer
         onChangelogClick={onChangelogClick}
         onRoadmapClick={() => {}}
+        onCompareClick={onCompareClick}
         onPrivacyClick={onPrivacyClick}
         onTermsClick={onTermsClick}
         onSupportClick={onSupportClick}

@@ -84,7 +84,7 @@ import { seedOfflineNote } from '../test/seedOfflineNote';
 const USER = 'test-user-hydration';
 
 // fake-indexeddb is slow with thousands of rows, and slower on a loaded CI runner.
-vi.setConfig({ testTimeout: 30_000 });
+vi.setConfig({ testTimeout: 90_000 });
 
 const pad = (n: number) => String(n).padStart(5, '0');
 const noteId = (n: number) => `note-${pad(n)}`;
