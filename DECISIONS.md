@@ -19,6 +19,56 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-22 — The app-shell and precache budgets go up once, for two pull requests
+
+**Status:** Active
+
+**Why:** The Compare page left `main` at 284.6 KB of 285 for the app shell and 1204.7 KB of
+1205 for the precache. The offline sign-out fix (PR #402) measures 285.2 and 1205.4 KB on
+top of it. With the web part of the vault table (PR #400) as well, the two measure 285.7
+and 1209.0 KB. Both limits were already at their targets, so there was no room to use.
+
+**Decision** (owner approved): in `scripts/bundle-budget.json`, `appShellJs` limit and
+target go 285 -> 287, and `precache` limit and target go 1205 -> 1210. Each is the
+measurement with both pull requests, rounded up, plus 1 KB. The targets move because a
+limit may not sit above its target.
+
+**Rejected:**
+- *Trimming older code first.* It would hold up two finished pull requests, one of them a
+  bug fix, for less than 1 KB of app shell.
+- *A raise in each pull request.* Two decisions and a conflict in the same lines.
+
+---
+
+## 2026-12-22 — Web sign-out always ends the session on this device, with or without the server
+
+**Status:** Active
+
+**Why:** `supabase.auth.signOut()` sends its request first and keeps the stored session if
+that fails, even with `scope: 'local'`. The app ignored the error, after it had deleted the
+offline notes, so an offline sign-out left the reader signed in to an empty library.
+
+**Decision:** The app no longer calls `supabase.auth.signOut()`. `src/services/endSession.ts`
+sends the sign-out for the token it holds, waits at most 5 seconds, and asks nothing when
+the browser says it is offline. Then it removes the stored session itself, whatever the
+answer. The result with a connection is unchanged: every session of the account ends.
+Without one, only this device signs out, and the server's record of this session stays
+until it expires or a later sign-out ends it. Other tabs hear of it through the `storage`
+event. A refresh that was already running can store the session again; it is recognised by
+its `session_id`, removed, and ended on the server.
+
+**Rejected:**
+- *Refusing to sign out while offline.* Someone leaving a shared computer must be able to.
+- *Calling `signOut()` and giving up on it after 5 seconds.* It keeps running, waits for the
+  auth client's lock, and ends whichever session is stored by then. The review reproduced it
+  ending a new sign-in.
+- *Keeping the token to end the session later.* A token kept after sign-out is what
+  sign-out is meant to remove.
+- *Asking before unsynced notes are deleted.* The web still does not
+  (2026-12-14, iOS editing turns on for real accounts).
+
+---
+
 ## 2026-12-22 — `/compare` is one table of popular note and writing apps, from sourced answers, outside the precache
 
 **Status:** Active

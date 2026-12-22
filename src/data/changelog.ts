@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.42.1', date: '2026-12-22', changes: [
+    { type: 'fix', text: 'Signing out now works with no connection. Before, the notes on the device were removed but you stayed signed in, to an empty library. Other devices stay signed in if you sign out while offline' },
+  ] },
   { version: '3.42.0', date: '2026-12-22', changes: [
     { type: 'feature', text: 'A new page, Compare, puts Yidhan beside 11 popular note and writing apps in one table. Open an app below the table for the details and where we checked them. The link is at the foot of each page' },
   ] },
