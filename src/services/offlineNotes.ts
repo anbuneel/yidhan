@@ -6,7 +6,7 @@
  * The sync engine (Phase 3) will process the queue when online.
  */
 
-import { supabase } from '../lib/supabase';
+import { supabase, fetchAllPaginated } from '../lib/supabase';
 import {
   getOfflineDb,
   clearOfflineDb,
@@ -21,6 +21,7 @@ import {
   HYDRATION_META_KEY,
   OFFLINE_CACHE_SCHEMA_VERSION,
 } from '../lib/offlineDb';
+import { fetchNoteTagRows } from './noteTagSync';
 import type { Note, Tag, TagColor } from '../types';
 import type { DbNote, DbTag } from '../types/database';
 import {
@@ -224,36 +225,28 @@ export async function hydrateFromServer(userId: string): Promise<void> {
   });
 
   try {
-    // Fetch all notes from server
-    const { data: notesData, error: notesError } = await supabase
-      .from('notes')
-      .select('*')
-      .order('updated_at', { ascending: false });
+    // Every read is paged: the server caps a reply at 1,000 rows, and a short listing
+    // here both leaves notes off this device and prunes the synced copies it lacks.
+    // A failed page therefore throws before anything is written.
+    const { data: notesData, error: notesError } = await fetchAllPaginated(() =>
+      supabase.from('notes').select('*')
+    );
 
     if (notesError) {
       console.error('Error fetching notes for hydration:', notesError);
       throw notesError;
     }
 
-    // Fetch all tags from server
-    const { data: tagsData, error: tagsError } = await supabase
-      .from('tags')
-      .select('*');
+    const { data: tagsData, error: tagsError } = await fetchAllPaginated(() =>
+      supabase.from('tags').select('*')
+    );
 
     if (tagsError) {
       console.error('Error fetching tags for hydration:', tagsError);
       throw tagsError;
     }
 
-    // Fetch all note-tag relationships
-    const { data: noteTagsData, error: noteTagsError } = await supabase
-      .from('note_tags')
-      .select('note_id, tag_id');
-
-    if (noteTagsError) {
-      console.error('Error fetching note-tags for hydration:', noteTagsError);
-      throw noteTagsError;
-    }
+    const noteTagsData = await fetchNoteTagRows();
 
     const hydratedAt = Date.now();
 
@@ -263,7 +256,7 @@ export async function hydrateFromServer(userId: string): Promise<void> {
       const localTags = await db.tags.toArray();
       const localNoteTags = await db.noteTags.toArray();
       const localNotesById = new Map(localNotes.map((note) => [note.id, note]));
-      const mergedNotes = (notesData || []).map((n) => {
+      const mergedNotes = notesData.map((n) => {
         const serverNote = dbNoteToLocal(n as DbNote, userId);
         const localNote = localNotesById.get(serverNote.id);
 
@@ -275,15 +268,15 @@ export async function hydrateFromServer(userId: string): Promise<void> {
 
         return serverNote;
       });
-      const mergedTags = (tagsData || []).map((t) => dbTagToLocal(t as DbTag, userId));
-      const mergedNoteTags: LocalNoteTag[] = (noteTagsData || []).map((nt) => ({
+      const mergedTags = tagsData.map((t) => dbTagToLocal(t as DbTag, userId));
+      const mergedNoteTags: LocalNoteTag[] = noteTagsData.map((nt) => ({
         noteId: nt.note_id,
         tagId: nt.tag_id,
         syncStatus: 'synced' as const,
         lastSyncedAt: hydratedAt,
       }));
 
-      const serverNoteIds = new Set((notesData || []).map((note) => note.id));
+      const serverNoteIds = new Set(notesData.map((note) => note.id));
       const serverTagIds = new Set(mergedTags.map((tag) => tag.id));
       const serverNoteTagKeys = new Set(
         mergedNoteTags.map((noteTag) => `${noteTag.noteId}:${noteTag.tagId}`)
@@ -339,12 +332,12 @@ export async function hydrateFromServer(userId: string): Promise<void> {
       category: 'hydration',
       message: 'Hydration completed',
       data: {
-        noteCount: notesData?.length || 0,
-        tagCount: tagsData?.length || 0,
-        noteTagCount: noteTagsData?.length || 0,
+        noteCount: notesData.length,
+        tagCount: tagsData.length,
+        noteTagCount: noteTagsData.length,
       },
     });
-    console.log(`Hydrated offline DB: ${notesData?.length || 0} notes, ${tagsData?.length || 0} tags`);
+    console.log(`Hydrated offline DB: ${notesData.length} notes, ${tagsData.length} tags`);
   } catch (error) {
     try {
       await setHydrationMeta(userId, 'never');

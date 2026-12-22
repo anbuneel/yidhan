@@ -251,6 +251,14 @@ CREATE TABLE account_deletion_audit (
 );
 ```
 
+Vault access model (`add_account_vaults.sql`; no client uses the table yet, and
+`user_metadata` is still what they read, see
+`docs/plans/2026-12-21-vault-table-design.md`):
+- `account_vaults` holds one row per account: the salts, wraps and key checks as JSON in `data`, and a `revision`. No key is stored.
+- `authenticated` users may read their own row, insert `data`, and update `data` with `revision`. Nobody may delete it; it goes with the auth user.
+- Every update must send the stored `revision` plus one. Triggers refuse anything else, a counter that goes down, a removed vault, and setup for an account that still has a key in `user_metadata`.
+- `account_vaults_snapshot` is a temporary copy for migration B. No client role may read it.
+
 Account deletion access model:
 - `authenticated` users may only `SELECT` their own deletion request row and may request/cancel through SECURITY DEFINER RPCs.
 - `request_account_deletion(confirmation_token)` consumes a short-lived server-minted confirmation token before creating the 14-day release request.

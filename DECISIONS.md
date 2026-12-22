@@ -53,6 +53,35 @@ only after rechecking the table.
 
 ---
 
+## 2026-12-21 — The vault moves to its own table, in two migrations with no window for old clients
+
+**Status:** Active
+
+**Why:** Items 25 and 103 need a write that fails when another device wrote first, and
+`supabase.auth.updateUser` has no condition. The auth server also rewrites all of
+`user_metadata` on a profile change or an OAuth sign-in, so one that overlaps a vault write
+can put the old vault back. The owner confirmed there are no users yet.
+
+**Decision:** `account_vaults` holds one row per account, with the six encryption fields
+under their old names. A write must send the revision it read plus one, and a trigger
+refuses anything else, so a client that forgets the filter fails instead of overwriting.
+Migration A copies every account and changes nothing in `user_metadata`. Migration B runs
+once the new clients are live, stops if any old copy changed since, and leaves a marker so
+an old client never offers setup. The iOS change lands before the first TestFlight build.
+Items 25 and 103 wait for migration B. Design:
+`docs/plans/2026-12-21-vault-table-design.md`.
+
+**Rejected:**
+- *A database function that updates `user_metadata` conditionally.* The auth server would
+  still rewrite the column around it.
+- *A two-week window with triggers that keep both places in step.* It protects people on
+  old clients, and there are none. A bug in a trigger on `auth.users` could block every
+  sign-in.
+- *A condition on `wrapVersion`.* A new recovery key does not move it, so it could
+  overwrite a passphrase change.
+
+---
+
 ## 2026-12-20 — A remote edit that lands during a save stays on the banner and counts as stored
 
 **Status:** Active
