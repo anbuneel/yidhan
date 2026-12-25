@@ -2,10 +2,11 @@ name: iOS
 
 # The iOS app under ios/. Runs only when a path in the client contract's "CI scope"
 # changes (docs/reference/client-contract.md), plus the shared fixtures
-# (tests/contract-fixtures/), the Swift theme generator's inputs and this file. A change on either side of the shared contract can break the other, so
-# web paths the contract depends on are in the list. The note HTML corpus depends on the
-# editor's extensions, the sanitizer (src/utils/) and the Tiptap and DOMPurify versions
-# (package-lock.json). src/index.css is left out:
+# (tests/contract-fixtures/), the Swift theme generator's inputs and this file. A change
+# on either side of the shared contract can break the other, so web paths the contract
+# depends on are in the list. The note HTML corpus depends on the editor's extensions,
+# the sanitizer (src/utils/) and the Tiptap and DOMPurify versions (package-lock.json).
+# src/index.css is left out:
 # themeCss.test.ts catches CSS drift, and a CSS-only change cannot affect the iOS build.
 #
 # package.json and package-lock.json are in the list because the web vectors are written

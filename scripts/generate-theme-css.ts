@@ -1,19 +1,20 @@
 #!/usr/bin/env npx tsx
 /**
  * Theme generator. Writes the Light and Dark themes from src/themes/ into the
- * THEME-START/THEME-END block of src/index.css, and into the iOS app's
- * Theme.generated.swift (scripts/theme-swift.ts).
+ * THEME-START/THEME-END block of src/index.css, the iOS app's Theme.generated.swift
+ * (scripts/theme-swift.ts) and the Android app's theme files (scripts/theme-kotlin.ts).
  *
  * Usage:
- *   npm run theme:generate              # Update index.css and Theme.generated.swift
+ *   npm run theme:generate              # Update every generated theme file
  *   npm run theme:generate -- --preview # Print the CSS block without writing
- *   npm run theme:generate -- --check   # Exit 1 if either file differs; write nothing
+ *   npm run theme:generate -- --check   # Exit 1 if any file differs; write nothing
  */
 
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { generateThemeBlock, THEME_BLOCK_PATTERN } from '../src/themes';
+import { generateThemeAndroid } from './theme-kotlin';
 import { generateThemeSwift, THEME_SWIFT_PATH } from './theme-swift';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -34,15 +35,17 @@ if (!THEME_BLOCK_PATTERN.test(indexCss)) {
 
 // A function, so `$` sequences in the CSS are never read as replacement patterns.
 const nextCss = indexCss.replace(THEME_BLOCK_PATTERN, () => block);
-const swiftPath = path.join(__dirname, '..', THEME_SWIFT_PATH);
-const nextSwift = generateThemeSwift();
+const outputs: Record<string, string> = {
+  'src/index.css': nextCss,
+  [THEME_SWIFT_PATH]: generateThemeSwift(),
+  ...generateThemeAndroid(),
+};
+const absolute = (file: string) => path.join(__dirname, '..', file);
 
 if (process.argv.includes('--check')) {
-  const currentSwift = fs.existsSync(swiftPath) ? fs.readFileSync(swiftPath, 'utf-8') : '';
-  const stale = [
-    nextCss !== indexCss && 'src/index.css',
-    nextSwift !== currentSwift && THEME_SWIFT_PATH,
-  ].filter(Boolean);
+  const stale = Object.entries(outputs)
+    .filter(([file, next]) => !fs.existsSync(absolute(file)) || fs.readFileSync(absolute(file), 'utf-8') !== next)
+    .map(([file]) => file);
   if (stale.length > 0) {
     console.error(`Out of date: ${stale.join(', ')}. Run npm run theme:generate.`);
     process.exit(1);
@@ -51,7 +54,8 @@ if (process.argv.includes('--check')) {
   process.exit(0);
 }
 
-fs.writeFileSync(indexCssPath, nextCss);
-fs.mkdirSync(path.dirname(swiftPath), { recursive: true });
-fs.writeFileSync(swiftPath, nextSwift);
-console.log(`Updated src/index.css and ${THEME_SWIFT_PATH} with the Light and Dark themes.`);
+for (const [file, next] of Object.entries(outputs)) {
+  fs.mkdirSync(path.dirname(absolute(file)), { recursive: true });
+  fs.writeFileSync(absolute(file), next);
+}
+console.log(`Updated ${Object.keys(outputs).join(', ')} with the Light and Dark themes.`);

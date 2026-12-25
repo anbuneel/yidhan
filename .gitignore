@@ -64,16 +64,7 @@ tmpclaude-*
 /blob-report/
 /playwright/.cache/
 
-# Capacitor Android
-android/app/build/
-android/.gradle/
-android/build/
-android/local.properties
-android/*.iml
-android/app/*.iml
-android/.idea/
-android/app/src/main/assets/public/
-android/app/src/main/assets/capacitor.config.json
+# The native Android app's build output is in android/.gitignore.
 
 # Native iOS app (SwiftUI, not Capacitor). Commit project.pbxproj, shared schemes,
 # Package.swift and Package.resolved; ignore build output and per-user Xcode state.

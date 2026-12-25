@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sun of FULL_MARK in src/components/logoPaths.ts, tinted by LogoMark.kt. LogoPathsTest
+     compares the two. The group moves the web's view box (22.25 24.25 86 86) to the origin. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="86dp"
+    android:height="86dp"
+    android:viewportWidth="86"
+    android:viewportHeight="86">
+    <group
+        android:translateX="-22.25"
+        android:translateY="-24.25">
+        <path
+            android:fillColor="@android:color/black"
+            android:pathData="m28.2 43.2c0-10.4 8.6-19 19-19c10.5 0 19 8.6 19 19c0 1 0 1.9-.2 2.8h-11q-2.1 0-3.5 1.5q-1.5 1.4-1.5 3.5v11c-.9.2-1.8.2-2.8.2c-10.4 0-19-8.5-19-19z" />
+    </group>
+</vector>
