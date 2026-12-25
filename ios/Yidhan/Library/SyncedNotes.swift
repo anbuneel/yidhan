@@ -259,7 +259,7 @@ private struct SyncedNoteView: View {
             // A lock or a close takes the share sheet or print panel with it, even if
             // this view is still on its way out.
             .background(ShareSheet(request: notes.isRetired || model.isClosed ? nil : sharing) { sharing = nil })
-            .sheet(isPresented: $pickingTags) { TagPickerSheet(actions: notes.actions, noteId: noteId) }
+            .sheet(isPresented: $pickingTags) { TagPickerSheet(actions: notes.actions, noteId: noteId).privacyCover() }
             .sheet(item: $letter) { sheet in
                 // The root view's cover does not reach a sheet. The link's key is on
                 // screen here, so the App Switcher snapshot must not show it.

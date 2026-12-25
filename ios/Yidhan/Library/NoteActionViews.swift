@@ -309,7 +309,7 @@ struct TagPickerSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button(TagCopy.done) { dismiss() } }
             }
         }
-        .sheet(item: $editing) { mode in TagEditorSheet(actions: actions, mode: mode) }
+        .sheet(item: $editing) { mode in TagEditorSheet(actions: actions, mode: mode).privacyCover() }
         .presentationDetents([.medium, .large])
     }
 }
