@@ -2308,7 +2308,7 @@ describe('Editor', () => {
     it('copies the draft without leaving', async () => {
       render(<Editor {...defaultProps} note={mockNote} releasedElsewhere />);
       fireEvent.change(screen.getByDisplayValue('Test Note'), { target: { value: 'Copy me' } });
-      fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Copy' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
       await act(async () => { await Promise.resolve(); });
       expect(noteClipboard.copyNoteToClipboard).toHaveBeenCalledWith(expect.objectContaining({ title: 'Copy me' }));
       expect(defaultProps.onBack).not.toHaveBeenCalled();
@@ -2384,7 +2384,7 @@ describe('Editor', () => {
       const { rerender } = render(<Editor {...defaultProps} onUpdate={update} />);
       fireEvent.change(screen.getByDisplayValue('Test Note'), { target: { value: 'Words' } });
       await act(async () => { vi.advanceTimersByTime(800); });
-      fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Copy' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
       await act(async () => { await Promise.resolve(); });
       expect(screen.getByRole('alert')).toHaveTextContent('Could not copy');
       rerender(<Editor {...defaultProps} onUpdate={update} releasedElsewhere />);
@@ -2676,8 +2676,11 @@ describe('Editor', () => {
       expect(screen.getByDisplayValue('Back and unsaved')).toBeInTheDocument();
       const alert = screen.getByRole('alert');
       expect(alert).toHaveTextContent('Not saved');
-      expect(within(alert).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
-      expect(within(alert).getByRole('button', { name: 'Copy' })).toBeInTheDocument();
+      // The alert is announced, so it holds only the message; the buttons sit beside it.
+      expect(within(alert).queryByRole('button')).toBeNull();
+      const banner = within(screen.getByTestId('save-failed-banner'));
+      expect(banner.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+      expect(banner.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
     });
 
     it('still writes a queued second save for A after switching to B, without showing status on B', async () => {

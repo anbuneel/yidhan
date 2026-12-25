@@ -9,7 +9,7 @@ import type { Note, Tag } from '../types';
 import { heldSaves } from '../stores/heldSaves';
 import { noteSaveQueue } from '../stores/noteSaveQueue';
 import { retryHeldSave } from '../utils/retryHeldSave';
-import { VaultLockedSaveError } from '../utils/saveErrors';
+import { VaultLockedSaveError, saveErrorText } from '../utils/saveErrors';
 import { keepReleasedDraft } from '../utils/keepReleasedDraft';
 import { copyNoteToClipboard } from '../utils/noteClipboard';
 import { withNotesFirst } from '../utils/notesFirst';
@@ -104,7 +104,7 @@ export function useHeldSaveActions({
         heldSaves.hold({
           ...still,
           attemptedAt: Date.now(),
-          detail: error instanceof VaultLockedSaveError ? error.message : RETRY_FAILED,
+          detail: saveErrorText(error) || RETRY_FAILED,
         }, fromSession);
       }
       return false;
