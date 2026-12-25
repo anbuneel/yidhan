@@ -19,6 +19,43 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-25 — Argon2id on Android is native code, through argon2kt
+
+**Status:** Active
+
+**Why:** The Android plan left the library to a spike (session K2-1): Bouncy Castle, which is
+pure JVM, or a native one. One derivation at the account cost (t = 3, 64 MiB, p = 1) was
+timed for each on two emulator images, on a GitHub runner. All three gave the same key. The
+time is the first run in a new process, then the median of the next five:
+
+| Library | Android 9 | Android 16 |
+|---|---|---|
+| Bouncy Castle 1.87 | 475 ms, 299 ms | 2623 ms, 1122 ms |
+| argon2kt 1.6.0 (the reference C code) | 223 ms, 158 ms | 1464 ms, 234 ms |
+| lazysodium 5.2.0 (libsodium) | 106 ms, 108 ms | 830 ms, 357 ms |
+
+The Android 16 image was busy and its times are noisy. These are server processors. A phone
+is slower, and none was measured. An unlock with a wrong passphrase runs two derivations.
+Bouncy Castle also takes its 64 MiB from the app's Java heap, which was 192 MB on the
+Android 16 image.
+
+**Decision:** The app uses argon2kt (`NativeArgon2.kt`), behind the `Argon2Engine` interface
+in `core`. `core`'s tests run on a plain JVM, which cannot load it, so they use Bouncy Castle
+against the same vectors. `NativeArgon2Test` checks the native library against the web's
+vectors on an emulator or a phone.
+
+**Cost accepted:** The engine the tests in CI run is not the one the phone runs.
+`NativeArgon2Test` has to be run by hand after a change to argon2kt. The library adds about
+245 KB per processor type, and its two files are aligned for 16 KB memory pages, which
+Google Play requires.
+
+**Rejected:** Bouncy Castle on the phone (about twice the time, and the Java heap).
+lazysodium (the fastest here, but libsodium's faster Argon2 code is for Intel processors,
+which phones do not have, and it needs JNA, a second native library). Signal's `argon2`
+(last released in 2020, and not aligned for 16 KB pages on x86_64).
+
+---
+
 ## 2026-12-25 — The Android app is native Kotlin; the Capacitor wrapper is retired
 
 **Status:** Active

@@ -1,13 +1,13 @@
-// Golden vectors for the iOS app, written by the web code.
+// Golden vectors for the iPhone and Android apps, written by the web code.
 //
 //   node scripts/crypto-vectors.mjs           writes the file
 //   node scripts/crypto-vectors.mjs --check   fails if the committed file is stale
 //
-// The Swift tests in ios/YidhanCore decrypt and re-derive every vector, so the Swift
-// crypto core must produce the same bytes as src/lib/. The contract is "The encryption
-// contract" in docs/reference/client-contract.md. The other direction is
-// swift-vectors.json, written by the Swift tests and read by
-// src/lib/__tests__/swiftVectors.test.ts.
+// The Swift tests in ios/YidhanCore and the Kotlin tests in android/core decrypt and
+// re-derive the vectors, so both crypto cores must produce the same bytes as src/lib/. The
+// contract is "The encryption contract" in docs/reference/client-contract.md. The other
+// direction is swift-vectors.json and kotlin-vectors.json, written by those tests and read
+// by swiftVectors.test.ts and kotlinVectors.test.ts in src/lib/__tests__/.
 //
 // Every secret here is fake: passphrases, keys, salts, IVs and ids are made up in this
 // file. Nothing is read from an account, an .env file or the network.
@@ -370,7 +370,31 @@ async function keyVectors({ encryption, vaultKey }) {
     vaultWrap.push({ name, userId, wrapVersion, kekHex: hex(kekRaw), masterKeyHex: hex(master), ...wrapped });
   }
 
-  return { legacy, kek, vaultWrap };
+  // Half an emoji, which a text field can hand over. TextEncoder writes it as U+FFFD; the
+  // JVM's own encoder writes "?". The strings are given as UTF-16 hex because this file
+  // could not be read with them in it.
+  const unpairedSurrogate = [];
+  const surrogateSalt = fakeBytes('legacy-salt:unpaired-surrogate', 16);
+  for (const [name, passphrase] of [
+    ['high-half', 'fake \ud83d passphrase'],
+    ['low-half', 'fake \udd11 passphrase'],
+    ['halves-swapped', 'fake passphrase \udd11\ud83d'],
+  ]) {
+    const keys = await encryption.deriveKeys(passphrase, surrogateSalt);
+    unpairedSurrogate.push({
+      name,
+      passphraseUtf16Hex: utf16Hex(passphrase),
+      passphraseUtf8Hex: hex(new TextEncoder().encode(passphrase)),
+      salt: encryption.toBase64(surrogateSalt),
+      encryptionKeyHex: hex(keys.rawEncryptionKey),
+      hashKeyHex: hex(keys.rawHashKey),
+    });
+  }
+  // The recorded bytes are what was derived from, not only what TextEncoder would write.
+  const replaced = await encryption.deriveKeys('fake \ufffd passphrase', surrogateSalt);
+  assert.equal(unpairedSurrogate[0].encryptionKeyHex, hex(replaced.rawEncryptionKey));
+
+  return { legacy, kek, vaultWrap, unpairedSurrogate };
 }
 
 const LEGACY_VERSION_INPUTS = [
