@@ -14,7 +14,8 @@ describe('sentryOptions', () => {
   // Shell-size plan A7: errors only, no performance tracing.
   it('configures no tracing integration and no trace sampling', () => {
     const options = sentryOptions(config);
-    expect(options.integrations ?? []).toEqual([]);
+    const names = (options.integrations as { name: string }[]).map((integration) => integration.name);
+    expect(names).toEqual(['Breadcrumbs']);
     expect(options.tracesSampleRate).toBeUndefined();
     expect(options.tracesSampler).toBeUndefined();
   });
@@ -58,12 +59,35 @@ describe('scrubEvent', () => {
     });
     expect(event.breadcrumbs).toEqual([{ message: '/s/[REDACTED]', data: { encryptedPayload: '[REDACTED]' } }]);
   });
+
+  it('leaves no gap where a breadcrumb was dropped', () => {
+    const event = scrubEvent({
+      type: undefined,
+      breadcrumbs: [
+        { category: 'ui.click', message: 'button[aria-label="Open note: Diary"]' },
+        { category: 'navigation', data: { from: '/', to: '/privacy' } },
+      ],
+    } as ErrorEvent);
+
+    expect(event.breadcrumbs).toEqual([{ category: 'navigation', data: { from: '/', to: '/privacy' } }]);
+  });
 });
 
 describe('scrubBreadcrumb', () => {
   it('strips sensitive data from a breadcrumb as it is recorded', () => {
     expect(
-      scrubBreadcrumb({ category: 'ui', message: 'open #k=secret', data: { noteTitle: 'x', id: 'n1' } })
-    ).toEqual({ category: 'ui', message: 'open ', data: { noteTitle: '[REDACTED]', id: 'n1' } });
+      scrubBreadcrumb({ category: 'navigation', message: 'open #k=secret', data: { noteTitle: 'x', id: 'n1' } })
+    ).toEqual({ category: 'navigation', message: 'open ', data: { noteTitle: '[REDACTED]', id: 'n1' } });
   });
+
+  it.each(['ui', 'ui.click', 'ui.input', 'console'])('drops a %s breadcrumb', (category) => {
+    expect(scrubBreadcrumb({ category, message: 'Diary' })).toBeNull();
+  });
+
+  it.each(['navigation', 'fetch', 'reliability.sync', 'uikit', 'reliability.ui', undefined])(
+    'keeps a %s breadcrumb',
+    (category) => {
+      expect(scrubBreadcrumb({ category, message: 'kept' })).toEqual({ category, message: 'kept' });
+    }
+  );
 });

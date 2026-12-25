@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.42.3', date: '2026-12-25', changes: [
+    { type: 'fix', text: 'Error reports from the web app no longer include the titles of notes you opened. If something went wrong, a report could carry the title, or the first line of an untitled note, for notes opened earlier in that session. It could also carry a tag name. Reports no longer record clicks, key presses or console messages' },
+  ] },
   { version: '3.42.2', date: '2026-12-24', changes: [
     { type: 'fix', text: 'If an earlier save of a note never finishes, the note now says "Not saved" after 10 seconds and offers Retry and Copy. Before, newer words waited behind it with no sign that they were not saved' },
     { type: 'fix', text: 'The notice for words left unsaved in a note you closed now gives the reason when there is one to give' },
