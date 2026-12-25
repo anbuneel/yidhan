@@ -1869,8 +1869,9 @@ nav {
     background: Canvas !important;
   }
 
-  /* Nothing outside the note: toasts, ribbons, menus and dialogs. */
-  body:has(.editor-page) *:not(.editor-page, .editor-page *, :has(.editor-page)),
+  /* Nothing outside the note: toasts, ribbons, menus and dialogs. The recovery key sheet
+     has its own print rules (RecoveryKeyKit.css). */
+  body:has(.editor-page) *:not(.editor-page, .editor-page *, :has(.editor-page), .recovery-kit-sheet, .recovery-kit-sheet *),
   .editor-page > :not(main),
   .editor-page > main > :not(.editor-writing-area),
   .editor-writing-area > :not(.editor-title-zone, .editor-body),
