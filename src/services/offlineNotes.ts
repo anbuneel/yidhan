@@ -1015,6 +1015,25 @@ export async function getBlockedSyncCount(userId: string): Promise<number> {
 // They don't queue sync operations since data comes from server
 // ============================================
 
+/** Note writes waiting in the queue, blocked ones included. */
+function queuedNoteWrites(userId: string, noteId: string): Promise<SyncQueueEntry[]> {
+  return getOfflineDb(userId).syncQueue
+    .where('entityId')
+    .equals(noteId)
+    .and((entry) => entry.entityType === 'note')
+    .toArray();
+}
+
+/**
+ * Whether this device holds words of the note that the server has not confirmed. A waiting
+ * pin, fade or restore carries none.
+ */
+function hasUnsentWords(note: LocalNote, queued: SyncQueueEntry[]): boolean {
+  return note.syncStatus === 'conflict' ||
+    queued.some((entry) => entry.operation === 'create' || entry.operation === 'update') ||
+    (note.syncStatus === 'pending' && note.contentHash !== note.confirmedContentHash);
+}
+
 /**
  * Insert or update a note from server (realtime subscription)
  * Does NOT queue sync operation since this is server->local
@@ -1022,9 +1041,13 @@ export async function getBlockedSyncCount(userId: string): Promise<number> {
  * Uses server timestamp for lastSyncedAt to maintain consistent clock domain
  * with conflict detection (avoids false conflicts from client/server clock skew).
  *
- * Returns whether the row was written. It is not written over newer unsynced local
- * work, such as the writer's words saved after the save this row echoes. A caller
- * must not show a row this did not write: the screen would then hold older text
+ * Returns whether the row was written. It is never written over unsent words, however new
+ * it is: `lastSyncedAt` would move past the other device's edit, and the push would then
+ * overwrite that edit with no conflict. Left alone, the push raises the conflict. Over a
+ * waiting pin, fade or restore it is written when newer. The read and the write are one
+ * transaction, so a save cannot land between them.
+ *
+ * A caller must not show a row this did not write: the screen would then hold older text
  * than IndexedDB, and the open Editor would replace the writer's words with it.
  */
 export async function upsertNoteFromServer(
@@ -1035,58 +1058,51 @@ export async function upsertNoteFromServer(
 
   const db = getOfflineDb(userId);
   // Use server timestamp to keep all sync comparisons in same clock domain
-  const serverTime = note.updatedAt.getTime();
+  const serverTime = (note.serverUpdatedAt ?? note.updatedAt).getTime();
+  const serverFields = {
+    title: '',
+    content: '',
+    pinned: note.pinned,
+    deletedAt: note.deletedAt?.getTime() ?? null,
+    updatedAt: note.updatedAt.getTime(),
+    serverUpdatedAt: serverTime,
+    lastSyncedAt: serverTime,
+    encryptedPayload: note.encryptedPayload ?? null,
+    encryptionIv: note.encryptionIv ?? null,
+    encryptionVersion: note.encryptionVersion ?? null,
+    contentHash: note.contentHash ?? null,
+    confirmedContentHash: note.contentHash ?? null,
+  };
 
-  const existing = await db.notes.get(note.id);
-
-  if (existing) {
-    // Only update if server version is newer (or if local has no pending changes)
-    const shouldUpdate = existing.syncStatus === 'synced' ||
-                        !existing.localUpdatedAt ||
-                        serverTime > existing.localUpdatedAt;
-
-    if (shouldUpdate) {
-      await db.notes.update(note.id, {
-        title: '',
-        content: '',
-        pinned: note.pinned,
-        deletedAt: note.deletedAt?.getTime() ?? null,
-        updatedAt: serverTime,
-        serverUpdatedAt: serverTime,
-        syncStatus: existing.syncStatus === 'pending' ? 'pending' : 'synced',
-        lastSyncedAt: serverTime,
-        encryptedPayload: note.encryptedPayload ?? null,
-        encryptionIv: note.encryptionIv ?? null,
-        encryptionVersion: note.encryptionVersion ?? null,
-        contentHash: note.contentHash ?? null,
-        confirmedContentHash: note.contentHash ?? null,
+  return db.transaction('rw', [db.notes, db.syncQueue], async () => {
+    const existing = await db.notes.get(note.id);
+    if (!existing) {
+      await db.notes.add({
+        ...serverFields,
+        id: note.id,
+        userId,
+        createdAt: note.createdAt.getTime(),
+        syncStatus: 'synced',
+        localUpdatedAt: serverTime,
       });
+      return true;
     }
-    return shouldUpdate;
-  } else {
-    // New note from server
-    const localNote: LocalNote = {
-      id: note.id,
-      userId,
-      title: '',
-      content: '',
-      pinned: note.pinned,
-      deletedAt: note.deletedAt?.getTime() ?? null,
-      createdAt: note.createdAt.getTime(),
-      updatedAt: serverTime,
-      syncStatus: 'synced',
-      lastSyncedAt: serverTime,
-      serverUpdatedAt: serverTime,
-      localUpdatedAt: serverTime,
-      encryptedPayload: note.encryptedPayload ?? null,
-      encryptionIv: note.encryptionIv ?? null,
-      encryptionVersion: note.encryptionVersion ?? null,
-      contentHash: note.contentHash ?? null,
-      confirmedContentHash: note.contentHash ?? null,
-    };
-    await db.notes.add(localNote);
+
+    const queued = await queuedNoteWrites(userId, note.id);
+    if (hasUnsentWords(existing, queued)) return false;
+
+    const shouldUpdate = existing.syncStatus === 'synced' ||
+      queued.length === 0 ||
+      !existing.localUpdatedAt ||
+      serverTime > existing.localUpdatedAt;
+    if (!shouldUpdate) return false;
+
+    await db.notes.update(note.id, {
+      ...serverFields,
+      syncStatus: queued.length > 0 ? existing.syncStatus : 'synced',
+    });
     return true;
-  }
+  });
 }
 
 export type RefusedSoftDeleteResult =
@@ -1096,14 +1112,15 @@ export type RefusedSoftDeleteResult =
 /**
  * Record a realtime soft delete that `upsertNoteFromServer` refused to write.
  *
- * The refusal means this device holds newer unsynced work. If that work is edits to a
+ * The refusal means this device holds unsynced work. If that work is edits to a
  * note still in the library, another device faded it underneath them: the note is
  * marked `conflict` here, as `deleteNoteFromServer` does for a hard delete, and the
  * caller reports the conflict instead of hiding the note.
  *
  * It is not a conflict when this device already faded the note, or has its own fade or
  * restore queued: the row is then the echo of this device's fade (for example after
- * Undo), and the queued operation decides the server's state.
+ * Undo), and the queued operation decides the server's state. Nor is it one when only a
+ * pin is waiting: no words are at stake, and the pin's own echo brings the fade.
  */
 export async function recordRefusedSoftDelete(
   userId: string,
@@ -1117,13 +1134,11 @@ export async function recordRefusedSoftDelete(
       return { conflict: false };
     }
 
-    const ownFadeOrRestoreQueued = await db.syncQueue
-      .where('entityId')
-      .equals(noteId)
-      .and((entry) => entry.entityType === 'note' &&
-        (entry.operation === 'soft_delete' || entry.operation === 'restore'))
-      .count();
-    if (ownFadeOrRestoreQueued > 0) {
+    const queued = await queuedNoteWrites(userId, noteId);
+    const ownFadeOrRestoreQueued = queued.some(
+      (entry) => entry.operation === 'soft_delete' || entry.operation === 'restore'
+    );
+    if (ownFadeOrRestoreQueued || !hasUnsentWords(existing, queued)) {
       return { conflict: false };
     }
 

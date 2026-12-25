@@ -6,7 +6,7 @@
  * authoritative copy after any of them is the local database, not React state.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import toast from 'react-hot-toast';
 import type { DerivedKeys } from '../lib/encryption';
 import { resolveConflict, type useSyncEngine } from './useSyncEngine';
@@ -51,15 +51,11 @@ export function useSyncActions({
   openNoteIdRef,
   onOpenNoteClosed,
 }: UseSyncActionsOptions): SyncActions {
-  const [activeConflict, setActiveConflict] = useState<SyncConflict | null>(null);
   const [isRetryingBlockedChanges, setIsRetryingBlockedChanges] = useState(false);
 
-  // Show the first conflict as soon as one appears.
-  useEffect(() => {
-    if (conflicts.length > 0 && !activeConflict) {
-      setActiveConflict(conflicts[0]);
-    }
-  }, [conflicts, activeConflict]);
+  // The first one waiting. Read from the list, not copied, so it goes when the list is
+  // cleared at sign-out.
+  const activeConflict = conflicts[0] ?? null;
 
   // Conflict resolution handler
   const handleConflictResolve = async (choice: 'local' | 'server' | 'both') => {
@@ -74,14 +70,12 @@ export function useSyncActions({
     try {
       await resolveConflict(userId, conflictToResolve, choice, keys);
       removeConflict(conflictToResolve.entityId);
-      setActiveConflict(null);
     } catch (error) {
       console.error('Failed to resolve conflict:', error);
       toast.error('Failed to resolve conflict. Please try again.');
       // Still remove the conflict to prevent infinite retry loops
       // User can trigger a sync to re-detect conflicts if needed
       removeConflict(conflictToResolve.entityId);
-      setActiveConflict(null);
       return;
     }
 
@@ -111,7 +105,6 @@ export function useSyncActions({
     if (activeConflict) {
       removeConflict(activeConflict.entityId);
     }
-    setActiveConflict(null);
   };
 
   // Pull-to-refresh handler - syncs with server first, then rehydrates state

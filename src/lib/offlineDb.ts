@@ -40,6 +40,8 @@ export interface LocalNote {
   encryptionVersion: number | null;
   contentHash: string | null;
   confirmedContentHash?: string | null;
+  /** The words last sent, whether or not an answer came back. */
+  sentContentHash?: string | null;
 }
 
 // Local tag with sync tracking

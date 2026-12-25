@@ -569,6 +569,7 @@ describe('offlineNotes', () => {
       // Mark as synced
       const db = getOfflineDb(TEST_USER_ID);
       await db.notes.update(local.id, { syncStatus: 'synced' });
+      await db.syncQueue.clear();
 
       const serverNote = {
         id: local.id,
@@ -590,10 +591,12 @@ describe('offlineNotes', () => {
       expect(stored!.pinned).toBe(true);
     });
 
-    it('should preserve pending syncStatus when server version is newer', async () => {
+    it('leaves unsent words alone even when the server version is newer', async () => {
       const { upsertNoteFromServer } = await import('./offlineNotes');
 
       const local = await seedOfflineNote(TEST_USER_ID, 'My Edit', '<p>Edited</p>');
+      const db = getOfflineDb(TEST_USER_ID);
+      const before = await db.notes.get(local.id);
 
       const serverNote = {
         id: local.id,
@@ -607,18 +610,10 @@ describe('offlineNotes', () => {
         ...encryptedNoteFields('pending-server'),
       };
 
-      await upsertNoteFromServer(TEST_USER_ID, serverNote);
-
-      const db = getOfflineDb(TEST_USER_ID);
-      const stored = await db.notes.get(local.id);
-
-      // Server data is written (title/content updated) because server timestamp
-      // is newer than local. But syncStatus stays 'pending' so the sync queue
-      // will still push the local version when processQueue runs next.
-      expect(stored!.syncStatus).toBe('pending');
-      expect(stored!.title).toBe('');
-      expect(stored!.content).toBe('');
-      expect(stored!.encryptedPayload).toBe('ciphertext-pending-server');
+      // lastSyncedAt stays too: the push compares it with the server's time to raise the
+      // conflict (realtimeConflicts.test.ts).
+      expect(await upsertNoteFromServer(TEST_USER_ID, serverNote)).toBe(false);
+      expect(await db.notes.get(local.id)).toEqual(before);
     });
 
     // The realtime handler shows a server row only when this applied it. An older
@@ -638,6 +633,9 @@ describe('offlineNotes', () => {
       expect(await upsertNoteFromServer(TEST_USER_ID, row(localUpdatedAt - 1000, 'older-echo'))).toBe(false);
       expect((await db.notes.get(local.id))!.encryptedPayload).not.toBe('ciphertext-older-echo');
 
+      expect(await upsertNoteFromServer(TEST_USER_ID, row(localUpdatedAt + 1000, 'newer'))).toBe(false);
+      await db.notes.update(local.id, { syncStatus: 'synced' });
+      await db.syncQueue.clear();
       expect(await upsertNoteFromServer(TEST_USER_ID, row(localUpdatedAt + 1000, 'newer'))).toBe(true);
       expect(await upsertNoteFromServer(TEST_USER_ID, { ...row(Date.now(), 'brand-new'), id: 'brand-new' })).toBe(true);
     });
@@ -730,6 +728,7 @@ describe('offlineNotes', () => {
       const { upsertNoteFromServer } = await import('./offlineNotes');
       const { local, db, fadedRow } = await seedEditedNote();
       await db.notes.update(local.id, { syncStatus: 'synced' });
+      await db.syncQueue.clear();
 
       expect(await upsertNoteFromServer(TEST_USER_ID, fadedRow)).toBe(true);
       expect((await db.notes.get(local.id))!.deletedAt).toBe(fadedRow.deletedAt.getTime());

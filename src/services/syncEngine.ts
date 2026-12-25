@@ -227,7 +227,9 @@ export interface FullSyncResult extends SyncResult {
   pullErrors: PullError[];
 }
 
-// Callbacks for conflict handling (set by App.tsx)
+// Set by useSyncEngine for as long as the app is open. Only the hook takes it away: a sync
+// that ends after sign-out must still find a handler, because without one the update below
+// writes over the other device's words.
 let onConflictDetected: ((conflict: ConflictInfo) => void) | null = null;
 
 type QueueEntryOutcome = 'processed' | 'retry' | 'blocked' | 'conflict';
@@ -289,7 +291,7 @@ function isDroppedConnection(error: unknown): boolean {
  * Register a conflict handler
  */
 export function setConflictHandler(
-  handler: (conflict: ConflictInfo) => void
+  handler: ((conflict: ConflictInfo) => void) | null
 ): void {
   onConflictDetected = handler;
 }
@@ -588,6 +590,24 @@ async function raiseNoteConflict(
   throw new SyncConflictError(localNote.id);
 }
 
+/**
+ * Whether a server row newer than this device's last sync holds something it has not seen:
+ * other words, or a fade under the words written here.
+ *
+ * The words are known when they are the ones on this device, the ones the server last
+ * confirmed (only the time or a pin moved), or the ones last sent (the write landed and its
+ * answer was lost). Writing over those loses nothing.
+ */
+function holdsOtherWork(
+  serverNote: Database['public']['Tables']['notes']['Row'],
+  localNote: LocalNote
+): boolean {
+  if (serverNote.content_hash === localNote.contentHash) return false;
+  const knownWords = serverNote.content_hash === localNote.confirmedContentHash ||
+    serverNote.content_hash === localNote.sentContentHash;
+  return !knownWords || (serverNote.deleted_at !== null && localNote.deletedAt === null);
+}
+
 const NOTE_METADATA_FIELDS = ['pinned', 'deleted_at', 'display_updated_at'] as const;
 type NoteMetadataField = (typeof NOTE_METADATA_FIELDS)[number];
 
@@ -711,6 +731,9 @@ async function processNoteOperation(
       // A failed read must not fall through to an unconditional write, so
       // this throws on error and fails closed on a plaintext row.
       const serverNote = await fetchServerNoteForWrite(noteId);
+      // Metadata another device changed. The write leaves it alone on the server, so the
+      // local note must take it too once the write lands.
+      const serverOwned = new Set<NoteMetadataField>();
 
       if (serverNote && localNote.lastSyncedAt) {
         const serverUpdatedAt = new Date(serverNote.updated_at).getTime();
@@ -718,17 +741,17 @@ async function processNoteOperation(
         if (serverUpdatedAt > localNote.lastSyncedAt) {
           // Compare encrypted content hashes only. Plaintext notes are blocked
           // before this branch.
-          const contentIdentical = serverNote.content_hash === localNote.contentHash;
-
-          if (contentIdentical) {
+          if (!holdsOtherWork(serverNote, localNote)) {
             // No actual conflict - update lastSyncedAt to server time and continue
             await db.notes.update(noteId, {
               lastSyncedAt: serverUpdatedAt,
               serverUpdatedAt: serverUpdatedAt,
             });
-            // Continue with the update (will just bump server timestamp)
+            if (serverNote.pinned !== localNote.pinned && typeof data.pinned !== 'boolean') {
+              serverOwned.add('pinned');
+            }
           } else if (onConflictDetected) {
-            // Real conflict: content differs
+            // Real conflict: the server holds words or a fade this device has not seen
             await raiseNoteConflict(userId, localNote, serverNote);
           }
         }
@@ -760,9 +783,9 @@ async function processNoteOperation(
       let base = serverNote && localNote.lastSyncedAt ? serverNote : null;
       let writePayload = updatePayload;
       let updated: Database['public']['Tables']['notes']['Row'] | null = null;
-      // Metadata the newer row changed. The rewrite leaves it alone on the
-      // server, so the local note must take it too once the write lands.
-      const serverOwned = new Set<NoteMetadataField>();
+
+      // Recorded before the request: its answer can be lost after the write has landed.
+      await db.notes.update(noteId, { sentContentHash: encryptedPayload.content_hash });
 
       for (let attempt = 0; ; attempt++) {
         let query = supabase
@@ -1722,7 +1745,4 @@ export function clearSyncState(): void {
   // so they cannot clear activity registered after logout/reset.
   activeSyncOperations.clear();
   queueSyncPromises.clear();
-
-  // Clear conflict handler
-  onConflictDetected = null;
 }
