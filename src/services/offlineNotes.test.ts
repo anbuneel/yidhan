@@ -31,6 +31,7 @@ import {
   getSyncQueueSnapshot,
 } from './offlineNotes';
 import { getOfflineDb, type LocalTag } from '../lib/offlineDb';
+import { liveServerVersion } from './noteConflicts';
 
 const TEST_USER_ID = 'test-user-offline-notes';
 
@@ -686,7 +687,7 @@ describe('offlineNotes', () => {
       const { local, db, fadedRow } = await seedEditedNote();
 
       expect(await upsertNoteFromServer(TEST_USER_ID, fadedRow)).toBe(false);
-      const result = await recordRefusedSoftDelete(TEST_USER_ID, local.id);
+      const result = await recordRefusedSoftDelete(TEST_USER_ID, liveServerVersion(fadedRow));
 
       expect(result.conflict).toBe(true);
       if (result.conflict) {
@@ -701,27 +702,28 @@ describe('offlineNotes', () => {
 
     it('is not a conflict when this device restored the note and the restore is queued', async () => {
       const { softDeleteNoteOffline, restoreNoteOffline, recordRefusedSoftDelete } = await import('./offlineNotes');
-      const { local, db } = await seedEditedNote();
+      const { local, db, fadedRow } = await seedEditedNote();
       await softDeleteNoteOffline(TEST_USER_ID, local.id);
       await restoreNoteOffline(TEST_USER_ID, local.id);
 
-      expect(await recordRefusedSoftDelete(TEST_USER_ID, local.id)).toEqual({ conflict: false });
+      expect(await recordRefusedSoftDelete(TEST_USER_ID, liveServerVersion(fadedRow))).toEqual({ conflict: false });
       expect((await db.notes.get(local.id))!.syncStatus).toBe('pending');
     });
 
     it('is not a conflict when this device already faded the note', async () => {
       const { softDeleteNoteOffline, recordRefusedSoftDelete } = await import('./offlineNotes');
-      const { local, db } = await seedEditedNote();
+      const { local, db, fadedRow } = await seedEditedNote();
       await softDeleteNoteOffline(TEST_USER_ID, local.id);
       await db.syncQueue.clear();
 
-      expect(await recordRefusedSoftDelete(TEST_USER_ID, local.id)).toEqual({ conflict: false });
+      expect(await recordRefusedSoftDelete(TEST_USER_ID, liveServerVersion(fadedRow))).toEqual({ conflict: false });
       expect((await db.notes.get(local.id))!.syncStatus).toBe('pending');
     });
 
     it('is not a conflict for a note IndexedDB does not hold', async () => {
       const { recordRefusedSoftDelete } = await import('./offlineNotes');
-      expect(await recordRefusedSoftDelete(TEST_USER_ID, 'missing')).toEqual({ conflict: false });
+      const { fadedRow } = await seedEditedNote();
+      expect(await recordRefusedSoftDelete(TEST_USER_ID, { ...liveServerVersion(fadedRow), id: 'missing' })).toEqual({ conflict: false });
     });
 
     it('lets a soft delete over a synced note apply, so there is nothing to record', async () => {

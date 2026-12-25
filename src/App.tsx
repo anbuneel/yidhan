@@ -116,7 +116,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     tags, setTags,
     selectedTagIds, setSelectedTagIds,
     fadedNotesCount, refreshFadedNotesCount,
-    conflicts, removeConflict, triggerSync, triggerCoalescedSync, reloadFromStorage, applyOptimistic,
+    conflicts, removeConflict, dismissConflict, offerConflicts, triggerSync, triggerCoalescedSync, reloadFromStorage, applyOptimistic,
   } = useNotesSync({
     userId: user?.id,
     keys,
@@ -512,7 +512,10 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     reloadFromStorage,
     conflicts,
     removeConflict,
+    dismissConflict,
+    offerConflicts,
     triggerSync,
+    openNoteId: selectedNoteId,
     openNoteIdRef: selectedNoteIdRef,
     onOpenNoteClosed: () => replaceRoute({ name: 'library' }),
   });

@@ -92,14 +92,16 @@ export interface HydrationMetaRecord {
   updatedAt: number;
 }
 
-// Conflict record for unresolved conflicts
+/** An unresolved conflict, one for each note. `src/services/noteConflicts.ts` owns these. */
 export interface ConflictRecord {
   id?: number;
   entityType: EntityType;
   entityId: string;
-  localVersion: unknown;
+  /** The server's version, encrypted. This device's version is the note itself. */
   serverVersion: unknown;
   detectedAt: number;
+  /** "Not now" was pressed, so the sync does not open the screen again. */
+  dismissed: boolean;
 }
 
 // Sentinel value for lastSyncedAt after migration: forces full re-pull

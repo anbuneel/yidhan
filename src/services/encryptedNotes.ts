@@ -286,12 +286,14 @@ export async function updateEncryptedNote(
   });
 
   await db.transaction('rw', db.notes, db.syncQueue, async () => {
+    // Read again here: a conflict marked since the read above must keep its mark.
+    const current = await db.notes.get(noteId);
     await db.notes.update(noteId, {
       title: '',
       content: '',
       updatedAt: now,
       localUpdatedAt: now,
-      syncStatus: existing.syncStatus === 'synced' ? 'pending' : existing.syncStatus,
+      syncStatus: current?.syncStatus === 'conflict' ? 'conflict' : 'pending',
       encryptedPayload: encrypted.ciphertext,
       encryptionIv: encrypted.iv,
       encryptionVersion: encrypted.version,

@@ -22,6 +22,16 @@ import {
   OFFLINE_CACHE_SCHEMA_VERSION,
 } from '../lib/offlineDb';
 import { fetchNoteTagRows } from './noteTagSync';
+import {
+  deletedServerVersion,
+  hasUnsentWords,
+  liveServerVersion,
+  markNoteInConflict,
+  queuedNoteWrites,
+  removeStoredConflict,
+  updateStoredConflict,
+} from './noteConflicts';
+import type { HardDeletedServerNoteVersion, ServerNoteVersion } from './syncEngine';
 import type { Note, Tag, TagColor } from '../types';
 import type { DbNote, DbTag } from '../types/database';
 import {
@@ -540,30 +550,41 @@ export async function queueSyncOperation(
 }
 
 /**
- * Soft-delete a note offline (move to Faded Notes)
+ * Change a note's pin or faded state and queue it, together. The words are not touched, so a
+ * note in conflict stays in conflict: only the reader's choice ends that.
  */
-export async function softDeleteNoteOffline(
+async function changeNoteMetadata(
   userId: string,
-  noteId: string
+  noteId: string,
+  changes: Partial<Pick<LocalNote, 'pinned' | 'deletedAt'>>,
+  operation: 'pin' | 'soft_delete' | 'restore',
+  payload: unknown
 ): Promise<void> {
   const db = getOfflineDb(userId);
   const now = Date.now();
 
-  const existing = await db.notes.get(noteId);
-  if (!existing) {
-    throw new Error(`Note ${noteId} not found in offline database`);
-  }
+  await db.transaction('rw', [db.notes, db.syncQueue], async () => {
+    const existing = await db.notes.get(noteId);
+    if (!existing) {
+      throw new Error(`Note ${noteId} not found in offline database`);
+    }
 
-  // Update with soft-delete timestamp
-  await db.notes.update(noteId, {
-    deletedAt: now,
-    updatedAt: now,
-    localUpdatedAt: now,
-    syncStatus: 'pending',
+    await db.notes.update(noteId, {
+      ...changes,
+      updatedAt: now,
+      localUpdatedAt: now,
+      syncStatus: existing.syncStatus === 'conflict' ? 'conflict' : 'pending',
+    });
+    await queueSyncOperation(userId, operation, 'note', noteId, payload);
   });
+}
 
-  // Queue for sync
-  await queueSyncOperation(userId, 'soft_delete', 'note', noteId, {
+/**
+ * Soft-delete a note offline (move to Faded Notes)
+ */
+export function softDeleteNoteOffline(userId: string, noteId: string): Promise<void> {
+  const now = Date.now();
+  return changeNoteMetadata(userId, noteId, { deletedAt: now }, 'soft_delete', {
     deletedAt: new Date(now).toISOString(),
   });
 }
@@ -571,28 +592,8 @@ export async function softDeleteNoteOffline(
 /**
  * Restore a soft-deleted note offline
  */
-export async function restoreNoteOffline(
-  userId: string,
-  noteId: string
-): Promise<void> {
-  const db = getOfflineDb(userId);
-  const now = Date.now();
-
-  const existing = await db.notes.get(noteId);
-  if (!existing) {
-    throw new Error(`Note ${noteId} not found in offline database`);
-  }
-
-  // Clear soft-delete timestamp
-  await db.notes.update(noteId, {
-    deletedAt: null,
-    updatedAt: now,
-    localUpdatedAt: now,
-    syncStatus: 'pending',
-  });
-
-  // Queue for sync
-  await queueSyncOperation(userId, 'restore', 'note', noteId, {});
+export function restoreNoteOffline(userId: string, noteId: string): Promise<void> {
+  return changeNoteMetadata(userId, noteId, { deletedAt: null }, 'restore', {});
 }
 
 /**
@@ -605,9 +606,10 @@ export async function permanentDeleteNoteOffline(
   const db = getOfflineDb(userId);
 
   // Delete from IndexedDB
-  await db.transaction('rw', [db.notes, db.noteTags, db.syncQueue], async () => {
+  await db.transaction('rw', [db.notes, db.noteTags, db.syncQueue, db.conflicts], async () => {
     // Remove note
     await db.notes.delete(noteId);
+    await removeStoredConflict(userId, noteId);
 
     // Remove related note-tag relationships
     await db.noteTags.where('noteId').equals(noteId).delete();
@@ -637,9 +639,10 @@ export async function removeFadedNotesAfterServerEmpty(userId: string): Promise<
 
   if (fadedIds.length === 0) return;
 
-  await db.transaction('rw', [db.notes, db.noteTags, db.syncQueue], async () => {
+  await db.transaction('rw', [db.notes, db.noteTags, db.syncQueue, db.conflicts], async () => {
     for (const noteId of fadedIds) {
       await db.notes.delete(noteId);
+      await removeStoredConflict(userId, noteId);
       await db.noteTags.where('noteId').equals(noteId).delete();
       await db.syncQueue
         .filter((entry) => entry.entityId === noteId || isTagLinkOf(entry, { noteId }))
@@ -651,29 +654,8 @@ export async function removeFadedNotesAfterServerEmpty(userId: string): Promise<
 /**
  * Toggle pin status offline
  */
-export async function toggleNotePinOffline(
-  userId: string,
-  noteId: string,
-  pinned: boolean
-): Promise<void> {
-  const db = getOfflineDb(userId);
-  const now = Date.now();
-
-  const existing = await db.notes.get(noteId);
-  if (!existing) {
-    throw new Error(`Note ${noteId} not found in offline database`);
-  }
-
-  // Update pin status
-  await db.notes.update(noteId, {
-    pinned,
-    updatedAt: now,
-    localUpdatedAt: now,
-    syncStatus: 'pending',
-  });
-
-  // Queue for sync
-  await queueSyncOperation(userId, 'pin', 'note', noteId, { pinned });
+export function toggleNotePinOffline(userId: string, noteId: string, pinned: boolean): Promise<void> {
+  return changeNoteMetadata(userId, noteId, { pinned }, 'pin', { pinned });
 }
 
 /**
@@ -1015,25 +997,6 @@ export async function getBlockedSyncCount(userId: string): Promise<number> {
 // They don't queue sync operations since data comes from server
 // ============================================
 
-/** Note writes waiting in the queue, blocked ones included. */
-function queuedNoteWrites(userId: string, noteId: string): Promise<SyncQueueEntry[]> {
-  return getOfflineDb(userId).syncQueue
-    .where('entityId')
-    .equals(noteId)
-    .and((entry) => entry.entityType === 'note')
-    .toArray();
-}
-
-/**
- * Whether this device holds words of the note that the server has not confirmed. A waiting
- * pin, fade or restore carries none.
- */
-function hasUnsentWords(note: LocalNote, queued: SyncQueueEntry[]): boolean {
-  return note.syncStatus === 'conflict' ||
-    queued.some((entry) => entry.operation === 'create' || entry.operation === 'update') ||
-    (note.syncStatus === 'pending' && note.contentHash !== note.confirmedContentHash);
-}
-
 /**
  * Insert or update a note from server (realtime subscription)
  * Does NOT queue sync operation since this is server->local
@@ -1074,7 +1037,7 @@ export async function upsertNoteFromServer(
     confirmedContentHash: note.contentHash ?? null,
   };
 
-  return db.transaction('rw', [db.notes, db.syncQueue], async () => {
+  return db.transaction('rw', [db.notes, db.syncQueue, db.conflicts], async () => {
     const existing = await db.notes.get(note.id);
     if (!existing) {
       await db.notes.add({
@@ -1089,7 +1052,11 @@ export async function upsertNoteFromServer(
     }
 
     const queued = await queuedNoteWrites(userId, note.id);
-    if (hasUnsentWords(existing, queued)) return false;
+    if (hasUnsentWords(existing, queued)) {
+      // The pull may never read this row again, so a waiting conflict takes it now.
+      if (existing.syncStatus === 'conflict') await updateStoredConflict(userId, liveServerVersion(note));
+      return false;
+    }
 
     const shouldUpdate = existing.syncStatus === 'synced' ||
       queued.length === 0 ||
@@ -1107,7 +1074,7 @@ export async function upsertNoteFromServer(
 
 export type RefusedSoftDeleteResult =
   | { conflict: false }
-  | { conflict: true; localNote: LocalNote };
+  | { conflict: true; localNote: LocalNote; quiet?: boolean };
 
 /**
  * Record a realtime soft delete that `upsertNoteFromServer` refused to write.
@@ -1124,11 +1091,12 @@ export type RefusedSoftDeleteResult =
  */
 export async function recordRefusedSoftDelete(
   userId: string,
-  noteId: string
+  serverVersion: ServerNoteVersion
 ): Promise<RefusedSoftDeleteResult> {
   const db = getOfflineDb(userId);
+  const noteId = serverVersion.id;
 
-  return db.transaction('rw', [db.notes, db.syncQueue], async () => {
+  return db.transaction('rw', [db.notes, db.syncQueue, db.conflicts], async () => {
     const existing = await db.notes.get(noteId);
     if (!existing || existing.deletedAt != null) {
       return { conflict: false };
@@ -1142,8 +1110,8 @@ export async function recordRefusedSoftDelete(
       return { conflict: false };
     }
 
-    await db.notes.update(noteId, { syncStatus: 'conflict' });
-    return { conflict: true, localNote: { ...existing, syncStatus: 'conflict' } };
+    const marked = await markNoteInConflict(userId, noteId, serverVersion);
+    return marked ? { conflict: true, ...marked } : { conflict: false };
   });
 }
 
@@ -1152,6 +1120,9 @@ export type DeleteNoteFromServerResult =
   | {
       deleted: false;
       localNote: LocalNote;
+      serverVersion: HardDeletedServerNoteVersion;
+      /** The reader already pressed "Not now" on this note's conflict. */
+      quiet?: boolean;
     };
 
 type HardDeleteConflictPersistenceError = Error & {
@@ -1183,18 +1154,16 @@ export async function deleteNoteFromServer(
     .count();
 
   if (existing.syncStatus !== 'synced' || hasPendingNoteSync > 0) {
-    const conflictedNote: LocalNote = {
-      ...existing,
-      syncStatus: 'conflict',
-    };
+    const serverVersion = deletedServerVersion(existing);
 
     try {
-      const updated = await db.notes.update(noteId, { syncStatus: 'conflict' });
-      if (updated === 0) {
+      const marked = await markNoteInConflict(userId, noteId, serverVersion);
+      if (!marked) {
         const error = new Error('Failed to mark hard-delete conflict in IndexedDB') as HardDeleteConflictPersistenceError;
         error.reason = 'missing_local_note';
         throw error;
       }
+      return { deleted: false, serverVersion, ...marked };
     } catch (error) {
       const persistenceError = error as HardDeleteConflictPersistenceError;
       reportReliabilityIssue({
@@ -1209,8 +1178,6 @@ export async function deleteNoteFromServer(
       }, error);
       throw error;
     }
-
-    return { deleted: false, localNote: conflictedNote };
   }
 
   // Remove note and its tag associations

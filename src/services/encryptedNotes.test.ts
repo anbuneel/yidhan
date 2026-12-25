@@ -79,6 +79,7 @@ describe('encryptedNotes', () => {
     const { encryptNote } = await import('../lib/encryption');
     const { resolveConflict } = await import('../hooks/useSyncEngine');
     const note = await createEncryptedNote(TEST_USER_ID, 'L'.repeat(200), '<p>Local words</p>', keys);
+    await getOfflineDb(TEST_USER_ID).notes.update(note.id, { syncStatus: 'conflict' });
     const local = (await getOfflineDb(TEST_USER_ID).notes.get(note.id))!;
     const remote = await encryptNote(note.id, TEST_USER_ID, 'R'.repeat(200), '<p>Remote words</p>', keys);
     await resolveConflict(TEST_USER_ID, { entityType: 'note', entityId: note.id, localVersion: local,
@@ -100,6 +101,7 @@ describe('encryptedNotes', () => {
     const { resolveConflict } = await import('../hooks/useSyncEngine');
     const db = getOfflineDb(TEST_USER_ID);
     const note = await createEncryptedNote(TEST_USER_ID, 'Local', '<p>Local words</p>', keys);
+    await db.notes.update(note.id, { syncStatus: 'conflict' });
     const local = (await db.notes.get(note.id))!;
     const remote = await encryptNote(note.id, TEST_USER_ID, 'Remote', '<p>Remote words</p>', keys);
     const conflict = { entityType: 'note' as const, entityId: note.id, localVersion: local,

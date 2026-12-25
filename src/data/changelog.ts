@@ -7,6 +7,13 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.42.6', date: '2026-12-25', changes: [
+    { type: 'fix', text: 'When a note changed on two devices and you press "Not now", both versions are kept and you are asked again when you open the note, refresh or start the app. Before, the question did not come back until you edited the note' },
+    { type: 'fix', text: 'If saving your choice fails, the screen stays open so you can try again' },
+    { type: 'fix', text: 'An edit made on a third device while you are choosing is no longer replaced' },
+    { type: 'fix', text: 'Pinning, fading or restoring a note while offline no longer hides or replaces an edit made on another device' },
+    { type: 'fix', text: 'A note you edited here and deleted for good on another device no longer comes back unless you restore it' },
+  ] },
   { version: '3.42.5', date: '2026-12-25', changes: [
     { type: 'fix', text: 'When you edit the same note on two devices, the web app now shows both versions and asks which to keep. Before, that screen did not open on the web, and the edit sent last replaced the other one' },
     { type: 'fix', text: 'An edit that arrives from another device no longer replaces words this device has not sent yet' },

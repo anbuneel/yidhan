@@ -6,13 +6,14 @@
  * afterwards, and that order is what these tests are about, so it is not mocked.
  */
 import 'fake-indexeddb/auto';
-import { StrictMode, useLayoutEffect } from 'react';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { StrictMode, useLayoutEffect, useState } from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '../contexts/AuthContext';
 import { useAuth } from '../contexts/authState';
 import { useSyncEngine } from './useSyncEngine';
 import { useSyncActions } from './useSyncActions';
+import { EncryptedConflictModal } from '../components/EncryptedConflictModal';
 import { reportConflict, type ConflictInfo } from '../services/syncEngine';
 import { updateEncryptedNote } from '../services/encryptedNotes';
 import { decryptNote, encryptNote, importAesKey, importHmacKey, type DerivedKeys } from '../lib/encryption';
@@ -77,19 +78,30 @@ const latest = {} as {
   auth: ReturnType<typeof useAuth>;
   sync: ReturnType<typeof useSyncEngine>;
   actions: ReturnType<typeof useSyncActions>;
+  openNote: (id: string | null) => void;
 };
 const openNoteIdRef = { current: null };
 
 function Probe() {
   const auth = useAuth();
   const sync = useSyncEngine();
+  const [openNoteId, openNote] = useState<string | null>(null);
   const actions = useSyncActions({
-    userId: auth.user?.id, keys, reloadFromStorage: async () => ({ status: 'ended' }),
+    userId: auth.user?.id, keys, reloadFromStorage: async () => ({ status: 'applied', notes: [] }),
     conflicts: sync.conflicts, removeConflict: sync.removeConflict, triggerSync: sync.triggerSync,
-    openNoteIdRef, onOpenNoteClosed: () => {},
+    dismissConflict: sync.dismissConflict, offerConflicts: sync.offerConflicts,
+    openNoteId, openNoteIdRef, onOpenNoteClosed: () => {},
   });
-  useLayoutEffect(() => { Object.assign(latest, { auth, sync, actions }); });
-  return <p>{auth.user && !auth.isHydrating ? 'ready' : 'waiting'}</p>;
+  useLayoutEffect(() => { Object.assign(latest, { auth, sync, actions, openNote }); });
+  return (
+    <>
+      <p>{auth.user && !auth.isHydrating ? 'ready' : 'waiting'}</p>
+      <EncryptedConflictModal
+        conflict={actions.activeConflict} keys={keys}
+        onResolve={actions.handleConflictResolve} onDismiss={actions.handleConflictDismiss}
+      />
+    </>
+  );
 }
 
 async function openApp(strict = false) {
@@ -210,5 +222,123 @@ describe('conflicts waiting on the screen', () => {
     expect(latest.actions.activeConflict?.entityId).toBe('another-note');
     act(() => latest.actions.handleConflictDismiss());
     expect(latest.actions.activeConflict).toBeNull();
+  });
+});
+
+describe('a conflict that is not settled', () => {
+  const HERE = '<p>words typed here</p>';
+  const title = 'This note changed on two devices';
+  const sync = () => act(async () => { await latest.sync.triggerSync(); });
+  const button = (name: string) => screen.findByRole('button', { name });
+  const press = async (name: string) => {
+    const target = await button(name);
+    await act(async () => { fireEvent.click(target); });
+  };
+  const localText = async () => {
+    const note = (await getOfflineDb(userId).notes.get(NOTE))!;
+    return (await decryptNote(NOTE, userId, { ciphertext: note.encryptedPayload!, iv: note.encryptionIv! }, keys.encryptionKey)).content;
+  };
+  const serverText = async () => {
+    const onServer = { ciphertext: String(rows[0].encrypted_payload), iv: String(rows[0].encryption_iv) };
+    return (await decryptNote(NOTE, userId, onServer, keys.encryptionKey)).content;
+  };
+
+  async function openScreen() {
+    await openApp();
+    rows = [await rowFor('<p>base</p>', Date.now() - 60_000)];
+    await sync();
+    await updateEncryptedNote(userId, NOTE, 'T', HERE, keys);
+    rows = [await rowFor(THEIRS, Date.now() - 1000)];
+    await sync();
+    await screen.findByText(title);
+  }
+
+  async function sayNotNow() {
+    await openScreen();
+    await press('Not now');
+    expect(screen.queryByText(title)).toBeNull();
+    await sync();
+    await sync();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  }
+
+  it('does not open again by itself after "Not now", and nothing is written over', async () => {
+    await sayNotNow();
+    expect(await localText()).toBe(HERE);
+    expect(await serverText()).toBe(THEIRS);
+  });
+
+  it('opens again when the note is opened, but not for another note', async () => {
+    await sayNotNow();
+    await act(async () => latest.openNote('another-note'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await act(async () => latest.openNote(NOTE));
+    await screen.findByText(title);
+  });
+
+  it('stays closed while the note stays open, through more edits', async () => {
+    await openScreen();
+    const shown = latest.actions.activeConflict;
+    await act(async () => latest.openNote(NOTE));
+    // Opening the note reads the conflict again. Wait for that before closing it.
+    await waitFor(() => expect(latest.actions.activeConflict).not.toBe(shown));
+    await press('Not now');
+    await updateEncryptedNote(userId, NOTE, 'T', '<p>more words typed here</p>', keys);
+    await sync();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await serverText()).toBe(THEIRS);
+  });
+
+  it('opens again on a manual refresh', async () => {
+    await sayNotNow();
+    await act(async () => { await latest.actions.handleRefresh(); });
+    await screen.findByText(title);
+  });
+
+  it.each([['pressing "Not now"', true], ['no answer', false]])('opens again after %s and a reload', async (_name, dismiss) => {
+    if (dismiss) await sayNotNow();
+    else await openScreen();
+    cleanup();
+    await openApp();
+    await screen.findByText(title);
+    expect(latest.sync.conflicts).toHaveLength(1);
+  });
+
+  it('stays open when a choice fails, and the same choice works the second time', async () => {
+    await openScreen();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failing = vi.spyOn(getOfflineDb(userId).notes, 'add').mockRejectedValue(new Error('QuotaExceededError'));
+    await press("Keep this device's version");
+    await waitFor(() => expect(failing).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    failing.mockRestore();
+
+    expect(screen.getByText(title)).toBeTruthy();
+    await press("Keep this device's version");
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(async () => expect(await serverText()).toBe(HERE));
+    expect(await getOfflineDb(userId).conflicts.count()).toBe(0);
+  });
+
+  it('shows the newest version, and stays open, when that changed before the choice', async () => {
+    await openScreen();
+    rows = [await rowFor('<p>a third edit</p>', Date.now())];
+    await sync();
+    await press("Keep other device's version");
+    // The modal closes itself a moment after a choice. That must not close the new one.
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    await screen.findByText(title);
+    expect(screen.getAllByText(/a third edit/).length).toBeGreaterThan(0);
+    expect(await localText()).toBe(HERE);
+  });
+
+  it('is not opened again after it was settled', async () => {
+    await openScreen();
+    await press("Keep this device's version");
+    await waitFor(async () => expect(await serverText()).toBe(HERE));
+    cleanup();
+    await openApp();
+    await sync();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

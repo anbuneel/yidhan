@@ -6,7 +6,7 @@
  * authoritative copy after any of them is the local database, not React state.
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import type { DerivedKeys } from '../lib/encryption';
 import { resolveConflict, type useSyncEngine } from './useSyncEngine';
@@ -26,7 +26,10 @@ export interface UseSyncActionsOptions {
   reloadFromStorage: NotesSync['reloadFromStorage'];
   conflicts: SyncConflict[];
   removeConflict: (entityId: string) => void;
+  dismissConflict: ReturnType<typeof useSyncEngine>['dismissConflict'];
+  offerConflicts: ReturnType<typeof useSyncEngine>['offerConflicts'];
   triggerSync: ReturnType<typeof useSyncEngine>['triggerSync'];
+  openNoteId: string | null;
   openNoteIdRef: React.RefObject<string | null>;
   /** Close the editor when conflict resolution leaves its note without a version. */
   onOpenNoteClosed: () => void;
@@ -47,7 +50,10 @@ export function useSyncActions({
   reloadFromStorage,
   conflicts,
   removeConflict,
+  dismissConflict,
+  offerConflicts,
   triggerSync,
+  openNoteId,
   openNoteIdRef,
   onOpenNoteClosed,
 }: UseSyncActionsOptions): SyncActions {
@@ -57,7 +63,13 @@ export function useSyncActions({
   // cleared at sign-out.
   const activeConflict = conflicts[0] ?? null;
 
-  // Conflict resolution handler
+  // Opening a note offers its waiting conflict again.
+  useEffect(() => {
+    if (openNoteId) void offerConflicts(openNoteId);
+  }, [openNoteId, offerConflicts]);
+
+  // Conflict resolution handler. Rethrows a failure, which keeps the screen open for
+  // another try.
   const handleConflictResolve = async (choice: 'local' | 'server' | 'both') => {
     if (!activeConflict || !userId) return;
     if (!keys) {
@@ -68,16 +80,22 @@ export function useSyncActions({
     const conflictToResolve = activeConflict;
 
     try {
-      await resolveConflict(userId, conflictToResolve, choice, keys);
+      const outcome = await resolveConflict(userId, conflictToResolve, choice, keys);
+      if (outcome === 'changed') {
+        removeConflict(conflictToResolve.entityId);
+        if (await offerConflicts(conflictToResolve.entityId)) {
+          toast('This note changed again. Choose from the newest versions.', { duration: 5000 });
+        }
+        return;
+      }
       removeConflict(conflictToResolve.entityId);
     } catch (error) {
-      console.error('Failed to resolve conflict:', error);
       toast.error('Failed to resolve conflict. Please try again.');
-      // Still remove the conflict to prevent infinite retry loops
-      // User can trigger a sync to re-detect conflicts if needed
-      removeConflict(conflictToResolve.entityId);
-      return;
+      throw error;
     }
+
+    // The choice is stored here. Send it now rather than at the next 60-second sync.
+    void triggerSync();
 
     // Refresh notes from IndexedDB after conflict resolution. If this reload did not
     // apply, a later one does. A note gone by then is closed by App, with its "no
@@ -102,9 +120,7 @@ export function useSyncActions({
   };
 
   const handleConflictDismiss = () => {
-    if (activeConflict) {
-      removeConflict(activeConflict.entityId);
-    }
+    if (activeConflict) dismissConflict(activeConflict);
   };
 
   // Pull-to-refresh handler - syncs with server first, then rehydrates state
@@ -124,6 +140,7 @@ export function useSyncActions({
       // A reload superseded or deferred still applies later, so the outcome is shown.
       const reload = await reloadFromStorage();
       if (reload.status === 'ended') return;
+      await offerConflicts();
 
       // Show outcome-specific feedback
       switch (outcome) {
@@ -151,7 +168,7 @@ export function useSyncActions({
       console.error('Refresh failed:', error);
       toast.error('Failed to refresh notes');
     }
-  }, [userId, triggerSync, keys, reloadFromStorage]);
+  }, [userId, triggerSync, keys, reloadFromStorage, offerConflicts]);
 
   const handleRetryBlockedChanges = useCallback(async () => {
     if (!userId || isRetryingBlockedChanges) {

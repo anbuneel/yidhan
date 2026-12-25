@@ -31,7 +31,7 @@ import {
   upsertTagFromServer,
   deleteTagFromServer,
 } from '../services/offlineNotes';
-import type { LocalNote } from '../lib/offlineDb';
+import { liveServerVersion } from '../services/noteConflicts';
 import { fetchDecryptedNotes, decryptNoteFromServer } from '../services/encryptedNotes';
 import { fetchTagsOffline } from '../services/offlineTags';
 import { subscribeToNoteTags } from '../services/noteTagSync';
@@ -40,8 +40,6 @@ import { useStoragePersistence } from './useStoragePersistence';
 import {
   reportConflict,
   invalidateSyncPullCursors,
-  type HardDeletedServerNoteVersion,
-  type ServerNoteVersion,
 } from '../services/syncEngine';
 import { reportReliabilityIssue } from '../utils/reliabilityTelemetry';
 
@@ -146,6 +144,8 @@ export interface NotesSync {
   refreshFadedNotesCount: () => Promise<void>;
   conflicts: ReturnType<typeof useSyncEngine>['conflicts'];
   removeConflict: ReturnType<typeof useSyncEngine>['removeConflict'];
+  dismissConflict: ReturnType<typeof useSyncEngine>['dismissConflict'];
+  offerConflicts: ReturnType<typeof useSyncEngine>['offerConflicts'];
   triggerSync: ReturnType<typeof useSyncEngine>['triggerSync'];
   /** Sync after a save, coalesced so rapid typing does not flood the queue. */
   triggerCoalescedSync: () => void;
@@ -165,46 +165,6 @@ export interface NotesSync {
    * list before it reaches IndexedDB.
    */
   applyOptimistic: ApplyOptimistic;
-}
-
-/** Build a synthetic server version representing a note deleted on another device. */
-function buildDeletedServerVersion(note: LocalNote): HardDeletedServerNoteVersion {
-  const serverTimestamp = new Date(note.serverUpdatedAt ?? Date.now()).toISOString();
-
-  return {
-    id: note.id,
-    user_id: note.userId,
-    title: '',
-    content: '',
-    pinned: note.pinned,
-    deleted_at: new Date().toISOString(),
-    created_at: new Date(note.createdAt).toISOString(),
-    display_updated_at: new Date(note.updatedAt).toISOString(),
-    updated_at: serverTimestamp,
-    encrypted_payload: note.encryptedPayload ?? null,
-    encryption_iv: note.encryptionIv ?? null,
-    encryption_version: note.encryptionVersion ?? null,
-    content_hash: note.contentHash ?? null,
-    hard_deleted: true as const,
-  };
-}
-
-/** The server row of a realtime soft delete, as a conflict's server version. */
-function buildSoftDeletedServerVersion(note: Note): ServerNoteVersion {
-  return {
-    id: note.id,
-    title: '',
-    content: '',
-    pinned: note.pinned,
-    deleted_at: (note.deletedAt ?? new Date()).toISOString(),
-    created_at: note.createdAt.toISOString(),
-    display_updated_at: note.updatedAt.toISOString(),
-    updated_at: (note.serverUpdatedAt ?? note.updatedAt).toISOString(),
-    encrypted_payload: note.encryptedPayload ?? null,
-    encryption_iv: note.encryptionIv ?? null,
-    encryption_version: note.encryptionVersion ?? null,
-    content_hash: note.contentHash ?? null,
-  };
 }
 
 export function useNotesSync({
@@ -460,7 +420,7 @@ export function useNotesSync({
     if (fadedCountRefreshTimerRef.current) clearTimeout(fadedCountRefreshTimerRef.current);
   }, []);
 
-  const { conflicts, removeConflict, triggerSync } = useSyncEngine(
+  const { conflicts, removeConflict, dismissConflict, offerConflicts, triggerSync } = useSyncEngine(
     refreshFromSync,
     scheduleFadedNotesCountRefresh
   );
@@ -690,9 +650,10 @@ export function useNotesSync({
             // IndexedDB kept newer unsynced work, so the note stays on screen and in
             // the editor. Edits under another device's fade become a conflict, as a
             // refused hard delete does; the echo of this device's own fade does not.
+            const serverVersion = liveServerVersion(updatedNote);
             let refusal: Awaited<ReturnType<typeof recordRefusedSoftDelete>>;
             try {
-              refusal = await recordRefusedSoftDelete(userId, updatedNote.id);
+              refusal = await recordRefusedSoftDelete(userId, serverVersion);
             } catch (error) {
               console.error('Failed to record refused realtime soft delete:', error);
               void reportRealtimePersistenceFailure('note', 'update', error);
@@ -705,11 +666,12 @@ export function useNotesSync({
                 note.id === updatedNote.id ? { ...note, syncStatus: 'conflict' as const } : note
               )
             );
+            if (refusal.quiet) return;
             reportConflict({
               entityType: 'note',
               entityId: updatedNote.id,
               localVersion: refusal.localNote,
-              serverVersion: buildSoftDeletedServerVersion(updatedNote),
+              serverVersion,
             });
             return;
           }
@@ -752,11 +714,12 @@ export function useNotesSync({
                 )
               );
 
+              if (result.quiet) return;
               reportConflict({
                 entityType: 'note',
                 entityId: deletedId,
                 localVersion: result.localNote,
-                serverVersion: buildDeletedServerVersion(result.localNote),
+                serverVersion: result.serverVersion,
               });
               return;
             }
@@ -905,6 +868,8 @@ export function useNotesSync({
     refreshFadedNotesCount,
     conflicts,
     removeConflict,
+    dismissConflict,
+    offerConflicts,
     triggerSync,
     triggerCoalescedSync,
     refreshFromSync,
