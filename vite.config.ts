@@ -1,4 +1,5 @@
 /// <reference types="vitest" />
+import { availableParallelism } from 'node:os'
 import { resolve } from 'node:path'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -192,6 +193,10 @@ export default defineConfig({
     include: ['src/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
     // Use vmThreads pool to avoid "failed to find runner" bug on Windows
     pool: 'vmThreads',
+    // Never one worker. With one, Vitest runs every file in the same context, and one
+    // file's module mocks leak into the next. Its own default is one worker on one or two
+    // cores, and on three in watch mode; from four cores up the default stands.
+    maxWorkers: availableParallelism() < 4 ? 2 : undefined,
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],
