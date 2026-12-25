@@ -7,6 +7,11 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.42.4', date: '2026-12-25', changes: [
+    { type: 'fix', text: 'A dropped connection no longer blocks a change. Before, one failed request marked it blocked until you pressed Retry. Now it waits and is sent by itself once the connection is back' },
+    { type: 'fix', text: 'Retry no longer undoes something newer. Before, if fading a note was blocked and you then restored it, Retry could fade it again. The same could happen with a pin or a tag' },
+    { type: 'fix', text: 'Deleting a tag, or permanently deleting a note, just after tagging no longer leaves a "1 blocked" warning that Retry could not clear' },
+  ] },
   { version: '3.42.3', date: '2026-12-25', changes: [
     { type: 'fix', text: 'Error reports from the web app no longer include the titles of notes you opened. If something went wrong, a report could carry the title, or the first line of an untitled note, for notes opened earlier in that session. It could also carry a tag name. Reports no longer record clicks, key presses or console messages' },
   ] },

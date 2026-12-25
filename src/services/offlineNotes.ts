@@ -108,6 +108,14 @@ function dbTagToLocal(dbTag: DbTag, userId: string): LocalTag {
   };
 }
 
+/** Whether a queue entry adds or removes a tag link of this note or this tag. */
+export function isTagLinkOf(entry: SyncQueueEntry, of: { noteId: string } | { tagId: string }): boolean {
+  if (entry.entityType !== 'noteTag') return false;
+  return 'noteId' in of
+    ? entry.entityId.startsWith(`${of.noteId}:`)
+    : entry.entityId.endsWith(`:${of.tagId}`);
+}
+
 function getQueueEntryStatus(entry: SyncQueueEntry): 'pending' | 'blocked' {
   return entry.status ?? 'pending';
 }
@@ -149,6 +157,11 @@ async function hasQueuedSyncWork(userId: string): Promise<boolean> {
   return pendingCount > 0 || blockedCount > 0;
 }
 
+/**
+ * Remove the queued changes a new one replaces. Blocked ones go too: Retry would send them
+ * after the newer change and undo it. A `create` is never removed, blocked or not, because
+ * it can be the only copy of the note.
+ */
 async function compactQueueForEntity(
   userId: string,
   operation: SyncOperation,
@@ -164,10 +177,6 @@ async function compactQueueForEntity(
 
   const idsToDelete = entries
     .filter((entry) => {
-      if (getQueueEntryStatus(entry) === 'blocked') {
-        return false;
-      }
-
       if (operation === 'update') {
         return entry.operation === 'update';
       }
@@ -603,8 +612,11 @@ export async function permanentDeleteNoteOffline(
     // Remove related note-tag relationships
     await db.noteTags.where('noteId').equals(noteId).delete();
 
-    // Remove any pending sync operations for this note
-    await db.syncQueue.where('entityId').equals(noteId).delete();
+    // Remove any queued sync operations for this note, and for its tag links, which are
+    // queued as `noteId:tagId`. The server refuses a link to a note that is gone.
+    await db.syncQueue
+      .filter((entry) => entry.entityId === noteId || isTagLinkOf(entry, { noteId }))
+      .delete();
   });
 
   // Queue for sync (server delete)
@@ -629,10 +641,9 @@ export async function removeFadedNotesAfterServerEmpty(userId: string): Promise<
     for (const noteId of fadedIds) {
       await db.notes.delete(noteId);
       await db.noteTags.where('noteId').equals(noteId).delete();
-      await db.syncQueue.filter((entry) =>
-        entry.entityId === noteId ||
-        (entry.entityType === 'noteTag' && entry.entityId.startsWith(`${noteId}:`))
-      ).delete();
+      await db.syncQueue
+        .filter((entry) => entry.entityId === noteId || isTagLinkOf(entry, { noteId }))
+        .delete();
     }
   });
 }
@@ -818,6 +829,36 @@ export async function markSyncQueueEntryBlocked(
   });
 }
 
+/**
+ * Whether this device has since moved away from what a blocked entry would send: a fade
+ * for a note that is not faded here, a pin the note no longer has, a link since removed.
+ * `compactQueueForEntity` removes these as the newer change is queued. This catches the
+ * ones left by app versions that did not, and by a server change applied here since.
+ */
+async function isUndoneLocally(userId: string, entry: SyncQueueEntry): Promise<boolean> {
+  const db = getOfflineDb(userId);
+
+  if (entry.operation === 'add_tag' || entry.operation === 'remove_tag') {
+    const { noteId, tagId } = entry.payload as { noteId: string; tagId: string };
+    const linked = (await db.noteTags.get([noteId, tagId])) !== undefined;
+    return linked !== (entry.operation === 'add_tag');
+  }
+
+  if (entry.entityType !== 'note') return false;
+  const note = await db.notes.get(entry.entityId);
+  if (!note) return false;
+  if (entry.operation === 'soft_delete') return note.deletedAt === null;
+  if (entry.operation === 'restore') return note.deletedAt !== null;
+  if (entry.operation === 'pin') {
+    return note.pinned !== (entry.payload as { pinned: boolean }).pinned;
+  }
+  return false;
+}
+
+/**
+ * Put blocked entries back in the queue, except those the device has since undone, which
+ * are removed. Returns how many blocked entries were cleared either way.
+ */
 export async function retryBlockedSyncEntries(userId: string): Promise<number> {
   const db = getOfflineDb(userId);
   const blockedEntries = await db.syncQueue
@@ -829,8 +870,12 @@ export async function retryBlockedSyncEntries(userId: string): Promise<number> {
   }
 
   const now = Date.now();
-  await db.transaction('rw', db.syncQueue, async () => {
+  await db.transaction('rw', [db.syncQueue, db.notes, db.noteTags], async () => {
     for (const entry of blockedEntries) {
+      if (await isUndoneLocally(userId, entry)) {
+        await removeSyncQueueEntry(userId, entry.clientMutationId, entry.id);
+        continue;
+      }
       await updateSyncQueueEntry(userId, entry, {
         status: 'pending',
         retryCount: 0,
@@ -900,8 +945,8 @@ export async function getSyncQueueCounts(
 /**
  * Drop queued `create` entries for a note that demonstrably exists on the server.
  *
- * A blocked `create` is never compacted away (compactQueueForEntity skips
- * blocked entries, and an `update` only compacts other updates). So once a
+ * A `create` is never compacted away (compactQueueForEntity keeps it, and an
+ * `update` only compacts other updates). So once a
  * later operation rebuilds the row, the dead create lingers and the indicator
  * reports a block for a note that is fully synced — until someone clicks retry
  * and the create's own idempotency check quietly resolves it. Clearing it here

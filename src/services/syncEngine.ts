@@ -259,6 +259,33 @@ class RetryableSyncError extends Error {
 }
 
 /**
+ * A failed request as a real `Error` with its code and HTTP status.
+ *
+ * postgrest-js never rejects. It resolves with a plain-object error and leaves the status
+ * on the response, so throwing `error` as it comes loses the status that says whether a
+ * retry can help, and `String(error)` records "[object Object]". Every query in this file
+ * throws through here.
+ */
+function toRequestError(
+  error: { message?: string; code?: string },
+  status: number | undefined
+): Error {
+  if (error instanceof Error) return error;
+  return Object.assign(
+    new Error(error.message || `The server answered with status ${status}`, { cause: error }),
+    { code: error.code, status }
+  );
+}
+
+/**
+ * True when the request got no answer at all. postgrest-js reports that as status 0.
+ * Only 0 counts: a missing status is an unknown failure, not a dropped connection.
+ */
+function isDroppedConnection(error: unknown): boolean {
+  return (error as { status?: number } | undefined)?.status === 0;
+}
+
+/**
  * Register a conflict handler
  */
 export function setConflictHandler(
@@ -477,13 +504,13 @@ async function reinsertNoteFromLocalRecord(
     ...overrides,
   };
 
-  const { data: created, error } = await supabase
+  const { data: created, error, status } = await supabase
     .from('notes')
     .insert(insertPayload)
     .select('updated_at')
     .maybeSingle();
 
-  if (error) throw error;
+  if (error) throw toRequestError(error, status);
 
   if (created) {
     await settleRebuiltNote(userId, noteId);
@@ -510,12 +537,14 @@ async function reinsertNoteFromLocalRecord(
  * from a genuinely absent row.
  */
 async function fetchServerNoteUpdatedAt(noteId: string): Promise<Date | null> {
-  const { data } = await supabase
+  const { data, error, status } = await supabase
     .from('notes')
     .select('updated_at')
     .eq('id', noteId)
     .maybeSingle();
 
+  // A failed read is not a missing row: callers insert when this returns null.
+  if (error) throw toRequestError(error, status);
   return data ? new Date(data.updated_at) : null;
 }
 
@@ -525,13 +554,13 @@ async function fetchServerNoteUpdatedAt(noteId: string): Promise<Date | null> {
 async function fetchServerNoteForWrite(
   noteId: string
 ): Promise<Database['public']['Tables']['notes']['Row'] | null> {
-  const { data, error } = await supabase
+  const { data, error, status } = await supabase
     .from('notes')
     .select('*')
     .eq('id', noteId)
     .maybeSingle();
 
-  if (error) throw error;
+  if (error) throw toRequestError(error, status);
   if (data && !isEncryptedServerNote(data)) {
     throw createPlaintextServerNoteError(noteId);
   }
@@ -616,11 +645,13 @@ async function processNoteOperation(
       const encryptedPayload = requireEncryptedQueuePayload(data, noteId, 'create');
 
       // Check if note already exists on server (idempotency)
-      const { data: existing } = await supabase
+      const { data: existing, error: existingError, status: existingStatus } = await supabase
         .from('notes')
         .select('id, updated_at, content_hash')
         .eq('id', noteId)
         .maybeSingle();
+
+      if (existingError) throw toRequestError(existingError, existingStatus);
 
       if (existing) {
         // Already created, mark as synced using server timestamp
@@ -643,13 +674,13 @@ async function processNoteOperation(
         insertPayload.display_updated_at = data.updatedAt;
       }
 
-      const { data: created, error } = await supabase
+      const { data: created, error, status } = await supabase
         .from('notes')
         .insert(insertPayload)
         .select()
         .maybeSingle();
 
-      if (error) throw error;
+      if (error) throw toRequestError(error, status);
 
       // The insert can succeed while RLS filters the returned row. Read the
       // timestamp back rather than treating a null row as a hard failure.
@@ -741,9 +772,9 @@ async function processNoteOperation(
         if (base) {
           query = query.eq('updated_at', base.updated_at);
         }
-        const { data, error } = await query.select().maybeSingle();
+        const { data, error, status } = await query.select().maybeSingle();
 
-        if (error) throw error;
+        if (error) throw toRequestError(error, status);
         updated = data;
         if (updated || !base) break;
 
@@ -809,14 +840,14 @@ async function processNoteOperation(
 
     case 'soft_delete': {
       const deletedAt = data.deletedAt as string;
-      const { data: softDeleted, error } = await supabase
+      const { data: softDeleted, error, status } = await supabase
         .from('notes')
         .update({ deleted_at: deletedAt })
         .eq('id', noteId)
         .select('updated_at')
         .maybeSingle();
 
-      if (error) throw error;
+      if (error) throw toRequestError(error, status);
 
       const softDeletedAt = softDeleted
         ? new Date(softDeleted.updated_at)
@@ -830,14 +861,14 @@ async function processNoteOperation(
     }
 
     case 'restore': {
-      const { data: restored, error } = await supabase
+      const { data: restored, error, status } = await supabase
         .from('notes')
         .update({ deleted_at: null })
         .eq('id', noteId)
         .select()
         .maybeSingle();
 
-      if (error) throw error;
+      if (error) throw toRequestError(error, status);
 
       const restoredAt = restored
         ? new Date(restored.updated_at)
@@ -851,7 +882,7 @@ async function processNoteOperation(
     }
 
     case 'delete': {
-      const { error } = await supabase
+      const { error, status } = await supabase
         .from('notes')
         .delete()
         .eq('id', noteId);
@@ -859,20 +890,20 @@ async function processNoteOperation(
       // PostgREST DELETE is idempotent: a missing row is a successful response
       // with zero affected rows. Any returned error is therefore real and must
       // retain its code instead of being suppressed because of message text.
-      if (error) throw error;
+      if (error) throw toRequestError(error, status);
       return true;
     }
 
     case 'pin': {
       const isPinned = data.pinned as boolean;
-      const { data: pinned, error } = await supabase
+      const { data: pinned, error, status } = await supabase
         .from('notes')
         .update({ pinned: isPinned })
         .eq('id', noteId)
         .select()
         .maybeSingle();
 
-      if (error) throw error;
+      if (error) throw toRequestError(error, status);
 
       const pinnedAt = pinned
         ? new Date(pinned.updated_at)
@@ -905,11 +936,13 @@ async function processTagOperation(
   switch (operation) {
     case 'create': {
       // Check if tag already exists (idempotency)
-      const { data: existing } = await supabase
+      const { data: existing, error: existingError, status: existingStatus } = await supabase
         .from('tags')
         .select('id, created_at, updated_at')
         .eq('id', tagId)
         .maybeSingle();
+
+      if (existingError) throw toRequestError(existingError, existingStatus);
 
       if (existing) {
         // Use server timestamp for cursor consistency (updated_at when available)
@@ -921,13 +954,13 @@ async function processTagOperation(
         return true;
       }
 
-      const { data: created, error } = await supabase.from('tags').insert({
+      const { data: created, error, status } = await supabase.from('tags').insert({
         id: tagId,
         name: data.name as string,
         color: data.color as string,
       }).select().maybeSingle();
 
-      if (error) throw error;
+      if (error) throw toRequestError(error, status);
       if (!created) {
         // Insert returned no row — unexpected but not retryable.
         // Delete local tag to prevent stuck-pending state.
@@ -945,7 +978,7 @@ async function processTagOperation(
     }
 
     case 'update': {
-      const { data: updated, error } = await supabase
+      const { data: updated, error, status } = await supabase
         .from('tags')
         .update({
           name: data.name as string,
@@ -955,7 +988,7 @@ async function processTagOperation(
         .select()
         .maybeSingle();
 
-      if (error) throw error;
+      if (error) throw toRequestError(error, status);
       if (!updated) {
         // Tag was deleted on server — remove local copy to prevent
         // stuck-pending state. Membership cleanup only removes 'synced'
@@ -974,9 +1007,9 @@ async function processTagOperation(
     }
 
     case 'delete': {
-      const { error } = await supabase.from('tags').delete().eq('id', tagId);
+      const { error, status } = await supabase.from('tags').delete().eq('id', tagId);
 
-      if (error) throw error;
+      if (error) throw toRequestError(error, status);
       return true;
     }
 
@@ -997,7 +1030,7 @@ async function processNoteTagOperation(
 
   switch (operation) {
     case 'add_tag': {
-      const { error } = await supabase.from('note_tags').insert({
+      const { error, status } = await supabase.from('note_tags').insert({
         note_id: data.noteId,
         tag_id: data.tagId,
       });
@@ -1009,17 +1042,17 @@ async function processNoteTagOperation(
       // server yet. That is ordering, not corruption — throwing keeps the real
       // message and code on the entry while isRetryableError lets it settle
       // once the parent syncs, instead of blocking permanently.
-      throw error;
+      throw toRequestError(error, status);
     }
 
     case 'remove_tag': {
-      const { error } = await supabase
+      const { error, status } = await supabase
         .from('note_tags')
         .delete()
         .eq('note_id', data.noteId)
         .eq('tag_id', data.tagId);
 
-      if (error) throw error;
+      if (error) throw toRequestError(error, status);
       return true;
     }
 
@@ -1074,6 +1107,7 @@ function isRetryableError(error: unknown): boolean {
   // Check explicit HTTP/Postgres/PostgREST/transport codes.
   const err = error as { status?: number; code?: string };
   if (
+    isDroppedConnection(error) ||
     err.status === 408 ||
     err.status === 425 ||
     err.status === 429 ||
@@ -1250,7 +1284,8 @@ async function processQueuedEntryAndPersist(
       await removeSyncQueueEntry(userId, entry.clientMutationId, entry.id);
       result.processed++;
     } else if (queueResult.outcome === 'retry') {
-      const newRetryCount = entry.retryCount + 1;
+      // A dropped connection says nothing about the change, so it does not use up a try.
+      const newRetryCount = entry.retryCount + (isDroppedConnection(queueResult.error) ? 0 : 1);
       const lastError = getErrorMessage(queueResult.error);
       const retryError = queueResult.error ?? new Error(lastError);
       result.errors.push(retryError);
