@@ -311,7 +311,9 @@ environment once D6 adds it); `device` needs a real phone for its evidence.
 - The two-device test.
 - Supabase dashboard settings: the redirect URL for the Android deep link.
 - Applying a migration by hand, if one turns out to be needed. None is planned.
-- Merging a PR. An agent merges only when asked.
+- Merging: the owner's rule from 2026-12-25 is that a PR in this plan merges once both
+  bot reviews are complete, every finding is resolved, and CI is green. The
+  orchestrator checks all three and merges (squash). A build session never merges.
 
 ## Milestones
 
@@ -510,7 +512,8 @@ whose **Needs** are all `done`, it:
    transcripts.
 3. Reads the report, checks it against the PR's diff and CI, and sets the row's
    **Status** in this file and on the tracker.
-4. Stops for the owner where the brief says so, and at every merge.
+4. Merges the PR under the owner's rule (see **Steps that need the owner**), and stops
+   for the owner where the brief says so.
 
 The owner can also run a session by hand: open a new session, pick the model and
 effort from the table, and paste the launch prompt.
