@@ -23,6 +23,9 @@ import { AuthContext, type AuthContextType } from './authState';
 // Defined at module level to avoid recreating on each render
 const REAUTH_GRACE_WINDOW_MS = 10 * 60 * 1000;
 
+// Waits between tries to read the account-deletion status. The last one repeats.
+const DELETION_STATUS_RETRY_MS = [2_000, 10_000, 30_000, 60_000, 5 * 60_000];
+
 const signIn: AuthContextType['signIn'] = async (email, password) => {
   const { data, error } = await supabase.auth.signInWithPassword({
     email,
@@ -120,20 +123,50 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    let isCurrent = true;
+    // Until one read succeeds, nothing can tell the reader that the account is still going
+    // to be deleted. So a failed read is tried again: after a wait, when the connection is
+    // back, and when the app comes to the foreground.
+    let done = false;
+    let isReading = false;
+    let failures = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
-    fetchAccountDeletionRequest().then(({ request, error }) => {
-      if (!isCurrent) return;
+    const stop = () => {
+      done = true;
+      clearTimeout(retryTimer);
+      window.removeEventListener('online', read);
+      window.removeEventListener('focus', read);
+      document.removeEventListener('visibilitychange', readIfVisible);
+    };
+
+    async function read() {
+      if (done || isReading) return;
+      isReading = true;
+      clearTimeout(retryTimer);
+      const { request, error } = await fetchAccountDeletionRequest()
+        .catch((error: unknown) => ({ request: null, error }));
+      isReading = false;
+      if (done) return;
       if (error) {
         console.warn('Failed to load account deletion status:', error);
+        const wait = DELETION_STATUS_RETRY_MS[Math.min(failures++, DELETION_STATUS_RETRY_MS.length - 1)];
+        retryTimer = setTimeout(read, wait);
         return;
       }
+      stop();
       setAccountDeletionRequest(request);
-    });
+    }
 
-    return () => {
-      isCurrent = false;
-    };
+    function readIfVisible() {
+      if (document.visibilityState === 'visible') void read();
+    }
+
+    window.addEventListener('online', read);
+    window.addEventListener('focus', read);
+    document.addEventListener('visibilitychange', readIfVisible);
+    void read();
+
+    return stop;
   }, [userId]);
 
   // Hydrate offline database from server

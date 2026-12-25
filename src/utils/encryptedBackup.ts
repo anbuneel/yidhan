@@ -15,7 +15,7 @@
 
 import { deriveArgon2id } from '../lib/argon2';
 import { toBase64, fromBase64 } from '../lib/encryption';
-import { BACKUP_FILE_EXTENSION } from './fileLimits';
+import { BACKUP_FILE_EXTENSION, MAX_IMPORT_FILE_SIZE } from './fileLimits';
 
 export const BACKUP_FORMAT = 'yidhan-backup';
 export const BACKUP_FORMAT_VERSION = 1;
@@ -64,6 +64,13 @@ const GCM_TAG_LENGTH_BYTES = 16;
 
 /** Guard against a hostile file asking for gigabytes of allocation. */
 const MAX_BACKUP_FILE_SIZE = 50 * 1024 * 1024;
+
+/**
+ * The largest payload whose sealed file the import screen still takes. Base64 turns 3
+ * bytes into 4, and 1 KiB covers the rest of the envelope.
+ */
+export const MAX_BACKUP_PAYLOAD_SIZE =
+  Math.floor((MAX_IMPORT_FILE_SIZE - 1024) / 4) * 3 - GCM_TAG_LENGTH_BYTES;
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();

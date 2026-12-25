@@ -122,3 +122,32 @@ describe('useImport when the import code cannot load', () => {
     expect(loadOnDemand).not.toHaveBeenCalled();
   });
 });
+
+describe('useImport JSON export of a large library', () => {
+  const date = new Date('2026-01-01T00:00:00Z');
+  const notes = Array.from({ length: 1001 }, (_, i) => ({
+    id: String(i), title: `Note ${i}`, content: '<p>Words</p>', createdAt: date, updatedAt: date,
+    tags: [], pinned: false, deletedAt: null,
+  }));
+
+  it('is split into files the importer accepts, and says so', async () => {
+    const toast = vi.mocked((await import('react-hot-toast')).default);
+    toast.mockClear();
+    const names: string[] = [];
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) { names.push(this.download); });
+    loadOnDemand.mockImplementationOnce(() => import('../utils/exportImport') as never);
+    const { result } = renderHook(() => useImport({
+      userId: 'user-1', keys: {} as DerivedKeys, notes, tags: [], setTags: vi.fn(), reloadFromStorage: vi.fn(),
+    }));
+
+    act(() => result.current.handleExportJSON());
+    await waitFor(() => expect(toast).toHaveBeenCalledOnce(), { timeout: 5000 });
+    expect(names).toHaveLength(2);
+    expect(names[1]).toMatch(/^yidhan-backup-.*-part-2-of-2\.json$/);
+    expect(toast.mock.calls[0][0]).toMatch(/2 files/);
+    click.mockRestore();
+  });
+});

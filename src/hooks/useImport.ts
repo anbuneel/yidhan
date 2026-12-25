@@ -12,6 +12,7 @@ import type { Note, Tag } from '../types';
 import type { DerivedKeys } from '../lib/encryption';
 import { KdfCancelledError, KdfLoadError, KdfResultError } from '../lib/argon2';
 import { BACKUP_FILE_EXTENSION, MAX_IMPORT_FILE_SIZE } from '../utils/fileLimits';
+import { showExportNotice } from '../utils/exportNotice';
 import { loadOnDemand } from '../utils/loadOnDemand';
 import type { NotesSync } from './useNotesSync';
 import type { ImportProgress } from '../components/ImportProgressOverlay';
@@ -67,9 +68,7 @@ async function withExportCode(run: (code: ExportCode) => void): Promise<void> {
 
 /** An export that quietly omits notes is worse than one that says it did (item 41). */
 function reportOmittedFromExport(code: ExportCode, noteList: Note[]) {
-  const { omittedCount } = code.partitionExportableNotes(noteList);
-  const message = code.describeOmittedNotes(omittedCount);
-  if (message) toast(message, { duration: 6000, icon: '\u26A0\uFE0F' });
+  showExportNotice(code.describeOmittedNotes(code.partitionExportableNotes(noteList).omittedCount));
 }
 
 export function useImport({
@@ -93,12 +92,19 @@ export function useImport({
   // Export to JSON
   const handleExportJSON = useCallback(() => {
     void withExportCode((code) => {
-      const json = code.exportNotesToJSON(notes, tags);
       const now = new Date();
       const date = now.toISOString().split('T')[0];
       const time = now.toTimeString().slice(0, 8).replace(/:/g, ''); // HHMMSS
-      code.downloadFile(json, `yidhan-backup-${date}-${time}.json`, 'application/json');
-      reportOmittedFromExport(code, notes);
+      const save = async () => {
+        const files = code.exportNotesToJSONFiles(notes, tags);
+        await code.downloadExportFiles(files, `yidhan-backup-${date}-${time}.json`, 'application/json');
+        reportOmittedFromExport(code, notes);
+        showExportNotice(code.describeSplitExport(files.length));
+      };
+      save().catch((error: unknown) => {
+        console.error('JSON export failed:', error);
+        toast.error('Could not save the JSON export');
+      });
     });
   }, [notes, tags]);
 

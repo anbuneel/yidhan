@@ -14,8 +14,11 @@ export interface UseSessionTimeoutOptions {
 }
 
 export interface UseSessionTimeoutResult {
-  /** Reset the timeout timer (e.g., when user clicks "Stay") */
-  resetTimeout: () => void;
+  /** Start a new period when the user clicks "Stay". False if the limit had already
+   *  passed: the session ends instead. */
+  extendSession: () => boolean;
+  /** End the session now if the limit has passed. Returns true if it did. */
+  expireIfDue: () => boolean;
   /** Minutes remaining until timeout (null if not in warning period) */
   minutesRemaining: number | null;
   /** Whether currently in warning period */
@@ -30,11 +33,14 @@ export interface UseSessionTimeoutResult {
  * it calls onWarning and starts a countdown. If no activity occurs, it
  * calls onTimeout when the full timeout period elapses.
  *
+ * Timers stall while a device sleeps, so the clock decides too: the first activity after
+ * the limit, or the window coming back, calls onTimeout instead of starting a new period.
+ *
  * Uses Zen-inspired approach: session "fades" rather than "expires".
  *
  * @example
  * ```tsx
- * const { resetTimeout, minutesRemaining } = useSessionTimeout({
+ * const { extendSession, minutesRemaining } = useSessionTimeout({
  *   timeoutMinutes: 30,
  *   warningMinutes: 5,
  *   onWarning: () => setShowModal(true),
@@ -90,6 +96,14 @@ export function useSessionTimeout({
     }
   }, []);
 
+  const expire = useCallback(() => {
+    clearAllTimers();
+    setIsWarning(false);
+    setMinutesRemaining(null);
+    lastActivityRef.current = Date.now(); // end it once, not again on the next event
+    onTimeoutRef.current?.();
+  }, [clearAllTimers]);
+
   const resetTimeout = useCallback(() => {
     clearAllTimers();
     setMinutesRemaining(null);
@@ -122,13 +136,21 @@ export function useSessionTimeout({
     }, warningMs);
 
     // Set actual timeout
-    timeoutRef.current = setTimeout(() => {
-      clearAllTimers();
-      setIsWarning(false);
-      setMinutesRemaining(null);
-      onTimeoutRef.current?.();
-    }, timeoutMs);
-  }, [enabled, timeoutMinutes, warningMinutes, clearAllTimers]);
+    timeoutRef.current = setTimeout(expire, timeoutMs);
+  }, [enabled, timeoutMinutes, warningMinutes, clearAllTimers, expire]);
+
+  const expireIfDue = useCallback(() => {
+    if (!enabled || timeoutMinutes === null || lastActivityRef.current === 0) return false;
+    if (Date.now() - lastActivityRef.current < timeoutMinutes * 60 * 1000) return false;
+    expire();
+    return true;
+  }, [enabled, timeoutMinutes, expire]);
+
+  const extendSession = useCallback(() => {
+    if (expireIfDue()) return false;
+    resetTimeout();
+    return true;
+  }, [expireIfDue, resetTimeout]);
 
   // Clear state when hook becomes disabled
   // This is a separate effect to reset state, triggered by the enabled flag
@@ -153,27 +175,28 @@ export function useSessionTimeout({
     const events = ['mousedown', 'keydown', 'touchstart'] as const;
 
     const handleActivity = () => {
+      if (expireIfDue()) return;
       // Only reset if not already in warning state
-      // (let the modal handle the reset via resetTimeout)
+      // (let the modal handle the reset via extendSession)
       // Use ref to avoid re-registering effect when isWarning changes
       if (!isWarningRef.current) {
         resetTimeout();
       }
     };
 
-    // Use capture phase for scroll to catch events from nested scrollable containers
-    const handleScroll = () => {
-      if (!isWarningRef.current) {
-        resetTimeout();
-      }
+    // Coming back is not activity; it only checks the clock
+    const handleReturn = () => {
+      if (document.visibilityState === 'visible') expireIfDue();
     };
 
     // Add listeners
     events.forEach((event) => {
       window.addEventListener(event, handleActivity, { passive: true });
     });
-    // Scroll needs capture phase since scroll events don't bubble
-    window.addEventListener('scroll', handleScroll, { passive: true, capture: true });
+    // Scroll needs capture phase: scroll events from nested containers don't bubble
+    window.addEventListener('scroll', handleActivity, { passive: true, capture: true });
+    window.addEventListener('focus', handleReturn);
+    document.addEventListener('visibilitychange', handleReturn);
 
     // Initialize timeout on mount
     // Use queueMicrotask to avoid synchronous setState warning in effects
@@ -183,10 +206,12 @@ export function useSessionTimeout({
       events.forEach((event) => {
         window.removeEventListener(event, handleActivity);
       });
-      window.removeEventListener('scroll', handleScroll, { capture: true });
+      window.removeEventListener('scroll', handleActivity, { capture: true });
+      window.removeEventListener('focus', handleReturn);
+      document.removeEventListener('visibilitychange', handleReturn);
       clearAllTimers();
     };
-  }, [enabled, resetTimeout, clearAllTimers]);
+  }, [enabled, resetTimeout, expireIfDue, clearAllTimers]);
 
-  return { resetTimeout, minutesRemaining, isWarning };
+  return { extendSession, expireIfDue, minutesRemaining, isWarning };
 }

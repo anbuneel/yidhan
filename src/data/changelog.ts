@@ -7,6 +7,13 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.42.7', date: '2026-12-25', changes: [
+    { type: 'fix', text: 'Auto-lock and the sign-out timer now count the time your computer was asleep. Before, the first click after waking could start a new period and leave your notes open' },
+    { type: 'fix', text: 'If the app cannot check whether your account is set to be deleted, it now tries again until it can. Before, one failed check meant you were not asked whether to stay' },
+    { type: 'fix', text: 'You can no longer press Cancel while your password is being checked before deleting your account. It closed the screen, but the deletion went ahead' },
+    { type: 'fix', text: 'JSON exports and backups of more than 1,000 notes or 10 MB are now split into several files, so each one can be imported again. Before, they were one file that import refused' },
+    { type: 'fix', text: 'The downloads offered before you delete your account now say how many notes were left out because they could not be opened on this device' },
+  ] },
   { version: '3.42.6', date: '2026-12-25', changes: [
     { type: 'fix', text: 'When a note changed on two devices and you press "Not now", both versions are kept and you are asked again when you open the note, refresh or start the app. Before, the question did not come back until you edited the note' },
     { type: 'fix', text: 'If saving your choice fails, the screen stays open so you can try again' },
