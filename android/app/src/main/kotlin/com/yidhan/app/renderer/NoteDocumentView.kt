@@ -19,19 +19,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -44,12 +46,10 @@ import com.yidhan.core.notehtml.CodeBlock
 import com.yidhan.core.notehtml.Container
 import com.yidhan.core.notehtml.Heading
 import com.yidhan.core.notehtml.HorizontalRule
-import com.yidhan.core.notehtml.InlineRun
+import com.yidhan.core.notehtml.LinkPolicy
 import com.yidhan.core.notehtml.LooseInline
 import com.yidhan.core.notehtml.NoteBlock
 import com.yidhan.core.notehtml.NoteDocument
-import com.yidhan.core.notehtml.NoteInline
-import com.yidhan.core.notehtml.NoteTextAlign
 import com.yidhan.core.notehtml.OrderedList
 import com.yidhan.core.notehtml.Paragraph
 import com.yidhan.core.notehtml.TaskList
@@ -60,6 +60,9 @@ import com.yidhan.core.notehtml.TaskList
  * The top level is lazy, so a note of thousands of blocks builds only the blocks on screen.
  * This view scrolls; do not put it inside another vertical scroll. The caller paints the
  * page colour. [header] scrolls away with the text: the reader's title goes there.
+ *
+ * A link opens only when [LinkPolicy] allows its target. The text carries no other link, and
+ * the [UriHandler] here checks again, so nothing else can open one.
  *
  * Margins and line heights follow src/index.css. Unlike the iPhone, each line keeps its full
  * line height, so margins between blocks add up as they do on the web.
@@ -72,11 +75,27 @@ fun NoteDocumentView(
     header: (@Composable () -> Unit)? = null,
 ) {
     val blocks = document.blocks
-    LazyColumn(modifier.fillMaxWidth(), contentPadding = contentPadding) {
-        if (header != null) item { Box(Modifier.padding(bottom = 20.dp)) { header() } }
-        items(blocks.size) { index ->
-            // Top-level blocks are at least 1em apart (`.ProseMirror > * + *`).
-            NoteBlockView(blocks[index], Modifier.padding(top = gapAbove(blocks, index, atLeast = 1f)))
+    val system = LocalUriHandler.current
+    val links = remember(system) { PolicyUriHandler(system) }
+    CompositionLocalProvider(LocalUriHandler provides links) {
+        LazyColumn(modifier.fillMaxWidth(), contentPadding = contentPadding) {
+            if (header != null) item { Box(Modifier.padding(bottom = 20.dp)) { header() } }
+            items(blocks.size) { index ->
+                // Top-level blocks are at least 1em apart (`.ProseMirror > * + *`).
+                NoteBlockView(blocks[index], Modifier.padding(top = gapAbove(blocks, index, atLeast = 1f)))
+            }
+        }
+    }
+}
+
+/** Opens what [LinkPolicy] allows and ignores the rest. */
+private class PolicyUriHandler(private val system: UriHandler) : UriHandler {
+    override fun openUri(uri: String) {
+        val target = LinkPolicy.openable(uri) ?: return
+        try {
+            system.openUri(target)
+        } catch (_: IllegalArgumentException) {
+            // No app on this phone opens it: a mail link without a mail app, for example.
         }
     }
 }
@@ -120,32 +139,38 @@ private fun withoutNesting(block: NoteBlock): List<NoteBlock> = when (block) {
 @ReadOnlyComposable
 private fun gapAbove(blocks: List<NoteBlock>, index: Int, atLeast: Float): Dp {
     if (index == 0) return 0.dp
-    val em = maxOf(atLeast, BlockMargins.bottom(blocks[index - 1]), BlockMargins.top(blocks[index]))
-    return with(LocalDensity.current) { ReadingFonts.bodySize.toDp() } * em
+    val inTaskList = LocalInsideTaskList.current
+    return noteEm * maxOf(atLeast, BlockMargins.bottom(blocks[index - 1], inTaskList), BlockMargins.top(blocks[index], inTaskList))
 }
+
+/** 1em of note text, scaled with the system font size. */
+internal val noteEm: Dp
+    @Composable @ReadOnlyComposable
+    get() = with(LocalDensity.current) { ReadingFonts.bodySize.toDp() }
 
 /** Block margins from src/index.css, in em of note text (1em is 19.2px there). */
 internal object BlockMargins {
-    fun top(block: NoteBlock): Float = when (block) {
+    fun top(block: NoteBlock, insideTaskList: Boolean): Float = when (block) {
         is Heading -> when (block.level) {
             1 -> 32 / 19.2f
             2 -> 28 / 19.2f
             3 -> 24 / 19.2f
             else -> 0f // 4 to 6 read as paragraphs, as the web editor loads them
         }
-        else -> vertical(block)
+        else -> vertical(block, insideTaskList)
     }
 
-    fun bottom(block: NoteBlock): Float = when (block) {
+    fun bottom(block: NoteBlock, insideTaskList: Boolean): Float = when (block) {
         is Heading -> if (block.level <= 3) 8 / 19.2f else 0f
-        else -> vertical(block)
+        else -> vertical(block, insideTaskList)
     }
 
-    private fun vertical(block: NoteBlock): Float = when (block) {
+    private fun vertical(block: NoteBlock, insideTaskList: Boolean): Float = when (block) {
         is Blockquote -> 28 / 19.2f
         is CodeBlock -> 20 / 19.2f
         is HorizontalRule -> 40 / 19.2f
-        is BulletList, is OrderedList, is TaskList -> 12 / 19.2f
+        is BulletList, is OrderedList -> 12 / 19.2f
+        is TaskList -> if (insideTaskList) 4 / 19.2f else 12 / 19.2f
         is Heading, is Paragraph, is LooseInline, is Container -> 0f
     }
 }
@@ -166,17 +191,16 @@ private fun NoteBlockView(block: NoteBlock, modifier: Modifier) {
         is CodeBlock -> CodeBlockView(block, modifier)
         is HorizontalRule -> HorizontalRuleView(modifier)
         is Container -> NestedBlocks(block.blocks, modifier)
-        // K3-4 adds bullets, numbers and task boxes. Until then the words show without them.
-        is BulletList -> NestedBlocks(block.items.flatMap { it.blocks }, modifier)
-        is OrderedList -> NestedBlocks(block.items.flatMap { it.blocks }, modifier)
-        is TaskList -> NestedBlocks(block.items.flatMap { it.blocks }, modifier)
+        is BulletList -> MarkedListView(block.items, numbered = false, modifier)
+        is OrderedList -> MarkedListView(block.items, numbered = true, modifier)
+        is TaskList -> TaskListView(block, modifier)
     }
 }
 
 private val LocalNoteTextStyle = compositionLocalOf<TextStyle?> { null }
 
 /** The style plain blocks take here: the note's, or the quote's inside a blockquote, as through CSS on the web. */
-private val noteTextStyle: TextStyle
+internal val noteTextStyle: TextStyle
     @Composable @ReadOnlyComposable
     get() = LocalNoteTextStyle.current ?: NoteStyles.body
 
@@ -237,26 +261,6 @@ internal object NoteStyles {
     }
 }
 
-/** A paragraph-like block's text. Marks and links are K3-4's; until then their words show plain. */
-@Composable
-private fun InlineText(content: List<NoteInline>, style: TextStyle, align: NoteTextAlign?, modifier: Modifier) {
-    val text = InlineRun.plainText(content)
-    if (text.isEmpty()) {
-        // An empty paragraph is a blank line, as on the web, and nothing to read aloud.
-        BasicText(" ", modifier.fillMaxWidth().clearAndSetSemantics {}, style)
-    } else {
-        BasicText(text, modifier.fillMaxWidth(), style.copy(textAlign = align.toCompose()))
-    }
-}
-
-/** The web's text starts on the left whatever the phone's language. */
-private fun NoteTextAlign?.toCompose(): TextAlign = when (this) {
-    null, NoteTextAlign.LEFT -> TextAlign.Left
-    NoteTextAlign.RIGHT -> TextAlign.Right
-    NoteTextAlign.CENTER -> TextAlign.Center
-    NoteTextAlign.JUSTIFY -> TextAlign.Justify
-}
-
 /** `<blockquote>`: a 2dp accent rule at 40% on the left, italic text in the secondary colour. */
 @Composable
 private fun BlockquoteView(quote: Blockquote, modifier: Modifier) {
@@ -283,7 +287,11 @@ private fun CodeBlockView(code: CodeBlock, modifier: Modifier) {
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
-        BasicText(expandTabs(code.text).ifEmpty { " " }, style = NoteStyles.codeBlock, softWrap = false)
+        BasicText(
+            expandTabs(code.text).ifEmpty { " " },
+            style = NoteStyles.codeBlock.copy(textDecoration = if (LocalNoteTextStruck.current) TextDecoration.LineThrough else null),
+            softWrap = false,
+        )
     }
 }
 
