@@ -20,5 +20,21 @@ kotlin {
 }
 
 dependencies {
+    // In the API: account metadata is raw JSON, so fields this build does not know survive.
+    api(libs.kotlinx.serialization.json)
+
+    testImplementation(libs.bouncycastle.provider)
     testImplementation(libs.kotlin.test.junit)
+}
+
+// The files the web, Swift and Kotlin tests share. An input, so a change to one runs the
+// tests again and never takes an old result from the build cache.
+val contractFixtures = rootDir.resolve("../tests/contract-fixtures")
+
+tasks.test {
+    inputs.files(listOf("web", "swift", "kotlin").map { contractFixtures.resolve("$it-vectors.json") })
+        .withPathSensitivity(PathSensitivity.NAME_ONLY)
+        .withPropertyName("contractFixtures")
+    inputs.property("writeKotlinVectors", providers.environmentVariable("YIDHAN_WRITE_KOTLIN_VECTORS").orElse(""))
+    systemProperty("yidhan.contractFixtures", contractFixtures.path)
 }
