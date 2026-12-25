@@ -46,7 +46,7 @@ const KeyboardShortcutsModal = lazyWithRetry(() =>
 
 // Demo-specific user ID (used internally, not a real user)
 const DEMO_USER_ID = 'demo-user';
-let lastHandledDemoSearchFocusToken = 0;
+const NOT_STORED = "Couldn't save that. This browser's storage is full or blocked.";
 
 interface DemoPageProps {
   onSignUp: () => void;
@@ -160,7 +160,6 @@ export function DemoPage({
   // Search filters the visible library
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
-  const [searchFocusToken, setSearchFocusToken] = useState(0);
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearSearchTimeout = useCallback(() => {
     if (searchTimeoutRef.current) {
@@ -272,6 +271,10 @@ export function DemoPage({
       pinned: false,
       tagIds: [],
     });
+    if (!newNote) {
+      toast.error(NOT_STORED);
+      return;
+    }
     await warmEditorRoute();
     if (!isMountedRef.current || openIntentRef.current !== openToken) return;
     setSelectedNoteId(newNote.id);
@@ -345,7 +348,7 @@ export function DemoPage({
     openIntentRef.current += 1;
     setView('library');
     setSelectedNoteId(null);
-    setSearchFocusToken((prev) => prev + 1);
+    scheduleSearchFocus(DEMO_SEARCH_INPUT_ID);
   }, []);
 
   const handleNoteUpdate = useCallback(
@@ -401,7 +404,11 @@ export function DemoPage({
 
   const handleTogglePin = useCallback(
     (id: string, pinned: boolean) => {
-      updateNote(id, { pinned });
+      try {
+        updateNote(id, { pinned });
+      } catch {
+        toast.error(NOT_STORED);
+      }
     },
     [updateNote]
   );
@@ -417,11 +424,6 @@ export function DemoPage({
     onDelete: handleNoteDelete,
   });
 
-  // `searchFocusToken` is DemoPage state but `lastHandledDemoSearchFocusToken` is
-  // module scope, so the token survives a DemoPage unmount while the state resets to
-  // 0. Routing Cmd/Ctrl+K through the token therefore went dead after leaving and
-  // returning to /demo. Focus the input directly, as App.tsx does; the token stays for
-  // the editor-to-library request, which is what it was built for.
   useAppShortcuts({
     enabled: !showTagModal && !showShortcutsModal && !isInvitationOpen && !isAuthModalOpen,
     view,
@@ -621,7 +623,6 @@ export function DemoPage({
           onNewNote={handleNewNote}
           showKeepCta={hasPracticeWorkToKeep && !shouldShowRibbon}
           onKeep={onSignUp}
-          searchFocusToken={searchFocusToken}
           searchQuery={searchQuery}
           onSearchChange={handleSearchChange}
           onSignIn={onSignIn}
@@ -748,7 +749,6 @@ interface DemoHeaderProps {
    */
   showKeepCta: boolean;
   onKeep: () => void;
-  searchFocusToken: number;
   searchQuery: string;
   onSearchChange: (query: string) => void;
   onSignIn: () => void;
@@ -761,7 +761,6 @@ function DemoHeader({
   onNewNote,
   showKeepCta,
   onKeep,
-  searchFocusToken,
   searchQuery,
   onSearchChange,
   onSignIn,
@@ -769,21 +768,6 @@ function DemoHeader({
 }: DemoHeaderProps) {
   const searchRef = useRef<HTMLInputElement>(null);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
-
-  useEffect(() => {
-    if (searchFocusToken === 0 || searchFocusToken === lastHandledDemoSearchFocusToken) {
-      return;
-    }
-
-    lastHandledDemoSearchFocusToken = searchFocusToken;
-    signalSearchIntent();
-
-    const frame = window.requestAnimationFrame(() => {
-      searchRef.current?.focus();
-    });
-
-    return () => window.cancelAnimationFrame(frame);
-  }, [searchFocusToken]);
 
   return (
     <HeaderShell

@@ -2,23 +2,44 @@ import { StrictMode } from 'react';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, act, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import toast from 'react-hot-toast';
 import { DemoPage } from './DemoPage';
 import { DEMO_SEARCH_INPUT_ID } from '../utils/searchFocus';
 import { mockViewportWidth } from '../test/viewport';
 import {
   DEMO_STORAGE_KEY,
   getDemoState,
-  updateDemoNote,
   deleteDemoNote,
 } from '../services/demoStorage';
+import {
+  updateDemoNote,
+} from '../services/demoEdits';
 
 const editorLoaderControl = vi.hoisted(() => ({
   pendingPromise: null as Promise<void> | null,
 }));
 
 const MockEditor = vi.hoisted(() => {
-  return ({ note, onBack }: { note: { id: string; title: string; content: string }; onBack?: () => void }) => (
+  return ({ note, onBack, onRequestSearch, onUpdate }: {
+    note: { id: string; title: string; content: string };
+    onBack?: () => void;
+    onRequestSearch?: () => void;
+    onUpdate?: (note: object) => Promise<void>;
+  }) => (
     <div data-testid="mock-demo-editor" data-note-id={note.id}>
+      <button type="button" onClick={onRequestSearch}>Find a note</button>
+      <button
+        type="button"
+        onClick={(event) => {
+          const button = event.currentTarget;
+          onUpdate?.({ ...note, content: '<p>typed</p>' }).then(
+            () => { button.dataset.save = 'saved'; },
+            () => { button.dataset.save = 'failed'; }
+          );
+        }}
+      >
+        Save words
+      </button>
       <h1>{note.title}</h1>
       <p>{note.content}</p>
       <button type="button" onClick={onBack}>Return to notes</button>
@@ -609,4 +630,62 @@ describe('DemoPage polish (design critique K5, K7, K8)', () => {
     expect(label.className).not.toMatch(/\bitalic\b/);
     expect(label.style.fontStyle).not.toBe('italic');
   });
+});
+
+describe('DemoPage when the browser refuses to store', () => {
+  beforeEach(() => { localStorage.clear(); });
+  const store = vi.mocked(localStorage.setItem).getMockImplementation()!;
+  afterEach(() => {
+    vi.mocked(localStorage.setItem).mockImplementation(store);
+    vi.restoreAllMocks();
+    toast.remove();
+  });
+
+  const refuse = () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(localStorage.setItem).mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+  };
+
+  it('fails the save, so the editor can say so, then saves once there is room', async () => {
+    const user = userEvent.setup();
+    getDemoState();
+    updateDemoNote(getDemoState().notes[0].localId, { title: 'Mine' });
+    renderDemo();
+    fireEvent.click(await screen.findByLabelText(/^Open note: Mine/));
+    const save = await screen.findByRole('button', { name: 'Save words' });
+
+    refuse();
+    await user.click(save);
+    await waitFor(() => expect(save.dataset.save).toBe('failed'));
+
+    vi.mocked(localStorage.setItem).mockImplementation(store);
+    await user.click(save);
+    await waitFor(() => expect(save.dataset.save).toBe('saved'));
+    expect(getDemoState().notes.find((note) => note.title === 'Mine')?.content).toBe('<p>typed</p>');
+  });
+
+  it('says so when a new note cannot be stored, and stays in the library', async () => {
+    const user = userEvent.setup();
+    const error = vi.spyOn(toast, 'error');
+    renderDemo();
+    await screen.findByTestId('library-view');
+    refuse();
+    await user.click(screen.getAllByRole('button', { name: /new note/i })[0]);
+    expect(error).toHaveBeenCalledWith(expect.stringMatching(/storage is full or blocked/));
+    expect(screen.getByTestId('library-view')).toBeInTheDocument();
+  });
+});
+
+it('focuses search from a note again after leaving and returning to the Practice Space', async () => {
+  localStorage.clear();
+  const user = userEvent.setup();
+  for (let visit = 0; visit < 2; visit++) {
+    const { unmount } = renderDemo();
+    fireEvent.click((await screen.findAllByLabelText(/^Open note: /))[0]);
+    await user.click(await screen.findByRole('button', { name: 'Find a note' }));
+    await waitFor(() => expect(document.activeElement?.id).toBe(DEMO_SEARCH_INPUT_ID));
+    unmount();
+  }
 });

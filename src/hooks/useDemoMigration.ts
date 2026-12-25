@@ -17,7 +17,7 @@ import { DEMO_CONTENT_STORAGE_KEY, hasDemoState } from '../services/demoStorage'
 import { forgetLandingDraft } from '../services/landingDraft';
 import { migrateDemoToAccount } from '../services/demoMigration';
 import { createEncryptedNote } from '../services/encryptedNotes';
-import { sanitizeText } from '../utils/sanitize';
+import { escapeHtml } from '../utils/sanitize';
 
 export interface UseDemoMigrationOptions {
   userId: string | undefined;
@@ -65,9 +65,8 @@ export function useDemoMigration({
 
     hasMigratedDemoContent.current = true;
 
-    // Create note with demo content (sanitize and wrap plain text in paragraph tags for Tiptap)
-    const sanitized = sanitizeText(demoContent);
-    const htmlContent = `<p>${sanitized.replace(/\n/g, '</p><p>')}</p>`;
+    // The draft is plain text: keep every character, and give Tiptap its paragraphs.
+    const htmlContent = `<p>${escapeHtml(demoContent).replace(/\n/g, '</p><p>')}</p>`;
     createEncryptedNote(userId, 'My first note', htmlContent, keys)
       .then((newNote) => {
         // Clear demo content from localStorage
@@ -114,21 +113,24 @@ export function useDemoMigration({
     // Migrate demo data asynchronously
     (async () => {
       try {
-        const { migratedNotes, newTags, noteCount } = await migrateDemoToAccount(userId, keys);
-
-        if (noteCount === 0) return;
+        const { migratedNotes, newTags, failedCount } = await migrateDemoToAccount(userId, keys);
 
         // Update React state with migrated data
         if (newTags.length > 0) {
           setTags((prev) => [...prev, ...newTags].sort((a, b) => a.name.localeCompare(b.name)));
         }
-        setNotes((prev) => withNotesFirst(prev, migratedNotes));
-
-        toast.success(
-          noteCount === 1
-            ? 'Your demo note has been migrated!'
-            : `${noteCount} demo notes have been migrated!`
-        );
+        const count = migratedNotes.length;
+        if (count > 0) {
+          setNotes((prev) => withNotesFirst(prev, migratedNotes));
+          toast.success(
+            count === 1 ? 'Your demo note has been migrated!' : `${count} demo notes have been migrated!`
+          );
+        }
+        if (failedCount > 0) {
+          toast.error(
+            `Practice notes not moved: ${failedCount}. They are still in this browser. Reload to try again.`
+          );
+        }
       } catch (error) {
         console.error('Failed to migrate demo notes:', error);
         toast.error('Some notes could not be migrated. Please try refreshing.');

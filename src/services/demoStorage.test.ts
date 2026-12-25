@@ -1,18 +1,26 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   DEMO_STORAGE_KEY,
-  createDemoNote,
   createDemoStarterPreviewState,
   getDemoState,
   hasDemoState,
   hasPracticeWork,
   getDemoDataForMigration,
-  updateDemoNote,
   deleteDemoNote,
-  ensureDemoStarterNote,
-  restoreDemoNote,
+  type DemoNote,
+  type DemoTag,
   type DemoState,
 } from './demoStorage';
+import {
+  createDemoNote,
+  updateDemoNote,
+  ensureDemoStarterNote,
+  restoreDemoNote,
+  createDemoTag,
+  updateDemoTag,
+  deleteDemoTag,
+  addTagToDemoNote,
+} from './demoEdits';
 
 /** The welcome note as it shipped before the copy was corrected. */
 const OLD_WELCOME_CONTENT = `<p>A calm space for your thoughts. Pin important notes, organize with tags, and write in focus mode.</p>
@@ -543,4 +551,53 @@ describe('the retired welcome note (2026-12-12)', () => {
     expect(ensureDemoStarterNote('starter-welcome')).toBeNull();
     expect(getDemoState().notes.map((n) => n.localId)).not.toContain('starter-welcome');
   });
+});
+
+describe('when the browser refuses to store', () => {
+  const values = { title: 'Mine', content: '<p>x</p>', pinned: false, tagIds: [] };
+  const store = vi.mocked(localStorage.setItem).getMockImplementation()!;
+  let note: DemoNote;
+  let tag: DemoTag;
+
+  beforeEach(() => {
+    localStorage.clear();
+    note = createDemoNote(values)!;
+    tag = createDemoTag({ name: 'Mine', color: 'gold' });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(localStorage.setItem).mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+  });
+  afterEach(() => {
+    vi.mocked(localStorage.setItem).mockImplementation(store);
+    vi.restoreAllMocks();
+  });
+
+  it('still reads what is there', () => {
+    expect(getDemoState().notes[0].title).toBe('Mine');
+  });
+
+  it('never reports a change as kept', () => {
+    expect(createDemoNote(values)).toBeNull();
+    expect(() => updateDemoNote(note.localId, { title: 'New' })).toThrow();
+    expect(updateDemoNote('missing', { title: 'New' })).toBeNull();
+    expect(deleteDemoNote(note.localId)).toBe(false);
+    expect(restoreDemoNote({ ...note, localId: 'other' })).toBe(false);
+    expect(() => createDemoTag({ name: 'Other', color: 'gold' })).toThrow();
+    expect(() => updateDemoTag(tag.localId, { name: 'Other' })).toThrow();
+    expect(deleteDemoTag(tag.localId)).toBe(false);
+    expect(addTagToDemoNote(note.localId, tag.localId)).toBe(false);
+    vi.mocked(localStorage.setItem).mockImplementation(store);
+    expect(getDemoState().notes[0]).toEqual(note);
+  });
+});
+
+it('keeps notes stored without their metadata', () => {
+  localStorage.clear();
+  const note = createDemoNote({ title: 'Mine', content: '', pinned: false, tagIds: [] })!;
+  const state: Partial<DemoState> = getDemoState();
+  delete state.metadata;
+  localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(state));
+  expect(getDemoState().notes[0]).toEqual(note);
+  expect(createDemoNote({ title: 'Next', content: '', pinned: false, tagIds: [] })).not.toBeNull();
 });

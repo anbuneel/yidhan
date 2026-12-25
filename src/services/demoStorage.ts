@@ -179,6 +179,8 @@ export function getDemoState(): DemoState {
     const stored = localStorage.getItem(DEMO_STORAGE_KEY);
     if (stored) {
       const parsed = JSON.parse(stored) as DemoState;
+      // Damaged storage can lack this. The notes are still the visitor's.
+      parsed.metadata ??= createDefaultState().metadata;
       // Correct any starter note still carrying superseded copy. The state is written
       // back on every read anyway, for lastVisit, so this costs nothing extra.
       refreshSupersededStarterCopy(parsed);
@@ -199,17 +201,16 @@ export function getDemoState(): DemoState {
 }
 
 /**
- * Save demo state to localStorage
+ * Save demo state to localStorage. Returns false when the browser refuses, such as when
+ * its storage is full; whoever asked for the change must then say it was not kept.
  */
-export function saveDemoState(state: DemoState): void {
+export function saveDemoState(state: DemoState): boolean {
   try {
     localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(state));
+    return true;
   } catch (e) {
     console.error('Failed to save demo state:', e);
-    // Handle quota exceeded - could show a message to user
-    if (e instanceof DOMException && e.name === 'QuotaExceededError') {
-      console.warn('localStorage quota exceeded for demo state');
-    }
+    return false;
   }
 }
 
@@ -301,55 +302,6 @@ export function clearDemoState(): void {
   localStorage.removeItem(DEMO_STORAGE_KEY);
 }
 
-// ============================================================================
-// Note Operations
-// ============================================================================
-
-/**
- * Create a new demo note
- */
-export function createDemoNote(
-  note: Omit<DemoNote, 'localId' | 'createdAt' | 'updatedAt'>
-): DemoNote {
-  const state = getDemoState();
-  const now = Date.now();
-
-  const newNote: DemoNote = {
-    ...note,
-    localId: crypto.randomUUID(),
-    createdAt: now,
-    updatedAt: now,
-  };
-
-  state.notes.unshift(newNote);
-  state.metadata.totalNotesCreated++;
-  saveDemoState(state);
-
-  return newNote;
-}
-
-/**
- * Update an existing demo note
- */
-export function updateDemoNote(
-  localId: string,
-  updates: Partial<Omit<DemoNote, 'localId' | 'createdAt'>>
-): DemoNote | null {
-  const state = getDemoState();
-  const index = state.notes.findIndex((n) => n.localId === localId);
-
-  if (index === -1) return null;
-
-  state.notes[index] = {
-    ...state.notes[index],
-    ...updates,
-    updatedAt: Date.now(),
-  };
-
-  saveDemoState(state);
-  return state.notes[index];
-}
-
 /**
  * Delete a demo note
  */
@@ -360,191 +312,7 @@ export function deleteDemoNote(localId: string): boolean {
   if (index === -1) return false;
 
   state.notes.splice(index, 1);
-  saveDemoState(state);
-  return true;
-}
-
-/** Restore a Practice Space note after a short-lived Undo action. */
-export function restoreDemoNote(note: DemoNote): boolean {
-  const state = getDemoState();
-  if (state.notes.some((existing) => existing.localId === note.localId)) return false;
-
-  state.notes.unshift(note);
-  saveDemoState(state);
-  return true;
-}
-
-/**
- * Get a single demo note by localId
- */
-export function getDemoNote(localId: string): DemoNote | null {
-  const state = getDemoState();
-  return state.notes.find((n) => n.localId === localId) ?? null;
-}
-
-/**
- * Ensure a specific current starter note exists in demo storage and return it.
- * - If a note with this localId already exists (untouched or edited), return it untouched.
- * - If it is a current starter missing from storage (deleted or pre-2026-11-10 storage),
- *   add just that one starter (and any default tags it references) without disturbing
- *   existing notes.
- * - If the id is not a current starter, return null without modifying storage.
- */
-export function ensureDemoStarterNote(starterId: string): DemoNote | null {
-  const state = getDemoState();
-  const existing = state.notes.find((n) => n.localId === starterId);
-  if (existing) return existing;
-
-  const starter = STARTER_NOTES.find((s) => s.localId === starterId);
-  if (!starter) return null;
-
-  const now = Date.now();
-  const added: DemoNote = {
-    ...starter,
-    tagIds: [...starter.tagIds],
-    createdAt: now,
-    updatedAt: now,
-  };
-  state.notes.unshift(added);
-
-  if (added.tagIds.length > 0) {
-    const knownTagIds = new Set(state.tags.map((t) => t.localId));
-    const defaultTags = createDefaultState().tags;
-    for (const tagId of added.tagIds) {
-      if (knownTagIds.has(tagId)) continue;
-      const defaultTag = defaultTags.find((t) => t.localId === tagId);
-      if (defaultTag) {
-        state.tags.push(defaultTag);
-        knownTagIds.add(tagId);
-      }
-    }
-  }
-
-  saveDemoState(state);
-  return added;
-}
-
-// ============================================================================
-// Tag Operations
-// ============================================================================
-
-/**
- * Create a new demo tag
- */
-export function createDemoTag(tag: Omit<DemoTag, 'localId' | 'createdAt'>): DemoTag {
-  const state = getDemoState();
-
-  const newTag: DemoTag = {
-    ...tag,
-    localId: crypto.randomUUID(),
-    createdAt: Date.now(),
-  };
-
-  state.tags.push(newTag);
-  saveDemoState(state);
-
-  return newTag;
-}
-
-/**
- * Update an existing demo tag
- */
-export function updateDemoTag(
-  localId: string,
-  updates: Partial<Omit<DemoTag, 'localId' | 'createdAt'>>
-): DemoTag | null {
-  const state = getDemoState();
-  const index = state.tags.findIndex((t) => t.localId === localId);
-
-  if (index === -1) return null;
-
-  state.tags[index] = {
-    ...state.tags[index],
-    ...updates,
-  };
-
-  saveDemoState(state);
-  return state.tags[index];
-}
-
-/**
- * Delete a demo tag (also removes from all notes)
- */
-export function deleteDemoTag(localId: string): boolean {
-  const state = getDemoState();
-  const index = state.tags.findIndex((t) => t.localId === localId);
-
-  if (index === -1) return false;
-
-  // Remove tag from all notes
-  state.notes.forEach((note) => {
-    note.tagIds = note.tagIds.filter((id) => id !== localId);
-  });
-
-  state.tags.splice(index, 1);
-  saveDemoState(state);
-  return true;
-}
-
-// ============================================================================
-// Note-Tag Operations
-// ============================================================================
-
-/**
- * Add a tag to a note
- */
-export function addTagToDemoNote(noteLocalId: string, tagLocalId: string): boolean {
-  const state = getDemoState();
-  const note = state.notes.find((n) => n.localId === noteLocalId);
-  const tag = state.tags.find((t) => t.localId === tagLocalId);
-
-  if (!note || !tag) return false;
-  if (note.tagIds.includes(tagLocalId)) return true; // Already has tag
-
-  note.tagIds.push(tagLocalId);
-  note.updatedAt = Date.now();
-  saveDemoState(state);
-  return true;
-}
-
-/**
- * Remove a tag from a note
- */
-export function removeTagFromDemoNote(noteLocalId: string, tagLocalId: string): boolean {
-  const state = getDemoState();
-  const note = state.notes.find((n) => n.localId === noteLocalId);
-
-  if (!note) return false;
-
-  const index = note.tagIds.indexOf(tagLocalId);
-  if (index === -1) return false;
-
-  note.tagIds.splice(index, 1);
-  note.updatedAt = Date.now();
-  saveDemoState(state);
-  return true;
-}
-
-// ============================================================================
-// Metadata Operations
-// ============================================================================
-
-/**
- * Dismiss the soft signup prompt
- */
-export function dismissDemoPrompt(): void {
-  const state = getDemoState();
-  state.metadata.promptDismissedAt = Date.now();
-  saveDemoState(state);
-}
-
-/**
- * Dismiss the impermanence ribbon
- */
-export function dismissDemoRibbon(): void {
-  const state = getDemoState();
-  state.metadata.ribbonDismissedAt = Date.now();
-  saveDemoState(state);
+  return saveDemoState(state);
 }
 
 // ============================================================================
@@ -552,7 +320,7 @@ export function dismissDemoRibbon(): void {
 // ============================================================================
 
 /**
- * Get demo data for migration (does not clear state - caller should do that after successful migration)
+ * Get demo data for migration. The caller removes each note once the account has it.
  */
 export function getDemoDataForMigration(): {
   notes: DemoNote[];

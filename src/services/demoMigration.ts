@@ -10,12 +10,14 @@ import type { DerivedKeys } from '../lib/encryption';
 import {
   getDemoDataForMigration,
   clearDemoState,
+  deleteDemoNote,
+  hasDemoState,
 } from './demoStorage';
-import { fetchTagsOffline } from './offlineTags';
-import { createTagOffline } from './offlineTags';
+import { createTagOffline, fetchTagsOffline } from './offlineTags';
 import { addTagToNoteOffline } from './offlineNotes';
-import { createEncryptedNote } from './encryptedNotes';
-import { sanitizeHtml } from '../utils/sanitize';
+import { createEncryptedNotesBatch } from './encryptedNotes';
+import { escapeHtml } from '../utils/sanitize';
+import { MAX_NOTE_TITLE_LENGTH } from '../utils/validation';
 
 // ============================================================================
 // Types
@@ -26,8 +28,17 @@ export interface MigrationResult {
   migratedNotes: Note[];
   /** Tags that were newly created (not existing ones) */
   newTags: Tag[];
-  /** Count of notes migrated */
-  noteCount: number;
+  /** Notes that could not be saved to the account. They stay in the Practice Space. */
+  failedCount: number;
+}
+
+/** An account limits a title's length; the Practice Space does not. The body keeps it all. */
+function fitTitle(title: string, content: string): { title: string; content: string } {
+  const full = title.trim();
+  if (full.length <= MAX_NOTE_TITLE_LENGTH) return { title: full, content };
+  // Cutting between code units can leave half of an emoji at the end.
+  const start = full.slice(0, MAX_NOTE_TITLE_LENGTH - 1).replace(/[\uD800-\uDBFF]$/, '');
+  return { title: `${start.trimEnd()}…`, content: `<p>${escapeHtml(full)}</p>${content}` };
 }
 
 // ============================================================================
@@ -40,13 +51,14 @@ export interface MigrationResult {
  * This function:
  * 1. Fetches existing tags from IndexedDB (avoids race condition with state)
  * 2. Creates new tags or maps demo tags to existing ones
- * 3. Creates notes with proper tag relationships (encrypted via E2EE)
- * 4. Clears demo state after successful migration
+ * 3. Creates each note with its tags, pin and dates (encrypted via E2EE), and removes it
+ *    from the Practice Space at once, so a later attempt never copies it again
+ * 4. Clears the rest of the demo state once no work is left in it
  *
  * @param userId - The authenticated user's ID
  * @param keys - Encryption keys (required — caller must ensure vault is unlocked)
  * @returns Migration result with notes and tags for UI state updates
- * @throws Error if migration fails (demo state is NOT cleared on error)
+ * @throws Error if the tags cannot be read or created. No note has moved by then.
  */
 export async function migrateDemoToAccount(
   userId: string,
@@ -57,67 +69,54 @@ export async function migrateDemoToAccount(
 
   if (demoNotes.length === 0) {
     clearDemoState();
-    return { migratedNotes: [], newTags: [], noteCount: 0 };
+    return { migratedNotes: [], newTags: [], failedCount: 0 };
   }
 
   // Fetch existing tags from IndexedDB to avoid race condition with tags state
   // (tags state might still be empty when migration runs post-hydration)
   const existingTags = await fetchTagsOffline(userId);
 
-  // Build tag ID mapping (demo localId -> server id) and track new tags
-  const tagIdMap = new Map<string, string>();
-  const tagObjectMap = new Map<string, Tag>();
+  // Each practice tag, by its local ID, as a tag of the account
+  const accountTags = new Map<string, Tag>();
   const newTags: Tag[] = [];
 
   for (const demoTag of demoTags) {
-    const existingTag = existingTags.find(
-      (t) => t.name.toLowerCase() === demoTag.name.toLowerCase()
-    );
-    if (existingTag) {
-      tagIdMap.set(demoTag.localId, existingTag.id);
-      tagObjectMap.set(existingTag.id, existingTag);
-    } else {
-      const newTag = await createTagOffline(userId, demoTag.name, demoTag.color);
-      tagIdMap.set(demoTag.localId, newTag.id);
-      tagObjectMap.set(newTag.id, newTag);
-      newTags.push(newTag);
+    let tag = existingTags.find((t) => t.name.toLowerCase() === demoTag.name.toLowerCase());
+    if (!tag) {
+      tag = await createTagOffline(userId, demoTag.name, demoTag.color);
+      newTags.push(tag);
     }
+    accountTags.set(demoTag.localId, tag);
   }
 
-  // Create notes with populated tag objects — encrypted via E2EE
   const migratedNotes: Note[] = [];
+  let failedCount = 0;
 
   for (const demoNote of demoNotes) {
-    const newNote = await createEncryptedNote(
-      userId,
-      demoNote.title,
-      sanitizeHtml(demoNote.content),
-      keys
-    );
+    let newNote: Note | undefined;
+    try {
+      [newNote] = await createEncryptedNotesBatch(userId, [{
+        ...fitTitle(demoNote.title, demoNote.content),
+        pinned: demoNote.pinned,
+        createdAt: new Date(demoNote.createdAt),
+        updatedAt: new Date(demoNote.updatedAt),
+      }], keys);
+      deleteDemoNote(demoNote.localId);
+      migratedNotes.push(newNote);
 
-    // Collect tag objects for this note
-    const noteTags: Tag[] = [];
-
-    // Add tags to note
-    for (const localTagId of demoNote.tagIds) {
-      const newTagId = tagIdMap.get(localTagId);
-      if (newTagId) {
-        await addTagToNoteOffline(userId, newNote.id, newTagId);
-        const tagObj = tagObjectMap.get(newTagId);
-        if (tagObj) noteTags.push(tagObj);
+      for (const localTagId of demoNote.tagIds) {
+        const tag = accountTags.get(localTagId);
+        if (!tag) continue;
+        await addTagToNoteOffline(userId, newNote.id, tag.id, { preserveUpdatedAt: true });
+        newNote.tags.push(tag);
       }
+    } catch (error) {
+      console.error('Failed to migrate a demo note:', error);
+      if (!newNote) failedCount++;
     }
-
-    // Add note with populated tags array
-    migratedNotes.push({ ...newNote, tags: noteTags });
   }
 
-  // Clear demo state after successful migration
-  clearDemoState();
+  if (!hasDemoState()) clearDemoState();
 
-  return {
-    migratedNotes,
-    newTags,
-    noteCount: demoNotes.length,
-  };
+  return { migratedNotes, newTags, failedCount };
 }
