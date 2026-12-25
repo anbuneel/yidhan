@@ -8,6 +8,9 @@ encrypted notes as the web and iPhone apps. It is modelled on
 `2026-12-11-ios-swiftui-app-plan.md` (the iOS plan) and would replace the Capacitor
 wrapper in `android/`.
 
+A tracker page mirrors this plan's session table:
+https://claude.ai/artifact/CEuEAvPNJsGyLzG1ZDVdxN (private to the owner).
+
 Nothing here is decided. The owner asked for this proposal on 2026-12-25, after a
 review of the Capacitor app found it unfit to hand out (see **Why not the Capacitor
 app**). Going ACTIVE needs a `DECISIONS.md` entry, a free ACTIVE slot (all three are
@@ -212,7 +215,9 @@ the same web paths the contract depends on. `ios.yml` gains the Kotlin vector fi
 
 The iOS plan's rules hold: sessions that stay in one area, an orchestrator session
 that builds nothing, the three routes, bot review on every PR, and one push per
-finished piece of work. Only the differences are listed here.
+finished piece of work. Only the differences are listed here. The models, the
+orchestrator's steps, the context rules and a brief for every session follow
+**Milestones**.
 
 **Where a session can build.** A cloud session can build and test `core` and `store`:
 they need only Gradle and Maven. The `app` module needs the Android SDK, which the
@@ -236,22 +241,55 @@ screenshot for a screen. A debug gallery and launch-flag self-checks, as on iOS
 (`-EditorSelfCheck`, `-SyncSelfCheck`), let an agent check a screen without an
 account.
 
-| Item | Sessions | What each session lands |
-|---|---|---|
-| K0 | 1 | The contract document, the shared fixture path, the `DECISIONS.md` entry |
-| K1 | 1 | The Gradle project, the empty app, `android.yml`, the build guide |
-| K2 | 3 | (1) Wire format, keys, key checks, note encryption and hash, the Argon2id spike. (2) Vault procedures over a metadata store: unlock with the legacy fallback, setup, re-wrap, recovery key text, passphrase policy. (3) Letters, the backup envelope, key memory, CI scope |
-| K3 | 4 | (1) Sign-in, unlock, lock. (2) Pull, library, locked cards, `FLAG_SECURE`. (3) Renderer: blocks. (4) Renderer: marks, lists, task lists, links |
-| K4 | 5 | (1) The editor spike. (2) Schema model, serializer, corpus gate, headless Tiptap gate. (3) The text view: paragraphs, headings, bold, italic. (4) Flat lists, paste, title, failed saves. (5) Notes and queue tables, encrypted autosave, the test-account switch |
-| K5 | 5 | (1) Schema guard, queue, batches, retries. (2) Note and tag writes. (3) Pulls, cursors, membership scans. (4) Realtime, conflicts, hydration. (5) Background flush, sign-out, the two-device test |
-| K6 | 4 | (1) Recovery-key unlock, migration, key-check upgrade. (2) Google and GitHub. (3) Sign in with Apple through the web flow. (4) Account setup on the phone; deletion request and cancel |
-| K7 | 4 | (1) Tags, pin, delete, trash. (2) Search. (3) Letters. (4) Export, share as PDF, print, settings |
-| K8 | 5 | (1) Nested lists. (2) Checklists. (3) Marks and links. (4) Quotes, code blocks, rules. (5) Alignment and long list items |
-| K9 | 2 | (1) Encrypted `.yidhan` backups. (2) Markdown and account JSON export |
-| K10 | 1 | Biometric unlock |
-| K11 | 1 | Data safety answers, the device checklist, the listing |
+The session table is the record of progress. The orchestrator updates the **Status**
+column and the tracker page together (see **Orchestration**). Status is one of `todo`,
+`running`, `review`, `done`, `blocked`; a merged PR number follows `done`.
 
-About 36 sessions. The count is an estimate.
+| Session | Lands | Model, effort | Route | Builds | Needs | Status |
+|---|---|---|---|---|---|---|
+| K0-1 | Contract document, shared fixture path, the decision | Opus, medium | PR | cloud | D1, D2 | todo |
+| K1-1 | Gradle project, empty app, `android.yml`, build guide | Opus, medium | PR | SDK | K0-1 | todo |
+| K2-1 | Wire format, keys, key checks, note cipher and hash, Argon2id spike | Opus, high | PR | cloud | K1-1 | todo |
+| K2-2 | Vault procedures, recovery key text, passphrase policy | Opus, high | PR | cloud | K2-1 | todo |
+| K2-3 | Letters, backup envelope, key memory, three-way CI | Opus, high | PR | cloud | K2-2 | todo |
+| K3-1 | Sign-in, unlock, lock, auto-lock | Opus, medium | PR | SDK | K2-2 | todo |
+| K3-2 | Pull, library, locked cards, `FLAG_SECURE` | Opus, medium | PR | SDK | K3-1 | todo |
+| K3-3 | Renderer: parser and blocks | Opus, medium | Direct after review | SDK | K1-1 | todo |
+| K3-4 | Renderer: marks, lists, task lists, links | Opus, medium | Direct after review | SDK | K3-3 | todo |
+| K4-1 | The editor spike | Opus, high | Draft PR | device | K1-1 | todo |
+| K4-2 | Schema model, serializer, fidelity gate, headless Tiptap gate | Opus, high | PR | cloud | K4-1, K3-4 | todo |
+| K4-3 | Text view: paragraphs, headings, bold, italic | Opus, medium | PR | SDK | K4-2 | todo |
+| K4-4 | Flat lists, paste, title, failed saves | Opus, medium | PR | SDK | K4-3 | todo |
+| K4-5 | Notes and queue tables, encrypted autosave, test-account switch | Opus, high | PR | cloud | K2-3, K3-2 | todo |
+| K5-1 | Schema guard, queue, batches, retries | Opus, high | PR | cloud | K4-5 | todo |
+| K5-2 | Note and tag writes | Opus, high | PR | cloud | K5-1 | todo |
+| K5-3 | Pulls, cursors, membership scans | Opus, high | PR | cloud | K5-2 | todo |
+| K5-4 | Realtime, conflicts, startup hydration | Opus, high | PR | cloud | K5-3 | todo |
+| K5-5 | Background flush, sign-out, the two-device test | Opus, high | PR | SDK | K5-4, K4-4 | todo |
+| K6-1 | Recovery-key unlock, migration, key-check upgrade | Opus, high | PR | SDK | K3-1 | todo |
+| K6-2 | Google and GitHub sign-in | Opus, medium | PR | SDK | K3-1 | todo |
+| K6-3 | Sign in with Apple through the web flow | Opus, medium | PR | SDK | K6-2 | todo |
+| K6-4 | Account setup on the phone; deletion request and cancel | Opus, high | PR | SDK | K6-1 | todo |
+| K7-1 | Tags, pin, delete, trash | Opus, medium | Direct after review | SDK | K5-5 | todo |
+| K7-2 | Search | Opus, medium | Direct after review | SDK | K3-2 | todo |
+| K7-3 | Letters | Opus, high | PR | SDK | K5-5 | todo |
+| K7-4 | JSON export, share as PDF, print, settings | Opus, medium | Direct after review | SDK | K3-2 | todo |
+| K8-1 | Nested bullet and numbered lists | Opus, medium | PR | SDK | K4-4 | todo |
+| K8-2 | Checklists | Opus, medium | PR | SDK | K8-1 | todo |
+| K8-3 | Underline, strikethrough, inline code, highlight, links | Opus, medium | PR | SDK | K8-2 | todo |
+| K8-4 | Quotes, code blocks, rules | Opus, medium | PR | SDK | K8-3 | todo |
+| K8-5 | Alignment and long list items | Opus, medium | PR | SDK | K8-4 | todo |
+| K9-1 | Encrypted `.yidhan` backups | Opus, high | PR | SDK | K5-5, K2-3 | todo |
+| K9-2 | Markdown export and the full account backup | Opus, medium | PR | SDK | K7-4 | todo |
+| K10-1 | Biometric unlock | Opus, high | PR | device | K3-1 | todo |
+| K11-1 | Data safety answers, device checklist, listing | Sonnet, medium | Direct | cloud | K5-5, K6-4, K7-1, K7-3, K10-1 | todo |
+
+36 sessions. A session that runs long splits in two (K4-3 becomes K4-3a and K4-3b), and
+the table and the tracker gain a row.
+
+**Builds** says where the session can compile and test its work: `cloud` needs only
+Gradle and Maven; `SDK` needs the Android SDK (CI, the owner's machine, or the cloud
+environment once D6 adds it); `device` needs a real phone for its evidence.
 
 **Order.**
 
@@ -430,6 +468,397 @@ passphrase; sign-out leaves nothing in the Keystore.
 - `README.md` and `PRODUCT.md`: Android is native.
 
 **Done when** the app is live on Google Play and the checklist is recorded.
+
+## Models and effort
+
+This follows what the iOS plan learned, not a benchmark. Opus drove every iOS build
+session from 167-2 on, with the Claude and Codex bots reviewing each PR. Fable built
+the first crypto sessions and used 63% of a week's allowance in one day. Android has
+one more safety net than iOS had: two reference clients and three-way vectors.
+
+| Work | Model | Effort | Why |
+|---|---|---|---|
+| Crypto, vault, store, sync, the editor's model and gate, biometric unlock, backups, letters | Opus | high | A defect is silent and reaches stored data |
+| Screens, renderer, editor interaction, search, export, settings | Opus | medium | Nothing reaches a user until a build is uploaded; a screenshot is the evidence |
+| Docs, checklists, the store listing (K11-1) | Sonnet | medium | No code path a user runs |
+| The orchestrator | Opus | medium | It reads short reports and diffs; it builds nothing |
+| Review gates R1 and R2 | Fable | high | One read by a model that wrote none of it, at the two points where a mistake costs most |
+
+- **R1** runs after K2-3: a review of the whole `core` crypto against the contract and
+  the vectors, before any screen holds a key.
+- **R2** runs after K5-5: a review of the store and sync engine against the sync
+  invariants in `CLAUDE.md`, before editing turns on for real accounts.
+- Fable also takes one session when an Opus PR in crypto, sync or auth draws a finding
+  a user could hit.
+- No session runs at `max` effort. Raise one session to `xhigh` only if its first
+  attempt fails its evidence.
+- Sub-agents run on the session's model.
+
+## Orchestration
+
+**One orchestrator session.** It runs the plan and builds nothing. For each session
+whose **Needs** are all `done`, it:
+
+1. Starts a new cloud session with the launch prompt below, the model and effort from
+   the table, and the repository attached. Sessions with nothing between them start
+   in one step and run at the same time. Sessions that commit direct to `main` run one
+   at a time.
+2. Ends its turn. It does not poll. A finished session reports back, and a failed one
+   raises an event.
+3. Reads the report, checks it against the PR's diff and CI, and sets the row's
+   **Status** in this file and on the tracker.
+4. Stops for the owner where the brief says so, and at every merge.
+
+The owner can also run a session by hand: open a new session, pick the model and
+effort from the table, and paste the launch prompt.
+
+**Launch prompt.** The same for every session; only the id changes.
+
+```
+Build session K2-1 of docs/plans/2026-12-25-android-kotlin-app-plan.md.
+Find your brief with: rg -n -A 14 '^#### K2-1 ' on that file. Read the brief, the
+sections "Context rules" and "Report", and nothing else in the plan unless the brief
+names it. Check the open PRs first. End with the report.
+```
+
+K8-1 to K8-5 share one brief, under `#### K8-1`; a K8 session greps for that heading
+and builds its own element group.
+
+**Report.** The last message of every build session, 15 lines at most:
+
+```
+Session: K2-1
+Result: done | partial | blocked
+Landed: PR #NNN, or the commit on main
+Evidence: what ran and what it showed, with counts
+Not done: each item left, and why
+Owner steps: what the owner must do, or none
+Next: what the following session needs to know that the code does not show
+```
+
+**The tracker.** A page that mirrors the session table:
+https://claude.ai/artifact/CEuEAvPNJsGyLzG1ZDVdxN (artifact slug
+`5b05615e-ff51-4be7-b91b-8e313eb22f3b`, private to the owner). The table in this file
+is the record; the tracker is its picture. The orchestrator updates both in the same
+step, with the artifact tool's small-edit call:
+
+- A session's state: replace `"id":"K2-1","status":"todo","pr":""` with the new
+  status (`running`, `review`, `done`, `blocked`) and the PR number.
+- A decision: fill `"answer":""` on its `"id":"D1"` line.
+- The date: the `"updated"` line. When the plan goes ACTIVE, the `"planStatus"` line.
+
+The page works out "can start now" and "waiting on you" from that data, so nothing
+else is edited. If the two disagree, this file wins and the tracker is corrected.
+
+## Context rules
+
+These add to **Session economy** in `CLAUDE.md`. Each one keeps a session from filling
+its context before it has built anything.
+
+1. **One brief, one session.** A session builds its brief and ends. It never goes on
+   to the next brief, even with room left.
+2. **Read the brief, not the plan.** The launch prompt reads about 15 lines. The
+   brief names the contract sections to read; read those by heading.
+3. **Port one file at a time.** Read the web file, then its Swift twin, then write
+   the Kotlin file and its test, and run that test. Do not load a whole module first.
+4. **Never read a large file whole.** `syncEngine.ts` is about 1,900 lines, and
+   `SyncEngine.swift`, `NoteEditorController.swift` and the Swift test files are of
+   that order. Grep for the symbol, or read a line range.
+5. **Use a sub-agent to find, not to hold.** When a brief needs "how does Swift do
+   X", ask an Explore agent for the answer with file and line references. Do not ask
+   for file contents back.
+6. **The Swift code is the second reference, not the first.** Where the web and
+   Swift differ, the contract document decides; if it is silent, stop and report.
+7. **Run only the test you changed** while iterating (`./gradlew :core:test --tests
+   '<class>'`). Run the module's full tests once, before pushing.
+8. **State lives in the repo.** The table, the tracker and the PR description hold
+   progress. A session never relies on an earlier conversation.
+9. **Split, do not stretch.** A session whose context has compacted once stops at its
+   next green commit, pushes, and reports `partial` with what is left. The
+   orchestrator opens the second half as a new row.
+10. **The orchestrator stays small.** It keeps the table and the reports, not diffs.
+    It restarts from this file at each milestone's end.
+11. **Never poll.** Not a sub-agent, not CI, not a child session.
+
+## Session briefs
+
+Paths are fixed here so no session has to choose them.
+
+- Modules: `android/core`, `android/store`, `android/supabase`, `android/app`.
+  Packages: `com.yidhan.core`, `com.yidhan.store`, `com.yidhan.supabase`,
+  `com.yidhan.app`. Sources under `src/main/kotlin`, tests under `src/test/kotlin`.
+- The contract: `docs/reference/client-contract.md` (K0-1 creates it).
+- Shared fixtures: `tests/contract-fixtures/` (K0-1 moves them there).
+- Swift paths below are under `ios/YidhanCore/Sources/`.
+- Versions are pinned in `android/gradle/libs.versions.toml` at the latest stable
+  release when K1-1 runs. No brief names a version.
+
+Each brief's **Not** line is where the feature must not fire. Those tests are written
+first (`CLAUDE.md`, Working rules).
+
+#### K0-1 · The contract document
+- Read: the iOS plan's sections "Web behaviours to match", "The encryption contract"
+  and milestone 168's rules; `.github/workflows/ios.yml`.
+- Build: `docs/reference/client-contract.md` from those sections, unchanged in
+  meaning. Point the iOS plan at it. Move the fixtures all clients share to
+  `tests/contract-fixtures/` and fix the Swift tests, the fixture scripts in
+  `scripts/` and `ios.yml` to match. `DECISIONS.md` entry. `CLAUDE.md`: three clients.
+- Evidence: `swift test` in CI and the web fixture checks pass on the PR.
+- Not: no rule's wording changes; a diff of the moved text shows only the move.
+- Owner: answers to D1 and D2 before it starts.
+
+#### K1-1 · Toolchain
+- Read: `android/` as it is; `docs/setup/ios-build.md` for the guide's shape.
+- Build: the four modules; an app that shows the logo on the theme background;
+  `allowBackup="false"` and data extraction rules; `.github/workflows/android.yml`
+  (`:core:test`, lint, `assembleDebug`); `docs/setup/android-build.md`; a Kotlin theme
+  generator beside `scripts/theme-swift.ts`. Remove the Capacitor project if D2 says so.
+- Evidence: CI green on the PR; an emulator screenshot from the owner.
+- Not: `android.yml` does not run on a docs-only change.
+- Owner: D4 and D6; run the app on the emulator.
+
+#### K2-1 · Wire format, keys, note cipher
+- Read: contract "Wire format", "Keys", "Key checks", "Notes". Web
+  `src/lib/encryption.ts`, `base64.ts`, `argon2Protocol.ts`. Swift `YidhanCore/Crypto/`.
+- Build: `core/crypto/`: `AesGcm`, `Argon2id`, `Base64`, `KeyCheck`, `MasterKey`,
+  `NoteCipher`, `NoteJson`, `LowercaseUuid`, `SecureBytes`. The Kotlin output of
+  `scripts/crypto-vectors.mjs`. The Argon2id timing for each candidate library.
+- Evidence: every web and Swift vector for these parts passes in `:core:test`.
+- Not: the K2 list under **Milestones**, the AAD, Base64 and surrogate cases.
+
+#### K2-2 · Vault procedures
+- Read: contract "Metadata writes", "Recovery key text". Web `src/lib/vaultKey.ts`,
+  `vaultMetadata.ts`, `recoveryKey.ts`, `recoveryKeyFormat.ts`,
+  `src/services/vaultUnlock.ts`, `accountSetup.ts`, `recoveryKit.ts`,
+  `src/utils/passphrasePolicy.ts`. Swift `YidhanCore/Vault/`.
+- Build: `core/vault/`: the metadata store interface and a fake, `VaultMetadata`,
+  `VaultBuilder`, `PassphraseUnlock` with the legacy fallback, `AccountSetup`,
+  `VaultMigration`, `RecoveryKey`, `PassphrasePolicy`, `PassphraseSuggestion`.
+- Evidence: vault and policy vectors pass; each procedure tested over the fake.
+- Not: a `malformed` or `unsupported` vault is never written over; an unknown field
+  survives a write; a recovery wrap does not open as a passphrase wrap.
+
+#### K2-3 · Letters, backups, CI
+- Read: contract "Letters", "Encrypted backups", "CI scope". Web
+  `src/utils/encryptedBackup.ts`, the share code `crypto-vectors.mjs` reads. Swift
+  `YidhanCore/Letters/Letter.swift`, `Backup/EncryptedBackup.swift`.
+- Build: `core/letters/`, `core/backup/EncryptedBackup`; key zeroing on lock; the
+  Kotlin vector file wired into `ios.yml` and the Swift one into `android.yml`.
+- Evidence: three-way vectors green in both workflows.
+- Not: a letter key never appears in a request; a backup with a wrong passphrase
+  restores nothing.
+- Then: review gate R1.
+
+#### K3-1 · Sign-in and unlock
+- Read: Swift `YidhanCore/Session/AppSession.swift`, `AuthGateway.swift`,
+  `VaultKeyHolder.swift`; `YidhanSupabase/SupabaseAuthGateway.swift`,
+  `SupabaseMetadataStore.swift`; `ios/Yidhan/Session/`.
+- Build: `supabase/` auth gateway and metadata store; `app/session/` screens for
+  sign-in, unlock, lock and auto-lock; the debug gallery's first entries.
+- Evidence: a recording-client test, as on iOS; emulator screenshots.
+- Not: a wrong passphrase unlocks nothing; lock clears keys from memory; the key is
+  never written to disk.
+
+#### K3-2 · Library
+- Read: Swift `YidhanCore/Library/`, `Sync/NotePullServer.swift`,
+  `YidhanSupabase/SupabaseNotePuller.swift`; `ios/Yidhan/Library/`.
+- Build: `core/library/`, the puller, `app/library/` with locked cards;
+  `FLAG_SECURE` on every window.
+- Evidence: the server-row vectors pass; screenshots; the app switcher shows no text.
+- Not: one plaintext row fails the read; a note that will not decrypt shows a locked
+  card and never opens.
+- Owner: use the app daily for a week before K4-3 starts.
+
+#### K3-3 · Renderer, blocks
+- Read: Swift `YidhanCore/NoteHTML/NoteHTMLParser.swift`, `NoteDocument.swift`;
+  `ios/Yidhan/NoteRenderer/`. Fixture `web-note-html.json`.
+- Build: `core/notehtml/` parser and document model (jsoup); `app/renderer/` blocks.
+- Evidence: every corpus note parses; a gallery screenshot per block.
+- Not: unknown HTML is shown as text or dropped by the sanitizer's rules, never run.
+
+#### K3-4 · Renderer, inline
+- Read: Swift `NoteHTML/InlineRun.swift`, `InlineStyle.swift`, `LinkPolicy.swift`,
+  `LinkHref.swift`.
+- Build: marks, lists, task lists and links in the renderer.
+- Evidence: a gallery screenshot per mark; the link policy vectors.
+- Not: a link the policy refuses is not tappable.
+
+#### K4-1 · Editor spike
+- Read: the iOS spike's `RESULTS.md` (draft PR #332) for its shape.
+- Build: a throwaway `EditText` with spans in the debug gallery, and the K4 test
+  cases under **Milestones**.
+- Evidence: a results file in the draft PR: go or no-go, with each workaround.
+- Owner: type the cases on a phone with Gboard, and with Samsung Keyboard if D3
+  gives one.
+
+#### K4-2 · Schema and fidelity gate
+- Read: contract "Notes"; Swift `NoteHTML/EditableDocument.swift`,
+  `FidelityGate.swift`, `NoteHTMLSerializer.swift`, `NoteHTMLSurvey.swift`;
+  `scripts/note-html-corpus.mjs`.
+- Build: `core/notehtml/` editable document, serializer and gate; the Kotlin corpus
+  output; the headless Tiptap check in CI.
+- Evidence: the corpus round-trips with no byte diff for the first subset; the rest
+  is refused by the gate.
+- Not: a note the gate refuses is never serialized.
+
+#### K4-3 · Text view
+- Read: Swift `YidhanCore/Editor/EditorEngine.swift`, `EditorText.swift`,
+  `EditorSession.swift` by symbol; `ios/Yidhan/Editor/NoteEditorController.swift` by
+  symbol.
+- Build: `core/editor/` engine for paragraphs, headings, bold and italic;
+  `app/editor/` the `EditText` host.
+- Evidence: an `-EditorSelfCheck` twin; a note typed on the emulator opens unchanged
+  on the web.
+- Not: composing text is never serialized half-finished.
+
+#### K4-4 · Lists, paste, title
+- Read: Swift `Editor/EditorLists.swift`, `EditorPaste.swift`, `PasteHTMLReader.swift`,
+  `PasteMarkdown.swift`, `NoteTitleRule.swift`, `EditorSmartTypography.swift`.
+- Build: flat lists, paste from HTML and plain text, the title field, the failed-save
+  state with Retry and Copy.
+- Evidence: the self-check grows; paste fixtures pass.
+- Not: pasted HTML outside the subset is reduced, never stored raw; a failed save
+  keeps the words on screen.
+
+#### K4-5 · Local tables and autosave
+- Read: Swift `YidhanStore/StoreSchema.swift`, `LocalNoteDatabase.swift`,
+  `NoteMutations.swift`; `YidhanCore/Store/NoteAutosaver.swift`, `NoteSave.swift`,
+  `EditingPermission.swift`, `KeptDraft.swift`. Fixture `swift-store-vectors.json`.
+- Build: `store/` SQLDelight schema matching the Swift one, the notes and queue
+  tables, encrypted autosave, the test-account switch.
+- Evidence: the store vectors pass on the JVM driver.
+- Not: no plaintext title or content in any table; a locked note is never saved over;
+  a real account cannot edit yet.
+
+#### K5-1 · Queue
+- Read: contract "Before any write", "Queue and batches". Web
+  `src/services/syncEngine.queue.test.ts`. Swift `YidhanStore/SyncQueue.swift`,
+  `QueueBatches.swift`, `SyncDrain.swift`; `YidhanCore/Sync/SchemaGuard.swift`.
+- Build: `store/sync/` queue, batches with the noteTag barrier, retries, the stale
+  rule, the schema guard.
+- Evidence: each web queue test has a named Kotlin twin, and passes.
+- Not: a noteTag entry never shares a batch across its barrier; a create never
+  auto-blocks.
+
+#### K5-2 · Writes
+- Read: contract "Writes". Web `syncEngine.state.test.ts`. Swift
+  `YidhanStore/SyncWriteStore.swift`, `ServerSyncTransport.swift`;
+  `YidhanSupabase/SupabaseNoteWriteServer.swift`.
+- Build: note and tag writes: insert mapping without `user_id`, the `updated_at`
+  filter, zero-row rebuild, no rebuild for a note in conflict.
+- Evidence: the web tests' twins pass over a recording server.
+- Not: a zero-row update on a conflicted note rebuilds nothing.
+
+#### K5-3 · Pulls
+- Read: contract "Pulls". Web `syncEngine.pull.test.ts`, `src/utils/syncCursor.ts`.
+  Swift `YidhanStore/SyncPuller.swift`, `SyncPullStore.swift`.
+- Build: paged pulls, cursors on the raw server stamp, the full `note_tags` scan on
+  every pull.
+- Evidence: the pull tests' twins pass, with a library past 1,000 rows.
+- Not: the membership scan is not skipped when nothing else changed.
+
+#### K5-4 · Realtime and conflicts
+- Read: Web `syncEngine.conflicts.test.ts`, `src/services/noteConflicts.ts`. Swift
+  `YidhanStore/SyncEngine+Realtime.swift`, `SyncConflictStore.swift`,
+  `SyncHydrationStore.swift`, `LiveUpdatesFallback.swift`; `ios/Yidhan/Conflicts/`.
+- Build: realtime apply without queueing, the stored conflict, the conflict screen,
+  startup hydration.
+- Evidence: the conflict tests' twins pass; a `-SyncSelfCheck` twin.
+- Not: an echo queues nothing; an upsert never overwrites unsent words; "Not now"
+  does not reopen on a sync; a pin does not clear a conflict.
+
+#### K5-5 · Background, sign-out, two devices
+- Read: Web `syncEngine.network.test.ts`. Swift `YidhanStore/NoteSyncHost.swift`,
+  `SyncLifecycleParts.swift`; `docs/setup/ios-build.md` two-device test.
+- Build: the WorkManager flush, sign-out with unsent work, process-death recovery.
+- Evidence: the network tests' twins pass; a kill-mid-push test sends nothing twice.
+- Owner: the two-device test, then the decision to turn editing on for real accounts.
+- Then: review gate R2.
+
+#### K6-1 · Recovery key and migration
+- Read: Swift `Vault/RecoveryKit.swift`, `VaultMigration.swift`; web
+  `src/services/vaultUnlock.ts`.
+- Build: recovery-key unlock that holds the keys until a new passphrase is saved;
+  vault migration; key-check upgrade.
+- Evidence: the K2-2 vectors drive the screens' model tests.
+- Not: a recovery-key unlock shows no note before the new passphrase is saved.
+
+#### K6-2 · Google and GitHub
+- Read: Swift `Session/OAuthSignIn.swift`; `ios/Yidhan/Session/OAuthButtons.swift`.
+- Build: Custom Tabs with PKCE and the deep link.
+- Evidence: a model test of the callback; a sign-in on the emulator.
+- Not: a callback URL the app did not ask for is ignored.
+- Owner: the redirect URL in Supabase.
+
+#### K6-3 · Sign in with Apple
+- Build: the web flow through Custom Tabs.
+- Owner: the Apple Services ID. The session waits on it, as iOS 169-3 does.
+
+#### K6-4 · Setup and deletion
+- Read: Swift `Vault/AccountSetup.swift`, `Session/AccountDeletion.swift`,
+  `Store/StarterNotes.swift`; web `src/services/accountDeletion.ts`.
+- Build: account setup on the phone with the suggested passphrase and starter notes;
+  the deletion request with re-auth, and cancel.
+- Not: typed-email confirmation is not accepted as proof; an OAuth account needs the
+  server-checked code.
+
+#### K7-1 · Tags, pin, trash
+- Read: Swift `Library/TagRules.swift`, `FadedNotes.swift`; `YidhanStore/NoteActions.swift`.
+- Not: a pin, fade or restore stores the whole row it gets back.
+
+#### K7-2 · Search
+- Read: web `src/utils/searchQuery.ts`, `searchText.ts`; Swift `YidhanCore/Search/`;
+  fixture `search-ranking.json`.
+- Not: the index is never written to disk; a locked note is not in it.
+
+#### K7-3 · Letters
+- Read: Swift `Letters/LetterShares.swift`, `LetterSheetModel.swift`;
+  `YidhanSupabase/SupabaseLetterServer.swift`; web `src/components/ShareModal.tsx`.
+- Evidence: the letter-row vectors; a letter made on the emulator opens on the web.
+- Not: the link is built from the canonical web origin; the key stays in the fragment.
+
+#### K7-4 · Export, PDF, print, settings
+- Read: Swift `Export/LibraryExport.swift`, `WebJSON.swift`, `Share/PrintedNote.swift`,
+  `Settings/AppSettings.swift`.
+- Not: a locked note is left out and counted.
+
+#### K8-1 to K8-5 · The rest of the editor
+- Read, in order: Swift `Editor/EditorLists.swift`; the task-item code in the same
+  file; `EditorLinks.swift` and `LinkAddress.swift`; `EditorBlocks.swift`;
+  `EditorAlignment.swift`. Read the matching iOS session in `docs/progress.md`
+  (178-1, 178-2, 171-1 to 171-4) for the traps each one hit.
+- Build: one element group per session, each widening the fidelity gate and the
+  corpus.
+- Evidence: per session, the notes that used to open read-only now open editable and
+  round-trip with no byte diff.
+- Not: a note with an element not yet done still opens read-only.
+
+#### K9-1 · Encrypted backups
+- Read: Swift `Backup/BackupController.swift`, `BackupRestore.swift`,
+  `BackupRestorePlan.swift`, `ImportSanitizer.swift`; `YidhanStore/BackupRestorer.swift`.
+- Evidence: `web-backup-restore.json` and the Swift backup files restore; a Kotlin
+  backup restores on the web and in Swift.
+- Not: import limits hold (10 MB, 1,000 notes); imported HTML is sanitized.
+
+#### K9-2 · Markdown and account export
+- Read: Swift `Export/MarkdownExport.swift`, `WebMarkdown.swift`, `AccountExport.swift`.
+- Evidence: `web-markdown-export.json` matches byte for byte.
+
+#### K10-1 · Biometric unlock
+- Read: K10 under **Milestones**; Swift `YidhanCore/Biometric/`; `DECISIONS.md`
+  2026-12-15.
+- Build: `app/biometric/` and a `core` interface with a fake, as on iOS.
+- Evidence: a model test over the fake; the emulator's simulated fingerprint.
+- Not: a new enrollment forces the passphrase; sign-out leaves no key; a stale key
+  fails the key check.
+- Owner: a real fingerprint reader.
+
+#### K11-1 · Play Store
+- Read: `docs/setup/ios-app-store.md`, `ios-device-checklist.md`,
+  `release-checklist.md`.
+- Build: `docs/setup/android-play-store.md`, `android-device-checklist.md`; the
+  `README.md` and `PRODUCT.md` rows.
+- Owner: the Play account, the signing key, every upload, the closed test.
 
 ## Out of scope for v1
 
