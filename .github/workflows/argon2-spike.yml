@@ -1,0 +1,57 @@
+name: Argon2 spike (temporary)
+
+# K2-1: Argon2id unlock time per library on emulator images. Removed before the PR merges.
+on:
+  push:
+    branches: [claude/android-k2-1]
+    paths: ['android/argon2spike/**', '.github/workflows/argon2-spike.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  time:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['system-images;android-28;default;x86_64', 'system-images;android-36;google_apis;x86_64']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Build
+        working-directory: android
+        run: ./gradlew --console=plain :argon2spike:assembleRelease
+      - name: Allow KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Time each library
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager 'emulator' 'platform-tools' '${{ matrix.image }}' > /dev/null
+          echo no | avdmanager create avd -n spike -k '${{ matrix.image }}' > /dev/null
+          grep -m1 'model name' /proc/cpuinfo; nproc
+          emulator -avd spike -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 2 -memory 2048 > emulator.log 2>&1 &
+          timeout 400 adb wait-for-device
+          timeout 400 sh -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          sleep 20
+          adb install android/argon2spike/build/outputs/apk/release/argon2spike-release.apk
+          run() {
+            adb shell am force-stop com.yidhan.argon2spike
+            adb logcat -c
+            adb shell am start -n com.yidhan.argon2spike/.SpikeActivity --es engine "$1" --es round "$2" > /dev/null
+            timeout 180 sh -c "until adb logcat -d -s ARGON2SPIKE | grep -q 'DONE $1 $2'; do sleep 2; done" || true
+            adb logcat -d -s ARGON2SPIKE | grep 'engine=' || adb logcat -d | tail -40
+          }
+          for engine in bc argon2kt libsodium; do run "$engine" as-installed; done
+          adb shell cmd package compile -m speed -f com.yidhan.argon2spike
+          for engine in bc argon2kt libsodium; do run "$engine" compiled; done
