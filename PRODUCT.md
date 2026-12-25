@@ -16,8 +16,11 @@ stored offline-first, and synced across devices. Live at https://yidhan.vercel.a
 
 web
 
-The Android app is a Capacitor wrapper around the same web UI. It uses one design
-language on every device and does not follow native Material conventions.
+The Android app is being rebuilt as a native Kotlin app (`DECISIONS.md`, 2026-12-25;
+plan in `docs/plans/2026-12-25-android-kotlin-app-plan.md`). The Capacitor wrapper is
+retired and was never released. Until the Kotlin app ships, Android users install the
+web app from Chrome. The Kotlin app keeps the same design language and does not follow
+native Material conventions.
 
 The iPhone app is native SwiftUI, in progress (`DECISIONS.md`, 2026-12-11). It reads
 and writes the same encrypted notes as the web app and keeps the same design language:
@@ -63,7 +66,7 @@ the app does comes next, then what we can and can't see.
 
 ## Current phase
 
-Pre-launch, single developer, public web app plus an Android build via Capacitor.
+Pre-launch, single developer, public web app, with native iPhone and Android apps in progress.
 The encryption posture is already load-bearing: server rows are encrypted-only and
 the database fails closed on plaintext. That constrains every feature — anything
 that needs the server to read note content is off the table by construction, not

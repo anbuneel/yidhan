@@ -1,4 +1,4 @@
-Status: PROPOSAL
+Status: ACTIVE
 Last verified: 2026-12-25
 
 # Android app in Kotlin
@@ -11,14 +11,13 @@ wrapper in `android/`.
 A tracker page mirrors this plan's session table:
 https://claude.ai/artifact/CEuEAvPNJsGyLzG1ZDVdxN (private to the owner).
 
-Nothing here is decided. The owner asked for this proposal on 2026-12-25, after a
+The owner made this plan ACTIVE on 2026-12-25 (`DECISIONS.md`, same date), after a
 review of the Capacitor app found it unfit to hand out (see **Why not the Capacitor
-app**). Going ACTIVE needs a `DECISIONS.md` entry, a free ACTIVE slot (all three are
-taken on 2026-12-25), and the answers under **Open questions**.
+app**). Decided that day: the work starts now (D1), the Capacitor app is retired in
+K1 (D2), and cloud sessions may download the Android SDK (D6). The cap on ACTIVE
+plans is four while this runs.
 
-Milestones carry provisional ids, K1 to K11. They take ledger numbers from
-`docs/roadmap.md` when the plan goes ACTIVE, so two sessions cannot claim the same
-number meanwhile.
+Milestones keep the ids K0 to K11. They are not `docs/roadmap.md` ledger numbers.
 
 ## The ask
 
@@ -247,9 +246,9 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 
 | Session | Lands | Model, effort | Route | Builds | Needs | Status |
 |---|---|---|---|---|---|---|
-| K0-1 | Contract document, shared fixture path, the decision | Opus, medium | PR | cloud | D1, D2 | todo |
-| K1-1 | Gradle project, empty app, `android.yml`, build guide | Opus, medium | PR | SDK | K0-1 | todo |
-| K2-1 | Wire format, keys, key checks, note cipher and hash, Argon2id spike | Opus, high | PR | cloud | K1-1 | todo |
+| K0-1 | Contract document, shared fixture path | Opus, medium | PR | cloud | — | running |
+| K1-1 | Gradle project, empty app, `android.yml`, build guide | Opus, medium | PR | SDK | — | running |
+| K2-1 | Wire format, keys, key checks, note cipher and hash, Argon2id spike | Opus, high | PR | cloud | K0-1, K1-1 | todo |
 | K2-2 | Vault procedures, recovery key text, passphrase policy | Opus, high | PR | cloud | K2-1 | todo |
 | K2-3 | Letters, backup envelope, key memory, three-way CI | Opus, high | PR | cloud | K2-2 | todo |
 | K3-1 | Sign-in, unlock, lock, auto-lock | Opus, medium | PR | SDK | K2-2 | todo |
@@ -293,7 +292,8 @@ environment once D6 adds it); `device` needs a real phone for its evidence.
 
 **Order.**
 
-- **K0, then K1.** Everything needs the contract document and `android/` to exist.
+- **K0 and K1 run at the same time.** They touch different files. Everything after
+  needs both.
 - **After K1, three at once:** K2-1, the editor spike (K4-1), and the renderer
   (K3-3), which works from stored HTML fixtures and needs no keys.
 - **K2 is serial.** K3-1 needs K2-2. K3-2 needs K3-1.
@@ -602,20 +602,23 @@ first (`CLAUDE.md`, Working rules).
 - Build: `docs/reference/client-contract.md` from those sections, unchanged in
   meaning. Point the iOS plan at it. Move the fixtures all clients share to
   `tests/contract-fixtures/` and fix the Swift tests, the fixture scripts in
-  `scripts/` and `ios.yml` to match. `DECISIONS.md` entry. `CLAUDE.md`: three clients.
+  `scripts/` and `ios.yml` to match. `CLAUDE.md`: three clients. Close roadmap item 170
+  as overtaken.
 - Evidence: `swift test` in CI and the web fixture checks pass on the PR.
 - Not: no rule's wording changes; a diff of the moved text shows only the move.
-- Owner: answers to D1 and D2 before it starts.
 
 #### K1-1 · Toolchain
 - Read: `android/` as it is; `docs/setup/ios-build.md` for the guide's shape.
 - Build: the four modules; an app that shows the logo on the theme background;
   `allowBackup="false"` and data extraction rules; `.github/workflows/android.yml`
   (`:core:test`, lint, `assembleDebug`); `docs/setup/android-build.md`; a Kotlin theme
-  generator beside `scripts/theme-swift.ts`. Remove the Capacitor project if D2 says so.
+  generator beside `scripts/theme-swift.ts`. Remove the Capacitor project from
+  `android/`; leave `capacitor.config.ts`, `package.json` and `src/` alone (a later PR).
+  Find out what a cloud session needs to install the Android SDK and say so in the
+  report; do not edit the environment.
 - Evidence: CI green on the PR; an emulator screenshot from the owner.
 - Not: `android.yml` does not run on a docs-only change.
-- Owner: D4 and D6; run the app on the emulator.
+- Owner: D4; run the app on the emulator.
 
 #### K2-1 · Wire format, keys, note cipher
 - Read: contract "Wire format", "Keys", "Key checks", "Notes". Web
