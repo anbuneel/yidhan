@@ -658,7 +658,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     authModal: { isOpen: showAuthModal, mode: authModalMode, onClose: () => setShowAuthModal(false) },
   });
   if (entryScreen) {
-    return user && isPublicPageRoute(route) && !isPasswordRecovery && !shareRoute ? (
+    return user && isPublicPageRoute(route) && !isPasswordRecovery ? (
       <>
         {entryScreen}
         <AppModals scope="account" {...accountModalProps} />
