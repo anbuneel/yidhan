@@ -53,6 +53,40 @@ cd android
 One test class: `./gradlew :core:test --tests '<class>'`. In the Android modules the task
 is `testDebugUnitTest`.
 
+## Golden vectors
+
+`core/crypto` must produce the same bytes as `src/lib/`. The files are in
+`tests/contract-fixtures/`; `docs/setup/ios-build.md` describes the web and Swift ones.
+
+| File | Written by | Read by |
+|---|---|---|
+| `web-vectors.json` | `npm run vectors:generate` | `ContractVectorTest.kt`, `CryptoRefusalTest.kt`, and the Swift tests |
+| `swift-vectors.json` | the Swift tests | `ContractVectorTest.kt` and the web |
+| `kotlin-vectors.json` | `KotlinVectorTest.kt` | `src/lib/__tests__/kotlinVectors.test.ts` |
+
+`KotlinVectorTest` fails when its file is stale. The file takes its note text and titles from
+the web's, so rewrite the web file first, then this one:
+
+```bash
+YIDHAN_WRITE_KOTLIN_VECTORS=1 ./gradlew :core:test --tests '*KotlinVectorTest'
+```
+
+A diff in a vector file is a change to what users' data looks like. If it was not meant, the
+code is wrong, not the file.
+
+## Argon2id
+
+The phone runs Argon2id in native code (`NativeArgon2.kt`, the argon2kt library). The JVM
+cannot load it, so `core`'s tests use Bouncy Castle and check the same vectors. The native
+library is checked on an emulator or a phone, by hand; CI has neither. Run it after any
+change to `argon2kt`, with one device connected:
+
+```bash
+./gradlew :app:connectedDebugAndroidTest
+```
+
+It also logs how long one derivation takes. In Logcat, search for `UNLOCK-TIMING`.
+
 ## Run on the emulator
 
 1. Install [Android Studio](https://developer.android.com/studio) and open the `android/`
@@ -144,7 +178,8 @@ all three.
 
 ## CI
 
-`.github/workflows/android.yml` runs the theme check and the four commands above on Linux,
-and keeps the debug APK for 14 days. It runs on PRs to `main` and pushes to `main` that
-touch `android/`, the theme and logo sources, or the workflow. A docs-only change does not
+`.github/workflows/android.yml` runs the theme and vector checks and the four commands above
+on Linux, and keeps the debug APK for 14 days. It runs on PRs to `main` and pushes to `main`
+that touch `android/`, the shared fixtures, the web code the client contract covers, the
+theme and logo sources, or the workflow. A docs-only change does not
 run it. It is not a required check (`docs/setup/ci-workflow.md`, Path Filtering).
