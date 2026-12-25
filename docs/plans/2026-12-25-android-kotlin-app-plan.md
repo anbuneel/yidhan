@@ -255,7 +255,7 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K3-2 | Pull, library, locked cards, `FLAG_SECURE` | Opus, medium | PR | SDK | K3-1 | todo |
 | K3-3 | Renderer: parser and blocks | Opus, medium | Direct after review | SDK | K1-1 | todo |
 | K3-4 | Renderer: marks, lists, task lists, links | Opus, medium | Direct after review | SDK | K3-3 | todo |
-| K4-1 | The editor spike | Opus, high | Draft PR | device | K1-1 | todo |
+| K4-1 | The editor spike | Opus, high | Draft PR | device | K1-1 | running |
 | K4-2 | Schema model, serializer, fidelity gate, headless Tiptap gate | Opus, high | PR | cloud | K4-1, K3-4 | todo |
 | K4-3 | Text view: paragraphs, headings, bold, italic | Opus, medium | PR | SDK | K4-2 | todo |
 | K4-4 | Flat lists, paste, title, failed saves | Opus, medium | PR | SDK | K4-3 | todo |
