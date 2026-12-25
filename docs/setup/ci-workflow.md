@@ -196,15 +196,21 @@ its steps inside the job when no iOS path changed, so it always reports.
 A separate workflow for the native app under `android/` (`docs/setup/android-build.md`).
 Both jobs run on Ubuntu.
 
-- **`generated-files`**: `npm run theme:generate -- --check`.
+- **`generated-files`**: `npm run theme:generate -- --check` and
+  `npm run vectors:generate -- --check`.
 - **`build`**: checks that `gradle-wrapper.jar` is one Gradle published, then runs
-  `:core:test`, the unit tests of the other modules, `:app:lintDebug` and
+  `:core:test`, which opens every web and Swift crypto vector and fails if
+  `kotlin-vectors.json` is stale. The web side of that file is
+  `src/lib/__tests__/kotlinVectors.test.ts`, in `ci.yml`. Then it runs the unit tests of the other modules, `:app:lintDebug` and
   `:app:assembleDebug`. It uploads the debug APK, and the reports when it fails.
 
-It triggers on PRs to `main` and pushes to `main` that touch `android/**`, the theme and
-logo sources (`src/themes/**`, `src/components/logoPaths.ts`,
-`scripts/generate-theme-css.ts`, `scripts/theme-kotlin.ts`, `scripts/theme-swift.ts`), or
-`android.yml` itself. A docs-only change does not run it. It is not a required check, for
+It triggers on PRs to `main` and pushes to `main` that touch `android/**`, the shared
+fixtures (`tests/contract-fixtures/**`), the web paths in the client contract's CI scope
+(`src/lib/**`, `src/utils/**`, `src/services/**`, `supabase/migrations/**`,
+`scripts/crypto-vectors.mjs`), the vector script's other inputs (`package.json`,
+`package-lock.json`, `src/components/ShareModal.tsx`), the theme and logo sources (`src/themes/**`, `src/components/logoPaths.ts`,
+`scripts/generate-theme-css.ts`, `scripts/theme-kotlin.ts`, `scripts/theme-swift.ts`), the
+iPhone's fonts, which the app copies (`ios/Yidhan/Fonts/**`), or `android.yml` itself. A docs-only change does not run it. It is not a required check, for
 the same reason as `ios.yml`.
 
 ## Path Filtering
@@ -302,6 +308,8 @@ directly.
 
 ## History
 
+- **2026-12-25**: `android.yml` checks the golden vectors and runs when the shared fixtures
+  or the web's crypto, sync or migration code changes. (Android session K2-1)
 - **2026-12-22**: `full-tests` runs on pushes to `main` again. Its rule read file lists that
   GitHub does not send, so it had skipped every push. It now uses `git diff`.
 - **2026-12-13**: `ios.yml` checks the golden vectors both ways and caches Swift

@@ -343,6 +343,32 @@
         "wrappedKey": "CDVv2rLawnDQwRPWjLkt1bIzl/rozYYpfkQ+yD1M98PmLoRUcm0uo1p/sbHW04k/F3EZGicaju6hW8Ila6VFsUQ/Yc1E6fUDvFfUqssSnXE=",
         "wrapIv": "Kt8eqix2d3DlRqp2"
       }
+    ],
+    "unpairedSurrogate": [
+      {
+        "name": "high-half",
+        "passphraseUtf16Hex": "00660061006b00650020d83d00200070006100730073007000680072006100730065",
+        "passphraseUtf8Hex": "66616b6520efbfbd2070617373706872617365",
+        "salt": "f2rR7ccKKw0fwF6tVvHeQw==",
+        "encryptionKeyHex": "116cfedffc46cdcae53e625d8a8df93578730a0611bf8580ba78ea6636730589",
+        "hashKeyHex": "a98cfe15e862d76ec04fac319f0ef42f07be84491d5ec4064c4bde0ce3f5aa4c"
+      },
+      {
+        "name": "low-half",
+        "passphraseUtf16Hex": "00660061006b00650020dd1100200070006100730073007000680072006100730065",
+        "passphraseUtf8Hex": "66616b6520efbfbd2070617373706872617365",
+        "salt": "f2rR7ccKKw0fwF6tVvHeQw==",
+        "encryptionKeyHex": "116cfedffc46cdcae53e625d8a8df93578730a0611bf8580ba78ea6636730589",
+        "hashKeyHex": "a98cfe15e862d76ec04fac319f0ef42f07be84491d5ec4064c4bde0ce3f5aa4c"
+      },
+      {
+        "name": "halves-swapped",
+        "passphraseUtf16Hex": "00660061006b0065002000700061007300730070006800720061007300650020dd11d83d",
+        "passphraseUtf8Hex": "66616b65207061737370687261736520efbfbdefbfbd",
+        "salt": "f2rR7ccKKw0fwF6tVvHeQw==",
+        "encryptionKeyHex": "be3f7bad714fbce2a546af11328bf8fb18d21987f8863bab78fd5f8ac4fac082",
+        "hashKeyHex": "73d3e5be67f4b7e0ac1d2046e213b7c6d2c8652544ba175c0081c6c0b691715f"
+      }
     ]
   },
   "keyChecks": {

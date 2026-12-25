@@ -246,15 +246,15 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 |---|---|---|---|---|---|---|
 | K0-1 | Contract document, shared fixture path | Opus, medium | PR | cloud | — | done, #413 |
 | K1-1 | Gradle project, empty app, `android.yml`, build guide | Opus, medium | PR | SDK | — | done, #412 |
-| K2-1 | Wire format, keys, key checks, note cipher and hash, Argon2id spike | Opus, high | PR | cloud | K0-1, K1-1 | running |
-| K2-2 | Vault procedures, recovery key text, passphrase policy | Opus, high | PR | cloud | K2-1 | todo |
+| K2-1 | Wire format, keys, key checks, note cipher and hash, Argon2id spike | Opus, high | PR | cloud | K0-1, K1-1 | done, #416 |
+| K2-2 | Vault procedures, recovery key text, passphrase policy | Opus, high | PR | cloud | K2-1 | running |
 | K2-3 | Letters, backup envelope, key memory, three-way CI | Opus, high | PR | cloud | K2-2 | todo |
 | K3-1 | Sign-in, unlock, lock, auto-lock | Opus, medium | PR | SDK | K2-2 | todo |
 | K3-2 | Pull, library, locked cards, `FLAG_SECURE` | Opus, medium | PR | SDK | K3-1 | todo |
 | K3-3 | Renderer: parser and blocks | Opus, medium | Direct after review | SDK | K1-1 | done, #415 |
-| K3-4 | Renderer: marks, lists, task lists, links | Opus, medium | Direct after review | SDK | K3-3 | running |
-| K4-1 | The editor spike | Opus, high | Draft PR | device | K1-1 | review, draft #414, waits on the owner's phone run |
-| K4-2 | Schema model, serializer, fidelity gate, headless Tiptap gate | Opus, high | PR | cloud | K4-1, K3-4 | todo |
+| K3-4 | Renderer: marks, lists, task lists, links | Opus, medium | Direct after review | SDK | K3-3 | review, #418 |
+| K4-1 | The editor spike | Opus, high | Draft PR | device | K1-1 | review, draft #414, phone run deferred |
+| K4-2 | Schema model, serializer, fidelity gate, headless Tiptap gate | Opus, high | PR | cloud | K3-4 | todo |
 | K4-3 | Text view: paragraphs, headings, bold, italic | Opus, medium | PR | SDK | K4-2 | todo |
 | K4-4 | Flat lists, paste, title, failed saves | Opus, medium | PR | SDK | K4-3 | todo |
 | K4-5 | Notes and queue tables, encrypted autosave, test-account switch | Opus, high | PR | cloud | K2-3, K3-2 | todo |
@@ -295,7 +295,8 @@ environment once D6 adds it); `device` needs a real phone for its evidence.
 - **After K1, three at once:** K2-1, the editor spike (K4-1), and the renderer
   (K3-3), which works from stored HTML fixtures and needs no keys.
 - **K2 is serial.** K3-1 needs K2-2. K3-2 needs K3-1.
-- **K4:** K4-2 needs the spike and the renderer's parser. Sessions 3 and 4 share the
+- **K4:** K4-2 needs the renderer's parser. It goes ahead on the spike's provisional go
+  (#414): the owner deferred the phone run on 2026-12-25. Sessions 3 and 4 share the
   text view. K4-5 needs K2-3.
 - **K5 is serial** and needs K4-5.
 - **Beside K5:** K6-1, K6-2, and search and export from K7, which need only K3-2.
@@ -304,7 +305,8 @@ environment once D6 adds it); `device` needs a real phone for its evidence.
 
 **Steps that need the owner.**
 
-- Getting an Android phone, and every check on it.
+- Getting an Android phone, and every check on it. Deferred on 2026-12-25 to before the
+  public release, K4-1's 18 keyboard cases included. Sessions do not wait for it.
 - The Play Console account, the signing key, and every upload.
 - The two-device test.
 - Supabase dashboard settings: the redirect URL for the Android deep link.
@@ -937,7 +939,8 @@ first (`CLAUDE.md`, Working rules).
    Until the native app ships, Android users install the web app from Chrome. If a
    Play listing is wanted sooner, a Trusted Web Activity is days of work and can be
    replaced by this app under the same application id.
-3. **How does a build reach a real phone?** The owner has none. The emulator covers
+3. **How does a build reach a real phone?** Deferred by the owner on 2026-12-25 to
+   before the public release. The owner has none. The emulator covers
    screens, sync and a simulated fingerprint. It does not cover real keyboards, real
    biometric hardware or performance. Recommendation: buy one used phone before K3
    ends, a Samsung if only one, since its keyboard and biometrics differ most from
