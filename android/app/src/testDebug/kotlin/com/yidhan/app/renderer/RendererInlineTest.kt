@@ -90,9 +90,11 @@ class RendererInlineTest {
 
     @Test
     fun `a refused link inside an allowed one opens nothing`() {
-        show("<p><a href=\"https://example.com/\">out <a-x><span><a href=\"javascript:x\">in</a></span></a-x></a></p>")
-        val text = compose.onAllNodesWithText("in", substring = true).fetchSemanticsNodes().first().config[SemanticsProperties.Text].first()
-        tap(text.text, "in")
+        show("<p><a href=\"https://example.com/\">out <a href=\"javascript:x\">these inner words are refused</a></a></p>")
+        val words = "out these inner words are refused"
+        assertEquals(listOf(0 to 4), text(words).getLinkAnnotations(0, words.length).map { it.start to it.end })
+        // Well away from "out": Compose widens a small link's touch area to 48dp.
+        tap(words, "refused")
         assertEquals(emptyList(), opened)
     }
 
