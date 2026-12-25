@@ -67,6 +67,9 @@ const vectors = JSON.parse(
   readFileSync(resolve(process.cwd(), 'tests/contract-fixtures/kotlin-vectors.json'), 'utf8')
 ) as KotlinVectors;
 
+/** Six 64 MiB derivations in one test pass the default 5 seconds on a busy machine. */
+const DERIVATION_TIMEOUT = 30_000;
+
 const OTHER_ID = '99999999-9999-4999-8999-999999999999';
 const LOWERCASE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -109,14 +112,14 @@ describe('kotlin-vectors.json, read by the web code', () => {
       expect(hex(keys.rawEncryptionKey), vector.name).toBe(vector.encryptionKeyHex);
       expect(hex(keys.rawHashKey), vector.name).toBe(vector.hashKeyHex);
     }
-  });
+  }, DERIVATION_TIMEOUT);
 
   it('derives the same KEK', async () => {
     for (const vector of vectors.keys.kek) {
       expect(utf8Hex(vector.passphrase), vector.name).toBe(vector.passphraseUtf8Hex);
       expect(hex(await deriveKekBytes(vector.passphrase, fromBase64(vector.kekSalt))), vector.name).toBe(vector.kekHex);
     }
-  });
+  }, DERIVATION_TIMEOUT);
 
   it('unwraps K, and only for its own user and wrap version', async () => {
     for (const vector of vectors.keys.vaultWrap) {

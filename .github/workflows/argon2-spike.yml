@@ -4,7 +4,7 @@ name: Argon2 spike (temporary)
 on:
   push:
     branches: [claude/android-k2-1]
-    paths: ['android/argon2spike/**', '.github/workflows/argon2-spike.yml']
+    paths: ['android/argon2spike/**', 'android/app/src/androidTest/**', '.github/workflows/argon2-spike.yml']
 
 permissions:
   contents: read
@@ -26,7 +26,7 @@ jobs:
           cache: gradle
       - name: Build
         working-directory: android
-        run: ./gradlew --console=plain :argon2spike:assembleRelease
+        run: ./gradlew --console=plain :argon2spike:assembleRelease :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Allow KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -35,14 +35,17 @@ jobs:
       - name: Time each library
         run: |
           set -euo pipefail
+          export ANDROID_AVD_HOME="$HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          trap 'echo "--- emulator.log"; tail -40 emulator.log; df -h /' ERR
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager 'emulator' 'platform-tools' '${{ matrix.image }}' > /dev/null
           echo no | avdmanager create avd -n spike -k '${{ matrix.image }}' > /dev/null
           grep -m1 'model name' /proc/cpuinfo; nproc
           emulator -avd spike -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 2 -memory 2048 > emulator.log 2>&1 &
-          timeout 400 adb wait-for-device
-          timeout 400 sh -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          timeout 120 adb wait-for-device
+          timeout 300 sh -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
           sleep 20
           adb install android/argon2spike/build/outputs/apk/release/argon2spike-release.apk
           run() {
@@ -55,3 +58,9 @@ jobs:
           for engine in bc argon2kt libsodium; do run "$engine" as-installed; done
           adb shell cmd package compile -m speed -f com.yidhan.argon2spike
           for engine in bc argon2kt libsodium; do run "$engine" compiled; done
+          adb install android/app/build/outputs/apk/debug/app-debug.apk
+          adb install -t android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb logcat -c
+          adb shell am instrument -w com.yidhan.app.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt
+          adb logcat -d -s UNLOCK-TIMING
+          grep -q '^OK (2 tests)' instrument.txt

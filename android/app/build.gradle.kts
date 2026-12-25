@@ -16,6 +16,7 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures {
         compose = true
@@ -23,6 +24,10 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.toVersion(libs.versions.jvmTarget.get())
         targetCompatibility = JavaVersion.toVersion(libs.versions.jvmTarget.get())
+    }
+    sourceSets {
+        // The vectors the device tests check the native library against.
+        getByName("androidTest").assets.directories.add("../../tests/contract-fixtures")
     }
     lint {
         // One run covers the app, store and supabase.
@@ -38,6 +43,7 @@ dependencies {
     implementation(project(":store"))
     implementation(project(":supabase"))
 
+    implementation(libs.argon2kt)
     implementation(platform(libs.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.foundation)
@@ -45,4 +51,6 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.kotlin.test.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.kotlin.test.junit)
 }
