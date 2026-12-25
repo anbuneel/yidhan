@@ -114,7 +114,7 @@ import Testing
         text.append(NSAttributedString(string: "p", attributes: [.yidhanBlock: "p"]))
         text.append(NSAttributedString(string: "\n", attributes: [.yidhanBlock: "p"]))
         text.append(NSAttributedString(string: "x", attributes: [.yidhanBlock: orphan.attributeValue]))
-        let document = EditorText.document(from: text, lastBlock: orphan, emptyIsNoBlocks: false)
+        let document = EditorText.document(from: text, lastBlock: orphan, lastQuotes: [], lastAlign: nil, emptyIsNoBlocks: false)
         let html = NoteHTMLSerializer.serializeForSave(document)
         guard case .editable = FidelityGate.check(html) else {
             Issue.record("not editable: \(html)")

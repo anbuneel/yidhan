@@ -194,7 +194,7 @@ extension LocalNoteDatabase {
             """,
             arguments: [stamp.milliseconds, stamp.milliseconds, stamp.raw, serverHash, local.id]
         )
-        try insertQueueEntry(db, operation: "update", entityType: "note", entityId: local.id, payload: chosenPayload(local), at: now)
+        try insertQueueEntry(db, operation: "update", entityType: "note", entityId: local.id, payload: chosenPayload(local, deletedAt: local.deletedAt), at: now)
     }
 
     /// `.server` and `.both` on a content conflict: the kept snapshot, stored as a pull
@@ -225,7 +225,7 @@ extension LocalNoteDatabase {
             sql: "DELETE FROM syncQueue WHERE (entityType = 'note' AND entityId = ?) OR (entityType = 'noteTag' AND entityId LIKE ?)",
             arguments: [local.id, "\(local.id):%"]
         )
-        try insertQueueEntry(db, operation: "create", entityType: "note", entityId: local.id, payload: chosenPayload(local), at: now)
+        try insertQueueEntry(db, operation: "create", entityType: "note", entityId: local.id, payload: chosenPayload(local, deletedAt: nil), at: now)
         let tagIds = try String.fetchAll(db, sql: "SELECT tagId FROM noteTags WHERE noteId = ? ORDER BY tagId", arguments: [local.id])
         for tagId in tagIds {
             try db.execute(
@@ -315,8 +315,10 @@ extension LocalNoteDatabase {
     }
 
     /// The queued payload for this device's chosen version: empty plaintext columns, the
-    /// four encryption fields, and its pin, as the web's `notePayload`.
-    private static func chosenPayload(_ local: StoredNoteRow) -> String {
+    /// four encryption fields, its pin, and whether it is faded, as the web's
+    /// `notePayload`. `deletedAt` is always sent: without it the server keeps the other
+    /// version's, and a note another device faded would stay in Faded notes.
+    private static func chosenPayload(_ local: StoredNoteRow, deletedAt: Int64?) -> String {
         let object: [String: Any] = [
             "title": "",
             "content": "",
@@ -325,6 +327,7 @@ extension LocalNoteDatabase {
             "encryption_iv": local.encryptionIv,
             "encryption_version": local.encryptionVersion,
             "content_hash": local.contentHash,
+            "deleted_at": deletedAt.map { ServerTimestamp.isoString(milliseconds: $0) as Any } ?? NSNull(),
         ]
         let data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data()
         return String(decoding: data, as: UTF8.self)
