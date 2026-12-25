@@ -397,6 +397,33 @@ struct SyncConflictTests {
         #expect(copy.title.utf16.count == 200)
     }
 
+    // The other device edited the note, then faded it. The version chosen here is in the
+    // library, so the note stays there, on this device and on the server.
+    @Test func keepingThisDevicesVersionKeepsTheNoteOutOfFadedNotes() async throws {
+        let h = try await WriteHarness.make()
+        let id = try await h.contentConflict(otherFades: true)
+        #expect(h.fake.note(id)?.deletedAt != nil)
+        try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        try await h.runDrain()
+        #expect(h.fake.violations.isEmpty)
+        #expect(try #require(h.fake.note(id)).deletedAt == nil)
+        #expect(try h.local(id).deletedAt == nil)
+        #expect(try h.local(id).syncStatus == "synced")
+        #expect(try h.decrypted(id).content == "<p>Fake local words</p>")
+    }
+
+    // The other way round: a note faded here stays faded when its version is chosen.
+    @Test func keepingThisDevicesFadedVersionKeepsItFaded() async throws {
+        let h = try await WriteHarness.make()
+        let id = try await h.contentConflict()
+        #expect(try h.store.moveToTrash(noteId: LowercaseUUID(id)!, at: h.clock))
+        #expect(try h.local(id).deletedAt != nil)
+        try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        try await h.runDrain()
+        #expect(try #require(h.fake.note(id)).deletedAt != nil)
+        #expect(try h.local(id).deletedAt != nil)
+    }
+
     // useSyncEngine: 'replaces stale writes with only the selected local version while
     // offline'
     @Test func keepingThisDevicesVersionReplacesQueuedContentWritesWithOneUpdate() async throws {
