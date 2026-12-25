@@ -7,6 +7,11 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.42.9', date: '2026-12-25', changes: [
+    { type: 'fix', text: 'Practice notes move into a new account one by one. Before, one note with a title over 200 characters held up the rest and could copy some of them again' },
+    { type: 'fix', text: 'Practice notes keep their pins and dates when they move into your account' },
+    { type: 'fix', text: 'The Practice Space now says when your browser could not save a note. Before, it said "Saved here" and the words were gone after a reload' },
+  ] },
   { version: '3.42.8', date: '2026-12-25', changes: [
     { type: 'fix', text: '"What\'s new" and the roadmap show their entries again. Before, they could stay blank below the heading' },
     { type: 'fix', text: 'Copy as text keeps each paragraph, heading, list item and line break on its own line, and each numbered list counts from its own start' },

@@ -51,7 +51,11 @@ export function TimeRibbon({
     if (typeof window === 'undefined') return RETURNING_TIMEOUT;
     const hasSeen = localStorage.getItem(RIBBON_SEEN_KEY);
     if (!hasSeen) {
-      localStorage.setItem(RIBBON_SEEN_KEY, 'true');
+      try {
+        localStorage.setItem(RIBBON_SEEN_KEY, 'true');
+      } catch {
+        // Full storage must not take the library down with it.
+      }
       return FIRST_TIME_TIMEOUT;
     }
     return RETURNING_TIMEOUT;

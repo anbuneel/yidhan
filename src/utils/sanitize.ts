@@ -98,17 +98,6 @@ export function escapeHtml(text: string): string {
 }
 
 /**
- * Sanitize a plain text string for safe display.
- * Strips any HTML tags and escapes special characters.
- * Use with innerHTML-based rendering (for HTML context).
- */
-export function sanitizeText(text: string): string {
-  // First strip any HTML tags, then escape remaining special chars
-  const stripped = DOMPurify.sanitize(text, { ALLOWED_TAGS: [] });
-  return escapeHtml(stripped);
-}
-
-/**
  * Matches any `<` that opens something other than the tags a stored note holds: an
  * unknown tag, a comment, `<script>`, `<svg>`. See htmlToPlainText.
  */

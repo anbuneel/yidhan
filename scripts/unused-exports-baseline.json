@@ -15,7 +15,6 @@
     "src/lib/offlineDb.ts|types|HydrationStatus",
     "src/lib/offlineDb.ts|types|SyncQueueStatus",
     "src/lib/offlineDb.ts|types|SyncStatus",
-    "src/services/demoStorage.ts|exports|saveDemoState",
     "src/services/offlineNotes.ts|exports|fetchTagsOffline",
     "src/services/offlineNotes.ts|exports|getOfflineDb",
     "src/services/offlineNotes.ts|exports|getSyncQueueCounts",

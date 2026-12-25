@@ -486,7 +486,6 @@ USING (true);
 | Function | Location | Purpose |
 |----------|----------|---------|
 | `sanitizeHtml()` | src/utils/sanitize.ts | Clean HTML (DOMPurify) |
-| `sanitizeText()` | src/utils/sanitize.ts | Strip HTML, escape chars |
 | `escapeHtml()` | src/utils/sanitize.ts | Escape special chars |
 
 ### Auth Error Sanitization
