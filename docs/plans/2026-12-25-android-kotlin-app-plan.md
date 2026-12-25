@@ -244,7 +244,7 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 
 | Session | Lands | Model, effort | Route | Builds | Needs | Status |
 |---|---|---|---|---|---|---|
-| K0-1 | Contract document, shared fixture path | Opus, medium | PR | cloud | — | review, #413 |
+| K0-1 | Contract document, shared fixture path | Opus, medium | PR | cloud | — | done, #413 |
 | K1-1 | Gradle project, empty app, `android.yml`, build guide | Opus, medium | PR | SDK | — | done, #412 |
 | K2-1 | Wire format, keys, key checks, note cipher and hash, Argon2id spike | Opus, high | PR | cloud | K0-1, K1-1 | todo |
 | K2-2 | Vault procedures, recovery key text, passphrase policy | Opus, high | PR | cloud | K2-1 | todo |
@@ -253,7 +253,7 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K3-2 | Pull, library, locked cards, `FLAG_SECURE` | Opus, medium | PR | SDK | K3-1 | todo |
 | K3-3 | Renderer: parser and blocks | Opus, medium | Direct after review | SDK | K1-1 | todo |
 | K3-4 | Renderer: marks, lists, task lists, links | Opus, medium | Direct after review | SDK | K3-3 | todo |
-| K4-1 | The editor spike | Opus, high | Draft PR | device | K1-1 | running |
+| K4-1 | The editor spike | Opus, high | Draft PR | device | K1-1 | review, draft #414, waits on the owner's phone run |
 | K4-2 | Schema model, serializer, fidelity gate, headless Tiptap gate | Opus, high | PR | cloud | K4-1, K3-4 | todo |
 | K4-3 | Text view: paragraphs, headings, bold, italic | Opus, medium | PR | SDK | K4-2 | todo |
 | K4-4 | Flat lists, paste, title, failed saves | Opus, medium | PR | SDK | K4-3 | todo |
@@ -597,6 +597,28 @@ Paths are fixed here so no session has to choose them.
 - Swift paths below are under `ios/YidhanCore/Sources/`.
 - Versions are pinned in `android/gradle/libs.versions.toml` at the latest stable
   release when K1-1 runs. No brief names a version.
+
+Learned from the first sessions (2026-12-25):
+
+- Contract sections in `client-contract.md` are bold names, not headings: grep
+  `'**Wire format**'`.
+- `android.yml` does not yet run on `tests/contract-fixtures/**` or the web contract
+  paths. The first session whose Kotlin tests read fixtures (K2-1) adds them.
+- The iOS plan's "Realtime, conflicts and lifecycle" rules were not moved into the
+  contract, and one is out of date. K5-4 follows `CLAUDE.md` for realtime and conflicts.
+- PR #400 moves the vault to its own table. "Metadata writes" in the contract changes
+  with it; K2-2 reads the contract as it is on `main` that day.
+- The SDK is not preinstalled in a cloud session: `docs/setup/android-build.md` has the
+  commands. Maven Central has answered 429, which Gradle reports as "plugin not
+  found"; retry before concluding anything. In `store` and `supabase` the test task is
+  `testDebugUnitTest`. Each session adds the libraries it needs to `libs.versions.toml`.
+- Never run the `cap:*` npm scripts: they write into `android/`.
+- `main` requires a PR branch to be up to date, so every push to `main` restarts the
+  CI of every open PR. The orchestrator pushes plan updates only when it merges a PR.
+  A macOS runner is sometimes not assigned and the iOS `build` is cancelled with no
+  steps run; re-run it once.
+- K4-1's findings are in `android/app/src/debug/kotlin/com/yidhan/app/spike/RESULTS.md`
+  on draft PR #414. K4-3 reads it first.
 
 Each brief's **Not** line is where the feature must not fire. Those tests are written
 first (`CLAUDE.md`, Working rules).
