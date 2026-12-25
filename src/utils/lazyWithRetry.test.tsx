@@ -81,6 +81,14 @@ describe('lazyWithRetry', () => {
     }
   );
 
+  // Waiting for a reload offline would leave the reader on the loading screen for good.
+  it('gives up while offline, so the error screen can offer a retry', async () => {
+    online = false;
+    show(vi.fn().mockRejectedValue(missingChunk));
+    await wait(1000);
+    expect(screen.queryByTestId('loading')).toBeNull();
+  });
+
   it('neither retries nor reloads for an error in the screen itself', async () => {
     const load = vi.fn().mockRejectedValue(new Error('Cannot read properties of undefined'));
     show(load);

@@ -219,16 +219,13 @@ export function Header({
       style={{
         background: 'var(--color-cta-bg)',
         color: 'var(--color-cta-text)',
-        boxShadow: 'none',
         fontFamily: 'var(--font-ui)',
       }}
       onMouseEnter={(e) => {
         e.currentTarget.style.background = 'var(--color-cta-bg-hover)';
-        e.currentTarget.style.boxShadow = 'none';
       }}
       onMouseLeave={(e) => {
         e.currentTarget.style.background = 'var(--color-cta-bg)';
-        e.currentTarget.style.boxShadow = 'none';
       }}
       aria-label="New note"
     >

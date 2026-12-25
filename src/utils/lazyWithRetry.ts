@@ -23,16 +23,11 @@ export function lazyWithRetry<T extends AnyComponent>(
   /** Reload once for an app update, or throw to the ErrorBoundary. */
   const recover = async (error: unknown): Promise<never> => {
     // Offline is a passing network problem, not an update. The reader can try again.
-    if (!navigator.onLine) {
-      console.log('[lazyWithRetry] Offline - throwing to ErrorBoundary');
-      throw error;
-    }
-
     // Online but the chunk still failed = likely an app update. Reload once and keep
     // the Suspense boundary active so no update prompt flashes first.
-    if (reloadForUpdatedApp()) return waitForUpdateReload();
+    if (navigator.onLine && reloadForUpdatedApp()) return waitForUpdateReload();
 
-    // Recovery already happened recently and the chunk still failed.
+    // Offline, or recovery already happened recently.
     throw error;
   };
 
@@ -46,8 +41,6 @@ export function lazyWithRetry<T extends AnyComponent>(
         throw error;
       }
       if (isStylesheetLoadError(error)) return recover(error);
-
-      console.log('[lazyWithRetry] Chunk load failed, retrying...');
 
       // Wait a moment before retrying (network might be temporarily unavailable)
       await new Promise(resolve => setTimeout(resolve, 1000));

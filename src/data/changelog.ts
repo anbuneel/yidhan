@@ -8,17 +8,12 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   { version: '3.42.11', date: '2026-12-25', changes: [
-    { type: 'fix', text: 'Notes you have scrolled to in a long chapter stay loaded when you pin or delete one, so you keep your place' },
+    { type: 'fix', text: 'Pinning or deleting a note deep in a long chapter keeps your place' },
     { type: 'fix', text: 'The selected note card, New note and Scroll to top show a ring when you use the keyboard' },
-    { type: 'fix', text: 'Ctrl+Shift+C copies the open note on Windows and Linux, as Cmd+Shift+C does on a Mac' },
-    { type: 'fix', text: 'A note last edited 28 or 29 days ago says "4 weeks ago"' },
-    { type: 'fix', text: 'Find and replace treats each line on its own, so it no longer joins words across a line break' },
-    { type: 'fix', text: 'Printing a new recovery key prints only the key, on one page, even with a note open' },
-    { type: 'fix', text: '"What\'s new" and Roadmap open from the bottom of a shared note' },
-    { type: 'fix', text: 'If you open a password reset link, then go back and sign in with your password, the app opens' },
-    { type: 'fix', text: 'The home page and public pages open even when your browser blocks site data' },
-    { type: 'fix', text: 'Settings shows the Password tab for an account that has a password and also signs in with Google or GitHub' },
-    { type: 'fix', text: 'A tab left open during an update reloads itself in more cases, including in Safari' },
+    { type: 'fix', text: 'Ctrl+Shift+C copies the open note on Windows and Linux' },
+    { type: 'fix', text: 'Find and replace no longer matches across a line break' },
+    { type: 'fix', text: 'Printing a recovery key prints only the key, even with a note open' },
+    { type: 'fix', text: 'Fixes for shared note links, password reset, the Password tab, blocked site data and tabs left open during an update' },
   ] },
   { version: '3.42.10', date: '2026-12-25', changes: [
     { type: 'fix', text: 'On iPhone, when a note changed on two devices and you keep this one\'s version, it stays in your library even if the other device had faded it' },

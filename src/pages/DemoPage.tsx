@@ -927,7 +927,6 @@ function DemoHeader({
           style={{
             background: 'var(--color-cta-bg)',
             color: 'var(--color-cta-text)',
-            boxShadow: 'none',
             fontFamily: 'var(--font-ui)',
           }}
           onMouseEnter={(e) => {
