@@ -73,6 +73,15 @@ with a new debug key, so uninstall the last one first.
 The owner has no Android phone. On one: Settings > About phone, tap Build number seven
 times, then Developer options > USB debugging. Connect it and press Run.
 
+## Debug gallery
+
+Debug builds install a second icon, **Yidhan gallery**, for screens checked by eye or by
+hand. They live in `android/app/src/debug/`, so release builds do not have them. Add one to
+`entries` in `GalleryActivity.kt`. Tests of debug code go in `src/testDebug/kotlin`.
+
+Tests that need Android itself, such as `EditText` or text layout, use Robolectric. Its
+first run downloads one Android jar per version tested (100 to 200 MB each) to `~/.m2`.
+
 ## Cloud sessions
 
 A cloud session can run everything above except the emulator, if its environment has the

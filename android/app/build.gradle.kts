@@ -24,6 +24,10 @@ android {
         sourceCompatibility = JavaVersion.toVersion(libs.versions.jvmTarget.get())
         targetCompatibility = JavaVersion.toVersion(libs.versions.jvmTarget.get())
     }
+    testOptions {
+        // Robolectric reads the merged manifest and resources.
+        unitTests.isIncludeAndroidResources = true
+    }
     lint {
         // One run covers the app, store and supabase.
         checkDependencies = true
@@ -45,4 +49,6 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.kotlin.test.junit)
+    // Runs the real EditText, spans and text layout on the JVM.
+    testDebugImplementation(libs.robolectric)
 }
