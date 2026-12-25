@@ -262,6 +262,51 @@ describe('leaving a note (issue #288)', () => {
       ]);
     });
 
+    describe('when the earlier write fails after the newer words were held', () => {
+      let fail!: (error: Error) => void;
+
+      async function holdNewerWords() {
+        const save = vi.fn<Save>().mockImplementationOnce(() => new Promise<void>((_, reject) => { fail = reject; }));
+        render(<Harness save={save} api={api} />);
+        type('v1');
+        await wait(800);
+        type('v2');
+        api.current!.open(null);
+        await wait(11_000);
+        expect(heldSaves.getSnapshot()).toEqual([expect.objectContaining({ title: 'v2' })]);
+      }
+
+      it('keeps the newer words', async () => {
+        await holdNewerWords();
+        await act(async () => { fail(new Error('disk full')); });
+        await flush();
+        expect(heldSaves.getSnapshot()).toEqual([expect.objectContaining({ title: 'v2' })]);
+      });
+
+      it('does not bring back older words once the newer ones are dealt with', async () => {
+        await holdNewerWords();
+        heldSaves.release(heldSaves.getSnapshot()[0].key);
+        await act(async () => { fail(new Error('disk full')); });
+        await flush();
+        expect(heldSaves.getSnapshot()).toHaveLength(0);
+      });
+    });
+
+    it('still replaces older held words when a newer save fails', async () => {
+      let fail!: (error: Error) => void;
+      const save = vi.fn<Save>()
+        .mockImplementationOnce(() => new Promise<void>((_, reject) => { fail = reject; }))
+        .mockRejectedValue(new Error('disk full'));
+      render(<Harness save={save} api={api} />);
+      type('v1');
+      await wait(800);
+      type('v2');
+      api.current!.open(null);
+      await act(async () => { fail(new Error('disk full')); });
+      await flush();
+      expect(heldSaves.getSnapshot()).toEqual([expect.objectContaining({ title: 'v2' })]);
+    });
+
     it('holds nothing when the vault locked during the wait', async () => {
       const save = vi.fn<Save>().mockImplementation(() => new Promise(() => {}));
       render(<Harness save={save} api={api} />);

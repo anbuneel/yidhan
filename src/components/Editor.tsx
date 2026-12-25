@@ -274,6 +274,10 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
   const [instanceKey] = useState(() => `editor-${++editorInstanceCount}`);
   // False once this Editor has unmounted: its saves then report to the held store.
   const mountedRef = useRef(false);
+  // Saves in the order they were asked for, and the newest one whose words were held. A
+  // write that hangs can fail after newer words were held; it must not replace them.
+  const saveOrderRef = useRef(0);
+  const newestHeldSaveRef = useRef(0);
   // Set when the writer deleted the note here, so leaving does not save it.
   const deletedRef = useRef(false);
   // Set when the writer chose Let go on a note released elsewhere.
@@ -576,6 +580,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
   const performSave = useCallback((): Promise<boolean> => {
     // Set when the wait below ran out: the caller has its answer, so this save stops.
     let gaveUp = false;
+    const order = ++saveOrderRef.current;
     let answerNow!: (saved: boolean) => void;
     const early = new Promise<boolean>((resolve) => { answerNow = resolve; });
     const save = async (): Promise<boolean> => {
@@ -614,7 +619,9 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
           // note released elsewhere: leaving it held its newest words already (or the
           // writer chose Let go), and this older save must not replace them.
           const settled = deletedRef.current || keptRef.current !== null || releasedRef.current;
-          if (!settled && !(error instanceof VaultLockedSaveError)) {
+          const newerHeld = order < newestHeldSaveRef.current;
+          if (!settled && !newerHeld && !(error instanceof VaultLockedSaveError)) {
+            newestHeldSaveRef.current = order;
             heldSaves.hold({
               key: instanceKey,
               noteId: note.id,
