@@ -75,8 +75,6 @@ export function renderPublicPageBody(page: PublicPageName): string {
  *
  * - Hidden once boot.js has run, which is only when the app will render the page.
  * - The header's theme toggle and Sign in do nothing without JavaScript.
- * - Changelog and roadmap items start transparent and fade in from an
- *   IntersectionObserver, which never runs here.
  * - The theme: index.css keys the dark tokens on `data-theme`, which only boot.js sets.
  *   Without it the OS preference is the only signal, so the dark tokens are repeated
  *   under `prefers-color-scheme: dark` for a root with no `data-theme`.
@@ -85,7 +83,6 @@ export function staticPageCss(): string {
   return [
     `html.boot-hidden .${STATIC_PAGE_CLASS} { display: none; }`,
     `.${STATIC_PAGE_CLASS} header button { display: none; }`,
-    `.${STATIC_PAGE_CLASS} .changelog-item, .${STATIC_PAGE_CLASS} .roadmap-item { opacity: inherit; transform: none; }`,
     `@media (prefers-color-scheme: dark) {\n  :root:not([data-theme]) {\n${themeToCss(ACTIVE_DARK_THEME.colors, '    ')}\n  }\n}`,
     footerCss,
   ].join('\n');

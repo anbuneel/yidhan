@@ -134,10 +134,6 @@ describe('public page documents', () => {
       expect(css).toContain(`.${STATIC_PAGE_CLASS} header button { display: none; }`);
     });
 
-    it('shows changelog and roadmap items that would otherwise wait for a scroll observer', () => {
-      expect(css).toMatch(/\.changelog-item, [^{]*\.roadmap-item \{ opacity: inherit; transform: none; \}/);
-    });
-
     it('repeats every dark theme token from index.css for an OS in dark mode', () => {
       const indexCss = readFileSync(resolve(repo, 'src/index.css'), 'utf8');
       const themeBlock = indexCss.slice(indexCss.indexOf('/* THEME-START'), indexCss.indexOf('/* THEME-END */'));

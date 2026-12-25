@@ -34,6 +34,7 @@ import {
   toggleNotePinOffline,
 } from './offlineNotes';
 import { deleteTagOffline } from './offlineTags';
+import { reconcileNoteTags } from './noteTagSync';
 import { getOfflineDb } from '../lib/offlineDb';
 import { buildServerNoteRow, buildSyncedLocalNote, encryptedServerFields } from '../test/syncEngineTestKit';
 
@@ -315,4 +316,64 @@ it('a full sync resends a change by itself once the connection is back', async (
   fail = () => null;
   await fullSync(USER);
   expect(notes.get('n')?.pinned).toBe(true);
+});
+
+describe('a tag added here, then removed on another device', () => {
+  const linked = async () => (await db().noteTags.toArray()).map((link) => link.tagId);
+
+  it('goes away here too', async () => {
+    await addTagToNoteOffline(USER, 'n', 't');
+    await processQueue(USER);
+    expect([...links]).toEqual(['n:t']);
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    await reconcileNoteTags(USER);
+    expect(await linked()).toEqual(['t']);
+
+    links.clear();
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    await reconcileNoteTags(USER);
+    expect(await linked()).toEqual([]);
+  });
+
+  it('goes away when the server already had the link', async () => {
+    await addTagToNoteOffline(USER, 'n', 't');
+    fail = (method, table) => method === 'POST' && table === 'note_tags'
+      ? () => json({ code: '23505', message: 'duplicate key value' }, 409) : null;
+    await processQueue(USER);
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    await reconcileNoteTags(USER);
+    expect(await linked()).toEqual([]);
+  });
+
+  it('stays while the add has not been sent', async () => {
+    await addTagToNoteOffline(USER, 'n', 't');
+    fail = () => dropped;
+    await processQueue(USER);
+    fail = () => null;
+    await reconcileNoteTags(USER);
+    expect(await linked()).toEqual(['t']);
+  });
+
+  it('stays when the add is sent while an older listing is still loading', async () => {
+    await addTagToNoteOffline(USER, 'n', 't');
+    fail = (method, table) => method === 'GET' && table === 'note_tags'
+      ? async () => { fail = () => null; await processQueue(USER); return json([]); } : null;
+    await reconcileNoteTags(USER);
+    expect([...links]).toEqual(['n:t']);
+    expect(await linked()).toEqual(['t']);
+  });
+
+  it('keeps a tag taken off and put back while the first add was being sent', async () => {
+    await addTagToNoteOffline(USER, 'n', 't');
+    fail = (method, table) => method === 'POST' && table === 'note_tags'
+      ? async () => {
+        fail = () => null;
+        await removeTagFromNoteOffline(USER, 'n', 't');
+        await addTagToNoteOffline(USER, 'n', 't');
+        return new Response(null, { status: 201 });
+      } : null;
+    await processQueue(USER);
+    expect(await db().noteTags.toArray()).toMatchObject([{ tagId: 't', syncStatus: 'pending' }]);
+    expect(await queue()).toMatchObject([{ operation: 'add_tag' }]);
+  });
 });

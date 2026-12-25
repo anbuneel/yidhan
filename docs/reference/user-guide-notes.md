@@ -24,7 +24,9 @@ Today I'm grateful for the quiet moments...
 
 - Strips all HTML formatting
 - Universal compatibility
-- Lists become `•` bullets or `1.` numbers
+- Each paragraph, heading and list item is on its own line
+- Lists become `•` bullets or `1.` numbers; a list inside a list is two spaces further in
+- Each line of a quote starts with `> `
 - Task lists become `[ ]` or `[x]`
 
 ### Copy with formatting (HTML)

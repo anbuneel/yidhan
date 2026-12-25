@@ -9,7 +9,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../lib/supabase', async () => (await import('../test/fakeNotesServer')).fakeSupabase());
-vi.mock('./noteTagSync', () => ({ reconcileNoteTags: async () => 0 }));
+vi.mock('./noteTagSync', () => ({ reconcileNoteTags: async () => 0, markNoteTagSynced: async () => {} }));
 
 import {
   deleteNoteFromServer, permanentDeleteNoteOffline, recordRefusedSoftDelete, restoreNoteOffline,
