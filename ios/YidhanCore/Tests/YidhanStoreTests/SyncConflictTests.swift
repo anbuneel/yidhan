@@ -415,9 +415,14 @@ struct SyncConflictTests {
     // The other way round: a note faded here stays faded when its version is chosen.
     @Test func keepingThisDevicesFadedVersionKeepsItFaded() async throws {
         let h = try await WriteHarness.make()
-        let id = try await h.contentConflict()
+        let id = try h.createNote(title: "Fake first title", html: "<p>Fake first words</p>")
+        try await h.runDrain()
+        try h.otherDeviceWrites(id)
+        try h.edit(id, title: "Fake local title", html: "<p>Fake local words</p>")
+        // Faded before the conflict is found: a note in conflict cannot be faded.
         #expect(try h.store.moveToTrash(noteId: LowercaseUUID(id)!, at: h.clock))
-        #expect(try h.local(id).deletedAt != nil)
+        try await h.runDrain()
+        #expect(try h.local(id).syncStatus == "conflict")
         try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
         try await h.runDrain()
         #expect(try #require(h.fake.note(id)).deletedAt != nil)

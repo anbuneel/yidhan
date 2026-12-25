@@ -56,7 +56,9 @@ struct PrivacyCoverSourceTests {
                     found += 1
                     let from = text[text.index(before: match.upperBound)...]
                     let content = try #require(Self.block(in: Self.afterArguments(from)), "\(name): no content found")
-                    #expect(Self.isCovered(content, in: all), "\(name): \(content.prefix(120))")
+                    // Worked out first, so a failure does not print every source file.
+                    let covered = Self.isCovered(content, in: all)
+                    #expect(covered, "\(name): \(content.prefix(120))")
                     rest = text[match.upperBound...]
                 }
             }
