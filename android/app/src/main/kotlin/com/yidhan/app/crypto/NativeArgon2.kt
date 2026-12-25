@@ -8,8 +8,8 @@ import com.yidhan.core.crypto.Argon2Parameters
 import java.nio.ByteBuffer
 
 /**
- * Argon2id in the reference C code, through argon2kt. The app's only engine: the pure JVM
- * one needs 64 MiB of an app's small Java heap (`DECISIONS.md`, 2026-12-25).
+ * Argon2id in the reference C code, through argon2kt. The app's only engine: a pure JVM one
+ * took twice as long, and 64 MiB of the app's Java heap (`DECISIONS.md`, 2026-12-25).
  *
  * Making one loads the native library, so make it off the main thread and keep it.
  */
@@ -22,8 +22,8 @@ class NativeArgon2 : Argon2Engine {
         parameters: Argon2Parameters,
         outputBytes: Int,
     ): ByteArray {
-        // Every argument is written out: argon2kt's own defaults are Argon2i-sized costs.
-        // Memory is in KiB there too. It wipes its copy of the passphrase itself.
+        // Every argument is written out, so argon2kt's own defaults never apply. Memory is in
+        // KiB there too. It wipes its copy of the passphrase itself.
         val result = argon2.hash(
             mode = Argon2Mode.ARGON2_ID,
             password = passphrase,

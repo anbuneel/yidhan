@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "yidhan"
-include(":core", ":store", ":supabase", ":app", ":argon2spike")
+include(":core", ":store", ":supabase", ":app")
