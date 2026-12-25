@@ -74,7 +74,7 @@ Yidhan is designed mobile-first with progressive enhancement toward native-like 
 | Platform | Status | Install Method |
 |----------|--------|----------------|
 | **Android (PWA)** | ✅ Fully supported | Chrome → Install prompt |
-| **Android (Native)** | ✅ Capacitor ready | APK available |
+| **Android (Native)** | 🚧 In development | Kotlin app in `android/`, not released |
 | **iOS (PWA)** | ⚠️ Safari limitations | Safari → Add to Home Screen |
 | **iOS (Native)** | 🚧 Planned | App Store (requires macOS build) |
 
@@ -92,7 +92,7 @@ See [the roadmap](docs/roadmap.md) for what's planned on mobile.
 - **Styling:** Tailwind CSS v4
 - **Rich Text:** Tiptap (ProseMirror)
 - **Backend:** Supabase (PostgreSQL, Auth, Real-time)
-- **Native:** Capacitor (Android ready, iOS planned)
+- **Native:** Kotlin and Jetpack Compose on Android, SwiftUI on iOS (both in development)
 - **Fonts:** Piazzolla for notes, Commissioner for the interface, Courier Prime for code, Literata as an optional writing font (self-hosted, no third-party font requests)
 
 Bundled fonts use the SIL Open Font License 1.1. Full notices ship with the web and native builds:

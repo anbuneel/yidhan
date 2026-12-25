@@ -1,0 +1,98 @@
+name: Android
+
+# The Android app under android/. Runs only when the app, the web files its generated
+# colours and logo are copied from, or this file changes. A docs-only change does not run it.
+#
+# Not a required check, for the reason ios.yml gives: a path-filtered workflow never
+# reports on a PR it skips (docs/setup/ci-workflow.md, Path Filtering).
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - 'android/**'
+      - 'src/themes/**'
+      - 'src/components/logoPaths.ts'
+      - 'scripts/generate-theme-css.ts'
+      - 'scripts/theme-kotlin.ts'
+      - 'scripts/theme-swift.ts'
+      - '.github/workflows/android.yml'
+  pull_request:
+    branches: [main]
+    paths: *paths
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # The committed theme files must match src/themes/.
+  generated-files:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check generated theme files
+        run: npm run theme:generate -- --check
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      # The Android SDK is on the runner image; the build downloads a missing platform.
+      # core first and alone: it holds the crypto and sync tests and needs no SDK.
+      - name: Test core
+        run: ./gradlew --console=plain :core:test
+
+      - name: Test app, store and supabase
+        run: ./gradlew --console=plain testDebugUnitTest
+
+      - name: Lint
+        run: ./gradlew --console=plain :app:lintDebug
+
+      - name: Build the debug app
+        run: ./gradlew --console=plain :app:assembleDebug
+
+      # For the owner's emulator, without a local build.
+      - name: Upload the debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: yidhan-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-reports
+          path: android/*/build/reports/
+          retention-days: 14
