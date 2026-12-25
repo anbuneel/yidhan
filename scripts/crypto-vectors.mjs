@@ -5,7 +5,7 @@
 //
 // The Swift tests in ios/YidhanCore decrypt and re-derive every vector, so the Swift
 // crypto core must produce the same bytes as src/lib/. The contract is "The encryption
-// contract" in docs/plans/2026-12-11-ios-swiftui-app-plan.md. The other direction is
+// contract" in docs/reference/client-contract.md. The other direction is
 // swift-vectors.json, written by the Swift tests and read by
 // src/lib/__tests__/swiftVectors.test.ts.
 //
@@ -36,7 +36,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const OUTPUT_PATH = 'ios/YidhanCore/Tests/Fixtures/web-vectors.json';
+const OUTPUT_PATH = 'tests/contract-fixtures/web-vectors.json';
 
 // ---------------------------------------------------------------------------
 // Fake values

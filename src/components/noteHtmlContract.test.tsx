@@ -61,7 +61,7 @@ interface SwiftCase {
   htmlUtf8Hex: string;
 }
 
-const fixture = (name: string) => readFileSync(resolve(process.cwd(), 'ios/YidhanCore/Tests/Fixtures', name), 'utf8');
+const fixture = (name: string) => readFileSync(resolve(process.cwd(), 'tests/contract-fixtures', name), 'utf8');
 const webCorpus = JSON.parse(fixture('web-note-html.json')) as { schemaMarkOrder: string[]; cases: WebCase[] };
 const swiftCases = (JSON.parse(fixture('swift-note-html.json')) as { cases: SwiftCase[] }).cases;
 const utf8Hex = (text: string) => Buffer.from(text, 'utf8').toString('hex');

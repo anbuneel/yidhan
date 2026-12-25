@@ -49,7 +49,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const OUTPUT_PATH = 'ios/YidhanCore/Tests/Fixtures/web-note-html.json';
+const OUTPUT_PATH = 'tests/contract-fixtures/web-note-html.json';
 
 // ---------------------------------------------------------------------------
 // Cases

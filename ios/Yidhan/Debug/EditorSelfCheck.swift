@@ -492,7 +492,8 @@ struct EditorSelfCheck {
         struct File: Decodable { struct Case: Decodable { let name: String; let stored: String }; let cases: [Case] }
         let url = RendererFixtures.directory
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent() // NoteHTML, YidhanCoreTests, Tests
-            .appendingPathComponent("Fixtures/web-note-html.json")
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent() // YidhanCore, ios, the repo root
+            .appendingPathComponent("tests/contract-fixtures/web-note-html.json")
         let file = try JSONDecoder().decode(File.self, from: Data(contentsOf: url))
         return file.cases.map { ($0.name, $0.stored) }
     }

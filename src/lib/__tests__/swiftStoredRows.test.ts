@@ -1,7 +1,7 @@
 /**
  * Note rows and sync queue entries written by the iOS store, read with the web code.
  *
- * `ios/YidhanCore/Tests/Fixtures/swift-stored-rows.json` is written by the Swift tests
+ * `tests/contract-fixtures/swift-stored-rows.json` is written by the Swift tests
  * (`SwiftStoredRowsTests.swift`) through the iOS save pipeline and its GRDB store. Each
  * row goes into the web's own IndexedDB and is read back with `fetchDecryptedNotes`;
  * each queue payload is decrypted as the server row it will become, with
@@ -64,7 +64,7 @@ interface QueueEntry {
 }
 
 const fixture = JSON.parse(
-  readFileSync(resolve(__dirname, '../../../ios/YidhanCore/Tests/Fixtures/swift-stored-rows.json'), 'utf8')
+  readFileSync(resolve(__dirname, '../../../tests/contract-fixtures/swift-stored-rows.json'), 'utf8')
 ) as { userId: string; masterKeyHex: string; notes: StoredRow[]; syncQueue: QueueEntry[] };
 
 function unhex(hex: string): Uint8Array {

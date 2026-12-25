@@ -20,6 +20,7 @@ lists and file inventories belong to the files that own them.
 | What we're working on right now | the `Status: ACTIVE` plans in `docs/plans/` |
 | Database schema, and the order to change it in | `docs/technical-spec.md` |
 | Screen layouts, keyboard shortcuts, slash commands | `docs/ui-layout.md` |
+| What every client must do alike: encryption, sync rules, shared behaviours | `docs/reference/client-contract.md` |
 | User-facing behaviour specs, incl. export and backup | `docs/reference/` |
 | Why a review finding was rejected | `docs/reviews/` |
 | Configuration how-to (OAuth, CI, E2E) | `docs/setup/` |
@@ -147,8 +148,8 @@ Git action; they do not authorise a commit, push or merge by themselves.
 - **Branch and PR:** encryption and key handling, the sync engine and offline store,
   auth and account deletion, sharing, migrations and Edge Functions, the service worker
   and `vite.config.ts`, CI, `vercel.json`, dependency changes, a new surface, the
-  contract the web and iOS share (crypto vectors, the note HTML schema), or anything
-  over about 500 lines.
+  contract the web, iOS and Android share (`docs/reference/client-contract.md`, the
+  crypto vectors, the note HTML schema), or anything over about 500 lines.
 
 Before any push that touches `src/`, run `npm run check`; a docs-only push runs the sync
 check alone. Commit locally as often as needed and push once per finished piece of work:

@@ -1,7 +1,7 @@
 /**
  * Letters the iPhone app made, opened with the web code (172-3).
  *
- * `ios/YidhanCore/Tests/Fixtures/swift-letter-rows.json` holds letters as a fake
+ * `tests/contract-fixtures/swift-letter-rows.json` holds letters as a fake
  * `note_shares` table held them after the iOS sheet and its Supabase gateway made them,
  * with the link the sheet showed. Each one is opened here the way a reader's browser
  * opens it: the web's route parser reads the link, the letter page fetches the row (the
@@ -38,7 +38,7 @@ interface SwiftLetter {
 }
 
 const file = JSON.parse(
-  readFileSync(resolve(process.cwd(), 'ios/YidhanCore/Tests/Fixtures/swift-letter-rows.json'), 'utf8')
+  readFileSync(resolve(process.cwd(), 'tests/contract-fixtures/swift-letter-rows.json'), 'utf8')
 ) as { letters: SwiftLetter[] };
 
 const sealed = (letter: SwiftLetter) => ({

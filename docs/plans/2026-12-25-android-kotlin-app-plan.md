@@ -69,7 +69,7 @@ run the app: there was no Android SDK in the session and no phone.
 
 - Letter links are built from the page origin, `https://localhost` in the WebView
   (`ShareModal.tsx`). So are the OAuth and password reset redirects
-  (`AuthContext.tsx`). This is roadmap item 170.
+  (`AuthContext.tsx`). This was roadmap item 170.
 - `android:allowBackup="true"`. Android's backup can copy the WebView's storage,
   which holds the key when "Remember this browser" is on.
 - No Content-Security-Policy applies in the app. The policy lives in `vercel.json`.
@@ -105,11 +105,11 @@ alternatives are in **Open questions**, item 2.
 
 ## Web behaviours to match
 
-The iOS plan's section of the same name lists the behaviours the web settled on
-2026-12-12: the caret opens in the body, an untitled note shows its first line as its
+`docs/reference/client-contract.md` lists, under the same heading, the behaviours the
+web settled on 2026-12-12: the caret opens in the body, an untitled note shows its first line as its
 title, delete is not a standing button, and the rest. Android follows that list. Where
 iOS has since changed a behaviour, the iOS code and `docs/ui-layout.md` win over the
-list. K0 moves the list into the contract document.
+list.
 
 ## Architecture
 
@@ -144,10 +144,9 @@ list. K0 moves the list into the contract document.
 
 ## The encryption contract
 
-The contract is the iOS plan's section of this name, plus its **Before any write**,
-**Queue and batches**, **Writes** and **Pulls** rules under milestone 168. K0 moves
-them to a document under `docs/reference/` that all three clients cite. This plan does
-not restate them.
+The contract is `docs/reference/client-contract.md`, which all three clients cite: the
+section of this name there, plus its sync rules (**Before any write**, **Queue and
+batches**, **Writes** and **Pulls**). This plan does not restate them.
 
 What follows is only what differs in Kotlin: places where a plausible Kotlin or JVM
 default produces data the web cannot read, or loses access to data it could read.
@@ -203,8 +202,7 @@ Each gets a vector or a test in K2.
   ones. Kotlin decrypts every web and Swift vector; the web and Swift each decrypt
   every Kotlin vector.
 - The same holds for the note HTML corpus, the backup files, the letter rows, the
-  stored rows and the Markdown export fixtures in `ios/YidhanCore/Tests/Fixtures/`.
-  K0 moves the shared fixtures to a path that is not under `ios/`.
+  stored rows and the Markdown export fixtures, all in `tests/contract-fixtures/`.
 
 **CI scope.** A new `android.yml`, path-filtered like `ios.yml`, on `android/**` and
 the same web paths the contract depends on. `ios.yml` gains the Kotlin vector file and
@@ -246,16 +244,16 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 
 | Session | Lands | Model, effort | Route | Builds | Needs | Status |
 |---|---|---|---|---|---|---|
-| K0-1 | Contract document, shared fixture path | Opus, medium | PR | cloud | — | review, #413 |
+| K0-1 | Contract document, shared fixture path | Opus, medium | PR | cloud | — | done, #413 |
 | K1-1 | Gradle project, empty app, `android.yml`, build guide | Opus, medium | PR | SDK | — | done, #412 |
-| K2-1 | Wire format, keys, key checks, note cipher and hash, Argon2id spike | Opus, high | PR | cloud | K0-1, K1-1 | todo |
+| K2-1 | Wire format, keys, key checks, note cipher and hash, Argon2id spike | Opus, high | PR | cloud | K0-1, K1-1 | running |
 | K2-2 | Vault procedures, recovery key text, passphrase policy | Opus, high | PR | cloud | K2-1 | todo |
 | K2-3 | Letters, backup envelope, key memory, three-way CI | Opus, high | PR | cloud | K2-2 | todo |
 | K3-1 | Sign-in, unlock, lock, auto-lock | Opus, medium | PR | SDK | K2-2 | todo |
 | K3-2 | Pull, library, locked cards, `FLAG_SECURE` | Opus, medium | PR | SDK | K3-1 | todo |
-| K3-3 | Renderer: parser and blocks | Opus, medium | Direct after review | SDK | K1-1 | todo |
-| K3-4 | Renderer: marks, lists, task lists, links | Opus, medium | Direct after review | SDK | K3-3 | todo |
-| K4-1 | The editor spike | Opus, high | Draft PR | device | K1-1 | running |
+| K3-3 | Renderer: parser and blocks | Opus, medium | Direct after review | SDK | K1-1 | done, #415 |
+| K3-4 | Renderer: marks, lists, task lists, links | Opus, medium | Direct after review | SDK | K3-3 | running |
+| K4-1 | The editor spike | Opus, high | Draft PR | device | K1-1 | review, draft #414, waits on the owner's phone run |
 | K4-2 | Schema model, serializer, fidelity gate, headless Tiptap gate | Opus, high | PR | cloud | K4-1, K3-4 | todo |
 | K4-3 | Text view: paragraphs, headings, bold, italic | Opus, medium | PR | SDK | K4-2 | todo |
 | K4-4 | Flat lists, paste, title, failed saves | Opus, medium | PR | SDK | K4-3 | todo |
@@ -599,6 +597,28 @@ Paths are fixed here so no session has to choose them.
 - Swift paths below are under `ios/YidhanCore/Sources/`.
 - Versions are pinned in `android/gradle/libs.versions.toml` at the latest stable
   release when K1-1 runs. No brief names a version.
+
+Learned from the first sessions (2026-12-25):
+
+- Contract sections in `client-contract.md` are bold names, not headings: grep
+  `'**Wire format**'`.
+- `android.yml` does not yet run on `tests/contract-fixtures/**` or the web contract
+  paths. The first session whose Kotlin tests read fixtures (K2-1) adds them.
+- The iOS plan's "Realtime, conflicts and lifecycle" rules were not moved into the
+  contract, and one is out of date. K5-4 follows `CLAUDE.md` for realtime and conflicts.
+- PR #400 moves the vault to its own table. "Metadata writes" in the contract changes
+  with it; K2-2 reads the contract as it is on `main` that day.
+- The SDK is not preinstalled in a cloud session: `docs/setup/android-build.md` has the
+  commands. Maven Central has answered 429, which Gradle reports as "plugin not
+  found"; retry before concluding anything. In `store` and `supabase` the test task is
+  `testDebugUnitTest`. Each session adds the libraries it needs to `libs.versions.toml`.
+- Never run the `cap:*` npm scripts: they write into `android/`.
+- `main` requires a PR branch to be up to date, so every push to `main` restarts the
+  CI of every open PR. The orchestrator pushes plan updates only when it merges a PR.
+  A macOS runner is sometimes not assigned and the iOS `build` is cancelled with no
+  steps run; re-run it once.
+- K4-1's findings are in `android/app/src/debug/kotlin/com/yidhan/app/spike/RESULTS.md`
+  on draft PR #414. K4-3 reads it first.
 
 Each brief's **Not** line is where the feature must not fire. Those tests are written
 first (`CLAUDE.md`, Working rules).

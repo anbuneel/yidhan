@@ -35,9 +35,9 @@ class GalleryActivity : ComponentActivity() {
     }
 }
 
-private val entries: List<Pair<String, @Composable () -> Unit>> = listOf(
-    "Editor spike (K4-1)" to { EditorSpikeScreen() },
-)
+private val entries: List<Pair<String, @Composable () -> Unit>> =
+    listOf<Pair<String, @Composable () -> Unit>>("Editor spike (K4-1)" to { EditorSpikeScreen() }) +
+        rendererSamples.map { sample -> "Renderer: ${sample.name}" to { RendererSampleScreen(sample) } }
 
 @Composable
 private fun Gallery() {
