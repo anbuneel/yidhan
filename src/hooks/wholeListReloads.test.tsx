@@ -106,8 +106,8 @@ function harness(initial: Note[]) {
     });
     const syncActions = useSyncActions({
       userId: USER, keys, reloadFromStorage: sync.reloadFromStorage,
-      conflicts: [CONFLICT], removeConflict: vi.fn(), triggerSync,
-      openNoteIdRef, onOpenNoteClosed,
+      conflicts: [CONFLICT], removeConflict: vi.fn(), dismissConflict: vi.fn(),
+      offerConflicts: async () => false, triggerSync, openNoteId: null, openNoteIdRef, onOpenNoteClosed,
     });
     const locked = useLockedNotes({
       openNote: undefined, userId: USER, keys,
@@ -141,7 +141,7 @@ describe.each(PATHS)('whole-list reload: $name', ({ start }) => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.fetchTagsOffline.mockResolvedValue([]);
-    mocks.resolveConflict.mockResolvedValue(undefined);
+    mocks.resolveConflict.mockResolvedValue('resolved');
     mocks.createEncryptedNote.mockResolvedValue(note('imported'));
   });
 
@@ -279,7 +279,7 @@ describe('callers when the reload does not apply', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.fetchTagsOffline.mockResolvedValue([]);
-    mocks.resolveConflict.mockResolvedValue(undefined);
+    mocks.resolveConflict.mockResolvedValue('resolved');
     mocks.createEncryptedNote.mockResolvedValue(note('imported'));
   });
 

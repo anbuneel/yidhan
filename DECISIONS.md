@@ -19,6 +19,41 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-25 — A conflict is kept until the reader settles it
+
+**Status:** Active
+
+**Why:** A conflict lived only in memory. "Not now", a failed attempt or a reload dropped it,
+and this device's words then stayed here with nothing to send them. A choice was also written
+straight to the server without checking its version, so an edit made while the screen was
+open was replaced. A pin, fade or restore had a similar fault: it stored the time of the row
+it got back but not the row, which hid another device's words.
+
+**Decision:** The conflict is stored on the device, in the `conflicts` table that already
+existed, with the other version still encrypted. Only the reader's choice ends it, or a push
+that finds nothing left to ask. The screen opens when the conflict is found, at launch, when
+the note is opened and on a manual refresh. A failed choice leaves the screen open.
+
+A choice is queued like any other edit and the push sends it, as on iOS. If either version
+changed while the screen was open, nothing is written and the newest versions are shown. If a
+newer row turns up at the push, keeping this device's version asks again, and keeping the
+other device's version takes the newer row.
+
+A pin, fade or restore stores the whole row it gets back, unless this device has unsent
+words. Then the push of those words finds the conflict.
+
+A note deleted for good elsewhere while its conflict waits is not rebuilt by a queued change.
+
+**Rejected:**
+- *Keeping the change in the queue.* Every sync would raise the conflict and open the screen
+  again. For a deleted note, sending the change is what brought the note back.
+- *Holding back only the time after a pin.* That stops the overwrite, but this device would
+  not see the other words once another note moved the pull forward.
+- *Refusing a pin or fade while a conflict waits, as iOS does.* The web has no place to
+  explain the refusal, and neither change touches the words.
+
+---
+
 ## 2026-12-25 — A live edit never replaces unsent words, and a conflict needs unseen words
 
 **Status:** Active

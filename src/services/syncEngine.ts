@@ -28,6 +28,14 @@ import {
 } from './offlineNotes';
 import { markTagSynced } from './offlineTags';
 import {
+  deletedServerVersion,
+  hasUnsentWords,
+  markNoteInConflict,
+  queuedNoteWrites,
+  storedConflict,
+  updateStoredConflict,
+} from './noteConflicts';
+import {
   addReliabilityBreadcrumb,
   reportReliabilityIssue,
 } from '../utils/reliabilityTelemetry';
@@ -491,6 +499,12 @@ async function reinsertNoteFromLocalRecord(
     throw createPlaintextLocalNoteError(noteId);
   }
 
+  // Deleted for good on another device while its conflict waits: the reader decides whether
+  // it comes back.
+  if (localNote.syncStatus === 'conflict') {
+    await raiseNoteConflict(userId, noteId, deletedServerVersion(localNote));
+  }
+
   const insertPayload: Record<string, unknown> = {
     id: noteId,
     title: '',
@@ -570,24 +584,30 @@ async function fetchServerNoteForWrite(
 }
 
 /**
- * Hand both versions to the conflict handler and stop this entry.
- *
- * The handler saves the unchosen version as a copy before resolving, so
- * nothing is overwritten here.
+ * Store a conflict, then open the screen for it unless the reader pressed "Not now" on this
+ * note already. Stored first, so it is kept even if nothing is listening.
+ */
+async function openNoteConflict(
+  userId: string,
+  noteId: string,
+  serverVersion: NoteConflictServerVersion
+): Promise<void> {
+  const marked = await markNoteInConflict(userId, noteId, serverVersion);
+  if (!marked || marked.quiet) return;
+  reportConflict({ entityType: 'note', entityId: noteId, localVersion: marked.localNote, serverVersion });
+}
+
+/**
+ * Open a conflict and stop this queue entry. The entry can go: this device's words stay in
+ * the note, and the reader's choice queues what is to be sent.
  */
 async function raiseNoteConflict(
   userId: string,
-  localNote: LocalNote,
-  serverNote: Database['public']['Tables']['notes']['Row']
+  noteId: string,
+  serverVersion: NoteConflictServerVersion
 ): Promise<never> {
-  reportConflict({
-    entityType: 'note',
-    entityId: localNote.id,
-    localVersion: localNote,
-    serverVersion: serverNote,
-  });
-  await getOfflineDb(userId).notes.update(localNote.id, { syncStatus: 'conflict' });
-  throw new SyncConflictError(localNote.id);
+  await openNoteConflict(userId, noteId, serverVersion);
+  throw new SyncConflictError(noteId);
 }
 
 /**
@@ -606,6 +626,14 @@ function holdsOtherWork(
   const knownWords = serverNote.content_hash === localNote.confirmedContentHash ||
     serverNote.content_hash === localNote.sentContentHash;
   return !knownWords || (serverNote.deleted_at !== null && localNote.deletedAt === null);
+}
+
+/**
+ * Whether the note holds only words the server has confirmed, such as another device's
+ * version the reader chose to keep. Then there is nothing here to ask about.
+ */
+function hasNoOwnWords(note: LocalNote): boolean {
+  return note.contentHash === note.confirmedContentHash;
 }
 
 const NOTE_METADATA_FIELDS = ['pinned', 'deleted_at', 'display_updated_at'] as const;
@@ -648,6 +676,75 @@ async function adoptServerMetadata(
 }
 
 /**
+ * Record a pin, fade or restore the server has taken.
+ *
+ * The write moves the row's time forward, and the row it returns can hold words another
+ * device wrote. Storing only the time would hide those words: the pull asks for rows newer
+ * than that, and the next edit here would replace them with no conflict. So the whole row is
+ * stored, unless this device has unsent words. Then the time stays, and the push of those
+ * words finds the conflict.
+ */
+async function settleMetadataWrite(
+  userId: string,
+  noteId: string,
+  clientMutationId: string,
+  row: Database['public']['Tables']['notes']['Row'] | null,
+  written: Readonly<Record<string, unknown>>
+): Promise<void> {
+  if (!row) {
+    const rebuiltAt = await reinsertNoteFromLocalRecord(userId, noteId, written);
+    // Null when the note is gone from this device too: nothing is left to sync.
+    if (rebuiltAt) await markNoteSynced(userId, noteId, rebuiltAt);
+    return;
+  }
+  if (!isEncryptedServerNote(row)) throw createPlaintextServerNoteError(noteId);
+  await takeServerRow(userId, noteId, clientMutationId, row);
+}
+
+/** Store a server row over a note. Unsent words, and a pin or fade still waiting, are kept. */
+async function takeServerRow(
+  userId: string,
+  noteId: string,
+  clientMutationId: string,
+  row: Database['public']['Tables']['notes']['Row']
+): Promise<void> {
+  const db = getOfflineDb(userId);
+  const serverTime = new Date(row.updated_at).getTime();
+  await db.transaction('rw', [db.notes, db.syncQueue, db.conflicts], async () => {
+    const note = await db.notes.get(noteId);
+    if (!note) return;
+
+    if (note.syncStatus === 'conflict') {
+      await updateStoredConflict(userId, row);
+      return;
+    }
+
+    const waiting = (await queuedNoteWrites(userId, noteId))
+      .filter((entry) => entry.clientMutationId !== clientMutationId);
+
+    // Their push compares with this row itself.
+    if (hasUnsentWords(note, waiting)) return;
+
+    await db.notes.update(noteId, {
+      encryptedPayload: row.encrypted_payload,
+      encryptionIv: row.encryption_iv,
+      encryptionVersion: row.encryption_version,
+      contentHash: row.content_hash,
+      confirmedContentHash: row.content_hash,
+      lastSyncedAt: serverTime,
+      serverUpdatedAt: serverTime,
+      // Another pin, fade or restore made here is newer than the row's.
+      ...(waiting.length > 0 ? { syncStatus: 'pending' as const } : {
+        syncStatus: 'synced' as const,
+        pinned: row.pinned,
+        deletedAt: row.deleted_at === null ? null : new Date(row.deleted_at).getTime(),
+        updatedAt: new Date(getDisplayUpdatedAt(row)).getTime(),
+      }),
+    });
+  });
+}
+
+/**
  * Process note operations
  */
 async function processNoteOperation(
@@ -674,9 +771,24 @@ async function processNoteOperation(
       if (existingError) throw toRequestError(existingError, existingStatus);
 
       if (existing) {
+        // Created before, and its answer was lost. If another device has written since, its
+        // words are new here.
+        if (existing.content_hash && existing.content_hash !== encryptedPayload.content_hash) {
+          const localNote = await db.notes.get(noteId);
+          const serverNote = await fetchServerNoteForWrite(noteId);
+          if (localNote && serverNote && holdsOtherWork(serverNote, localNote)) {
+            await raiseNoteConflict(userId, noteId, serverNote);
+          }
+        }
         // Already created, mark as synced using server timestamp
         await markNoteSynced(userId, noteId, new Date(existing.updated_at), existing.content_hash);
         return true;
+      }
+
+      // Deleted for good on another device while its conflict waits.
+      const waiting = await db.notes.get(noteId);
+      if (waiting?.syncStatus === 'conflict') {
+        await raiseNoteConflict(userId, noteId, deletedServerVersion(waiting));
       }
 
       const insertPayload: Database['public']['Tables']['notes']['Insert'] = {
@@ -735,10 +847,15 @@ async function processNoteOperation(
       // local note must take it too once the write lands.
       const serverOwned = new Set<NoteMetadataField>();
 
-      if (serverNote && localNote.lastSyncedAt) {
+      // A note in conflict is always compared. Its sync time can be missing (a create whose
+      // answer was lost).
+      const inConflict = localNote.syncStatus === 'conflict';
+      const compares = inConflict || Boolean(localNote.lastSyncedAt);
+
+      if (serverNote && compares) {
         const serverUpdatedAt = new Date(serverNote.updated_at).getTime();
         // Conflict: server was updated after our last sync
-        if (serverUpdatedAt > localNote.lastSyncedAt) {
+        if (inConflict || serverUpdatedAt > (localNote.lastSyncedAt ?? 0)) {
           // Compare encrypted content hashes only. Plaintext notes are blocked
           // before this branch.
           if (!holdsOtherWork(serverNote, localNote)) {
@@ -750,9 +867,12 @@ async function processNoteOperation(
             if (serverNote.pinned !== localNote.pinned && typeof data.pinned !== 'boolean') {
               serverOwned.add('pinned');
             }
-          } else if (onConflictDetected) {
+          } else if (hasNoOwnWords(localNote)) {
+            await takeServerRow(userId, noteId, clientMutationId, serverNote);
+            return true;
+          } else {
             // Real conflict: the server holds words or a fade this device has not seen
-            await raiseNoteConflict(userId, localNote, serverNote);
+            await raiseNoteConflict(userId, noteId, serverNote);
           }
         }
       }
@@ -780,7 +900,7 @@ async function processNoteOperation(
       // the exact string the server sent: a round trip through Date drops
       // Postgres microseconds and would never match. A first-ever sync (no
       // lastSyncedAt) skips the conflict check, so it skips the filter too.
-      let base = serverNote && localNote.lastSyncedAt ? serverNote : null;
+      let base = compares ? serverNote : null;
       let writePayload = updatePayload;
       let updated: Database['public']['Tables']['notes']['Row'] | null = null;
 
@@ -815,14 +935,13 @@ async function processNoteOperation(
         }
 
         // The newer row holds words this write would replace: words that are
-        // neither ours nor the version we based the write on. Raise the
-        // conflict whether or not a handler is registered yet — a retry would
+        // neither ours nor the version we based the write on. A retry would
         // base itself on the newer row and overwrite it.
         const contentUnaffected =
           current.content_hash === encryptedPayload.content_hash ||
           current.content_hash === base.content_hash;
         if (!contentUnaffected) {
-          await raiseNoteConflict(userId, localNote, current);
+          await raiseNoteConflict(userId, noteId, current);
         }
 
         // Only metadata moved (our own write landed with its row filtered, or
@@ -867,19 +986,12 @@ async function processNoteOperation(
         .from('notes')
         .update({ deleted_at: deletedAt })
         .eq('id', noteId)
-        .select('updated_at')
+        .select()
         .maybeSingle();
 
       if (error) throw toRequestError(error, status);
 
-      const softDeletedAt = softDeleted
-        ? new Date(softDeleted.updated_at)
-        : await reinsertNoteFromLocalRecord(userId, noteId, { deleted_at: deletedAt });
-
-      // Note no longer exists locally — nothing left to sync.
-      if (!softDeletedAt) return true;
-
-      await markNoteSynced(userId, noteId, softDeletedAt);
+      await settleMetadataWrite(userId, noteId, clientMutationId, softDeleted, { deleted_at: deletedAt });
       return true;
     }
 
@@ -893,14 +1005,7 @@ async function processNoteOperation(
 
       if (error) throw toRequestError(error, status);
 
-      const restoredAt = restored
-        ? new Date(restored.updated_at)
-        : await reinsertNoteFromLocalRecord(userId, noteId, { deleted_at: null });
-
-      // Note no longer exists locally — nothing left to sync.
-      if (!restoredAt) return true;
-
-      await markNoteSynced(userId, noteId, restoredAt);
+      await settleMetadataWrite(userId, noteId, clientMutationId, restored, { deleted_at: null });
       return true;
     }
 
@@ -928,14 +1033,7 @@ async function processNoteOperation(
 
       if (error) throw toRequestError(error, status);
 
-      const pinnedAt = pinned
-        ? new Date(pinned.updated_at)
-        : await reinsertNoteFromLocalRecord(userId, noteId, { pinned: isPinned });
-
-      // Note no longer exists locally — nothing left to sync.
-      if (!pinnedAt) return true;
-
-      await markNoteSynced(userId, noteId, pinnedAt);
+      await settleMetadataWrite(userId, noteId, clientMutationId, pinned, { pinned: isPinned });
       return true;
     }
 
@@ -1490,6 +1588,47 @@ export function pullRemoteChanges(userId: string): Promise<PullResult> {
   });
 }
 
+/**
+ * App versions before 2026-12-25 did not store conflicts. A note one left in conflict has
+ * nothing in the queue and nothing to show, so read the server's row and open it again.
+ */
+async function openUnstoredConflicts(userId: string): Promise<PullError[]> {
+  const db = getOfflineDb(userId);
+  const errors: PullError[] = [];
+  for (const note of await db.notes.where('syncStatus').equals('conflict').toArray()) {
+    if (await storedConflict(userId, note.id)) continue;
+    try {
+      const serverNote = await fetchServerNoteForWrite(note.id);
+      if (!serverNote || holdsOtherWork(serverNote, note)) {
+        await openNoteConflict(userId, note.id, serverNote ?? deletedServerVersion(note));
+        continue;
+      }
+      // The server has nothing new, so only these words are left to send.
+      await db.transaction('rw', [db.notes, db.syncQueue], async () => {
+        // Read again: an edit can have been saved during the request.
+        const current = await db.notes.get(note.id);
+        if (!current) return;
+        await db.notes.update(note.id, { syncStatus: 'pending' });
+        await queueSyncOperation(userId, 'update', 'note', note.id, {
+          title: '',
+          content: '',
+          encrypted_payload: current.encryptedPayload,
+          encryption_iv: current.encryptionIv,
+          encryption_version: current.encryptionVersion,
+          content_hash: current.contentHash,
+        });
+      });
+    } catch (error) {
+      errors.push({
+        entity: 'notes',
+        operation: 'data',
+        error: error instanceof Error ? error : new Error(String(error)),
+      });
+    }
+  }
+  return errors;
+}
+
 /** Pull implementation for callers that already own the per-user sync lock. */
 async function doPullRemoteChanges(userId: string): Promise<PullResult> {
 
@@ -1534,6 +1673,9 @@ async function doPullRemoteChanges(userId: string): Promise<PullResult> {
 
     const localNote = await db.notes.get(serverNote.id);
 
+    // The cursor can move past this row, so a waiting conflict takes it now.
+    if (localNote?.syncStatus === 'conflict') await updateStoredConflict(userId, serverNote);
+
     // Skip if local has pending or conflict changes
     if (localNote && (localNote.syncStatus === 'pending' || localNote.syncStatus === 'conflict')) {
       continue;
@@ -1565,6 +1707,8 @@ async function doPullRemoteChanges(userId: string): Promise<PullResult> {
     });
     pulledNotes++;
   }
+
+  errors.push(...await openUnstoredConflicts(userId));
 
   // --- Note membership query (deletion reconciliation for hard-deleted notes) ---
   const { data: allNoteIds, error: noteMembershipError } = await fetchAllPaginated<{ id: string }>(() =>

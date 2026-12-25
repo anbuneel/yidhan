@@ -239,6 +239,14 @@ each user and drops conflicts that belong to another account. `clearSyncState()`
 clear it: it runs on every page load, before the session is found, and that once kept the
 conflict screen from ever opening on the web.
 
+**A conflict stays stored until the reader settles it.** It lives in the Dexie `conflicts`
+table (`src/services/noteConflicts.ts`) and the note keeps `syncStatus: 'conflict'`. A pin,
+fade or restore must not clear that mark. "Not now" closes the screen; a sync must not reopen
+it. Launch, opening the note and a manual refresh do. `resolveConflict` sends nothing: it
+queues the choice, and the push compares again, so a third edit is not overwritten. A pin,
+fade or restore stores the whole row it gets back, never the time alone: the row can hold
+another device's words, and the time alone hides them from the pull and the push.
+
 ## Security invariants
 
 - **RLS on every table**; all note and tag operations are scoped to the authenticated
@@ -289,7 +297,8 @@ mechanics live in `src/services/syncEngine.ts`. Five things not to change:
 - **noteTag entries force batch barriers** in `buildQueueBatches()` — removing the barrier
   reorders tag writes against the notes they depend on.
 - Note writes use `.maybeSingle()`: a zero-row update rebuilds the row from the local
-  encrypted record rather than blocking on `PGRST116`.
+  encrypted record rather than blocking on `PGRST116`. A note in conflict is not rebuilt:
+  another device deleted it, and the reader decides.
 - Stale entries (over 24h, 3+ retries, non-create) auto-block, so repeated failures stay
   recoverable instead of stuck in permanent "pending".
 - Conflict previews decrypt both versions in memory and save the unchosen content as a

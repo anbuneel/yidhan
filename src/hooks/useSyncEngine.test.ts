@@ -5,26 +5,10 @@ import { getOfflineDb, type LocalNote } from '../lib/offlineDb';
 import type { ConflictInfo } from '../services/syncEngine';
 import type { DerivedKeys } from '../lib/encryption';
 
-const upsertSingleMock = vi.fn();
-const upsertSelectMock = vi.fn(() => ({ single: upsertSingleMock }));
-const upsertMock = vi.fn(() => ({ select: upsertSelectMock }));
-const updateSingleMock = vi.fn();
-const updateSelectMock = vi.fn(() => ({ maybeSingle: updateSingleMock }));
-const updateEqMock = vi.fn(() => ({ select: updateSelectMock }));
-const updateMock = vi.fn(() => ({ eq: updateEqMock }));
-
+// A resolution only changes this device. The sync push sends the choice.
 vi.mock('../lib/supabase', () => ({
   supabase: {
-    from: vi.fn().mockImplementation((table: string) => {
-      if (table !== 'notes') {
-        throw new Error(`Unexpected Supabase call to table "${table}" in resolveConflict test`);
-      }
-
-      return {
-        upsert: upsertMock,
-        update: updateMock,
-      };
-    }),
+    from: () => { throw new Error('resolveConflict must not call the server'); },
   },
 }));
 
@@ -102,17 +86,6 @@ function buildUpdateConflict(localNote: LocalNote): ConflictInfo {
 describe('resolveConflict hard-delete handling', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
-    upsertMock.mockImplementation(() => ({ select: upsertSelectMock }));
-    upsertSelectMock.mockImplementation(() => ({ single: upsertSingleMock }));
-    upsertSingleMock.mockImplementation(() => {
-      throw new Error('Unexpected hard-delete upsert in resolveConflict test');
-    });
-    updateMock.mockImplementation(() => ({ eq: updateEqMock }));
-    updateEqMock.mockImplementation(() => ({ select: updateSelectMock }));
-    updateSelectMock.mockImplementation(() => ({ maybeSingle: updateSingleMock }));
-    updateSingleMock.mockImplementation(() => {
-      throw new Error('Unexpected note update in resolveConflict test');
-    });
 
     const db = getOfflineDb(TEST_USER_ID);
     await db.notes.clear();
@@ -192,59 +165,6 @@ describe('resolveConflict hard-delete handling', () => {
 
     const restoredTagLink = await db.noteTags.where('[noteId+tagId]').equals([localNote.id, 'tag-1']).first();
     expect(restoredTagLink?.syncStatus).toBe('pending');
-  }, 10000);
-
-  it('falls back to a queued recreate when the online hard-delete restore fails', async () => {
-    const { resolveConflict } = await import('./useSyncEngine');
-    const db = getOfflineDb(TEST_USER_ID);
-    const now = Date.now();
-    const localNote: LocalNote = {
-      id: 'note-hard-delete-online-fallback',
-      userId: TEST_USER_ID,
-      title: '',
-      content: '',
-      pinned: false,
-      deletedAt: null,
-      createdAt: now - 5000,
-      updatedAt: now,
-      syncStatus: 'conflict',
-      lastSyncedAt: now - 10000,
-      serverUpdatedAt: now - 10000,
-      localUpdatedAt: now,
-      encryptedPayload: 'ciphertext-hard-delete-online-fallback',
-      encryptionIv: 'iv-hard-delete-online-fallback',
-      encryptionVersion: 1,
-      contentHash: 'hash-hard-delete-online-fallback',
-    };
-
-    await db.notes.add(localNote);
-    upsertSingleMock.mockResolvedValue({
-      data: null,
-      error: new Error('upsert failed'),
-    });
-
-    const onlineSpy = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(true);
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    await resolveConflict(TEST_USER_ID, buildHardDeleteConflict(localNote), 'local');
-    onlineSpy.mockRestore();
-    warnSpy.mockRestore();
-
-    const stored = await db.notes.get(localNote.id);
-    expect(stored?.syncStatus).toBe('pending');
-
-    const queue = await db.syncQueue.toArray();
-    const recreatedEntries = queue.filter((entry) =>
-      entry.entityType === 'note' &&
-      entry.operation === 'create' &&
-      entry.entityId === localNote.id
-    );
-
-    expect(recreatedEntries).toHaveLength(1);
-    expect(recreatedEntries[0]).toMatchObject({
-      operation: 'create',
-      entityType: 'note',
-      entityId: localNote.id,
-    });
   }, 10000);
 
   it('fully removes the original note when keeping the deleted server version', async () => {
@@ -386,7 +306,7 @@ describe('resolveConflict hard-delete handling', () => {
     expect(originalNoteTags).toHaveLength(0);
   });
 
-  it('atomically retires stale note writes when accepting the server version', async () => {
+  it('replaces stale note writes with the server version when accepting it', async () => {
     const { resolveConflict } = await import('./useSyncEngine');
     const db = getOfflineDb(TEST_USER_ID);
     const now = Date.now();
@@ -442,20 +362,21 @@ describe('resolveConflict hard-delete handling', () => {
       },
     ]);
     const conflict = buildUpdateConflict(localNote);
-    updateSingleMock.mockResolvedValue({
-      data: { updated_at: '2026-09-07T18:00:00.000Z' },
-      error: null,
-    });
 
     await resolveConflict(TEST_USER_ID, conflict, 'server', TEST_KEYS);
 
     const originalWrites = await db.syncQueue
       .filter((entry) => entry.entityType === 'note' && entry.entityId === localNote.id)
       .toArray();
-    expect(originalWrites).toHaveLength(0);
+    expect(originalWrites).toHaveLength(1);
+    expect(originalWrites[0]).toMatchObject({
+      operation: 'update',
+      status: 'pending',
+      payload: { content_hash: conflict.serverVersion.content_hash },
+    });
     expect(await db.syncQueue.get({ clientMutationId: 'independent-tag-write' })).toBeDefined();
     expect(await db.notes.get(localNote.id)).toMatchObject({
-      syncStatus: 'synced',
+      syncStatus: 'pending',
       contentHash: conflict.serverVersion.content_hash,
       confirmedContentHash: conflict.serverVersion.content_hash,
     });
@@ -569,54 +490,8 @@ describe('resolveConflict hard-delete handling', () => {
     expect((await db.notes.get(localNote.id))?.deletedAt).toBeNull();
   });
 
-  it('keeps the selected server repair pending when its direct write fails', async () => {
-    const { resolveConflict } = await import('./useSyncEngine');
-    const db = getOfflineDb(TEST_USER_ID);
-    const now = Date.now();
-    const localNote: LocalNote = {
-      id: 'note-server-repair-pending',
-      userId: TEST_USER_ID,
-      title: '',
-      content: '',
-      pinned: false,
-      deletedAt: null,
-      createdAt: now - 5000,
-      updatedAt: now,
-      syncStatus: 'conflict',
-      lastSyncedAt: now - 10000,
-      serverUpdatedAt: now - 10000,
-      localUpdatedAt: now,
-      encryptedPayload: 'ciphertext-repair-pending',
-      encryptionIv: 'iv-repair-pending',
-      encryptionVersion: 1,
-      contentHash: 'hash-repair-pending',
-    };
-    await db.notes.add(localNote);
-    updateSingleMock.mockResolvedValue({
-      data: null,
-      error: new Error('temporary write failure'),
-    });
-    const conflict = buildUpdateConflict(localNote);
-
-    await resolveConflict(TEST_USER_ID, conflict, 'server', TEST_KEYS);
-
-    expect(await db.notes.get(localNote.id)).toMatchObject({
-      syncStatus: 'pending',
-      contentHash: conflict.serverVersion.content_hash,
-    });
-    const repairWrites = await db.syncQueue
-      .filter((entry) => entry.entityType === 'note' && entry.entityId === localNote.id)
-      .toArray();
-    expect(repairWrites).toHaveLength(1);
-    expect(repairWrites[0]).toMatchObject({
-      operation: 'update',
-      status: 'pending',
-      payload: { content_hash: conflict.serverVersion.content_hash },
-    });
-  });
-
   it.each(['local', 'server'] as const)(
-    'keeps the chosen %s version queued when the direct write matches no row',
+    'queues the chosen %s version on top of the server version the reader saw',
     async (choice) => {
       const { resolveConflict } = await import('./useSyncEngine');
       const db = getOfflineDb(TEST_USER_ID);
@@ -640,8 +515,6 @@ describe('resolveConflict hard-delete handling', () => {
         contentHash: 'hash-zero-row',
       };
       await db.notes.add(localNote);
-      // maybeSingle reports a zero-row update as no data and no error.
-      updateSingleMock.mockResolvedValue({ data: null, error: null });
       const conflict = buildUpdateConflict(localNote);
       if (conflict.entityType !== 'note') throw new Error('expected a note conflict');
       const chosen = choice === 'local'
@@ -654,7 +527,6 @@ describe('resolveConflict hard-delete handling', () => {
 
       await resolveConflict(TEST_USER_ID, conflict, choice, TEST_KEYS);
 
-      expect(updateSingleMock).toHaveBeenCalledTimes(1);
       const writes = await db.syncQueue
         .filter((entry) => entry.entityType === 'note' && entry.entityId === localNote.id)
         .toArray();
@@ -663,11 +535,13 @@ describe('resolveConflict hard-delete handling', () => {
       expect(await db.notes.get(localNote.id)).toMatchObject({
         syncStatus: 'pending',
         encryptedPayload: chosen.encrypted_payload,
+        lastSyncedAt: Date.parse(conflict.serverVersion.updated_at),
+        confirmedContentHash: conflict.serverVersion.content_hash,
       });
     },
   );
 
-  it('retires original writes while keeping only the new copy write for both', async () => {
+  it('replaces writes of the original and adds the copy when keeping both', async () => {
     const { resolveConflict } = await import('./useSyncEngine');
     const db = getOfflineDb(TEST_USER_ID);
     const now = Date.now();
@@ -701,20 +575,18 @@ describe('resolveConflict hard-delete handling', () => {
       status: 'pending',
     });
     const conflict = buildUpdateConflict(localNote);
-    updateSingleMock.mockResolvedValue({
-      data: { updated_at: '2026-09-07T18:01:00.000Z' },
-      error: null,
-    });
 
     await resolveConflict(TEST_USER_ID, conflict, 'both', TEST_KEYS);
 
     const queue = await db.syncQueue.toArray();
-    expect(queue.filter((entry) => entry.entityId === localNote.id)).toHaveLength(0);
-    expect(queue).toHaveLength(1);
-    expect(queue[0]).toMatchObject({ operation: 'create', entityType: 'note' });
-    expect(queue[0].entityId).not.toBe(localNote.id);
+    const original = queue.filter((entry) => entry.entityId === localNote.id);
+    expect(original).toHaveLength(1);
+    expect(original[0].payload).toMatchObject({ content_hash: conflict.serverVersion.content_hash });
+    const others = queue.filter((entry) => entry.entityId !== localNote.id);
+    expect(others).toHaveLength(1);
+    expect(others[0]).toMatchObject({ operation: 'create', entityType: 'note' });
     expect(await db.notes.get(localNote.id)).toMatchObject({
-      syncStatus: 'synced',
+      syncStatus: 'pending',
       contentHash: conflict.serverVersion.content_hash,
       confirmedContentHash: conflict.serverVersion.content_hash,
     });

@@ -208,6 +208,7 @@ Keys are securely zeroed out (overwritten with 0s) when the vault locks.
 - Uses HMAC-SHA-256 content hashes (not plaintext comparison)
 - Encrypted payloads compared without decrypting
 - Conflicts shown via "Two Paths" modal
+- An unsettled conflict is kept on the device, with the other version still encrypted. "Not now" closes the modal; it opens again on the next launch, when the note is opened, and on a manual refresh
 
 ### Sentry privacy
 - Breadcrumb scrubber strips `encrypted_payload`, `encryption_iv`, `encryption_version`, `content_hash` before sending to Sentry
