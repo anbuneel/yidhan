@@ -494,11 +494,14 @@ public enum EditorText {
 
     /// The model for the text view's content. `\n` is a block boundary and U+2028 a hard
     /// break here, before any model is built; the save rules never see either.
+    ///
+    /// `lastQuotes` and `lastAlign` have no default: a caller that leaves them out would
+    /// take the last paragraph out of its quote, or drop its alignment.
     public static func document(
         from text: NSAttributedString,
         lastBlock: EditorBlockKind,
-        lastQuotes: [Int] = [],
-        lastAlign: TextAlign? = nil,
+        lastQuotes: [Int],
+        lastAlign: TextAlign?,
         emptyIsNoBlocks: Bool
     ) -> EditableDocument {
         let string = text.string as NSString

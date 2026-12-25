@@ -173,11 +173,18 @@ extension WriteHarness {
     func contentConflict(
         mine: (String, String) = ("Fake local title", "<p>Fake local words</p>"),
         other: (String, String) = ("Fake other title", "<p>Fake other words</p>"),
-        otherKey: MasterKey = StoreTestKit.key()
+        otherKey: MasterKey = StoreTestKit.key(),
+        otherFades: Bool = false
     ) async throws -> String {
         let id = try createNote(title: "Fake first title", html: "<p>Fake first words</p>")
         try await runDrain()
         try otherDeviceWrites(id, title: other.0, html: other.1, key: otherKey)
+        if otherFades {
+            var row = try #require(fake.note(id))
+            row.updatedAt = fake.nextStamp()
+            row.deletedAt = row.updatedAt
+            fake.put(row)
+        }
         try edit(id, title: mine.0, html: mine.1)
         try await runDrain()
         let row = try local(id)
