@@ -19,6 +19,33 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-25 — A dropped connection never blocks a queued change
+
+**Status:** Active
+
+**Why:** A change whose request failed once was blocked until the reader pressed Retry.
+postgrest-js does not reject on a failed request: it resolves with a plain-object error and
+leaves the HTTP status on the response, so the engine could not tell a lost connection from
+a refusal. Once it can, the limit of five tries would still block every waiting change
+after about five minutes on a connection that is up but goes nowhere.
+
+**Decision:** A request with no answer (status exactly 0) stays queued and does not count
+towards the five tries. An answer of 408, 425, 429 or 5xx is retried and counted. Any other
+error blocks at once with its code. A missing status is an unknown failure, not a dropped
+connection.
+
+The cost: a browser also reports status 0 when it may not read the answer, for example an
+error page sent without CORS headers. Such a change stays pending and is tried on every
+sync instead of being blocked. It is still on the device, and the sync indicator still
+shows it as waiting.
+
+**Rejected:**
+- *Counting it like any other failure.* The reader would have to press Retry after a train
+  tunnel.
+- *Treating a missing status as 0.* An error with no status would then retry for ever.
+
+---
+
 ## 2026-12-22 — The app-shell and precache budgets go up once, for two pull requests
 
 **Status:** Active

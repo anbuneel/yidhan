@@ -89,10 +89,12 @@ unrelated large area or the context is already long. Holding `Editor.tsx` and
 `syncEngine.ts` and `Editor.test.tsx` each exceed 10k tokens. Grep for the symbol, or
 read a line range.
 
-**The syncEngine tests are four files**, split by concern: `syncEngine.state`,
-`.queue`, `.conflicts`, `.pull`. Module mocks live in `src/test/syncEngineMocks.ts`,
-builders and `resetSyncTestState` in `src/test/syncEngineTestKit.ts` — add a mocked
-dependency to the first, a builder to the second, never to the test files.
+**The syncEngine tests are five files**, split by concern: `syncEngine.state`,
+`.queue`, `.conflicts`, `.pull`, `.network`. Module mocks live in
+`src/test/syncEngineMocks.ts`, builders and `resetSyncTestState` in
+`src/test/syncEngineTestKit.ts` — add a mocked dependency to the first, a builder to the
+second, never to the test files. `.network` uses no module mocks: it runs the real supabase
+client over a fake `fetch`. Tests about failed requests go there.
 
 **Appending to `src/data/changelog.ts`:** entries are newest-first. Read `head -40`, then
 insert the new entry directly after `export const changelog: ChangelogEntry[] = [`. Never
