@@ -4,16 +4,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { useModalFocusTrap } from '../hooks/useModalFocusTrap';
 import { REAUTH_FOR_SENSITIVE_ACTIONS } from '../config/featureFlags';
 import { ReAuthModal } from './ReAuthModal';
-import {
-  describeOmittedNotes,
-  describeSplitExport,
-  downloadExportFiles,
-  downloadMarkdownZip,
-  exportAccountDataFiles,
-  exportNotesToJSONFiles,
-  partitionExportableNotes,
-} from '../utils/exportImport';
-import { showExportNotice } from '../utils/exportNotice';
+import { downloadExportFiles, exportAccountDataFiles } from '../utils/exportImport';
+import { reportExport, saveJSONExport, saveMarkdownExport } from '../utils/saveExport';
 import { buildBackupFilename, createEncryptedBackup, MAX_BACKUP_PAYLOAD_SIZE } from '../utils/encryptedBackup';
 import { KdfCancelledError } from '../lib/argon2';
 import { BackupPassphraseModal } from './BackupPassphraseModal';
@@ -47,34 +39,15 @@ export function LettingGoModal({ isOpen, onClose, notes, tags }: LettingGoModalP
     onClose: isLoading ? undefined : onClose,
   });
 
-  /** The next step here deletes the account, so say what a download leaves out. */
-  const reportExport = (fileCount: number) => {
-    showExportNotice(describeOmittedNotes(partitionExportableNotes(notes).omittedCount));
-    showExportNotice(describeSplitExport(fileCount));
-  };
-
   const handleExportJSON = async () => {
-    try {
-      const files = exportNotesToJSONFiles(notes, tags);
-      const date = new Date().toISOString().split('T')[0];
-      await downloadExportFiles(files, `yidhan-keepsakes-${date}.json`, 'application/json');
+    const date = new Date().toISOString().split('T')[0];
+    if (await saveJSONExport(notes, tags, `yidhan-keepsakes-${date}.json`)) {
       toast.success('Notes downloaded (JSON)');
-      reportExport(files.length);
-    } catch (error) {
-      console.error('JSON export failed:', error);
-      toast.error('Could not save the JSON export');
     }
   };
 
   const handleExportMarkdown = async () => {
-    try {
-      await downloadMarkdownZip(notes);
-      toast.success('Notes downloaded (Markdown)');
-      reportExport(1);
-    } catch (error) {
-      console.error('Markdown export failed:', error);
-      toast.error('Could not save the Markdown export');
-    }
+    if (await saveMarkdownExport(notes)) toast.success('Notes downloaded (Markdown)');
   };
 
   // Initiate full backup - may require re-auth
@@ -113,7 +86,7 @@ export function LettingGoModal({ isOpen, onClose, notes, tags }: LettingGoModalP
       await downloadExportFiles(files, `yidhan-full-backup-${date}-${time}.json`, 'application/json');
 
       toast.success('Full backup saved');
-      reportExport(files.length);
+      reportExport(notes, files.length);
     } catch (error) {
       console.error('Failed to export full backup:', error);
       toast.error('Failed to create backup. Please try again.');
@@ -159,7 +132,7 @@ export function LettingGoModal({ isOpen, onClose, notes, tags }: LettingGoModalP
 
       setShowBackupPassphrase(false);
       toast.success('Encrypted backup saved');
-      reportExport(sealed.length);
+      reportExport(notes, sealed.length);
     } catch (error) {
       // The vault locked while the key was derived. Nothing was saved; say nothing.
       if (error instanceof KdfCancelledError) return;

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useCallback, useState } from 'react';
+import { onActivity, onForeground } from '../utils/userPresence';
 
 export interface UseSessionTimeoutOptions {
   /** Minutes before session times out (null = never timeout, default: 30) */
@@ -172,8 +173,6 @@ export function useSessionTimeout({
       return;
     }
 
-    const events = ['mousedown', 'keydown', 'touchstart'] as const;
-
     const handleActivity = () => {
       if (expireIfDue()) return;
       // Only reset if not already in warning state
@@ -184,31 +183,17 @@ export function useSessionTimeout({
       }
     };
 
+    const stopActivity = onActivity(handleActivity);
     // Coming back is not activity; it only checks the clock
-    const handleReturn = () => {
-      if (document.visibilityState === 'visible') expireIfDue();
-    };
-
-    // Add listeners
-    events.forEach((event) => {
-      window.addEventListener(event, handleActivity, { passive: true });
-    });
-    // Scroll needs capture phase: scroll events from nested containers don't bubble
-    window.addEventListener('scroll', handleActivity, { passive: true, capture: true });
-    window.addEventListener('focus', handleReturn);
-    document.addEventListener('visibilitychange', handleReturn);
+    const stopForeground = onForeground(expireIfDue);
 
     // Initialize timeout on mount
     // Use queueMicrotask to avoid synchronous setState warning in effects
     queueMicrotask(resetTimeout);
 
     return () => {
-      events.forEach((event) => {
-        window.removeEventListener(event, handleActivity);
-      });
-      window.removeEventListener('scroll', handleActivity, { capture: true });
-      window.removeEventListener('focus', handleReturn);
-      document.removeEventListener('visibilitychange', handleReturn);
+      stopActivity();
+      stopForeground();
       clearAllTimers();
     };
   }, [enabled, resetTimeout, expireIfDue, clearAllTimers]);

@@ -5,6 +5,7 @@ import { hydrateFromServer, clearOfflineData, needsHydration } from '../services
 import { clearSyncState } from '../services/syncEngine';
 import { dropIfForgotten, endSession, forgetSession, isSessionRemoval } from '../services/endSession';
 import { reportReliabilityIssue } from '../utils/reliabilityTelemetry';
+import { onForeground } from '../utils/userPresence';
 import {
   cancelAccountDeletion,
   confirmAccountDeletionWithEmailOtp,
@@ -22,9 +23,6 @@ import { AuthContext, type AuthContextType } from './authState';
 // Grace window: 10 minutes after re-auth, skip re-auth prompts
 // Defined at module level to avoid recreating on each render
 const REAUTH_GRACE_WINDOW_MS = 10 * 60 * 1000;
-
-// Waits between tries to read the account-deletion status. The last one repeats.
-const DELETION_STATUS_RETRY_MS = [2_000, 10_000, 30_000, 60_000, 5 * 60_000];
 
 const signIn: AuthContextType['signIn'] = async (email, password) => {
   const { data, error } = await supabase.auth.signInWithPassword({
@@ -128,15 +126,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // back, and when the app comes to the foreground.
     let done = false;
     let isReading = false;
-    let failures = 0;
+    let wait = 2_000;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
     const stop = () => {
       done = true;
       clearTimeout(retryTimer);
       window.removeEventListener('online', read);
-      window.removeEventListener('focus', read);
-      document.removeEventListener('visibilitychange', readIfVisible);
+      stopForeground();
     };
 
     async function read() {
@@ -149,21 +146,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (done) return;
       if (error) {
         console.warn('Failed to load account deletion status:', error);
-        const wait = DELETION_STATUS_RETRY_MS[Math.min(failures++, DELETION_STATUS_RETRY_MS.length - 1)];
         retryTimer = setTimeout(read, wait);
+        wait = Math.min(wait * 2, 5 * 60_000);
         return;
       }
       stop();
       setAccountDeletionRequest(request);
     }
 
-    function readIfVisible() {
-      if (document.visibilityState === 'visible') void read();
-    }
-
     window.addEventListener('online', read);
-    window.addEventListener('focus', read);
-    document.addEventListener('visibilitychange', readIfVisible);
+    const stopForeground = onForeground(read);
     void read();
 
     return stop;

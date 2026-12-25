@@ -138,7 +138,7 @@ describe('useImport JSON export of a large library', () => {
     URL.revokeObjectURL = vi.fn();
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click')
       .mockImplementation(function (this: HTMLAnchorElement) { names.push(this.download); });
-    loadOnDemand.mockImplementationOnce(() => import('../utils/exportImport') as never);
+    loadOnDemand.mockImplementationOnce(() => import('../utils/saveExport') as never);
     const { result } = renderHook(() => useImport({
       userId: 'user-1', keys: {} as DerivedKeys, notes, tags: [], setTags: vi.fn(), reloadFromStorage: vi.fn(),
     }));

@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef } from 'react';
+import { onActivity, onForeground } from '../utils/userPresence';
 
 export interface UseIdleTimerOptions {
   /** Minutes of inactivity before onIdle fires (0 = disabled) */
@@ -56,10 +57,6 @@ export function useIdleTimer({ minutes, onIdle, enabled }: UseIdleTimerOptions):
     if (!goIdleIfDue()) startPeriod();
   });
 
-  const handleReturn = useEffectEvent(() => {
-    if (document.visibilityState === 'visible') goIdleIfDue();
-  });
-
   useEffect(() => {
     if (!enabled || minutes <= 0) {
       if (timerRef.current) {
@@ -69,25 +66,16 @@ export function useIdleTimer({ minutes, onIdle, enabled }: UseIdleTimerOptions):
       return;
     }
 
-    const ACTIVITY_EVENTS = ['mousedown', 'keydown', 'touchstart'] as const;
-
-    ACTIVITY_EVENTS.forEach((event) => {
-      window.addEventListener(event, handleActivity, { passive: true });
-    });
-    window.addEventListener('scroll', handleActivity, { passive: true, capture: true });
-    window.addEventListener('focus', handleReturn);
-    document.addEventListener('visibilitychange', handleReturn);
+    const stopActivity = onActivity(handleActivity);
+    // Coming back is not activity; it only checks the clock
+    const stopForeground = onForeground(goIdleIfDue);
 
     // Start the initial timer
     startPeriod();
 
     return () => {
-      ACTIVITY_EVENTS.forEach((event) => {
-        window.removeEventListener(event, handleActivity);
-      });
-      window.removeEventListener('scroll', handleActivity, { capture: true });
-      window.removeEventListener('focus', handleReturn);
-      document.removeEventListener('visibilitychange', handleReturn);
+      stopActivity();
+      stopForeground();
       if (timerRef.current) {
         clearTimeout(timerRef.current);
       }
