@@ -3,7 +3,7 @@ name: Android
 # The Android app under android/. Runs only when the app, the shared fixtures
 # (tests/contract-fixtures/), a web path in the client contract's "CI scope"
 # (docs/reference/client-contract.md), the web files its generated colours and logo are
-# copied from, or this file changes. A docs-only change does not run it.
+# copied from, the iPhone's fonts it copies, or this file changes. A docs-only change does not run it.
 #
 # package.json and package-lock.json are in the list for the reason ios.yml gives: a
 # hash-wasm or Vite bump alone can change what crypto-vectors.mjs writes. ShareModal.tsx is
@@ -28,6 +28,7 @@ on:
       - 'src/components/ShareModal.tsx'
       - 'src/themes/**'
       - 'src/components/logoPaths.ts'
+      - 'ios/Yidhan/Fonts/**'
       - 'scripts/generate-theme-css.ts'
       - 'scripts/theme-kotlin.ts'
       - 'scripts/theme-swift.ts'

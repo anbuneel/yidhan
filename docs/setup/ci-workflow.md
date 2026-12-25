@@ -209,8 +209,8 @@ fixtures (`tests/contract-fixtures/**`), the web paths in the client contract's 
 (`src/lib/**`, `src/utils/**`, `src/services/**`, `supabase/migrations/**`,
 `scripts/crypto-vectors.mjs`), the vector script's other inputs (`package.json`,
 `package-lock.json`, `src/components/ShareModal.tsx`), the theme and logo sources (`src/themes/**`, `src/components/logoPaths.ts`,
-`scripts/generate-theme-css.ts`, `scripts/theme-kotlin.ts`, `scripts/theme-swift.ts`), or
-`android.yml` itself. A docs-only change does not run it. It is not a required check, for
+`scripts/generate-theme-css.ts`, `scripts/theme-kotlin.ts`, `scripts/theme-swift.ts`), the
+iPhone's fonts, which the app copies (`ios/Yidhan/Fonts/**`), or `android.yml` itself. A docs-only change does not run it. It is not a required check, for
 the same reason as `ios.yml`.
 
 ## Path Filtering
