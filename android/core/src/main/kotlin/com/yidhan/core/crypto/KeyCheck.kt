@@ -55,7 +55,7 @@ enum class KeyCheckFormat(val number: Int) {
             }
         }
 
-        private val JSON_NUMBER = Regex("""-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?""")
+        internal val JSON_NUMBER = Regex("""-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?""")
     }
 }
 
