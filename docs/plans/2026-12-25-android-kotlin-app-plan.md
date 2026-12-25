@@ -252,9 +252,9 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K3-1 | Sign-in, unlock, lock, auto-lock | Opus, medium | PR | SDK | K2-2 | todo |
 | K3-2 | Pull, library, locked cards, `FLAG_SECURE` | Opus, medium | PR | SDK | K3-1 | todo |
 | K3-3 | Renderer: parser and blocks | Opus, medium | Direct after review | SDK | K1-1 | done, #415 |
-| K3-4 | Renderer: marks, lists, task lists, links | Opus, medium | Direct after review | SDK | K3-3 | review, #418 |
+| K3-4 | Renderer: marks, lists, task lists, links | Opus, medium | Direct after review | SDK | K3-3 | done, #418 |
 | K4-1 | The editor spike | Opus, high | Draft PR | device | K1-1 | review, draft #414, phone run deferred |
-| K4-2 | Schema model, serializer, fidelity gate, headless Tiptap gate | Opus, high | PR | cloud | K3-4 | todo |
+| K4-2 | Schema model, serializer, fidelity gate, headless Tiptap gate | Opus, high | PR | cloud | K3-4 | running |
 | K4-3 | Text view: paragraphs, headings, bold, italic | Opus, medium | PR | SDK | K4-2 | todo |
 | K4-4 | Flat lists, paste, title, failed saves | Opus, medium | PR | SDK | K4-3 | todo |
 | K4-5 | Notes and queue tables, encrypted autosave, test-account switch | Opus, high | PR | cloud | K2-3, K3-2 | todo |
@@ -614,6 +614,10 @@ Learned from the first sessions (2026-12-25):
   commands. Maven Central has answered 429, which Gradle reports as "plugin not
   found"; retry before concluding anything. In `store` and `supabase` the test task is
   `testDebugUnitTest`. Each session adds the libraries it needs to `libs.versions.toml`.
+- When Maven Central answers 429, a local Gradle init script that puts Google's mirror
+  first works: `https://maven-central.storage-download.googleapis.com/maven2`. For
+  Robolectric, also set `robolectric.dependency.repo.url` and `.id` on the test JVM.
+  Keep the script out of the repo.
 - Never run the `cap:*` npm scripts: they write into `android/`.
 - `main` requires a PR branch to be up to date, so every push to `main` restarts the
   CI of every open PR. The orchestrator pushes plan updates only when it merges a PR.
