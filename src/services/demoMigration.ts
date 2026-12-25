@@ -11,7 +11,9 @@ import {
   getDemoDataForMigration,
   clearDemoState,
   deleteDemoNote,
+  getDemoState,
   hasDemoState,
+  saveDemoState,
 } from './demoStorage';
 import { createTagOffline, fetchTagsOffline } from './offlineTags';
 import { addTagToNoteOffline } from './offlineNotes';
@@ -93,6 +95,11 @@ export async function migrateDemoToAccount(
   let failedCount = 0;
 
   for (const demoNote of demoNotes) {
+    // A note that could not be removed afterwards would be copied again on the next load.
+    if (!saveDemoState(getDemoState())) {
+      failedCount++;
+      continue;
+    }
     let newNote: Note | undefined;
     try {
       [newNote] = await createEncryptedNotesBatch(userId, [{

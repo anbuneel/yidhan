@@ -149,6 +149,23 @@ describe('migrateDemoToAccount', () => {
     expect((await account()).map((n) => n.title).sort()).toEqual(['First', 'Last']);
   });
 
+  it('copies nothing while the browser refuses to change the space, then moves it once', async () => {
+    practice('One');
+    practice('Two');
+    const setItem = vi.mocked(localStorage.setItem);
+    const real = setItem.getMockImplementation()!;
+    setItem.mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+    try {
+      expect(await migrateDemoToAccount(user, keys)).toMatchObject({ migratedNotes: [], failedCount: 2 });
+      expect(await db().notes.count()).toBe(0);
+    } finally {
+      setItem.mockImplementation(real);
+    }
+    expect(await migrateDemoToAccount(user, keys)).toMatchObject({ failedCount: 0 });
+    expect((await account()).map((n) => n.title).sort()).toEqual(['One', 'Two']);
+    expect(hasDemoState()).toBe(false);
+  });
+
   it('does not copy a note again when only its tag failed', async () => {
     const tag = createDemoTag({ name: 'Mine', color: 'gold' });
     practice('Tagged', undefined, { tagIds: [tag.localId] });
