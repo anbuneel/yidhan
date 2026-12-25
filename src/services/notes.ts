@@ -19,6 +19,7 @@ function toNote(dbNote: DbNote, tags: Tag[] = []): Note {
     content: dbNote.content,
     createdAt: new Date(dbNote.created_at),
     updatedAt: new Date(displayUpdatedAt),
+    serverUpdatedAt: new Date(dbNote.updated_at),
     tags,
     pinned: dbNote.pinned ?? false,
     deletedAt: dbNote.deleted_at ? new Date(dbNote.deleted_at) : null,

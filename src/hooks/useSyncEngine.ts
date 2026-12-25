@@ -217,16 +217,23 @@ export function useSyncEngine(
     return syncExecution;
   }, [user, isHydrating, isOnline]);
 
-  // Register conflict handler
+  // Conflicts belong to the signed-in user. A sync that ends after sign-out can still report
+  // one, so each is checked for its owner, and those waiting go when the user changes. A
+  // note is listed once, with its latest versions.
+  const userId = user?.id;
   useEffect(() => {
     setConflictHandler((conflict) => {
-      setConflicts((prev) => [...prev, conflict]);
+      if (conflict.localVersion.userId !== userId) return;
+      setConflicts((prev) => prev.some((c) => c.entityId === conflict.entityId)
+        ? prev.map((c) => (c.entityId === conflict.entityId ? conflict : c))
+        : [...prev, conflict]);
     });
 
     return () => {
       setConflictHandler(() => {});
+      setConflicts([]);
     };
-  }, []);
+  }, [userId]);
 
   // Sync on reconnect
   useEffect(() => {

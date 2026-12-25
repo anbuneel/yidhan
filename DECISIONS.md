@@ -19,6 +19,38 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-25 — A live edit never replaces unsent words, and a conflict needs unseen words
+
+**Status:** Active
+
+**Why:** On the web the conflict screen never opened. Its handler was registered once, at
+startup, and the clean-up for a signed-out user removed it a moment later, before the stored
+session was found. An edit made on two devices was sent over the other device's words. A
+live edit that arrived over words not yet sent had the same result: it replaced them on this
+device, moved the last sync time forward, and hid the clash from the push. With the screen
+working, clashes that are not real would open it too.
+
+**Decision:** Realtime does not write a row over a note with unsent words or in conflict,
+whichever is newer. The push finds the clash and the reader chooses. This is what the pull
+and the iPhone app already do. The hook owns the handler for as long as the app is open, and
+clears waiting conflicts when the user changes.
+
+A newer server row is a conflict only if it holds words this device has not seen, or a fade
+under words written here. Words it has seen are its own, the ones the server last confirmed,
+and the ones it last sent. The last one is new: `sentContentHash` is stored before each
+request, because the answer can be lost after the write lands. A pin made on another device
+is kept, on both sides.
+
+**Rejected:**
+- *Comparing clocks, as before.* The server's time and this device's edit time come from two
+  clocks, and the newer edit is not the one to keep anyway.
+- *Refusing a live row over a waiting pin, fade or restore too.* No words are at stake, and
+  this device would show old text until the next event.
+- *Comparing times alone to find a conflict.* An import, a pin elsewhere or a lost answer
+  moves the time without changing a word.
+
+---
+
 ## 2026-12-25 — A dropped connection never blocks a queued change
 
 **Status:** Active

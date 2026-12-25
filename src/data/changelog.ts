@@ -7,6 +7,11 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.42.5', date: '2026-12-25', changes: [
+    { type: 'fix', text: 'When you edit the same note on two devices, the web app now shows both versions and asks which to keep. Before, that screen did not open on the web, and the edit sent last replaced the other one' },
+    { type: 'fix', text: 'An edit that arrives from another device no longer replaces words this device has not sent yet' },
+    { type: 'fix', text: 'You are not asked to choose when nothing you wrote is at stake, such as after an import, when the other device only pinned the note, or when the connection dropped during a save' },
+  ] },
   { version: '3.42.4', date: '2026-12-25', changes: [
     { type: 'fix', text: 'A dropped connection no longer blocks a change. Before, one failed request marked it blocked until you pressed Retry. Now it waits and is sent by itself once the connection is back' },
     { type: 'fix', text: 'Retry no longer undoes something newer. Before, if fading a note was blocked and you then restored it, Retry could fade it again. The same could happen with a pin or a tag' },

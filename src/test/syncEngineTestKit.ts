@@ -11,7 +11,7 @@
  * `syncEngineMocks.ts`, and a new builder here — not in the test files.
  */
 import { vi } from 'vitest';
-import { clearSyncState, type FullSyncResult, type PullError } from '../services/syncEngine';
+import { clearSyncState, setConflictHandler, type FullSyncResult, type PullError } from '../services/syncEngine';
 import { getOfflineDb, type LocalNote, type SyncQueueEntry } from '../lib/offlineDb';
 import type { Database } from '../types/database';
 import type { DerivedKeys } from '../lib/encryption';
@@ -38,6 +38,7 @@ let entryIdCounter = 0;
 /** Reset sync state, mocks, and navigator.onLine for behavior tests */
 export function resetSyncTestState(): void {
   clearSyncState();
+  setConflictHandler(null);
   vi.resetAllMocks();
   mockReconcileNoteTags.mockResolvedValue(0);
   // The conflict-copy path in useSyncEngine imports ../lib/encryption and
