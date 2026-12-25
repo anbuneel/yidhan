@@ -35,7 +35,8 @@ val testEngine = Argon2Engine { passphrase, salt, parameters, outputBytes ->
 val derivation = KeyDerivation(testEngine)
 
 object Fixtures {
-    private val directory = File(checkNotNull(System.getProperty("yidhan.contractFixtures")) { "run the tests through Gradle" })
+    // Tests run in the module's folder.
+    private val directory = File("../../tests/contract-fixtures")
 
     val kotlinVectorsFile = directory.resolve("kotlin-vectors.json")
 

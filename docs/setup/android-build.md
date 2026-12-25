@@ -107,6 +107,25 @@ with a new debug key, so uninstall the last one first.
 The owner has no Android phone. On one: Settings > About phone, tap Build number seven
 times, then Developer options > USB debugging. Connect it and press Run.
 
+## Debug gallery
+
+Debug builds install a second icon, **Yidhan gallery**, for screens checked by eye. They
+live in `android/app/src/debug/`, so release builds do not have them. Add one to `entries`
+in `GalleryActivity.kt`; the note renderer's are in `RendererSamples.kt`. Tests of debug
+code go in `src/testDebug/kotlin`.
+
+Tests that need Android itself, such as Compose layout, use Robolectric. Its first run
+downloads one Android jar per version tested (100 to 200 MB each) to `~/.m2`. `RendererTest`
+also draws every renderer sample, in light and dark, to PNGs in
+`android/app/build/outputs/renderer-gallery/`, so a cloud session can look at them.
+
+## Note fonts
+
+`app/src/main/res/font/` holds copies of the Piazzolla and Courier Prime files in
+`ios/Yidhan/Fonts/`, with their licences in `src/main/assets/licenses/`. After
+`ios/scripts/build-fonts.py` writes new ones, copy them; `NoteFontsTest` fails until they
+match.
+
 ## Cloud sessions
 
 A cloud session can run everything above except the emulator, if its environment has the

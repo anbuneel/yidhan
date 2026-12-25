@@ -17,10 +17,11 @@ androidxTestRunner = "1.7.0"
 # Argon2id on the phone. After a change, run NativeArgon2Test on an emulator.
 argon2kt = "1.6.0"
 composeBom = "2026.12.00"
-serialization = "1.13.0"
-
 # Argon2id in core's tests, where the phone's native library cannot run.
 bouncycastle = "1.87"
+jsoup = "1.24.1"
+kotlinxSerialization = "1.13.0"
+robolectric = "4.18.1"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
@@ -29,10 +30,14 @@ argon2kt = { module = "com.lambdapioneer.argon2kt:argon2kt", version.ref = "argo
 bouncycastle-provider = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 compose-foundation = { module = "androidx.compose.foundation:foundation" }
+compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
+compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 kotlin-test-junit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
-kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
