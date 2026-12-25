@@ -9,6 +9,10 @@ owner has run the checklist on a phone.** Every K4 case passes when the calls An
 documents for keyboards are sent to the real `EditText`. No real keyboard has typed into
 it yet, so nothing here shows what Gboard or Samsung Keyboard actually send.
 
+**The phone run is deferred** (2026-12-25): the owner has no Android phone. It moves to
+before the public release, and K4-2 goes ahead on this provisional go. The checklist below
+is unchanged, so it can be run then. Until it is, no keyboard result here is final.
+
 What would turn it into a no-go: a keyboard that loses or doubles letters in cases 1, 2 or
 5 because the editor changed spans or text while a word was composing.
 
