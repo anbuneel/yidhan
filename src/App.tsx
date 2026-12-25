@@ -488,6 +488,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     isViewingFaded: view === 'faded',
     setNotes,
     refreshFadedNotesCount,
+    triggerCoalescedSync,
   });
 
   const handleFadedNotesClick = () => {

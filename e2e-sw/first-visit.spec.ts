@@ -350,7 +350,8 @@ test.describe('first visit', () => {
     // The changelog is a lazy chunk since step 3; it must be in the precache.
     await page.goto(`${baseURL}/changelog`, { waitUntil: 'load' });
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.locator('.changelog-item').first()).toBeAttached();
+    // toBeVisible() ignores opacity, and entries were once left at 0.
+    await expect(page.locator('.changelog-item').first()).toHaveCSS('opacity', '1');
     await expect.poll(loadedFamilies).toEqual(
       expect.arrayContaining([expect.stringMatching(/Piazzolla/), expect.stringMatching(/Commissioner/)])
     );

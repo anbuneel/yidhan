@@ -30,19 +30,6 @@ function toNote(dbNote: DbNote, tags: Tag[] = []): Note {
   };
 }
 
-// Empty all faded notes (permanent delete)
-export async function emptyFadedNotes(): Promise<void> {
-  const { error } = await supabase
-    .from('notes')
-    .delete()
-    .not('deleted_at', 'is', null);
-
-  if (error) {
-    console.error('Error emptying faded notes:', error);
-    throw error;
-  }
-}
-
 // Cleanup expired faded notes (older than 30 days)
 // This runs client-side on app load to auto-release expired notes
 const FADED_NOTES_RETENTION_DAYS = 30;

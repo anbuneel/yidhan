@@ -31,6 +31,15 @@ describe('RoadmapPage', () => {
     onChangelogClick: vi.fn(),
   };
 
+  // Entries once waited at opacity 0 for an observer that never watched them.
+  it('shows every entry without waiting for a scroll', () => {
+    render(<RoadmapPage {...defaultProps} />);
+
+    const entries = screen.getAllByRole('article');
+    expect(entries).toHaveLength(3);
+    for (const entry of entries) expect(entry).toBeVisible();
+  });
+
   it('renders each item under its status heading', () => {
     render(<RoadmapPage {...defaultProps} />);
 

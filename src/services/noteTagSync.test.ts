@@ -110,6 +110,21 @@ it('leaves the stored link untouched when the server repeats a row it already ho
   expect(stored).toEqual({ noteId: 'shared-note', tagId: 'journal', syncStatus: 'synced', lastSyncedAt: 1 });
 });
 
+it('repairs a sent link an older version left pending, so a later removal reaches it', async () => {
+  await seed();
+  const db = getOfflineDb(clients[0]);
+  await db.noteTags.put({ noteId: 'shared-note', tagId: 'journal', syncStatus: 'pending', lastSyncedAt: null });
+  await db.noteTags.put({ noteId: 'shared-note', tagId: 'unsent', syncStatus: 'pending', lastSyncedAt: null });
+  transport.rows = [{ note_id: 'shared-note', tag_id: 'journal' }];
+  await reconcileNoteTags(clients[0]);
+  expect(await db.noteTags.get(['shared-note', 'journal'])).toMatchObject({ syncStatus: 'synced' });
+
+  await new Promise((resolve) => setTimeout(resolve, 2));
+  transport.rows = [];
+  await reconcileNoteTags(clients[0]);
+  expect((await db.noteTags.toArray()).map((link) => link.tagId)).toEqual(['unsent']);
+});
+
 describe('subscribeToNoteTags when the realtime socket cannot open', () => {
   const client = vi.mocked(supabase) as unknown as Parameters<typeof describeRefusedSocket>[0];
   let warn: ReturnType<typeof vi.spyOn>;

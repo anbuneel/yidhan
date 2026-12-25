@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react';
 import { changelog, type ChangeType } from '../data/changelog';
 import { formatDayVersions, groupChangelogByDay } from '../utils/changelogDays';
 import { HeaderShell } from './HeaderShell';
@@ -48,37 +47,6 @@ function formatDate(dateString: string): string {
 /** Number of recent days that get full visual treatment */
 const FULL_ENTRIES = 3;
 
-/**
- * Hook: observe elements entering the viewport and apply a fade-in class.
- */
-function useScrollReveal() {
-  const observerRef = useRef<IntersectionObserver | null>(null);
-
-  useEffect(() => {
-    observerRef.current = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            (entry.target as HTMLElement).classList.add('changelog-visible');
-            observerRef.current?.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.1, rootMargin: '0px 0px -30px 0px' }
-    );
-
-    return () => observerRef.current?.disconnect();
-  }, []);
-
-  const observe = (el: HTMLElement | null) => {
-    if (el && observerRef.current) {
-      observerRef.current.observe(el);
-    }
-  };
-
-  return observe;
-}
-
 export function ChangelogPage({
   theme,
   onThemeToggle,
@@ -91,8 +59,6 @@ export function ChangelogPage({
   onSupportClick,
   onSettingsClick,
 }: ChangelogPageProps) {
-  const observe = useScrollReveal();
-
   return (
     <div
       className="min-h-screen flex flex-col"
@@ -148,8 +114,7 @@ export function ChangelogPage({
               return (
                 <article
                   key={day.date}
-                  ref={observe}
-                  className="changelog-item transition-all duration-500"
+                  className="changelog-item"
                   style={{
                     // Progressive compression: recent entries get full treatment
                     padding: isRecent ? '24px' : '16px 20px',
@@ -230,16 +195,6 @@ export function ChangelogPage({
 
       {/* Changelog-specific styles */}
       <style>{`
-        .changelog-item {
-          opacity: 0;
-          transform: translateY(10px);
-        }
-        .changelog-item.changelog-visible {
-          opacity: inherit;
-          transform: translateY(0);
-          transition: opacity 0.5s ease-out, transform 0.5s ease-out;
-        }
-
         @media (max-width: 640px) {
           div[style*="border-left"] {
             border-left-color: transparent !important;

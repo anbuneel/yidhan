@@ -8,7 +8,7 @@
 import { Capacitor } from '@capacitor/core';
 import { Network } from '@capacitor/network';
 import { latestSyncTime } from '../utils/syncCursor';
-import { reconcileNoteTags } from './noteTagSync';
+import { markNoteTagSynced, reconcileNoteTags } from './noteTagSync';
 import { supabase, fetchAllPaginated } from '../lib/supabase';
 import {
   getOfflineDb,
@@ -1403,6 +1403,10 @@ async function processQueuedEntryAndPersist(
 
     if (queueResult.outcome === 'processed') {
       await removeSyncQueueEntry(userId, entry.clientMutationId, entry.id);
+      if (entry.operation === 'add_tag') {
+        const { noteId, tagId } = entry.payload as { noteId: string; tagId: string };
+        await markNoteTagSynced(userId, noteId, tagId);
+      }
       result.processed++;
     } else if (queueResult.outcome === 'retry') {
       // A dropped connection says nothing about the change, so it does not use up a try.

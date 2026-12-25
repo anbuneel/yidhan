@@ -12,12 +12,11 @@ import { withNotesFirst } from '../utils/notesFirst';
 import toast from 'react-hot-toast';
 import type { Note } from '../types';
 import type { DerivedKeys } from '../lib/encryption';
-import { emptyFadedNotes } from '../services/notes';
 import { fetchDecryptedFadedNotes } from '../services/encryptedNotes';
 import {
+  fetchFadedNotesOffline,
   restoreNoteOffline,
   permanentDeleteNoteOffline,
-  removeFadedNotesAfterServerEmpty,
 } from '../services/offlineNotes';
 
 export interface UseFadedNotesOptions {
@@ -27,6 +26,7 @@ export interface UseFadedNotesOptions {
   isViewingFaded: boolean;
   setNotes: UpdateNotes;
   refreshFadedNotesCount: () => Promise<void>;
+  triggerCoalescedSync: () => void;
 }
 
 export interface FadedNotes {
@@ -43,6 +43,7 @@ export function useFadedNotes({
   isViewingFaded,
   setNotes,
   refreshFadedNotesCount,
+  triggerCoalescedSync,
 }: UseFadedNotesOptions): FadedNotes {
   const [fadedNotes, setFadedNotes] = useState<Note[]>([]);
   const [fadedNotesLoading, setFadedNotesLoading] = useState(false);
@@ -93,9 +94,14 @@ export function useFadedNotes({
     if (!userId) return;
 
     try {
-      await emptyFadedNotes();
-      await removeFadedNotesAfterServerEmpty(userId);
-      setFadedNotes([]);
+      // Each delete is queued, so it reaches a note whose fade has not synced yet. A note
+      // restored on another device since this list loaded is no longer faded, and is kept.
+      const stillFaded = new Set((await fetchFadedNotesOffline(userId)).map((note) => note.id));
+      for (const { id } of fadedNotes) {
+        if (stillFaded.has(id)) await permanentDeleteNoteOffline(userId, id);
+        setFadedNotes((prev) => prev.filter((note) => note.id !== id));
+      }
+      triggerCoalescedSync();
       await refreshFadedNotesCount();
       toast.success('All faded notes deleted');
     } catch (error) {

@@ -4,50 +4,59 @@
 import type { Note } from '../types';
 import { escapeHtml, sanitizeHtml } from './sanitize';
 
+/** An element's text, with a line break for each `<br>`. */
+function inlineText(node: Node): string {
+  if (node.nodeName === 'BR') return '\n';
+  if (!node.firstChild) return node.textContent ?? '';
+  return [...node.childNodes].map(inlineText).join('');
+}
+
+/** A list's items, each with its marker. Every list counts from its own start. */
+function listLines(list: Element, indent: string): string[] {
+  const isTasks = list.getAttribute('data-type') === 'taskList';
+  let number = (list as HTMLOListElement).start;
+  return [...list.children].flatMap((item) => {
+    const marker = isTasks
+      ? item.getAttribute('data-checked') === 'true' ? '[x] ' : '[ ] '
+      : list.nodeName === 'OL' ? `${number++}. ` : '• ';
+    const [first = '', ...rest] = blockLines(item, indent, indent + '  ');
+    return [indent + marker + first.slice(indent.length), ...rest];
+  });
+}
+
+/** One entry per block. `listIndent` is where a list inside this parent starts. */
+function blockLines(parent: Node, indent = '', listIndent = ''): string[] {
+  const lines: string[] = [];
+  let loose = '';
+  // Text outside any block, such as a list item's own words in an imported note.
+  const endLoose = () => {
+    if (loose.trim()) lines.push(indent + loose.trim());
+    loose = '';
+  };
+  for (const node of parent.childNodes) {
+    const name = node.nodeName;
+    if (!/^(P|H\d|PRE|HR|[UO]L|LI|DIV|BLOCKQUOTE)$/.test(name)) {
+      loose += inlineText(node);
+      continue;
+    }
+    endLoose();
+    if (name === 'HR') lines.push(indent + '---');
+    else if (/L$/.test(name)) lines.push(...listLines(node as Element, listIndent));
+    else if (name === 'BLOCKQUOTE') {
+      lines.push(...blockLines(node).join('\n').split('\n').map((line) => `${indent}> ${line}`));
+    } else if (/^(DIV|LI)$/.test(name)) lines.push(...blockLines(node, indent, listIndent));
+    else lines.push(indent + inlineText(node));
+  }
+  endLoose();
+  return lines;
+}
+
 /**
- * Convert HTML content to clean plain text
+ * A note's HTML as plain text, one line per block. The iOS app copies the same layout
+ * (NoteCopyText.swift).
  */
 export function htmlToPlainText(html: string): string {
-  // Create a temporary DOM element to parse HTML
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-
-  // Handle task list checkboxes
-  doc.querySelectorAll('li[data-type="taskItem"]').forEach((li) => {
-    const isChecked = li.getAttribute('data-checked') === 'true';
-    const checkbox = isChecked ? '[x] ' : '[ ] ';
-    li.insertBefore(document.createTextNode(checkbox), li.firstChild);
-  });
-
-  // Handle list items with bullets/numbers
-  doc.querySelectorAll('ul:not([data-type="taskList"]) > li').forEach((li) => {
-    li.insertBefore(document.createTextNode('• '), li.firstChild);
-  });
-
-  let counter = 0;
-  doc.querySelectorAll('ol > li').forEach((li) => {
-    counter++;
-    li.insertBefore(document.createTextNode(`${counter}. `), li.firstChild);
-  });
-
-  // Handle blockquotes
-  doc.querySelectorAll('blockquote').forEach((bq) => {
-    const lines = (bq.textContent || '').split('\n');
-    bq.textContent = lines.map((line) => `> ${line}`).join('\n');
-  });
-
-  // Handle horizontal rules
-  doc.querySelectorAll('hr').forEach((hr) => {
-    hr.replaceWith(document.createTextNode('\n---\n'));
-  });
-
-  // Get text content and clean up whitespace
-  let text = doc.body.textContent || '';
-
-  // Normalize whitespace
-  text = text.replace(/\n{3,}/g, '\n\n');
-  text = text.trim();
-
-  return text;
+  return blockLines(new DOMParser().parseFromString(html, 'text/html').body).join('\n').trim();
 }
 
 /**

@@ -7,11 +7,10 @@ const mocks = vi.hoisted(() => ({
   softDeleteNoteOffline: vi.fn(),
   restoreNoteOffline: vi.fn(),
   permanentDeleteNoteOffline: vi.fn(),
-  removeFadedNotesAfterServerEmpty: vi.fn(),
+  fetchFadedNotesOffline: vi.fn(),
   toggleNotePinOffline: vi.fn(),
   updateEncryptedNote: vi.fn(),
   fetchDecryptedFadedNotes: vi.fn(),
-  emptyFadedNotes: vi.fn(),
   toast: vi.fn(),
   toastDismiss: vi.fn(),
   toastError: vi.fn(),
@@ -30,17 +29,13 @@ vi.mock('../services/offlineNotes', () => ({
   softDeleteNoteOffline: mocks.softDeleteNoteOffline,
   restoreNoteOffline: mocks.restoreNoteOffline,
   permanentDeleteNoteOffline: mocks.permanentDeleteNoteOffline,
-  removeFadedNotesAfterServerEmpty: mocks.removeFadedNotesAfterServerEmpty,
+  fetchFadedNotesOffline: mocks.fetchFadedNotesOffline,
   toggleNotePinOffline: mocks.toggleNotePinOffline,
 }));
 
 vi.mock('../services/encryptedNotes', () => ({
   updateEncryptedNote: mocks.updateEncryptedNote,
   fetchDecryptedFadedNotes: mocks.fetchDecryptedFadedNotes,
-}));
-
-vi.mock('../services/notes', () => ({
-  emptyFadedNotes: mocks.emptyFadedNotes,
 }));
 
 import { useFadedNotes } from './useFadedNotes';
@@ -154,6 +149,7 @@ describe('note deletion feedback', () => {
       isViewingFaded: false,
       setNotes: vi.fn(),
       refreshFadedNotesCount: vi.fn(),
+      triggerCoalescedSync: vi.fn(),
     }));
 
     await act(async () => {

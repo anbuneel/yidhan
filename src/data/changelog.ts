@@ -7,6 +7,12 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.42.8', date: '2026-12-25', changes: [
+    { type: 'fix', text: '"What\'s new" and the roadmap show their entries again. Before, they could stay blank below the heading' },
+    { type: 'fix', text: 'Copy as text keeps each paragraph, heading, list item and line break on its own line, and each numbered list counts from its own start' },
+    { type: 'fix', text: '"Delete all" in Faded notes now also deletes a note you faded a moment before. Before, it could stay on your other devices' },
+    { type: 'fix', text: 'A tag you added on one device goes away there when you remove it on another' },
+  ] },
   { version: '3.42.7', date: '2026-12-25', changes: [
     { type: 'fix', text: 'Auto-lock and the sign-out timer now count the time your computer was asleep. Before, the first click after waking could start a new period and leave your notes open' },
     { type: 'fix', text: 'If the app cannot check whether your account is set to be deleted, it now tries again until it can. Before, one failed check meant you were not asked whether to stay' },

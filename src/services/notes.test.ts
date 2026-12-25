@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
-  emptyFadedNotes,
   cleanupExpiredFadedNotes,
   subscribeToNotes,
   createNoteShare,
@@ -86,32 +85,6 @@ function createDbNoteShare(overrides: Partial<{
 describe('notes service', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  describe('emptyFadedNotes', () => {
-    it('permanently deletes all faded notes', async () => {
-      const mockBuilder = {
-        delete: vi.fn().mockReturnThis(),
-        not: vi.fn().mockResolvedValue({ error: null }),
-      };
-      mockSupabaseFrom(mockBuilder);
-
-      await emptyFadedNotes();
-
-      expect(supabase.from).toHaveBeenCalledWith('notes');
-      expect(mockBuilder.delete).toHaveBeenCalled();
-      expect(mockBuilder.not).toHaveBeenCalledWith('deleted_at', 'is', null);
-    });
-
-    it('throws error when empty fails', async () => {
-      const mockBuilder = {
-        delete: vi.fn().mockReturnThis(),
-        not: vi.fn().mockResolvedValue({ error: new Error('Empty failed') }),
-      };
-      mockSupabaseFrom(mockBuilder);
-
-      await expect(emptyFadedNotes()).rejects.toThrow('Empty failed');
-    });
   });
 
   describe('cleanupExpiredFadedNotes', () => {
