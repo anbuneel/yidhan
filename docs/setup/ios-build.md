@@ -13,8 +13,7 @@ How to build, test and run the native iPhone app under `ios/`. The plan is
 | `ios/Yidhan/Theme/Theme.generated.swift` | Theme colours, written by `npm run theme:generate`. Do not edit by hand |
 | `ios/Config/Yidhan.xcconfig` | The app target's bundle id, signing team and Supabase project, the last two empty. Optionally includes `ios/Config/Local.xcconfig`, which is gitignored |
 
-The Capacitor Android app is separate. `capacitor.config.ts` points Capacitor's iOS path
-at a folder that does not exist, so `npx cap sync` never touches `ios/`.
+The Android app is separate (`docs/setup/android-build.md`).
 
 ## Xcode version
 
@@ -160,15 +159,16 @@ an older install, and a self-check run that way tests stale code.
 
 ## Theme colours
 
-`npm run theme:generate` reads `src/themes/light.ts` and `dark.ts` and writes two files:
-the generated block in `src/index.css` and `ios/Yidhan/Theme/Theme.generated.swift`. The
+`npm run theme:generate` reads `src/themes/light.ts` and `dark.ts` and writes
+the generated block in `src/index.css`, `ios/Yidhan/Theme/Theme.generated.swift` and the
+Android theme files. The
 Swift side is `scripts/theme-swift.ts`. Every colour token becomes a `Theme` static that
 follows the system appearance, for example `Theme.bgPrimary`. Tokens that are not
 colours (weights, shadows, grain) are left out. The logo's marigold comes from
 `src/components/logoPaths.ts` as `Theme.brandMarigold`.
 
-After changing a theme file, run `npm run theme:generate` and commit both outputs.
-`npm run theme:generate -- --check` fails if either file is stale; CI runs it.
+After changing a theme file, run `npm run theme:generate` and commit every output.
+`npm run theme:generate -- --check` fails if any file is stale; CI runs it.
 
 Never type a colour into Swift by hand. `Color(light:dark:)` exists for the generated
 file only.

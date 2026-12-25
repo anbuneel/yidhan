@@ -1,0 +1,131 @@
+# Android build
+
+How to build, test and run the native Android app under `android/`. The plan is
+`docs/plans/2026-12-25-android-kotlin-app-plan.md`.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `android/core/` | Plain Kotlin/JVM module: crypto, models, note schema, sync engine. No Android imports, so its tests need no device and no Android SDK |
+| `android/store/` | Android library: the notes on the device and the sync queue |
+| `android/supabase/` | Android library: every call to Supabase |
+| `android/app/` | The app: Kotlin and Jetpack Compose, application id `com.yidhan.app` |
+| `android/gradle/libs.versions.toml` | Every version, including the minimum and target Android |
+| `android/app/src/main/kotlin/com/yidhan/app/theme/Theme.generated.kt` | Theme colours, written by `npm run theme:generate`. Do not edit by hand |
+
+Sources are under `src/main/kotlin`, tests under `src/test/kotlin`. `store` and
+`supabase` are empty until their sessions fill them.
+
+This replaced the Capacitor project on 2026-12-25 (`DECISIONS.md`). Do not run
+`npx cap sync` or the `cap:*` npm scripts: they write Capacitor files into this project.
+They leave `package.json` in a later PR.
+
+## Versions
+
+| | |
+|---|---|
+| JDK | 17 or newer; CI uses 21 |
+| Gradle | 9.9.4, downloaded by `./gradlew`. Android Gradle plugin 9.5 needs 9.6 or newer |
+| SDK packages | `platform-tools`, `platforms;android-37.1`, `build-tools;37.0.0` |
+| Minimum Android | 9 (API 28) |
+
+Android 9 and later is 97.0% of devices in the
+[figures Android Studio shows](https://dl.google.com/android/studio/metadata/distributions.json)
+(file dated 2026-10-29). Android 8 would add 2.0 points, and has no `BiometricPrompt` or
+StrongBox.
+
+To move a version, change `libs.versions.toml` and run the four commands below. For
+Gradle, run `./gradlew wrapper --gradle-version <version> --gradle-distribution-sha256-sum
+<sum>` twice, with the sum from <https://gradle.org/release-checksums/>. The second run
+updates the wrapper itself.
+
+## Test and build
+
+```bash
+cd android
+./gradlew :core:test            # core, no SDK needed by the tests
+./gradlew testDebugUnitTest     # app, store, supabase
+./gradlew :app:lintDebug        # lint for all three; a warning fails it
+./gradlew :app:assembleDebug    # app/build/outputs/apk/debug/app-debug.apk
+```
+
+One test class: `./gradlew :core:test --tests '<class>'`. In the Android modules the task
+is `testDebugUnitTest`.
+
+## Run on the emulator
+
+1. Install [Android Studio](https://developer.android.com/studio) and open the `android/`
+   folder, not the repo root. Let it sync; it installs the missing SDK packages.
+2. Tools > Device Manager > add a virtual device. Pick a Pixel and an API 37 image. Add a
+   second one with an API 28 image to check the oldest supported Android.
+3. Choose the device in the toolbar and press Run. The app shows the leaf mark on the page
+   colour.
+4. Dark theme: in the emulator, Settings > Display > Dark theme. The page and the leaf
+   change colour; the sun does not.
+
+Without Android Studio's build: download `yidhan-debug-apk` from the Android workflow run
+on GitHub, unzip it, and drag the `.apk` onto the running emulator. CI signs each build
+with a new debug key, so uninstall the last one first.
+
+## Run on a phone
+
+The owner has no Android phone. On one: Settings > About phone, tap Build number seven
+times, then Developer options > USB debugging. Connect it and press Run.
+
+## Cloud sessions
+
+A cloud session can run everything above except the emulator, if its environment has the
+SDK and its network allows these hosts:
+
+| Host | For |
+|---|---|
+| `dl.google.com` | The SDK, the Android Gradle plugin, AndroidX |
+| `services.gradle.org`, `downloads.gradle.org` | Gradle. The first redirects to the second |
+| `repo.maven.apache.org`, `plugins.gradle.org` | Kotlin and other libraries |
+
+Install the SDK (about 650 MB):
+
+```bash
+export ANDROID_HOME=/opt/android-sdk
+mkdir -p "$ANDROID_HOME/cmdline-tools" && t=$(mktemp -d)
+curl -fsSL -o "$t/tools.zip" https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
+echo "004febf4fc1c08a429c3a8bb9811ce5b48c69652  $t/tools.zip" | sha1sum -c -
+unzip -q "$t/tools.zip" -d "$t" && mv "$t/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-37.1" "build-tools;37.0.0"
+```
+
+`ANDROID_HOME` must be set when Gradle runs, or `android/local.properties` must hold
+`sdk.dir=/opt/android-sdk`.
+
+Maven Central sometimes answers `429 Too Many Requests` to a cloud session, because many
+sessions share one address. Gradle reports it as a plugin or library that "was not
+found". Wait and run it again.
+
+## Theme colours
+
+`npm run theme:generate` writes the Android files with the web and iOS ones
+(`scripts/theme-kotlin.ts`): `Theme.generated.kt` for Compose, and `theme_generated.xml`
+in `res/values` and `res/values-night` for the window Android paints before Compose draws.
+Use `Theme.colors.bgPrimary` inside `YidhanTheme`. Never type a colour into Kotlin or XML
+by hand.
+
+## The logo
+
+`logo_sun.xml` and `logo_leaf.xml` in `res/drawable` hold the paths of `FULL_MARK` in
+`src/components/logoPaths.ts`. `LogoPathsTest` fails if the web's mark changes; copy the
+new paths in. The launcher icon's foreground comes from `npm run icons:generate`.
+
+## Backups
+
+Android must not copy the app's files to a Google backup or a new phone. The manifest
+sets `allowBackup="false"`, and `data_extraction_rules.xml` (Android 12 and later) and
+`backup_rules.xml` (Android 11 and earlier) exclude everything. `BackupPolicyTest` checks
+all three.
+
+## CI
+
+`.github/workflows/android.yml` runs the theme check and the four commands above on Linux,
+and keeps the debug APK for 14 days. It runs on PRs to `main` and pushes to `main` that
+touch `android/`, the theme and logo sources, or the workflow. A docs-only change does not
+run it. It is not a required check (`docs/setup/ci-workflow.md`, Path Filtering).

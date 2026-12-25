@@ -8,7 +8,8 @@ The diagram below leaves out `perf` and `database`; they run on everything, like
 `service-worker`.
 
 The iOS app has its own workflow, `.github/workflows/ios.yml`, which runs only when an
-iOS-related path changes. See **iOS workflow** below.
+iOS-related path changes. See **iOS workflow** below. The Android app has
+`.github/workflows/android.yml`; see **Android workflow**.
 
 ## Workflow Behavior
 
@@ -150,8 +151,8 @@ re-open that gate without a redaction step.
 A separate workflow for the native app under `ios/` (`docs/setup/ios-build.md`).
 
 - **`generated-files`** (Ubuntu, about a minute): `npm run theme:generate -- --check`
-  fails if `src/index.css` or `ios/Yidhan/Theme/Theme.generated.swift` is stale against
-  `src/themes/`. `npm run vectors:generate -- --check` fails if
+  fails if `src/index.css`, `ios/Yidhan/Theme/Theme.generated.swift` or an Android theme
+  file is stale against `src/themes/`. `npm run vectors:generate -- --check` fails if
   `ios/YidhanCore/Tests/Fixtures/web-vectors.json` is stale against the web crypto code.
 - **`build`** (`xcode-27` runner, Xcode 27.2 selected): `swift test` in
   `ios/YidhanCore`, then `xcodebuild build` of the `Yidhan` scheme for
@@ -188,6 +189,22 @@ path-filtered, so on a PR that touches none of those paths it never reports, and
 required status would sit in "expected" forever, which is the problem described under
 Path Filtering. To make it required, first change it to trigger on everything and skip
 its steps inside the job when no iOS path changed, so it always reports.
+
+### Android workflow (`android.yml`)
+
+A separate workflow for the native app under `android/` (`docs/setup/android-build.md`).
+Both jobs run on Ubuntu.
+
+- **`generated-files`**: `npm run theme:generate -- --check`.
+- **`build`**: checks that `gradle-wrapper.jar` is one Gradle published, then runs
+  `:core:test`, the unit tests of the other modules, `:app:lintDebug` and
+  `:app:assembleDebug`. It uploads the debug APK, and the reports when it fails.
+
+It triggers on PRs to `main` and pushes to `main` that touch `android/**`, the theme and
+logo sources (`src/themes/**`, `src/components/logoPaths.ts`,
+`scripts/generate-theme-css.ts`, `scripts/theme-kotlin.ts`, `scripts/theme-swift.ts`), or
+`android.yml` itself. A docs-only change does not run it. It is not a required check, for
+the same reason as `ios.yml`.
 
 ## Path Filtering
 

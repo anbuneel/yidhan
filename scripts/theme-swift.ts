@@ -15,7 +15,7 @@ import { ACTIVE_DARK_THEME, ACTIVE_LIGHT_THEME, type ThemeColors } from '../src/
 export const THEME_SWIFT_PATH = 'ios/Yidhan/Theme/Theme.generated.swift';
 
 /** `#RRGGBB` or `rgba(r, g, b, a)` as `0xRRGGBBAA`, or null for anything else. */
-function toRgba(value: string): string | null {
+export function toRgba(value: string): string | null {
   const hex = /^#([0-9a-f]{6})$/i.exec(value);
   if (hex) return `0x${hex[1].toUpperCase()}FF`;
   const rgba = /^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)$/i.exec(value);
