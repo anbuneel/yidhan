@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { VaultLockedSaveError } from '../utils/saveErrors';
+import { SaveStuckError, VaultLockedSaveError, saveErrorText } from '../utils/saveErrors';
 import type { OpenDraftState } from '../hooks/useReleasedDraft';
 import { useMenuButton } from '../hooks/useMenuButton';
 import type { DerivedKeys } from '../lib/encryption';
@@ -46,6 +46,7 @@ import {
 const RESUME_SCROLL_THRESHOLD_PX = 400; // Show resume chip if scrolled > 400px
 const RESUME_CHIP_MIN_VISIBLE_MS = 2000; // Keep chip visible for at least 2 seconds
 const SCROLL_SAVE_THROTTLE_MS = 1000; // Save scroll position at most every 1 second
+const SAVE_WAIT_MS = 10_000; // How long a save waits for an earlier write of the note
 const TRIPLE_TAP_WINDOW_MS = 500; // Time window for triple-tap detection
 const HEADER_TITLE_MIN_WIDTH_PX = 640; // Narrower than this, the header has no room for a title
 const OVERLAY_GUARD_SELECTOR =
@@ -273,6 +274,10 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
   const [instanceKey] = useState(() => `editor-${++editorInstanceCount}`);
   // False once this Editor has unmounted: its saves then report to the held store.
   const mountedRef = useRef(false);
+  // Saves in the order they were asked for, and the newest one whose words were held. A
+  // write that hangs can fail after newer words were held; it must not replace them.
+  const saveOrderRef = useRef(0);
+  const newestHeldSaveRef = useRef(0);
   // Set when the writer deleted the note here, so leaving does not save it.
   const deletedRef = useRef(false);
   // Set when the writer chose Let go on a note released elsewhere.
@@ -572,153 +577,40 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
   }, []);
 
   // Perform the actual save (async with proper status tracking)
-  const performSave = useCallback((): Promise<boolean> => heldSaves.trackSave((async (): Promise<boolean> => {
-    // A released note has nowhere to save to: writing would edit a note another
-    // device let go, or one that no longer exists. Report "not saved" so Back and
-    // Escape keep the writer here; the released banner offers the ways out.
-    if (releasedElsewhere) return false;
-    // Never write over a note this device cannot read: an empty save would destroy
-    // ciphertext another device can still open.
-    if (note.decryptionFailed) return false;
+  const performSave = useCallback((): Promise<boolean> => {
+    // Set when the wait below ran out: the caller has its answer, so this save stops.
+    let gaveUp = false;
+    const order = ++saveOrderRef.current;
+    let answerNow!: (saved: boolean) => void;
+    const early = new Promise<boolean>((resolve) => { answerNow = resolve; });
+    const save = async (): Promise<boolean> => {
+      // A released note has nowhere to save to: writing would edit a note another
+      // device let go, or one that no longer exists. Report "not saved" so Back and
+      // Escape keep the writer here; the released banner offers the ways out.
+      if (releasedElsewhere) return false;
+      // Never write over a note this device cannot read: an empty save would destroy
+      // ciphertext another device can still open.
+      if (note.decryptionFailed) return false;
 
-    // The vault session this save belongs to. If the vault locks or the user changes
-    // while it waits, it must not write, or hold its words, in the next session.
-    const fromSession = heldSaves.session();
-    const draftSnapshot = buildSnapshot(title, content, note.tags);
+      // The vault session this save belongs to. If the vault locks or the user changes
+      // while it waits, it must not write, or hold its words, in the next session.
+      const fromSession = heldSaves.session();
+      const draftSnapshot = buildSnapshot(title, content, note.tags);
 
-    // Nothing to write means nothing is unsaved, so any banner left by an
-    // earlier failure is now untrue. Without this, reverting a draft back to
-    // the last committed text and then pressing Retry took this path and left
-    // the "Not saved" banner on screen with no way to dismiss it.
-    const nothingToSave = (): boolean => {
-      setHasSaveError(false);
-      setSaveErrorDetail('');
-      setCopyFailed(false);
-      return true;
-    };
-
-    if (sameTitleAndContent(draftSnapshot, committedSnapshotRef.current)) {
-      return nothingToSave();
-    }
-
-    // These words are not on disk yet. A new Editor for this note, opened while they
-    // wait or are written, starts from them rather than from older text.
-    const pendingDraft = { title: draftSnapshot.title, content: draftSnapshot.content };
-    noteSaveQueue.setPendingDraft(note.id, pendingDraft);
-    try {
-      // Wait until no save for this note is running. A loop, not one wait: another
-      // waiter (the debounce, the leave save) may start the next save first, and then
-      // this one may have nothing left to write.
-      let pending = inFlightSaveRef.current ?? noteSaveQueue.get(note.id);
-      if (pending) {
-        while (pending) {
-          await pending;
-          const next: Promise<boolean> | undefined = inFlightSaveRef.current ?? noteSaveQueue.get(note.id);
-          if (next === pending) break;
-          pending = next;
-        }
-        if (sameTitleAndContent(draftSnapshot, committedSnapshotRef.current)) {
-          return nothingToSave();
-        }
-        if (releasedRef.current) return false;
-      }
-      if (heldSaves.session() !== fromSession) return false;
-
-      // The stored text these words are written over, for a held save's Retry.
-      const baseSnapshot = committedSnapshotRef.current;
-
-      if (mountedRef.current) {
-        // Clear any existing indicator timeouts
-        if (savePhaseTimeoutRef.current) {
-          clearTimeout(savePhaseTimeoutRef.current);
-        }
-        if (hideIndicatorTimeoutRef.current) {
-          clearTimeout(hideIndicatorTimeoutRef.current);
-        }
-
-        setSaveStatus('saving');
-      }
-      inFlightSnapshotRef.current = draftSnapshot;
-
-      // Register the save before it starts, so a write that settles at once still
-      // leaves no stale entry behind.
-      let finishSave!: (saved: boolean) => void;
-      const savePromise = new Promise<boolean>((resolve) => { finishSave = resolve; });
-      inFlightSaveRef.current = savePromise;
-      noteSaveQueue.set(note.id, savePromise);
-
-      // Words this Editor held before this write started. Its success covers them;
-      // an entry held later (leaving a released note) holds newer words and stays.
-      const heldBefore = heldSaves.get(instanceKey)?.revision;
-
-      let saved = false;
-      try {
-        // Another device's edit is on the banner and the writer has not chosen
-        // (issue #307). These words would replace it, so keep it as a new note first.
-        // A loop: a newer edit may arrive while the copy is written. If the copy
-        // fails, nothing is written and the save fails with the words on screen.
-        for (
-          let remote = remoteUpdateRef.current;
-          remote !== null && !sameTitleAndContent(remote, keptRemoteRef.current) && !sameTitleAndContent(remote, draftSnapshot);
-          remote = remoteUpdateRef.current
-        ) {
-          const keepCopy = keepCopyRef.current;
-          const kept = await keepReleasedDraft(
-            keepCopy.userId, keepCopy.vaultKeys, copyTitle(remote.title, ' (other device)'), remote.content,
-            { ...note, pinned: false }, keepCopy.tags, 'The other device\'s version was kept as a new note.',
-          );
-          keptRemoteRef.current = remote;
-          keepCopy.onKeptReplacedDraft?.(kept);
-        }
-        await onUpdate({
-          ...note,
-          title: draftSnapshot.title,
-          content: draftSnapshot.content,
-          updatedAt: new Date(),
-        });
-        saved = true;
-
-        // Another device's edit reached the banner while these words were written
-        // (issue #380). Nothing kept it, and the list now holds it. Count it as the
-        // stored text and leave the banner up: the words on screen are unsaved against
-        // it, so the writer can still choose, and the next save keeps it as a new note
-        // before writing over it, as above.
-        const remoteDuringSave = remoteUpdateRef.current;
-        const remoteUncovered = remoteDuringSave !== null
-          && !sameTitleAndContent(remoteDuringSave, draftSnapshot)
-          && !sameTitleAndContent(remoteDuringSave, keptRemoteRef.current);
-        committedSnapshotRef.current = remoteUncovered ? remoteDuringSave : draftSnapshot;
-        if (sameSnapshot(inFlightSnapshotRef.current, draftSnapshot)) {
-          inFlightSnapshotRef.current = null;
-        }
-        if (heldBefore !== undefined) heldSaves.release(instanceKey, heldBefore);
-        if (!mountedRef.current) return true;
-
-        if (remoteUncovered) {
-          setCopyFailed(false);
-          setHasSaveError(false);
-          setSaveStatus('idle');
-          return true;
-        }
-        setRemoteUpdate(null);
-
-        // Show success state. A save that worked closes out the whole failure
-        // episode, so a later, unrelated one starts without this one's
-        // clipboard warning.
-        setCopyFailed(false);
+      // Nothing to write means nothing is unsaved, so any banner left by an
+      // earlier failure is now untrue. Without this, reverting a draft back to
+      // the last committed text and then pressing Retry took this path and left
+      // the "Not saved" banner on screen with no way to dismiss it.
+      const nothingToSave = (): boolean => {
         setHasSaveError(false);
-        setSaveStatus('saved');
-
-        // Hide indicator after 2 seconds
-        hideIndicatorTimeoutRef.current = setTimeout(() => {
-          setSaveStatus('idle');
-        }, 2000);
+        setSaveErrorDetail('');
+        setCopyFailed(false);
         return true;
-      } catch (error) {
-        if (sameSnapshot(inFlightSnapshotRef.current, draftSnapshot)) {
-          inFlightSnapshotRef.current = null;
-        }
+      };
 
+      // A save that did not happen: hold the words if the writer has left, else say so
+      // on screen. `base` is the stored text the words would have been written over.
+      const reportFailure = (error: unknown, base: NoteSnapshot | null): void => {
         if (!mountedRef.current) {
           // The writer has left this note (issue #288). Hold the words above the
           // Editor so the app can offer Retry and Copy. Not when the vault locked:
@@ -727,22 +619,24 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
           // note released elsewhere: leaving it held its newest words already (or the
           // writer chose Let go), and this older save must not replace them.
           const settled = deletedRef.current || keptRef.current !== null || releasedRef.current;
-          if (!settled && !(error instanceof VaultLockedSaveError)) {
+          const newerHeld = order < newestHeldSaveRef.current;
+          if (!settled && !newerHeld && !(error instanceof VaultLockedSaveError)) {
+            newestHeldSaveRef.current = order;
             heldSaves.hold({
               key: instanceKey,
               noteId: note.id,
               title: draftSnapshot.title,
               content: draftSnapshot.content,
-              baseTitle: baseSnapshot?.title ?? note.title,
-              baseContent: baseSnapshot?.content ?? note.content,
+              baseTitle: base?.title ?? note.title,
+              baseContent: base?.content ?? note.content,
               attemptedAt: Date.now(),
-              detail: '',
+              detail: saveErrorText(error),
             }, fromSession);
           }
-          return false;
+          return;
         }
 
-        setSaveErrorDetail(error instanceof VaultLockedSaveError ? error.message : '');
+        setSaveErrorDetail(saveErrorText(error));
 
         // Save failed after retries. The banner carries the message, so the
         // header indicator just stops claiming anything. copyFailed is left
@@ -750,20 +644,161 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
         // clipboard, so silently dropping that warning would be a lie.
         setHasSaveError(true);
         setSaveStatus('idle');
+      };
 
-        return false;
-      } finally {
-        // Clear the in-flight refs before waiters resume.
-        if (inFlightSaveRef.current === savePromise) {
-          inFlightSaveRef.current = null;
-        }
-        noteSaveQueue.settle(note.id, savePromise);
-        finishSave(saved);
+      // Not while this Editor's own save runs: the stored text is about to change, and
+      // these words may be a return to the old text that still has to be written.
+      if (!inFlightSaveRef.current && sameTitleAndContent(draftSnapshot, committedSnapshotRef.current)) {
+        return nothingToSave();
       }
-    } finally {
-      noteSaveQueue.clearPendingDraft(note.id, pendingDraft);
-    }
-  })()), [title, content, note, onUpdate, releasedElsewhere, instanceKey]);
+
+      // These words are not on disk yet. A new Editor for this note, opened while they
+      // wait or are written, starts from them rather than from older text.
+      const pendingDraft = { title: draftSnapshot.title, content: draftSnapshot.content };
+      noteSaveQueue.setPendingDraft(note.id, pendingDraft);
+      try {
+        // Wait until no save for this note is running. A loop, not one wait: another
+        // waiter (the debounce, the leave save) may start the next save first, and then
+        // this one may have nothing left to write.
+        let pending = inFlightSaveRef.current ?? noteSaveQueue.get(note.id);
+        if (pending) {
+          // Bounded: a write that hangs must not leave the writer with words that never
+          // save and no word about it (issue #301). A timer beside the wait, not a race
+          // around it, so this save still resumes the moment the earlier one settles.
+          const limit = setTimeout(() => {
+            gaveUp = true;
+            noteSaveQueue.clearPendingDraft(note.id, pendingDraft);
+            if (heldSaves.session() === fromSession && !releasedRef.current) {
+              reportFailure(new SaveStuckError(), committedSnapshotRef.current);
+            }
+            answerNow(false);
+          }, SAVE_WAIT_MS);
+          while (pending) {
+            await pending;
+            if (gaveUp) return false;
+            const next: Promise<boolean> | undefined = inFlightSaveRef.current ?? noteSaveQueue.get(note.id);
+            if (next === pending) break;
+            pending = next;
+          }
+          clearTimeout(limit);
+          if (sameTitleAndContent(draftSnapshot, committedSnapshotRef.current)) {
+            return nothingToSave();
+          }
+          if (releasedRef.current) return false;
+        }
+        if (heldSaves.session() !== fromSession) return false;
+
+        // The stored text these words are written over, for a held save's Retry.
+        const baseSnapshot = committedSnapshotRef.current;
+
+        if (mountedRef.current) {
+          // Clear any existing indicator timeouts
+          if (savePhaseTimeoutRef.current) {
+            clearTimeout(savePhaseTimeoutRef.current);
+          }
+          if (hideIndicatorTimeoutRef.current) {
+            clearTimeout(hideIndicatorTimeoutRef.current);
+          }
+
+          setSaveStatus('saving');
+        }
+        inFlightSnapshotRef.current = draftSnapshot;
+
+        // Register the save before it starts, so a write that settles at once still
+        // leaves no stale entry behind.
+        let finishSave!: (saved: boolean) => void;
+        const savePromise = new Promise<boolean>((resolve) => { finishSave = resolve; });
+        inFlightSaveRef.current = savePromise;
+        noteSaveQueue.set(note.id, savePromise);
+
+        // Words this Editor held before this write started. Its success covers them;
+        // an entry held later (leaving a released note) holds newer words and stays.
+        const heldBefore = heldSaves.get(instanceKey)?.revision;
+
+        let saved = false;
+        try {
+          // Another device's edit is on the banner and the writer has not chosen
+          // (issue #307). These words would replace it, so keep it as a new note first.
+          // A loop: a newer edit may arrive while the copy is written. If the copy
+          // fails, nothing is written and the save fails with the words on screen.
+          for (
+            let remote = remoteUpdateRef.current;
+            remote !== null && !sameTitleAndContent(remote, keptRemoteRef.current) && !sameTitleAndContent(remote, draftSnapshot);
+            remote = remoteUpdateRef.current
+          ) {
+            const keepCopy = keepCopyRef.current;
+            const kept = await keepReleasedDraft(
+              keepCopy.userId, keepCopy.vaultKeys, copyTitle(remote.title, ' (other device)'), remote.content,
+              { ...note, pinned: false }, keepCopy.tags, 'The other device\'s version was kept as a new note.',
+            );
+            keptRemoteRef.current = remote;
+            keepCopy.onKeptReplacedDraft?.(kept);
+          }
+          await onUpdate({
+            ...note,
+            title: draftSnapshot.title,
+            content: draftSnapshot.content,
+            updatedAt: new Date(),
+          });
+          saved = true;
+
+          // Another device's edit reached the banner while these words were written
+          // (issue #380). Nothing kept it, and the list now holds it. Count it as the
+          // stored text and leave the banner up: the words on screen are unsaved against
+          // it, so the writer can still choose, and the next save keeps it as a new note
+          // before writing over it, as above.
+          const remoteDuringSave = remoteUpdateRef.current;
+          const remoteUncovered = remoteDuringSave !== null
+            && !sameTitleAndContent(remoteDuringSave, draftSnapshot)
+            && !sameTitleAndContent(remoteDuringSave, keptRemoteRef.current);
+          committedSnapshotRef.current = remoteUncovered ? remoteDuringSave : draftSnapshot;
+          if (sameSnapshot(inFlightSnapshotRef.current, draftSnapshot)) {
+            inFlightSnapshotRef.current = null;
+          }
+          if (heldBefore !== undefined) heldSaves.release(instanceKey, heldBefore);
+          if (!mountedRef.current) return true;
+
+          if (remoteUncovered) {
+            setCopyFailed(false);
+            setHasSaveError(false);
+            setSaveStatus('idle');
+            return true;
+          }
+          setRemoteUpdate(null);
+
+          // Show success state. A save that worked closes out the whole failure
+          // episode, so a later, unrelated one starts without this one's
+          // clipboard warning.
+          setCopyFailed(false);
+          setHasSaveError(false);
+          setSaveStatus('saved');
+
+          // Hide indicator after 2 seconds
+          hideIndicatorTimeoutRef.current = setTimeout(() => {
+            setSaveStatus('idle');
+          }, 2000);
+          return true;
+        } catch (error) {
+          if (sameSnapshot(inFlightSnapshotRef.current, draftSnapshot)) {
+            inFlightSnapshotRef.current = null;
+          }
+
+          reportFailure(error, baseSnapshot);
+          return false;
+        } finally {
+          // Clear the in-flight refs before waiters resume.
+          if (inFlightSaveRef.current === savePromise) {
+            inFlightSaveRef.current = null;
+          }
+          noteSaveQueue.settle(note.id, savePromise);
+          finishSave(saved);
+        }
+      } finally {
+        noteSaveQueue.clearPendingDraft(note.id, pendingDraft);
+      }
+    };
+    return heldSaves.trackSave(Promise.race([save(), early]));
+  }, [title, content, note, onUpdate, releasedElsewhere, instanceKey]);
 
   // The last committed render's save and draft, for the unmount save. Written in a
   // layout effect, not during render, so a render React discards never lands here.
@@ -874,7 +909,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
               baseTitle: kept.title,
               baseContent: kept.content,
               attemptedAt: Date.now(),
-              detail: '',
+              detail: saveErrorText(error),
             }, fromSession);
           });
         return;
@@ -931,11 +966,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
         // Cancel the debounce timer
         cancelPendingAutoSave();
 
-        // Await any in-flight save before starting a new one
-        if (inFlightSaveRef.current) {
-          await inFlightSaveRef.current;
-        }
-
+        // Waits for a save already running before it starts its own.
         await performSave();
       } finally {
         flushingRef.current = false;
@@ -971,9 +1002,6 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
     newNotePendingRef.current = true;
     try {
       cancelPendingAutoSave();
-      if (inFlightSaveRef.current) {
-        await inFlightSaveRef.current;
-      }
       if (await performSave()) onNewNote();
     } finally {
       newNotePendingRef.current = false;
@@ -1026,11 +1054,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
         return;
       }
       cancelPendingAutoSave();
-      // First await any existing in-flight save
-      if (inFlightSaveRef.current) {
-        await inFlightSaveRef.current;
-      }
-      // Then trigger a new save if needed and await it
+      // Waits for a save already running, then saves what is left.
       if (await performSave()) onBack();
     }
     // Cmd/Ctrl+Shift+C: copy note to clipboard
@@ -1065,9 +1089,6 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
 
     e.preventDefault();
     cancelPendingAutoSave();
-    if (inFlightSaveRef.current) {
-      await inFlightSaveRef.current;
-    }
     const didSave = await performSave();
     if (didSave) {
       onRequestSearch();
@@ -1267,11 +1288,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
   // Handle logo click: save and go back (awaits any in-flight save)
   const handleLogoClick = async () => {
     cancelPendingAutoSave();
-    // First await any existing in-flight save
-    if (inFlightSaveRef.current) {
-      await inFlightSaveRef.current;
-    }
-    // Then trigger a new save if needed and await it
+    // Waits for a save already running, then saves what is left.
     if (await performSave()) onBack();
   };
 
@@ -1795,8 +1812,8 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
       data-testid="note-editor"
     >
       {releasedElsewhere && (
-        <div role="alert" data-testid="released-draft-banner" className="fixed bottom-20 left-4 right-4 z-50 mx-auto flex max-w-md flex-wrap items-center gap-3 rounded-[var(--radius-plain)] border border-[var(--color-error)] bg-[var(--color-bg-secondary)] px-4 py-3 text-sm text-[var(--color-text-primary)]">
-          <span className="mr-auto basis-full">This note was released on another device. Your words here are not saved.
+        <div data-testid="released-draft-banner" className="fixed bottom-20 left-4 right-4 z-50 mx-auto flex max-w-md flex-wrap items-center gap-3 rounded-[var(--radius-plain)] border border-[var(--color-error)] bg-[var(--color-bg-secondary)] px-4 py-3 text-sm text-[var(--color-text-primary)]">
+          <span role="alert" className="mr-auto basis-full">This note was released on another device. Your words here are not saved.
             {keepFailed && <span className="block">Could not keep them as a new note. Copy them instead.</span>}
             {copyFailed && <span className="block">Could not copy — select the text and copy it by hand.</span>}</span>
           <button type="button" onClick={() => { void handleKeepReleasedDraft(); }} disabled={isKeeping}
@@ -1817,8 +1834,8 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
         </div>
       )}
       {hasSaveError && !releasedElsewhere && (
-        <div role="alert" className="fixed bottom-20 left-4 right-4 z-50 mx-auto flex max-w-md items-center gap-3 rounded-[var(--radius-plain)] border border-[var(--color-error)] bg-[var(--color-bg-secondary)] px-4 py-3 text-sm text-[var(--color-text-primary)]">
-          <span className="mr-auto">Not saved{saveErrorDetail && <span className="block">{saveErrorDetail}</span>}
+        <div data-testid="save-failed-banner" className="fixed bottom-20 left-4 right-4 z-50 mx-auto flex max-w-md items-center gap-3 rounded-[var(--radius-plain)] border border-[var(--color-error)] bg-[var(--color-bg-secondary)] px-4 py-3 text-sm text-[var(--color-text-primary)]">
+          <span role="alert" className="mr-auto">Not saved{saveErrorDetail && <span className="block">{saveErrorDetail}</span>}
             {copyFailed && <span className="block">Could not copy — select the text and copy it by hand.</span>}</span>
           <button type="button" onClick={() => { setCopyFailed(false); void performSave(); }}
             className="rounded-[var(--radius-button)] px-3 py-1.5 text-sm font-medium transition-all duration-200"

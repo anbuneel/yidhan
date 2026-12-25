@@ -9,7 +9,7 @@ const upsertSingleMock = vi.fn();
 const upsertSelectMock = vi.fn(() => ({ single: upsertSingleMock }));
 const upsertMock = vi.fn(() => ({ select: upsertSelectMock }));
 const updateSingleMock = vi.fn();
-const updateSelectMock = vi.fn(() => ({ single: updateSingleMock }));
+const updateSelectMock = vi.fn(() => ({ maybeSingle: updateSingleMock }));
 const updateEqMock = vi.fn(() => ({ select: updateSelectMock }));
 const updateMock = vi.fn(() => ({ eq: updateEqMock }));
 
@@ -109,7 +109,7 @@ describe('resolveConflict hard-delete handling', () => {
     });
     updateMock.mockImplementation(() => ({ eq: updateEqMock }));
     updateEqMock.mockImplementation(() => ({ select: updateSelectMock }));
-    updateSelectMock.mockImplementation(() => ({ single: updateSingleMock }));
+    updateSelectMock.mockImplementation(() => ({ maybeSingle: updateSingleMock }));
     updateSingleMock.mockImplementation(() => {
       throw new Error('Unexpected note update in resolveConflict test');
     });
@@ -614,6 +614,58 @@ describe('resolveConflict hard-delete handling', () => {
       payload: { content_hash: conflict.serverVersion.content_hash },
     });
   });
+
+  it.each(['local', 'server'] as const)(
+    'keeps the chosen %s version queued when the direct write matches no row',
+    async (choice) => {
+      const { resolveConflict } = await import('./useSyncEngine');
+      const db = getOfflineDb(TEST_USER_ID);
+      const now = Date.now();
+      const localNote: LocalNote = {
+        id: `note-zero-row-${choice}`,
+        userId: TEST_USER_ID,
+        title: '',
+        content: '',
+        pinned: false,
+        deletedAt: null,
+        createdAt: now - 5000,
+        updatedAt: now,
+        syncStatus: 'conflict',
+        lastSyncedAt: now - 10000,
+        serverUpdatedAt: now - 10000,
+        localUpdatedAt: now,
+        encryptedPayload: 'ciphertext-zero-row',
+        encryptionIv: 'iv-zero-row',
+        encryptionVersion: 1,
+        contentHash: 'hash-zero-row',
+      };
+      await db.notes.add(localNote);
+      // maybeSingle reports a zero-row update as no data and no error.
+      updateSingleMock.mockResolvedValue({ data: null, error: null });
+      const conflict = buildUpdateConflict(localNote);
+      if (conflict.entityType !== 'note') throw new Error('expected a note conflict');
+      const chosen = choice === 'local'
+        ? { encrypted_payload: localNote.encryptedPayload, encryption_iv: localNote.encryptionIv, content_hash: localNote.contentHash }
+        : {
+          encrypted_payload: conflict.serverVersion.encrypted_payload,
+          encryption_iv: conflict.serverVersion.encryption_iv,
+          content_hash: conflict.serverVersion.content_hash,
+        };
+
+      await resolveConflict(TEST_USER_ID, conflict, choice, TEST_KEYS);
+
+      expect(updateSingleMock).toHaveBeenCalledTimes(1);
+      const writes = await db.syncQueue
+        .filter((entry) => entry.entityType === 'note' && entry.entityId === localNote.id)
+        .toArray();
+      expect(writes).toHaveLength(1);
+      expect(writes[0]).toMatchObject({ operation: 'update', status: 'pending', payload: chosen });
+      expect(await db.notes.get(localNote.id)).toMatchObject({
+        syncStatus: 'pending',
+        encryptedPayload: chosen.encrypted_payload,
+      });
+    },
+  );
 
   it('retires original writes while keeping only the new copy write for both', async () => {
     const { resolveConflict } = await import('./useSyncEngine');

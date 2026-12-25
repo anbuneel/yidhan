@@ -485,8 +485,10 @@ async function resolveConflictWithQueueOwnership(
         .update(selectedPayload)
         .eq('id', serverNote.id)
         .select('updated_at')
-        .single();
+        .maybeSingle();
 
+      // No row means the note is gone from the server. That is not a success: the
+      // staged entry stays queued, and the sync queue rebuilds the row from it.
       if (error || !pushed) return;
 
       const confirmedAt = new Date(pushed.updated_at).getTime();
@@ -652,11 +654,11 @@ async function resolveConflictWithQueueOwnership(
             .update(notePayload)
             .eq('id', localNote.id)
             .select('updated_at')
-            .single();
+            .maybeSingle();
 
-          if (error) {
+          if (error || !pushed) {
             // The selected version was staged before the request and remains
-            // queued for retry.
+            // queued. If no row matched, the sync queue rebuilds it from there.
           } else {
             // Mark as synced using server timestamp to avoid clock skew
             const serverTime = new Date(pushed.updated_at).getTime();

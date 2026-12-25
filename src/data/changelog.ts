@@ -7,6 +7,10 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.42.2', date: '2026-12-24', changes: [
+    { type: 'fix', text: 'If an earlier save of a note never finishes, the note now says "Not saved" after 10 seconds and offers Retry and Copy. Before, newer words waited behind it with no sign that they were not saved' },
+    { type: 'fix', text: 'The notice for words left unsaved in a note you closed now gives the reason when there is one to give' },
+  ] },
   { version: '3.42.1', date: '2026-12-22', changes: [
     { type: 'fix', text: 'Signing out now works with no connection. Before, the notes on the device were removed but you stayed signed in, to an empty library. Other devices stay signed in if you sign out while offline' },
   ] },

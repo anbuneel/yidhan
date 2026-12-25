@@ -14,7 +14,7 @@ import { noteSaveQueue, resetNoteSaveQueue } from '../stores/noteSaveQueue';
 import { useHeldSaveActions } from '../hooks/useHeldSaveActions';
 import { useLockAfterSaving } from '../hooks/useLockAfterSaving';
 import { retryHeldSave } from '../utils/retryHeldSave';
-import { VaultLockedSaveError } from '../utils/saveErrors';
+import { UnreadableNoteSaveError, VaultLockedSaveError } from '../utils/saveErrors';
 import { createMockNote } from '../test/factories';
 import { useAuth } from '../contexts/AuthContext';
 import type { DerivedKeys } from '../lib/encryption';
@@ -300,6 +300,21 @@ describe('held saves (issue #288)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await flush();
     expect(notice()).toHaveTextContent('Still not saved');
+  });
+
+  it('gives the reason when it was written for the writer (issue #301)', async () => {
+    const save = vi.fn<Save>().mockRejectedValue(new UnreadableNoteSaveError());
+    leaveWithFailedSave(save);
+    await flush();
+    expect(notice()).toHaveTextContent('This note could not be opened on this device, so it was not saved.');
+  });
+
+  it('never shows the text of any other error', async () => {
+    const save = vi.fn<Save>().mockRejectedValue(new Error('QuotaExceededError: internal'));
+    leaveWithFailedSave(save);
+    await flush();
+    expect(notice()).toHaveTextContent('Not saved: Left behind');
+    expect(notice()).not.toHaveTextContent('QuotaExceededError');
   });
 
   it('does not hold words when the save failed because the vault locked', async () => {
