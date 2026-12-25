@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12 and later. The WebView's storage holds the login session and, when
-     "Remember this browser" is on, the vault keys. Nothing leaves the device. -->
+<!-- Android 12 and later. The app's files hold the login session and the notes on this
+     device. Nothing leaves it. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="." />

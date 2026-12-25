@@ -1,5 +1,5 @@
 /**
- * Generate the splash screens: Apple PWA launch images and the Android splash drawables.
+ * Generate the splash screens: Apple PWA launch images.
  *
  * Each shows the bare leaf mark centred on the dark theme background. The mark is a
  * flat SVG from images/brand/export/ (python scripts/brand/flatten.py). It is the
@@ -18,7 +18,6 @@ const __dirname = path.dirname(__filename);
 
 const EXPORT_DIR = path.join(__dirname, '../images/brand/export');
 const OUTPUT_DIR = path.join(__dirname, '../public/splash');
-const ANDROID_RES = path.join(__dirname, '../android/app/src/main/res');
 
 // Dark theme background color (default). Matches capacitor.config.ts.
 const BACKGROUND_COLOR = '#151C18';
@@ -41,21 +40,6 @@ async function renderSplash(width: number, height: number, outputPath: string) {
     .png({ compressionLevel: 9, palette: true, effort: 10 })
     .toFile(outputPath);
 }
-
-// Android splash drawables (Capacitor's SplashScreen plugin), by folder.
-const ANDROID_SPLASHES: Array<[string, number, number]> = [
-  ['drawable', 480, 320],
-  ['drawable-land-mdpi', 480, 320],
-  ['drawable-land-hdpi', 800, 480],
-  ['drawable-land-xhdpi', 1280, 720],
-  ['drawable-land-xxhdpi', 1600, 960],
-  ['drawable-land-xxxhdpi', 1920, 1280],
-  ['drawable-port-mdpi', 320, 480],
-  ['drawable-port-hdpi', 480, 800],
-  ['drawable-port-xhdpi', 720, 1280],
-  ['drawable-port-xxhdpi', 960, 1600],
-  ['drawable-port-xxxhdpi', 1280, 1920],
-];
 
 // Apple device splash screen sizes
 // Format: { width, height, deviceWidth, deviceHeight, pixelRatio }
@@ -129,11 +113,6 @@ async function generateSplashScreens() {
     generated.add(filename);
     await renderSplash(width, height, path.join(OUTPUT_DIR, filename));
     console.log(`Generated ${filename} (${width}x${height}) - ${name}`);
-  }
-
-  for (const [dir, width, height] of ANDROID_SPLASHES) {
-    await renderSplash(width, height, path.join(ANDROID_RES, dir, 'splash.png'));
-    console.log(`Generated android ${dir}/splash.png (${width}x${height})`);
   }
 
   console.log(`\n✅ Generated ${generated.size} splash screens in public/splash/`);

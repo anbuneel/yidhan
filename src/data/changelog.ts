@@ -11,7 +11,6 @@ export const changelog: ChangelogEntry[] = [
     { type: 'fix', text: 'On iPhone, when a note changed on two devices and you keep this one\'s version, it stays in your library even if the other device had faded it' },
     { type: 'fix', text: 'On iPhone, the App Switcher no longer shows faded notes, tags or a link\'s address' },
     { type: 'fix', text: 'On iPhone, a pause while typing Japanese or Chinese no longer saves the last paragraph without its alignment or outside its quote' },
-    { type: 'fix', text: 'Android backups no longer include your login or remembered vault keys' },
   ] },
   { version: '3.42.9', date: '2026-12-25', changes: [
     { type: 'fix', text: 'Practice notes move into a new account one by one. Before, one note with a title over 200 characters held up the rest and could copy some of them again' },
