@@ -212,10 +212,7 @@ export function Header({
         rounded-[var(--radius-button)]
         flex items-center gap-2
         transition-all duration-300
-        focus:outline-none
-        focus:ring-2
-        focus:ring-[var(--color-accent)]
-        focus:ring-offset-2
+        focus-ring
         shrink-0
         touch-press
       "

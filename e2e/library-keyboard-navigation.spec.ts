@@ -95,6 +95,49 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
+for (const theme of ['light', 'dark'] as const) {
+  publicTest.describe(`Button focus rings, ${theme} theme`, () => {
+    publicTest.beforeEach(async ({ page }) => {
+      await page.addInitScript((saved) => window.localStorage.setItem('yidhan-theme', saved), theme);
+      await page.goto('/demo');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    });
+
+    publicTest('New note shows a ring for the keyboard, not the mouse', async ({ page }) => {
+      const newNote = page.getByRole('button', { name: 'New note', exact: true });
+      await newNote.hover();
+      await expectNoRing(newNote);
+      expect(await shadowOf(newNote)).toBe('none');
+
+      await page.keyboard.press('Tab');
+      await newNote.focus();
+      await expectAccentRing(newNote);
+    });
+
+    publicTest('Scroll to top shows a ring and keeps its resting and hover shadows', async ({ page }) => {
+      await page.getByRole('button', { name: 'New note', exact: true }).click();
+      await page.getByPlaceholder(/untitled/i).fill('Long note');
+      await page.keyboard.press('Tab');
+      await page.locator('.ProseMirror').click();
+      for (let i = 0; i < 60; i += 1) await page.keyboard.press('Enter');
+      await page.keyboard.type('The end');
+
+      const scrollToTop = page.getByRole('button', { name: 'Scroll to top' });
+      await expect(scrollToTop).toHaveCSS('opacity', '0.9');
+      await page.mouse.move(0, 0);
+      await expect.poll(() => shadowOf(scrollToTop)).toBe(await shadowToken(page, '--shadow-sm'));
+      await scrollToTop.focus();
+      await expectAccentRing(scrollToTop);
+      await scrollToTop.hover();
+      await expect.poll(() => shadowOf(scrollToTop)).toBe(await shadowToken(page, '--shadow-md'));
+      await expectAccentRing(scrollToTop);
+
+      await scrollToTop.click();
+      await expect(scrollToTop).toHaveCSS('opacity', '0');
+    });
+  });
+}
+
 publicTest.describe('Card focus ring on a small screen', () => {
   publicTest.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
