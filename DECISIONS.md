@@ -19,6 +19,40 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-25 — The Android app is native Kotlin; the Capacitor wrapper is retired
+
+**Status:** Active
+
+**Why:** A review of the Capacitor app on 2026-12-25 found it unfit to hand out. Letter
+links and sign-in redirects were built from `https://localhost`. Android backup was on,
+and could copy a remembered key. No CSP applied inside the app. Exports saved nothing in a
+WebView without native code. An installed APK does not update on deploy, so a migration
+would break it. The owner wants a real Android app, as on iOS, and has double usage for a
+week to build it with.
+
+**Decision:** Build the Android app in Kotlin and Jetpack Compose, in `android/`, against
+the same Supabase project, schema and encryption format. A plain Kotlin module holds the
+crypto, the note HTML schema and the sync engine, ported from the web code with the Swift
+code as a second reference. Vectors run three ways in CI. The Capacitor project is removed
+from `android/`; its packages leave the web code in a later PR. Until the Kotlin app ships,
+Android users install the web app from Chrome. The work starts now, beside the launch and
+iOS plans. Cloud sessions may download the Android SDK. The plan is
+`docs/plans/2026-12-25-android-kotlin-app-plan.md`. The cap on ACTIVE plans is four while
+it runs beside the launch, iOS and vault table plans.
+
+**Cost accepted:** Three clients. Every change to the encryption format, vault metadata,
+note schema or sync rules lands three times. The owner has no Android phone; the emulator
+stands in until one is bought, and no public release happens before a real-device check.
+The work competes with the launch and iOS plans for one maintainer's attention.
+
+**Rejected:** Fixing the Capacitor app (three to five weeks, still a web UI in a WebView).
+A Trusted Web Activity (days of work and always current, but no Keystore-backed unlock and
+not a native app). Kotlin Multiplatform shared with iOS (the Swift core exists and passes
+its vectors). Waiting until after the launch and the App Store release, which this entry's
+author recommended and the owner declined.
+
+---
+
 ## 2026-12-25 — A conflict is kept until the reader settles it
 
 **Status:** Active
