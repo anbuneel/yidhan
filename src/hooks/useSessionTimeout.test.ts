@@ -132,12 +132,12 @@ describe('useSessionTimeout', () => {
     act(() => { vi.advanceTimersByTime(8 * 60 * 1000); });
     expect(result.current.isWarning).toBe(true);
 
-    // Activity during warning should NOT reset (user must click "Stay" via resetTimeout)
+    // Activity during warning should NOT reset (user must click "Stay" via extendSession)
     act(() => { window.dispatchEvent(new Event('keydown')); });
     expect(result.current.isWarning).toBe(true);
   });
 
-  it('should reset when resetTimeout is called manually (user clicks Stay)', async () => {
+  it('should reset when extendSession is called (user clicks Stay)', async () => {
     const onWarning = vi.fn();
     const onTimeout = vi.fn();
     const { result } = renderHook(() =>
@@ -151,7 +151,7 @@ describe('useSessionTimeout', () => {
     expect(result.current.isWarning).toBe(true);
 
     // Manually reset (simulates "Stay" button click)
-    act(() => { result.current.resetTimeout(); });
+    act(() => { result.current.extendSession(); });
     expect(result.current.isWarning).toBe(false);
     expect(result.current.minutesRemaining).toBeNull();
 
@@ -217,7 +217,7 @@ describe('useSessionTimeout', () => {
 
     expect(result.current.isWarning).toBe(false);
     expect(result.current.minutesRemaining).toBeNull();
-    expect(result.current.resetTimeout).toBeInstanceOf(Function);
+    expect(result.current.extendSession).toBeInstanceOf(Function);
   });
 
   it('should reset on touchstart activity', async () => {
@@ -237,5 +237,78 @@ describe('useSessionTimeout', () => {
     // 7 more minutes from reset — should not warn yet
     act(() => { vi.advanceTimersByTime(7 * 60 * 1000); });
     expect(onWarning).not.toHaveBeenCalled();
+  });
+
+  describe('after the computer slept', () => {
+    /** The clock moves on, but the timers do not: they stall while a device sleeps. */
+    const sleep = (minutes: number) => vi.setSystemTime(Date.now() + minutes * 60 * 1000);
+    const wake: [string, () => void][] = [
+      ['a click', () => window.dispatchEvent(new Event('mousedown'))],
+      ['a scroll', () => window.dispatchEvent(new Event('scroll'))],
+      ['window focus', () => window.dispatchEvent(new Event('focus'))],
+      ['the page showing again', () => document.dispatchEvent(new Event('visibilitychange'))],
+    ];
+
+    it.each(wake)('%s past the limit ends the session once', async (_name, event) => {
+      const onTimeout = vi.fn();
+      const onWarning = vi.fn();
+      renderHook(() => useSessionTimeout({ timeoutMinutes: 30, warningMinutes: 5, onTimeout, onWarning }));
+      await flushMicrotasks();
+      act(() => { vi.advanceTimersByTime(5 * 60 * 1000); });
+      sleep(8 * 60);
+
+      act(event);
+      act(event);
+      act(() => { vi.advanceTimersByTime(25 * 60 * 1000); });
+      expect(onTimeout).toHaveBeenCalledTimes(1);
+    });
+
+    it('checks while the warning shows', async () => {
+      const onTimeout = vi.fn();
+      const { result } = renderHook(() => useSessionTimeout({ timeoutMinutes: 30, warningMinutes: 5, onTimeout }));
+      await flushMicrotasks();
+      act(() => { vi.advanceTimersByTime(26 * 60 * 1000); });
+      expect(result.current.isWarning).toBe(true);
+      sleep(8 * 60);
+
+      act(() => { window.dispatchEvent(new Event('mousedown')); });
+      expect(onTimeout).toHaveBeenCalledTimes(1);
+      expect(result.current.isWarning).toBe(false);
+    });
+
+    it('"Stay" pressed past the limit ends the session instead of extending it', async () => {
+      const onTimeout = vi.fn();
+      const { result } = renderHook(() => useSessionTimeout({ timeoutMinutes: 30, warningMinutes: 5, onTimeout }));
+      await flushMicrotasks();
+      act(() => { vi.advanceTimersByTime(26 * 60 * 1000); });
+      sleep(8 * 60);
+
+      let extended: boolean | undefined;
+      act(() => { extended = result.current.extendSession(); });
+      expect(extended).toBe(false);
+      expect(onTimeout).toHaveBeenCalledTimes(1);
+    });
+
+    it('a short sleep does not end the session, and focus is not activity', async () => {
+      const onTimeout = vi.fn();
+      renderHook(() => useSessionTimeout({ timeoutMinutes: 30, warningMinutes: 5, onTimeout }));
+      await flushMicrotasks();
+      act(() => { vi.advanceTimersByTime(20 * 60 * 1000); });
+      act(() => { window.dispatchEvent(new Event('focus')); });
+      expect(onTimeout).not.toHaveBeenCalled();
+      act(() => { vi.advanceTimersByTime(10 * 60 * 1000); });
+      expect(onTimeout).toHaveBeenCalledTimes(1);
+    });
+
+    it('"Never" and signed out never end it', async () => {
+      const onTimeout = vi.fn();
+      renderHook(() => useSessionTimeout({ timeoutMinutes: null, onTimeout }));
+      renderHook(() => useSessionTimeout({ timeoutMinutes: 30, onTimeout, enabled: false }));
+      await flushMicrotasks();
+      sleep(8 * 60);
+      act(() => { window.dispatchEvent(new Event('focus')); });
+      act(() => { window.dispatchEvent(new Event('mousedown')); });
+      expect(onTimeout).not.toHaveBeenCalled();
+    });
   });
 });

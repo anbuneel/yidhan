@@ -91,10 +91,9 @@ public protocol AccountExportReader: Sendable {
 /// Writes the account export.
 public enum AccountExportWriter {
     /// Each file stays inside what the web's import screen reads: 1,000 notes and 10 MiB
-    /// (`MAX_IMPORT_NOTES`, `MAX_IMPORT_FILE_SIZE`). The web writes one file however
-    /// large; its own import refuses one over the limit (#175). The phone splits, as its
-    /// JSON export and backup do, and every part carries the profile, every tag and every
-    /// share link.
+    /// (`MAX_IMPORT_NOTES`, `MAX_IMPORT_FILE_SIZE`). The web splits the same way
+    /// (`exportAccountDataFiles`), as do the phone's JSON export and backup. Every part
+    /// carries the profile, every tag and every share link.
     public static let limits = LibraryExporter.Limits.web
 
     /// Builds the files in memory. Checks `isCancelled` between notes and throws

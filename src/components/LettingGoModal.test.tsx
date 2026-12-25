@@ -12,10 +12,8 @@ const {
   mockSignOut,
   mockIsRecentlyReauthed,
   mockFetchAllNoteShares,
-  mockExportNotesToJSON,
-  mockDownloadMarkdownZip,
-  mockDownloadFile,
-  mockExportFullAccountData,
+  mockDownloadExportFiles,
+  mockExportAccountDataFiles,
   mockToast,
 } = vi.hoisted(() => {
   const toast = Object.assign(vi.fn(), {
@@ -30,10 +28,8 @@ const {
     mockSignOut: vi.fn(),
     mockIsRecentlyReauthed: vi.fn(),
     mockFetchAllNoteShares: vi.fn(),
-    mockExportNotesToJSON: vi.fn(),
-    mockDownloadMarkdownZip: vi.fn(),
-    mockDownloadFile: vi.fn(),
-    mockExportFullAccountData: vi.fn(),
+    mockDownloadExportFiles: vi.fn(),
+    mockExportAccountDataFiles: vi.fn(),
     mockToast: toast,
   };
 });
@@ -63,11 +59,11 @@ vi.mock('../services/notes', () => ({
   fetchAllNoteShares: mockFetchAllNoteShares,
 }));
 
-vi.mock('../utils/exportImport', () => ({
-  exportNotesToJSON: mockExportNotesToJSON,
-  downloadMarkdownZip: mockDownloadMarkdownZip,
-  downloadFile: mockDownloadFile,
-  exportFullAccountData: mockExportFullAccountData,
+// LettingGoModal.exports.test.tsx runs the real ones.
+vi.mock('../utils/exportImport', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../utils/exportImport')>()),
+  downloadExportFiles: mockDownloadExportFiles,
+  exportAccountDataFiles: mockExportAccountDataFiles,
 }));
 
 vi.mock('react-hot-toast', () => ({
@@ -114,9 +110,8 @@ describe('LettingGoModal re-auth feature switch', () => {
     mockInitiateOffboarding.mockResolvedValue({ error: null });
     mockSignOut.mockResolvedValue(undefined);
     mockFetchAllNoteShares.mockResolvedValue([]);
-    mockExportNotesToJSON.mockReturnValue('json-export');
-    mockDownloadMarkdownZip.mockResolvedValue(undefined);
-    mockExportFullAccountData.mockReturnValue('full-account-export');
+    mockDownloadExportFiles.mockResolvedValue(undefined);
+    mockExportAccountDataFiles.mockReturnValue(['full-account-export']);
   });
 
   it('exports the full backup without re-auth when the switch is off', async () => {
@@ -131,14 +126,14 @@ describe('LettingGoModal re-auth feature switch', () => {
 
     expect(screen.queryByText("Confirm it's you")).not.toBeInTheDocument();
     expect(mockIsRecentlyReauthed).not.toHaveBeenCalled();
-    expect(mockExportFullAccountData).toHaveBeenCalledWith(
+    expect(mockExportAccountDataFiles).toHaveBeenCalledWith(
       notes,
       tags,
       [],
       { displayName: 'Test User', email: 'user@example.com' }
     );
-    expect(mockDownloadFile).toHaveBeenCalledWith(
-      'full-account-export',
+    expect(mockDownloadExportFiles).toHaveBeenCalledWith(
+      ['full-account-export'],
       expect.stringContaining('yidhan-full-backup-'),
       'application/json'
     );
@@ -155,7 +150,7 @@ describe('LettingGoModal re-auth feature switch', () => {
     expect(screen.getByText(/download your full backup/)).toBeInTheDocument();
     expect(mockIsRecentlyReauthed).toHaveBeenCalledOnce();
     expect(mockFetchAllNoteShares).not.toHaveBeenCalled();
-    expect(mockDownloadFile).not.toHaveBeenCalled();
+    expect(mockDownloadExportFiles).not.toHaveBeenCalled();
   });
 
   it('requires server confirmation before account departure when the switch is off', async () => {
@@ -209,5 +204,36 @@ describe('LettingGoModal copy (design critique G3)', () => {
     expect(screen.getByText(/sign back in and choose "Stay" to cancel/)).toBeInTheDocument();
     expect(screen.queryByText(/quiet moments/i)).toBeNull();
     expect(screen.queryByText(/fade|release/i)).toBeNull();
+  });
+});
+
+describe('LettingGoModal while the deletion request runs', () => {
+  const controls: [string, () => HTMLElement | null][] = [
+    ['Cancel', () => screen.getByText('Cancel')],
+    ['the X', () => screen.getByLabelText('Close account departure dialog')],
+    ['the backdrop', () => screen.queryByLabelText('Close letting go dialog')],
+  ];
+
+  it.each(controls)('%s does not close the dialog', async (_name, control) => {
+    const user = userEvent.setup({ delay: null });
+    let answer!: (result: { error: Error | null }) => void;
+    mockConfirmAccountDeletion.mockResolvedValue({ success: true, confirmationToken: 'token' });
+    mockInitiateOffboarding.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const onClose = vi.fn();
+    render(<LettingGoModal isOpen onClose={onClose} notes={notes} tags={tags} />);
+
+    await user.click(screen.getByRole('button', { name: 'Let go' }));
+    await user.type(screen.getByLabelText('Your password'), 'a password');
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(await screen.findByRole('button', { name: 'Letting go...' })).toBeDisabled();
+
+    const busy = control();
+    if (busy) await user.click(busy);
+    expect(onClose).not.toHaveBeenCalled();
+
+    answer({ error: new Error('refused') });
+    await screen.findByRole('button', { name: 'Let go' });
+    await user.click(control()!);
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });

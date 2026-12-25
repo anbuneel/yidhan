@@ -118,6 +118,10 @@ Click a chapter header to collapse/expand it.
 - **Export (Markdown)**: All notes in a single `.md` file
 - **Import notes**: Restore from JSON or Markdown backup
 
+A JSON export, a full backup or an encrypted backup of more than 1,000 notes or
+10 MB is split into `…-part-1-of-3` files, because an import takes no more than
+that at a time. The browser may ask to allow several downloads. Import each part.
+
 ### From Editor (export button)
 - **Copy as text**: Copy to clipboard (plain text)
 - **Copy with formatting**: Copy to clipboard (HTML)
@@ -145,10 +149,10 @@ sheet.
 
 Where the phone differs from the web:
 
-- **Large exports are split.** A Markdown export over 10 MB is split into
-  `…-part-1-of-3.md` files. A full backup is split at 1,000 notes or 10 MB, the
-  limits of the web's import screen; each part carries the profile, every tag
-  and every letter link. The web writes one file whatever its size.
+- **A large Markdown export is split.** Over 10 MB it becomes
+  `…-part-1-of-3.md` files; the web writes one file whatever its size. A full
+  backup is split at 1,000 notes or 10 MB, as on the web; each part carries the
+  profile, every tag and every letter link.
 - **File names use the phone's local date.** The web uses the UTC date and the
   local time.
 - **A letter whose note is locked or not on the phone** is listed as
@@ -162,11 +166,9 @@ does: the full account export, sealed with a backup passphrase chosen for that
 backup (Argon2id, then AES-256-GCM). A phone backup restores on the web, and a
 web backup restores on the phone. Where the phone differs from the web:
 
-- **Large libraries are split.** The web's import screen refuses a file over
-  10 MB, and its importer takes at most 1,000 notes a file (roadmap 175). The
-  phone splits a backup so each file stays under both, and names the parts
-  `…-part-1-of-3.yidhan`. Each part is sealed on its own with the same
-  passphrase and carries the tags its notes use. Restore each part.
+- **Large libraries are split**, as on the web, into `…-part-1-of-3.yidhan`
+  files. Each part is sealed on its own with the same passphrase. A phone part
+  carries the tags its notes use. Restore each part.
 - **Locked notes are left out**, as in the JSON export, and the count is shown.
 - **No profile or share list.** The phone holds neither, so a phone backup
   writes an empty profile and no share links. The web's import reads neither.

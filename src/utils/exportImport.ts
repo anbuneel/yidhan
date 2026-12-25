@@ -2,6 +2,7 @@ import type { Note, Tag, TagColor } from '../types';
 import { TAG_COLORS } from '../types';
 import { sanitizeHtml } from './sanitize';
 import { markdownToHtml } from './markdownToHtml';
+import { MAX_IMPORT_FILE_SIZE } from './fileLimits';
 
 // Maximum number of notes that can be imported at once
 export const MAX_IMPORT_NOTES = 1000;
@@ -164,20 +165,62 @@ export function describeOmittedNotes(omittedCount: number): string {
     : `${omittedCount} notes could not be included — they could not be opened on this device.`;
 }
 
+function toExportedNote(note: Note): ExportedNote {
+  return {
+    title: note.title,
+    content: note.content,
+    tags: note.tags.map((t) => t.name),
+    pinned: note.pinned,
+    createdAt: note.createdAt.toISOString(),
+    updatedAt: note.updatedAt.toISOString(),
+  };
+}
+
+const byteLength = (text: string) => new TextEncoder().encode(text).length;
+
+/**
+ * Split notes so that each file is one the importer takes: `MAX_IMPORT_NOTES` notes and
+ * `maxBytes` bytes. `emptyFile` is the file with no notes in it, which every part carries.
+ * Always returns at least one part. The iPhone splits the same way (LibraryExport.swift).
+ */
+function splitForImport(notes: Note[], emptyFile: string, maxBytes: number): Note[][] {
+  const emptyBytes = byteLength(emptyFile);
+  const parts: Note[][] = [[]];
+  let bytes = emptyBytes;
+  for (const note of partitionExportableNotes(notes).exportable) {
+    // Measured inside a small file, so its indentation counts. A few bytes over, never under.
+    const noteBytes = byteLength(JSON.stringify({ notes: [toExportedNote(note)] }, null, 2));
+    const part = parts[parts.length - 1];
+    if (part.length > 0 && (part.length === MAX_IMPORT_NOTES || bytes + noteBytes > maxBytes)) {
+      parts.push([note]);
+      bytes = emptyBytes + noteBytes;
+    } else {
+      part.push(note);
+      bytes += noteBytes;
+    }
+  }
+  return parts;
+}
+
+/** The JSON export as files the importer takes: one, or more for a large library. */
+export function exportNotesToJSONFiles(notes: Note[], tags: Tag[], maxBytes = MAX_IMPORT_FILE_SIZE): string[] {
+  return splitForImport(notes, exportNotesToJSON([], tags), maxBytes)
+    .map((part) => exportNotesToJSON(part, tags));
+}
+
+/** The sentence to show when an export took more than one file. Empty when it did not. */
+export function describeSplitExport(fileCount: number): string {
+  if (fileCount <= 1) return '';
+  return `Your export is in ${fileCount} files, because an import takes up to 1,000 notes or 10 MB at a time. Check that all ${fileCount} downloaded.`;
+}
+
 export function exportNotesToJSON(notes: Note[], tags: Tag[]): string {
   const { exportable } = partitionExportableNotes(notes);
 
   const exportData: ExportData = {
     version: 1,
     exportedAt: new Date().toISOString(),
-    notes: exportable.map((note) => ({
-      title: note.title,
-      content: note.content,
-      tags: note.tags.map((t) => t.name),
-      pinned: note.pinned,
-      createdAt: note.createdAt.toISOString(),
-      updatedAt: note.updatedAt.toISOString(),
-    })),
+    notes: exportable.map(toExportedNote),
     tags: tags.map((tag) => ({
       name: tag.name,
       color: tag.color,
@@ -230,7 +273,9 @@ export function exportFullAccountData(
     expiresAt: string | null;
     createdAt: string;
   }>,
-  profile: { displayName: string | null; email: string }
+  profile: { displayName: string | null; email: string },
+  /** Where share links find their titles, when `notes` is one part of the library. */
+  allNotes: Note[] = notes
 ): string {
   const { exportable } = partitionExportableNotes(notes);
 
@@ -241,20 +286,13 @@ export function exportFullAccountData(
       displayName: profile.displayName,
       email: profile.email,
     },
-    notes: exportable.map((note) => ({
-      title: note.title,
-      content: note.content,
-      tags: note.tags.map((t) => t.name),
-      pinned: note.pinned,
-      createdAt: note.createdAt.toISOString(),
-      updatedAt: note.updatedAt.toISOString(),
-    })),
+    notes: exportable.map(toExportedNote),
     tags: tags.map((tag) => ({
       name: tag.name,
       color: tag.color,
     })),
     shareLinks: shareLinks.map((share) => ({
-      noteTitle: notes.find(note => note.id === share.noteId)?.title || 'Untitled',
+      noteTitle: allNotes.find(note => note.id === share.noteId)?.title || 'Untitled',
       noteId: share.noteId,
       token: share.token,
       expiresAt: share.expiresAt,
@@ -263,6 +301,39 @@ export function exportFullAccountData(
   };
 
   return JSON.stringify(exportData, null, 2);
+}
+
+/**
+ * The full account export as files the importer takes. Every part carries the profile,
+ * all tags and all share links.
+ */
+export function exportAccountDataFiles(
+  notes: Note[],
+  tags: Tag[],
+  shareLinks: Parameters<typeof exportFullAccountData>[2],
+  profile: FullAccountExport['profile'],
+  maxBytes = MAX_IMPORT_FILE_SIZE
+): string[] {
+  const build = (part: Note[]) => exportFullAccountData(part, tags, shareLinks, profile, notes);
+  return splitForImport(notes, build([]), maxBytes).map(build);
+}
+
+/** Safari keeps only the last of several downloads started at once. */
+const DOWNLOAD_GAP_MS = 500;
+
+/**
+ * Download an export. More than one file gets `-part-1-of-3` before the extension. The
+ * first starts at once, while the click that asked for it still counts.
+ */
+export async function downloadExportFiles(files: string[], filename: string, mimeType: string): Promise<void> {
+  const dot = filename.lastIndexOf('.');
+  for (const [index, content] of files.entries()) {
+    if (index > 0) await new Promise((resolve) => setTimeout(resolve, DOWNLOAD_GAP_MS));
+    const name = files.length === 1
+      ? filename
+      : `${filename.slice(0, dot)}-part-${index + 1}-of-${files.length}${filename.slice(dot)}`;
+    downloadFile(content, name, mimeType);
+  }
 }
 
 /**

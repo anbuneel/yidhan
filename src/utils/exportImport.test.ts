@@ -17,6 +17,8 @@ import {
   MAX_TITLE_LENGTH,
   MAX_TAG_NAME_LENGTH,
   exportFullAccountData,
+  exportAccountDataFiles,
+  exportNotesToJSONFiles,
   partitionExportableNotes,
   describeOmittedNotes,
 } from './exportImport';
@@ -1202,5 +1204,44 @@ describe('exports leave out notes that could not be opened', () => {
 
     expect(backup.notes).toHaveLength(1);
     expect(backup.notes[0].title).toBe('readable');
+  });
+});
+
+describe('exports split to what the importer takes', () => {
+  const bytes = (text: string) => new TextEncoder().encode(text).length;
+  const notesOf = (count: number, content: string) => Array.from({ length: count }, (_, i) =>
+    createMockNote({ id: `n${i}`, title: `T${i}`, content }));
+  const titles = (files: string[]) => files.flatMap((file) => parseImportedJSON(file).notes.map((n) => n.title));
+
+  it('counts notes: 1,000 fit in one file, 1,001 do not', () => {
+    expect(exportNotesToJSONFiles(notesOf(1000, ''), [])).toHaveLength(1);
+    expect(exportNotesToJSONFiles(notesOf(1001, ''), [])).toHaveLength(2);
+  });
+
+  it('counts UTF-8 bytes with the tags in every part, and keeps every note in order', () => {
+    const notes = notesOf(40, `<p>${'நன்றி"\n'.repeat(20)}</p>`);
+    const tags = Array.from({ length: 40 }, (_, i) => createMockTag({ name: `tag ${i}` })); // over half a file
+    const files = exportNotesToJSONFiles(notes, tags, 5000);
+    expect(files.length).toBeGreaterThan(2);
+    for (const file of files) {
+      expect(bytes(file)).toBeLessThanOrEqual(5000);
+      expect(parseImportedJSON(file).tags).toHaveLength(40);
+    }
+    expect(titles(files)).toEqual(notes.map((n) => n.title));
+  });
+
+  it('gives a note too large for any file its own, and drops nothing', () => {
+    const notes = [...notesOf(2, 'x'), createMockNote({ title: 'big', content: 'x'.repeat(9000) })];
+    expect(titles(exportNotesToJSONFiles(notes, [], 5000))).toEqual(['T0', 'T1', 'big']);
+  });
+
+  it('writes one file, as before, when there is nothing to export', () => {
+    expect(exportNotesToJSONFiles([], [])).toHaveLength(1);
+  });
+
+  it('names a share link in every part, also when its note is in another part', () => {
+    const share = { noteTitle: '', noteId: 'n0', token: 't', expiresAt: null, createdAt: '2026-01-01T00:00:00Z' };
+    const files = exportAccountDataFiles(notesOf(1001, ''), [], [share], { displayName: null, email: 'a@b.c' });
+    expect(files.map((file) => JSON.parse(file).shareLinks[0].noteTitle)).toEqual(['T0', 'T0']);
   });
 });

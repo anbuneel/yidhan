@@ -5,6 +5,7 @@ import { hydrateFromServer, clearOfflineData, needsHydration } from '../services
 import { clearSyncState } from '../services/syncEngine';
 import { dropIfForgotten, endSession, forgetSession, isSessionRemoval } from '../services/endSession';
 import { reportReliabilityIssue } from '../utils/reliabilityTelemetry';
+import { onForeground } from '../utils/userPresence';
 import {
   cancelAccountDeletion,
   confirmAccountDeletionWithEmailOtp,
@@ -120,20 +121,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    let isCurrent = true;
+    // Until one read succeeds, nothing can tell the reader that the account is still going
+    // to be deleted. So a failed read is tried again: after a wait, when the connection is
+    // back, and when the app comes to the foreground.
+    let done = false;
+    let isReading = false;
+    let wait = 2_000;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
-    fetchAccountDeletionRequest().then(({ request, error }) => {
-      if (!isCurrent) return;
+    const stop = () => {
+      done = true;
+      clearTimeout(retryTimer);
+      window.removeEventListener('online', read);
+      stopForeground();
+    };
+
+    async function read() {
+      if (done || isReading) return;
+      isReading = true;
+      clearTimeout(retryTimer);
+      const { request, error } = await fetchAccountDeletionRequest()
+        .catch((error: unknown) => ({ request: null, error }));
+      isReading = false;
+      if (done) return;
       if (error) {
         console.warn('Failed to load account deletion status:', error);
+        retryTimer = setTimeout(read, wait);
+        wait = Math.min(wait * 2, 5 * 60_000);
         return;
       }
+      stop();
       setAccountDeletionRequest(request);
-    });
+    }
 
-    return () => {
-      isCurrent = false;
-    };
+    window.addEventListener('online', read);
+    const stopForeground = onForeground(read);
+    void read();
+
+    return stop;
   }, [userId]);
 
   // Hydrate offline database from server

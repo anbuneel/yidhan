@@ -48,28 +48,22 @@ export interface BackupRestore {
 // (shell-size plan A5). Each failure to load says so and suggests a reload; nothing
 // reloads by itself, because held saves live only in memory.
 const loadExportCode = () => loadOnDemand(() => import('../utils/exportImport'));
+const loadSaveCode = () => loadOnDemand(() => import('../utils/saveExport'));
 const loadBackupCode = () => loadOnDemand(() => import('../utils/encryptedBackup'));
 const loadImportCode = () => loadOnDemand(() => import('../utils/importFile'));
 
-type ExportCode = Awaited<ReturnType<typeof loadExportCode>>;
+type SaveCode = Awaited<ReturnType<typeof loadSaveCode>>;
 
-async function withExportCode(run: (code: ExportCode) => void): Promise<void> {
-  let code: ExportCode;
+async function withSaveCode(run: (code: SaveCode) => void): Promise<void> {
+  let code: SaveCode;
   try {
-    code = await loadExportCode();
+    code = await loadSaveCode();
   } catch (error) {
     console.error('Export code failed to load:', error);
     toast.error('Export could not load. Reload the page and try again.');
     return;
   }
   run(code);
-}
-
-/** An export that quietly omits notes is worse than one that says it did (item 41). */
-function reportOmittedFromExport(code: ExportCode, noteList: Note[]) {
-  const { omittedCount } = code.partitionExportableNotes(noteList);
-  const message = code.describeOmittedNotes(omittedCount);
-  if (message) toast(message, { duration: 6000, icon: '\u26A0\uFE0F' });
 }
 
 export function useImport({
@@ -92,28 +86,12 @@ export function useImport({
 
   // Export to JSON
   const handleExportJSON = useCallback(() => {
-    void withExportCode((code) => {
-      const json = code.exportNotesToJSON(notes, tags);
-      const now = new Date();
-      const date = now.toISOString().split('T')[0];
-      const time = now.toTimeString().slice(0, 8).replace(/:/g, ''); // HHMMSS
-      code.downloadFile(json, `yidhan-backup-${date}-${time}.json`, 'application/json');
-      reportOmittedFromExport(code, notes);
-    });
+    void withSaveCode((code) => { void code.saveJSONExport(notes, tags); });
   }, [notes, tags]);
 
   // Export to Markdown
   const handleExportMarkdown = useCallback(() => {
-    void withExportCode((code) => {
-      // downloadMarkdownZip returns a promise, so a throw inside it arrives as a
-      // rejection rather than synchronously. Unhandled, the export would fail
-      // with no sign at all: the one outcome a backup must never have.
-      code.downloadMarkdownZip(notes).catch((error: unknown) => {
-        console.error('Markdown export failed:', error);
-        toast.error('Could not save the Markdown export');
-      });
-      reportOmittedFromExport(code, notes);
-    });
+    void withSaveCode((code) => { void code.saveMarkdownExport(notes); });
   }, [notes]);
 
   // Import file (JSON, Markdown, or a decrypted `.yidhan` payload)
