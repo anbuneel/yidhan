@@ -20,5 +20,15 @@ kotlin {
 }
 
 dependencies {
+    implementation(libs.jsoup)
+
     testImplementation(libs.kotlin.test.junit)
+    testImplementation(libs.kotlinx.serialization.json)
+}
+
+tasks.test {
+    // A changed fixture must run the tests again.
+    inputs.dir("../../tests/contract-fixtures")
+        .withPropertyName("contractFixtures")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }

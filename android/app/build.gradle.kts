@@ -24,6 +24,10 @@ android {
         sourceCompatibility = JavaVersion.toVersion(libs.versions.jvmTarget.get())
         targetCompatibility = JavaVersion.toVersion(libs.versions.jvmTarget.get())
     }
+    testOptions {
+        // Robolectric reads the merged manifest and resources.
+        unitTests.isIncludeAndroidResources = true
+    }
     lint {
         // One run covers the app, store and supabase.
         checkDependencies = true
@@ -43,6 +47,12 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.ui.tooling.preview)
     debugImplementation(libs.compose.ui.tooling)
+    // The empty activity the Compose tests draw in.
+    debugImplementation(libs.compose.ui.test.manifest)
 
     testImplementation(libs.kotlin.test.junit)
+    // Draws the real Compose screens on the JVM.
+    testDebugImplementation(platform(libs.compose.bom))
+    testDebugImplementation(libs.compose.ui.test.junit4)
+    testDebugImplementation(libs.robolectric)
 }
