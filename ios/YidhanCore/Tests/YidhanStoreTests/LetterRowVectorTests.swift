@@ -6,7 +6,7 @@ import Testing
 
 // 172-3: letters the phone made, for the web to open.
 //
-// `Fixtures/swift-letter-rows.json` holds letters as the fake server's `note_shares`
+// `tests/contract-fixtures/swift-letter-rows.json` holds letters as the fake server's `note_shares`
 // table held them after the real `LetterSheetModel` and `SupabaseLetterServer` made
 // them, with the link the sheet showed and the note they were made from. The Vitest
 // file `src/components/SwiftLetterRows.test.tsx` opens each one with the web's own
@@ -17,9 +17,12 @@ import Testing
 // variable, this test checks that the committed file still opens here.
 
 private let fileURL = URL(fileURLWithPath: #filePath)
-    .deletingLastPathComponent()
-    .deletingLastPathComponent()
-    .appendingPathComponent("Fixtures/swift-letter-rows.json")
+    .deletingLastPathComponent() // YidhanStoreTests
+    .deletingLastPathComponent() // Tests
+    .deletingLastPathComponent() // YidhanCore
+    .deletingLastPathComponent() // ios
+    .deletingLastPathComponent() // the repo root
+    .appendingPathComponent("tests/contract-fixtures/swift-letter-rows.json")
 
 @MainActor
 @Suite("Swift letter rows", .serialized)

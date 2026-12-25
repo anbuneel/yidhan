@@ -19,7 +19,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { find, tokenize } from 'linkifyjs';
 
-const OUTPUT_PATH = 'ios/YidhanCore/Tests/Fixtures/linkify-vectors.json';
+const OUTPUT_PATH = 'tests/contract-fixtures/linkify-vectors.json';
 const LINKIFY_PATH = 'node_modules/linkifyjs/dist/linkify.mjs';
 
 const HAND = [

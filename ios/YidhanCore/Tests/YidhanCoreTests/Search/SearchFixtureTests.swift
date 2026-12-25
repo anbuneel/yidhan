@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import YidhanCore
 
-// The shared search fixture, `Fixtures/search-ranking.json`: made-up notes and queries
+// The shared search fixture, `tests/contract-fixtures/search-ranking.json`: made-up notes and queries
 // with the order and highlighted terms the web's MiniSearch gives. The web checks the
 // same file in `src/hooks/useNoteSearch.fixture.test.ts`.
 

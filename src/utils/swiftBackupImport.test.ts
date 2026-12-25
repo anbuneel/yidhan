@@ -1,7 +1,7 @@
 /**
  * Encrypted backups written by the iOS app, restored with the web's importer.
  *
- * `ios/YidhanCore/Tests/Fixtures/swift-backup-files.json` is written by the Swift tests
+ * `tests/contract-fixtures/swift-backup-files.json` is written by the Swift tests
  * (`SwiftBackupFixtureTests.swift`) from the phone's backup writer. Each file must:
  *
  * - open with `openEncryptedBackup` under its passphrase, and not under another;
@@ -54,7 +54,7 @@ interface Fixture {
 }
 
 const fixture: Fixture = JSON.parse(
-  readFileSync(resolve(__dirname, '../../ios/YidhanCore/Tests/Fixtures/swift-backup-files.json'), 'utf8'),
+  readFileSync(resolve(__dirname, '../../tests/contract-fixtures/swift-backup-files.json'), 'utf8'),
 );
 
 function caseNamed(name: string): FixtureCase {

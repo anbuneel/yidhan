@@ -24,7 +24,7 @@ jobs:
 
       # Asks git, not the event. GitHub leaves the per-commit file lists out of the push
       # event it gives Actions, so a rule built on `github.event.commits.*.modified` is
-      # always false. Tests read README.md, PRODUCT.md and the iOS fixtures, so those count.
+      # always false. Tests read README.md and PRODUCT.md, so those count.
       # If the previous commit cannot be fetched, the tests run.
       - name: Decide whether this push needs the full tests
         id: scope
@@ -39,7 +39,7 @@ jobs:
             while IFS= read -r file; do
               case "$file" in
                 '') ;;
-                README.md | PRODUCT.md | ios/*/Fixtures/*) full_tests=true ;;
+                README.md | PRODUCT.md) full_tests=true ;;
                 docs/* | ios/*) ;;
                 */*) full_tests=true ;;
                 *.md) ;;

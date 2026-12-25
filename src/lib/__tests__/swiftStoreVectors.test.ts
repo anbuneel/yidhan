@@ -1,7 +1,7 @@
 /**
  * Accounts the iPhone app wrote, opened with the web code (169-1, 169-5).
  *
- * `ios/YidhanCore/Tests/Fixtures/swift-store-vectors.json` holds four accounts as a
+ * `tests/contract-fixtures/swift-store-vectors.json` holds four accounts as a
  * fake auth server held them after the iOS session and its Supabase metadata store
  * wrote to them (`StoreVectorTests.swift`): a migration, a key-check upgrade followed by
  * a migration, a recovery re-wrap under a new passphrase, and a new account set up on
@@ -53,7 +53,7 @@ interface StoreAccount {
 }
 
 const file = JSON.parse(
-  readFileSync(resolve(process.cwd(), 'ios/YidhanCore/Tests/Fixtures/swift-store-vectors.json'), 'utf8')
+  readFileSync(resolve(process.cwd(), 'tests/contract-fixtures/swift-store-vectors.json'), 'utf8')
 ) as { accounts: StoreAccount[] };
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
