@@ -246,8 +246,8 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 
 | Session | Lands | Model, effort | Route | Builds | Needs | Status |
 |---|---|---|---|---|---|---|
-| K0-1 | Contract document, shared fixture path | Opus, medium | PR | cloud | — | running |
-| K1-1 | Gradle project, empty app, `android.yml`, build guide | Opus, medium | PR | SDK | — | running |
+| K0-1 | Contract document, shared fixture path | Opus, medium | PR | cloud | — | review, #413 |
+| K1-1 | Gradle project, empty app, `android.yml`, build guide | Opus, medium | PR | SDK | — | review, #412 |
 | K2-1 | Wire format, keys, key checks, note cipher and hash, Argon2id spike | Opus, high | PR | cloud | K0-1, K1-1 | todo |
 | K2-2 | Vault procedures, recovery key text, passphrase policy | Opus, high | PR | cloud | K2-1 | todo |
 | K2-3 | Letters, backup envelope, key memory, three-way CI | Opus, high | PR | cloud | K2-2 | todo |
@@ -311,7 +311,9 @@ environment once D6 adds it); `device` needs a real phone for its evidence.
 - The two-device test.
 - Supabase dashboard settings: the redirect URL for the Android deep link.
 - Applying a migration by hand, if one turns out to be needed. None is planned.
-- Merging a PR. An agent merges only when asked.
+- Merging: the owner's rule from 2026-12-25 is that a PR in this plan merges once both
+  bot reviews are complete, every finding is resolved, and CI is green. The
+  orchestrator checks all three and merges (squash). A build session never merges.
 
 ## Milestones
 
@@ -503,11 +505,15 @@ whose **Needs** are all `done`, it:
    the table, and the repository attached. Sessions with nothing between them start
    in one step and run at the same time. Sessions that commit direct to `main` run one
    at a time.
-2. Ends its turn. It does not poll. A finished session reports back, and a failed one
-   raises an event.
+2. Ends its turn. A finished session reports back, and a failed one raises an event.
+   It also checks in on a schedule, hourly, as the owner asked on 2026-12-25: it lists
+   the child sessions and the open PRs with their CI state, and tells the owner what
+   is ready to merge, what is running and what is stuck. A check-in reads no
+   transcripts.
 3. Reads the report, checks it against the PR's diff and CI, and sets the row's
    **Status** in this file and on the tracker.
-4. Stops for the owner where the brief says so, and at every merge.
+4. Merges the PR under the owner's rule (see **Steps that need the owner**), and stops
+   for the owner where the brief says so.
 
 The owner can also run a session by hand: open a new session, pick the model and
 effort from the table, and paste the launch prompt.
@@ -578,7 +584,8 @@ its context before it has built anything.
    orchestrator opens the second half as a new row.
 10. **The orchestrator stays small.** It keeps the table and the reports, not diffs.
     It restarts from this file at each milestone's end.
-11. **Never poll.** Not a sub-agent, not CI, not a child session.
+11. **Build sessions never poll.** Not a sub-agent, not CI. Only the orchestrator
+    checks in, on its schedule.
 
 ## Session briefs
 
