@@ -758,9 +758,12 @@ struct VectorAccounts: Decodable {
 
     static let all: [Account] = {
         let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent("Fixtures/web-vectors.json")
+            .deletingLastPathComponent() // YidhanSupabaseTests
+            .deletingLastPathComponent() // Tests
+            .deletingLastPathComponent() // YidhanCore
+            .deletingLastPathComponent() // ios
+            .deletingLastPathComponent() // the repo root
+            .appendingPathComponent("tests/contract-fixtures/web-vectors.json")
         do {
             return try JSONDecoder().decode(File.self, from: Data(contentsOf: url)).vault.accounts
         } catch {

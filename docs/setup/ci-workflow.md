@@ -15,7 +15,7 @@ iOS-related path changes. See **iOS workflow** below.
 | Change Type | fast-checks | full-tests | service-worker | e2e |
 |-------------|-------------|------------|----------------|-----|
 | Docs only (`docs/**`, root `*.md` except `README.md` and `PRODUCT.md`) | ~1min | Skipped | ~1min | ~3min |
-| iOS only (`ios/**` except `Fixtures/`) | ~1min | Skipped | ~1min | ~3min |
+| iOS only (`ios/**`) | ~1min | Skipped | ~1min | ~3min |
 | Anything else (`src/**`, config, migrations) | ~1min | Runs | ~1min | ~3min |
 | Pull Request (any files) | ~1min | Runs | ~1min | ~3min |
 
@@ -78,10 +78,10 @@ Runs on every qualifying push/PR. Quick validation that catches most issues.
 Runs after fast-checks pass, only when needed:
 
 - **All PRs** - Ensures PR code is tested before merge
-- **Pushes to `main`**, unless every changed file is one no test reads: `docs/`, `ios/`
-  outside `Fixtures/`, and Markdown at the repo root. `README.md`, `PRODUCT.md` and the iOS
-  fixtures are read by tests, so they count. If a new test reads another file from the
-  skipped set, add that file to the step.
+- **Pushes to `main`**, unless every changed file is one no test reads: `docs/`,
+  `ios/`, and Markdown at the repo root. `README.md` and `PRODUCT.md` are read by tests,
+  so they count, and so do the shared fixtures in `tests/contract-fixtures/`. If a new
+  test reads another file from the skipped set, add that file to the step.
 
 The `Decide whether this push needs the full tests` step in `fast-checks` makes the choice.
 It compares the push with the commit before it, and runs the tests if it cannot.
@@ -152,7 +152,7 @@ A separate workflow for the native app under `ios/` (`docs/setup/ios-build.md`).
 - **`generated-files`** (Ubuntu, about a minute): `npm run theme:generate -- --check`
   fails if `src/index.css` or `ios/Yidhan/Theme/Theme.generated.swift` is stale against
   `src/themes/`. `npm run vectors:generate -- --check` fails if
-  `ios/YidhanCore/Tests/Fixtures/web-vectors.json` is stale against the web crypto code.
+  `tests/contract-fixtures/web-vectors.json` is stale against the web crypto code.
 - **`build`** (`xcode-27` runner, Xcode 27.2 selected): `swift test` in
   `ios/YidhanCore`, then `xcodebuild build` of the `Yidhan` scheme for
   `generic/platform=iOS Simulator` with `CODE_SIGNING_ALLOWED=NO` and a fresh
@@ -165,8 +165,9 @@ A separate workflow for the native app under `ios/` (`docs/setup/ios-build.md`).
   `swift-vectors.json` is `src/lib/__tests__/swiftVectors.test.ts`, which runs in
   `ci.yml` with the other unit tests.
 
-It triggers on PRs to `main` and pushes to `main` that touch `ios/**`, the web paths in the
-iOS plan's CI scope (`src/lib/**`, `src/utils/**`, `src/services/**`,
+It triggers on PRs to `main` and pushes to `main` that touch `ios/**`, the shared fixtures
+(`tests/contract-fixtures/**`), the web paths in the client contract's CI scope
+(`src/lib/**`, `src/utils/**`, `src/services/**`,
 `supabase/migrations/**`, `scripts/crypto-vectors.mjs`), `package.json` and
 `package-lock.json`, `src/components/ShareModal.tsx`, the note HTML corpus's inputs
 (`scripts/note-html-corpus.mjs`, `src/test/noteHtmlPipeline.ts`,

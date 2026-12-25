@@ -1,7 +1,7 @@
 /**
  * Golden vectors from the iOS crypto core, read with the web code.
  *
- * `ios/YidhanCore/Tests/Fixtures/swift-vectors.json` is written by the Swift tests
+ * `tests/contract-fixtures/swift-vectors.json` is written by the Swift tests
  * (`SwiftVectorTests.swift`). Every entry here must open, verify or re-derive with
  * `src/lib/`, so a note or key the iPhone app writes is one the web can read. The
  * other direction is `scripts/crypto-vectors.mjs` and the Swift `WebVectorTests`.
@@ -169,7 +169,7 @@ interface SwiftVectors {
 }
 
 const vectors = JSON.parse(
-  readFileSync(resolve(process.cwd(), 'ios/YidhanCore/Tests/Fixtures/swift-vectors.json'), 'utf8')
+  readFileSync(resolve(process.cwd(), 'tests/contract-fixtures/swift-vectors.json'), 'utf8')
 ) as SwiftVectors;
 
 const OTHER_ID = '99999999-9999-4999-8999-999999999999';

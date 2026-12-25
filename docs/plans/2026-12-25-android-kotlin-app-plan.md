@@ -69,7 +69,7 @@ run the app: there was no Android SDK in the session and no phone.
 
 - Letter links are built from the page origin, `https://localhost` in the WebView
   (`ShareModal.tsx`). So are the OAuth and password reset redirects
-  (`AuthContext.tsx`). This is roadmap item 170.
+  (`AuthContext.tsx`). This was roadmap item 170.
 - `android:allowBackup="true"`. Android's backup can copy the WebView's storage,
   which holds the key when "Remember this browser" is on.
 - No Content-Security-Policy applies in the app. The policy lives in `vercel.json`.
@@ -105,11 +105,11 @@ alternatives are in **Open questions**, item 2.
 
 ## Web behaviours to match
 
-The iOS plan's section of the same name lists the behaviours the web settled on
-2026-12-12: the caret opens in the body, an untitled note shows its first line as its
+`docs/reference/client-contract.md` lists, under the same heading, the behaviours the
+web settled on 2026-12-12: the caret opens in the body, an untitled note shows its first line as its
 title, delete is not a standing button, and the rest. Android follows that list. Where
 iOS has since changed a behaviour, the iOS code and `docs/ui-layout.md` win over the
-list. K0 moves the list into the contract document.
+list.
 
 ## Architecture
 
@@ -144,10 +144,9 @@ list. K0 moves the list into the contract document.
 
 ## The encryption contract
 
-The contract is the iOS plan's section of this name, plus its **Before any write**,
-**Queue and batches**, **Writes** and **Pulls** rules under milestone 168. K0 moves
-them to a document under `docs/reference/` that all three clients cite. This plan does
-not restate them.
+The contract is `docs/reference/client-contract.md`, which all three clients cite: the
+section of this name there, plus its sync rules (**Before any write**, **Queue and
+batches**, **Writes** and **Pulls**). This plan does not restate them.
 
 What follows is only what differs in Kotlin: places where a plausible Kotlin or JVM
 default produces data the web cannot read, or loses access to data it could read.
@@ -203,8 +202,7 @@ Each gets a vector or a test in K2.
   ones. Kotlin decrypts every web and Swift vector; the web and Swift each decrypt
   every Kotlin vector.
 - The same holds for the note HTML corpus, the backup files, the letter rows, the
-  stored rows and the Markdown export fixtures in `ios/YidhanCore/Tests/Fixtures/`.
-  K0 moves the shared fixtures to a path that is not under `ios/`.
+  stored rows and the Markdown export fixtures, all in `tests/contract-fixtures/`.
 
 **CI scope.** A new `android.yml`, path-filtered like `ios.yml`, on `android/**` and
 the same web paths the contract depends on. `ios.yml` gains the Kotlin vector file and

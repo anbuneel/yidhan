@@ -40,9 +40,12 @@ enum RestoreKit {
 
     private static let fixture: Fixture = {
         let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent("Fixtures/web-backup-restore.json")
+            .deletingLastPathComponent() // YidhanStoreTests
+            .deletingLastPathComponent() // Tests
+            .deletingLastPathComponent() // YidhanCore
+            .deletingLastPathComponent() // ios
+            .deletingLastPathComponent() // the repo root
+            .appendingPathComponent("tests/contract-fixtures/web-backup-restore.json")
         return try! JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url))
     }()
 

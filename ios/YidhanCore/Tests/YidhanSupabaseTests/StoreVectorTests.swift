@@ -6,7 +6,7 @@ import Testing
 
 // 169-1: what the Swift store writes, for the web to open.
 //
-// `Fixtures/swift-store-vectors.json` holds four accounts as the fake server held them
+// `tests/contract-fixtures/swift-store-vectors.json` holds four accounts as the fake server held them
 // after the real AppSession and the real Supabase store wrote to them: a migration, a
 // key-check upgrade followed by a migration, a recovery re-wrap, and (169-5) a new
 // account set up on the phone from nothing. The Vitest file
@@ -18,9 +18,12 @@ import Testing
 // variable, this test checks that the committed file still opens here.
 
 private let fileURL = URL(fileURLWithPath: #filePath)
-    .deletingLastPathComponent()
-    .deletingLastPathComponent()
-    .appendingPathComponent("Fixtures/swift-store-vectors.json")
+    .deletingLastPathComponent() // YidhanSupabaseTests
+    .deletingLastPathComponent() // Tests
+    .deletingLastPathComponent() // YidhanCore
+    .deletingLastPathComponent() // ios
+    .deletingLastPathComponent() // the repo root
+    .appendingPathComponent("tests/contract-fixtures/swift-store-vectors.json")
 
 private let newPassphrase = "Fake ios passphrase 05"
 

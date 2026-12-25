@@ -61,7 +61,7 @@ AES-GCM and HMAC come from CryptoKit.
 
 The web and the iPhone app must produce the same bytes for every key, key check, note,
 vault, letter (share link) and encrypted backup. Two files under
-`ios/YidhanCore/Tests/Fixtures/` hold that, one for each direction. Every secret in them
+`tests/contract-fixtures/` hold that, one for each direction. Every secret in them
 is fake.
 
 | File | Written by | Read by |

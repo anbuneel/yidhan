@@ -1,0 +1,229 @@
+date). The iPhone screens should behave the same way, so a note looks the same on both.
+
+- **A note opens with the caret in the body.** A blank note too. The title is optional.
+- **An untitled note shows its first line as its title** in the list, cut near 80
+  characters at a word end. Display only: the stored title stays empty, so do not write
+  the first line into the payload.
+- **Delete is not a standing button in the editor.** On the web it is the last item in
+  the "Note actions" menu. Use the iOS equivalent, not a toolbar trash icon.
+- **A long preview ends with an ellipsis.** Note text is never faded.
+- **An empty search says "No matching notes"** and offers a way to clear it.
+- **Sharing says "Stop sharing", not "Revoke".**
+- **Exports say they are not encrypted.**
+- **Cards are the default, and List is the other choice**, as on the web. A card is the
+  white sheet with the leaf corner, the title, up to five lines of preview, two tag names
+  and the date. A row is the title, one line of preview, one tag and the date
+  (`docs/ui-layout.md`, Note Card and List Row). The View menu sits in the library's top
+  bar; the choice is remembered per account on the device under the web's key
+  (`DECISIONS.md`, 2026-12-15). This replaces "a native list is the natural default on
+  iPhone".
+- **Search, New note and the tag filter sit at the bottom of the library.** From iOS 26
+  search and New note share the bottom toolbar row, with the tag words above it. Before
+  iOS 26 search stays at the top (`DECISIONS.md`, 2026-12-15).
+
+## The encryption contract
+
+The Swift code must reproduce `src/lib/encryption.ts`, `vaultKey.ts`,
+`vaultMetadata.ts`, `recoveryKey.ts`, `recoveryKeyFormat.ts` and
+`src/utils/encryptedBackup.ts` exactly, and the service procedures in
+`src/services/vaultUnlock.ts`, `accountSetup.ts` and `recoveryKit.ts` that call them.
+Each line below is a place where a plausible Swift default produces data the web
+cannot read, or loses access to data it could read.
+
+**Wire format**
+
+- Every AES-256-GCM ciphertext is stored as `ciphertext || 16-byte tag`, standard
+  base64, with the 12-byte IV in its own field. CryptoKit's `SealedBox.combined` puts
+  the nonce in front, and `.ciphertext` leaves the tag off: use
+  `sealedBox.ciphertext + sealedBox.tag`, and split the last 16 bytes off on decrypt.
+- UUIDs are lowercase in every AAD and every stored id. Swift's `uuidString` is
+  uppercase, so lowercase it before use. Tests include mixed-case input.
+- Binary values are standard base64, except share tokens and the share key, which are
+  unpadded base64url.
+- A passphrase is its UTF-8 bytes as typed: no trim, no Unicode normalisation
+  (hash-wasm does none). Vectors include a non-ASCII passphrase in composed and
+  decomposed forms, which must derive different keys.
+- A new passphrase (setup, recovery reset, change) must pass the web's policy
+  (`validatePassphrasePolicy`): at least 12 UTF-16 code units, at least two character
+  classes, and a strength score of at least 2 from `evaluatePassphraseStrength`. Port
+  both functions, with vectors from the web for passing and failing passphrases.
+
+**Keys**
+
+- Legacy derivation: Argon2id over the passphrase and the 16-byte `encryption_salt`,
+  64 bytes out. The first 32 bytes are the AES-256-GCM key, the last 32 the
+  HMAC-SHA-256 key.
+- Vault: a 32-byte KEK from Argon2id over a 16-byte `kekSalt`; the 64-byte `K` wrapped
+  with AES-256-GCM, AAD `vault:<userId>:<wrapVersion>`.
+- Recovery wrap: the 32-byte recovery key is the AES-256-GCM key itself, **with no
+  Argon2id**. It wraps the same `K` with AAD `vault-recovery:<userId>:<recoveryVersion>`.
+- A vault or recovery wrap that reads as `unsupported` or `malformed`
+  (`vaultMetadata.ts`) is never overwritten.
+- **Legacy fallback** (`vaultUnlock.ts`, `DECISIONS.md` 2026-11-08): when the vault is
+  `malformed` or `unsupported`, or does not open with the passphrase, try the legacy
+  derivation. Unlock only if the legacy key check verifies, and never replace the
+  vault. Permission to unlock and permission to migrate are separate decisions.
+
+**Key checks**
+
+- The plaintext is the sentinel `yidhan-key-check-v1`, encrypted under the AES half
+  of `K`, never under the KEK.
+- Format v1 has no AAD. Format v2 uses AAD `yidhan-key-check:<userId>:v2`.
+- **`vault.keyCheck` always uses format v2.** `vault.keyCheckVersion` is a generation
+  counter that starts at 1 and rises with every key change; it is not the format.
+  Reading 1 as format v1 fails every vault unlock.
+- `encryption_key_check` on an unmigrated account carries its own format version,
+  stored as a string, a number or not at all (`parseKeyCheckVersion`). An unknown
+  version refuses to unlock.
+- Every restore path verifies the key check before unlocking, Face ID included.
+- A re-wrap keeps `K`, so a key check made before a passphrase change still verifies
+  after it. Only `keyCheckVersion` shows that the passphrase changed (see 106).
+
+**Metadata writes**
+
+Account metadata is written by the service procedures, not by the `vaultKey.ts`
+functions alone. Port those procedures and their checks.
+
+- Read fresh metadata with `getUser()` immediately before every write. Merge the
+  change into the raw object (`{ ...fresh.raw, ...next }`) so fields this build does
+  not know survive. Never decode `vault` into a Codable struct and encode it back, and
+  never write cached metadata.
+- Before writing a re-wrap, compare `vault.wrappedKey` with fresh metadata. If another
+  device changed it, stop and say so (`recoveryKit.ts`).
+- A re-wrap is one write: the new wrap, `wrapVersion` and `keyCheckVersion` each up by
+  one, **the recovery wrap carried over** (`rewrapVault` returns a vault without it),
+  and `retiredLegacyKeyCheck`. Without the retired check, the old passphrase still
+  unlocks a migrated account through the legacy fallback. Read back afterwards and
+  confirm the new wrap is stored.
+- New account setup (`accountSetup.ts`): refuse if `encryption_salt` already exists,
+  because another device finished first. Confirm the recovery wrap reopens to `K`.
+  Write `encryption_salt`, `retiredLegacyKeyCheck`, `encryption_version: 1` and the
+  vault with its recovery wrap in one write, then read back.
+- Roadmap #136 moves the vault out of `user_metadata` into a table. iOS reads and
+  writes the vault through one adapter, so the move changes one file. The order of
+  #136 against the first App Store build is open question 4, decided before 169.
+
+**Notes**
+
+- Title and content as one JSON blob, AES-256-GCM, 12-byte random IV, AAD
+  `<noteId>:<userId>`.
+- Content hash: HMAC-SHA-256 over `JSON.stringify({ title, content })`, stored as
+  standard base64. **Swift's `JSONEncoder` does not produce the same bytes**: it
+  escapes `/` and does not promise key order. Write the two-key JSON by hand with
+  ECMAScript's string escaping: `\"`, `\\`, `\b`, `\f`, `\n`, `\r`, `\t`, other
+  characters below U+0020 as lowercase `\u00xx`, and nothing else escaped. Vectors
+  cover slashes, quotes, control characters, emoji and non-Latin text.
+- A decrypted blob containing a lone surrogate (`\udxxx`) fails Swift's JSON decoder.
+  Treat that note as locked: show the locked card, never save over it.
+- Title rule: trim, then refuse more than 200 UTF-16 code units. The title is plain
+  text, stored as typed and shown as text. Content is capped at 500,000 UTF-16 code
+  units. Count with `utf16.count`, not `count`. A title iOS stores over the limit makes
+  every web save of that note fail. Vectors come from the web code.
+- **#174 made this rule true on the web (merged 2026-12-12, #326).** Before it,
+  `validateNoteTitle` ran the title through DOMPurify, which returns HTML: `a < b & c`
+  was stored as `a &lt; b &amp; c` and shown that way, and `if a<b then` was stored as
+  `if a`. Matching that in Swift would have needed a browser-grade HTML tokenizer. Titles
+  already stored with entities are shown as stored, as the web shows them now.
+
+**Letters**
+
+- A fresh 32-byte key per share, AAD `share:<token>:v1`. The token is 16 random
+  bytes as unpadded base64url. The link is `/s/<token>[/<slug>]#k=<43 characters>`.
+- The payload is `{ version: 1, title, content, tags: [{ name, color }], sharedAt }`
+  with `sharedAt` in ISO 8601; the stored record has `version: 1`.
+- `note_shares` holds one row per note, revoked and expired rows included
+  (`unique(note_id)`). Sharing a note that has a row updates it with a new token, new
+  ciphertext and `revoked_at: null`, so the old link stops working (`createNoteShare`
+  in `notes.ts`). Revoking sets `revoked_at`. The IV column is `iv`, not
+  `encryption_iv`. The public reads a letter only through `fetch_shared_note`.
+- Expiry is 1, 7 or 30 days, capped at 30 by the database. A device clock running
+  ahead makes a 30-day letter fail the cap with `23514`; allow for that and test it.
+
+**Encrypted backups**
+
+- `.yidhan` files (`encryptedBackup.ts`): envelope format `yidhan-backup`, version 1,
+  its own backup passphrase, a fresh salt, a 32-byte Argon2id output used directly as
+  the AES-256-GCM key, and AAD `yidhan-backup:<formatVersion>:<salt string as written
+  in the file>`.
+- KDF parameters are read from the file, memory in KiB, and refused outside the web's
+  bounds. The decrypted payload is the version 2 account export.
+- The backup reader accepts up to 50 MiB, but the web's import screen refuses any file
+  over 10 MiB before it checks for a backup (`useImport.ts`). A backup larger than
+  10 MiB does not import on the web today. That is a web bug, #175.
+
+**Recovery key text**
+
+- 32 bytes as 52 unpadded RFC 4648 base32 characters, in groups of four.
+- The parser ignores case, spaces and hyphens, reads `0`, `1`, `8` as `O`, `I`, `B`,
+  and rejects a final character whose four spare bits are not zero.
+
+**Golden vectors, both ways.** `scripts/crypto-vectors.mjs` runs the web code with
+fixed salts and IVs and writes `tests/contract-fixtures/web-vectors.json`.
+Swift tests decrypt and re-derive every vector. Swift writes `swift-vectors.json`;
+a Vitest test decrypts those with the web code. The vectors cover every item above,
+including new-account, migration, re-wrap, backup envelope and title outputs.
+
+**CI scope.** Both vector suites and the HTML corpus run on every PR, and every push to
+`main`, that touches `ios/`, `src/lib/`, `src/utils/` (sanitize, validation, export,
+backup), `src/services/` (sync, notes, vault), `supabase/migrations/` or
+`scripts/crypto-vectors.mjs`. A change on either side can break the other.
+
+## Sync rules
+
+**Before any write**
+
+- Port the schema guard (`schemaVersion.ts`) with iOS's own required version. A
+  database known to be behind blocks writes; an unreachable one allows offline work.
+  A migration iOS depends on bumps both versions, and `verify_migration_state.sql`
+  reads `applied` before that build ships.
+
+**Queue and batches**
+
+- Writes go to the local store and a queue first; the queue survives app kill.
+- A batch ends when an entry crosses between entities and noteTag links, **and** when
+  the same `entityType:entityId` appears again. **Batches run one after another**;
+  within one batch, up to 6 entries run at once (`SYNC_BATCH_CONCURRENCY_LIMIT`).
+- Retries stop at 5 (`MAX_SYNC_RETRIES`). Retryable errors are classified by
+  structured code (HTTP, Postgres, PostgREST, `URLError`), never by message text:
+  `23503` (a noteTag racing its parent) retries; `23505` on a `note_tags` insert is
+  ignored.
+- Stale entries (over 24 h, 3 or more retries, non-create) auto-block.
+- Creates check first whether the row already exists, so a retried create does not
+  duplicate.
+
+**Writes**
+
+- Note inserts and updates send `title: ''` and `content: ''`, and leave out
+  `user_id`; the database fills it from `auth.uid()`.
+- **Insert mapping:** send `created_at` and `display_updated_at` from the client;
+  never send `updated_at`. The database sets it to now, which puts an imported note
+  ahead of every other device's pull cursor. An old `updated_at` would put it behind,
+  and that device would never pull it; the membership scan only reconciles deletions.
+- Updates filter on `updated_at` equal to the server's **raw** timestamp string.
+  Parsing it to a `Date` drops Postgres microseconds and breaks the comparison.
+- A zero-row update re-reads the server row and handles four cases: RLS hid the
+  returned row (retry, never reinsert); the content changed (conflict); only metadata
+  changed (`pinned`, `deleted_at`, `display_updated_at`; merge once and retry); the
+  row is gone (rebuild from the local encrypted record).
+- A rebuild re-queues the note's tag links, which the server's cascade deleted, and
+  clears queued creates for that note (`settleRebuiltNote`).
+- No conflict is raised when the content hashes match.
+- Tags are `UNIQUE(user_id, name)`. The web checks for an existing tag by id only, so
+  the same name created offline on two devices fails with `23505` and blocks. iOS does
+  better: on `23505` for a tag create, fetch the server tag with that name, re-point
+  local note links to its id, and drop the local duplicate. A tag colour must be a
+  `TAG_COLORS` key.
+
+**Pulls**
+
+- `fullSync` runs pull then push under one lock. `pauseSync` and `resumeSync` stop it
+  during key changes.
+- Notes and tags pull independently. The pull cursor comes from synced rows only, and
+  falls back to a full pull when a confirmed content hash is missing.
+- Every pull scans all note ids and all tag ids, paginated, and deletes local synced
+  rows the server no longer has. **If any page fails, nothing is deleted.**
+- `reconcileNoteTags` runs a full paginated scan on every pull.
+- Plaintext server or local rows fail the read closed.
+- `display_updated_at` is tracked apart from the server's `updated_at`. A trigger sets
+  it to now on any update that leaves it unchanged, so pin and trash move it.
+- "Synced" only after a server-confirmed content hash.

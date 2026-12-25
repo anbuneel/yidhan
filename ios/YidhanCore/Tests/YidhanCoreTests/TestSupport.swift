@@ -111,9 +111,12 @@ func flippingBit(_ base64: String, byte index: Int) -> String {
 
 enum Fixtures {
     static let directory = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent()
-        .deletingLastPathComponent()
-        .appendingPathComponent("Fixtures")
+        .deletingLastPathComponent() // YidhanCoreTests
+        .deletingLastPathComponent() // Tests
+        .deletingLastPathComponent() // YidhanCore
+        .deletingLastPathComponent() // ios
+        .deletingLastPathComponent() // the repo root
+        .appendingPathComponent("tests/contract-fixtures")
 
     static let webVectorsURL = directory.appendingPathComponent("web-vectors.json")
     static let swiftVectorsURL = directory.appendingPathComponent("swift-vectors.json")

@@ -1,8 +1,8 @@
 name: iOS
 
-# The iOS app under ios/. Runs only when a path in the iOS plan's "CI scope" changes
-# (docs/plans/2026-12-11-ios-swiftui-app-plan.md), plus the Swift theme generator's inputs
-# and this file. A change on either side of the shared contract can break the other, so
+# The iOS app under ios/. Runs only when a path in the client contract's "CI scope"
+# changes (docs/reference/client-contract.md), plus the shared fixtures
+# (tests/contract-fixtures/), the Swift theme generator's inputs and this file. A change on either side of the shared contract can break the other, so
 # web paths the contract depends on are in the list. The note HTML corpus depends on the
 # editor's extensions, the sanitizer (src/utils/) and the Tiptap and DOMPurify versions
 # (package-lock.json). src/index.css is left out:
@@ -28,6 +28,7 @@ on:
     branches: [main]
     paths:
       - 'ios/**'
+      - 'tests/contract-fixtures/**'
       - 'src/lib/**'
       - 'src/utils/**'
       - 'src/services/**'
@@ -54,6 +55,7 @@ on:
     branches: [main]
     paths:
       - 'ios/**'
+      - 'tests/contract-fixtures/**'
       - 'src/lib/**'
       - 'src/utils/**'
       - 'src/services/**'
