@@ -246,7 +246,7 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 
 | Session | Lands | Model, effort | Route | Builds | Needs | Status |
 |---|---|---|---|---|---|---|
-| K0-1 | Contract document, shared fixture path | Opus, medium | PR | cloud | — | running |
+| K0-1 | Contract document, shared fixture path | Opus, medium | PR | cloud | — | review, #413 |
 | K1-1 | Gradle project, empty app, `android.yml`, build guide | Opus, medium | PR | SDK | — | review, #412 |
 | K2-1 | Wire format, keys, key checks, note cipher and hash, Argon2id spike | Opus, high | PR | cloud | K0-1, K1-1 | todo |
 | K2-2 | Vault procedures, recovery key text, passphrase policy | Opus, high | PR | cloud | K2-1 | todo |
