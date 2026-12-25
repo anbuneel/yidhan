@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.42.12', date: '2026-12-25', changes: [
+    { type: 'fix', text: 'On iPhone, a note you tag there can be shared as a letter once the tag has synced' },
+  ] },
   { version: '3.42.10', date: '2026-12-25', changes: [
     { type: 'fix', text: 'On iPhone, when a note changed on two devices and you keep this one\'s version, it stays in your library even if the other device had faded it' },
     { type: 'fix', text: 'On iPhone, the App Switcher no longer shows faded notes, tags or a link\'s address' },
