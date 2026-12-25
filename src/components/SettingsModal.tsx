@@ -58,14 +58,14 @@ export function SettingsModal({ isOpen, onClose, theme, onThemeToggle, onLetGoCl
     row.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
   };
 
-  // Check if user signed up with OAuth (Google, GitHub, etc.)
+  // An account can have a password and a linked Google or GitHub sign-in. The first
+  // provider is only a fallback for when the identities are missing.
   const provider = user?.app_metadata?.provider;
-  const isOAuthUser =
-    provider === 'google' ||
-    provider === 'github' ||
-    user?.identities?.some((identity) => identity.provider !== 'email');
+  const hasPassword = user?.identities?.length
+    ? user.identities.some((identity) => identity.provider === 'email')
+    : provider !== 'google' && provider !== 'github';
 
-  const visibleTabs = SETTINGS_TABS.filter((tab) => tab.id !== 'password' || !isOAuthUser);
+  const visibleTabs = SETTINGS_TABS.filter((tab) => tab.id !== 'password' || hasPassword);
 
   // Arrow keys, Home and End move between tabs and select them (automatic activation).
   const handleTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -492,7 +492,7 @@ export function SettingsModal({ isOpen, onClose, theme, onThemeToggle, onLetGoCl
           )}
 
           {/* Password Tab - only for non-OAuth users */}
-          {activeTab === 'password' && !isOAuthUser && (
+          {activeTab === 'password' && hasPassword && (
             <form onSubmit={handlePasswordSubmit}>
               <p
                 className="text-sm mb-5"
