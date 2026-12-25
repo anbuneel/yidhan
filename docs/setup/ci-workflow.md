@@ -196,7 +196,8 @@ A separate workflow for the native app under `android/` (`docs/setup/android-bui
 Both jobs run on Ubuntu.
 
 - **`generated-files`**: `npm run theme:generate -- --check`.
-- **`build`**: `:core:test`, the unit tests of the other modules, `:app:lintDebug` and
+- **`build`**: checks that `gradle-wrapper.jar` is one Gradle published, then runs
+  `:core:test`, the unit tests of the other modules, `:app:lintDebug` and
   `:app:assembleDebug`. It uploads the debug APK, and the reports when it fails.
 
 It triggers on PRs to `main` and pushes to `main` that touch `android/**`, the theme and

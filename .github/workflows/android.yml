@@ -59,6 +59,10 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      # gradle-wrapper.jar is a committed binary: it must be one Gradle published.
+      - name: Check the Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v5
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
