@@ -163,6 +163,8 @@ class RecordingServer(vararg accounts: AccountVector) {
     /** PostgREST for the pull's queries. An unknown parameter fails the test. */
     private fun rows(stored: List<JsonObject>, line: String): List<JsonObject> {
         val query = Url("https://$HOST${line.removePrefix("GET ")}").parameters
+        // One row, read without an order or a limit.
+        if (query.names() == setOf("select")) return stored
         val order = query["order"].orEmpty().split(",").map { it.removeSuffix(".asc") }
         fun JsonObject.key() = order.joinToString("|") { getValue(it).jsonPrimitive.content }
         var after = ""
@@ -210,7 +212,7 @@ class RecordingServer(vararg accounts: AccountVector) {
         const val GET_USER = "GET /auth/v1/user"
         const val PUT_USER = "PUT /auth/v1/user"
         const val LOGOUT = "POST /auth/v1/logout?scope=global"
-        private val TABLES = setOf("notes", "tags", "note_tags")
+        private val TABLES = setOf("notes", "tags", "note_tags", "schema_version")
         private val READ_ONLY = setOf(SIGN_IN, REFRESH, GET_USER, LOGOUT)
     }
 }

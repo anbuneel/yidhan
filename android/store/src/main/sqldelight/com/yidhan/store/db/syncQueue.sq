@@ -44,5 +44,60 @@ add:
 INSERT INTO syncQueue (clientMutationId, operation, entityType, entityId, payload, createdAt, updatedAt)
 VALUES (:clientMutationId, :operation, :entityType, :entityId, :payload, :now, :now);
 
-deleteNoteUpdates:
-DELETE FROM syncQueue WHERE entityType = 'note' AND operation = 'update' AND entityId = ?;
+-- The queued changes a newer one replaces (compactQueueForEntity).
+deleteReplaced:
+DELETE FROM syncQueue WHERE entityType = :entityType AND entityId = :entityId AND operation IN :operations;
+
+-- Sending. An entry can be replaced while it is on its way. Ids are never used twice
+-- (AUTOINCREMENT), so writing its outcome by id then changes nothing.
+
+-- What a run needs to plan its batches: creates first, then notes and tags, then tag links.
+-- Without the payloads, which together can be the size of the library.
+waiting:
+SELECT id, operation, entityType, entityId, retryCount, lastAttemptAt FROM syncQueue
+WHERE status = 'pending'
+ORDER BY CASE WHEN operation = 'create' THEN 0 WHEN entityType <> 'noteTag' THEN 1 ELSE 2 END, id;
+
+waitingById:
+SELECT * FROM syncQueue WHERE id = ? AND status = 'pending';
+
+countByStatus:
+SELECT count(*) FROM syncQueue WHERE status = ?;
+
+isQueued:
+SELECT EXISTS (SELECT 1 FROM syncQueue WHERE entityType = :entityType AND entityId = :entityId);
+
+remove:
+DELETE FROM syncQueue WHERE id = ?;
+
+recordFailure:
+UPDATE syncQueue SET
+  status = :status, retryCount = :retryCount, lastError = :lastError,
+  lastAttemptAt = :now, blockedAt = :blockedAt, updatedAt = :now
+WHERE id = :id;
+
+-- Never a create: it can be the only copy of a note.
+blockStale:
+UPDATE syncQueue SET
+  status = 'blocked', lastError = :lastError, lastAttemptAt = :now, blockedAt = :now, updatedAt = :now
+WHERE status = 'pending' AND createdAt < :madeBefore AND retryCount >= :minRetries AND operation <> 'create';
+
+-- Blocked changes this device has since undone (isUndoneLocally): a fade of a note that is not
+-- faded, a pin the note no longer has, a link since removed. A note with no row undoes nothing.
+-- A link's entityId is <noteId>:<tagId>.
+deleteUndone:
+DELETE FROM syncQueue WHERE status = 'blocked' AND (
+  (operation = 'soft_delete' AND EXISTS (SELECT 1 FROM notes WHERE notes.id = entityId AND notes.deletedAt IS NULL)) OR
+  (operation = 'restore' AND EXISTS (SELECT 1 FROM notes WHERE notes.id = entityId AND notes.deletedAt IS NOT NULL)) OR
+  (operation = 'pin' AND instr(payload, '"pinned":true') > 0 AND EXISTS (SELECT 1 FROM notes WHERE notes.id = entityId AND notes.pinned = 0)) OR
+  (operation = 'pin' AND instr(payload, '"pinned":true') = 0 AND EXISTS (SELECT 1 FROM notes WHERE notes.id = entityId AND notes.pinned = 1)) OR
+  (operation = 'add_tag' AND NOT EXISTS (
+    SELECT 1 FROM noteTags WHERE noteTags.noteId = substr(entityId, 1, 36) AND noteTags.tagId = substr(entityId, 38))) OR
+  (operation = 'remove_tag' AND EXISTS (
+    SELECT 1 FROM noteTags WHERE noteTags.noteId = substr(entityId, 1, 36) AND noteTags.tagId = substr(entityId, 38)))
+);
+
+retryBlocked:
+UPDATE syncQueue SET
+  status = 'pending', retryCount = 0, lastError = NULL, lastAttemptAt = NULL, blockedAt = NULL, updatedAt = :now
+WHERE status = 'blocked';
