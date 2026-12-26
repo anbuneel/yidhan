@@ -28,6 +28,21 @@ CREATE TABLE noteConflicts (
   ))
 );
 
+conflict:
+SELECT * FROM noteConflicts WHERE noteId = ?;
+
+putServerVersion:
+INSERT OR REPLACE INTO noteConflicts (
+  noteId, serverUpdatedAtRaw, serverPinned, serverDeletedAt, serverDisplayUpdatedAt,
+  serverEncryptedPayload, serverEncryptionIv, serverEncryptionVersion, serverContentHash, detectedAt
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+putDeletedOnServer:
+INSERT OR REPLACE INTO noteConflicts (noteId, serverDeleted, detectedAt) VALUES (:noteId, 1, :detectedAt);
+
+removeConflict:
+DELETE FROM noteConflicts WHERE noteId = ?;
+
 -- How far each table has been pulled. Moved only when a pull has read its table whole, never
 -- by a push: another device's write between the two would then be missed.
 CREATE TABLE pullCursors (

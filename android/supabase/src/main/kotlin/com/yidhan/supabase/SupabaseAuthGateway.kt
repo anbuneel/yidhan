@@ -5,6 +5,9 @@ import com.yidhan.core.library.NotePuller
 import com.yidhan.core.session.AuthGateway
 import com.yidhan.core.session.AuthGatewayException
 import com.yidhan.core.session.SignedInUser
+import com.yidhan.core.store.EditingPermission
+import com.yidhan.core.store.TestAccountSetting
+import com.yidhan.core.sync.NoteWriteServer
 import com.yidhan.core.sync.SchemaVersionReader
 import com.yidhan.core.vault.AccountMetadata
 import com.yidhan.core.vault.AccountMetadataReader
@@ -16,8 +19,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * [AuthGateway] over the Supabase auth server: email and password sign-in, sign-out, session
- * restore and a fresh read of the account. [metadataStore] and [accountSetupStore] are the
- * only ways to write; [AuthGateway] does not have the second.
+ * restore and a fresh read of the account. [metadataStore], [accountSetupStore] and
+ * [noteWriteServer] are the only ways to write; [AuthGateway] has only the first.
  */
 class SupabaseAuthGateway internal constructor(
     configuration: SupabaseConfiguration,
@@ -41,6 +44,13 @@ class SupabaseAuthGateway internal constructor(
 
     /** Reads the database's migration level with the same session. The answer goes to the app's `SchemaGate`. */
     val schemaVersionReader: SchemaVersionReader = SupabaseSchemaVersionReader(api, sessions)
+
+    /**
+     * Writes [userId]'s notes and tags with the same session. Null when this build does not let
+     * that user edit.
+     */
+    fun noteWriteServer(userId: LowercaseUuid, testAccount: TestAccountSetting): NoteWriteServer? =
+        if (EditingPermission.allowsEditing(userId, testAccount)) SupabaseNoteWriteServer(api, sessions, userId) else null
 
     override suspend fun restoreSession(): SignedInUser? {
         val stored = sessions.current() ?: return null

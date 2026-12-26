@@ -9,6 +9,7 @@
 --   that work: a value of the wrong type does not compile.
 -- - No JSON functions, which Android has only from version 14. See the payload check in
 --   syncQueue.sq.
+-- - notes.sentContentHash, which the web has and the iPhone does not.
 
 import com.yidhan.store.SyncStatus;
 import kotlin.Boolean;
@@ -32,7 +33,9 @@ CREATE TABLE notes (
   confirmedContentHash TEXT,
   -- The server's updated_at exactly as it was sent. A write compares and filters on this
   -- text; parsing it drops Postgres's microseconds.
-  serverUpdatedAtRaw TEXT
+  serverUpdatedAtRaw TEXT,
+  -- The words last sent, whether or not an answer came back.
+  sentContentHash TEXT
 );
 
 CREATE INDEX notes_syncStatus ON notes (syncStatus);
@@ -62,4 +65,51 @@ UPDATE notes SET
   encryptionIv = :encryptionIv,
   encryptionVersion = :encryptionVersion,
   contentHash = :contentHash
+WHERE id = :id;
+
+-- Pin, trash and restore. They touch no words, so a note in conflict stays in conflict.
+setPinned:
+UPDATE notes SET
+  pinned = :pinned, updatedAt = :now, localUpdatedAt = :now,
+  syncStatus = CASE syncStatus WHEN 'synced' THEN 'pending' ELSE syncStatus END
+WHERE id = :id;
+
+setDeletedAt:
+UPDATE notes SET
+  deletedAt = :deletedAt, updatedAt = :now, localUpdatedAt = :now,
+  syncStatus = CASE syncStatus WHEN 'synced' THEN 'pending' ELSE syncStatus END
+WHERE id = :id;
+
+delete:
+DELETE FROM notes WHERE id = ?;
+
+isStoreUsed:
+SELECT EXISTS (SELECT 1 FROM notes) OR EXISTS (SELECT 1 FROM syncQueue);
+
+-- What a send found or did.
+
+setInConflict:
+UPDATE notes SET syncStatus = 'conflict' WHERE id = ?;
+
+setSent:
+UPDATE notes SET sentContentHash = :contentHash WHERE id = :id;
+
+-- Synced only when the server holds the words that are here now: an edit can be saved while the
+-- write is on its way (markNoteSynced).
+setConfirmed:
+UPDATE notes SET
+  confirmedContentHash = :contentHash,
+  syncStatus = CASE contentHash WHEN :contentHash THEN 'synced' ELSE 'pending' END,
+  lastSyncedAt = :serverTime, serverUpdatedAt = :serverTime, serverUpdatedAtRaw = :serverTimeRaw
+WHERE id = :id;
+
+setMetadata:
+UPDATE notes SET pinned = :pinned, deletedAt = :deletedAt, updatedAt = :updatedAt WHERE id = :id;
+
+setServerWords:
+UPDATE notes SET
+  encryptedPayload = :encryptedPayload, encryptionIv = :encryptionIv, encryptionVersion = :encryptionVersion,
+  contentHash = :contentHash, confirmedContentHash = :contentHash,
+  lastSyncedAt = :serverTime, serverUpdatedAt = :serverTime, serverUpdatedAtRaw = :serverTimeRaw,
+  syncStatus = :syncStatus
 WHERE id = :id;
