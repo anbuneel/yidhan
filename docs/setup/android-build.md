@@ -287,15 +287,14 @@ last step says nothing of starter notes. It does not get them later either.
 
 ### Try editing on an emulator
 
-1. Make a test account on the web, with two or three notes in it. Centre a paragraph in one: the
-   Android editor cannot keep that yet.
+1. Make a test account on the web, with two or three notes in it. Centre a paragraph in one.
 2. Put the project and the account's user id in `android/local.properties` (above and **The
    Supabase project**). Run the app on an emulator (**Run on the emulator**), sign in and unlock.
 3. Open one of the others. The formatting bar is at the bottom, on the keyboard when that is
    open. Type, and wait a second: **Saved here**, then **Synced**. Open the note on the web and
    compare. The bar's buttons, a link, an undo and a list inside a list should all arrive.
 4. Tap **+** in the library, type a note and go back. It is on the list, and on the web.
-5. Open the note with the centred paragraph. It is read only, with "Edit this note on the web" over it.
+5. Open the note with the centred paragraph and edit it. The paragraph is still centred on the web.
 6. Turn on airplane mode, edit a note and go back. The library has the new words. The line in the
    note said **Saved here**, never **Synced**. Turn it off and choose **Refresh**: the web has them.
 7. Leave a note open on the emulator and edit it on the web. In the emulator lock and unlock, and

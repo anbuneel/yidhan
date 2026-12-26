@@ -187,8 +187,8 @@ Share one note as a letter: a link that opens in a browser and ends after 1, 7 o
 No ads and no tracking.
 ```
 
-Do not add: that everything is encrypted, that tags are encrypted, images or attachments, shared
-editing, or alignment (not yet kept by the Android editor when this was written). Check each
+Do not add: that everything is encrypted, that tags are encrypted, images or attachments, or
+shared editing. Check each
 sentence against the build you submit.
 
 **Other fields**
