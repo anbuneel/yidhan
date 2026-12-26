@@ -1,5 +1,6 @@
 package com.yidhan.core.session
 
+import com.yidhan.core.biometric.FakeBiometricStore
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.crypto.MasterKey
 import com.yidhan.core.crypto.uuid
@@ -129,7 +130,7 @@ class FakeAuthGateway(vararg accounts: AccountVector) : AuthGateway {
 }
 
 /** An [AppSession] over the real unlock, on one thread, with a clock the test moves. */
-class SessionHarness(val scope: CoroutineScope, val gateway: FakeAuthGateway) {
+class SessionHarness(val scope: CoroutineScope, val gateway: FakeAuthGateway, val biometrics: FakeBiometricStore = FakeBiometricStore()) {
     var time: Duration = 5.minutes
 
     /** Keys and tickets every unlock returned, whether or not the session kept them. */
@@ -146,7 +147,7 @@ class SessionHarness(val scope: CoroutineScope, val gateway: FakeAuthGateway) {
     val session = AppSession(gateway, scope, ::unlock, { time }, {
         beforeDerivation()
         vaultDerivation
-    }, oauthRequest = oauthRequest)
+    }, oauthRequest = oauthRequest, biometrics = biometrics)
     val state get() = session.state.value
     val screen get() = state.screen
     val heldKeys: MasterKey? get() = session.keyHolder.keys

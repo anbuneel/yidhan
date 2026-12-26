@@ -55,12 +55,14 @@ import com.yidhan.app.LogoMark
 import com.yidhan.app.R
 import com.yidhan.app.session.SessionPrimaryButton
 import com.yidhan.app.theme.Theme
+import com.yidhan.core.biometric.BiometricCopy
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.library.Library
 import com.yidhan.core.library.LibraryChapter
 import com.yidhan.core.library.LibraryCopy
 import com.yidhan.core.library.LibraryNote
 import com.yidhan.core.library.LibraryState
+import com.yidhan.core.session.BiometricSetting
 import com.yidhan.core.session.DeletionCopy
 import com.yidhan.core.session.SignInCopy
 import java.time.Instant
@@ -69,7 +71,14 @@ import kotlinx.coroutines.delay
 
 /** The library and its reader, bound to [library]. */
 @Composable
-fun LibraryRoot(library: Library, onLock: () -> Unit, onSignOut: () -> Unit, onLetGo: () -> Unit) {
+fun LibraryRoot(
+    library: Library,
+    onLock: () -> Unit,
+    onSignOut: () -> Unit,
+    onLetGo: () -> Unit,
+    biometrics: BiometricSetting? = null,
+    onBiometrics: (Boolean) -> Unit = {},
+) {
     val state by library.state.collectAsState()
     LaunchedEffect(library) { library.start() }
     // "2 minutes ago" moves on while the screen is open.
@@ -79,7 +88,9 @@ fun LibraryRoot(library: Library, onLock: () -> Unit, onSignOut: () -> Unit, onL
             delay(1.minutes)
         }
     }
-    LibraryScreen(state, now, onOpen = library::open, onClose = library::close, onLoad = { library.load() }, onLock, onSignOut, onLetGo)
+    LibraryScreen(
+        state, now, onOpen = library::open, onClose = library::close, onLoad = { library.load() }, onLock, onSignOut, onLetGo, biometrics, onBiometrics,
+    )
 }
 
 /** Takes plain values and functions, so the debug gallery can show any state without a server. */
@@ -93,6 +104,8 @@ fun LibraryScreen(
     onLock: () -> Unit,
     onSignOut: () -> Unit,
     onLetGo: () -> Unit,
+    biometrics: BiometricSetting? = null,
+    onBiometrics: (Boolean) -> Unit = {},
 ) {
     // Above the reader, so the list is where it was when the note closes.
     val scroll = rememberLazyListState()
@@ -101,7 +114,7 @@ fun LibraryScreen(
     if (open != null) return ReaderScreen(open, onClose)
 
     Column(Modifier.fillMaxSize().background(Theme.colors.bgPrimary)) {
-        TopBar(LibraryCopy.TITLE, end = { LibraryMenu(onLoad, onLock, onSignOut, onLetGo) })
+        TopBar(LibraryCopy.TITLE, end = { LibraryMenu(onLoad, biometrics, onBiometrics, onLock, onSignOut, onLetGo) })
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
             when (state) {
                 LibraryState.Idle, LibraryState.Loading -> Message { Hint(LibraryCopy.LOADING) }
@@ -157,11 +170,28 @@ private fun NoteList(notes: List<LibraryNote>, now: Instant, scroll: LazyListSta
     }
 }
 
-/** Refresh, Lock now, Sign out, and Let go of Yidhan until settings (K7-4) hold it. */
+/** Refresh, fingerprint unlock when the phone has it, Lock now, Sign out, and Let go of Yidhan until settings (K7-4) hold it. */
 @Composable
-private fun LibraryMenu(onLoad: () -> Unit, onLock: () -> Unit, onSignOut: () -> Unit, onLetGo: () -> Unit) {
+private fun LibraryMenu(
+    onLoad: () -> Unit,
+    biometrics: BiometricSetting?,
+    onBiometrics: (Boolean) -> Unit,
+    onLock: () -> Unit,
+    onSignOut: () -> Unit,
+    onLetGo: () -> Unit,
+) {
     var isOpen by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(8.dp)
+    val actions = buildList {
+        add(LibraryCopy.REFRESH to onLoad)
+        if (biometrics != null) {
+            val label = if (biometrics.isOn) BiometricCopy.turnOff(biometrics.kind) else BiometricCopy.turnOn(biometrics.kind)
+            add(label to { onBiometrics(!biometrics.isOn) })
+        }
+        add(LibraryCopy.LOCK_NOW to onLock)
+        add(SignInCopy.SIGN_OUT to onSignOut)
+        add(DeletionCopy.LET_GO_LINK to onLetGo)
+    }
     Box {
         IconButton(R.drawable.ic_more, LibraryCopy.MENU) { isOpen = true }
         // Its own window, which takes FLAG_SECURE from the activity's.
@@ -170,10 +200,7 @@ private fun LibraryMenu(onLoad: () -> Unit, onLock: () -> Unit, onSignOut: () ->
                 Modifier.padding(4.dp).width(IntrinsicSize.Max).widthIn(min = 180.dp).clip(shape)
                     .background(Theme.colors.cardBg).border(1.dp, Theme.colors.glassBorder, shape),
             ) {
-                val items = listOf(
-                    LibraryCopy.REFRESH to onLoad, LibraryCopy.LOCK_NOW to onLock, SignInCopy.SIGN_OUT to onSignOut, DeletionCopy.LET_GO_LINK to onLetGo,
-                )
-                for ((label, action) in items) {
+                for ((label, action) in actions) {
                     BasicText(
                         label,
                         Modifier.fillMaxWidth().clickable(role = Role.Button) {

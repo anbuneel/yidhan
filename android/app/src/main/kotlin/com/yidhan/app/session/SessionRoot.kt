@@ -8,6 +8,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
 import com.yidhan.app.LogoScreen
+import com.yidhan.app.biometric.BiometricQuestion
+import com.yidhan.app.biometric.StartBiometricsIfDue
 import com.yidhan.app.library.LibraryRoot
 import com.yidhan.core.library.Library
 import com.yidhan.core.session.AppSession
@@ -53,9 +55,11 @@ private fun SessionScreen(session: AppSession, library: Library, state: SessionS
                 // Gone when the minute is over.
                 UnlockNotice.LockedOut -> lockout?.let(UnlockCopy::lockedOut)
             }
+            StartBiometricsIfDue(session)
             UnlockScreen(
                 notice, lockout, state.isWorking, state.hasRecoveryKey, onUnlock = { session.unlock(it) },
                 onUseRecoveryKey = { session.useRecoveryKey() }, onSignOut = { session.signOut() },
+                biometrics = state.biometricOffer, onBiometrics = { session.unlockWithBiometrics() },
             )
         }
         SessionState.Screen.NEW_PASSPHRASE -> {
@@ -66,9 +70,17 @@ private fun SessionScreen(session: AppSession, library: Library, state: SessionS
                 onCancel = { session.cancelRecovery() },
             )
         }
-        SessionState.Screen.UNLOCKED -> LibraryRoot(
-            library, onLock = { session.lock() }, onSignOut = { session.signOut() }, onLetGo = { session.deletion.begin() },
-        )
+        SessionState.Screen.UNLOCKED -> {
+            val setting = state.biometricSetting
+            LibraryRoot(
+                library, onLock = { session.lock() }, onSignOut = { session.signOut() }, onLetGo = { session.deletion.begin() },
+                setting, onBiometrics = { session.setBiometrics(it) },
+            )
+            if (setting != null) BiometricQuestion(
+                setting, onTurnOn = { session.setBiometrics(true) }, onNotNow = { session.declineBiometrics() },
+                onDismissNote = { session.dismissBiometricNote() },
+            )
+        }
     }
 }
 

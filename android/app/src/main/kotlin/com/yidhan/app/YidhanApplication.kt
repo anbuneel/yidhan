@@ -6,6 +6,8 @@ import android.os.SystemClock
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.yidhan.app.biometric.BiometricPrompter
+import com.yidhan.app.biometric.KeystoreBiometricStore
 import com.yidhan.app.crypto.NativeArgon2
 import com.yidhan.core.crypto.KeyDerivation
 import com.yidhan.core.library.Library
@@ -37,6 +39,8 @@ open class YidhanApplication : Application() {
             ?.let { SupabaseAuthGateway(it, PreferencesSessionStorage(this)) }
     }
 
+    val biometricPrompter = BiometricPrompter()
+
     /** Open, so a test can put its own in. */
     open val session: AppSession by lazy {
         AppSession(
@@ -47,6 +51,7 @@ open class YidhanApplication : Application() {
             now = { SystemClock.elapsedRealtime().milliseconds },
             derivation = ::derivation,
             oauthRequest = PreferencesOAuthRequestStore(this),
+            biometrics = KeystoreBiometricStore(this, biometricPrompter),
         )
     }
 

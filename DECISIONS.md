@@ -19,6 +19,36 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — Android fingerprint unlock: what differs from the iPhone's
+
+**Status:** Active
+
+**Why:** Fingerprint unlock on Android (plan session K10-1) follows the iPhone's rules: off by
+default, a fresh key check at every unlock, Lock now keeps the key, sign-out deletes it, and a
+new fingerprint or face destroys it. Android forces three differences. Its Keystore asks for a
+match to encrypt as well as to decrypt, so the app cannot quietly store the key again after a
+passphrase unlock, as the iPhone does. It does not tell the app which of a fingerprint or a
+face a prompt will ask for. And Android has no offline copy of the notes yet.
+
+**Decision:**
+
+- The stored key is the setting. There is no separate on or off to disagree with it. When the
+  key is deleted for the reader (a sign-out, a passphrase changed on another device, a new
+  fingerprint), the setting is off, and the next passphrase unlock asks "Use your fingerprint
+  next time?" again. Only "Not now", or turning it off, stops the question for that account.
+- Each unlock with a fingerprint needs the server. Offline it says so and opens nothing, as the
+  passphrase does on Android today. The iPhone opens offline on a key check stored beside the
+  key.
+- The words name what the phone has: "your fingerprint", "your face", or both.
+- No fallback to the phone's PIN. The fallback is the passphrase.
+
+**Rejected:** A second Keystore key that needs no match to encrypt, so the key could be stored
+again quietly: Android offers that only with a public and private key pair, which adds a second
+wrap format to save one question after a passphrase change. Storing the key check for offline use
+now: nothing can be read offline until the offline store (K5) exists.
+
+---
+
 ## 2026-12-26 — Android writes no starter notes until it has a write queue
 
 **Status:** Active
