@@ -19,6 +19,27 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — On the web too, a note in conflict cannot be deleted for good
+
+**Status:** Active
+
+**Why:** The entry below on Android left the web as it was: a permanent delete of a note in conflict
+took both versions, and the reader may never have seen the other device's. The owner then decided the
+web should do as Android does.
+
+**Decision:** The web refuses a permanent delete while the note is in conflict, and opens the conflict.
+"Delete all" deletes the other notes, keeps the ones in conflict and opens the first. Faded notes had no
+conflict screen. It has one now, so a conflict that a sync finds while that view is open shows there too,
+as it does in the library.
+
+**Cost accepted:** "Delete all" can leave notes behind. A conflict with a version that will not decrypt
+cannot be settled, so that note cannot be deleted for good either.
+
+**Rejected:** The same two as on Android: keeping the other version as a note of its own, and refusing
+"Delete all" as a whole.
+
+---
+
 ## 2026-12-26 — A pull request of only unit-test files skips the browser jobs
 
 **Status:** Active
@@ -35,6 +56,8 @@ browser suite or the app starts to read one of those files.
 
 **Trade-off:** A change to a unit-test file cannot break a browser suite, so nothing is
 skipped that could fail. `main` still runs the browser jobs on every merge.
+
+---
 
 ## 2026-12-26 — Where the three apps differ, and which ones change
 
@@ -82,6 +105,9 @@ reader has chosen a version, the delete works as before. The web and the iPhone 
 **Rejected:** Keeping the other version as a note of its own before the delete: the reader asked for
 fewer notes and would get one they did not ask for. Refusing "Delete all" as a whole: one old conflict
 would then keep the trash full.
+
+**Erratum 2026-12-26:** The web no longer stays as it is. See "On the web too, a note in conflict cannot
+be deleted for good".
 
 ---
 

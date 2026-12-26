@@ -147,7 +147,9 @@ functions alone. Port those procedures and their checks.
   characters below U+0020 as lowercase `\u00xx`, and nothing else escaped. Vectors
   cover slashes, quotes, control characters, emoji and non-Latin text.
 - A decrypted blob containing a lone surrogate (`\udxxx`) fails Swift's JSON decoder.
-  Treat that note as locked: show the locked card, never save over it.
+  Treat that note as locked: show the locked card, never save over it. The web stored such
+  notes until 2026-12-26. Since then it replaces each half with U+FFFD before it encrypts and
+  hashes, and Android refuses the save.
 - Title rule: trim, then refuse more than 200 UTF-16 code units. The title is plain
   text, stored as typed and shown as text. Content is capped at 500,000 UTF-16 code
   units. Count with `utf16.count`, not `count`. A title iOS stores over the limit makes
@@ -253,8 +255,15 @@ outputs.
 
 - `fullSync` runs pull then push under one lock. `pauseSync` and `resumeSync` stop it
   during key changes.
-- Notes and tags pull independently. The pull cursor comes from synced rows only, and
-  falls back to a full pull when a confirmed content hash is missing.
+- Notes and tags pull independently. The pull cursor is stored, one for notes and one for
+  tags: the newest `updated_at` a finished pull has read. A send and a live change never
+  move it, and neither does a pull that fails part way. Without a cursor, or when a
+  confirmed content hash is missing, everything is read.
+- So a client's own changes come back in its next pull. A row that is already here is left
+  alone and does not count as pulled. So is one over unsent words, or of a note whose
+  permanent delete still waits. Under a waiting pin, fade or restore, the cursor stops
+  before the row, so it is read again.
+- One unencrypted note row stops the pull: nothing of it is stored or deleted.
 - Every pull scans all note ids and all tag ids, paginated, and deletes local synced
   rows the server no longer has. **If any page fails, nothing is deleted.**
 - `reconcileNoteTags` runs a full paginated scan on every pull.

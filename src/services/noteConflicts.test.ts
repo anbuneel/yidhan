@@ -360,10 +360,22 @@ describe('a conflict the reader has not settled', () => {
     expect(await statusOf(id)).toBe('conflict');
   });
 
-  it('is gone with its stored words when the note is deleted here for good', async () => {
+  it('keeps the note from being deleted for good until a version is chosen', async () => {
     const id = await conflictedNote();
-    await permanentDeleteNoteOffline(USER, id);
-    expect(await db.conflicts.count()).toBe(0);
+    await softDeleteNoteOffline(USER, id);
+    expect(await permanentDeleteNoteOffline(USER, id)).toBe(false);
+    expect(await localText(id)).toBe(HERE);
+    expect(await serverText(id)).toBe(THERE);
+    expect(await db.conflicts.count()).toBe(1);
+
+    const [conflict] = await conflictsToOffer(USER, id);
+    await resolveConflict(USER, conflict, 'local', keys);
+    expect(await permanentDeleteNoteOffline(USER, id)).toBe(true);
+    await sync();
+    expect(table.has(id)).toBe(false);
+    expect(await db.notes.get(id)).toBeUndefined();
+    // The version that was not chosen is kept as a note of its own.
+    expect(await copiesBeside(id)).toEqual([THERE]);
   });
 
   it('left by an older app version is opened once, by the next sync', async () => {
@@ -425,6 +437,22 @@ describe('a choice made on the conflict screen', () => {
     expect(await statusOf(id)).toBe('synced');
     expect(await copiesBeside(id)).toEqual(copies);
     expect(await conflictsToOffer(USER)).toEqual([]);
+  });
+
+  it('keeps both under a title of 200 characters, and the copy can be saved again', async () => {
+    const id = await syncedNote();
+    await otherDeviceWrites(id);
+    await updateEncryptedNote(USER, id, 'x'.repeat(200), HERE, keys);
+    await sync();
+    const [conflict] = await conflictsToOffer(USER, id);
+    await resolveConflict(USER, conflict, 'both', keys);
+
+    const copy = (await db.notes.toArray()).find((note) => note.id !== id)!;
+    const { title, content } = await decryptNote(copy.id, USER, { ciphertext: copy.encryptedPayload!, iv: copy.encryptionIv! }, keys.encryptionKey);
+    expect({ title, content }).toEqual({ title: `${'x'.repeat(193)} (copy)`, content: HERE });
+    await updateEncryptedNote(USER, copy.id, title, '<p>more</p>', keys);
+    await sync();
+    expect(await serverText(copy.id)).toBe('<p>more</p>');
   });
 
   it.each(['local', 'server', 'both'] as const)(

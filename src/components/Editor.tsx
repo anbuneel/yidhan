@@ -8,6 +8,7 @@ import { applyRemoteContent } from '../utils/editorHistory';
 import toast from 'react-hot-toast';
 import { MAX_NOTE_TITLE_LENGTH } from '../utils/validation';
 import { fitTitle, isLongTitle } from '../utils/titleFit';
+import { wellFormed } from '../utils/wellFormed';
 import { heldSaves } from '../stores/heldSaves';
 import { noteSaveQueue } from '../stores/noteSaveQueue';
 import { Suspense, useState, useEffect, useLayoutEffect, useEffectEvent, useRef, useCallback } from 'react';
@@ -170,7 +171,10 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
   // Words for this note still waiting to be written by an Editor the writer left
   // (issue #288). They are newer than the list's copy, so this Editor starts from them.
   const [startingDraft] = useState(() => noteSaveQueue.pendingDraft(note.id));
-  const [title, setTitle] = useState(startingDraft?.title ?? note.title);
+  // The field keeps what was typed: some keyboards send an emoji as two halves. Everything
+  // else uses the text as a save stores it, so the save coming back is not another device's.
+  const [typedTitle, setTitle] = useState(startingDraft?.title ?? note.title);
+  const title = wellFormed(typedTitle);
   const [content, setContent] = useState(startingDraft?.content ?? note.content);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const keepWritingButtonRef = useRef<HTMLButtonElement>(null);
@@ -1165,7 +1169,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
   };
 
   const handleContentChange = (newContent: string) => {
-    setContent(newContent);
+    setContent(wellFormed(newContent));
   };
 
   // Remote update banner handlers (2B)
@@ -2042,7 +2046,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
             {/* Title */}
             <textarea
               ref={titleRef}
-              value={title}
+              value={typedTitle}
               aria-label="Note title"
               onChange={handleTitleChange}
               onKeyDown={handleTitleKeyDown}

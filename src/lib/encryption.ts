@@ -22,6 +22,7 @@
 
 import { deriveArgon2id } from './argon2';
 import { fromBase64, fromBase64Url, toBase64, toBase64Url } from './base64';
+import { wellFormed } from '../utils/wellFormed';
 
 // Re-exported so existing callers keep one import. Code on the landing path imports
 // './base64' directly: this module is the app shell's crypto (item 61, step 5).
@@ -209,7 +210,8 @@ export async function deriveKeys(
 // ============================================================================
 
 /**
- * Encrypt a note's title and content.
+ * Encrypt a note's title and content. Every save of a note passes through here, so half an
+ * emoji is replaced here, before the text is encrypted and hashed.
  *
  * @param noteId - Note UUID (used in AAD)
  * @param userId - User UUID (used in AAD)
@@ -225,6 +227,9 @@ export async function encryptNote(
   content: string,
   keys: DerivedKeys
 ): Promise<EncryptedNote> {
+  title = wellFormed(title);
+  content = wellFormed(content);
+
   // Serialize title + content as JSON blob
   const plaintext = JSON.stringify({ title, content });
   const plaintextBytes = textEncoder.encode(plaintext);

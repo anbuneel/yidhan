@@ -43,8 +43,9 @@ const BackupPassphraseModal = lazyWithRetry(() =>
  *
  * `scope` chooses which slice of the stack belongs to the current screen:
  * - `account`: Settings, Letting Go and session timeout — every signed-in screen
- *   whose header offers Settings (faded notes and public pages while signed in).
- * - `editor`: adds the tag and conflict modals, which can open while editing a note.
+ *   whose header offers Settings (public pages while signed in).
+ * - `editor`: adds the tag and conflict modals, which can open while editing a note. The
+ *   faded notes use it too: deleting one that is in conflict opens the conflict.
  * - `library`: adds the library-only prompts, import/backup modals and shortcuts list.
  *
  * Stacking order is preserved across all three scopes (for example, the backup
@@ -77,7 +78,7 @@ interface AccountModalProps {
   sessionMinutesRemaining: number | null;
 }
 
-/** Adds the two modals that belong to both the library and the editor. */
+/** Adds the two modals that belong to the library, the editor and the faded notes. */
 interface EditorModalProps extends AccountModalProps {
   showTagModal: boolean;
   editingTag: Tag | null;
