@@ -165,6 +165,9 @@ decided against it.
 **Open:** Unusual backup files that only the web opens, and the wrong-passphrase lockout that a restart
 clears on the phones.
 
+**Erratum 2026-12-26:** Both were settled the same day. The web will refuse the unusual backup files, as
+the phones do. The lockout on the phones stays as it is: the slow key step is the real protection.
+
 ---
 
 ## 2026-12-26 — On Android, a note in conflict cannot be deleted for good
