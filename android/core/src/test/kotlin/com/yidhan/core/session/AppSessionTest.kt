@@ -220,6 +220,52 @@ class AppSessionTest {
     }
 
     @Test
+    fun `the alarm locks in the background, and only when the time is up`() = sessionTest {
+        unlocked(migrated)
+        val key = heldKeys
+        // In front: a late alarm from an earlier trip does nothing.
+        session.lockWhenDue()
+        assertEquals(1.hours, session.didEnterBackground())
+        time += 59.minutes
+        session.lockWhenDue()
+        assertEquals(Screen.UNLOCKED, screen)
+        // A second signal in one trip counts from the first.
+        assertEquals(1.minutes, session.didEnterBackground())
+        time += 1.minutes
+        session.lockWhenDue()
+        // The app has not come back.
+        assertEquals(Screen.LOCKED, screen)
+        assertWiped(key)
+
+        // Back, and unlocked again: the new key is not locked by the old trip.
+        session.didBecomeActive()
+        session.unlock(migrated.passphrase.toCharArray()).join()
+        time += 2.hours
+        session.lockWhenDue()
+        assertEquals(Screen.UNLOCKED, screen)
+    }
+
+    @Test
+    fun `an alarm is asked for only when a key is held or on its way`() = sessionTest {
+        session.start().join()
+        assertNull(session.didEnterBackground())
+        session.didBecomeActive()
+        signedIn(migrated)
+        assertNull(session.didEnterBackground())
+        session.didBecomeActive()
+        val gate = Gate()
+        beforeResult = gate::pass
+        val unlock = session.unlock(migrated.passphrase.toCharArray())
+        gate.untilArrived()
+        assertEquals(1.hours, session.didEnterBackground())
+        gate.open()
+        unlock.join()
+        time += 1.hours
+        session.lockWhenDue()
+        assertWiped(returned.single().keys)
+    }
+
+    @Test
     fun `a long time in the background changes no other screen`() = sessionTest {
         session.start().join()
         session.didEnterBackground()

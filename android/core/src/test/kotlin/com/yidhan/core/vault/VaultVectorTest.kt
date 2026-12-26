@@ -183,7 +183,7 @@ class VaultVectorTest {
         val random = vector.random
         val ticket = assertNotNull(unlock(passphrase, vector.userId, vector.before).unlocked.followUp.migration)
         val migration = VaultMigration(vaultDerivation, vector.clock, random)
-        assertEquals(VaultMigration.Outcome.MIGRATED, migration.migrate(ticket, passphrase.toCharArray(), store))
+        assertEquals(VaultMigration.Outcome.MIGRATED, migration.migrate(ticket, store))
         assertWroteTheWebsPatch(vector, store, random)
         // The legacy fields are not touched.
         assertEquals(setOf("vault"), store.writes.single().keys)

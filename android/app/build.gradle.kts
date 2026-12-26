@@ -49,6 +49,22 @@ android {
     testOptions {
         // Robolectric reads the merged manifest and resources.
         unitTests.isIncludeAndroidResources = true
+        // The emulators CI runs src/androidTest on: the oldest Android the app supports, and a
+        // recent one. `./gradlew :app:api28DebugAndroidTest` downloads the image and starts it.
+        managedDevices.localDevices {
+            create("api28") {
+                device = "Pixel 2"
+                apiLevel = libs.versions.minSdk.get().toInt()
+                systemImageSource = "aosp"
+                require64Bit = true
+            }
+            create("api36") {
+                device = "Pixel 2"
+                apiLevel = 36
+                systemImageSource = "aosp-atd"
+                require64Bit = true
+            }
+        }
     }
     lint {
         // One run covers the app, store and supabase.
@@ -81,6 +97,7 @@ dependencies {
     testDebugImplementation(platform(libs.compose.bom))
     testDebugImplementation(libs.compose.ui.test.junit4)
     testDebugImplementation(libs.robolectric)
+    androidTestImplementation(testFixtures(project(":core")))
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.kotlin.test.junit)
 }

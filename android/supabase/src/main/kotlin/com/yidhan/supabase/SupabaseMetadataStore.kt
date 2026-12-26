@@ -31,6 +31,15 @@ class MetadataStoreRefusal(val reason: Reason) : IllegalStateException(reason.na
 
         /** The vault in the patch does not read as a complete vault. */
         INCOMPLETE_VAULT,
+
+        /**
+         * The patch would drop or change the stored recovery wrap, and not with a valid one at
+         * the next `recoveryVersion`. The reader's recovery key would stop opening the vault.
+         */
+        RECOVERY_WRAP_LOST,
+
+        /** The patch would lower `wrapVersion` or `keyCheckVersion`. */
+        COUNTER_LOWERED,
     }
 }
 
@@ -46,6 +55,9 @@ class MetadataStoreRefusal(val reason: Reason) : IllegalStateException(reason.na
  * 3. Write only the fields the procedure names.
  * 4. Read back and confirm.
  * 5. Never write over a value this build cannot read, and keep every field it does not know.
+ *
+ * And two rules every procedure already keeps: a stored recovery wrap stays as it is or gives
+ * way to a valid one at the next `recoveryVersion`, and no counter goes down.
  *
  * Make one for each run of a procedure. It serves one user: a read that returns anyone else
  * throws [VaultProcedureException.Reason.ACCOUNT_CHANGED].
@@ -89,7 +101,7 @@ internal class SupabaseMetadataStore(
         }
         // Rule 2: every field the patch replaces is still what the procedure saw.
         if (patch.keys.any { !storedEqual(stored[it], expected.metadata[it]) }) stop(VaultProcedureException.Reason.CHANGED_ELSEWHERE)
-        checkKeepsWhatItCannotRead(patch, stored)
+        checkVault(patch, stored)
 
         // The token decides which account the server writes to.
         val session = sessions.live()
@@ -139,28 +151,44 @@ internal class SupabaseMetadataStore(
         /**
          * Rule 5. The server replaces a top-level field whole, so the patch's vault must carry
          * every stored field this build does not know, and must leave alone a vault or
-         * recovery wrap it cannot read.
+         * recovery wrap it cannot read. Then the recovery wrap and the counters.
          */
-        private fun checkKeepsWhatItCannotRead(patch: JsonObject, stored: JsonObject) {
+        private fun checkVault(patch: JsonObject, stored: JsonObject) {
             val next = patch["vault"] ?: return
-            if (next !is JsonObject || VaultMetadata.read(next) !is VaultMetadata.Read.Valid) {
-                refuse(MetadataStoreRefusal.Reason.INCOMPLETE_VAULT)
-            }
+            val nextVault = (VaultMetadata.read(next) as? VaultMetadata.Read.Valid)?.vault
+            if (next !is JsonObject || nextVault == null) refuse(MetadataStoreRefusal.Reason.INCOMPLETE_VAULT)
             val old = stored["vault"]
-            when (VaultMetadata.read(old)) {
-                is VaultMetadata.Read.Absent -> return
-                is VaultMetadata.Read.Valid -> Unit
+            val oldVault = when (val read = VaultMetadata.read(old)) {
+                is VaultMetadata.Read.Absent -> null
+                is VaultMetadata.Read.Valid -> read.vault
                 else -> stop(VaultProcedureException.Reason.UNREADABLE_STORED_VALUE)
             }
+            checkRecoveryWrap(next["recoveryWrap"], (old as? JsonObject)?.get("recoveryWrap"))
+            if (oldVault == null) return
             old as JsonObject
-            val recovery = RecoveryWrapMetadata.read(old["recoveryWrap"])
-            val isReadable = recovery is RecoveryWrapMetadata.Read.Absent || recovery is RecoveryWrapMetadata.Read.Valid
-            if (!isReadable && !storedEqual(next["recoveryWrap"], old["recoveryWrap"])) {
-                stop(VaultProcedureException.Reason.UNREADABLE_STORED_VALUE)
+            if (nextVault.wrapVersion < oldVault.wrapVersion || nextVault.keyCheckVersion < oldVault.keyCheckVersion) {
+                refuse(MetadataStoreRefusal.Reason.COUNTER_LOWERED)
             }
             if (old.any { (field, value) -> field !in KNOWN_VAULT_FIELDS && !storedEqual(next[field], value) }) {
                 refuse(MetadataStoreRefusal.Reason.UNKNOWN_FIELD_DROPPED)
             }
+        }
+
+        /** Unchanged, or a valid wrap at the next version. The first is version 1. */
+        private fun checkRecoveryWrap(next: JsonElement?, old: JsonElement?) {
+            if (storedEqual(next, old)) return
+            val oldVersion = when (val read = RecoveryWrapMetadata.read(old)) {
+                is RecoveryWrapMetadata.Read.Absent -> 0
+                is RecoveryWrapMetadata.Read.Valid -> read.recoveryWrap.recoveryVersion
+                else -> stop(VaultProcedureException.Reason.UNREADABLE_STORED_VALUE)
+            }
+            val nextVersion = when (val read = RecoveryWrapMetadata.read(next)) {
+                // Null and missing are both "none".
+                is RecoveryWrapMetadata.Read.Absent -> if (oldVersion == 0) return else null
+                is RecoveryWrapMetadata.Read.Valid -> read.recoveryWrap.recoveryVersion
+                else -> null
+            }
+            if (nextVersion != oldVersion + 1) refuse(MetadataStoreRefusal.Reason.RECOVERY_WRAP_LOST)
         }
 
         /** Equal as stored: `1` and `1.0` are one number, and text matches character by character. */

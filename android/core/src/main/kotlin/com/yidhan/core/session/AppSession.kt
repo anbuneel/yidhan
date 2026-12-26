@@ -252,7 +252,7 @@ class AppSession(
         when (outcome) {
             is PassphraseUnlock.Unlocked -> {
                 opened(outcome.keys, user)
-                runFollowUps(gateway, outcome.followUp, passphrase, user.id)
+                runFollowUps(gateway, outcome.followUp, user.id)
             }
             PassphraseUnlock.WrongPassphrase -> recordFailedAttempt(user.id)
         }
@@ -283,12 +283,10 @@ class AppSession(
      * open whatever happens here: a run that fails or is cut short leaves the old value or a
      * complete new one, shows nothing, and is offered again by the next passphrase unlock.
      */
-    private fun runFollowUps(gateway: AuthGateway, tickets: PassphraseUnlock.FollowUp, passphrase: CharArray, userId: LowercaseUuid) {
+    private fun runFollowUps(gateway: AuthGateway, tickets: PassphraseUnlock.FollowUp, userId: LowercaseUuid) {
         if (tickets.legacyKeyCheckUpgrade == null && tickets.migration == null) return
         followUp = tickets
         val started = epoch
-        // The caller zeroes its own once the unlock returns.
-        val ownPassphrase = passphrase.copyOf()
         val previous = followUpRun
         followUpRun = run {
             try {
@@ -298,10 +296,9 @@ class AppSession(
                     attempt { LegacyKeyCheckUpgrade.upgrade(ticket, gateway.metadataStore(userId) { epoch == started }) }
                 }
                 tickets.migration?.let { ticket ->
-                    attempt { VaultMigration(derivation()).migrate(ticket, ownPassphrase, gateway.metadataStore(userId) { epoch == started }) }
+                    attempt { VaultMigration(derivation()).migrate(ticket, gateway.metadataStore(userId) { epoch == started }) }
                 }
             } finally {
-                ownPassphrase.fill('\u0000')
                 tickets.wipe()
             }
         }
@@ -436,18 +433,29 @@ class AppSession(
 
     // Auto-lock
 
-    /** The app went to the background. */
-    fun didEnterBackground() {
-        if (backgroundedAt == null) backgroundedAt = now()
+    private val isOpenOrOpening
+        get() = screen == SessionState.Screen.UNLOCKED || screen == SessionState.Screen.NEW_PASSPHRASE ||
+            (screen == SessionState.Screen.LOCKED && state.value.isWorking)
+
+    /**
+     * The app went to the background. Returns how long until it must lock, or null when no key is
+     * held or on its way. The caller sets an alarm that calls [lockWhenDue] then.
+     */
+    fun didEnterBackground(): Duration? {
+        val since = backgroundedAt ?: now().also { backgroundedAt = it }
+        return if (isOpenOrOpening) (autoLockAfter - (now() - since)).coerceAtLeast(Duration.ZERO) else null
     }
 
-    /** The app is in front again. Locks when it was away for the auto-lock time or longer. */
-    fun didBecomeActive() {
+    /** Locks when the app has been in the background for the auto-lock time. In front, does nothing. */
+    fun lockWhenDue() {
         val since = backgroundedAt ?: return
-        backgroundedAt = null
-        val isOpenOrOpening = screen == SessionState.Screen.UNLOCKED || screen == SessionState.Screen.NEW_PASSPHRASE ||
-            (screen == SessionState.Screen.LOCKED && state.value.isWorking)
         if (isOpenOrOpening && now() - since >= autoLockAfter) lock()
+    }
+
+    /** The app is in front again. Checks the time too, because an alarm can be late. */
+    fun didBecomeActive() {
+        lockWhenDue()
+        backgroundedAt = null
     }
 
     // Lockout

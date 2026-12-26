@@ -13,10 +13,14 @@ import com.yidhan.core.crypto.VaultWrap
 import com.yidhan.core.crypto.flippingBit
 import com.yidhan.core.crypto.hex
 import com.yidhan.core.crypto.masterKey
+import com.yidhan.core.crypto.testEngine
 import com.yidhan.core.crypto.text
 import com.yidhan.core.vault.FakeAccountStore.WriteBehaviour
 import com.yidhan.core.vault.VaultProcedureException.Reason
 import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -216,7 +220,7 @@ class VaultRefusalTest {
         for ((name, broken) in brokenVaults) {
             val metadata = unmigrated.metadata.with("vault", broken)
             val migrating = FakeAccountStore(userId, metadata)
-            val outcome = vaultMigration.migrate(ticket, unmigrated.passphrase.toCharArray(), migrating)
+            val outcome = vaultMigration.migrate(ticket, migrating)
             assertEquals(VaultMigration.Outcome.VAULT_ALREADY_PRESENT, outcome, name)
             assertTrue(migrating.writes.isEmpty(), "$name: migration")
             // An unlock of that account gives no ticket in the first place.
@@ -497,7 +501,96 @@ class VaultRefusalTest {
         assertNull(PassphrasePolicy.validate("aaaaaa" + emoji.repeat(3)))
     }
 
+    // Keys that did not verify
+
+    @Test
+    fun `keys a wrong passphrase derived are wiped`() = vaultTest {
+        for (name in listOf("unmigrated", "migrated", "damaged-wrap-valid-legacy")) {
+            // The very arrays the engine returned: the keys own them.
+            val derived = mutableListOf<ByteArray>()
+            val unlock = PassphraseUnlock(
+                KeyDerivation { passphrase, salt, parameters, count -> testEngine.derive(passphrase, salt, parameters, count).also { derived += it } },
+            )
+            assertWrongPassphrase(unlock.unlock("another fake passphrase".toCharArray(), webAccount(name).account), name)
+            assertTrue(derived.isNotEmpty(), name)
+            for (key in derived) assertTrue(key.all { it == 0.toByte() }, name)
+        }
+    }
+
+    @Test
+    fun `a key that fails the vault key check is wiped`() {
+        val migrated = webAccount("migrated")
+        val vault = validVault(migrated.metadata)
+        val foreign = masterKey(vaultBytes("foreign-master", 64).hex())
+        assertNull(VaultBuilder.verified(foreign, vault, migrated.userId))
+        assertTrue(foreign.isWiped)
+        val right = migrated.master()
+        assertEquals(migrated.masterKeyHex, VaultBuilder.verified(right, vault, migrated.userId)?.hex())
+    }
+
     // The builders' own refusals
+
+    /** Memory that goes bad between a wrap and its reopen check stands in for a wrap that is wrong. */
+    @Test
+    fun `a wrap that does not open again to the same key is never returned`() {
+        val migrated = webAccount("migrated")
+        val vault = validVault(migrated.metadata)
+        fun ByteArray.flip(index: Int) = set(index, (get(index).toInt() xor 1).toByte())
+
+        // The passphrase wrap. The third draw is the key check's IV, after the wrap is sealed.
+        for (broken in listOf("nothing", "the KEK", "the HMAC half of K")) {
+            lateinit var kek: ByteArray
+            val master = migrated.master()
+            val builder = VaultBuilder(KeyDerivation { passphrase, salt, parameters, count -> testEngine.derive(passphrase, salt, parameters, count).also { kek = it } })
+            var draw = 0
+            val random = VaultRandom { count ->
+                if (++draw == 3) when (broken) {
+                    "the KEK" -> kek.flip(0)
+                    "the HMAC half of K" -> master.rawForTesting().flip(40)
+                }
+                vaultBytes("reopen:$draw", count)
+            }
+            fun build() {
+                PassphraseBytes(newPassphrase).use { builder.rewrappedVault(it, master, vault, storedSalt(migrated.metadata), migrated.userId, random) }
+            }
+            if (broken == "nothing") build() else assertStops(Reason.SELF_CHECK_FAILED, broken) { build() }
+            assertTrue(draw >= 3, broken)
+        }
+
+        // The recovery wrap. It reads the clock last.
+        for (broken in listOf("nothing", "the recovery key", "the HMAC half of K")) {
+            val master = migrated.master()
+            val recoveryKey = RecoveryKey.owning(vaultBytes("reopen-key", RecoveryKey.BYTES))
+            val clock = object : Clock() {
+                override fun getZone() = ZoneOffset.UTC
+                override fun withZone(zone: ZoneId?) = this
+                override fun instant(): Instant {
+                    when (broken) {
+                        "the recovery key" -> recoveryKey.withBytes { it.flip(0) }
+                        "the HMAC half of K" -> master.rawForTesting().flip(40)
+                    }
+                    return Instant.EPOCH
+                }
+            }
+            fun wrap() {
+                RecoveryWrap.wrapChecked(master, recoveryKey, migrated.userId, 1, clock, labelledRandom("reopen"))
+            }
+            if (broken == "nothing") wrap() else assertStops(Reason.SELF_CHECK_FAILED, broken) { wrap() }
+        }
+    }
+
+    @Test
+    fun `stored wraps, salts and metadata are not printed`() {
+        val account = RecoveryVector.account
+        val vault = validVault(account.metadata)
+        val printed = listOf(
+            account.account, vault, VaultMetadata.read(account.metadata["vault"]), vault.recoveryWrap,
+            RecoveryWrapMetadata.read(account.metadata.vault["recoveryWrap"]), legacyCheck(account.metadata),
+        ).joinToString()
+        val stored = listOf(vault.kekSalt, vault.wrappedKey, vault.wrapIv, vault.keyCheck, vault.keyCheckIv, account.metadata.text("encryption_salt")) +
+            checkNotNull(vault.recoveryWrap).let { listOf(it.wrappedKey, it.wrapIv) }
+        for (value in stored) assertFalse(value in printed, printed)
+    }
 
     @Test
     fun `no vault is built for a key that is not the account's`() {

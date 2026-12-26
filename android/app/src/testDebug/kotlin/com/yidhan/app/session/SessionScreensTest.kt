@@ -3,6 +3,8 @@ package com.yidhan.app.session
 import android.graphics.Bitmap
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +49,7 @@ import com.yidhan.core.vault.webAccount
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -58,6 +61,7 @@ import kotlinx.coroutines.Dispatchers
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -119,6 +123,22 @@ class SessionScreensTest {
         assertEquals(listOf("fake passphrase"), sent)
         // The field is empty again, so a second tap sends nothing.
         compose.onNodeWithText(UnlockCopy.BUTTON).assertIsNotEnabled()
+    }
+
+    @Test
+    @OptIn(ExperimentalFoundationApi::class)
+    fun `a text taken out of a field does not come back with undo`() {
+        for (empty in listOf<TextFieldState.() -> Unit>({ assertEquals("fake secret", String(take())) }, { forget() })) {
+            val field = TextFieldState()
+            field.edit { append("fake ") }
+            field.edit { append("secret") }
+            assertTrue(field.undoState.canUndo)
+            field.empty()
+            assertEquals("", field.text.toString())
+            assertFalse(field.undoState.canUndo)
+            field.undoState.undo()
+            assertEquals("", field.text.toString())
+        }
     }
 
     @Test
@@ -272,7 +292,7 @@ class SessionScreensTest {
         assertNull(session.keyHolder.keys)
         enter(account.passphrase, "Lock now")
         val key = assertNotNull(session.keyHolder.keys)
-        val lifecycle = AutoLockObserver(session)
+        val lifecycle = AutoLockObserver(session, RuntimeEnvironment.getApplication())
         val owner = object : LifecycleOwner {
             override val lifecycle: Lifecycle get() = error("not used")
         }

@@ -84,17 +84,12 @@ object NoteCipher {
         )
     }
 
-    /** Throws [NoteDecryptException] for every failure, a wiped key included. */
-    fun decrypt(ciphertext: String, iv: String, noteId: LowercaseUuid, userId: LowercaseUuid, keys: MasterKey): NoteText {
-        val text = try {
-            keys.withEncryptionKey { decrypt(ciphertext, iv, aad(noteId.value, userId.value), it) }
-        } catch (_: KeyWipedException) {
-            throw NoteDecryptException()
-        }
-        // The key may have been wiped on another thread while this ran.
-        if (keys.isWiped) throw NoteDecryptException()
-        return text
-    }
+    /**
+     * Throws [NoteDecryptException] when the note does not open, and [KeyWipedException] for a
+     * wiped key, also one wiped on another thread while this ran.
+     */
+    fun decrypt(ciphertext: String, iv: String, noteId: LowercaseUuid, userId: LowercaseUuid, keys: MasterKey): NoteText =
+        keys.withEncryptionKey { decrypt(ciphertext, iv, aad(noteId.value, userId.value), it) }
 
     /** Takes the AAD as bytes, so a test can show what a wrong one does. */
     internal fun decrypt(ciphertext: String, iv: String, aad: ByteArray, key: ByteArray): NoteText {
@@ -116,7 +111,10 @@ object NoteCipher {
      *   wiped. The web checks in the other order and would lock a half-encrypted row that
      *   still carries text; this is stricter, as on iOS.
      * - Empty plaintext columns and it does not open: [ReadNote.Locked]. That covers a missing
-     *   field, a format this build does not know, a wrong or wiped key and changed bytes.
+     *   field, a format this build does not know, a wrong key and changed bytes.
+     * - The key was wiped, before or while this ran: throws [KeyWipedException]. Nothing is
+     *   wrong with the note, so a caller must drop the whole read, and not show or store the
+     *   note as locked.
      */
     fun read(fields: StoredNoteFields, noteId: LowercaseUuid, userId: LowercaseUuid, keys: MasterKey): ReadNote {
         val payload = fields.encryptedPayload.orEmpty()

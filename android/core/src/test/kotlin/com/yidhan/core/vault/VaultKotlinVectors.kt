@@ -43,7 +43,7 @@ fun kotlinVaultVectors(): JsonObject = runBlocking {
     // Migrated by Kotlin.
     val migration = VaultMigration(vaultDerivation, fixedClock("2026-12-25T08:09:10.011Z"), labelledRandom("migration"))
     val ticket = assertNotNull(unlock(passphrase, vaultUser, store.metadata).unlocked.followUp.migration)
-    assertEquals(VaultMigration.Outcome.MIGRATED, migration.migrate(ticket, passphrase.toCharArray(), store))
+    assertEquals(VaultMigration.Outcome.MIGRATED, migration.migrate(ticket, store))
     accounts += account("migrated", store, passphrase, master)
 
     // A first recovery key, then a second in its place.
@@ -84,8 +84,9 @@ fun kotlinVaultVectors(): JsonObject = runBlocking {
     val setup = AccountSetup.prepare(
         setupPassphrase.toCharArray(), otherVaultUser, vaultDerivation, fixedClock("2026-12-25T09:00:00.007Z"), labelledRandom("setup"),
     )
+    val setupRecoveryKey = setup.recoveryKeyText
     val newKeys = setup.commit(newStore)
-    accounts += account("new-account", newStore, setupPassphrase, newKeys, "recoveryKeyText" to setup.recoveryKeyText)
+    accounts += account("new-account", newStore, setupPassphrase, newKeys, "recoveryKeyText" to setupRecoveryKey)
 
     val web = Fixtures.web
     val classes = web.obj("vault").obj("metadataClasses")

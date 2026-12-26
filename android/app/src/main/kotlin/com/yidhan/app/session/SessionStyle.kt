@@ -1,5 +1,6 @@
 package com.yidhan.app.session
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -185,5 +186,12 @@ internal fun SessionQuietButton(title: String, onClick: () -> Unit, modifier: Mo
  */
 internal fun TextFieldState.take(): CharArray {
     val typed = text
-    return CharArray(typed.length) { typed[it] }.also { clearText() }
+    return CharArray(typed.length) { typed[it] }.also { forget() }
+}
+
+/** Empties the field and its undo history, which would bring the text back at Ctrl+Z. */
+@OptIn(ExperimentalFoundationApi::class)
+internal fun TextFieldState.forget() {
+    clearText()
+    undoState.clearHistory()
 }

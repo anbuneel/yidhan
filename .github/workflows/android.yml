@@ -128,3 +128,55 @@ jobs:
           name: android-reports
           path: android/*/build/reports/
           retention-days: 14
+
+  # src/androidTest on emulators. The phone's Argon2id is native code and its AES and HMAC are
+  # Android's own, so the JVM tests above cannot show that they give the web's bytes.
+  # The devices are in app/build.gradle.kts; Gradle downloads each image and starts it.
+  device-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest Android the app supports, and a recent one.
+        device: [api28, api36]
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      # The runner has KVM, but only root may open it. Without it an emulator takes many
+      # minutes to start.
+      - name: Allow KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the device tests
+        run: >-
+          ./gradlew --console=plain :app:${{ matrix.device }}DebugAndroidTest
+          -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+
+      # How long an unlock takes there, and what the Argon2id self-check adds.
+      - name: Show the unlock timing
+        run: grep -rhoE 'UNLOCK-TIMING.*' app/build/outputs/androidTest-results | sort -u
+
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-device-reports-${{ matrix.device }}
+          path: |
+            android/app/build/reports/androidTests/
+            android/app/build/outputs/androidTest-results/
+          retention-days: 14
