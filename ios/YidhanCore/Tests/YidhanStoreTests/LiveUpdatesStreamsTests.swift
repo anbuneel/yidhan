@@ -121,7 +121,7 @@ struct LiveUpdatesStreamsTests {
         #expect(session.fallback.subscribeFailures == 2, "inactive time does not count")
 
         // The database catches up. The same streams are still open.
-        harness.fake.schemaVersion = 1
+        harness.fake.schemaVersion = 2
         session.requestFullSync()
         await harness.settleAll()
         #expect(session.databaseBehind == nil)

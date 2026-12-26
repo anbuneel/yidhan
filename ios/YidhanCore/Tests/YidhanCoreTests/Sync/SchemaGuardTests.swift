@@ -18,8 +18,9 @@ struct SchemaGuardEvaluateTests {
     }
 
     @Test func defaultsToTheVersionThisBuildRequires() {
-        #expect(SchemaGuard.requiredVersion == 1)
-        #expect(SchemaGuard.evaluate(appliedVersion: SchemaGuard.requiredVersion) == .ok(appliedVersion: 1))
+        // The table of the key records.
+        #expect(SchemaGuard.requiredVersion == 2)
+        #expect(SchemaGuard.evaluate(appliedVersion: SchemaGuard.requiredVersion) == .ok(appliedVersion: 2))
         #expect(SchemaGuard.blocksWrites(SchemaGuard.evaluate(appliedVersion: SchemaGuard.requiredVersion - 1)))
     }
 

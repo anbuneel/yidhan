@@ -100,7 +100,7 @@ struct SupabaseAccountExportReader: AccountExportReader {
             case .network: throw AccountExportFailure.offline
             // No session: the reader is signing out, and the session says so.
             case .sessionRejected: throw AccountExportFailure.accountChanged
-            case .server, .storedSignInUnreadable: throw AccountExportFailure.server
+            case .server, .storedSignInUnreadable, .keyNotInTable: throw AccountExportFailure.server
             }
         }
         guard LowercaseUUID(session.user.id) == userId else { throw AccountExportFailure.accountChanged }

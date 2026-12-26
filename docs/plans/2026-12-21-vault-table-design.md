@@ -6,8 +6,8 @@ Last verified: 2026-12-26
 The design for roadmap item 136. Approved by the owner on 2026-12-21; the answers are under
 **Decisions**. Pull request 1 (the database) added `add_account_vaults.sql`. Pull request 2
 (the web) moves the web. Since this was written, the Kotlin app replaced the Android wrapper
-around the web build (`DECISIONS.md`, 2026-12-25). It moved in #469; the iPhone
-still reads `user_metadata` until its own part.
+around the web build (`DECISIONS.md`, 2026-12-25). It moved in #469, and the
+iPhone in #472.
 
 It replaces two parts of `2026-09-07-key-migration-and-rotation-design.md`: where the
 vault lives (§1.1) and how a write is made conditional (§4.1). The keys, wraps and key
@@ -120,9 +120,8 @@ three things on the web.
 3. **Changes from other devices** arrived with the hourly token refresh. The client now
    reads the row at sign-in, on return to the foreground and on reconnect.
 
-**iOS** reads the account from the server on every passphrase unlock and keeps what
-Face ID needs in the Keychain, so it needs no local copy. The change stays in the
-metadata reader and the two stores (`SupabaseMetadataStore`, setup and vault).
+**The phones** read the row at every unlock, and keep a copy for an unlock without a
+connection (#464, #468). Its rules are in the client contract, "The copy of the key records".
 
 ## The move
 
@@ -211,8 +210,8 @@ account on an old client. Migration B catches it if that happens.
 
 ### The phones between the web's move and their own
 
-A phone build that still reads `user_metadata` is an old client: every iPhone build so far, and
-every Android build from before #469. Read in the code of both on 2026-12-26,
+A phone build that still reads `user_metadata` is an old client: every iPhone build from before
+#472, and every Android build from before #469. Read in the code of both on 2026-12-26,
 not run. A new key is never made in any of these, and no note becomes unreadable:
 
 | On the web, after the deploy | On the phone |

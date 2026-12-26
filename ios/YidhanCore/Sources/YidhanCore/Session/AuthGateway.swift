@@ -23,6 +23,10 @@ public enum AuthGatewayError: Error, Equatable, Sendable {
     case server(message: String)
     /// The stored sign-in could not be read. That is not a sign-out: it may be there still.
     case storedSignInUnreadable
+    /// The server answered, and the account has no row in `account_vaults`, but its
+    /// `user_metadata` says that it has a key. Not a new account: never offer setup. Not
+    /// "no connection" either: never use the copy on this phone in its place.
+    case keyNotInTable
 }
 
 /// What the app needs from the auth backend. It writes in two ways only: the metadata
@@ -58,14 +62,14 @@ public protocol AuthGateway: Sendable {
     /// request still leaves this device signed out.
     func signOut() async
 
-    /// Reads the signed-in account fresh from the server on every call.
+    /// Reads the signed-in account's key records fresh from the server on every call.
     var metadataReader: any AccountMetadataReader { get }
 
     /// Reads the library (166-2). Read-only, like the rest of this protocol. Nil when
     /// the backend cannot pull, as in tests that do not need notes.
     var notePuller: (any NotePuller)? { get }
 
-    /// A store that may write `user_metadata` for one vault procedure run, for `userId`
+    /// A store that may write the account's key records for one vault procedure run, for `userId`
     /// only. It asks `mayWrite` immediately before it sends the write, and sends nothing
     /// if the answer is no. Nil when this gateway cannot write.
     func metadataStore(
@@ -75,13 +79,21 @@ public protocol AuthGateway: Sendable {
 
     /// A store for one new-account setup (`AccountSetup.commit`), for `userId` only. It
     /// may also write `encryption_salt` and `encryption_version`, which no other store
-    /// writes, and like `metadataStore` it asks `mayWrite` immediately before it sends.
-    /// Nil when this gateway cannot set an account up: the app then says to finish setup
-    /// on the web.
+    /// writes, and only as the account's first row. Like `metadataStore` it asks `mayWrite`
+    /// immediately before it sends. Nil when this gateway cannot set an account up.
     func accountSetupStore(
         for userId: LowercaseUUID,
         mayWrite: @escaping @Sendable () async -> Bool
     ) -> (any AccountMetadataStore)?
+
+    /// Leaves `MovedMarker` in `userId`'s `user_metadata`, if it holds no key field there.
+    /// An app from before the table then never takes the account for a new one and makes a
+    /// second key.
+    ///
+    /// Call it only once the account's row is stored: the database refuses to set up an
+    /// account that has a salt there. Never throws. The next passphrase unlock calls it
+    /// again.
+    func markMetadataMoved(for userId: LowercaseUUID) async
 
     /// The deletion status, the re-auth, the request and the cancel (169-5). Nil when
     /// this gateway has none.
@@ -114,6 +126,9 @@ extension AuthGateway {
     ) -> (any AccountMetadataStore)? {
         nil
     }
+
+    /// A gateway that does not say otherwise leaves no marker.
+    public func markMetadataMoved(for userId: LowercaseUUID) async {}
 
     public var accountDeletion: (any AccountDeletionGateway)? { nil }
 

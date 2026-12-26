@@ -6,26 +6,22 @@ import Testing
 
 // 169-1: the follow-ups after a passphrase unlock, through the real AppSession, the real
 // Supabase store and the recording client. The recorder allows exactly one kind of
-// write, the vault metadata update (`MetadataWritePolicy`).
+// write, a change to the account's row (`MetadataWritePolicy`).
 
 private let signInAndUnlock = [
     "POST /auth/v1/token?grant_type=password",
-    "GET /auth/v1/user", // the setup check on reaching the unlock screen
-    "GET /auth/v1/user", // the unlock's read
+    "GET vault", // the setup check on reaching the unlock screen
+    "GET vault", // the unlock's read
 ]
 
-/// One store write: the fresh read, the write, the read-back.
-private let storeWrite = [
-    "GET /auth/v1/user",
-    "PUT /auth/v1/user",
-    "GET /auth/v1/user",
-]
+/// The migration: a read after Argon2id, the write, the procedure's read-back.
+private let migration = ["GET vault", "PATCH vault", "GET vault"]
 
-/// The migration: a read after Argon2id, the store write, the procedure's read-back.
-private let migration = ["GET /auth/v1/user"] + storeWrite + ["GET /auth/v1/user"]
+/// The key-check upgrade: the procedure's read, then the write.
+private let keyCheckUpgrade = ["GET vault", "PATCH vault"]
 
-/// The key-check upgrade: the procedure's read, then the store write.
-private let keyCheckUpgrade = ["GET /auth/v1/user"] + storeWrite
+/// Asking about the marker for older apps, after everything else. It is there already.
+private let marker = ["GET /auth/v1/user"]
 
 @MainActor
 @Suite("Follow-ups: migration and key-check upgrade")
@@ -40,9 +36,9 @@ struct FollowUpWriteTests {
         await session.followUpsFinished()
 
         #expect(recorder.violations.isEmpty, "\(recorder.violations)")
-        #expect(recorder.requests.map(\.description) == signInAndUnlock + migration)
-        // The write carries the vault and nothing else.
-        #expect(recorder.writtenData.map { $0.keys.sorted() } == [["vault"]])
+        #expect(recorder.requests.map(\.description) == signInAndUnlock + migration + marker)
+        // The write changes the vault and nothing else.
+        #expect(recorder.changedFields(from: account.metadata) == [["vault"]])
 
         let after = recorder.account(account.userId)
         guard case .valid(let vault) = VaultMetadata.read(after.metadata["vault"]) else {
@@ -76,10 +72,10 @@ struct FollowUpWriteTests {
         await session.followUpsFinished()
 
         #expect(recorder.violations.isEmpty, "\(recorder.violations)")
-        #expect(recorder.requests.map(\.description) == signInAndUnlock + keyCheckUpgrade + migration)
+        #expect(recorder.requests.map(\.description) == signInAndUnlock + keyCheckUpgrade + migration + marker)
         // The web's order and fields: the three key-check fields, then the vault.
         let webUpgrade = try #require(account.attempts.first { $0.result == "unlocked" }?.writes.first)
-        #expect(recorder.writtenData.map { $0.keys.sorted() } == [webUpgrade.keys.sorted(), ["vault"]])
+        #expect(recorder.changedFields(from: account.metadata) == [webUpgrade.keys.sorted(), ["vault"]])
 
         let after = recorder.account(account.userId)
         #expect(after.metadata["encryption_key_check_version"] == .integer(2))
@@ -99,7 +95,7 @@ struct FollowUpWriteTests {
         let recorder = Recorder(policy: MetadataWritePolicy())
         let session = await WriteSession.signedIn(account, recorder: recorder)
         // The vault lands between the unlock's read and the migration's own read.
-        recorder.server.changeMetadata(afterSkippingReads: 1, userId: account.userId) { $0["vault"] = otherDevicesVault }
+        recorder.server.changeRecords(afterSkippingReads: 1, userId: account.userId) { $0["vault"] = otherDevicesVault }
 
         await session.unlock(passphrase: account.rightPassphrase)
         await session.followUpsFinished()
@@ -107,7 +103,7 @@ struct FollowUpWriteTests {
         #expect(recorder.writes.isEmpty)
         var expected = account.metadata
         expected["vault"] = otherDevicesVault
-        #expect(sameBytes(recorder.server.metadata(userId: account.userId), expected))
+        #expect(sameBytes(recorder.server.records(userId: account.userId), expected))
         #expect(session.followUp?.migration?.master.isWiped == true)
         #expect(session.screen == .unlocked)
     }
@@ -117,18 +113,35 @@ struct FollowUpWriteTests {
         let otherDevicesVault = try #require(VectorProcedures.named("migration").writes.first?["vault"])
         let recorder = Recorder(policy: MetadataWritePolicy())
         let session = await WriteSession.signedIn(account, recorder: recorder)
-        // The procedure's read after Argon2id sees no vault; the store's fresh read just
-        // before the write sees one.
-        recorder.server.changeMetadata(afterSkippingReads: 2, userId: account.userId) { $0["vault"] = otherDevicesVault }
+        // The procedure's read after Argon2id sees no vault. The other device's lands before
+        // the write does, so the write names an old revision and changes no row.
+        recorder.server.changeRecordsBeforeNextWrite(userId: account.userId) { $0["vault"] = otherDevicesVault }
 
         await session.unlock(passphrase: account.rightPassphrase)
         await session.followUpsFinished()
 
-        #expect(recorder.writes.isEmpty)
+        #expect(recorder.writes.count == 1)
         var expected = account.metadata
         expected["vault"] = otherDevicesVault
-        #expect(sameBytes(recorder.server.metadata(userId: account.userId), expected))
+        #expect(sameBytes(recorder.server.records(userId: account.userId), expected))
         #expect(session.followUp?.migration?.master.isWiped == true)
+    }
+
+    /// A passphrase changed on another device retires the legacy key check. The upgrade must
+    /// not put a working one back: the old passphrase would open the notes again.
+    @Test func theKeyCheckUpgradeNeverGoesOverAPassphraseChangedMeanwhile() async throws {
+        let account = VectorAccounts.named("unmigrated-v1-key-check")
+        let recorder = Recorder(policy: MetadataWritePolicy())
+        let session = await WriteSession.signedIn(account, recorder: recorder)
+        var theirs = account.metadata
+        theirs["encryption_key_check"] = .string("cmV0aXJlZCBvbiBhbm90aGVyIGRldmljZQ==")
+        theirs["vault"] = try #require(VectorProcedures.named("migration").writes.first?["vault"])
+        recorder.server.changeRecordsBeforeNextWrite(userId: account.userId) { [theirs] in $0 = theirs }
+
+        await session.unlock(passphrase: account.rightPassphrase)
+        await session.followUpsFinished()
+        #expect(recorder.writes.count == 1)
+        #expect(sameBytes(recorder.server.records(userId: account.userId), theirs))
     }
 
     enum Interruption: String, CaseIterable, Sendable {
@@ -139,16 +152,6 @@ struct FollowUpWriteTests {
     /// the read is answered.
     @Test(arguments: Interruption.allCases)
     func anInterruptionDuringTheMigrationReadWritesNothing(_ interruption: Interruption) async throws {
-        try await interrupt(interruption, holdingReadAfterSkipping: 1)
-    }
-
-    /// The store's fresh read just before the write is held instead.
-    @Test(arguments: Interruption.allCases)
-    func anInterruptionJustBeforeTheWriteWritesNothing(_ interruption: Interruption) async throws {
-        try await interrupt(interruption, holdingReadAfterSkipping: 2)
-    }
-
-    private func interrupt(_ interruption: Interruption, holdingReadAfterSkipping skip: Int) async throws {
         let account = VectorAccounts.named("unmigrated")
         let recorder = Recorder(policy: MetadataWritePolicy())
         let clock = WriteTestClock()
@@ -158,7 +161,7 @@ struct FollowUpWriteTests {
         await session.signIn(email: account.email, password: VectorAccounts.password)
 
         let held = HeldReply()
-        recorder.server.holdUserRead(afterSkipping: skip, held)
+        recorder.server.holdAccountRead(afterSkipping: 1, held)
         await session.unlock(passphrase: account.rightPassphrase)
         #expect(session.screen == .unlocked)
         let tickets = try #require(session.followUp)
@@ -182,7 +185,7 @@ struct FollowUpWriteTests {
 
         #expect(recorder.violations.isEmpty, "\(recorder.violations)")
         #expect(recorder.writes.isEmpty)
-        #expect(sameBytes(recorder.server.metadata(userId: account.userId), account.metadata))
+        #expect(sameBytes(recorder.server.records(userId: account.userId), account.metadata))
         #expect(session.keyHolder.isEmpty)
     }
 
@@ -195,7 +198,7 @@ struct FollowUpWriteTests {
         let session = await WriteSession.signedIn(first, recorder: recorder)
 
         let held = HeldReply()
-        recorder.server.holdUserRead(afterSkipping: 1, held)
+        recorder.server.holdAccountRead(afterSkipping: 1, held)
         await session.unlock(passphrase: first.rightPassphrase)
         await held.untilArrived()
         await session.signOut()
@@ -204,21 +207,21 @@ struct FollowUpWriteTests {
         await session.followUpsFinished()
 
         #expect(recorder.writes.isEmpty)
-        #expect(sameBytes(recorder.server.metadata(userId: first.userId), first.metadata))
-        #expect(sameBytes(recorder.server.metadata(userId: second.userId), second.metadata))
+        #expect(sameBytes(recorder.server.records(userId: first.userId), first.metadata))
+        #expect(sameBytes(recorder.server.records(userId: second.userId), second.metadata))
     }
 
-    @Test func aReadBackWithoutTheVaultLeavesTheServerAsItWasAndTheUserUnlocked() async throws {
+    @Test func aWriteThatChangesNoRowLeavesTheServerAsItWasAndTheUserUnlocked() async throws {
         let account = VectorAccounts.named("unmigrated")
         let recorder = Recorder(policy: MetadataWritePolicy())
         let session = await WriteSession.signedIn(account, recorder: recorder)
-        recorder.server.scriptWrites(.acknowledgeWithoutApplying)
+        recorder.server.scriptWrites(.matchNoRow)
 
         await session.unlock(passphrase: account.rightPassphrase)
         await session.followUpsFinished()
 
         #expect(recorder.writes.count == 1)
-        #expect(sameBytes(recorder.server.metadata(userId: account.userId), account.metadata))
+        #expect(sameBytes(recorder.server.records(userId: account.userId), account.metadata))
         #expect(session.followUp?.migration?.master.isWiped == true)
         // The unlock stands; nothing is shown. The next unlock tries again.
         #expect(session.screen == .unlocked)
@@ -240,7 +243,7 @@ struct FollowUpWriteTests {
         await session.unlock(passphrase: account.rightPassphrase)
         await session.followUpsFinished()
         #expect(session.screen == .unlocked)
-        let afterFirst = recorder.server.metadata(userId: account.userId)
+        let afterFirst = recorder.server.records(userId: account.userId)
         if failure == "server error" {
             #expect(sameBytes(afterFirst, account.metadata))
         } else {

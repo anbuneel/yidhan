@@ -135,11 +135,11 @@ struct OAuthSignInShouldNotFireTests {
         #expect(harness.unlocks.all.isEmpty)
     }
 
-    @Test func anAccountWithNoVaultLandsOnFinishSetup() async {
+    @Test func anAccountWithNoVaultLandsOnSetup() async {
         let harness = harness(["no-salt"], oauth: "no-salt")
         await harness.session.start()
         await harness.session.signIn(with: .github)
-        #expect(harness.session.screen == .needsWebSetup)
+        #expect(harness.session.screen == .setUp)
         #expect(harness.session.keyHolder.isEmpty)
         #expect(harness.gateway.allWrites.isEmpty)
     }

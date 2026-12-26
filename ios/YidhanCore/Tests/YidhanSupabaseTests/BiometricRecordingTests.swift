@@ -103,18 +103,20 @@ struct BiometricRecordingTests {
         #expect(recorder.violations.isEmpty, "\(recorder.violations)")
         #expect(recorder.requests.allSatisfy { ["GET", "POST"].contains($0.method) })
         #expect(recorder.requests.filter { $0.method == "POST" }.map(\.path) == ["/auth/v1/token", "/auth/v1/logout"])
-        #expect(recorder.requests.map(\.description) == [
+        #expect(recorder.linesWithoutMarker == [
             "POST /auth/v1/token?grant_type=password",
-            "GET /auth/v1/user", // the setup check
-            "GET /auth/v1/user", // the passphrase unlock; the setting is off, so no re-store
+            "GET vault", // the setup check
+            "GET vault", // the passphrase unlock; the setting is off, so no re-store
 
-            "GET /auth/v1/user", // turning Face ID on
-            "GET /auth/v1/user", // the Face ID unlock's fresh read
+            "GET vault", // turning Face ID on
+            "GET vault", // the Face ID unlock's fresh read
         ] + PulledFixtures.pull() + [
-            "GET /auth/v1/user", // the second passphrase unlock
-            "GET /auth/v1/user", // the re-store after it
+            "GET vault", // the second passphrase unlock
+            "GET vault", // the re-store after it
             "POST /auth/v1/logout?scope=global",
         ])
+        // Each passphrase unlock asked about the marker, and Face ID did not.
+        #expect(recorder.requests.filter { $0.path == "/auth/v1/user" }.count == 2)
         // Every key stored is K itself.
         #expect(keychain.storedKeys.count == 2)
         #expect(keychain.storedKeys.allSatisfy { $0 == unhexed(account.masterKeyHex!) })

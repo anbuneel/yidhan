@@ -225,10 +225,14 @@ The project host and anon key are not committed. With neither set, the app opens
 4. Build and run. The app opens on sign-in. Sign in with the email and password you use
    on the web, then unlock with your passphrase.
 
-Sign-in is email and password only. Google, GitHub and Apple come in 169. An account
-with no passphrase yet sees "Finish setup on the web". The app makes no writes of any
-kind in milestone 166: it never migrates a vault or upgrades a key check, and it offers
-no recovery key.
+Sign-in is email and password, Google or GitHub. An account with no passphrase yet is set up
+on the phone.
+
+The database must have `add_account_vaults.sql` (`schema_version` 2). The app reads and writes the
+account's key records in that table (`SupabaseMetadataStore.swift`), and leaves only a marker for
+older apps in `user_metadata`. Without the table it opens no account. The rules are in
+`docs/reference/client-contract.md`, "The vault table". `FakeSupabaseServer` in the tests has the
+rules of the real table: the column grants, the triggers, `23505`, and no row for a stale revision.
 
 The sign-in session (access and refresh token) is stored by supabase-swift in the
 Keychain, so the app opens on the unlock screen after a relaunch. The vault keys are

@@ -11,12 +11,12 @@ struct SchemaReadTests {
     @Test func theRowsVersionIsRead() async throws {
         let harness = try await WriteHarness.make()
         let read = await (try harness.server()).readSchemaVersion()
-        #expect(read == .version(1))
+        #expect(read == .version(2))
         let request = try #require(harness.fake.restRequests.last)
         #expect(request.method == "GET")
         #expect(request.table == "schema_version")
         #expect(request.value("select") == "version")
-        #expect(SchemaGuard.classify(read) == .ok(appliedVersion: 1))
+        #expect(SchemaGuard.classify(read) == .ok(appliedVersion: 2))
     }
 
     @Test func aBehindDatabaseReadsBehind() async throws {

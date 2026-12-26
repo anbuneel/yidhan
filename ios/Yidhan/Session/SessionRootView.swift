@@ -95,8 +95,6 @@ struct SessionRootView: View {
                 oauthProvider: session.oauthProvider,
                 onOAuth: { provider in Task { await session.signIn(with: provider) } }
             )
-        case .needsWebSetup:
-            NeedsWebSetupScreen { Task { await session.requestSignOut() } }
         case .setUp:
             SetupScreen(
                 step: session.setupStep,

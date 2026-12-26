@@ -62,26 +62,40 @@ struct StaticReader: AccountMetadataReader {
 }
 
 extension Recorder {
-    /// The writes the recorder let through, in order.
-    var writes: [RecordedRequest] { requests.filter { $0.method == "PUT" } }
+    /// The writes to the account's row, in order.
+    var writes: [RecordedRequest] { requests.filter(\.isVaultWrite) }
 
-    /// The `data` object of each write.
+    /// The requests, without those about the marker for older apps. They run beside the rest,
+    /// so their place in the order is not fixed. Only for an account that is set up: for a new
+    /// one the read of the account asks the auth server too.
+    var linesWithoutMarker: [String] { requests.filter { $0.path != "/auth/v1/user" }.map(\.description) }
+
+    /// How often the marker for older apps was sent.
+    var markers: Int { requests.filter(\.isMetadataWrite).count }
+
+    /// The row each write sent: all of it, whatever changed.
     var writtenData: [[String: JSONValue]] {
-        writes.compactMap { request in
-            guard case .object(let body)? = try? JSONDecoder().decode(JSONValue.self, from: request.body) else { return nil }
-            return body["data"]?.objectValue
+        writes.compactMap { (try? JSONDecoder().decode(JSONValue.self, from: $0.body))?.objectValue?["data"]?.objectValue }
+    }
+
+    /// The fields each write changed, sorted. `before`: the row before the first.
+    func changedFields(from before: [String: JSONValue]) -> [[String]] {
+        let rows = [before] + writtenData
+        return zip(rows, rows.dropFirst()).map { old, new in
+            Set(old.keys).union(new.keys).filter { !SupabaseMetadataStore.storedEqual(old[$0], new[$0]) }.sorted()
         }
     }
 
+    /// The account's key records as its row holds them now.
     func account(_ userId: String) -> AccountMetadata {
-        AccountMetadata(userId: LowercaseUUID(userId)!, metadata: server.metadata(userId: userId) ?? [:])
+        AccountMetadata(userId: LowercaseUUID(userId)!, metadata: server.records(userId: userId) ?? [:])
     }
 }
 
 @MainActor
 enum WriteSession {
-    /// A session signed in and on the unlock screen, over a recorder that allows the one
-    /// metadata write.
+    /// A session signed in and on the unlock screen, over a recorder that allows the
+    /// writes of the vault procedures.
     static func signedIn(_ account: FakeSupabaseServer.Account, recorder: Recorder) async -> AppSession {
         recorder.server.add(account)
         let session = AppSession(gateway: recorder.gateway())
