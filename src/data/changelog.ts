@@ -9,6 +9,8 @@ export interface ChangelogEntry {
 export const changelog: ChangelogEntry[] = [
   { version: '3.43.1', date: '2026-12-26', changes: [
     { type: 'improvement', text: 'An encrypted backup file that no Yidhan app could have made is now refused on the web too, as on the phones, with the reason. Every backup you have made still opens' },
+    { type: 'improvement', text: 'On iPhone, a passphrase or recovery key you change on the web now works there too' },
+    { type: 'improvement', text: 'On iPhone, two devices can no longer overwrite each other’s new passphrase' },
   ] },
   { version: '3.43.0', date: '2026-12-26', changes: [
     { type: 'improvement', text: 'If you save a new passphrase or recovery key on two devices at once, the second is now told, and neither change is lost. A change made on another device is picked up when you come back to the app' },
