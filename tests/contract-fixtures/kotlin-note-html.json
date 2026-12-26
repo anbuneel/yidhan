@@ -226,6 +226,26 @@
       "htmlUtf8Hex": "3c68313e266e6273703b6820266e6273703b3c2f68313e3c756c3e3c6c693e3c703e266e6273703b207820266e6273703b3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
+      "name": "typed/note",
+      "html": "<h1>Groceries</h1><p>Milk and <strong>oat</strong> milk<br><em>today</em></p><p>caf\u00e9 \ud83d\udc4d &amp; tea &lt;3 &nbsp;two</p><p></p>",
+      "htmlUtf8Hex": "3c68313e47726f6365726965733c2f68313e3c703e4d696c6b20616e64203c7374726f6e673e6f61743c2f7374726f6e673e206d696c6b3c62723e3c656d3e746f6461793c2f656d3e3c2f703e3c703e636166c3a920f09f918d2026616d703b2074656120266c743b3320266e6273703b74776f3c2f703e3c703e3c2f703e"
+    },
+    {
+      "name": "typed/splitAndJoined",
+      "html": "<h2></h2><h2>one <strong>tw</strong></h2><h2><strong>o</strong> tree</h2><p>four</p>",
+      "htmlUtf8Hex": "3c68323e3c2f68323e3c68323e6f6e65203c7374726f6e673e74773c2f7374726f6e673e3c2f68323e3c68323e3c7374726f6e673e6f3c2f7374726f6e673e20747265653c2f68323e3c703e666f75723c2f703e"
+    },
+    {
+      "name": "typed/overEverything",
+      "html": "<h3>x&nbsp;</h3><p>&nbsp;y</p><p></p>",
+      "htmlUtf8Hex": "3c68333e78266e6273703b3c2f68333e3c703e266e6273703b793c2f703e3c703e3c2f703e"
+    },
+    {
+      "name": "typed/lastHeading",
+      "html": "<p>a</p><h3></h3><p></p>",
+      "htmlUtf8Hex": "3c703e613c2f703e3c68333e3c2f68333e3c703e3c2f703e"
+    },
+    {
       "name": "corpus/spike/paragraph",
       "html": "<p>A plain paragraph.</p>",
       "htmlUtf8Hex": "3c703e4120706c61696e207061726167726170682e3c2f703e"

@@ -1,0 +1,100 @@
+package com.yidhan.core.editor
+
+import com.yidhan.core.notehtml.EditableDocument
+import com.yidhan.core.notehtml.NoteHtmlSerializer
+import kotlin.random.Random
+
+/**
+ * Text in memory. A change made by [type] leaves the marks and blocks it touched in disorder,
+ * as Android does, so a rule that forgets to write one back fails.
+ */
+internal class TestBuffer : EditorBuffer {
+    override val text = StringBuilder()
+    override var isComposing = false
+    private val marks = mutableListOf<Int>()
+    private val blocks = sortedMapOf<Int, EditorBlock>()
+    private val noise = Random(7)
+
+    override fun marks(from: Int, to: Int) = marks.subList(from, to).toIntArray()
+    override fun setMarks(from: Int, marks: IntArray) = marks.forEachIndexed { i, mask -> this.marks[from + i] = mask }
+    override fun block(start: Int) = blocks[start] ?: error("no block at $start in ${blocks.keys}")
+
+    override fun setBlock(start: Int, end: Int, block: EditorBlock) {
+        val terminated = end > start && endsParagraph(end - 1)
+        blocks.keys.filter { it > start && if (terminated) it < end else it <= end }.forEach(blocks::remove)
+        blocks[start] = block
+    }
+
+    override fun replace(from: Int, to: Int, with: String) {
+        text.replace(from, to, with)
+        repeat(to - from) { marks.removeAt(from) }
+        // No break bit: a new "\n" must read as a paragraph's end until the engine says otherwise.
+        repeat(with.length) { marks.add(from, if (with[it] == '\n') 0 else noise.nextInt(4)) }
+        val old = blocks.toMap()
+        blocks.clear()
+        for ((at, block) in old) blocks[if (at >= to && at > from) at + with.length - (to - from) else minOf(at, from)] = block
+    }
+
+    override fun show(content: EditorText) {
+        text.replace(0, text.length, content.text)
+        marks.clear()
+        marks += content.marks.toList()
+        blocks.clear()
+        paragraphStarts(0, text.length).forEachIndexed { i, start -> blocks[start] = content.blocks[i] }
+    }
+
+    /** The starts that hold a block must be the paragraphs' starts, no more and no fewer. */
+    fun checkBlocks() = check(blocks.keys.toList() == paragraphStarts(0, text.length)) { "blocks at ${blocks.keys} in \"$text\"" }
+}
+
+/** A keyboard and a caret over the engine. */
+internal class Typist(html: String, serializeForSave: (EditableDocument) -> String = NoteHtmlSerializer::serializeForSave) {
+    val buffer = TestBuffer()
+    val session = EditorSession(note(html), buffer, serializeForSave)
+    val engine = session.engine
+    var selection = TextSelection(0)
+        private set
+
+    val html get() = NoteHtmlSerializer.serialize(engine.document)
+
+    fun at(caret: Int) = select(caret, caret)
+
+    fun select(from: Int, to: Int) = apply {
+        selection = TextSelection(from, to)
+        engine.caretMoved(from)
+    }
+
+    /** Puts the caret before the first [text]. */
+    fun before(text: String) = at(buffer.text.indexOf(text).also { check(it >= 0) })
+    fun after(text: String) = at(buffer.text.indexOf(text).also { check(it >= 0) } + text.length)
+
+    /** Replaces a range the way a keyboard does. */
+    fun change(from: Int, to: Int, with: String) = apply {
+        engine.willChange(from, to - from, selection)
+        buffer.replace(from, to, with)
+        engine.didChange(with.length)
+        at(from + with.length)
+        buffer.checkBlocks()
+    }
+
+    /** Letter by letter. The first one replaces the selection. */
+    fun type(text: String) = apply { for (c in text) change(selection.start, selection.end, "$c") }
+
+    fun backspace() = apply {
+        if (!selection.isCaret) change(selection.start, selection.end, "")
+        else if (selection.start > 0) change(selection.start - 1, selection.start, "")
+    }
+
+    fun run(command: EditorEngine.() -> Unit) = apply {
+        engine.command()
+        buffer.checkBlocks()
+    }
+
+    fun hardBreak() = apply { at(engine.insertHardBreak(selection)) }
+    fun undo() = apply { engine.undo(selection)?.let { select(it.start, it.end) }; buffer.checkBlocks() }
+    fun redo() = apply { engine.redo(selection)?.let { select(it.start, it.end) }; buffer.checkBlocks() }
+
+    companion object {
+        fun note(html: String) = (openNote(html) as? NoteOpening.Editable ?: error("does not open: $html")).note
+    }
+}

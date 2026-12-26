@@ -365,4 +365,26 @@ class NoteAutosaverTest {
             assertFalse(NoteAutosaver.isBlank("", html), html)
         }
     }
+
+    @Test
+    fun `an observer that throws does not stop the others, or keep the key`() {
+        val holder = VaultKeyHolder()
+        val key = fakeKey()
+        holder.hold(key, ownUser)
+        val order = mutableListOf<String>()
+        holder.onCleared = { order += "cleared" }
+        holder.observeBeforeClear { order += "first"; error("first") }
+        holder.observeBeforeClear { order += if (holder.held != null) "second, key held" else "second, no key"; error("second") }
+        holder.observeBeforeClear { order += "third" }
+
+        val failure = assertFailsWith<IllegalStateException> { holder.clear() }
+        assertEquals("first", failure.message)
+        assertEquals(listOf("second"), failure.suppressed.map { it.message })
+        assertEquals(listOf("first", "second, key held", "third", "cleared"), order)
+        assertEquals(null, holder.held)
+
+        // Nothing is held now, so nothing runs before the next clear.
+        holder.clear()
+        assertEquals(listOf("cleared"), order.drop(4))
+    }
 }

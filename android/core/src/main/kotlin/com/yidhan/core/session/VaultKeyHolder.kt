@@ -27,7 +27,8 @@ class VaultKeyHolder internal constructor() {
 
     /**
      * Runs [action] before each lock or sign-out that wipes a held key, while the key still
-     * works: an open note saves itself here. Close the result to stop.
+     * works: an open note saves itself here. Close the result to stop. If one throws, the rest
+     * still run, the key is still wiped, and then the first error is thrown.
      */
     fun observeBeforeClear(action: () -> Unit): AutoCloseable {
         // An object of its own, so the same action observed twice is removed once.
@@ -47,13 +48,21 @@ class VaultKeyHolder internal constructor() {
     }
 
     internal fun clear() {
-        try {
-            if (keys != null) beforeClear.toList().forEach { it() }
-        } finally {
-            keys?.wipe()
-            keys = null
-            userId = null
-            onCleared()
+        var failure: Throwable? = null
+        if (keys != null) {
+            for (action in beforeClear.toList()) {
+                // One that fails must not cost another note its last save, nor keep the key.
+                try {
+                    action()
+                } catch (error: Throwable) {
+                    failure?.addSuppressed(error) ?: run { failure = error }
+                }
+            }
         }
+        keys?.wipe()
+        keys = null
+        userId = null
+        onCleared()
+        failure?.let { throw it }
     }
 }

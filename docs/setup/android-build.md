@@ -89,7 +89,7 @@ code is wrong, not the file.
 | File | Written by | Read by |
 |---|---|---|
 | `web-note-html.json` | `node scripts/note-html-corpus.mjs` | `NoteHtmlCorpusTest.kt`, `EditableCorpusTest.kt`, and the Swift tests |
-| `kotlin-note-html.json` | `KotlinNoteHtmlTest.kt` | `src/components/kotlinNoteHtml.test.tsx`, which loads each note in headless Tiptap and fails on any change |
+| `kotlin-note-html.json` | `KotlinNoteHtmlTest.kt`. Its `typed/` notes are made by typing in the editor's engine | `src/components/kotlinNoteHtml.test.tsx`, which loads each note in headless Tiptap and fails on any change |
 
 `KotlinNoteHtmlTest` fails when its file is stale. It includes the web file's notes that
 Android can edit, so rewrite the web file first, then this one:
@@ -98,6 +98,26 @@ Android can edit, so rewrite the web file first, then this one:
 YIDHAN_WRITE_KOTLIN_VECTORS=1 ./gradlew :core:test --tests '*KotlinNoteHtmlTest'
 ```
 
+## Editor
+
+`core/editor` holds the editor's rules, with no Android in them. `app/editor` holds the text
+field and its spans. The gallery's **Editor** entry opens it on a sample note and shows what a
+save would store.
+
+The checks that need a real text field run in the app, as the iPhone's `-EditorSelfCheck`
+does. With an emulator or a phone connected and the debug build installed:
+
+```bash
+adb logcat -c
+adb shell am start -n com.yidhan.app/.gallery.GalleryActivity --ez EditorSelfCheck true
+adb logcat -s EditorSelfCheck
+```
+
+Each check logs `EDITOR-SELF-CHECK PASS` or `FAIL`. The last line is
+`EDITOR-SELF-CHECK DONE passed=N failed=M`. The gallery's **Editor self-check** entry runs
+the same. `EditorSelfCheckTest` runs it in CI, on Robolectric. It types through Android's
+input connection, not with a real keyboard, so try the **Editor** entry by hand too.
+
 ## Exports
 
 `LibraryExportTest` reads `swift-export-files.json`, which the web's importer checks
@@ -105,8 +125,8 @@ YIDHAN_WRITE_KOTLIN_VECTORS=1 ./gradlew :core:test --tests '*KotlinNoteHtmlTest'
 the iPhone's exporter changes, rewrite that file first (`docs/setup/ios-build.md`).
 
 Robolectric has no PDF writer, so the JVM tests use a stand-in (`FakePdfDocument.kt`).
-`NotePdfTest` checks the real one on an emulator or a phone, with the command below. Run it
-after a change to `NotePages.kt` or `SharedFiles.kt`.
+`NotePdfTest` checks the real one. It is one of the device tests under **Argon2id**, which CI
+runs on emulators.
 
 ## Argon2id
 
