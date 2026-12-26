@@ -14,7 +14,7 @@ internal val JsonElement?.stringValue: String?
     get() = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
 
 /** The number, or null for a string, a boolean and everything else. */
-private val JsonElement?.numberValue: Double?
+internal val JsonElement?.numberValue: Double?
     get() = (this as? JsonPrimitive)
         ?.takeIf { !it.isString && KeyCheckFormat.JSON_NUMBER.matches(it.content) }
         ?.content?.toDouble()

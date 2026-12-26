@@ -96,7 +96,8 @@ jobs:
       # The Android SDK is on the runner image; the build downloads a missing platform.
       # core first and alone: it holds the crypto and sync tests and needs no SDK. It opens
       # every web and Swift vector and fails if kotlin-vectors.json is stale. The web side of
-      # that file is src/lib/__tests__/kotlinVectors.test.ts, in ci.yml's test run.
+      # that file is src/lib/__tests__/kotlinVectors.test.ts, in ci.yml's test run; the Swift
+      # side is KotlinVectorTests.swift, in ios.yml.
       - name: Test core
         run: ./gradlew --console=plain :core:test
 
