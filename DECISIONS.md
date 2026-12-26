@@ -19,6 +19,35 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — Where the three apps differ, and which ones change
+
+**Status:** Active
+
+**Why:** Building the Android app meant comparing it with the web and the iPhone line by line. That
+turned up 22 differences. The owner went through them.
+
+**Decision:**
+
+- **Fixed on the web:** the pull mark that the web's own sends move, an unencrypted row that does not
+  stop a pull, half an emoji that can be saved, the old key check that is rewritten without a read, a
+  damaged recovery wrap that is replaced, and a permanent delete that takes both versions of a conflict.
+- **Fixed on the iPhone:** the wrong "Nothing has changed yet", the list button that joins other lists,
+  how a lost connection and a retry count, the key that auto-lock leaves until the app comes back, the
+  letter key that can be lost, and "Not now" on a conflict.
+- **Added:** unlocking without a connection on both phones, encrypted sign-in tokens on Android, and a
+  question about unsent notes before an Android account deletion. A recovery key can be made or
+  replaced later on both phones after their first version.
+- **Left as it is:** a new note keeps its device's clock time, because notes written offline should keep
+  the time they were written. A password manager may save the passphrase.
+
+**Rejected:** A second check in the web's account setup, for the newer kind of key record. The owner
+decided against it.
+
+**Open:** Unusual backup files that only the web opens, and the wrong-passphrase lockout that a restart
+clears on the phones.
+
+---
+
 ## 2026-12-26 — On Android, a note in conflict cannot be deleted for good
 
 **Status:** Active

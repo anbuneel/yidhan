@@ -283,8 +283,16 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K9-2 | Markdown export and the full account backup | Opus, medium | PR | SDK | K7-4 | done, #443 |
 | K10-1 | Biometric unlock | Opus, high | PR | device | K3-1 | done, #437 |
 | K11-1 | Data safety answers, device checklist, listing | Sonnet, medium | Direct | cloud | K5-6, K6-4, K7-1, K7-3, K10-1 | done, #458 |
+| X1 | Web: the pull mark, unencrypted rows, broken characters, deleting a conflict | Opus, high | PR | cloud | — | running |
+| X2 | Web: the old key check and a damaged recovery wrap | Opus, high | PR | cloud | #400 | todo |
+| X3 | iPhone: six differences | Opus, high | PR | cloud, iOS CI | — | running |
+| X4 | Android: encrypted sign-in tokens, and a question before account deletion | Opus, high | PR | SDK | — | running |
+| X5 | Android: unlock without a connection | Opus, high | PR | SDK | X4 | todo |
+| X6 | iPhone: unlock without a connection | Opus, high | PR | cloud, iOS CI | X3, X5 | todo |
+| X7 | The shared contract: conflicts, retries, live updates | Opus, medium | PR | cloud | X1, X3, two-device test | todo |
 
-39 sessions. A session that runs long splits in two (K4-3 becomes K4-3a and K4-3b), and
+39 K sessions build the app. The X sessions came later: they bring the three apps in line
+(**Briefs X1 to X7**). A session that runs long splits in two (K4-3 becomes K4-3a and K4-3b), and
 the table and the tracker gain a row.
 
 **Builds** says where the session can compile and test its work: `cloud` needs only
@@ -961,6 +969,62 @@ the store refuses an update to a note with no row.
 - Also: androidx.work (#450) adds the permissions WAKE_LOCK, RECEIVE_BOOT_COMPLETED and
   FOREGROUND_SERVICE; K4-6 added ACCESS_NETWORK_STATE. argon2kt ships no R8 keep rules:
   check a minified build.
+
+### Briefs X1 to X7: the three apps in line
+
+Building this app showed where the three apps differ. The owner went through the list on
+2026-12-26 (`DECISIONS.md`). The findings come from reading code; most were not
+reproduced. **Reproduce each one with a failing test first. If it does not hold, change
+nothing and say so in the report.**
+
+#### X1 · Web sync
+- W1: the web's own sends move the pull mark (`latestSyncTime`), so another device's
+  earlier change can be skipped. Only a finished pull may move it, as in the Kotlin and
+  Swift stores.
+- W4: a pull that meets an unencrypted note skips it and stores the rest. It must stop
+  the whole load and store nothing, as `CLAUDE.md` says. A note that will not decrypt is
+  not such a row: it stays a locked card.
+- W6: a save can store half a surrogate pair. Replace it with U+FFFD before encrypting.
+- R5: a permanent delete of a note in conflict deletes both versions. Open the conflict
+  first, as Android does ("a note in conflict cannot be deleted for good").
+- Not: a pull that fails halfway moves no mark; a whole emoji is untouched; a note that is
+  not in conflict deletes as today.
+
+#### X2 · Web keys
+- W3: `upgradeLegacyKeyCheck` writes without reading. Read first, and stop if it changed.
+- W5: #429, making a recovery key over a damaged recovery wrap. Refuse, and say why.
+- #400 rewrites these files, so this waits for it. It may already settle W3.
+
+#### X3 · iPhone
+- P1: #428, "Nothing has changed yet" after a save that did go out.
+- P2: the list button can join two other lists that touch.
+- P3: a lost connection counts as a failed try, and a retry can send a change that was
+  since undone. Follow the web and Kotlin (`RetryBlocked` tests).
+- P4: auto-lock drops the key only on return. Drop it when the time is up.
+- P5: a letter that is saved but whose read-back is refused loses its key. Keep it.
+- R6: "Not now" on a conflict is not remembered, and the note cannot be pinned meanwhile.
+  Follow the web and Kotlin.
+
+#### X4 · Android sign-in tokens and account deletion
+- R2: encrypt the stored session with an Android Keystore key. An update from a plain
+  session keeps the reader signed in. A lost or broken key means signed out, never a crash,
+  and no unsent note is deleted.
+- R3: asking for the account's deletion asks about unsent notes first, as sign-out does.
+
+#### X5 · Android, unlock without a connection
+- R1: unlock from a saved copy of the account's key records. Start from the rules for the
+  device copy in `2026-12-21-vault-table-design.md`. The copy goes at sign-out.
+- Not: a stale copy after a passphrase change on another device must not be trusted once
+  the server can be reached; no setup, passphrase or recovery change runs from the copy.
+
+#### X6 · iPhone, unlock without a connection
+- The same rules as X5, with the same tests.
+
+#### X7 · The shared contract
+- R11: conflicts, retries and live updates, written into
+  `docs/reference/client-contract.md` from the web's code and `CLAUDE.md`.
+- R7: a new note keeps its device's clock time. R9: a password manager may save the
+  passphrase. Both are accepted; say so there and in the security notes.
 
 ## Out of scope for v1
 
