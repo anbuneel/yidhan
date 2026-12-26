@@ -19,7 +19,9 @@ import com.yidhan.app.drawSamples
 import com.yidhan.app.gallery.EditorScreen
 import com.yidhan.app.theme.Theme
 import com.yidhan.app.theme.YidhanTheme
+import com.yidhan.core.editor.EditorLinkTarget
 import com.yidhan.core.editor.NoteSaveCopy
+import com.yidhan.core.editor.TextSelection
 import com.yidhan.core.session.HeldKeys
 import com.yidhan.core.store.RecordingNoteStore
 import com.yidhan.core.store.SaveFailure
@@ -88,6 +90,13 @@ class EditorScreensTest {
                 val html = "<p>Pack</p>$nested<ul><li><p>Food</p>${tl(task("Rice"), done("Tea"))}</li><li><p>Water</p></li></ul>${tl(done("Map", "<ol><li><p>North</p></li><li><p>South</p></li></ol>"), task(""))}<p>Then leave.</p>"
                 Page(rememberOpenNote(remember { openedNote(html, "Checklist") }, RecordingNoteStore()) { null })
             },
+            "marks and links" to {
+                val html = "<h2>A <code>heading</code> with ${a("a link")}</h2><p><u>Underlined</u>, <s>struck</s>, <mark>highlighted, with enough words after it to run on to a second line</mark> and <code>inline code</code>.</p>" +
+                    "<p>${a("A link, <strong>bold <em>and italic</em></strong>")} and <strong><em><s><u><mark>all of them</mark></u></s></em></strong></p>" +
+                    tl(done("Read ${a("the page")}, <u>all</u> of <code>it</code> <mark>today</mark>"), task("Then ${a("write")}")) + "<p>\u05E9\u05DC\u05D5\u05DD <mark>\u05E2\u05D5\u05DC\u05DD abc</mark> \u05D8\u05D5\u05D1</p><p>one <mark>two \u05E9\u05DC\u05D5\u05DD</mark></p>"
+                Page(rememberOpenNote(remember { openedNote(html, "Marks") }, RecordingNoteStore()) { null })
+            },
+            "link dialog" to { LinkDialog(EditorLinkTarget(TextSelection(0, 3), "https://a.example/page"), onSave = {}, onClose = {}) },
             "failed save" to {
                 val open = rememberOpenNote(remember { openedNote("<p>Words that are only here.</p><ul><li><p>milk</p></li><li><p>bread</p></li></ul><p></p>", "A title long enough to run on to a second line") }, RecordingNoteStore()) { null }
                 open.title.append("!")

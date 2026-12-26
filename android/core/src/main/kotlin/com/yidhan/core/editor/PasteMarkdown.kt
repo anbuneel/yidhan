@@ -12,9 +12,8 @@ import java.util.regex.Matcher
  * `PasteMarkdown.swift`). Step by step in the web's order, because each step works on what the
  * last one wrote.
  *
- * What the editor cannot hold yet is not converted. Its Markdown stays as text, so a pasted
- * `[link](https://…)`, `~~word~~`, `` `code` `` or `---` loses nothing. Milestone
- * K8 puts each step back with the format it needs.
+ * What the editor cannot hold yet is not converted: a pasted `---` stays as text until K8-4 puts its
+ * step back.
  *
  * The patterns spell out their classes. `\s`, `\d`, `\w`, `.`, `^` and `$` mean one thing to
  * JavaScript, another to the JVM and another to Android.
@@ -64,10 +63,13 @@ internal object PasteMarkdown {
     }
 
     private val FENCE = Regex("```[A-Za-z0-9_]*\\n([\\s\\S]*?)```")
+    private val CODE = Regex("`([^`]+)`")
     private val HEADING = Regex("$START(#{1,6}) ($ANY*)$END")
     private val BOLD_ITALIC = Regex("\\*\\*\\*([^*]+)\\*\\*\\*")
     private val BOLD = Regex("\\*\\*([^*]+)\\*\\*")
     private val ITALIC = Regex("\\*([^*]+)\\*")
+    private val STRIKE = Regex("~~([^~]+)~~")
+    private val LINK = Regex("\\[([^\\]]+)\\]\\(([^)]+)\\)")
     private val QUOTE = Regex("$START&gt; ($ANY*)$END")
     private val TASK = Regex("$START- \\[([ xX])\\] ($ANY*)$END\\n?")
     private val BULLET = Regex("$START- (?!\\[[ xX]\\])($ANY*)$END\\n?")
@@ -84,14 +86,17 @@ internal object PasteMarkdown {
             fenced += "<pre><code>${it[1].removeSuffix("\n")}</code></pre>"
             "\uE000FENCE${fenced.lastIndex}\uE000"
         }
+        html = html.replacingEach(CODE) { "<code>${it[1]}</code>" }
         html = html.replacingEach(HEADING) { val tag = "h${it[1].length}"; "<$tag>${it[2]}</$tag>" }
         html = html.replacingEach(BOLD_ITALIC) { "<strong><em>${it[1]}</em></strong>" }
         html = html.replacingEach(BOLD) { "<strong>${it[1]}</strong>" }
         html = html.replacingEach(ITALIC) { "<em>${it[1]}</em>" }
+        html = html.replacingEach(STRIKE) { "<s>${it[1]}</s>" }
         html = html.replacingEach(QUOTE) { "<blockquote>${it[1]}</blockquote>" }
         html = lists(html, TASK, "<ul data-type=\"taskList\">", "</ul>") { "<li data-type=\"taskItem\" data-checked=\"${it[1] != " "}\"><p>${it[2]}</p></li>" }
         html = lists(html, BULLET, "<ul>", "</ul>") { "<li>${it[1]}</li>" }
         html = lists(html, NUMBER, "<ol>", "</ol>") { "<li>${it[1]}</li>" }
+        html = html.replacingEach(LINK) { "<a href=\"${it[2]}\">${it[1]}</a>" }
         html = html.split("\n\n").joinToString("") { part ->
             val block = NoteValidation.ecmaScriptTrim(part)
             if (block.isEmpty() || BLOCK_STARTS.any(block::startsWith)) block else "<p>$block</p>"

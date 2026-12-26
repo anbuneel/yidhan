@@ -3,10 +3,11 @@ package com.yidhan.core.editor
 import com.yidhan.core.notehtml.EditableDocument
 import com.yidhan.core.notehtml.EditableMark
 import com.yidhan.core.notehtml.HeadingLevel
+import com.yidhan.core.notehtml.LinkHref
 import com.yidhan.core.notehtml.ListKind
 
 /** What the next typed letter takes, for the toolbar. */
-data class TypingState(val block: EditorBlock, val marks: Set<EditableMark>)
+data class TypingState(val block: EditorBlock, val marks: Set<EditableMark>, val link: String? = null)
 
 /** What a key did, for the host. */
 enum class KeyResult {
@@ -36,6 +37,7 @@ enum class KeyResult {
 class EditorEngine internal constructor(private val buffer: EditorBuffer) {
     private val history = EditorHistory(buffer)
     private val lists = EditorLists(buffer, history)
+    private val links = EditorLinks(buffer)
 
     /** The marks the next letter typed at [Pending.at] takes: ProseMirror's stored marks. */
     private var pending: Pending? = null
@@ -87,7 +89,7 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         pending = null
         deleted = null
         emptyIsNoBlocks = document.blocks.isEmpty()
-        val text = EditorText.of(document)
+        val text = EditorText.of(document, buffer.links)
         lists.load(text.blocks)
         buffer.show(text)
     }
@@ -167,6 +169,8 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         if (change.corrects) history.corrected(change.selection, change.region, change.start, new)
         else history.typed(change.selection, change.region, change.start, change.old, new, change.charBefore)
         if (new.isEmpty() && change.selection.isCaret && change.blockAfter.isEmpty()) deleted = change
+        // In the step just recorded, so one undo takes the word and its link back.
+        links.afterInsert(at, at + inserted.length)
         if (change.blockAfter.isNotEmpty()) settleLists(change, new, left)
         addTrailingParagraph()
         return true
@@ -266,7 +270,7 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
     }
 
     /**
-     * Return keeps bold and italic on for the new paragraph, as Tiptap's `splitBlock` does. At
+     * Return keeps the marks on for the new paragraph, but not a link, as Tiptap's `splitBlock` does. At
      * the start of a paragraph it keeps nothing: the next letter takes the marks where it lands.
      */
     private fun marksKeptOnSplit(change: Change, prefix: Int, removedEnd: Int): Pending? {
@@ -274,7 +278,7 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         val kept = pending?.takeIf { it.at == at }?.marks
             ?: if (change.marksBefore(removedEnd) == null) return null
             else change.marksBefore(prefix) ?: change.marksAfter(prefix) ?: 0
-        return Pending(at + 1, kept)
+        return Pending(at + 1, kept and MarkBits.LINK.inv())
     }
 
     /**
@@ -434,9 +438,8 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
     /** What the next letter typed at this selection takes. */
     fun typingState(selection: TextSelection): TypingState {
         val block = buffer.block(buffer.paragraphStart(selection.start))
-        val marks = if (selection.isCaret) MarkBits.marks(typingMarks(selection.start))
-        else EditableMark.entries.filterTo(mutableSetOf()) { rangeHasMark(it, selection) }
-        return TypingState(block, marks)
+        if (selection.isCaret) return typingMarks(selection.start).let { TypingState(block, MarkBits.marks(it), buffer.links.href(it)) }
+        return TypingState(block, MarkBits.marks(marksOn(selection)), links.activeIn(selection))
     }
 
     private fun typingMarks(at: Int): Int {
@@ -449,35 +452,42 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
     }
 
     /**
-     * Whether a mark is on across the selection: some of it has the mark, and no letter lacks
-     * it. A hard break counts only when it carries a mark, as in Tiptap's `isMarkActive`.
+     * The marks that are on across the selection: some of it has the mark, and no letter lacks it. A
+     * hard break counts only when it carries a mark, and code, which can hold no other mark, never
+     * counts against one, as in Tiptap's `isMarkActive`.
      */
-    private fun rangeHasMark(mark: EditableMark, range: TextSelection): Boolean {
-        val marks = buffer.marks(range.start, range.end)
-        val counted = marks.indices.filter { buffer.text[range.start + it] != '\n' || marks[it].letters != 0 }
-        return counted.isNotEmpty() && counted.all { marks[it] and MarkBits.of(mark) != 0 }
+    private fun marksOn(range: TextSelection): Int {
+        var some = 0
+        var every = -1
+        buffer.marks(range.start, range.end).forEachIndexed { i, marks ->
+            if (buffer.text[range.start + i] == '\n' && marks.letters == 0) return@forEachIndexed
+            some = some or marks
+            if (marks and CODE == 0) every = every and marks
+        }
+        return some and every
     }
 
     /**
      * Switches a mark on or off. With a caret it changes only what the next letter takes, and
-     * the note not at all. Returns whether the note changed.
+     * the note not at all. Code takes the place of every other mark, and nothing goes on code
+     * ([MarkBits.add]). Returns whether the note changed.
      */
     fun toggleMark(mark: EditableMark, selection: TextSelection): Boolean {
         val bit = MarkBits.of(mark)
         if (selection.isCaret) {
-            pending = Pending(selection.start, typingMarks(selection.start) xor bit)
+            val marks = typingMarks(selection.start)
+            pending = Pending(selection.start, if (marks and bit != 0) marks and bit.inv() else MarkBits.add(marks, bit))
             return false
         }
         val range = wholeCharacters(selection)
-        val on = !rangeHasMark(mark, range)
+        val on = marksOn(range) and bit == 0
+        return changeMarks(range, selection) { if (on) MarkBits.add(it, bit) else it and bit.inv() }
+    }
+
+    /** Gives each letter and hard break of [range] other marks, as one undo step. Returns whether any changed. */
+    private inline fun changeMarks(range: TextSelection, selection: TextSelection, change: (Int) -> Int): Boolean {
         val before = buffer.marks(range.start, range.end)
-        val after = IntArray(before.size) {
-            when {
-                buffer.endsParagraph(range.start + it) -> 0
-                on -> before[it] or bit
-                else -> before[it] and bit.inv()
-            }
-        }
+        val after = IntArray(before.size) { if (buffer.endsParagraph(range.start + it)) 0 else change(before[it]) }
         if (after.contentEquals(before)) return false
         deleted = null
         history.begin(selection, history.capture(range.start, range.end))
@@ -485,6 +495,71 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         pending = null
         addTrailingParagraph()
         return true
+    }
+
+    // Links
+
+    /** What the Link button works on: the whole link when the selection is inside one, else the selection. */
+    fun linkTarget(selection: TextSelection): EditorLinkTarget {
+        val selected = wholeCharacters(selection)
+        val range = links.around(selected.start)?.selection?.takeIf { it.start <= selected.start && it.end >= selected.end } ?: selected
+        return EditorLinkTarget(range, typingState(range).link)
+    }
+
+    /**
+     * Save in the Link dialog, with an address [LinkAddress.parse] gave. A selection takes the link,
+     * hard breaks too, and code is left out. With a caret and no link there, the address goes in as
+     * linked text. Returns the selection to set.
+     */
+    fun applyLink(address: String, target: EditorLinkTarget): TextSelection {
+        val selection = target.selection
+        if (!LinkHref.isKeptByWeb(address)) return selection
+        val bits = buffer.links.bits(address)
+        when {
+            !selection.isCaret -> changeMarks(selection, selection) { MarkBits.add(it, bits) }
+            // A link is on for the next letter only.
+            target.href != null -> pending = Pending(selection.start, MarkBits.add(typingMarks(selection.start), bits))
+            else -> return TextSelection(insert(address, bits, selection.start))
+        }
+        return selection
+    }
+
+    /** Remove in the Link dialog: the words stay and lose their link. Returns the selection to set. */
+    fun removeLink(target: EditorLinkTarget): TextSelection {
+        val selection = target.selection
+        if (selection.isCaret) pending = Pending(selection.start, typingMarks(selection.start) and MarkBits.LINK.inv())
+        else changeMarks(selection, selection) { it and MarkBits.LINK.inv() }
+        return selection
+    }
+
+    /**
+     * The right arrow at the end of a paragraph that ends in code or a link types a space without
+     * it, so what comes next is plain (Tiptap's `exitable` marks). Returns the caret after it, or
+     * null anywhere else, where the arrow only moves the caret.
+     */
+    fun exitMark(selection: TextSelection): Int? {
+        val at = selection.start
+        if (!selection.isCaret || buffer.contentEnd(at) != at || buffer.paragraphStart(at) == at) return null
+        val before = buffer.marks(at - 1, at)[0]
+        val left = if (before and CODE != 0) CODE else before and MarkBits.LINK
+        if (left == 0) return null
+        return insert(" ", typingMarks(at) and left.inv(), at).also { links.afterInsert(at, it) }
+    }
+
+    /** Puts [text], with these marks, at the caret as one undo step. Returns the caret after it. */
+    private fun insert(text: String, marks: Int, at: Int): Int {
+        val start = buffer.paragraphStart(at)
+        val block = buffer.block(start)
+        deleted = null
+        pending = null
+        val region = history.capture(at, at)
+        history.begin(TextSelection(at), region)
+        region.length += text.length
+        buffer.replace(at, at, text)
+        buffer.setMarks(at, IntArray(text.length) { marks })
+        buffer.setBlock(start, buffer.paragraphEnd(start), block)
+        addTrailingParagraph()
+        return at + text.length
     }
 
     /** Widens a selection that cuts an emoji's two halves apart. */
@@ -566,7 +641,7 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
 
     /**
      * A hard break in place of the selection. The break carries no mark, and the next letter
-     * takes the marks from before it, as in Tiptap's `setHardBreak`. Returns the new caret.
+     * takes the marks from before it, but no link, as in Tiptap's `setHardBreak`. Returns the new caret.
      */
     fun insertHardBreak(selection: TextSelection): Int {
         val range = wholeCharacters(selection)
@@ -584,15 +659,16 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         buffer.replace(at, range.end, "\n")
         buffer.setMarks(at, intArrayOf(MarkBits.BREAK))
         buffer.setBlock(start, buffer.paragraphEnd(start), block)
+        links.afterInsert(at, at + 1)
         if (joins) lists.change(start) { followOn(lastBlock, it.last) }
         addTrailingParagraph()
-        pending = if (keepsMarks) Pending(at + 1, marks) else null
+        pending = if (keepsMarks) Pending(at + 1, marks and MarkBits.LINK.inv()) else null
         return at + 1
     }
 
     /**
      * Pastes [slice] over the selection, as ProseMirror's `replaceSelection` does inside what the
-     * editor holds. Returns the caret, after the pasted text.
+     * editor holds. Returns the selection to set: the caret after the pasted text.
      *
      * - The first block's text joins the paragraph at the caret, which keeps its block. At the
      *   start of a plain paragraph it takes the first block's instead.
@@ -600,17 +676,23 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
      * - In a list item, a pasted list that comes first joins the item's list, and what follows it
      *   goes after that. After a pasted paragraph a list is nested in the item. An item holds one
      *   paragraph here, so another pasted paragraph or heading becomes the next item.
+     * - An address alone, over selected words, links those words and leaves them selected.
      */
-    fun paste(slice: PasteSlice, selection: TextSelection): Int {
+    fun paste(slice: PasteSlice, selection: TextSelection): TextSelection {
         val range = wholeCharacters(selection)
-        if (slice.blocks.isEmpty()) return range.end
+        if (slice.blocks.isEmpty()) return TextSelection(range.end)
+        linkOver(range, slice)?.let { href ->
+            val bits = buffer.links.bits(href)
+            changeMarks(range, selection) { MarkBits.add(it, bits) }
+            return range
+        }
         val at = range.start
         val start = buffer.paragraphStart(at)
         val target = buffer.block(start)
         val replaced = buffer.block(buffer.paragraphStart(range.end))
         val blocks = pastedBlocks(slice, target, atStart = at == start && target == EditorBlock.Paragraph)
         val text = slice.blocks.joinToString("\n") { it.text }
-        val marks = slice.blocks.flatMapIndexed { i, block -> (if (i > 0) listOf(0) else emptyList()) + block.marks.toList() }
+        val marks = slice.blocks.flatMapIndexed { i, block -> (if (i > 0) listOf(0) else emptyList()) + block.marks.map { slice.links.move(it, buffer.links) } }
 
         deleted = null
         pending = null
@@ -626,9 +708,18 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
             paragraph = buffer.paragraphEnd(paragraph)
             buffer.setBlock(last, paragraph, block)
         }
+        links.afterInsert(at, at + text.length)
         lists.change(start, last) { followOn(replaced, it.last) }
         addTrailingParagraph()
-        return at + text.length
+        return TextSelection(at + text.length)
+    }
+
+    /** The address a paste over [range] links it to (Tiptap's `pasteHandler`), or null for an ordinary paste. */
+    private fun linkOver(range: TextSelection, slice: PasteSlice): String? {
+        val text = slice.address?.takeIf { !range.isCaret } ?: return null
+        val href = Linkify.find(text).firstOrNull { it.value == text }?.let(EditorLinks::addressOf) ?: return null
+        val marks = buffer.marks(range.start, range.end)
+        return href.takeIf { marks.indices.any { !buffer.endsParagraph(range.start + it) && marks[it] and CODE == 0 } }
     }
 
     private fun pastedBlocks(slice: PasteSlice, target: EditorBlock, atStart: Boolean): List<EditorBlock> {
@@ -670,6 +761,7 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
                 buffer.text.substring(range.start, range.end),
                 buffer.marks(range.start, range.end),
                 buffer.paragraphStarts(start, range.end).map(buffer::block),
+                buffer.links,
             ),
         )
     }
@@ -679,13 +771,14 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
      * letter before, or at the start of a paragraph of the letter after. A mark switched on with
      * nothing typed does not count.
      */
-    fun pasteMarks(selection: TextSelection): Int {
+    fun pasteMarks(selection: TextSelection): PasteMarks {
         val at = selection.start
-        return when {
+        val bits = when {
             buffer.paragraphStart(at) < at -> buffer.marks(at - 1, at)[0].letters
             buffer.contentEnd(at) > at -> buffer.marks(at, at + 1)[0].letters
             else -> 0
         }
+        return PasteMarks(bits, buffer.links)
     }
 
     /**
@@ -728,6 +821,8 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
     }
 
     private companion object {
+        val CODE = MarkBits.of(EditableMark.CODE)
+
         /** The marks of a letter typed next to this character: a hard break passes on its marks, not that it is a break. */
         val Int.letters: Int get() = this and MarkBits.BREAK.inv()
     }

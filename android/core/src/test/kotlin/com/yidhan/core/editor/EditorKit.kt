@@ -1,6 +1,7 @@
 package com.yidhan.core.editor
 
 import com.yidhan.core.notehtml.EditableDocument
+import com.yidhan.core.notehtml.EditableMark
 import com.yidhan.core.notehtml.NoteHtmlSerializer
 import kotlin.random.Random
 
@@ -14,6 +15,7 @@ internal class TestBuffer : EditorBuffer {
 
     /** Where Android would have the caret after the engine changed text around it. */
     var caret = 0
+    override val links = LinkTable()
     private val marks = mutableListOf<Int>()
     private val blocks = sortedMapOf<Int, EditorBlock>()
     private val noise = Random(7)
@@ -33,7 +35,7 @@ internal class TestBuffer : EditorBuffer {
         text.replace(from, to, with)
         repeat(to - from) { marks.removeAt(from) }
         // No break bit: a new "\n" must read as a paragraph's end until the engine says otherwise.
-        repeat(with.length) { marks.add(from, if (with[it] == '\n') 0 else noise.nextInt(4)) }
+        repeat(with.length) { marks.add(from, if (with[it] == '\n') 0 else noise.nextInt(1 shl EditableMark.entries.size)) }
         val old = blocks.toMap()
         blocks.clear()
         for ((at, block) in old) blocks[if (at >= to && at > from) at + with.length - (to - from) else minOf(at, from)] = block
@@ -122,7 +124,7 @@ internal class Typist(html: String, serializeForSave: (EditableDocument) -> Stri
     private fun lengthBefore(at: Int) = if (buffer.text[at - 1].isLowSurrogate()) 2 else 1
 
     fun paste(html: String? = null, text: String? = null) = apply {
-        at(engine.paste(PasteSlice.of(html, text, engine.pasteMarks(selection)), selection))
+        engine.paste(PasteSlice.of(html, text, engine.pasteMarks(selection)), selection).let { select(it.start, it.end) }
         buffer.checkBlocks()
     }
 
@@ -133,6 +135,13 @@ internal class Typist(html: String, serializeForSave: (EditableDocument) -> Stri
 
     /** Copies what is selected, and pastes it at [to] in [into]. */
     fun copyTo(into: Typist, from: Int, to: Int = from) = engine.copy(selection)!!.let { into.select(from, to).paste(it.html, it.text) }
+
+    /** The Link dialog: this address, or null to remove the link. */
+    fun link(address: String?) = apply {
+        val target = engine.linkTarget(selection)
+        (if (address == null) engine.removeLink(target) else engine.applyLink(address, target)).let { select(it.start, it.end) }
+        buffer.checkBlocks()
+    }
 
     fun hardBreak() = apply { at(engine.insertHardBreak(selection)) }
     fun undo() = apply { engine.undo(selection)?.let { select(it.start, it.end) }; buffer.checkBlocks() }

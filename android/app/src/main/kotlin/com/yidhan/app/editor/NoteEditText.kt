@@ -9,11 +9,13 @@ import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.InputType
+import android.text.Layout
 import android.text.Spanned
 import android.text.TextWatcher
 import android.text.style.CharacterStyle
@@ -39,11 +41,13 @@ import android.view.inputmethod.InputMethodManager
 import android.view.inputmethod.TextAttribute
 import android.widget.EditText
 import android.widget.Toast
+import androidx.annotation.ColorInt
 import com.yidhan.app.R
 import com.yidhan.core.editor.EditableNote
 import com.yidhan.core.editor.EditorBlock
 import com.yidhan.core.editor.EditorCommandCopy
 import com.yidhan.core.editor.EditorEngine
+import com.yidhan.core.editor.EditorLinkTarget
 import com.yidhan.core.editor.EditorSave
 import com.yidhan.core.editor.EditorSession
 import com.yidhan.core.editor.KeyResult
@@ -109,6 +113,7 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
 
     internal fun setColors(colors: EditorColors) {
         style.colors = colors
+        markedIn = null
         setTextColor(colors.text)
         highlightColor = colors.selection
         if (Build.VERSION.SDK_INT >= 29) {
@@ -164,6 +169,31 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
         if (isComposing()) settle()
         command { engine.toggleTask(at, selection) }
     }
+
+    /** What the Link dialog works on now. A word being composed ends first. */
+    internal fun linkTarget(): EditorLinkTarget {
+        if (isComposing()) {
+            settle()
+            onEdit()
+        }
+        return engine.linkTarget(selection)
+    }
+
+    /**
+     * Save and Remove ([address] is null) in the Link dialog. Nothing changes when the note did behind
+     * the dialog, as when a sync brings another version: [target] is then of words no longer there.
+     */
+    internal fun setLink(address: String?, target: EditorLinkTarget) {
+        if (engine.linkTarget(selection) != target) return
+        moveTo(if (address == null) engine.removeLink(target) else engine.applyLink(address, target))
+        settle()
+        changed()
+    }
+
+    /** Ctrl+K. The toolbar opens the Link dialog. */
+    internal var onLinkKey: () -> Unit = {}
+
+    private fun moveTo(selection: TextSelection) = setSelection(selection.start, selection.end)
 
     /** Nests the selected items one level deeper. Tab does it too, and types nothing anywhere: a tab would be saved as a space. */
     fun indent() = command { engine.sinkItems(selection) }
@@ -266,14 +296,13 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
         val marks = engine.pasteMarks(selection)
         val slice = if (plainText) PasteSlice.ofPlainText(text, marks) else PasteSlice.of(html, text, marks)
         if (slice.isEmpty) return
-        setSelection(engine.paste(slice, selection))
+        moveTo(engine.paste(slice, selection))
         settle()
         changed()
     }
 
     private inline fun step(move: () -> TextSelection?) {
-        val to = move() ?: return
-        setSelection(to.start, to.end)
+        moveTo(move() ?: return)
         settle()
         changed()
     }
@@ -342,6 +371,53 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
         if (session == null) return
         engine.caretMoved(minOf(from, to))
         if (changing == 0) onStateChange()
+    }
+
+    // Behind highlighted words and code
+
+    /** Where a colour goes behind letters, [area] measured from the text's corner. */
+    private class Marked(@field:ColorInt val color: Int, val area: RectF)
+
+    /** Kept between draws: the caret blinks twice a second, and measuring a line takes time. */
+    private var marked = emptyList<Marked>()
+    private var markedIn: Layout? = null
+    private var markedAt = -1
+    private val paint = Paint()
+
+    override fun onDraw(canvas: Canvas) {
+        val layout = layout
+        if (layout != null && session != null) {
+            if (markedIn !== layout || markedAt != buffer.changes) {
+                marked = findMarked(layout)
+                markedIn = layout
+                markedAt = buffer.changes
+            }
+            canvas.save()
+            canvas.translate(totalPaddingLeft.toFloat(), totalPaddingTop.toFloat())
+            for (piece in marked) canvas.drawRect(piece.area, paint.apply { color = piece.color })
+            canvas.restore()
+        }
+        super.onDraw(canvas)
+    }
+
+    /** All of them, on screen or not: Android keeps what a view drew when it only scrolls. Each is as tall as the letters. */
+    private fun findMarked(layout: Layout): List<Marked> = buildList {
+        for (span in text.getSpans(0, text.length, MarkSpan::class.java)) {
+            val color = span.background ?: continue
+            val from = text.getSpanStart(span)
+            val to = text.getSpanEnd(span)
+            for (line in layout.getLineForOffset(from)..layout.getLineForOffset(to)) {
+                val start = maxOf(from, layout.getLineStart(line))
+                val end = minOf(to, layout.getLineVisibleEnd(line))
+                if (start >= end) continue
+                val block = text.getSpans(start, start + 1, BlockSpan::class.java).firstOrNull() ?: continue
+                val letters = style.line(block.block)
+                val baseline = layout.getLineBaseline(line)
+                layout.forEachRun(line, start, end) { left, right ->
+                    add(Marked(style.faded(color, block.ticked), RectF(left, (baseline + letters.ascent).toFloat(), right, (baseline + letters.descent).toFloat())))
+                }
+            }
+        }
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -492,6 +568,12 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
         when (keyCode) {
             KeyEvent.KEYCODE_ENTER -> if (event.isShiftPressed) return true.also { insertHardBreak() }
             KeyEvent.KEYCODE_TAB -> if (event.hasNoModifiers()) return true.also { indent() } else if (event.hasModifiers(KeyEvent.META_SHIFT_ON)) return true.also { outdent() }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (event.hasNoModifiers()) engine.exitMark(selection)?.let {
+                setSelection(it)
+                settle()
+                changed()
+                return true
+            }
             KeyEvent.KEYCODE_DEL -> if (atListEdge(EditorEngine::backspace)) return true
             KeyEvent.KEYCODE_FORWARD_DEL -> if (atListEdge(EditorEngine::deleteForward)) return true
         }
@@ -504,6 +586,11 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
             KeyEvent.KEYCODE_Y -> return true.also { redo() }
             KeyEvent.KEYCODE_B -> return true.also { toggleMark(EditableMark.BOLD) }
             KeyEvent.KEYCODE_I -> return true.also { toggleMark(EditableMark.ITALIC) }
+            KeyEvent.KEYCODE_U -> return true.also { toggleMark(EditableMark.UNDERLINE) }
+            KeyEvent.KEYCODE_E -> if (!event.isShiftPressed) return true.also { toggleMark(EditableMark.CODE) }
+            KeyEvent.KEYCODE_S -> if (event.isShiftPressed) return true.also { toggleMark(EditableMark.STRIKE) }
+            KeyEvent.KEYCODE_H -> if (event.isShiftPressed) return true.also { toggleMark(EditableMark.HIGHLIGHT) }
+            KeyEvent.KEYCODE_K -> return true.also { onLinkKey() }
         }
         return super.onKeyShortcut(keyCode, event)
     }
@@ -558,5 +645,31 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
         /** How far past a task box a touch still counts, in dp. */
         const val BOX_REACH = 20
         const val TOO_LONG_TO_COPY = "Could not copy. Select less and try again."
+    }
+}
+
+/**
+ * Where the letters from [start] until [end] are on [line]: [draw] gets the left and right edge of
+ * each piece that runs one way. A piece that runs against its paragraph has its edges inside the
+ * line, where Android's "secondary" position gives them.
+ */
+private inline fun Layout.forEachRun(line: Int, start: Int, end: Int, draw: (left: Float, right: Float) -> Unit) {
+    val isLineRtl = getParagraphDirection(line) == Layout.DIR_RIGHT_TO_LEFT
+    val lineEnd = getLineVisibleEnd(line)
+    var from = start
+    while (from < end) {
+        val isRtl = isRtlCharAt(from)
+        var to = from + 1
+        while (to < end && isRtlCharAt(to) == isRtl) to++
+        val isAgainst = isRtl != isLineRtl
+        val near = if (isAgainst) getSecondaryHorizontal(from) else getPrimaryHorizontal(from)
+        val far = when {
+            to < lineEnd -> if (isAgainst) getSecondaryHorizontal(to) else getPrimaryHorizontal(to)
+            // The next offset is on the next line, so the line's own edge, or where the opposite run began.
+            isAgainst -> getPrimaryHorizontal((from downTo getLineStart(line)).takeWhile { isRtlCharAt(it) == isRtl }.last())
+            else -> if (isLineRtl) getLineLeft(line) else getLineRight(line)
+        }
+        draw(minOf(near, far), maxOf(near, far))
+        from = to
     }
 }

@@ -7,6 +7,9 @@ package com.yidhan.core.editor
 interface EditorBuffer {
     val text: CharSequence
 
+    /** The addresses of the links in it. */
+    val links: LinkTable
+
     /** True while a keyboard is still changing a word it has not committed. */
     val isComposing: Boolean
 
@@ -25,7 +28,7 @@ interface EditorBuffer {
     /** Changes characters only. A selection outside the range stays on the same characters. */
     fun replace(from: Int, to: Int, with: String)
 
-    /** Replaces everything, as opening a note does. */
+    /** Replaces everything, as opening a note does. [content] has this buffer's [links]. */
     fun show(content: EditorText)
 }
 
@@ -68,4 +71,4 @@ internal fun EditorBuffer.paragraphStarts(from: Int, to: Int): List<Int> =
 
 /** The text, marks and blocks from [from] until [to], which must be a paragraph's start and a paragraph's [contentEnd]. */
 internal fun EditorBuffer.slice(from: Int, to: Int) =
-    EditorText(text.substring(from, to), marks(from, to), paragraphStarts(from, to).map(::block))
+    EditorText(text.substring(from, to), marks(from, to), paragraphStarts(from, to).map(::block), links)
