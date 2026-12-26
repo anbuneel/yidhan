@@ -258,7 +258,7 @@ class KotlinNoteHtmlTest {
                 save("pastedMarks", Typist("<p></p>").also { it.paste(html = "<p><a href=\"https://a.example/?a&amp;b\">a <b>b</b></a> ==c== ~~d~~ `e` <code>__f__</code> https://b.example/x_y_z</p>") }),
                 save("pastedMarkdownMarks", Typist("<p></p>").also { it.paste(text = "- [a](https://a.example?x=1&y) ~~b~~ `c *d*`\n- [e](javascript:x)") }),
                 save("blocks", Typist("<p></p>").also {
-                    it.type("> quoted\n").run { toggleList(ListKind.BULLET, it.selection) }.type("in it\n\n\n---```kt a <b>\n\tb\n\n\nafter")
+                    it.type("> quoted\n").run { toggleList(ListKind.BULLET, it.selection) }.type("in it\n\n\n---```kt a <b>\nb\n\n\nafter")
                 }),
                 save("quotedAndCode", Typist("<h2>a</h2><p>b <strong>c</strong><br>d</p><ul><li><p>e</p></li></ul><p>f</p>").also {
                     it.select(0, 7).run { toggleQuote(it.selection) }.at(5).run { toggleCode(it.selection) }.at(4).run { insertRule(it.selection) }

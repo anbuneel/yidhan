@@ -77,7 +77,7 @@ internal fun View.drawFrames() {
     }
 }
 
-/** Every paragraph has one block span, exactly over it, no mark span is empty, and every item knows its place. */
+/** Every paragraph has one block span, exactly over it, no mark span is empty, every tab has its span, and every paragraph knows its place. */
 internal fun assertSpansAreClean(view: NoteEditText) {
     val text = view.text
     val ends = text.indices.filter(text::endsParagraph).map { it + 1 }
@@ -92,16 +92,24 @@ internal fun assertSpansAreClean(view: NoteEditText) {
             assertTrue(text.getSpanEnd(a) <= text.getSpanStart(b))
         }
     }
+    assertEquals(text.indices.filter { text[it] == '\t' }, text.getSpans(0, text.length, TabSpan::class.java).map(text::getSpanStart).sorted())
     val paths = spans.map { (it.block as? EditorBlock.Item)?.path }
     spans.forEachIndexed { i, span ->
-        val path = paths[i] ?: return@forEachIndexed
+        val next = spans.getOrNull(i + 1)?.block
+        fun shared(other: EditorBlock?) = other?.quotes.orEmpty().zip(span.block.quotes).takeWhile { (a, b) -> a == b }.size
+        val alone = BlockSpan.Place(
+            indent = view.style.indentAround(span.block),
+            gap = next?.let { view.style.gapBetween(span.block, it) }?.takeIf { it != view.style.blockGap },
+            quotesAbove = shared(spans.getOrNull(i - 1)?.block), quotesBelow = shared(next),
+        )
+        val path = paths[i] ?: return@forEachIndexed assertEquals(alone, span.place, "paragraph $i")
         val lists = path.indices.map { path.take(it + 1) }
         val indent = lists.sumOf { list -> view.style.indent(list, paths.count { it == list }) }
         // The items it is nested in: of each list around it, the last one before it.
         val around = lists.dropLast(1).map { list -> spans[paths.take(i).lastIndexOf(list)].block as EditorBlock.Item }
-        val gap = paths.getOrNull(i + 1)?.takeIf { it.first() == path.first() }?.let { view.style.gapBetween(path, it) }
+        val gap = paths.getOrNull(i + 1)?.takeIf { it.first() == path.first() }?.let { view.style.gapBetween(path, it) } ?: alone.gap
         val number = if (path.last().kind == ListKind.ORDERED) paths.take(i + 1).count { it == path } else 0
-        assertEquals(BlockSpan.Place(number, indent, gap, around.count { it.checked }), span.place, "item $i")
+        assertEquals(alone.copy(number = number, indent = alone.indent + indent, gap = gap, tickedAround = around.count { it.checked }), span.place, "item $i")
     }
 }
 

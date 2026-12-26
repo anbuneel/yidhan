@@ -49,8 +49,8 @@ import com.yidhan.core.notehtml.HeadingLevel
 import com.yidhan.core.notehtml.ListKind
 
 /** What the toolbar shows of the editor. It depends on the caret, so it is read again on every move. */
-private data class ToolbarState(val typing: TypingState, val canIndent: Boolean, val canUndo: Boolean, val canRedo: Boolean) {
-    constructor(editor: NoteEditText) : this(editor.typingState, editor.canIndent, editor.canUndo, editor.canRedo)
+private data class ToolbarState(val typing: TypingState, val canIndent: Boolean, val canInsertRule: Boolean, val canUndo: Boolean, val canRedo: Boolean) {
+    constructor(editor: NoteEditText) : this(editor.typingState, editor.canIndent, editor.canInsertRule, editor.canUndo, editor.canRedo)
 
     val list get() = (typing.block as? EditorBlock.Item)?.kind
 }
@@ -69,7 +69,7 @@ fun EditorToolbar(editor: NoteEditText, modifier: Modifier = Modifier) {
     // The dialog is here, so that every screen with the toolbar has it.
     var link by remember(editor) { mutableStateOf<EditorLinkTarget?>(null) }
     DisposableEffect(editor) {
-        editor.onLinkKey = { link = editor.linkTarget() }
+        editor.onLinkKey = { if (editor.typingState.block.holdsMarks) link = editor.linkTarget() }
         onDispose { editor.onLinkKey = {} }
     }
     link?.let { target -> LinkDialog(target, onSave = { editor.setLink(it, target) }, onClose = { link = null }) }
@@ -77,7 +77,7 @@ fun EditorToolbar(editor: NoteEditText, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Theme.colors.glassBorder))
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Choice(EditorCommandCopy.PARAGRAPH, block == EditorBlock.Paragraph, editor::setParagraph) { Letters("P", it) }
+            Choice(EditorCommandCopy.PARAGRAPH, block is EditorBlock.Paragraph, editor::setParagraph) { Letters("P", it) }
             for (level in HeadingLevel.entries) {
                 Choice(EditorCommandCopy.heading(level), (block as? EditorBlock.Heading)?.level == level, { editor.toggleHeading(level) }) { Letters("H${level.number}", it) }
             }
@@ -96,7 +96,10 @@ fun EditorToolbar(editor: NoteEditText, modifier: Modifier = Modifier) {
             Choice(EditorCommandCopy.STRIKE, EditableMark.STRIKE in state.typing.marks, { editor.toggleMark(EditableMark.STRIKE) }) { Letters("S", it, TextDecoration.LineThrough) }
             Choice(EditorCommandCopy.CODE, EditableMark.CODE in state.typing.marks, { editor.toggleMark(EditableMark.CODE) }) { Symbol(R.drawable.ic_code, it) }
             Choice(EditorCommandCopy.HIGHLIGHT, EditableMark.HIGHLIGHT in state.typing.marks, { editor.toggleMark(EditableMark.HIGHLIGHT) }) { Symbol(R.drawable.ic_highlight, it) }
-            Choice(EditorCommandCopy.LINK, state.typing.link != null, { link = editor.linkTarget() }) { Symbol(R.drawable.ic_link, it) }
+            Choice(EditorCommandCopy.LINK, state.typing.link != null, { editor.onLinkKey() }) { Symbol(R.drawable.ic_link, it) }
+            Choice(EditorCommandCopy.QUOTE, state.typing.isQuoted, editor::toggleQuote) { Symbol(R.drawable.ic_quote, it) }
+            Choice(EditorCommandCopy.CODE_BLOCK, block is EditorBlock.Code, editor::toggleCodeBlock) { Symbol(R.drawable.ic_code_block, it) }
+            Command(EditorCommandCopy.RULE, R.drawable.ic_rule, state.canInsertRule, editor::insertRule)
             Command(EditorCommandCopy.LINE_BREAK, R.drawable.ic_line_break, true, editor::insertHardBreak)
             Divider()
             Command(EditorCommandCopy.UNDO, R.drawable.ic_undo, state.canUndo, editor::undo)

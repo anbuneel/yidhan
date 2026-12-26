@@ -238,7 +238,7 @@ class EditorMarksViewTest {
             view.draw(Canvas(bitmap))
             return (0 until view.height).filter { y -> (0 until view.width).any { bitmap.getPixel(it, y) == color } }
         }
-        fun letters(line: Int) = (view.totalPaddingTop + view.layout.getLineBaseline(line)).let { it + view.style.line(EditorBlock.Paragraph).ascent until it + view.style.line(EditorBlock.Paragraph).descent }
+        fun letters(line: Int) = (view.totalPaddingTop + view.layout.getLineBaseline(line)).let { it + view.style.line(EditorBlock.Paragraph()).ascent until it + view.style.line(EditorBlock.Paragraph()).descent }
         assertEquals(letters(0).toList(), painted(Color.YELLOW))
         assertEquals(letters(1).toList(), painted(Color.LTGRAY))
         view.setSelection(0)

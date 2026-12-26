@@ -402,8 +402,8 @@
     },
     {
       "name": "typed/blocks",
-      "html": "<blockquote><p>quoted</p><ul><li><p>in it</p></li></ul></blockquote><hr><pre><code>a &lt;b&gt;\u000a\u0009b</code></pre><p>after</p><p></p>",
-      "htmlUtf8Hex": "3c626c6f636b71756f74653e3c703e71756f7465643c2f703e3c756c3e3c6c693e3c703e696e2069743c2f703e3c2f6c693e3c2f756c3e3c2f626c6f636b71756f74653e3c68723e3c7072653e3c636f64653e6120266c743b622667743b0a09623c2f636f64653e3c2f7072653e3c703e61667465723c2f703e3c703e3c2f703e"
+      "html": "<blockquote><p>quoted</p><ul><li><p>in it</p></li></ul></blockquote><hr><pre><code>a &lt;b&gt;\u000ab</code></pre><p>after</p><p></p>",
+      "htmlUtf8Hex": "3c626c6f636b71756f74653e3c703e71756f7465643c2f703e3c756c3e3c6c693e3c703e696e2069743c2f703e3c2f6c693e3c2f756c3e3c2f626c6f636b71756f74653e3c68723e3c7072653e3c636f64653e6120266c743b622667743b0a623c2f636f64653e3c2f7072653e3c703e61667465723c2f703e3c703e3c2f703e"
     },
     {
       "name": "typed/quotedAndCode",

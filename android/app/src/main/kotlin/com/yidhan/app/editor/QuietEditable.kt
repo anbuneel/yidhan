@@ -80,7 +80,7 @@ internal class QuietEditable(source: CharSequence) : SpannableStringBuilder(sour
             (target as SpanWatcher).onSpanRemoved(text, what, start, end)
 
         override fun onSpanChanged(text: Spannable?, what: Any?, from: Int, to: Int, newFrom: Int, newTo: Int) {
-            if (replacing > 0 && setting == 0 && (what is MarkSpan || what is BlockSpan)) return
+            if (replacing > 0 && setting == 0 && (what is MarkSpan || what is BlockSpan || what is TabSpan)) return
             (target as SpanWatcher).onSpanChanged(text, what, from, to, newFrom, newTo)
         }
     }
