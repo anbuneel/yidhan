@@ -8,7 +8,10 @@ data class AccountMetadata(
     val userId: LowercaseUuid,
     /** `user_metadata` as the server returned it. An account with none has an empty object. */
     val metadata: JsonObject,
-)
+) {
+    /** Never prints what is stored. */
+    override fun toString() = "AccountMetadata"
+}
 
 /**
  * Reads account metadata from the server. It has no way to write, so a procedure that takes

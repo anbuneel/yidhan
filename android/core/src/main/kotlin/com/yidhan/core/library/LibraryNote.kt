@@ -45,7 +45,11 @@ data class LibraryNote(
  * - A note in the trash is checked, left out and never decrypted.
  */
 object LibraryBuilder {
-    /** Throws [com.yidhan.core.crypto.PlaintextNoteException]. */
+    /**
+     * Throws [com.yidhan.core.crypto.PlaintextNoteException], and
+     * [com.yidhan.core.crypto.KeyWipedException] when a lock wipes [keys] before or while this
+     * runs: no note may come out locked because the vault is.
+     */
     fun build(rows: PulledRows, keys: MasterKey, userId: LowercaseUuid): List<LibraryNote> {
         // All of them first, so a plaintext row stops the read before anything is decrypted.
         for (row in rows.notes) NoteCipher.requireEncrypted(row.fields, row.id)

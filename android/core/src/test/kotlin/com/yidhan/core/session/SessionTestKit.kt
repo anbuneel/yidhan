@@ -172,6 +172,11 @@ val waysOut: List<Triple<String, Screen, SessionHarness.() -> Unit>> = listOf(
         time += 1.hours
         session.didBecomeActive()
     },
+    Triple("auto-lock in the background", Screen.LOCKED) {
+        session.didEnterBackground()
+        time += 1.hours
+        session.lockWhenDue()
+    },
 )
 
 val someoneElse: LowercaseUuid = uuid("0a0b0c0d-1111-4222-8333-44445555ffff")

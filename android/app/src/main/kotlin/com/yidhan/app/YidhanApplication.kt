@@ -1,6 +1,7 @@
 package com.yidhan.app
 
 import android.app.Application
+import android.content.Context
 import android.os.SystemClock
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -21,7 +22,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.withContext
 
 /** Holds the session for as long as the process lives, so turning the phone does not lock it. */
-class YidhanApplication : Application() {
+open class YidhanApplication : Application() {
     /** On the main thread, like everything in [AppSession]. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -35,7 +36,8 @@ class YidhanApplication : Application() {
             ?.let { SupabaseAuthGateway(it, PreferencesSessionStorage(this)) }
     }
 
-    val session: AppSession by lazy {
+    /** Open, so a test can put its own in. */
+    open val session: AppSession by lazy {
         AppSession(
             gateway = gateway,
             scope = scope,
@@ -56,12 +58,18 @@ class YidhanApplication : Application() {
         super.onCreate()
         registerActivityLifecycleCallbacks(SecureWindows)
         // The whole app, not one activity: turning the phone stops an activity too.
-        ProcessLifecycleOwner.get().lifecycle.addObserver(AutoLockObserver(session))
+        ProcessLifecycleOwner.get().lifecycle.addObserver(AutoLockObserver(session, this))
     }
 }
 
-/** Tells [session] when the app leaves the front and comes back. */
-internal class AutoLockObserver(private val session: AppSession) : DefaultLifecycleObserver {
-    override fun onStart(owner: LifecycleOwner) = session.didBecomeActive()
-    override fun onStop(owner: LifecycleOwner) = session.didEnterBackground()
+/** Tells [session] when the app leaves the front and comes back, and sets the alarm that locks it in between. */
+internal class AutoLockObserver(private val session: AppSession, private val context: Context) : DefaultLifecycleObserver {
+    override fun onStart(owner: LifecycleOwner) {
+        AutoLockAlarm.cancel(context)
+        session.didBecomeActive()
+    }
+
+    override fun onStop(owner: LifecycleOwner) {
+        session.didEnterBackground()?.let { AutoLockAlarm.set(context, it) }
+    }
 }

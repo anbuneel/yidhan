@@ -19,7 +19,10 @@ object VaultWrap {
         val wrappedKey: String,
         /** Base64 of the 12-byte IV. */
         val wrapIv: String,
-    )
+    ) {
+        /** Never prints what is stored. */
+        override fun toString() = "VaultWrap.Wrapped"
+    }
 
     /** Throws [KeyWipedException] for a wiped key. */
     fun wrap(master: MasterKey, kek: SecureBytes, userId: LowercaseUuid, wrapVersion: Int): Wrapped =

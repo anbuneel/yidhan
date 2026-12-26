@@ -102,14 +102,20 @@ YIDHAN_WRITE_KOTLIN_VECTORS=1 ./gradlew :core:test --tests '*KotlinNoteHtmlTest'
 
 The phone runs Argon2id in native code (`NativeArgon2.kt`, the argon2kt library). The JVM
 cannot load it, so `core`'s tests use Bouncy Castle and check the same vectors. The native
-library is checked on an emulator or a phone, by hand; CI has neither. Run it after any
-change to `argon2kt`, with one device connected:
+library is checked by `app/src/androidTest`, which CI runs on emulators with API 28 and 36.
+Those tests also check Android's own AES-GCM and HMAC. To run them yourself:
 
 ```bash
-./gradlew :app:connectedDebugAndroidTest
+./gradlew :app:connectedDebugAndroidTest   # on the one device connected
 ```
 
-It also logs how long one derivation takes. In Logcat, search for `UNLOCK-TIMING`.
+`android/start-emulator.sh` starts an emulator the way CI does, on a Linux PC with KVM.
+
+They also log how long one derivation takes. In Logcat, search for `UNLOCK-TIMING`.
+
+Before its first derivation in a process, `NativeArgon2` must give one known answer
+(`Argon2SelfCheck`). If it does not, it derives nothing and the unlock fails with a general
+error, not "wrong passphrase".
 
 ## The Supabase project
 
@@ -209,7 +215,7 @@ match.
 
 ## Cloud sessions
 
-A cloud session can run everything above except the emulator, if its environment has the
+A cloud session can run everything above except the emulators, which need KVM, if its environment has the
 SDK and its network allows these hosts:
 
 | Host | For |
@@ -259,8 +265,8 @@ all three.
 
 ## CI
 
-`.github/workflows/android.yml` runs the theme and vector checks and the four commands above
-on Linux, and keeps the debug APK for 14 days. It runs on PRs to `main` and pushes to `main`
+`.github/workflows/android.yml` runs the theme and vector checks, the four commands above and
+the device tests on Linux, and keeps the debug APK for 14 days. It runs on PRs to `main` and pushes to `main`
 that touch `android/`, the shared fixtures, the web code the client contract covers, the
 theme and logo sources, or the workflow. A docs-only change does not
 run it. It is not a required check (`docs/setup/ci-workflow.md`, Path Filtering).

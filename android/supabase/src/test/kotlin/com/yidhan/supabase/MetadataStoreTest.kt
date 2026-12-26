@@ -2,8 +2,12 @@ package com.yidhan.supabase
 
 import com.yidhan.core.session.AuthGatewayException
 import com.yidhan.core.vault.AccountMetadataStore
+import com.yidhan.core.vault.AccountSetup
 import com.yidhan.core.vault.AccountVector
 import com.yidhan.core.vault.PassphraseUnlock
+import com.yidhan.core.vault.RecoveryKit
+import com.yidhan.core.vault.RecoveryUnlock
+import com.yidhan.core.vault.RecoveryVector
 import com.yidhan.core.vault.VaultMigration
 import com.yidhan.core.vault.VaultProcedureException
 import com.yidhan.core.vault.VaultProcedureException.Reason
@@ -24,7 +28,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /** The store's own rules at the wire, whatever a vault procedure asks of it. */
 class MetadataStoreTest {
@@ -124,6 +130,86 @@ class MetadataStoreTest {
         assertRefuses(MetadataStoreRefusal.Reason.INCOMPLETE_VAULT, JsonObject(mapOf("vault" to JsonNull)))
     }
 
+    private fun JsonObject.number(field: String) = getValue(field).jsonPrimitive.int
+    private fun JsonObject.adding(field: String, step: Int) = JsonObject(this + (field to JsonPrimitive(number(field) + step)))
+
+    @Test
+    fun `a stored recovery wrap is never dropped, changed in place or replaced out of turn`() = storeTest(RecoveryVector.account) {
+        val stored = RecoveryVector.account.metadata.getValue("vault").jsonObject
+        val wrap = stored.getValue("recoveryWrap").jsonObject
+        fun withWrap(wrap: JsonObject) = JsonObject(stored + ("recoveryWrap" to wrap))
+        val otherKey = JsonObject(wrap + patch("wrapIv", "AAAAAAAAAAAAAAAA"))
+        val refused = mapOf(
+            "dropped" to JsonObject(stored - "recoveryWrap"),
+            "null" to JsonObject(stored + ("recoveryWrap" to JsonNull)),
+            "changed in place" to withWrap(otherKey),
+            "a version back" to withWrap(otherKey.adding("recoveryVersion", -1)),
+            "two versions on" to withWrap(otherKey.adding("recoveryVersion", 2)),
+            "malformed" to withWrap(JsonObject(wrap.adding("recoveryVersion", 1) - "wrappedKey")),
+            "unsupported" to withWrap(wrap.adding("recoveryVersion", 1).adding("version", 1)),
+        )
+        for ((name, vault) in refused) {
+            store.readAccount()
+            val refusal = assertFailsWith<MetadataStoreRefusal>(name) { store.writeMetadata(vaultPatch(vault)) }
+            assertEquals(MetadataStoreRefusal.Reason.RECOVERY_WRAP_LOST, refusal.reason, name)
+        }
+        assertEquals(0, puts)
+        store.readAccount()
+        store.writeMetadata(vaultPatch(withWrap(otherKey.adding("recoveryVersion", 1))))
+        assertEquals(1, puts)
+    }
+
+    @Test
+    fun `a first recovery wrap is a valid one at version 1`() = storeTest(webAccount("migrated")) {
+        val wrap = RecoveryVector.account.metadata.getValue("vault").jsonObject.getValue("recoveryWrap").jsonObject
+        for (bad in listOf(JsonObject(wrap + ("recoveryVersion" to JsonPrimitive(2))), JsonObject(wrap - "wrapIv"))) {
+            store.readAccount()
+            assertRefuses(MetadataStoreRefusal.Reason.RECOVERY_WRAP_LOST, vaultPatch(JsonObject(goodVault + ("recoveryWrap" to bad))))
+        }
+        store.readAccount()
+        store.writeMetadata(vaultPatch(JsonObject(goodVault + ("recoveryWrap" to JsonObject(wrap + ("recoveryVersion" to JsonPrimitive(1)))))))
+        assertEquals(1, puts)
+    }
+
+    @Test
+    fun `a counter never goes down`() = storeTest(webAccount("rewrapped")) {
+        val stored = webAccount("rewrapped").metadata.getValue("vault").jsonObject
+        for (counter in listOf("wrapVersion", "keyCheckVersion")) {
+            assertEquals(2, stored.number(counter))
+            store.readAccount()
+            assertRefuses(MetadataStoreRefusal.Reason.COUNTER_LOWERED, vaultPatch(stored.adding(counter, -1)))
+        }
+        store.readAccount()
+        store.writeMetadata(vaultPatch(stored.adding("wrapVersion", 1).adding("keyCheckVersion", 1)))
+        assertEquals(1, puts)
+    }
+
+    /** The migration and the key-check upgrade go through the same rules in [VaultWriteTest]. */
+    @Test
+    fun `a first recovery key, a new one and a new passphrase all pass the store's rules`() = storeTest(webAccount("migrated")) {
+        val account = webAccount("migrated")
+        val stored = { server.account("migrated").metadata.getValue("vault").jsonObject }
+        RecoveryKit.prepare(account.master(), account.userId, store).commit(store)
+        val second = RecoveryKit.prepare(account.master(), account.userId, store, replaceExisting = true)
+        second.commit(store)
+        assertEquals(2, stored().getValue("recoveryWrap").jsonObject.number("recoveryVersion"))
+
+        val wrap = stored()["recoveryWrap"]
+        val opened = RecoveryUnlock(vaultDerivation).unlock(second.recoveryKeyText, store.readAccount(), store)
+        val pending = assertIs<RecoveryUnlock.Outcome.Opened>(opened).pending
+        pending.setPassphrase(RecoveryVector.newPassphrase.toCharArray(), store).wipe()
+        assertEquals(wrap, stored()["recoveryWrap"])
+        assertEquals(listOf(2, 2), listOf("wrapVersion", "keyCheckVersion").map { stored().number(it) })
+        assertEquals(3, puts)
+    }
+
+    @Test
+    fun `a new account's setup passes the store's rules`() = storeTest(webAccount("no-salt"), setup = true) {
+        val setup = AccountSetup.prepare(RecoveryVector.newPassphrase.toCharArray(), webAccount("no-salt").userId, vaultDerivation)
+        setup.use { it.commit(store).wipe() }
+        assertEquals(1, puts)
+    }
+
     @Test
     fun `a write that is not confirmed is never called done or undone`() = storeTest(webAccount("migrated")) {
         store.readAccount()
@@ -176,7 +262,7 @@ class MetadataStoreTest {
         val account = webAccount("unmigrated")
         val unlock = PassphraseUnlock(vaultDerivation)
         val before = assertIs<PassphraseUnlock.Unlocked>(unlock.unlock(account.passphrase.toCharArray(), store))
-        VaultMigration(vaultDerivation).migrate(assertNotNull(before.followUp.migration), account.passphrase.toCharArray(), store)
+        VaultMigration(vaultDerivation).migrate(assertNotNull(before.followUp.migration), store)
         assertEquals(1, puts)
         val after = assertIs<PassphraseUnlock.Unlocked>(unlock.unlock(account.passphrase.toCharArray(), store))
         assertEquals(PassphraseUnlock.Path.VAULT, after.path)

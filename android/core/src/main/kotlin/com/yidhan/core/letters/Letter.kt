@@ -36,7 +36,8 @@ class LetterToken private constructor(
 
     override fun hashCode() = value.hashCode()
 
-    override fun toString() = value
+    /** Never prints the token: with it, the server gives out the letter's ciphertext. */
+    override fun toString() = "LetterToken"
 
     companion object {
         const val BYTES = 16

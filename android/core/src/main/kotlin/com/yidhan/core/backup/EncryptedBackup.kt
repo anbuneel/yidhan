@@ -70,13 +70,14 @@ class EncryptedBackup internal constructor(engine: Argon2Engine, private val clo
 
     /**
      * Seals [payload] into a file body, byte for byte what `createEncryptedBackup` writes.
-     * Runs Argon2id off the calling thread. The caller clears [passphrase].
+     * Runs Argon2id off the calling thread. [passphrase] is read before this first suspends; the
+     * caller clears it.
      *
      * Throws [BackupException] for an empty passphrase and [Argon2Exception] when Argon2id
      * could not run.
      */
-    suspend fun create(payload: ByteArray, passphrase: CharArray): ByteArray = deriving {
-        PassphraseBytes(passphrase).use { bytes ->
+    suspend fun create(payload: ByteArray, passphrase: CharArray): ByteArray = PassphraseBytes(passphrase).use { bytes ->
+        deriving {
             if (bytes.isEmpty) fail(BackupException.Reason.PassphraseRequired)
             val salt = random.bytes(Argon2id.SALT_BYTES)
             val iv = random.bytes(AesGcm.IV_BYTES)
@@ -89,16 +90,16 @@ class EncryptedBackup internal constructor(engine: Argon2Engine, private val clo
     }
 
     /**
-     * Opens a file body and returns the payload. Runs Argon2id off the calling thread. The
-     * caller clears [passphrase].
+     * Opens a file body and returns the payload. Runs Argon2id off the calling thread.
+     * [passphrase] is read before this first suspends; the caller clears it.
      *
      * The header is checked in full before Argon2id runs, so a damaged file and a wrong
      * passphrase give different reasons. Throws [BackupException] and returns nothing unless
      * the whole payload is authentic.
      */
-    suspend fun open(file: ByteArray, passphrase: CharArray): ByteArray = deriving {
-        val envelope = readEnvelope(file)
-        PassphraseBytes(passphrase).use { bytes ->
+    suspend fun open(file: ByteArray, passphrase: CharArray): ByteArray = PassphraseBytes(passphrase).use { bytes ->
+        deriving {
+            val envelope = readEnvelope(file)
             if (bytes.isEmpty) fail(BackupException.Reason.PassphraseRequired)
             val derived = try {
                 argon2id.derive(bytes, envelope.salt, AesGcm.KEY_BYTES, envelope.parameters)

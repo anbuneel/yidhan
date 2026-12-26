@@ -20,10 +20,13 @@ import java.security.MessageDigest
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
-import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.CoroutineScope
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -118,6 +121,28 @@ fun jsonValue(it: Any?): JsonElement = when (it) {
 
 /** [deriving] moves real work to another thread, so tests run on real dispatchers. */
 fun vaultTest(body: suspend () -> Unit) = runBlocking { body() }
+
+/**
+ * Runs [body] while every worker thread is busy, so what it starts through [deriving] has not
+ * begun when it returns.
+ */
+fun <R> CoroutineScope.holdingWorkers(body: () -> R): R {
+    val workers = maxOf(2, Runtime.getRuntime().availableProcessors())
+    val busy = CountDownLatch(workers)
+    val release = CountDownLatch(1)
+    repeat(workers) {
+        launch(Dispatchers.Default) {
+            busy.countDown()
+            release.await()
+        }
+    }
+    busy.await()
+    return try {
+        body()
+    } finally {
+        release.countDown()
+    }
+}
 
 suspend fun unlock(passphrase: String, userId: LowercaseUuid, metadata: JsonObject): PassphraseUnlock.Outcome =
     passphraseUnlock.unlock(passphrase.toCharArray(), AccountMetadata(userId, metadata))

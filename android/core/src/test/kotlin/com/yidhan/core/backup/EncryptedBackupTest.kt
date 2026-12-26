@@ -16,12 +16,15 @@ import com.yidhan.core.crypto.text
 import com.yidhan.core.crypto.unhex
 import com.yidhan.core.vault.FixedRandom
 import com.yidhan.core.vault.fixedClock
+import com.yidhan.core.vault.holdingWorkers
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -200,6 +203,23 @@ class EncryptedBackupTest {
         assertNotEquals(first.iv.hex(), second.iv.hex())
         for (file in files) assertContentEquals(payload, backup.open(file, passphrase))
         assertContentEquals("fake kotlin backup".toCharArray(), passphrase)
+    }
+
+    @Test
+    fun `a passphrase cleared as soon as the call returns still seals and opens`() = runBlocking {
+        val payload = "{\"fake\":true}".toByteArray()
+        val typed = "fake kotlin backup"
+        // The caller clears its array while the work still waits for a thread.
+        val file = holdingWorkers {
+            val passphrase = typed.toCharArray()
+            async(start = CoroutineStart.UNDISPATCHED) { backup.create(payload, passphrase) }.also { passphrase.fill('\u0000') }
+        }.await()
+        assertContentEquals(payload, open(file.decodeToString(), typed))
+        val opened = holdingWorkers {
+            val passphrase = typed.toCharArray()
+            async(start = CoroutineStart.UNDISPATCHED) { backup.open(file, passphrase) }.also { passphrase.fill('\u0000') }
+        }.await()
+        assertContentEquals(payload, opened)
     }
 
     private fun open(fileText: String, passphrase: String): ByteArray =

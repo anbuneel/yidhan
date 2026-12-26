@@ -101,7 +101,7 @@ class Library(
         if (puller == null) return
         if (state.value is LibraryState.Loaded) updateLoaded { it.copy(isRefreshing = true) } else mutableState.value = LibraryState.Loading
         val notes = try {
-            // A lock wipes `keys` while this runs: what is decrypted after that comes out locked.
+            // A lock can wipe `keys` while this runs. The read then throws, and shows no notes.
             withContext(work) { LibraryBuilder.build(puller.pull(userId), keys, userId) }
         } catch (error: CancellationException) {
             throw error
