@@ -75,6 +75,7 @@ class MemoryServer(override val userId: LowercaseUuid) : PullServer, NoteWriteSe
     override suspend fun tags(changedAfter: Instant?) = answer { emptyList<ServerTagRow>() }
     override suspend fun tagIds() = answer { emptySet<LowercaseUuid>() }
     override suspend fun tagLinks() = answer { emptyList<ServerNoteTagRow>() }
+    override suspend fun tagLinks(noteId: LowercaseUuid) = tagLinks()
     override suspend fun note(id: LowercaseUuid) = answer { notes[id] }
 
     override suspend fun insertNote(row: JsonObject) = answer {

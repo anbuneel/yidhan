@@ -32,6 +32,8 @@ import com.yidhan.app.editor.NoteTitleEditText
 import com.yidhan.app.session.SessionRoot
 import com.yidhan.app.session.testTools
 import com.yidhan.app.theme.YidhanTheme
+import com.yidhan.core.conflict.ConflictChoice
+import com.yidhan.core.conflict.ConflictCopy
 import com.yidhan.core.crypto.NoteValidation
 import com.yidhan.core.editor.EditorCommandCopy
 import com.yidhan.core.editor.NoteSaveCopy
@@ -293,6 +295,28 @@ class SyncedNoteScreenTest {
         app.wait { app.library.load().join() }
         waitFor { find<NoteEditText>() == null && isShown("Two") }
         compose.onAllNodesWithText("One").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a note changed on two devices asks which version, opens that one again and keeps the other as a copy`() {
+        show(app.rows.note(1, "One", "<p>a</p>"))
+        open("One")
+        type("b")
+        app.server.put(app.rows.note(1, "One", "<p>theirs</p>"))
+        app.wait { app.library.load().join() }
+        waitFor { isShown(ConflictCopy.TITLE) }
+        assertNull(find<NoteEditText>())
+        // "Not now" leaves both, and opening the note asks again.
+        compose.onNodeWithText(ConflictCopy.NOT_NOW).performScrollTo().performClick()
+        waitFor { !isShown(ConflictCopy.TITLE) }
+        compose.onNodeWithText("One").performClick()
+        waitFor { isShown(ConflictCopy.TITLE) }
+        compose.onNodeWithContentDescription(ConflictCopy.button(ConflictChoice.LOCAL, isDeletedElsewhere = false).spoken).performScrollTo().performClick()
+        waitFor { find<NoteEditText>()?.text?.toString() == "ab" && isShown(NoteSaveCopy.SYNCED) }
+        waitFor { app.server.notes.size == 2 }
+        back()
+        waitFor { isShown("theirs") }
+        assertEquals(2, app.shown.notes.size)
     }
 
     @Test

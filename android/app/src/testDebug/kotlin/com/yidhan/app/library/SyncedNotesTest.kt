@@ -114,7 +114,7 @@ class SyncedNotesTest {
         assertTrue(open.saver.flush())
         app.until { app.stored { it.note(noteId(5))!!.syncStatus == SyncStatus.CONFLICT } }
         notes.left(open)
-        assertEquals(NoteView.InConflict, read(5))
+        assertIs<NoteView.InConflict>(read(5))
         assertEquals(emptyList(), server.writes)
     }
 
@@ -255,7 +255,7 @@ class SyncedNotesTest {
         assertEquals(readings, notes.readings)
         assertTrue(open.saver.flush())
         app.until { notes.readings > readings }
-        assertEquals(NoteView.InConflict, read())
+        assertIs<NoteView.InConflict>(read())
         assertEquals("<p>theirs</p>", text(server.notes[noteId(1)])?.content)
         assertNotNull(app.stored { it.conflict(noteId(1)) })
         app.library.open(noteId(1))

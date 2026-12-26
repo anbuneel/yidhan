@@ -19,6 +19,31 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — On Android, words that could not be saved go back on screen by themselves
+
+**Status:** Active
+
+**Why:** A lock wipes the keys. When the last save before it fails (a title over the limit, a full
+disk, a database that lacks a migration), the words exist only on a screen that is about to go.
+The iPhone writes them to an encrypted file, says so after the unlock, and waits for a tap on
+Restore. It can hold several such drafts, so it has a list of them.
+
+**Decision:** Android keeps the same kind of file, sealed with the vault's key. It has one note open
+at a time, so there is one file. After the unlock the app opens that note with the words in it, as
+unsaved words, with the reason above them. They are saved over the version they were written on: if
+another device has changed or deleted the note since, both versions are kept as a conflict. Leaving
+the note asks, as for any words that are not saved, and leaving without saving deletes the file. The
+same path brings words back when Android rebuilds the screen.
+
+**Cost accepted:** A second note that also fails to save replaces the first one's file. A disk too
+full for the file loses the words, and nothing says so. The iPhone records that loss.
+
+**Rejected:** The iPhone's list and its Restore button. With one open note, the words' own screen
+says the same and needs no other. Saving the words cut to the limit: the app would change what was
+written.
+
+---
+
 ## 2026-12-26 — Conflicts on Android follow the web, and are open or quiet in the table
 
 **Status:** Active

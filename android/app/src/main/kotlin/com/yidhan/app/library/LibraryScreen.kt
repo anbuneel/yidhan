@@ -126,7 +126,12 @@ fun LibraryRoot(
             },
             share = { words -> NoteShareMenu(words, tools.sharer) },
             onNew = notes?.let { { it.newNote()?.let(library::openNew) } },
-            editor = notes?.let { { note, share -> SyncedNote(note, it, library::close, share) } },
+            editor = notes?.let {
+                { note, share ->
+                    // The version not chosen is a note of its own now, so the whole list is read again.
+                    SyncedNote(note, it, library::close, onSettled = { it.conflictSettled(); library.load() }, share)
+                }
+            },
         )
     }
 }

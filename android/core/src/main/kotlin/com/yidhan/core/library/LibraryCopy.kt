@@ -53,7 +53,6 @@ object LibraryCopy {
         else -> "It has formatting the Android editor cannot keep exactly."
     }
 
-    const val IN_CONFLICT = "This note changed on two devices. You can edit it here once a version is chosen."
     const val EDITING_OFF = "A database update is pending, so notes cannot be changed for now."
     const val IN_TRASH = "This note was moved to Faded notes on another device. What you write here is saved there."
 

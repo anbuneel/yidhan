@@ -243,10 +243,11 @@ nothing.
    open it: the web's words are there.
 8. Put more than 200 characters in a title. **Not saved** shows. Back asks before it leaves. Choose
    **Stay**, put the app in the background, open it from the recent apps and turn the emulator: the
-   words are still there. Lock with the title still too long (Settings > Security, a short auto-lock
-   time): after the unlock the note opens by itself with those words.
-9. Edit the same note in airplane mode and on the web, then refresh. The note says it changed on two
-   devices and is read only.
+   words are still there. To lock with the title still too long, set **Lock after idle** to 15 minutes
+   and leave the app in the background that long. After the unlock the note opens by itself with
+   those words.
+9. Edit the same note in airplane mode and on the web, then refresh with the network back. Opening
+   the note asks which version to keep. The other one becomes a note of its own.
 
 ## Local tables
 

@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import com.yidhan.app.conflict.NoteConflicts
+import com.yidhan.app.conflict.StoredConflicts
 import com.yidhan.app.editor.OpenNote
 import com.yidhan.core.crypto.KeyWipedException
 import com.yidhan.core.crypto.LowercaseUuid
@@ -64,8 +66,8 @@ sealed interface NoteView {
     /** The editor cannot keep this note byte for byte. */
     data class ReadOnly(val reason: ReadOnlyReason) : NoteView
 
-    /** Another device changed it too, and the reader has not chosen yet. */
-    data object InConflict : NoteView
+    /** Another device changed it too, and the reader has not chosen yet. The choice goes to [conflicts]. */
+    data class InConflict(val conflicts: NoteConflicts) : NoteView
 
     /** The database is behind this build, so nothing can be saved. */
     data object EditingOff : NoteView
@@ -123,7 +125,7 @@ class SyncedNotes(
     /** Where the disk is read, and sync runs. */
     private val work: CoroutineContext = Dispatchers.IO,
 ) : DeviceNotes {
-    private class Opened(val store: LocalNoteDatabase, val engine: SyncEngine, val runs: Job) {
+    private class Opened(val store: LocalNoteDatabase, val engine: SyncEngine, val runs: Job, val conflicts: NoteConflicts) {
         suspend fun close() {
             engine.stop()
             // A stopped run may still write down an answer.
@@ -160,7 +162,7 @@ class SyncedNotes(
         val store = LocalNoteDatabase.open(context, userId, testAccount, gate)
         val runs = SupervisorJob()
         val engine = SyncEngine(store, servers.pull, servers.write, CoroutineScope(work + runs), pause, isOnline)
-        Opened(store, engine, runs).also { opened = it }
+        Opened(store, engine, runs, StoredConflicts(store, engine, ::held)).also { opened = it }
     }
 
     override suspend fun notes(userId: LowercaseUuid): PulledRows = withContext(work) { opened(userId).store.libraryRows() }
@@ -263,8 +265,8 @@ class SyncedNotes(
         val fresh = fresh?.takeIf { it.noteId == id }
         val view = try {
             withContext(work) {
-                val store = opened(held.userId).store
-                view(store, id, store.note(id), held, words, fresh)
+                val opened = opened(held.userId)
+                view(opened, id, opened.store.note(id), held, words, fresh)
             }
         } catch (_: KeyWipedException) {
             null
@@ -276,7 +278,8 @@ class SyncedNotes(
         return view.takeIf { keys.keys === held.keys }
     }
 
-    private fun view(store: LocalNoteDatabase, id: LowercaseUuid, row: StoredNoteRow?, held: HeldKeys, words: KeptWords?, fresh: NoteForEditing?): NoteView {
+    private fun view(opened: Opened, id: LowercaseUuid, row: StoredNoteRow?, held: HeldKeys, words: KeptWords?, fresh: NoteForEditing?): NoteView {
+        val store = opened.store
         val opening = row?.let { NoteForEditing.open(it.fields, id, held) }
         // Its ciphertext is never written over, whatever else is waiting.
         if (opening == NoteForEditing.Opening.Locked) return NoteView.Gone
@@ -286,12 +289,18 @@ class SyncedNotes(
         if (words != null) return editor(stored ?: fresh ?: NoteForEditing.new(held.userId, id), words.basedOn)
         val standing = store.standing(id, basedOn = row?.contentHash)
         return when {
-            standing == NoteStanding.InConflict -> NoteView.InConflict
+            standing == NoteStanding.InConflict -> NoteView.InConflict(opened.conflicts)
             standing == NoteStanding.InTrash || (row == null && fresh == null) -> NoteView.Gone
             gate.blocksWrites -> NoteView.EditingOff
             opening is NoteForEditing.Opening.ReadOnly -> NoteView.ReadOnly(opening.reason)
             else -> editor(stored ?: fresh!!, row?.contentHash)
         }
+    }
+
+    /** The reader has settled the open note's conflict. Its screen reads it again, and the choice is sent. */
+    fun conflictSettled() {
+        readings++
+        send()
     }
 
     /** [open] is on screen. Every call goes with one of [left] or [removed]. */

@@ -38,6 +38,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.yidhan.app.R
+import com.yidhan.app.conflict.ConflictForNote
 import com.yidhan.app.editor.EditorToolbar
 import com.yidhan.app.editor.FailedSaveBanner
 import com.yidhan.app.editor.NoteEditor
@@ -56,11 +57,18 @@ import com.yidhan.core.library.LibraryNote
 import com.yidhan.core.store.AutosaveState
 
 /**
- * The open [note] of an account that may edit: the editor, or the reader with a line that says why
- * it cannot be edited here.
+ * The open [note] of an account that may edit: the editor, the two versions of a note in conflict, or
+ * the reader with a line that says why it cannot be edited here. [onSettled] runs once the reader has
+ * chosen a version.
  */
 @Composable
-internal fun SyncedNote(note: LibraryNote, notes: SyncedNotes, onClose: () -> Unit, share: @Composable (words: () -> SharedWords) -> Unit) = key(note.id) {
+internal fun SyncedNote(
+    note: LibraryNote,
+    notes: SyncedNotes,
+    onClose: () -> Unit,
+    onSettled: () -> Unit,
+    share: @Composable (words: () -> SharedWords) -> Unit,
+) = key(note.id) {
     val readings = notes.readings
     val view by produceState<NoteView?>(null, readings) { value = notes.read(note.id) }
     when (val shown = view) {
@@ -72,8 +80,7 @@ internal fun SyncedNote(note: LibraryNote, notes: SyncedNotes, onClose: () -> Un
         }
         is NoteView.Editor -> key(shown) { EditorScreen(shown, notes, onClose, share) }
         is NoteView.ReadOnly -> ReaderScreen(note, onClose, share, LibraryCopy.editOnWeb(shown.reason))
-        // The conflict screen (plan session K5-4) goes here.
-        NoteView.InConflict -> ReaderScreen(note, onClose, share, LibraryCopy.IN_CONFLICT)
+        is NoteView.InConflict -> ConflictForNote(note.id, shown.conflicts, onSettled, onNotNow = onClose)
         NoteView.EditingOff -> ReaderScreen(note, onClose, share, LibraryCopy.EDITING_OFF)
         NoteView.Unreadable -> ReaderScreen(note, onClose, share, LibraryCopy.failureBody(LibraryFailure.DEVICE))
     }
