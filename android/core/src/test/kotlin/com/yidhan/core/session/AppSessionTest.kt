@@ -1,17 +1,19 @@
 package com.yidhan.core.session
 
+import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.crypto.MasterKey
 import com.yidhan.core.crypto.hex
 import com.yidhan.core.session.SessionState.Screen
-import com.yidhan.core.vault.with
 import com.yidhan.core.vault.webAccount
 import com.yidhan.core.vault.webAccounts
+import com.yidhan.core.vault.with
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -264,6 +266,43 @@ class AppSessionTest {
         time += 1.hours
         session.lockWhenDue()
         assertWiped(returned.single().keys)
+    }
+
+    @Test
+    fun `the reader's auto-lock time applies, to the account that is open, and off never locks`() = sessionTest {
+        val asked = mutableListOf<LowercaseUuid>()
+        var choice: Duration? = null
+        autoLockAfter = { asked += it; choice }
+        unlocked(migrated)
+        suspend fun away(time: Duration) {
+            session.didEnterBackground()
+            this.time += time
+            session.didBecomeActive()
+        }
+        away(1000.hours)
+        assertEquals(Screen.UNLOCKED, screen)
+        choice = 15.minutes
+        away(14.minutes)
+        assertEquals(Screen.UNLOCKED, screen)
+        away(15.minutes)
+        assertEquals(Screen.LOCKED, screen)
+        assertEquals(setOf(migrated.userId), asked.toSet())
+    }
+
+    @Test
+    fun `the alarm gets the reader's auto-lock time, and off sets none and locks nothing`() = sessionTest {
+        autoLockAfter = { null }
+        unlocked(migrated)
+        assertNull(session.didEnterBackground())
+        time += 1000.hours
+        session.lockWhenDue()
+        assertEquals(Screen.UNLOCKED, screen)
+        session.didBecomeActive()
+        autoLockAfter = { 15.minutes }
+        assertEquals(15.minutes, session.didEnterBackground())
+        time += 15.minutes
+        session.lockWhenDue()
+        assertEquals(Screen.LOCKED, screen)
     }
 
     @Test

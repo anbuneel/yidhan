@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.yidhan.app.R
 import com.yidhan.app.renderer.NoteDocumentView
+import com.yidhan.app.renderer.scaledForReading
 import com.yidhan.app.theme.Theme
 import com.yidhan.core.library.LibraryCopy
 import com.yidhan.core.library.LibraryNote
@@ -33,14 +34,18 @@ import kotlinx.coroutines.withContext
 
 /** One note, read-only. A locked note never gets here (`Library.open`) and would show an empty page. */
 @Composable
-internal fun ReaderScreen(note: LibraryNote, onClose: () -> Unit) {
+internal fun ReaderScreen(note: LibraryNote, onClose: () -> Unit, share: @Composable (title: String, document: NoteDocument) -> Unit) {
     val text = note.opened?.text
     // Null until parsed, off the main thread: a note can be 500,000 characters.
     val document by produceState<NoteDocument?>(null, text) {
         value = text?.let { withContext(Dispatchers.Default) { NoteHtmlParser.parse(it.content) } }
     }
     Column(Modifier.fillMaxSize().background(Theme.colors.cardBg)) {
-        TopBar(title = null, start = { IconButton(R.drawable.ic_back, LibraryCopy.BACK, onClose) })
+        TopBar(
+            title = null,
+            start = { IconButton(R.drawable.ic_back, LibraryCopy.BACK, onClose) },
+            end = { document?.let { share(text?.title.orEmpty(), it) } },
+        )
         Box(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
             contentAlignment = Alignment.TopCenter,
@@ -53,7 +58,7 @@ internal fun ReaderScreen(note: LibraryNote, onClose: () -> Unit) {
                     PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = bottom + 32.dp),
                     // An untitled note has no heading here: its first line is the top of the body.
                     header = text?.title?.takeIf(String::isNotEmpty)?.let { title ->
-                        { BasicText(title, Modifier.semantics { heading() }, style = serif(32, 39, Theme.colors.textPrimary)) }
+                        { BasicText(title, Modifier.semantics { heading() }, style = serif(32, 39, Theme.colors.textPrimary).scaledForReading()) }
                     },
                 )
             }

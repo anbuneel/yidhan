@@ -146,7 +146,8 @@ class AppSession(
     private val now: () -> Duration,
     /** Argon2id for the recovery key and the migration. Loading it may take time. */
     private val derivation: suspend () -> KeyDerivation,
-    private val autoLockAfter: Duration = DEFAULT_AUTO_LOCK,
+    /** The reader's choice of auto-lock time. Null: never. Read each time the app goes away or comes back. */
+    private val autoLockAfter: (LowercaseUuid) -> Duration? = { DEFAULT_AUTO_LOCK },
     /** The browser sign-in the app is waiting for. Empty means every callback is ignored. */
     private val oauthRequest: OAuthRequestStore = MemoryOAuthRequestStore(),
     /** Null: no fingerprint unlock. */
@@ -748,21 +749,27 @@ class AppSession(
         get() = screen == SessionState.Screen.UNLOCKED || screen == SessionState.Screen.NEW_PASSPHRASE ||
             screen == SessionState.Screen.SET_UP || (screen == SessionState.Screen.LOCKED && state.value.isWorking)
 
+    /** Null when the reader chose never. No user is not such a choice. */
+    private val autoLockLimit get() = state.value.user.let { if (it == null) DEFAULT_AUTO_LOCK else autoLockAfter(it.id) }
+
     /**
-     * The app went to the background. Returns how long until it must lock, or null when no key is
-     * held or on its way. The caller sets an alarm that calls [lockWhenDue] then.
+     * The app went to the background. Returns how long until it must lock, or null when it never
+     * must: no key is held or on its way, or the reader turned auto-lock off. The caller sets an
+     * alarm that calls [lockWhenDue] then.
      */
     fun didEnterBackground(): Duration? {
         // Put away while locked: the prompt opens by itself when the app is back.
         mutableState.update { it.copy(biometricOffer = it.biometricOffer?.copy(startsItself = !it.usesRecoveryKey)) }
         val since = backgroundedAt ?: now().also { backgroundedAt = it }
-        return if (isOpenOrOpening) (autoLockAfter - (now() - since)).coerceAtLeast(Duration.ZERO) else null
+        val limit = autoLockLimit
+        return if (isOpenOrOpening && limit != null) (limit - (now() - since)).coerceAtLeast(Duration.ZERO) else null
     }
 
     /** Locks when the app has been in the background for the auto-lock time. In front, does nothing. */
     fun lockWhenDue() {
         val since = backgroundedAt ?: return
-        if (isOpenOrOpening && now() - since >= autoLockAfter) lock(biometricsStart = true)
+        val limit = autoLockLimit ?: return
+        if (isOpenOrOpening && now() - since >= limit) lock(biometricsStart = true)
     }
 
     /** The app is in front again. Checks the time too, because an alarm can be late. */

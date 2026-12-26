@@ -118,6 +118,8 @@ object DeletionCopy {
     /** Between "Let go" and the deletion (`request_account_deletion`). */
     val GRACE: Duration = Duration.ofDays(14)
 
+    /** In settings. */
+    const val SECTION = "Account"
     const val LET_GO_LINK = "Let go of Yidhan"
 
     const val TITLE = "Letting go"
@@ -127,9 +129,7 @@ object DeletionCopy {
     const val EXPLANATION = "Until then, you can sign back in and choose “Stay” to cancel. " +
         "After that date, your account and notes are permanently deleted."
     const val KEEPSAKES_TITLE = "Download your notes first (optional)"
-
-    /** Until K7-4 brings Export to this app. */
-    const val KEEPSAKES_BODY = "Your notes are yours to keep. Export them in Yidhan on the web before you go."
+    const val KEEPSAKES_BODY = "Your notes are yours to keep. Use Export in Settings before you go."
     const val CANCEL = "Cancel"
     const val LET_GO = "Let go"
 

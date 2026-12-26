@@ -15,27 +15,23 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.yidhan.app.session.AccountGateway
 import com.yidhan.app.session.SessionRoot
+import com.yidhan.app.session.testSession
+import com.yidhan.app.session.testTools
 import com.yidhan.app.theme.YidhanTheme
 import com.yidhan.core.biometric.BiometricCopy
 import com.yidhan.core.biometric.BiometricItemInfo
 import com.yidhan.core.biometric.BiometricKind
 import com.yidhan.core.biometric.BiometricStop
 import com.yidhan.core.biometric.FakeBiometricStore
-import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.library.Library
 import com.yidhan.core.library.LibraryCopy
 import com.yidhan.core.session.AppSession
-import com.yidhan.core.session.AuthGateway
-import com.yidhan.core.session.FakeDeletion
-import com.yidhan.core.session.OAuthRequest
 import com.yidhan.core.session.RecoveryCopy
-import com.yidhan.core.session.SignedInUser
 import com.yidhan.core.session.UnlockCopy
-import com.yidhan.core.vault.FakeAccountStore
-import com.yidhan.core.vault.PassphraseUnlock
+import com.yidhan.core.settings.SettingsCopy
 import com.yidhan.core.vault.RecoveryVector
-import com.yidhan.core.vault.vaultDerivation
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -76,26 +72,11 @@ class BiometricScreensTest {
 
     /** The app started with a stored sign-in. */
     private fun launch(): AppSession {
-        val store = FakeAccountStore(account.userId, account.metadata)
-        val gateway = object : AuthGateway {
-            override val metadataReader = store
-            override fun metadataStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean) = store
-            override fun accountSetupStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean) = store
-            override val deletion = FakeDeletion()
-            override suspend fun restoreSession() = SignedInUser(account.userId)
-            override suspend fun signIn(email: String, password: String) = SignedInUser(account.userId)
-            override fun authorizeUrl(request: OAuthRequest) = error("not used")
-            override suspend fun signIn(code: String, request: OAuthRequest) = error("not used")
-            override suspend fun signOut() = Unit
-        }
         val scope = CoroutineScope(Dispatchers.Main.immediate)
-        val session = AppSession(
-            gateway, scope, PassphraseUnlock(vaultDerivation)::unlock, { 5.seconds }, { vaultDerivation },
-            biometrics = biometrics,
-        )
+        val session = testSession(account, scope, AccountGateway(account, isRemembered = true), biometrics) { 5.seconds }
         val library = Library(session, null, scope)
         compose.setContent {
-            CompositionLocalProvider(LocalLifecycleOwner provides owner) { YidhanTheme(false) { SessionRoot(session, library) } }
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) { YidhanTheme(false) { SessionRoot(session, library, testTools(library)) } }
         }
         return session
     }
@@ -189,12 +170,12 @@ class BiometricScreensTest {
         biometrics.stop = null
         compose.onNodeWithText(BiometricCopy.TURN_ON).performClick()
         compose.waitUntil(5_000) { !biometrics.isEmpty }
-        // The library's menu turns it off and on again.
+        // Settings turns it off and on again.
         compose.onNodeWithContentDescription(LibraryCopy.MENU).performClick()
+        compose.onNodeWithText(SettingsCopy.TITLE).performClick()
         compose.onNodeWithText(BiometricCopy.turnOff(BiometricKind.FINGERPRINT)).performClick()
         compose.waitForIdle()
         assertTrue(biometrics.isEmpty)
-        compose.onNodeWithContentDescription(LibraryCopy.MENU).performClick()
         compose.onNodeWithText(BiometricCopy.turnOn(BiometricKind.FINGERPRINT)).performClick()
         compose.waitUntil(5_000) { !biometrics.isEmpty }
 

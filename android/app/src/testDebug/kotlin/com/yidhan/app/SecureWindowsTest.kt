@@ -54,7 +54,7 @@ class SecureWindowsTest {
             scenario.onActivity {
                 it.setContent {
                     YidhanTheme(false) {
-                        LibraryScreen(LibraryState.Loading, Instant.EPOCH, {}, {}, {}, {}, {}, {})
+                        LibraryScreen(LibraryState.Loading, Instant.EPOCH, {}, {}, {}, {}, {})
                         Dialog(onDismissRequest = {}) { BasicText("A dialog") }
                     }
                 }

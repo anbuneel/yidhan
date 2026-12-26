@@ -72,6 +72,7 @@ dependencies {
     // Custom Tabs, for Google and GitHub sign-in.
     implementation(libs.androidx.browser)
     implementation(libs.androidx.biometric)
+    implementation(libs.androidx.core)
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.compose.foundation)
     implementation(libs.compose.ui.tooling.preview)

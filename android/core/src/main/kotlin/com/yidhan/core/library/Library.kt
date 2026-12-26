@@ -63,6 +63,7 @@ class Library(
     val search = LibrarySearch(scope, work)
 
     private var loading: Job? = null
+    private val whenCleared = mutableListOf<() -> Unit>()
 
     init {
         session.keyHolder.onCleared = ::clear
@@ -73,6 +74,15 @@ class Library(
         loading = null
         search.clear()
         mutableState.value = LibraryState.Idle
+        whenCleared.forEach { it() }
+    }
+
+    /**
+     * Runs [action] in every call that takes the notes away: a lock, a sign-out, a new unlock and
+     * a read that failed closed. Whatever holds a copy of the notes drops it there.
+     */
+    fun onCleared(action: () -> Unit) {
+        whenCleared += action
     }
 
     /** The first load after an unlock. Does nothing once there is one, so turning the phone does not load again. */
@@ -139,6 +149,7 @@ class Library(
         mutableState.value = if (shown is LibraryState.Loaded && failure != LibraryFailure.UNSAFE_DATA) {
             shown.copy(isRefreshing = false, refreshFailure = failure)
         } else {
+            whenCleared.forEach { it() }
             LibraryState.Failed(failure)
         }
     }

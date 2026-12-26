@@ -5,15 +5,10 @@ import android.os.Looper
 import android.os.SystemClock
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
-import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.app.session.AccountGateway
+import com.yidhan.app.session.testSession
 import com.yidhan.core.session.AppSession
-import com.yidhan.core.session.AuthGateway
-import com.yidhan.core.session.FakeDeletion
 import com.yidhan.core.session.SessionState.Screen
-import com.yidhan.core.session.OAuthRequest
-import com.yidhan.core.session.SignedInUser
-import com.yidhan.core.vault.PassphraseUnlock
-import com.yidhan.core.vault.vaultDerivation
 import com.yidhan.core.vault.webAccount
 import java.time.Duration
 import kotlin.test.Test
@@ -38,22 +33,9 @@ private val account = webAccount("migrated")
 /** The app, with an account in memory in place of a Supabase project. */
 class AutoLockTestApplication : YidhanApplication() {
     override val session: AppSession by lazy {
-        val store = account.store()
-        val gateway = object : AuthGateway {
-            override val metadataReader = store
-            override fun metadataStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean) = store
-            override fun accountSetupStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean) = store
-            override val deletion = FakeDeletion()
-            override suspend fun restoreSession() = SignedInUser(account.userId)
-            override suspend fun signIn(email: String, password: String) = SignedInUser(account.userId)
-            override fun authorizeUrl(request: OAuthRequest) = error("not used")
-            override suspend fun signIn(code: String, request: OAuthRequest) = error("not used")
-            override suspend fun signOut() = Unit
+        testSession(account, CoroutineScope(Dispatchers.Main.immediate), AccountGateway(account, isRemembered = true)) {
+            SystemClock.elapsedRealtime().milliseconds
         }
-        AppSession(
-            gateway, CoroutineScope(Dispatchers.Main.immediate), PassphraseUnlock(vaultDerivation)::unlock,
-            { SystemClock.elapsedRealtime().milliseconds }, { vaultDerivation },
-        )
     }
 }
 

@@ -9,9 +9,12 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.yidhan.app.biometric.BiometricPrompter
 import com.yidhan.app.biometric.KeystoreBiometricStore
 import com.yidhan.app.crypto.NativeArgon2
+import com.yidhan.app.library.LibraryTools
+import com.yidhan.app.settings.PreferencesSettings
 import com.yidhan.core.crypto.KeyDerivation
 import com.yidhan.core.library.Library
 import com.yidhan.core.session.AppSession
+import com.yidhan.core.settings.AppSettings
 import com.yidhan.core.store.TestAccountSetting
 import com.yidhan.core.vault.PassphraseUnlock
 import com.yidhan.supabase.PreferencesOAuthRequestStore
@@ -50,6 +53,7 @@ open class YidhanApplication : Application() {
             // Counts while the phone sleeps, and does not move when the clock is set.
             now = { SystemClock.elapsedRealtime().milliseconds },
             derivation = ::derivation,
+            autoLockAfter = { settings.autoLock(it).after },
             oauthRequest = PreferencesOAuthRequestStore(this),
             biometrics = KeystoreBiometricStore(this, biometricPrompter),
         )
@@ -57,6 +61,9 @@ open class YidhanApplication : Application() {
 
     /** The open vault's notes. Here for the same reason, and gone from memory when it locks. */
     val library: Library by lazy { Library(session, gateway?.notePuller, scope) }
+
+    val settings by lazy { AppSettings(PreferencesSettings(this)) }
+    val tools by lazy { LibraryTools(this, library, settings, scope) }
 
     /** The one account that may edit, for `EditingPermission` and the local store. */
     val testAccount = TestAccountSetting.of(BuildConfig.TEST_ACCOUNT_USER_ID)

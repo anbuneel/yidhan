@@ -27,26 +27,22 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.yidhan.app.theme.YidhanTheme
-import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.export.ExportCopy
 import com.yidhan.core.library.Library
 import com.yidhan.core.library.LibraryCopy
 import com.yidhan.core.library.NotePuller
 import com.yidhan.core.library.PulledRows
 import com.yidhan.core.session.AppSession
-import com.yidhan.core.session.AuthGateway
 import com.yidhan.core.session.DeletionCopy
 import com.yidhan.core.session.DeletionIdentity
 import com.yidhan.core.session.FakeDeletion
-import com.yidhan.core.session.OAuthRequest
 import com.yidhan.core.session.SessionState
 import com.yidhan.core.session.SetupCopy
 import com.yidhan.core.session.SetupState
 import com.yidhan.core.session.SignInCopy
-import com.yidhan.core.session.SignedInUser
 import com.yidhan.core.session.UnlockCopy
+import com.yidhan.core.settings.SettingsCopy
 import com.yidhan.core.vault.AccountVector
-import com.yidhan.core.vault.PassphraseUnlock
-import com.yidhan.core.vault.vaultDerivation
 import com.yidhan.core.vault.webAccount
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -80,26 +76,12 @@ class SetupAndDeletionScreensTest {
 
     /** The app's session over an account in memory, signed in and on screen. */
     private fun show(account: AccountVector): AppSession {
-        val store = account.store()
-        val gateway = object : AuthGateway {
-            override val metadataReader = store
-            override fun metadataStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean) = store
-            override fun accountSetupStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean) = store
-            override val deletion = this@SetupAndDeletionScreensTest.deletion
-            override suspend fun restoreSession() = SignedInUser(account.userId)
-            override suspend fun signIn(email: String, password: String) = SignedInUser(account.userId)
-            override fun authorizeUrl(request: OAuthRequest) = error("not used")
-            override suspend fun signIn(code: String, request: OAuthRequest) = error("not used")
-            override suspend fun signOut() = Unit
-        }
         val scope = CoroutineScope(Dispatchers.Main.immediate)
-        val session = AppSession(
-            gateway, scope, PassphraseUnlock(vaultDerivation)::unlock, { 5.seconds }, { vaultDerivation },
-        )
+        val session = testSession(account, scope, AccountGateway(account, isRemembered = true, deletion)) { 5.seconds }
         val library = Library(session, NotePuller { PulledRows(emptyList(), emptyList(), emptyList()) }, scope)
         compose.setContent {
             back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
-            YidhanTheme(false) { SessionRoot(session, library) }
+            YidhanTheme(false) { SessionRoot(session, library, testTools(library)) }
         }
         return session
     }
@@ -305,6 +287,28 @@ class SetupAndDeletionScreensTest {
     }
 
     @Test
+    fun `a lock while letting go closes it and settings`() {
+        val account = webAccount("migrated")
+        val session = show(account)
+        waitFor(UnlockCopy.TITLE)
+        fun unlock() {
+            type(UnlockCopy.FIELD_LABEL, account.passphrase)
+            tap(UnlockCopy.BUTTON)
+            waitForLibrary()
+        }
+        unlock()
+        compose.onNodeWithContentDescription(LibraryCopy.MENU).performClick()
+        compose.onNodeWithText(SettingsCopy.TITLE).performClick()
+        tap(DeletionCopy.LET_GO_LINK)
+        waitFor(DeletionCopy.EXPLANATION)
+        compose.runOnIdle { session.lock() }
+        waitFor(UnlockCopy.TITLE)
+        assertNotShown(DeletionCopy.EXPLANATION)
+        unlock()
+        assertNotShown(SettingsCopy.APPEARANCE)
+    }
+
+    @Test
     fun `letting go asks for the password, signs out and says when, and the next sign-in can stay`() {
         val account = webAccount("migrated")
         val session = show(account)
@@ -314,13 +318,15 @@ class SetupAndDeletionScreensTest {
         waitForLibrary()
 
         compose.onNodeWithContentDescription(LibraryCopy.MENU).performClick()
-        compose.onNodeWithText(DeletionCopy.LET_GO_LINK).performClick()
+        compose.onNodeWithText(SettingsCopy.TITLE).performClick()
+        tap(DeletionCopy.LET_GO_LINK)
         waitFor(DeletionCopy.EXPLANATION)
-        assertNotShown(LibraryCopy.TITLE)
+        assertNotShown(SettingsCopy.APPEARANCE)
+        compose.onNodeWithText(DeletionCopy.KEEPSAKES_BODY).assertExists()
+        // Back to settings, where the export is.
         pressBack()
-        waitForLibrary()
-        compose.onNodeWithContentDescription(LibraryCopy.MENU).performClick()
-        compose.onNodeWithText(DeletionCopy.LET_GO_LINK).performClick()
+        waitFor(ExportCopy.ACTION)
+        tap(DeletionCopy.LET_GO_LINK)
         waitFor(DeletionCopy.EXPLANATION)
         tap(DeletionCopy.LET_GO)
         type(DeletionCopy.PASSWORD, "wrong")

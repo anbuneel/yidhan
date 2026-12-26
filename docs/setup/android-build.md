@@ -98,6 +98,16 @@ Android can edit, so rewrite the web file first, then this one:
 YIDHAN_WRITE_KOTLIN_VECTORS=1 ./gradlew :core:test --tests '*KotlinNoteHtmlTest'
 ```
 
+## Exports
+
+`LibraryExportTest` reads `swift-export-files.json`, which the web's importer checks
+(`src/utils/swiftExportImport.test.ts`): the same notes must give the same bytes here. After
+the iPhone's exporter changes, rewrite that file first (`docs/setup/ios-build.md`).
+
+Robolectric has no PDF writer, so the JVM tests use a stand-in (`FakePdfDocument.kt`).
+`NotePdfTest` checks the real one on an emulator or a phone, with the command below. Run it
+after a change to `NotePages.kt` or `SharedFiles.kt`.
+
 ## Argon2id
 
 The phone runs Argon2id in native code (`NativeArgon2.kt`, the argon2kt library). The JVM
@@ -212,7 +222,8 @@ times, then Developer options > USB debugging. Connect it and press Run.
 Debug builds install a second icon, **Yidhan gallery**, for screens checked by eye. They
 live in `android/app/src/debug/`, so release builds do not have them. Add one to `entries`
 in `GalleryActivity.kt`; the note renderer's are in `RendererSamples.kt`, the sign-in and
-unlock screens in `SessionSamples.kt`, the library in `LibrarySamples.kt`. Tests of debug
+unlock screens in `SessionSamples.kt`, the library in `LibrarySamples.kt`, settings in
+`SettingsSamples.kt`. Tests of debug
 code go in `src/testDebug/kotlin`.
 
 Tests that need Android itself, such as Compose layout, use Robolectric. Its first run
@@ -220,7 +231,8 @@ downloads one Android jar per version tested (100 to 200 MB each) to `~/.m2`. `R
 also draws every renderer sample, in light and dark, to PNGs in
 `android/app/build/outputs/renderer-gallery/`, so a cloud session can look at them.
 `SessionScreensTest` does the same in `session-gallery/`, and `LibraryScreenTest` in
-`library-gallery/`.
+`library-gallery/`, `SettingsScreenTest` in `settings-gallery/`, and
+`NoteShareTest` a printed note's pages in `print-gallery/`.
 
 Every window has `FLAG_SECURE`, the gallery's too, so a screenshot of the emulator or a phone
 is blank. Use the PNGs above.

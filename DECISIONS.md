@@ -19,6 +19,31 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — Android's readable copies never touch the app's storage
+
+**Status:** Active
+
+**Why:** An exported or shared note is plain text. Android's usual way to share a file is
+`FileProvider`, which first writes it to the app's cache. The app cannot tell when the other app
+has finished reading, so the file stays there until something deletes it.
+
+**Decision:** The export goes from memory to the place the reader picks in the system's file
+screen (`ACTION_CREATE_DOCUMENT`). A shared PDF is served from memory by the app's own provider
+(`SharedFiles.kt`), to the one app the reader picked. It holds one file, and drops it at a
+lock, a sign-out or the next share. Print writes only to the file Android's print screen gives,
+and a lock drops the note there too. An export already being written when the notes lock is
+finished: half a backup is worse than a whole one in the place the reader chose.
+
+**Cost accepted:** An app that reads the shared file only after the notes have locked, or after
+Android has ended Yidhan, finds nothing. The pipe cannot be read from the middle; an app that
+insists on that fails to open the file. A library in several parts is saved one file at a time.
+
+**Rejected:** `FileProvider` with a clean-up at launch or lock: a crash leaves the note on
+disk. Save as PDF through the file screen in place of the share sheet: Android's print screen
+already offers it.
+
+---
+
 ## 2026-12-26 — Android fingerprint unlock: what differs from the iPhone's
 
 **Status:** Active
