@@ -5,6 +5,7 @@ import android.graphics.Paint
 import android.text.Layout
 import android.text.Spanned
 import android.text.TextPaint
+import android.text.style.AlignmentSpan
 import android.text.style.LeadingMarginSpan
 import android.text.style.LineHeightSpan
 import android.text.style.MetricAffectingSpan
@@ -94,13 +95,17 @@ internal class BlockSpan(val block: EditorBlock, private val style: EditorStyle)
     /**
      * [number] is 0 in a list with no numbers. [indent] is how far the text is from the edge, all the
      * lists and quotes around it counted. [gap] is the space below, or null for the usual one.
-     * [tickedAround] counts the ticked items this one is nested in, and [quotesAbove] and
-     * [quotesBelow] the quotes it shares with the paragraphs before and after it.
+     * [tickedAround] counts the ticked items this one is in, its own not counted. [bars] is where the bar
+     * of each quote around it is, and [quotesAbove] and [quotesBelow] count the quotes it shares with the
+     * paragraphs before and after it.
      */
-    data class Place(val number: Int = 0, val indent: Int = 0, val gap: Int? = null, val tickedAround: Int = 0, val quotesAbove: Int = 0, val quotesBelow: Int = 0)
+    data class Place(
+        val number: Int = 0, val indent: Int = 0, val gap: Int? = null, val tickedAround: Int = 0,
+        val bars: List<Int> = emptyList(), val quotesAbove: Int = 0, val quotesBelow: Int = 0,
+    )
 
     /** Something is drawn around it. */
-    val isFramed: Boolean get() = !isEmpty && (block.quotes.isNotEmpty() || block is EditorBlock.Code || block is EditorBlock.Rule)
+    val isFramed: Boolean get() = !isEmpty && (block.isQuoted || block is EditorBlock.Code || block is EditorBlock.Rule)
 
     override fun getLeadingMargin(first: Boolean): Int = if (isEmpty) 0 else minOf(place.indent, style.maxIndent)
 
@@ -158,6 +163,11 @@ internal class BlockSpan(val block: EditorBlock, private val style: EditorStyle)
         /** In a span's flags: Android runs it before the spans with none. */
         const val PRIORITY = 1 shl Spanned.SPAN_PRIORITY_SHIFT
     }
+}
+
+/** The alignment of a paragraph that has one. */
+internal class AlignSpan(private val alignment: Layout.Alignment) : AlignmentSpan {
+    override fun getAlignment() = alignment
 }
 
 /** Put on some text and taken off again: the view then draws it anew and lays nothing out. */

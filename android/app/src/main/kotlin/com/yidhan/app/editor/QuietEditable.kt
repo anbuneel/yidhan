@@ -1,10 +1,13 @@
 package com.yidhan.app.editor
 
 import android.text.Editable
+import android.text.NoCopySpan
 import android.text.SpanWatcher
 import android.text.Spannable
 import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.text.TextWatcher
+import android.text.style.WrapTogetherSpan
 
 /**
  * Text whose layout is not told that an edit moved a span along, or made it longer or shorter.
@@ -15,11 +18,21 @@ import android.text.TextWatcher
  * hears about the edit itself, which is all it needs. EmojiCompat (androidx.emoji2,
  * SpannableBuilder) wraps the same watcher for the same reason.
  *
- * After a paste over several paragraphs Android can also say that a paragraph's span ended before it
- * started. The layout then lost a line of the note, often the first, until something laid it out anew.
+ * It also keeps the layout from losing a line of the note, often the first, which stayed off the screen until
+ * something laid the text out anew. After a delete over several paragraphs, and until the editor has put them
+ * right, a [BlockSpan] can start in the middle of a paragraph, or end before it starts. The layout lays out
+ * whole paragraphs, but goes on to the start of a [WrapTogetherSpan], which each [BlockSpan] is, because it
+ * sets the height of lines. So the next change in the same edit was laid out from the middle of a line, which
+ * lost what was before that, and the one after took away the line above. A block needs no such care, as each
+ * change to one is news to the layout anyway. So it does not hear that a block is a [WrapTogetherSpan].
+ *
+ * And it keeps Android's search for spans right. Text typed at the caret moves the caret's own spans past
+ * the start of the paragraph's, and Android leaves its tree of spans out of order then, until the next span is
+ * set. A search can miss a span meanwhile. A paragraph without its block would become a plain one, in the
+ * saved note too. So [sortSpans] runs after each change, before anything reads a span.
  *
  * It finds the watcher by the name of a private Android class. If that name changes, typing in
- * a long note gets slow again, and such a paste can hide a line again. Nothing else changes.
+ * a long note gets slow again. Nothing else changes.
  */
 internal class QuietEditable(source: CharSequence) : SpannableStringBuilder(source) {
     private var replacing = 0
@@ -30,8 +43,18 @@ internal class QuietEditable(source: CharSequence) : SpannableStringBuilder(sour
         override fun newEditable(source: CharSequence) = QuietEditable(source)
     }
 
+    private var isSorted = true
+
+    /** Puts Android's tree of spans in order after a change. Setting any span does that. */
+    fun sortSpans() {
+        if (isSorted) return
+        isSorted = true
+        super.setSpan(Order, 0, 0, Spanned.SPAN_INCLUSIVE_EXCLUSIVE)
+    }
+
     override fun replace(start: Int, end: Int, tb: CharSequence, tbstart: Int, tbend: Int): SpannableStringBuilder {
         replacing++
+        isSorted = false
         return try { super.replace(start, end, tb, tbstart, tbend) } finally { replacing-- }
     }
 
@@ -52,10 +75,13 @@ internal class QuietEditable(source: CharSequence) : SpannableStringBuilder(sour
     /** The layout looks for its own watcher by class, so it gets the original back. */
     @Suppress("UNCHECKED_CAST")
     override fun <T : Any> getSpans(start: Int, end: Int, kind: Class<T>?): Array<T> {
-        if (kind == null || kind.name != LAYOUT_WATCHER) return super.getSpans(start, end, kind)
-        val found = super.getSpans(start, end, Wrapper::class.java)
+        val found: List<Any> = when {
+            kind == WrapTogetherSpan::class.java -> super.getSpans(start, end, kind).filter { it !is BlockSpan }
+            kind?.name == LAYOUT_WATCHER -> super.getSpans(start, end, Wrapper::class.java).map { it.target }
+            else -> return super.getSpans(start, end, kind)
+        }
         val out = java.lang.reflect.Array.newInstance(kind, found.size) as Array<T>
-        found.forEachIndexed { i, wrapper -> out[i] = wrapper.target as T }
+        found.forEachIndexed { i, span -> out[i] = span as T }
         return out
     }
 
@@ -68,8 +94,10 @@ internal class QuietEditable(source: CharSequence) : SpannableStringBuilder(sour
         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) =
             (target as TextWatcher).beforeTextChanged(s, start, count, after)
 
-        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) =
+        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+            sortSpans()
             (target as TextWatcher).onTextChanged(s, start, before, count)
+        }
 
         override fun afterTextChanged(s: Editable?) = (target as TextWatcher).afterTextChanged(s)
 
@@ -84,6 +112,9 @@ internal class QuietEditable(source: CharSequence) : SpannableStringBuilder(sour
             (target as SpanWatcher).onSpanChanged(text, what, from, to, newFrom, newTo)
         }
     }
+
+    /** Set at the start of the text, for [sortSpans] alone. */
+    private object Order : NoCopySpan
 
     private companion object {
         const val LAYOUT_WATCHER = "android.text.DynamicLayout\$ChangeWatcher"

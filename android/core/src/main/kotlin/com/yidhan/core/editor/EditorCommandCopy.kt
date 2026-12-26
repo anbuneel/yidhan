@@ -20,6 +20,7 @@ object EditorCommandCopy {
     const val QUOTE = "Quote"
     const val CODE_BLOCK = "Code block"
     const val RULE = "Rule"
+    const val ALIGN_CENTER = "Align center"
     const val LINE_BREAK = "Line break"
     const val UNDO = "Undo"
     const val REDO = "Redo"

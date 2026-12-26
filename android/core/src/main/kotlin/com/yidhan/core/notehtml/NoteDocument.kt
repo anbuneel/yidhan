@@ -129,6 +129,9 @@ data class TaskItem(
 enum class NoteTextAlign {
     LEFT, RIGHT, CENTER, JUSTIFY;
 
+    /** The `style` the web's editor writes for it. */
+    val style: String get() = "text-align: ${name.lowercase()};"
+
     companion object {
         /** Tags whose `text-align` the sanitizer keeps (`ALLOWED_TEXT_ALIGN_TAGS`). */
         val allowedTags: Set<String> = setOf("p", "h1", "h2", "h3", "blockquote")

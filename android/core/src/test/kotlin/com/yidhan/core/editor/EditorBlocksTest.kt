@@ -25,9 +25,9 @@ class EditorBlocksTest {
     @Test
     fun `text becomes no block in the middle of a line, in an item, in code or beside code`() {
         assertEquals("<p>a&gt; b</p>", type("<p>a</p>", 1, "> b"))
-        assertEquals("<p>a--- b</p>", type("<p>a</p>", 1, "--- b"))
+        assertEquals("<p>a—- b</p>", type("<p>a</p>", 1, "--- b"))
         assertEquals("<p>a<br>&gt; b</p>", type("<p>a<br></p>", 2, "> b"))
-        for (typed in listOf("> ", "``` ", "~~~ ", "--- ", "___ ")) {
+        for (typed in listOf("> ", "``` ", "~~~ ")) {
             assertEquals("<ul><li><p>${typed.replace(">", "&gt;")}a</p></li></ul><p></p>", type("<ul><li><p>a</p></li></ul><p></p>", 0, typed))
             assertEquals("<pre><code>${typed.replace(">", "&gt;")}a</code></pre><p></p>", type("<pre><code>a</code></pre><p></p>", 0, typed))
         }
@@ -95,13 +95,14 @@ class EditorBlocksTest {
     }
 
     @Test
-    fun `an item takes no quote and no rule yet`() {
+    fun `an item does not start with a quote, code or a rule`() {
         val list = "<ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>"
         assertFalse(Typist(list).engine.toggleQuote(TextSelection(0)))
         assertFalse(Typist(list).engine.toggleQuote(TextSelection(0, 3)))
-        assertFalse(Typist(list).engine.canInsertRule(TextSelection(0)))
-        assertNull(Typist(list).engine.insertRule(TextSelection(0)))
-        assertNull(Typist("<p>x</p>$list").engine.insertRule(TextSelection(0, 3)))
+        val rule = Typist(list)
+        assertEquals(2, rule.engine.insertRule(TextSelection(0)))
+        assertEquals("<ul><li><p></p><hr><p>a</p></li><li><p>b</p></li></ul><p></p>", rule.html)
+        assertEquals("<pre><code>a</code></pre><ul><li><p>b</p></li></ul><p></p>", Typist(list).run { toggleCode(TextSelection(0)) }.html)
     }
 
     @Test
@@ -123,11 +124,12 @@ class EditorBlocksTest {
     @Test
     fun `a rule for text is one undo step, and Backspace right after it brings the text back`() {
         for ((typed, block) in listOf("> " to "<blockquote><p>a</p></blockquote><p></p>", "``` " to "<pre><code>a</code></pre><p></p>", "---" to "<hr><p>a</p>")) {
-            val text = "<p>${typed.replace(">", "&gt;")}a</p>"
+            // The third dash comes after the two that became one.
+            val text = "<p>${typed.replace(">", "&gt;").replace("---", "—-")}a</p>"
             val typist = Typist("<p>a</p>").type(typed)
             assertEquals(block, typist.html)
             assertEquals(text, typist.undo().html)
-            assertEquals(typed.length, typist.selection.start)
+            assertEquals(if (typed == "---") 2 else typed.length, typist.selection.start)
             assertEquals(block, typist.redo().html)
             assertEquals("$text<p></p>".removeSuffix(if (block.endsWith("<p></p>")) "" else "<p></p>").removeSuffix("<p></p>"), Typist("<p>a</p>").type(typed).backspace().html)
         }
@@ -195,8 +197,7 @@ class EditorBlocksTest {
             assertEquals("$note<p></p>", into.html)
             assertEquals("$note<p></p>", Typist("<p></p>").paste(html = note).html, "web")
         }
-        // In an item it is text, where a last line end is only how pages write code.
-        assertEquals("<ul><li><p>a</p></li></ul><p></p>", Typist("<p></p>").paste(html = "<ul><li><pre>a\n</pre></li></ul>").html)
+        assertEquals("<ul><li><p></p><pre><code>a\n</code></pre></li></ul><p></p>", Typist("<p></p>").paste(html = "<ul><li><pre>a\n</pre></li></ul>").html)
     }
 
     @Test
@@ -209,11 +210,11 @@ class EditorBlocksTest {
     }
 
     @Test
-    fun `a pasted quote or rule in an item leaves its words, and the list is whole`() {
+    fun `a pasted quote or rule in an item stays in it`() {
         fun paste(html: String) = NoteHtmlSerializer.serializeForSave(Typist("<p></p>").paste(html = html).engine.document).also { assertTrue(openNote(it) is NoteOpening.Editable, it) }
-        assertEquals("<ul><li><p>a</p></li></ul><p>q</p><ul><li><p>b</p></li></ul><p></p>", paste("<ul><li><p>a</p><blockquote><p>q</p></blockquote><hr></li><li>b</li></ul>"))
+        assertEquals("<ul><li><p>a</p><blockquote><p>q</p></blockquote><hr></li><li><p>b</p></li></ul><p></p>", paste("<ul><li><p>a</p><blockquote><p>q</p></blockquote><hr></li><li>b</li></ul>"))
         val nested = "<ul><li><p>a</p><ul><li><p>b</p></li></ul></li></ul><p></p>"
-        assertEquals("<ul><li><p>a</p><ul><li><p>bp</p></li><li><p>q</p></li></ul></li></ul><p></p>", Typist(nested).at(3).paste(html = "<p>p</p><hr><blockquote><p>q</p></blockquote>").html)
+        assertEquals("<ul><li><p>a</p><ul><li><p>bp</p><hr><blockquote><p>q</p></blockquote></li></ul></li></ul><p></p>", Typist(nested).at(3).paste(html = "<p>p</p><hr><blockquote><p>q</p></blockquote>").html)
     }
 
     /** Every key, command and paste in any order: the note stays one the web can store, and undo returns every step. */

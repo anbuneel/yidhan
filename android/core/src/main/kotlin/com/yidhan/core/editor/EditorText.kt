@@ -7,79 +7,76 @@ import com.yidhan.core.notehtml.EditableListItem
 import com.yidhan.core.notehtml.EditableMark
 import com.yidhan.core.notehtml.HeadingLevel
 import com.yidhan.core.notehtml.ListKind
+import com.yidhan.core.notehtml.NoteTextAlign
 
 // A note as the text view holds it: one string.
 //
-// - `\n` ends a paragraph. Each paragraph, heading, list item, code block or rule of the model is one
+// - `\n` ends a paragraph. Each paragraph, heading, code block or rule of the model is one
 //   paragraph of the string, and the last one has no `\n` after it. A rule's paragraph is empty.
 // - A hard break (`<br>`) is a `\n` too, with [MarkBits.BREAK] on it. Android breaks a line
 //   only at `\n`, not at U+2028, which the iPhone uses (K4-1, RESULTS.md). So is each line end in a
 //   code block, which has no other mark. The web turns one into the other when code becomes text.
 // - Every character has a mask of marks. A `\n` that ends a paragraph has none.
 
+/** One quote or list a paragraph is in. The [number] is one no other quote or list of the note has: two that touch stay two. */
+sealed interface Place {
+    val number: Int
+}
+
+/** A quote. */
+data class QuoteLevel(override val number: Int) : Place
+
+/** A list. The paragraph is in the last item of it that started. */
+data class ListLevel(val kind: ListKind, override val number: Int) : Place {
+    val isTask: Boolean get() = kind == ListKind.TASK
+}
+
 /** What one paragraph of the text is. */
 sealed interface EditorBlock {
     /**
-     * The quotes it is in, outermost first, each by a number no other quote or list of the note has: two
-     * quotes can touch, and stay two. A quote is always in one piece.
+     * The quotes and lists it is in, outermost first. Paragraphs with the same places are in the same
+     * quote, or in one list, where each [Item] starts a new item and any other block goes on in the item
+     * before it. A quote or a list is always in one piece.
      */
-    val quotes: List<Int>
+    val places: List<Place>
 
-    data class Paragraph(override val quotes: List<Int> = emptyList()) : EditorBlock
-    data class Heading(val level: HeadingLevel, override val quotes: List<Int> = emptyList()) : EditorBlock
+    /** Null for the usual one, at the start of the line. */
+    val align: NoteTextAlign? get() = null
+
+    data class Paragraph(override val places: List<Place> = emptyList(), override val align: NoteTextAlign? = null) : EditorBlock
+    data class Heading(val level: HeadingLevel, override val places: List<Place> = emptyList(), override val align: NoteTextAlign? = null) : EditorBlock
 
     /** A whole code block, all its lines. */
-    data class Code(override val quotes: List<Int> = emptyList()) : EditorBlock
+    data class Code(override val places: List<Place> = emptyList()) : EditorBlock
 
     /** A rule (`<hr>`). It has no text. The caret on it is the web's selected rule. */
-    data class Rule(override val quotes: List<Int> = emptyList()) : EditorBlock
+    data class Rule(override val places: List<Place> = emptyList()) : EditorBlock
 
-    /**
-     * A list item. [path] is the lists it is in, outermost first and its own last. Items with the
-     * same path are items of one list. An item whose path is one level longer than the item before
-     * it starts a list nested in that item. [ListTree] keeps the paths a tree.
-     *
-     * Two items of one checklist can differ in [checked], so ask whether they share a list by [path].
-     */
-    data class Item(val path: List<ListLevel>, val checked: Boolean = false, override val quotes: List<Int> = emptyList()) : EditorBlock {
+    /** The paragraph a list's item starts with, which has the marker. The last of its [places] is its list. */
+    data class Item(override val places: List<Place>, val checked: Boolean = false, override val align: NoteTextAlign? = null) : EditorBlock {
         init {
+            require(places.lastOrNull() is ListLevel) { "an item is in a list" }
             require(!checked || kind == ListKind.TASK) { "only a checklist's item has a tick" }
         }
 
-        val kind: ListKind get() = path.last().kind
-        val unchecked: Item get() = if (checked) copy(checked = false) else this
-
-        /** The item in another list. It keeps its tick only in a checklist, so a tick never comes back later. */
-        fun movedTo(path: List<ListLevel>) = Item(path, checked && path.last().kind == ListKind.TASK, quotes)
-    }
-
-    /** The same block in these quotes instead of its own. */
-    fun inQuotes(quotes: List<Int>): EditorBlock = when (this) {
-        is Paragraph -> Paragraph(quotes)
-        is Heading -> copy(quotes = quotes)
-        is Code -> Code(quotes)
-        is Rule -> Rule(quotes)
-        is Item -> copy(quotes = quotes)
+        val list: ListLevel get() = places.last() as ListLevel
+        val kind: ListKind get() = list.kind
     }
 
     /** Whether its text can have marks and links. */
     val holdsMarks: Boolean get() = this !is Code && this !is Rule
+
+    /** Whether it can be aligned. */
+    val holdsAlign: Boolean get() = holdsMarks
+
+    val isQuoted: Boolean get() = places.any { it is QuoteLevel }
+
+    /** The list it is in, or null: the innermost one, whether it starts an item or not. */
+    val innerList: ListKind? get() = places.lastOrNull { it is ListLevel }?.let { (it as ListLevel).kind }
 }
 
-/** How many of the first quotes, or lists, these two share. */
+/** How many of the first ones these two share. */
 internal fun <T> List<T>.shared(other: List<T>): Int = indices.firstOrNull { it >= other.size || this[it] != other[it] } ?: size
-
-/**
- * One list. [list] is a number no other list of the note has: two lists of one kind can touch, and
- * stay two (`<ul>…</ul><ul>…</ul>`). A list is always in one piece, with nothing but what is
- * nested in it between its items.
- */
-data class ListLevel(val kind: ListKind, val list: Int) {
-    val isTask: Boolean get() = kind == ListKind.TASK
-}
-
-/** Whether an item with this path is in the list [list] ends with: an item of it, or nested in one. */
-fun List<ListLevel>.isIn(list: List<ListLevel>): Boolean = size >= list.size && list.indices.all { this[it] == list[it] }
 
 /**
  * A character's marks as one number: a bit for each [EditableMark], a bit for a hard break, and
@@ -138,78 +135,105 @@ class EditorText(val text: String, val marks: IntArray, val blocks: List<EditorB
     private fun endsParagraph(i: Int) = text[i] == '\n' && marks[i] and MarkBits.BREAK == 0
 
     /** The model of this text. */
-    fun document(): EditableDocument {
+    fun document(): EditableDocument = EditableDocument(tree().content.map(::blockOf))
+
+    /** Where each paragraph starts. */
+    internal fun starts(): List<Int> = listOf(0) + text.indices.filter(::endsParagraph).map { it + 1 }
+
+    /** The paragraphs from [from] until [to]. [starts] is what [starts] gives. */
+    internal fun paragraphs(starts: List<Int>, from: Int, to: Int): EditorText {
+        val end = if (to == starts.size) text.length else starts[to] - 1
+        return EditorText(text.substring(starts[from], end), marks.copyOfRange(starts[from], end), blocks.subList(from, to), links)
+    }
+
+    /** Whether paragraph [i] has the same letters and marks as paragraph [j] of [other], whose links have the same numbers. */
+    internal fun isParagraphSame(starts: List<Int>, i: Int, other: EditorText, otherStarts: List<Int>, j: Int): Boolean {
+        fun EditorText.end(starts: List<Int>, i: Int) = if (i == starts.lastIndex) text.length else starts[i + 1] - 1
+        val length = end(starts, i) - starts[i]
+        if (length != other.end(otherStarts, j) - otherStarts[j]) return false
+        return (0 until length).all { text[starts[i] + it] == other.text[otherStarts[j] + it] && marks[starts[i] + it] == other.marks[otherStarts[j] + it] }
+    }
+
+    /** This and then [after], as paragraphs of their own. */
+    internal operator fun plus(after: EditorText) = EditorText(text + "\n" + after.text, marks + 0 + after.marks, blocks + after.blocks, links)
+
+    /** The same as a tree. The quotes and lists have the numbers of their [Place]s. */
+    internal fun tree(): TreeNode {
+        class Open(val kind: NodeKind, val number: Int = 0, val checked: Boolean = false) {
+            val content = mutableListOf<TreeNode>()
+        }
+        val open = mutableListOf(Open(NodeKind.DOC))
+        // Where each open place is in [open]. After a list there comes the item that is open in it.
+        val depths = mutableListOf<Int>()
+        fun closeTo(size: Int) {
+            while (open.size > size) open.removeAt(open.lastIndex).let { open.last().content += TreeNode(it.kind, it.content, it.number, it.checked) }
+        }
         var start = 0
-        val out = mutableListOf<EditableBlock>()
-        val open = mutableListOf<OpenList>()
-        val quotes = mutableListOf<OpenQuote>()
+        var last = emptyList<Place>()
         for (block in blocks) {
             var end = start
             while (end < text.length && !endsParagraph(end)) end++
-            val from = start
+            val shared = last.shared(block.places)
+            val item = block as? EditorBlock.Item
+            closeTo(
+                when {
+                    shared == 0 -> 1
+                    last[shared - 1] is QuoteLevel || shared == block.places.size && item != null -> depths[shared - 1] + 1
+                    else -> depths[shared - 1] + 2
+                },
+            )
+            while (depths.size > shared) depths.removeAt(depths.lastIndex)
+            for (i in shared until block.places.size) {
+                val place = block.places[i]
+                check(place is QuoteLevel || item != null && i == block.places.lastIndex) { "a list that no item starts" }
+                depths += open.size
+                open += Open(if (place is ListLevel) NodeKind.of(place.kind) else NodeKind.QUOTE, place.number)
+            }
+            if (item != null) open += Open(open.last().kind.item, checked = item.checked)
+            last = block.places
+            val content = if (end > start) listOf(TreeNode.text(text.substring(start, end), marks.copyOfRange(start, end))) else emptyList()
+            open.last().content += when (block) {
+                is EditorBlock.Paragraph, is EditorBlock.Item -> TreeNode(NodeKind.PARAGRAPH, content, align = block.align)
+                is EditorBlock.Heading -> TreeNode(NodeKind.HEADING, content, align = block.align, level = block.level)
+                is EditorBlock.Code -> TreeNode(NodeKind.CODE, content)
+                is EditorBlock.Rule -> TreeNode(NodeKind.RULE)
+            }
             start = end + 1
-            val sharedQuotes = quotes.map { it.number }.shared(block.quotes)
-            if (block !is EditorBlock.Item || sharedQuotes != block.quotes.size || sharedQuotes != quotes.size) open.clear()
-            while (quotes.size > sharedQuotes) quotes.removeAt(quotes.lastIndex)
-            for (number in block.quotes.drop(sharedQuotes)) {
-                val quote = OpenQuote(number)
-                (quotes.lastOrNull()?.blocks ?: out) += EditableBlock.Quote(quote.blocks)
-                quotes += quote
-            }
-            val around = quotes.lastOrNull()?.blocks ?: out
-            when (block) {
-                is EditorBlock.Paragraph -> around += EditableBlock.Paragraph(inline(from, end))
-                is EditorBlock.Heading -> around += EditableBlock.Heading(block.level, inline(from, end))
-                is EditorBlock.Code -> around += EditableBlock.Code(text.substring(from, end))
-                is EditorBlock.Rule -> around += EditableBlock.Rule
-                is EditorBlock.Item -> {
-                    val shared = open.map { it.level }.shared(block.path)
-                    while (open.size > shared) open.removeAt(open.lastIndex)
-                    if (block.path.size > shared) {
-                        check(block.path.size == shared + 1) { "an item with no item around it" }
-                        val list = OpenList(block.path.last())
-                        val model = EditableBlock.ItemList(list.level.kind, list.items)
-                        if (open.isEmpty()) around += model else open.last().nested += model
-                        open += list
-                    }
-                    open.last().add(inline(from, end), block.checked)
-                }
-            }
         }
-        return EditableDocument(out)
+        closeTo(1)
+        return TreeNode(NodeKind.DOC, open.single().content)
     }
 
-    /** A quote [document] is still filling. */
-    private class OpenQuote(val number: Int) {
-        val blocks = mutableListOf<EditableBlock>()
+    private fun blockOf(node: TreeNode): EditableBlock = when (node.kind) {
+        NodeKind.PARAGRAPH -> EditableBlock.Paragraph(inline(node), node.align)
+        NodeKind.HEADING -> EditableBlock.Heading(node.level!!, inline(node), node.align)
+        NodeKind.CODE -> EditableBlock.Code(node.content.firstOrNull()?.text.orEmpty())
+        NodeKind.RULE -> EditableBlock.Rule
+        NodeKind.QUOTE -> EditableBlock.Quote(node.content.map(::blockOf))
+        else -> EditableBlock.ItemList(
+            node.kind.list,
+            node.content.map { item ->
+                val first = item.content[0]
+                EditableListItem(inline(first), item.content.drop(1).map(::blockOf), item.checked, first.align)
+            },
+        )
     }
 
-    /** A list [document] is still filling. */
-    private class OpenList(val level: ListLevel) {
-        val items = mutableListOf<EditableListItem>()
-
-        /** The lists nested in the last item. */
-        var nested = mutableListOf<EditableBlock.ItemList>()
-
-        fun add(content: List<EditableInline>, checked: Boolean) {
-            nested = mutableListOf()
-            items += EditableListItem(content, nested, checked)
-        }
-    }
-
-    private fun inline(from: Int, to: Int): List<EditableInline> = buildList {
-        var i = from
-        while (i < to) {
-            val marks = MarkBits.marks(marks[i])
-            val link = links.href(this@EditorText.marks[i])
-            if (text[i] == '\n') {
+    private fun inline(node: TreeNode): List<EditableInline> = buildList {
+        val run = node.content.firstOrNull() ?: return@buildList
+        var i = 0
+        while (i < run.text.length) {
+            val mask = run.marks[i]
+            val marks = MarkBits.marks(mask)
+            val link = links.href(mask)
+            if (run.text[i] == '\n') {
                 add(EditableInline.HardBreak(marks, link))
                 i++
                 continue
             }
             val start = i
-            while (i < to && text[i] != '\n' && this@EditorText.marks[i] == this@EditorText.marks[start]) i++
-            add(EditableInline.Text(text.substring(start, i), marks, link))
+            while (i < run.text.length && run.text[i] != '\n' && run.marks[i] == mask) i++
+            add(EditableInline.Text(run.text.substring(start, i), marks, link))
         }
     }
 
@@ -223,53 +247,86 @@ class EditorText(val text: String, val marks: IntArray, val blocks: List<EditorB
     companion object {
         /** The text of a note [openNote] opened. One with no blocks is one empty paragraph here. Its addresses go into [links]. */
         fun of(document: EditableDocument, links: LinkTable = LinkTable()): EditorText {
-            val text = StringBuilder()
-            val marks = mutableListOf<Int>()
-            fun add(piece: String, mask: Int) {
-                text.append(piece)
-                repeat(piece.length) { marks += mask }
-            }
-            fun addAll(content: List<EditableInline>) {
+            fun textBlock(kind: NodeKind, content: List<EditableInline>, align: NoteTextAlign?, level: HeadingLevel? = null): TreeNode {
+                val text = StringBuilder()
+                val marks = mutableListOf<Int>()
                 for (node in content) {
                     val bits = MarkBits.of(node.marks) or (node.link?.let(links::bits) ?: 0)
                     when (node) {
-                        is EditableInline.Text -> add(node.text, bits)
-                        is EditableInline.HardBreak -> add("\n", bits or MarkBits.BREAK)
+                        is EditableInline.Text -> {
+                            text.append(node.text)
+                            repeat(node.text.length) { marks += bits }
+                        }
+                        is EditableInline.HardBreak -> {
+                            text.append('\n')
+                            marks += bits or MarkBits.BREAK
+                        }
                     }
                 }
+                val run = if (text.isEmpty()) emptyList() else listOf(TreeNode.text(text.toString(), marks.toIntArray()))
+                return TreeNode(kind, run, align = align, level = level)
             }
-            val blocks = mutableListOf<EditorBlock>()
-            fun paragraph(block: EditorBlock, content: List<EditableInline>) {
-                if (blocks.isNotEmpty()) add("\n", 0)
-                blocks += block
-                addAll(content)
+            fun node(block: EditableBlock): TreeNode = when (block) {
+                is EditableBlock.Paragraph -> textBlock(NodeKind.PARAGRAPH, block.content, block.align)
+                is EditableBlock.Heading -> textBlock(NodeKind.HEADING, block.content, block.align, block.level)
+                is EditableBlock.Quote -> TreeNode(NodeKind.QUOTE, block.blocks.map(::node))
+                is EditableBlock.Code -> TreeNode(
+                    NodeKind.CODE,
+                    if (block.text.isEmpty()) emptyList()
+                    else listOf(TreeNode.text(block.text, IntArray(block.text.length) { if (block.text[it] == '\n') MarkBits.BREAK else 0 })),
+                )
+                EditableBlock.Rule -> TreeNode(NodeKind.RULE)
+                is EditableBlock.ItemList -> {
+                    val list = NodeKind.of(block.kind)
+                    TreeNode(list, block.items.map { item -> TreeNode(list.item, listOf(textBlock(NodeKind.PARAGRAPH, item.content, item.align)) + item.blocks.map(::node), checked = item.checked) })
+                }
             }
             var last = 0
-            fun list(list: EditableBlock.ItemList, around: List<ListLevel>, quotes: List<Int>) {
-                val path = around + ListLevel(list.kind, ++last)
-                for (item in list.items) {
-                    paragraph(EditorBlock.Item(path, item.checked, quotes), item.content)
-                    item.lists.forEach { list(it, path, quotes) }
+            return of(TreeNode(NodeKind.DOC, document.blocks.map(::node).ifEmpty { listOf(EMPTY_PARAGRAPH) }), links) { ++last }
+        }
+
+        /** The flat text of a tree. A quote or a list with no number, or one that came before, gets one from [newNumber]. */
+        internal fun of(tree: TreeNode, links: LinkTable, newNumber: () -> Int): EditorText {
+            val text = StringBuilder()
+            val marks = mutableListOf<IntArray>()
+            val blocks = mutableListOf<EditorBlock>()
+            val used = mutableSetOf<Int>()
+            fun number(node: TreeNode) = if (node.number != 0 && used.add(node.number)) node.number else newNumber().also(used::add)
+            fun textBlock(node: TreeNode, block: EditorBlock) {
+                if (blocks.isNotEmpty()) {
+                    text.append('\n')
+                    marks += intArrayOf(0)
+                }
+                blocks += block
+                node.content.forEach {
+                    text.append(it.text)
+                    marks += it.marks
                 }
             }
-            fun addBlocks(all: List<EditableBlock>, quotes: List<Int>) {
-                for (block in all) {
-                    when (block) {
-                        is EditableBlock.Paragraph -> paragraph(EditorBlock.Paragraph(quotes), block.content)
-                        is EditableBlock.Heading -> paragraph(EditorBlock.Heading(block.level, quotes), block.content)
-                        is EditableBlock.ItemList -> list(block, emptyList(), quotes)
-                        is EditableBlock.Quote -> addBlocks(block.blocks, quotes + ++last)
-                        is EditableBlock.Code -> {
-                            paragraph(EditorBlock.Code(quotes), emptyList())
-                            text.append(block.text)
-                            for (char in block.text) marks += if (char == '\n') MarkBits.BREAK else 0
+            fun walk(nodes: List<TreeNode>, places: List<Place>) {
+                for (node in nodes) when (node.kind) {
+                    NodeKind.PARAGRAPH -> textBlock(node, EditorBlock.Paragraph(places, node.align))
+                    NodeKind.HEADING -> textBlock(node, EditorBlock.Heading(node.level!!, places, node.align))
+                    NodeKind.CODE -> textBlock(node, EditorBlock.Code(places))
+                    NodeKind.RULE -> textBlock(node, EditorBlock.Rule(places))
+                    NodeKind.QUOTE -> walk(node.content, places + QuoteLevel(number(node)))
+                    else -> {
+                        val inside = places + ListLevel(node.kind.list, number(node))
+                        for (item in node.content) {
+                            textBlock(item.content[0], EditorBlock.Item(inside, item.checked, item.content[0].align))
+                            walk(item.content.drop(1), inside)
                         }
-                        EditableBlock.Rule -> paragraph(EditorBlock.Rule(quotes), emptyList())
                     }
                 }
             }
-            addBlocks(document.blocks, emptyList())
-            return EditorText(text.toString(), marks.toIntArray(), blocks.ifEmpty { listOf(EditorBlock.Paragraph()) }, links)
+            walk(tree.content, emptyList())
+            val all = IntArray(text.length)
+            var at = 0
+            for (piece in marks) {
+                piece.copyInto(all, at)
+                at += piece.size
+            }
+            return EditorText(text.toString(), all, blocks, links)
         }
     }
 }

@@ -59,6 +59,9 @@ android {
     testOptions {
         // Robolectric reads the merged manifest and resources.
         unitTests.isIncludeAndroidResources = true
+        // All the tests share one JVM, and a passphrase takes tens of megabytes to turn into a key.
+        // Gradle's default of 512 MB ran out.
+        unitTests.all { it.maxHeapSize = "1536m" }
     }
     lint {
         // One run covers the app, store and supabase.
