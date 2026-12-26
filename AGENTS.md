@@ -268,8 +268,8 @@ another device's words, and the time alone hides them from the pull and the push
 - **The vault row** (`src/services/vaultStore.ts`): a failed or empty read is never "not
   set up", because a second setup makes a second key. A write names the `revision` it
   read; when it loses, re-read and decide again, never resend. The localStorage copy
-  opens the notes offline, and goes on sign-out or account switch, not on lock. Android
-  uses the table too; the iPhone still uses `user_metadata` (`docs/plans/2026-12-21-vault-table-design.md`).
+  opens the notes offline, and goes on sign-out or account switch, not on lock. The iPhone
+  and Android use the table too (`docs/reference/client-contract.md`, "The vault table").
 - **Key storage:** React state plus sessionStorage; optional localStorage via opt-in
   "Remember this browser" (default off). Every restore path — including refresh-time
   sessionStorage — must verify the key-check before unlocking, so a stale key after a

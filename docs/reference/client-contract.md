@@ -216,9 +216,8 @@ A phone app unlocks without a connection from a copy of the account's key record
 Android (`KeyRecords.kt`, `KeyRecordCopy.kt`) and the iPhone (`KeyRecords.swift`, `KeyRecordCopy.swift`).
 The reasons and the security trade are in `DECISIONS.md`, 2026-12-26.
 
-This section binds the phones only. The web unlocks offline from the session in `localStorage`. Once it
-reads the vault from its own table, it keeps a local copy by the rules in
-`docs/plans/2026-12-21-vault-table-design.md`, which differ from these.
+This section binds the phones only. The web keeps its own copy of the row in `localStorage`, by the rules
+in `docs/plans/2026-12-21-vault-table-design.md`, which differ from these.
 
 *What it holds*
 
