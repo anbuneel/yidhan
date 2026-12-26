@@ -1,5 +1,6 @@
 package com.yidhan.core.store
 
+import com.yidhan.core.crypto.NoteText
 import com.yidhan.core.crypto.NoteValidation
 import com.yidhan.core.editor.EditorSave
 import com.yidhan.core.session.HeldKeys
@@ -62,6 +63,14 @@ class NoteAutosaver(
     private val mutableState = MutableStateFlow<AutosaveState>(AutosaveState.Idle)
     val state: StateFlow<AutosaveState> = mutableState.asStateFlow()
 
+    private val mutableIsSaved = MutableStateFlow(true)
+
+    /**
+     * Whether the words on screen are the ones in the store. False from an edit until its save.
+     * [state] does not tell: two saves in a row are the same state.
+     */
+    val isSaved: StateFlow<Boolean> = mutableIsSaved.asStateFlow()
+
     /** The title as typed. Setting it is an edit. */
     var title: String = note.title
         set(value) {
@@ -91,6 +100,7 @@ class NoteAutosaver(
     /** Call after every edit, and when a word stops composing. */
     fun edited() {
         if (isClosed || isSettling) return
+        mutableIsSaved.value = false
         if (isDue && save(isLeaving = false)) return stopTimers()
         debounce?.cancel()
         debounce = after(DEBOUNCE) { save(isLeaving = false) }
@@ -118,6 +128,16 @@ class NoteAutosaver(
     /** Whether the screen holds words the store does not. */
     fun hasUnsavedWords(): Boolean = !take() || title != savedTitle || html() != savedHtml
 
+    /** The words the store does not have, or null. */
+    fun unsavedWords(): NoteText? = if (hasUnsavedWords()) NoteText(title, html()) else null
+
+    /** Puts back words that an earlier screen of this note could not save. They are an edit. The caller shows them. */
+    fun restore(words: NoteText) {
+        takenHtml = words.content
+        title = words.title
+        edited()
+    }
+
     /**
      * Another device's newer copy of this note goes into the editor. Call this first, and replace
      * the editor's text only when it returns true. False, with nothing changed, while the screen
@@ -134,6 +154,7 @@ class NoteAutosaver(
         // Equal to what is saved, so the edit this starts saves nothing.
         this.title = title
         stopTimers()
+        mutableIsSaved.value = true
         if (state.value is AutosaveState.Failed) mutableState.value = AutosaveState.Idle
         return true
     }
@@ -169,6 +190,7 @@ class NoteAutosaver(
         val html = html()
         if (title == savedTitle && html == savedHtml) {
             takenHtml = null
+            mutableIsSaved.value = true
             if (state.value is AutosaveState.Failed) mutableState.value = AutosaveState.Idle
             return true
         }
@@ -188,6 +210,7 @@ class NoteAutosaver(
         savedHtml = html
         takenHtml = null
         isNew = false
+        mutableIsSaved.value = true
         mutableState.value = AutosaveState.SavedOnDevice
         return true
     }

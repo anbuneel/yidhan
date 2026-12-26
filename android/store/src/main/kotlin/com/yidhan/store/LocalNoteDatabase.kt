@@ -73,7 +73,9 @@ class LocalNoteDatabase internal constructor(
      *   way for one new one, blocked ones too (`updateEncryptedNote`). A queued `create` stays.
      * - A new note gets a row and a `create`.
      */
-    override fun apply(write: NoteWrite) {
+    override fun apply(write: NoteWrite) = put(write, mayInsert = write.isNew)
+
+    internal fun put(write: NoteWrite, mayInsert: Boolean) {
         checkWritable(write.userId)
         val id = write.noteId.value
         val note = write.encrypted
@@ -87,7 +89,7 @@ class LocalNoteDatabase internal constructor(
                 id = id,
             ).value > 0
             if (!updated) {
-                if (!write.isNew) throw LocalStoreException(LocalStoreException.Reason.NOTE_MISSING)
+                if (!mayInsert) throw LocalStoreException(LocalStoreException.Reason.NOTE_MISSING)
                 tables.notesQueries.insertNew(
                     id = id,
                     userId = userId.value,
@@ -141,7 +143,7 @@ class LocalNoteDatabase internal constructor(
          */
         fun open(context: Context, userId: LowercaseUuid, testAccount: TestAccountSetting, schemaGate: SchemaGate): LocalNoteDatabase {
             requireEditing(userId, testAccount)
-            val driver = AndroidSqliteDriver(NoteTables.Schema, context, fileName(userId), callback = Callback)
+            val driver = AndroidSqliteDriver(NoteTables.Schema, context, fileName(userId), callback = Callback, windowSizeBytes = LONGEST_ROW_BYTES)
             try {
                 val database = LocalNoteDatabase(userId, driver, testAccount, schemaGate)
                 // The driver opens the file on first use. A file this build cannot use must fail here.
@@ -152,6 +154,9 @@ class LocalNoteDatabase internal constructor(
                 throw error
             }
         }
+
+        /** Android reads rows through a window of 2 MB, and throws at a longer one. A note at the web's limits takes up to about 4 MB. */
+        private const val LONGEST_ROW_BYTES = 8L * 1024 * 1024
 
         internal fun fileName(userId: LowercaseUuid) = "notes-$userId.sqlite"
 

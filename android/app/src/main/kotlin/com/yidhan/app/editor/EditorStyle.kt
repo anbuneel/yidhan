@@ -25,16 +25,21 @@ internal data class EditorColors(
 /**
  * How the editor draws a note: the reader's faces, sizes, line heights and gaps
  * (`NoteDocumentView.kt`), so a note looks the same read and edited. Sizes are in pixels and
- * follow the system font size. The text size in settings is for reading only, as on the iPhone.
+ * follow the system font size and the text size in settings, as on the web.
  */
-internal class EditorStyle(context: Context, var colors: EditorColors) {
+internal class EditorStyle(
+    context: Context,
+    var colors: EditorColors,
+    /** The text size in settings (`LocalReadingScale`). */
+    scale: Float = 1f,
+) {
     /** One em of note text. */
-    val em = context.px(ReadingFonts.BODY_SP)
+    val em = context.px(ReadingFonts.BODY_SP) * scale
 
     /** What the view adds below every line. With it, a plain line is [BODY_LINE] em tall, an empty last one too. */
     val viewSpacing: Float
 
-    private val sizes = HeadingLevel.entries.associateWith { context.px(HEADINGS.getValue(it).size) }
+    private val sizes = HeadingLevel.entries.associateWith { context.px(HEADINGS.getValue(it).size) * scale }
 
     // Regular, bold, italic, bold italic: bit 1 is bold, bit 2 is italic.
     private val faces = listOf(

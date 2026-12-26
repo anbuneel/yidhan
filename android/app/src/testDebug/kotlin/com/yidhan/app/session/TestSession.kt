@@ -2,6 +2,7 @@ package com.yidhan.app.session
 
 import androidx.test.core.app.ApplicationProvider
 import com.yidhan.app.library.LibraryTools
+import com.yidhan.app.library.SyncedNotes
 import com.yidhan.core.biometric.BiometricStore
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.export.AccountExportDetails
@@ -58,14 +59,14 @@ fun testSession(
 ) = AppSession(gateway, scope, PassphraseUnlock(vaultDerivation)::unlock, now, { vaultDerivation }, biometrics = biometrics)
 
 /** What the library's screens need beside it, with the settings in [stored]. */
-fun testTools(library: Library, stored: MutableMap<String, String> = mutableMapOf()): LibraryTools {
+fun testTools(library: Library, stored: MutableMap<String, String> = mutableMapOf(), notes: SyncedNotes? = null): LibraryTools {
     val settings = AppSettings(object : SettingsStorage {
         override fun read(key: String) = stored[key]
         override fun write(key: String, value: String) {
             stored[key] = value
         }
     })
-    return LibraryTools(ApplicationProvider.getApplicationContext(), library, settings, CoroutineScope(Dispatchers.Main.immediate)) { fakeAccountDetails }
+    return LibraryTools(ApplicationProvider.getApplicationContext(), library, settings, CoroutineScope(Dispatchers.Main.immediate), { fakeAccountDetails }, notes)
 }
 
 val fakeAccountDetails = AccountExportDetails("Fake Name", "a@example.test", emptyList(), listOf(AccountLetter("n", "fake-letter-token", null, "2026-12-01T00:00:00+00:00")))

@@ -59,8 +59,8 @@ import kotlin.math.roundToInt
  * Put it in a ScrollView, as `NoteEditor` does: it grows with its text and does not scroll.
  */
 @SuppressLint("AppCompatCustomView", "ViewConstructor") // The app has no AppCompat, and no XML layouts.
-class NoteEditText internal constructor(context: Context, note: EditableNote, colors: EditorColors) : EditText(context), NoteDraft {
-    internal val style = EditorStyle(context, colors)
+class NoteEditText internal constructor(context: Context, note: EditableNote, colors: EditorColors, scale: Float = 1f) : EditText(context), NoteDraft {
+    internal val style = EditorStyle(context, colors, scale)
     private val buffer = SpanBuffer(Host(), style)
 
     /** More than zero while the editor changes the text itself. */
@@ -165,6 +165,9 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
 
     fun undo() = step { engine.undo(selection) }
     fun redo() = step { engine.redo(selection) }
+
+    /** The words on screen as a save would write them, for sharing. It does not count as a save. */
+    internal fun html(): String = session!!.html()
 
     /** The words on screen as plain text, for the Copy button of a failed save. */
     fun copyText(title: String): String = session!!.copyText(title)

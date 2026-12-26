@@ -9,6 +9,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -311,6 +313,61 @@ class NoteAutosaverTest {
     }
 
     // Lock and sign-out
+
+    @Test
+    fun `saved is said only while the words on screen are the stored ones`() = runTest {
+        val note = open("<p>a</p>")
+        fun isSaved() = note.saver.isSaved.value
+        assertTrue(isSaved())
+        note.draft.type("<p>ab</p>")
+        assertFalse(isSaved())
+        wait(800)
+        assertTrue(isSaved())
+        // The second save is the same state, and is told all the same.
+        note.saver.title = "x"
+        assertFalse(isSaved())
+        assertEquals(AutosaveState.SavedOnDevice, note.saver.state.value)
+        wait(800)
+        assertTrue(isSaved())
+
+        store.failure = IllegalStateException("fake disk full")
+        note.draft.type("<p>abc</p>")
+        wait(800)
+        assertFalse(isSaved())
+        note.draft.type("<p>ab</p>")
+        wait(800)
+        assertTrue(isSaved())
+        assertTrue(note.saver.adopt("New", "<p>new</p>"))
+        assertTrue(isSaved())
+        // An emptied note is left alone on the way out, so the store still has other words.
+        note.saver.title = ""
+        note.draft.type("<p></p>")
+        assertTrue(note.saver.flush())
+        assertFalse(isSaved())
+    }
+
+    @Test
+    fun `words an earlier screen could not save come back as an edit, once`() = runTest {
+        store.failure = IllegalStateException("fake disk full")
+        val first = open("<p>a</p>")
+        assertNull(first.saver.unsavedWords())
+        first.draft.type("<p>ab</p>")
+        first.saver.title = "x"
+        assertFalse(first.saver.close())
+        val words = assertNotNull(first.saver.unsavedWords())
+        assertEquals(NoteText("x", "<p>ab</p>"), words)
+
+        store.failure = null
+        val second = open("<p>a</p>")
+        // The editor shows them as its own starting text, and has nothing new to give.
+        second.saver.restore(words)
+        assertTrue(second.saver.hasUnsavedWords())
+        wait(800)
+        assertEquals(listOf(words), saved)
+        assertNull(second.saver.unsavedWords())
+        assertTrue(second.saver.close())
+        assertEquals(1, store.writes.size)
+    }
 
     @Test
     fun `a lock saves the last word before the key is wiped`() = runTest {

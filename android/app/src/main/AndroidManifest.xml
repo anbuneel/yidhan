@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Whether there is a network, so that sync does not try without one. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <!-- Nothing leaves the device through Android: no Google backup and no copy to a new
          phone. fullBackupContent covers Android 11 and earlier, dataExtractionRules 12 and
          later, where some phones copy between devices even with allowBackup off. -->

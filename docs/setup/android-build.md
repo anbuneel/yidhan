@@ -103,12 +103,17 @@ YIDHAN_WRITE_KOTLIN_VECTORS=1 ./gradlew :core:test --tests '*KotlinNoteHtmlTest'
 
 `core/editor` holds the editor's rules, with no Android in them. `app/editor` holds the text
 field and its spans. The gallery's **Editor** entry opens it on a sample note and shows what a
-save would store. **Editor, title and a failed save** opens an empty note whose saves all fail.
+save would store, under the formatting bar. **Editor, title and a failed save** opens an empty note whose saves all fail.
 
 `EditorListCorpusTest` replays the web's recorded edits (the `edit` cases of
 `web-note-html.json`): the same keys, commands and pastes must store the web's bytes and leave
 the caret in the same place. It skips a case only when its note, its result or one of its steps
 is something Android's editor does not have, so it grows by itself as the editor does.
+
+`core/editor` and `app/editor` know nothing of the store. `SyncedNotes` in `app/library` opens a note
+from it, saves to it and puts another device's version on screen. `SyncedNotesTest` and
+`SyncedNoteScreenTest` run that over a real store file and a server in memory. The second draws the
+note screen to `android/app/build/outputs/note-gallery/`.
 
 `EditorScreensTest` draws the editor, the title and the banner of a failed save to PNGs in
 `android/app/build/outputs/editor-gallery/`.
@@ -214,6 +219,33 @@ yidhan.testAccount.userId=00000000-0000-0000-0000-000000000000
 It is empty in the repo and in CI, so a CI build edits for nobody. `EditingPermission` in
 `core/store` holds the check and the switch for every account, which is off. The local store
 asks it again before it opens a file and before every write.
+
+That account's library is read from the local store (`SyncedNotes` in `app/library`). A sync fills
+it after the unlock and on **Refresh**, and each save is sent at once. There is no sync in the
+background, on reconnect or by the clock yet. Every other account reads the server and stores
+nothing.
+
+### Try editing on an emulator
+
+1. Make a test account on the web, with two or three notes in it. Give one a link: the Android
+   editor cannot keep links yet.
+2. Put the project and the account's user id in `android/local.properties` (above and **The
+   Supabase project**). Run the app on an emulator (**Run on the emulator**), sign in and unlock.
+3. Open a note without a link. The formatting bar is at the bottom, on the keyboard when that is
+   open. Type, and wait a second: **Saved here**, then **Synced**. Open the note on the web and
+   compare. The bar's buttons, an undo and a list inside a list should all arrive.
+4. Tap **+** in the library, type a note and go back. It is on the list, and on the web.
+5. Open the note with the link. It is read only, with "Edit this note on the web" over it.
+6. Turn on airplane mode, edit a note and go back. The library has the new words. The line in the
+   note said **Saved here**, never **Synced**. Turn it off and choose **Refresh**: the web has them.
+7. Leave a note open on the emulator and edit it on the web. In the emulator lock and unlock, and
+   open it: the web's words are there.
+8. Put more than 200 characters in a title. **Not saved** shows. Back asks before it leaves. Choose
+   **Stay**, put the app in the background, open it from the recent apps and turn the emulator: the
+   words are still there. Lock with the title still too long (Settings > Security, a short auto-lock
+   time): after the unlock the note opens by itself with those words.
+9. Edit the same note in airplane mode and on the web, then refresh. The note says it changed on two
+   devices and is read only.
 
 ## Local tables
 

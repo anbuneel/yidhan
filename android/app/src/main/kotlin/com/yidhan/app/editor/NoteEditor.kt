@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.yidhan.app.renderer.LocalReadingScale
 import com.yidhan.app.theme.Theme
 import com.yidhan.core.editor.EditableNote
 import com.yidhan.core.session.HeldKeys
@@ -40,7 +41,9 @@ fun rememberOpenNote(note: NoteForEditing, store: NoteWriteStore, keys: () -> He
     val context = LocalContext.current
     val colors = editorColors
     val scope = rememberCoroutineScope()
-    val open = remember(context, note) { OpenNote(context, note, colors, store, keys, scope) }
+    val scale = LocalReadingScale.current
+    // Only a note read again makes a new one: this [note] is what was stored then, and saves have gone over it since.
+    val open = remember(note) { OpenNote(context, note, colors, store, keys, scope, scale) }
     LaunchedEffect(open, colors) { open.setColors(colors) }
     return open
 }

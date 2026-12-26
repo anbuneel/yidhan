@@ -1,11 +1,12 @@
 package com.yidhan.core.library
 
 import com.yidhan.core.crypto.LowercaseUuid
-import com.yidhan.core.crypto.MasterKey
+import com.yidhan.core.crypto.NoteText
 import com.yidhan.core.crypto.PlaintextNoteException
 import com.yidhan.core.search.LibrarySearch
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.AuthGatewayException
+import com.yidhan.core.session.HeldKeys
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -31,7 +32,10 @@ sealed interface LibraryState {
         val isRefreshing: Boolean = false,
         /** The last refresh failed, and [notes] is the list from before it. */
         val refreshFailure: LibraryFailure? = null,
-        /** The note in the reader. Always one of [notes], and never a locked one. */
+        /**
+         * The note on screen, and never a locked one. It is one of [notes], but for a new note with
+         * no words yet, and one that went from this device while it was open.
+         */
         val open: LibraryNote? = null,
     ) : LibraryState
 
@@ -39,8 +43,9 @@ sealed interface LibraryState {
 }
 
 /**
- * The open vault's notes, decrypted, in memory only (`Library.swift`). It reads the server and
- * never writes.
+ * The open vault's notes, decrypted, in memory only (`Library.swift`). An account that may edit
+ * reads them from this device, filled by a sync after the unlock and on a manual refresh. Every
+ * other account reads the server, and that way never writes.
  *
  * The notes go in the same call that drops the keys: lock, auto-lock, sign-out and a new
  * unlock. A load still running then is cancelled, and its result is dropped.
@@ -55,6 +60,8 @@ class Library(
     private val scope: CoroutineScope,
     /** Where notes are decrypted. */
     private val work: CoroutineContext = Dispatchers.Default,
+    /** Null when the build has no Supabase project. */
+    private val device: DeviceNotes? = null,
 ) {
     private val mutableState = MutableStateFlow<LibraryState>(LibraryState.Idle)
     val state: StateFlow<LibraryState> = mutableState.asStateFlow()
@@ -68,6 +75,9 @@ class Library(
     private var loading: Job? = null
     private val whenCleared = mutableListOf<() -> Unit>()
 
+    /** Counts the notes read again by themselves, so a read of them all that began before one is made again. */
+    private var refreshes = 0
+
     init {
         session.keyHolder.onCleared = ::clear
     }
@@ -76,6 +86,7 @@ class Library(
         loading?.cancel()
         loading = null
         search.clear()
+        device?.cleared()
         mutableState.value = LibraryState.Idle
         whenCleared.forEach { it() }
     }
@@ -102,10 +113,18 @@ class Library(
         }
     }
 
-    /** Opens a note in the reader. A locked note never opens. */
+    /** Opens a note. A locked note never opens. */
     fun open(id: LowercaseUuid) = updateLoaded { loaded -> loaded.copy(open = loaded.readable(id)) }
 
-    fun close() = updateLoaded { it.copy(open = null) }
+    /** Opens the note [id], which has no words here yet. Whoever edits it holds them. */
+    fun openNew(id: LowercaseUuid) = updateLoaded { it.copy(open = LibraryNote(id, LibraryNote.Opened(NoteText("", "")))) }
+
+    /** Closes the note. The list then has it as it is on this device now, sent or not. */
+    fun close() {
+        val left = (state.value as? LibraryState.Loaded)?.open ?: return
+        updateLoaded { it.copy(open = null) }
+        readAgain(left.id)
+    }
 
     private fun LibraryState.Loaded.readable(id: LowercaseUuid) = notes.find { it.id == id && it.opened != null }
 
@@ -113,39 +132,94 @@ class Library(
         mutableState.value = change(state.value as? LibraryState.Loaded ?: return)
     }
 
+    private fun readAgain(id: LowercaseUuid) {
+        val held = session.keyHolder.held ?: return
+        val device = device?.takeIf { it.holds(held.userId) } ?: return
+        val shown = state.value as? LibraryState.Loaded ?: return
+        val note = try {
+            LibraryBuilder.build(device.note(id), held.keys, held.userId)
+        } catch (_: Exception) {
+            // The read of them all says what is wrong.
+            load()
+            return
+        }
+        refreshes++
+        show(shown.copy(notes = (shown.notes.filter { it.id != id } + note).sortedWith(LibraryNote.newestEditFirst)))
+    }
+
+    /** The search index is built again only when a note has changed. */
+    private fun show(loaded: LibraryState.Loaded) {
+        if (loaded.notes != (state.value as? LibraryState.Loaded)?.notes) search.show(loaded.notes)
+        mutableState.value = loaded
+    }
+
     private suspend fun pull() {
-        val keys = session.keyHolder.keys ?: return
-        val userId = session.keyHolder.userId ?: return
-        if (puller == null) return
+        val held = session.keyHolder.held ?: return
+        val device = device?.takeIf { it.holds(held.userId) }
+        if (device == null && puller == null) return
         if (state.value is LibraryState.Loaded) updateLoaded { it.copy(isRefreshing = true) } else mutableState.value = LibraryState.Loading
-        val notes = try {
-            // A lock can wipe `keys` while this runs. The read then throws, and shows no notes.
-            withContext(work) { LibraryBuilder.build(puller.pull(userId), keys, userId) }
+        // A lock can wipe the keys while a read runs. The read then throws, and shows no notes.
+        fun isOpen() = session.keyHolder.keys === held.keys
+        try {
+            if (device != null) return readDevice(device, held, ::isOpen)
+            val notes = withContext(work) { LibraryBuilder.build(puller!!.pull(held.userId), held.keys, held.userId) }
+            if (!isOpen()) return
+            val loaded = LibraryState.Loaded(notes)
+            // Read again here: the reader may have opened or closed a note while this ran.
+            show(loaded.copy(open = (state.value as? LibraryState.Loaded)?.open?.let { loaded.readable(it.id) }))
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
             // Cancelled by a lock, which cleared the state, while the error was on its way here.
-            if (session.keyHolder.keys === keys) fail(error, keys)
-            return
+            if (!isOpen()) return
+            val failure = failure(error, orElse = if (device == null) LibraryFailure.SERVER else LibraryFailure.DEVICE)
+            if (failure == null) session.sessionRefused(held.keys) else fail(failure)
         }
-        if (session.keyHolder.keys !== keys) return
-        val loaded = LibraryState.Loaded(notes)
-        // Read again here: the reader may have opened or closed a note while this ran.
-        val open = (state.value as? LibraryState.Loaded)?.open?.let { loaded.readable(it.id) }
-        search.show(notes)
-        mutableState.value = loaded.copy(open = open)
     }
 
-    private fun fail(error: Exception, keys: MasterKey) {
-        val failure = when (error) {
-            is PlaintextNoteException, is MalformedRowException -> LibraryFailure.UNSAFE_DATA
-            is AuthGatewayException -> when (error.reason) {
-                AuthGatewayException.Reason.SESSION_REJECTED -> return session.sessionRefused(keys)
-                AuthGatewayException.Reason.NETWORK -> LibraryFailure.OFFLINE
-                AuthGatewayException.Reason.SERVER -> LibraryFailure.SERVER
+    /** The notes that are here show at once, and again after the sync. */
+    private suspend fun readDevice(device: DeviceNotes, held: HeldKeys, isOpen: () -> Boolean) {
+        suspend fun notesHere(): List<LibraryNote> {
+            while (true) {
+                val before = refreshes
+                val notes = withContext(work) { LibraryBuilder.build(device.notes(held.userId), held.keys, held.userId) }
+                if (before == refreshes) return notes
             }
-            else -> LibraryFailure.SERVER
         }
+
+        fun publish(notes: List<LibraryNote>, isRefreshing: Boolean, failure: LibraryFailure?) {
+            val loaded = LibraryState.Loaded(notes, isRefreshing, failure)
+            val open = (state.value as? LibraryState.Loaded)?.open
+            // The open note's screen decides what becomes of it: it may hold words that are not stored.
+            show(loaded.copy(open = open?.let { loaded.readable(it.id) ?: it }))
+        }
+
+        if (state.value !is LibraryState.Loaded) {
+            val notes = notesHere()
+            if (!isOpen()) return
+            // None can mean that they are not here yet, so that waits for the sync.
+            if (notes.isNotEmpty()) publish(notes, isRefreshing = true, failure = null)
+        }
+        val failure = device.sync(held.userId)
+        if (!isOpen()) return
+        if (failure == LibraryFailure.UNSAFE_DATA) return fail(failure)
+        val notes = notesHere()
+        if (!isOpen()) return
+        if (failure != null && notes.isEmpty() && state.value !is LibraryState.Loaded) fail(failure) else publish(notes, isRefreshing = false, failure)
+    }
+
+    /** Null when the server has ended the session. */
+    private fun failure(error: Exception, orElse: LibraryFailure): LibraryFailure? = when (error) {
+        is PlaintextNoteException, is MalformedRowException -> LibraryFailure.UNSAFE_DATA
+        is AuthGatewayException -> when (error.reason) {
+            AuthGatewayException.Reason.SESSION_REJECTED -> null
+            AuthGatewayException.Reason.NETWORK -> LibraryFailure.OFFLINE
+            AuthGatewayException.Reason.SERVER -> LibraryFailure.SERVER
+        }
+        else -> orElse
+    }
+
+    private fun fail(failure: LibraryFailure) {
         val shown = state.value
         // Unsafe data fails closed: a list loaded earlier goes too, and its index.
         if (failure == LibraryFailure.UNSAFE_DATA) search.clear()

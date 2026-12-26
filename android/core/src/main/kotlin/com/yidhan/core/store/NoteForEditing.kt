@@ -39,10 +39,10 @@ class NoteForEditing private constructor(
     }
 
     companion object {
-        /** An empty note with a fresh id. */
-        fun new(userId: LowercaseUuid): NoteForEditing {
+        /** An empty note with a fresh id, or with that of a note whose words were kept and never stored ([KeptWords]). */
+        fun new(userId: LowercaseUuid, noteId: LowercaseUuid = LowercaseUuid(UUID.randomUUID())): NoteForEditing {
             val empty = openNote("") as NoteOpening.Editable
-            return NoteForEditing(LowercaseUuid(UUID.randomUUID()), userId, title = "", empty.note, isNew = true)
+            return NoteForEditing(noteId, userId, title = "", empty.note, isNew = true)
         }
 
         /**

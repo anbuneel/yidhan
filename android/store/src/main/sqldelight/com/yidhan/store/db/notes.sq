@@ -45,6 +45,9 @@ CREATE INDEX notes_updatedAt ON notes (updatedAt);
 byId:
 SELECT * FROM notes WHERE id = ?;
 
+inLibrary:
+SELECT * FROM notes WHERE deletedAt IS NULL;
+
 -- A note this device made: no server has seen it.
 insertNew:
 INSERT INTO notes (
@@ -90,6 +93,11 @@ SELECT EXISTS (SELECT 1 FROM notes) OR EXISTS (SELECT 1 FROM syncQueue);
 
 setInConflict:
 UPDATE notes SET syncStatus = 'conflict' WHERE id = ?;
+
+-- The words here were written over the version :contentHash, not over the one the server has now. A
+-- send must find that one new.
+setUnseen:
+UPDATE notes SET confirmedContentHash = :contentHash, lastSyncedAt = NULL, serverUpdatedAt = NULL, serverUpdatedAtRaw = NULL WHERE id = :id;
 
 setSent:
 UPDATE notes SET sentContentHash = :contentHash WHERE id = :id;

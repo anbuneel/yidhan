@@ -94,6 +94,18 @@ class AndroidDatabaseTest {
     }
 
     @Test
+    fun `the longest note there can be reads back, alone and in the library`() {
+        // Three bytes for each letter, and then a third more.
+        val html = "<p>" + "\u0b85".repeat(499_990) + "</p>"
+        open().use {
+            it.apply(fakeWrite("T", html, isNew = true))
+            it.apply(fakeWrite("T", "<p>x</p>", noteTwo, isNew = true))
+            assertEquals(html, it.note(noteOne)!!.fields.opened().content)
+            assertEquals(setOf(noteOne, noteTwo), it.libraryRows().notes.map { row -> row.id }.toSet())
+        }
+    }
+
+    @Test
     fun `saves are there after opening again, and each user has a file`() {
         saveOne()
         open(stranger, TestAccountSetting(stranger)).use {

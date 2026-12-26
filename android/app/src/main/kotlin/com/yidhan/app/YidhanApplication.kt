@@ -2,6 +2,8 @@ package com.yidhan.app
 
 import android.app.Application
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.SystemClock
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -10,8 +12,11 @@ import com.yidhan.app.biometric.BiometricPrompter
 import com.yidhan.app.biometric.KeystoreBiometricStore
 import com.yidhan.app.crypto.NativeArgon2
 import com.yidhan.app.library.LibraryTools
+import com.yidhan.app.library.SyncServers
+import com.yidhan.app.library.SyncedNotes
 import com.yidhan.app.settings.PreferencesSettings
 import com.yidhan.core.crypto.KeyDerivation
+import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.library.Library
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.settings.AppSettings
@@ -60,10 +65,20 @@ open class YidhanApplication : Application() {
     }
 
     /** The open vault's notes. Here for the same reason, and gone from memory when it locks. */
-    val library: Library by lazy { Library(session, gateway?.notePuller, scope) }
+    val library: Library by lazy { Library(session, gateway?.notePuller, scope, device = notes).also { library -> notes?.onSessionEnded = { library.load() } } }
+
+    /** The notes on this device, for the account that may edit. Null when the build has no Supabase project. */
+    private val notes: SyncedNotes? by lazy {
+        gateway?.let { gateway ->
+            fun servers(user: LowercaseUuid): SyncServers? {
+                return SyncServers(gateway.pullServer(user, testAccount) ?: return null, gateway.noteWriteServer(user, testAccount) ?: return null)
+            }
+            SyncedNotes(this, session.keyHolder, testAccount, scope, ::servers, gateway.schemaVersionReader, ::isOnline)
+        }
+    }
 
     val settings by lazy { AppSettings(PreferencesSettings(this)) }
-    val tools by lazy { LibraryTools(this, library, settings, scope, gateway?.accountExportReader) }
+    val tools by lazy { LibraryTools(this, library, settings, scope, gateway?.accountExportReader, notes) }
 
     /** The one account that may edit, for `EditingPermission` and the local store. */
     val testAccount = TestAccountSetting.of(BuildConfig.TEST_ACCOUNT_USER_ID)
@@ -74,6 +89,12 @@ open class YidhanApplication : Application() {
         // The whole app, not one activity: turning the phone stops an activity too.
         ProcessLifecycleOwner.get().lifecycle.addObserver(AutoLockObserver(session, this))
     }
+}
+
+/** Whether there is a network at all. It can still lead nowhere, which a request then finds out. */
+internal fun Context.isOnline(): Boolean {
+    val networks = getSystemService(ConnectivityManager::class.java) ?: return true
+    return networks.getNetworkCapabilities(networks.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
 }
 
 /** Tells [session] when the app leaves the front and comes back, and sets the alarm that locks it in between. */

@@ -8,6 +8,7 @@ import android.util.SparseArray
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
+import com.yidhan.core.notehtml.NoteHtmlParser
 import com.yidhan.core.session.HeldKeys
 import com.yidhan.core.store.AutosaveState
 import com.yidhan.core.store.RecordingNoteStore
@@ -81,6 +82,22 @@ class OpenNoteTest {
         open.title.saveHierarchyState(state)
         assertFalse(Bundle().apply { putSparseParcelableArray("views", state) }.toString().contains("secret"))
         assertEquals(0, state.size())
+    }
+
+    @Test
+    fun `sharing takes the words on screen, a word being typed too, and is not a save`() {
+        val open = open("<h2>a</h2>", "Title")
+        open.editor.requestFocus()
+        open.editor.setSelection(1)
+        Keyboard(open.editor).compose("bc")
+        Keyboard(open.title).run { open.title.setSelection(5); compose("s") }
+        val words = open.words()
+        assertEquals("Titles", words.title)
+        assertEquals(NoteHtmlParser.parse("<h2>abc</h2><p></p>"), words.document)
+        assertEquals(emptyList(), saved)
+        assertTrue(open.saver.hasUnsavedWords())
+        assertTrue(open.saver.flush())
+        assertEquals("Titles" to "<h2>abc</h2><p></p>", saved.single())
     }
 
     // The title
