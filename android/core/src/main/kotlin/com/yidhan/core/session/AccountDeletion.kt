@@ -133,6 +133,13 @@ object DeletionCopy {
     const val CANCEL = "Cancel"
     const val LET_GO = "Let go"
 
+    /** After "Let go", when this phone holds something the server does not. The web asks nothing here. */
+    const val UNSENT_TITLE = "Let go of unsent changes?"
+    const val LET_GO_ANYWAY = "Let go anyway"
+    fun unsentBody(work: UnsentWork, date: String) = SignOutCopy.unsent(work) +
+        "Letting go signs you out and deletes them from this phone, and they cannot be recovered. " +
+        "You can sign in again before $date and choose “$STAY” to keep your account, but that does not bring them back."
+
     const val REAUTH_TITLE = "Confirm it’s you"
     const val REAUTH_BODY = "Before you begin your departure, please confirm it’s you."
     fun codeBody(provider: String, email: String?) =

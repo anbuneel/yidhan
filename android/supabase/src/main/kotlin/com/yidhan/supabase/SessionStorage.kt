@@ -1,6 +1,7 @@
 package com.yidhan.supabase
 
 import android.content.Context
+import androidx.annotation.WorkerThread
 import androidx.core.content.edit
 import com.yidhan.core.session.OAuthProvider
 import com.yidhan.core.session.OAuthRequest
@@ -8,27 +9,74 @@ import com.yidhan.core.session.OAuthRequestStore
 
 /** Where the sign-in is kept between launches. The vault keys never come here. */
 interface SessionStorage {
+    /** Null too when what is stored can no longer be read. */
     fun load(): String?
     fun save(text: String)
     fun delete()
 }
 
 /**
- * The app's private preferences. Other apps cannot read them and Android does not back them up
- * (`BackupPolicyTest`). Each change is on disk before the call returns, so a refresh token the
- * server has just replaced is not lost with the process.
+ * Encrypts what is stored. No call throws. Each may take long on some phones, so none belongs on the
+ * main thread.
  */
-class PreferencesSessionStorage(context: Context) : SessionStorage {
+interface SessionSeal {
+    /** Null when it cannot. */
+    @WorkerThread
+    fun seal(text: String): String?
+
+    /** Null when the key is gone, or [sealed] is damaged or another key's. */
+    @WorkerThread
+    fun open(sealed: String): String?
+
+    /** Destroys the key, and with it all that it sealed. */
+    @WorkerThread
+    fun forget()
+}
+
+/**
+ * The app's private preferences, sealed by a key that never leaves the Android Keystore. Other apps
+ * cannot read them and Android does not back them up (`BackupPolicyTest`). Each change is on disk
+ * before the call returns, so a refresh token the server has just replaced is not lost with the
+ * process. One change is one write: a process that ends in the middle leaves the last one whole.
+ *
+ * What cannot be sealed is not stored. The reader then stays signed in until the process ends.
+ *
+ * The app has one process (`OneProcessTest`), so a lock in memory is enough.
+ */
+class PreferencesSessionStorage(context: Context, private val seal: SessionSeal = KeystoreSeal()) : SessionStorage {
     private val preferences = context.applicationContext.getSharedPreferences("auth", Context.MODE_PRIVATE)
 
-    override fun load(): String? = preferences.getString(KEY, null)
+    @WorkerThread
+    override fun load(): String? = synchronized(lock) {
+        val plain = preferences.getString(PLAIN, null)
+        if (plain == null) return preferences.getString(SEALED, null)?.let(seal::open)
+        // From a version that did not seal it.
+        save(plain)
+        plain
+    }
 
-    override fun save(text: String) = preferences.edit(commit = true) { putString(KEY, text) }
+    @WorkerThread
+    override fun save(text: String) = synchronized(lock) { write(seal.seal(text)) }
 
-    override fun delete() = preferences.edit(commit = true) { remove(KEY) }
+    @WorkerThread
+    override fun delete() = synchronized(lock) {
+        write(null)
+        // Also when the disk was full, and the write did not happen.
+        seal.forget()
+    }
+
+    private fun write(sealed: String?) = preferences.edit(commit = true) {
+        remove(PLAIN)
+        // Never the last one: its refresh token is used up, and it may be another user's.
+        if (sealed == null) remove(SEALED) else putString(SEALED, sealed)
+    }
 
     private companion object {
-        const val KEY = "session"
+        const val PLAIN = "session"
+        const val SEALED = "sealed_session"
+
+        /** Of the process: two storages share the file and the key. */
+        val lock = Any()
     }
 }
 

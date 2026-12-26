@@ -7,6 +7,8 @@ import com.yidhan.core.library.LibraryFailure
 import com.yidhan.core.library.LibraryState
 import com.yidhan.core.library.noteId
 import com.yidhan.core.session.AuthGateway
+import com.yidhan.core.session.DeletionState.Step
+import com.yidhan.core.session.FakeDeletion
 import com.yidhan.core.session.SessionState.Screen
 import com.yidhan.core.session.UnsentWork
 import com.yidhan.core.vault.webAccount
@@ -16,6 +18,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -139,6 +142,44 @@ class SignOutTest {
         app.wait { app.library.load().join() }
         assertSignedOut()
         app.pass()
+        assertEquals(1L, app.waiting)
+    }
+
+    /** What a lost Keystore key looks like from here: the app starts and nobody is signed in. */
+    @Test
+    fun `a sign-in the phone has lost keeps everything, and the next one sends it`() {
+        app.unlock()
+        app.save(1, "Mine")
+        restart(isRemembered = false)
+        app.wait { session.start().join() }
+        assertSignedOut()
+        app.pass()
+        assertEquals(1L, app.waiting)
+        assertEquals(emptyList(), server.writes)
+        app.unlock()
+        assertEquals(listOf<String?>("Mine"), app.titles)
+        assertEquals(listOf("insert ${noteId(1)}"), server.writes)
+    }
+
+    private fun letGo() {
+        app.wait { session.deletion.begin().join() }
+        app.wait { session.deletion.letGo().join() }
+    }
+
+    private fun confirmDeletion() = app.wait { session.deletion.confirm(FakeDeletion.PASSWORD).join() }
+
+    @Test
+    fun `letting go of the account asks first too, and Cancel leaves every file`() {
+        app.unlock()
+        app.save(1, "Mine")
+        app.keptWords.writeText("not readable here")
+        val files = app.files.toSet()
+        letGo()
+        assertEquals(UnsentWork.Unknown, assertIs<Step.AskUnsent>(session.deletion.state.value.step).work)
+        session.deletion.cancel()
+        app.pass()
+        assertEquals(Screen.UNLOCKED, session.state.value.screen)
+        assertEquals(files, app.files.toSet())
         assertEquals(1L, app.waiting)
     }
 
@@ -293,6 +334,32 @@ class SignOutTest {
         session.confirmSignOut()
         app.until { app.files.isEmpty() }
         assertSignedOut()
+    }
+
+    @Test
+    fun `letting go anyway leaves nothing of the account, as Sign out anyway does`() {
+        app.unlock()
+        app.save(1, "Mine")
+        letGo()
+        assertEquals(UnsentWork.Notes(1), assertIs<Step.AskUnsent>(session.deletion.state.value.step).work)
+        session.deletion.letGoAnyway()
+        app.pass()
+        assertEquals(1L, app.waiting)
+        confirmDeletion()
+        assertSignedOut()
+        app.until { app.files.isEmpty() }
+        assertEquals(emptyList(), server.writes)
+    }
+
+    @Test
+    fun `letting go with nothing unsent asks nothing and leaves nothing`() {
+        server.put(app.rows.note(1, "One"))
+        app.unlock()
+        letGo()
+        assertIs<Step.Confirm>(session.deletion.state.value.step)
+        confirmDeletion()
+        assertSignedOut()
+        app.until { app.files.isEmpty() }
     }
 
     // Starter notes

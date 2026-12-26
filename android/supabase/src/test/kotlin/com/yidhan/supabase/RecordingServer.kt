@@ -1,6 +1,7 @@
 package com.yidhan.supabase
 
 import com.yidhan.core.library.LibraryTime
+import com.yidhan.core.session.AccountData
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.MemoryOAuthRequestStore
 import com.yidhan.core.session.OAuthRequestStore
@@ -371,4 +372,5 @@ fun CoroutineScope.appSession(
     gateway: SupabaseAuthGateway,
     now: () -> Duration = { 0.seconds },
     oauthRequest: OAuthRequestStore = MemoryOAuthRequestStore(),
-) = AppSession(gateway, this, unlock::unlock, now, { vaultDerivation }, oauthRequest = oauthRequest)
+    accountData: () -> AccountData? = { null },
+) = AppSession(gateway, this, unlock::unlock, now, { vaultDerivation }, oauthRequest = oauthRequest, accountData = accountData)

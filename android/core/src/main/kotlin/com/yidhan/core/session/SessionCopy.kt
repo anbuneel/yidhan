@@ -200,7 +200,11 @@ object SignOutCopy {
     const val ANYWAY = "Sign out anyway"
     const val CANCEL = "Cancel"
 
-    fun body(work: UnsentWork): String {
+    fun body(work: UnsentWork): String =
+        unsent(work) + "Signing out deletes them from this phone, and they cannot be recovered."
+
+    /** What has not reached the server, and how it can. */
+    internal fun unsent(work: UnsentWork): String {
         val what = when (work) {
             is UnsentWork.Notes -> if (work.count == 1) "1 note has changes" else "${work.count} notes have changes"
             is UnsentWork.OtherChanges -> "This phone has tag changes"
@@ -213,7 +217,6 @@ object SignOutCopy {
             // What cannot be read is promised nothing.
             null -> ""
         }
-        return "$what that have not reached the server yet. $how" +
-            "Signing out deletes them from this phone, and they cannot be recovered."
+        return "$what that have not reached the server yet. $how"
     }
 }

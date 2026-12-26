@@ -19,12 +19,14 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.yidhan.core.session.DeletionCopy
 import com.yidhan.core.session.DeletionFlow
 import com.yidhan.core.session.DeletionIdentity
 import com.yidhan.core.session.DeletionState
+import com.yidhan.core.session.UnsentWork
 import java.time.Instant
 
 // Account deletion (`DeletionViews.swift`), after the web's `LettingGoModal.tsx`,
@@ -44,7 +46,13 @@ fun DeletionCover(deletion: DeletionFlow, content: @Composable () -> Unit) {
             else -> {
                 BackHandler(onBack = deletion::cancel)
                 when (step) {
-                    is DeletionState.Step.Explain -> LettingGoScreen(DeletionCopy.date(step.releaseAt), onLetGo = deletion::letGo, onCancel = deletion::cancel)
+                    is DeletionState.Step.Explain -> LettingGoScreen(DeletionCopy.date(step.releaseAt), onLetGo = { deletion.letGo() }, onCancel = deletion::cancel)
+                    is DeletionState.Step.AskUnsent -> {
+                        val date = DeletionCopy.date(step.explain.releaseAt)
+                        LettingGoScreen(date, onLetGo = {}, onCancel = deletion::cancel)
+                        // Back, and a tap beside it, cancel. That ends the whole flow, so the changes can sync first.
+                        Dialog(deletion::cancel) { LetGoQuestionCard(step.work, date, onLetGo = deletion::letGoAnyway, onCancel = deletion::cancel) }
+                    }
                     is DeletionState.Step.Confirm -> ReauthScreen(
                         step.identity, step.codeSent, state.error, state.isWorking,
                         onSendCode = { deletion.sendCode() }, onConfirm = { deletion.confirm(it) }, onCancel = deletion::cancel,
@@ -84,6 +92,11 @@ fun LettingGoScreen(date: String, onLetGo: () -> Unit, onCancel: () -> Unit) = S
     SessionPrimaryButton(DeletionCopy.LET_GO, onLetGo, Modifier.padding(bottom = 8.dp), isDestructive = true)
     SessionQuietButton(DeletionCopy.CANCEL, onCancel)
 }
+
+/** Before a deletion request that would lose something. */
+@Composable
+internal fun LetGoQuestionCard(work: UnsentWork, date: String, onLetGo: () -> Unit, onCancel: () -> Unit) =
+    UnsentQuestionCard(DeletionCopy.UNSENT_TITLE, DeletionCopy.unsentBody(work, date), DeletionCopy.LET_GO_ANYWAY, onLetGo, onCancel)
 
 /** "Confirm it's you": the password, or Send code and then the code. */
 @Composable
