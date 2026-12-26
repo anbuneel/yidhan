@@ -83,15 +83,18 @@ class FakeNoteServer(override val userId: LowercaseUuid = ownUser) : NoteWriteSe
     }
 
     private suspend fun <R> answer(request: Request, noRow: () -> R, work: () -> R): R {
-        requests += request
+        synchronized(this) { requests += request }
         before(request)
-        return when (val next = trouble[request.name]?.removeFirstOrNull()) {
-            null -> work()
-            is Trouble.Refused -> fail(next.status, next.code, next.message)
-            Trouble.NoConnection -> throw SyncFailureException(SyncFailure.noAnswer())
-            Trouble.LostAnswer -> work().let { throw SyncFailureException(SyncFailure.noAnswer()) }
-            Trouble.HiddenRow -> work().let { noRow() }
-            Trouble.NoRow -> noRow()
+        // One at a time: up to six sends run at once.
+        return synchronized(this) {
+            when (val next = trouble[request.name]?.removeFirstOrNull()) {
+                null -> work()
+                is Trouble.Refused -> fail(next.status, next.code, next.message)
+                Trouble.NoConnection -> throw SyncFailureException(SyncFailure.noAnswer())
+                Trouble.LostAnswer -> work().let { throw SyncFailureException(SyncFailure.noAnswer()) }
+                Trouble.HiddenRow -> work().let { noRow() }
+                Trouble.NoRow -> noRow()
+            }
         }
     }
 
