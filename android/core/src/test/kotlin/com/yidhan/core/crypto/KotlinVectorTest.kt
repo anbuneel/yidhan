@@ -1,5 +1,6 @@
 package com.yidhan.core.crypto
 
+import com.yidhan.core.vault.kotlinVaultVectors
 import java.security.MessageDigest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,8 +22,9 @@ import kotlinx.serialization.json.JsonPrimitive
  *
  *     YIDHAN_WRITE_KOTLIN_VECTORS=1 ./gradlew :core:test --tests '*KotlinVectorTest'
  *
- * Note text, titles and stored key-check versions are the web file's, so both directions
- * cover the same cases. Keys, salts and IVs are fixed fake bytes.
+ * Note text, titles, stored key-check versions and the inputs of the vault's small parts are
+ * the web file's, so both directions cover the same cases. The accounts are made by
+ * `VaultKotlinVectors.kt`. Keys, salts and IVs are fixed fake bytes.
  */
 class KotlinVectorTest {
     @Test
@@ -169,6 +171,7 @@ class KotlinVectorTest {
             ),
             "keyChecks" to json("sealed" to JsonArray(sealed), "legacyVersions" to JsonArray(legacyVersions)),
             "notes" to json("masterKeyHex" to master.hex(), "encrypted" to JsonArray(encrypted), "titles" to JsonArray(titles)),
+            "vault" to kotlinVaultVectors(),
         )
     }
 
