@@ -241,7 +241,7 @@ extension LocalNoteDatabase {
         /// Removed from the queue: the transport raised a conflict, which keeps both
         /// versions elsewhere.
         case conflict
-        /// Still pending, retry count raised.
+        /// Still pending. The retry count is raised, unless the server never answered.
         case willRetry(retryCount: Int)
         /// Blocked: retries ran out or the failure will not clear on its own.
         case blocked(retryCount: Int)
@@ -323,7 +323,7 @@ extension LocalNoteDatabase {
                failure.code == "23505" {
                 return .done
             }
-            let count = entry.retryCount + 1
+            let count = entry.retryCount + (failure.isUnanswered ? 0 : 1)
             if failure.isRetryable && count < maxSyncRetries {
                 return .willRetry(retryCount: count)
             }

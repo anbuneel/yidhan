@@ -235,6 +235,7 @@ public final class NoteSyncSession {
         endBackgroundTask()
         guard !syncStopped else { return }
         realtimeWanted = true
+        engine.drain.connectionReturned()
         requestFullSync()
         fallback.update()
     }
@@ -262,6 +263,7 @@ public final class NoteSyncSession {
         fallback.update()
         guard !syncStopped, online, previous == false else { return }
         realtimeWanted = true
+        engine.drain.connectionReturned()
         // In the background nothing new starts: the return to the foreground syncs.
         guard !inBackground else { return }
         requestFullSync()
