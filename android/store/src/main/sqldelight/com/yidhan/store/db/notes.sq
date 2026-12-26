@@ -1,0 +1,65 @@
+-- The local tables, in this folder's .sq files. They match the iPhone's after its last
+-- migration (StoreSchema.swift), which match the web's in IndexedDB (src/lib/offlineDb.ts).
+--
+-- Once an app with these tables is on a phone, change them only with a numbered migration
+-- (1.sqm, 2.sqm), never by editing a CREATE TABLE alone.
+--
+-- Differences from the iPhone:
+-- - No STRICT: it needs SQLite 3.37, and Android 9 has 3.22. SQLDelight's typed queries do
+--   that work: a value of the wrong type does not compile.
+-- - No JSON functions, which Android has only from version 14. See the payload check in
+--   syncQueue.sq.
+
+import com.yidhan.store.SyncStatus;
+import kotlin.Boolean;
+
+-- Ciphertext only: there is no title or content column. Times are milliseconds since 1970.
+CREATE TABLE notes (
+  id TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id = lower(id)),
+  userId TEXT NOT NULL CHECK (length(userId) = 36 AND userId = lower(userId)),
+  pinned INTEGER AS Boolean NOT NULL DEFAULT 0 CHECK (pinned IN (0, 1)),
+  deletedAt INTEGER,
+  createdAt INTEGER NOT NULL,
+  updatedAt INTEGER NOT NULL,
+  syncStatus TEXT AS SyncStatus NOT NULL CHECK (syncStatus IN ('synced', 'pending', 'conflict')),
+  lastSyncedAt INTEGER,
+  serverUpdatedAt INTEGER,
+  localUpdatedAt INTEGER NOT NULL,
+  encryptedPayload TEXT NOT NULL CHECK (encryptedPayload <> ''),
+  encryptionIv TEXT NOT NULL CHECK (encryptionIv <> ''),
+  encryptionVersion INTEGER NOT NULL,
+  contentHash TEXT NOT NULL CHECK (contentHash <> ''),
+  confirmedContentHash TEXT,
+  -- The server's updated_at exactly as it was sent. A write compares and filters on this
+  -- text; parsing it drops Postgres's microseconds.
+  serverUpdatedAtRaw TEXT
+);
+
+CREATE INDEX notes_syncStatus ON notes (syncStatus);
+CREATE INDEX notes_deletedAt ON notes (deletedAt);
+CREATE INDEX notes_updatedAt ON notes (updatedAt);
+
+byId:
+SELECT * FROM notes WHERE id = ?;
+
+-- A note this device made: no server has seen it.
+insertNew:
+INSERT INTO notes (
+  id, userId, createdAt, updatedAt, localUpdatedAt, syncStatus,
+  encryptedPayload, encryptionIv, encryptionVersion, contentHash
+) VALUES (
+  :id, :userId, :now, :now, :now, 'pending',
+  :encryptedPayload, :encryptionIv, :encryptionVersion, :contentHash
+);
+
+-- A note in conflict stays in conflict.
+updateText:
+UPDATE notes SET
+  updatedAt = :now,
+  localUpdatedAt = :now,
+  syncStatus = CASE syncStatus WHEN 'synced' THEN 'pending' ELSE syncStatus END,
+  encryptedPayload = :encryptedPayload,
+  encryptionIv = :encryptionIv,
+  encryptionVersion = :encryptionVersion,
+  contentHash = :contentHash
+WHERE id = :id;

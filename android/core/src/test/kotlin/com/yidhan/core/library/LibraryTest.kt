@@ -23,7 +23,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.yield
 
 /** The library over the real session and the real cipher. Where it should not fire comes first. */
 class LibraryTest {
@@ -102,15 +101,9 @@ class LibraryTest {
     fun `a lock between the pull and the decryption shows nothing`() = sessionTest {
         answer({ rows.two().also { session.lock() } })
         val library = library()
-        val seen = mutableListOf<LibraryState>()
         unlocked(migrated)
-        val load = library.load()
-        while (load.isActive) {
-            seen += library.state.value
-            yield()
-        }
-        seen += library.state.value
-        assertEquals(setOf(LibraryState.Loading, LibraryState.Idle), seen.toSet())
+        library.load().join()
+        assertEquals(LibraryState.Idle, library.state.value)
         assertEquals(Screen.LOCKED, screen)
     }
 

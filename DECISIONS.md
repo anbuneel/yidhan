@@ -19,6 +19,28 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — Android's local store uses the phone's own SQLite
+
+**Status:** Active
+
+**Why:** The iPhone's tables are `STRICT` and check a queued payload with SQLite's JSON
+functions. `STRICT` needs SQLite 3.37, and Android has the JSON functions only from version
+14. The oldest supported phone, Android 9, has SQLite 3.22.
+
+**Decision:** Keep the platform's SQLite, through SQLDelight, with the iPhone's columns.
+SQLDelight's typed queries stand in for `STRICT`. The check that a queued note carries no
+plaintext compares text instead of reading JSON, so the payload must be written without
+spaces; a payload written another way is refused, not stored. If a file is damaged, opening it
+fails and the file stays. Android's default deletes it, with the unsent changes in it.
+
+**Cost accepted:** The tests' SQLite is newer than an old phone's, so a function that phone
+lacks would pass them.
+
+**Rejected:** Shipping our own SQLite in the app. It allows the iPhone's SQL as it is, for a
+native library in every download that we would then have to keep patched.
+
+---
+
 ## 2026-12-26 — Android reads the notes with its own three requests, by key
 
 **Status:** Active
