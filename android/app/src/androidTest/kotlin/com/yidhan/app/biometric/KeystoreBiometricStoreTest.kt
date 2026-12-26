@@ -107,10 +107,4 @@ class KeystoreBiometricStoreTest {
         store.delete()
         assertEquals(emptyList(), hardwareKeys())
     }
-
-    @Test
-    fun tmpSensorNumber() {
-        val manager = app.getSystemService("fingerprint")
-        error("AUTHID " + manager.javaClass.getMethod("getAuthenticatorId").invoke(manager))
-    }
 }

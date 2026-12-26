@@ -116,7 +116,8 @@ It also logs how long one derivation takes. In Logcat, search for `UNLOCK-TIMING
 `KeystoreBiometricStoreTest` runs the real Keystore and Android's own prompt. It needs an
 emulator with a Google APIs image, and something to touch its sensor. The script sets a PIN,
 adds a fingerprint through Settings, runs the tests, then adds a second fingerprint and checks
-that it destroyed the key. Use an emulator you can throw away. Run it after any change to
+that it destroyed the key. The Android 9 emulator cannot show that last part: its sensor does
+not report the change. Use an emulator you can throw away. Run it after any change to
 `app/biometric/` or to the `androidx.biometric` version; CI does not:
 
 ```bash
