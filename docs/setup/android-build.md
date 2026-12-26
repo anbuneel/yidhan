@@ -130,6 +130,8 @@ The tests in `supabase/` never reach a network. `RecordingServer` is an auth ser
 behind the real gateway. It records every request and refuses any that is not on its list of
 reads, so a test fails when signing in or unlocking writes something. `VaultWriteTest` allows
 writes, for the migration, the key-check upgrade and a recovery's new passphrase.
+`AccountSetupTest` allows the one write of a new account, and `AccountDeletionTest` the
+deletion calls.
 
 ## Run on the emulator
 

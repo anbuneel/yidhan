@@ -19,6 +19,26 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — Android writes no starter notes until it has a write queue
+
+**Status:** Active
+
+**Why:** The web and the iPhone give a new account two starter notes. The contract says every
+note write goes to the local store and a queue first, and Android has neither until K5. K6-4
+built account setup before them.
+
+**Decision:** Setup on Android writes no notes, and its last step leaves out "A few starter
+notes are waiting." The iPhone does the same for an account whose notes it does not write.
+K5-2 adds the notes, through the queue.
+
+**Cost accepted:** An account set up on Android before K5-2 never gets them. No Android build
+has shipped, so that is test accounts only.
+
+**Rejected:** Inserting them straight into `notes`, encrypted. It goes around the queue, and a
+failed insert would have no retry.
+
+---
+
 ## 2026-12-26 — Android talks to the auth server itself, not through supabase-kt's auth plugin
 
 **Status:** Active
