@@ -154,6 +154,19 @@ In one transaction:
    web writes the marker itself once the row is stored, or at the next passphrase unlock
    if that was lost, so an old client does not offer that account a setup. The checks in step 1 skip an account whose salt is the marker.
 
+**The browser tests' accounts will differ.** `e2e/recovery-kit.spec.ts` makes a recovery key and
+saves the passphrase again on a real test account. Run with code from before #400, it writes
+`user_metadata`. That happened in CI on `main` on 2026-12-26, after migration A, so step 1 can stop
+on up to four accounts. Their emails are the secrets `E2E_TEST_EMAIL_1` to `_4`. To settle one,
+once #400 is live and no old code runs:
+
+1. Unlock it on the web with the passphrase in its secret. The row is then the current record.
+2. For that account only, set `account_vaults_snapshot.data` to the six fields that `user_metadata`
+   holds now. Step 1 then compares equal, and migration B replaces the old copy with the marker.
+
+Do this only for a test account. For any other account a difference still means: look by hand, and
+first check that the row and the old copy open with the same passphrase.
+
 The snapshot is dropped by hand a week or so later, once nobody needs the undo script.
 
 **Why a marker and not an empty space.** An old client, such as a tab left open or a phone

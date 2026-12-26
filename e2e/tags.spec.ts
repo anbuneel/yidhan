@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { goToLibrary, createTag, filterByTag, clearTagFilters, noteCard } from './fixtures';
+import { goToLibrary, createTag, filterByTag, showAllTags, clearTagFilters, noteCard, searchInput } from './fixtures';
 
 const MAX_E2E_TAG_NAME_LENGTH = 18;
 
@@ -30,9 +30,13 @@ const tagFilter = (page: Page, name: string) =>
 
 /** Open the edit dialog of one tag, and only that one. */
 async function openTagEditor(page: Page, name: string): Promise<void> {
+  await showAllTags(page);
   const pill = page.locator('[data-tag-pill]').filter({ has: tagFilter(page, name) });
+  // A mouse shows the edit button by hovering. On a phone it comes with the selected tag.
   await pill.hover();
-  await pill.getByRole('button', { name: 'Edit tag', exact: true }).click();
+  const edit = pill.getByRole('button', { name: 'Edit tag', exact: true });
+  if (!(await edit.isVisible())) await tagFilter(page, name).click();
+  await edit.click();
   await expect(page.getByRole('dialog').getByPlaceholder(/tag name/i)).toHaveValue(name);
 }
 
@@ -44,6 +48,7 @@ test.describe('Tags', () => {
       await createTag(page, tagName);
 
       // Tag should appear in filter bar
+      await showAllTags(page);
       await expect(page.getByRole('button', { name: new RegExp(tagName, 'i') })).toBeVisible();
     });
 
@@ -188,12 +193,12 @@ test.describe('Tags', () => {
       await createTag(page, tagName);
 
       // Search for something
-      await page.getByPlaceholder(/search/i).first().fill('test');
+      await searchInput(page).fill('test');
 
       await filterByTag(page, tagName);
 
       await expect(page.getByRole('button', { name: `Filter by ${tagName}`, exact: true })).toHaveAttribute('aria-pressed', 'true');
-      await expect(page.getByPlaceholder(/search/i).first()).toHaveValue('test');
+      await expect(searchInput(page)).toHaveValue('test');
     });
   });
 
@@ -214,7 +219,8 @@ test.describe('Tags', () => {
       // Select tag
       await page.getByRole('button', { name: new RegExp(tagName, 'i') }).click();
 
-      // Tag should appear on note
+      // Tag should appear on note, not only in the open list
+      await page.keyboard.press('Escape');
       await expect(page.getByText(tagName)).toBeVisible();
     });
 
