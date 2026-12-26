@@ -19,6 +19,24 @@ plans is four while this runs.
 
 Milestones keep the ids K0 to K11. They are not `docs/roadmap.md` ledger numbers.
 
+## Where it stands (2026-12-26)
+
+Version 1 is built and on `main`, except Sign in with Apple (K6-3). It is not released, and
+nobody has run it by hand. Only the test account may edit.
+
+What is left, in order:
+
+1. The owner runs the two-device test (`docs/setup/android-build.md`).
+2. The owner decides on editing for real accounts (`EditingPermission.realAccountsMayEdit`).
+3. X7, the shared contract, after that test.
+4. The owner runs migration B, once every device has a build that reads the vault table
+   (`supabase/vault_copies_preflight.sql` first).
+5. Checks on a real phone (`docs/setup/android-device-checklist.md`). Draft #414 waits for them.
+6. Google Play (`docs/setup/android-play-store.md`).
+
+Open: a fix that stops the marker request at a sign-out, on the branch `claude/android-x11`,
+with no pull request yet. K6-3 waits for the Apple Services ID.
+
 ## The ask
 
 1. Decide the three things that gate the start: when it starts, whether the Capacitor
@@ -294,7 +312,7 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | X9 | Web: refuse the backup files no app has written | Opus, medium | PR | cloud | X2 | done, #473 |
 | X10 | iPhone: the vault table | Opus, high | PR | cloud, iOS CI | X2, X6 | done, #472 |
 | X11 | Android: the vault table | Opus, high | PR | SDK | X2, X5 | done, #469 |
-| X12 | Database: migration B and its undo script | Opus, high | PR | cloud | X2, X10, X11 | review, #474 |
+| X12 | Database: migration B and its undo script | Opus, high | PR | cloud | X2, X10, X11 | done, #474 |
 
 39 K sessions build the app. The X sessions came later: they bring the three apps in line
 (**Briefs X1 to X12**). A session that runs long splits in two (K4-3 becomes K4-3a and K4-3b), and
