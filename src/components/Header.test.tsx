@@ -39,6 +39,14 @@ describe('Header', () => {
     fadedNotesCount: 0,
   };
 
+  // A Tailwind ring is a box-shadow, which this button's inline style overrides.
+  it('gives New note the outline focus ring', () => {
+    render(<Header {...defaultProps} />);
+    const newNote = screen.getByRole('button', { name: 'New note' });
+    expect(newNote).toHaveClass('focus-ring');
+    expect(newNote.className).not.toMatch(/focus:ring/);
+  });
+
   // Design critique K9.
   it('does not scale the search box on focus, and keeps the focus border', () => {
     render(<Header {...defaultProps} />);

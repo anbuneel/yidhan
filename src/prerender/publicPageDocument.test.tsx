@@ -165,7 +165,8 @@ describe('which requests get a static document', () => {
     const vercel = JSON.parse(readFileSync(resolve(repo, 'vercel.json'), 'utf8')) as {
       rewrites: { source: string; destination: string }[];
     };
-    const catchAll = vercel.rewrites.findIndex((rewrite) => rewrite.source === '/(.*)');
+    const catchAll = vercel.rewrites.findIndex((rewrite) => rewrite.source === '/((?!assets/).*)');
+    expect(catchAll).toBe(vercel.rewrites.length - 1);
     const htmlRewrites = vercel.rewrites.filter((rewrite) => rewrite.destination !== '/index.html');
     expect(htmlRewrites).toEqual(PUBLIC_PAGE_NAMES.map((page) => ({ source: `/${page}`, destination: `/${page}.html` })));
     for (const rewrite of htmlRewrites) expect(vercel.rewrites.indexOf(rewrite)).toBeLessThan(catchAll);

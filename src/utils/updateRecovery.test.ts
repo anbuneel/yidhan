@@ -5,7 +5,12 @@ describe('updateRecovery', () => {
   it('detects dynamic import chunk failures', () => {
     expect(isChunkLoadError(new Error('Failed to fetch dynamically imported module: /assets/App.js'))).toBe(true);
     expect(isChunkLoadError('Importing a module script failed.')).toBe(true);
+    expect(isChunkLoadError(new Error('Unable to preload CSS for /assets/AppShell-abc123.css'))).toBe(true);
+    // Safari, when the server answers a script's address with a page.
+    expect(isChunkLoadError(new TypeError("'text/html' is not a valid JavaScript MIME type."))).toBe(true);
+    expect(isChunkLoadError(new TypeError("'text/html' is not a valid JavaScript MIME type for module script 'https://x.test/assets/App.js'."))).toBe(true);
     expect(isChunkLoadError(new Error('Network request failed'))).toBe(false);
+    expect(isChunkLoadError(new Error('Not a valid MIME type for an import file'))).toBe(false);
   });
 
   it('reloads once and preserves share-link keys', () => {
