@@ -1,0 +1,99 @@
+package com.yidhan.app.editor
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import com.yidhan.app.drawSamples
+import com.yidhan.app.gallery.EditorScreen
+import com.yidhan.app.theme.Theme
+import com.yidhan.app.theme.YidhanTheme
+import com.yidhan.core.editor.NoteSaveCopy
+import com.yidhan.core.session.HeldKeys
+import com.yidhan.core.store.RecordingNoteStore
+import com.yidhan.core.store.SaveFailure
+import com.yidhan.core.store.fakeKey
+import com.yidhan.core.store.opened
+import com.yidhan.core.store.openedNote
+import com.yidhan.core.store.ownUser
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import org.junit.Rule
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28, 35], qualifiers = "w400dp-h800dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class EditorScreensTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Composable
+    private fun Page(open: OpenNote) = Column(Modifier.fillMaxSize().background(Theme.colors.cardBg)) {
+        FailedSaveBanner(open)
+        NoteEditor(open.editor, Modifier.weight(1f), open.title)
+    }
+
+    @Test
+    fun `the banner shows only while a save has failed, and its buttons work`() {
+        val store = RecordingNoteStore()
+        var keys: HeldKeys? = null
+        lateinit var open: OpenNote
+        val note = openedNote("<p>body</p>", "Title")
+        compose.setContent {
+            YidhanTheme(dark = false) {
+                open = rememberOpenNote(note, store) { keys }
+                Page(open)
+            }
+        }
+        compose.onNodeWithText(NoteSaveCopy.NOT_SAVED).assertDoesNotExist()
+        compose.runOnIdle { open.title.setSelection(5); Keyboard(open.title).run { compose("s"); finish() } }
+        compose.runOnIdle { open.saver.flush() }
+        compose.onNodeWithText(NoteSaveCopy.NOT_SAVED).assertIsDisplayed()
+        compose.onNodeWithText(NoteSaveCopy.detail(SaveFailure.LOCKED)!!).assertIsDisplayed()
+        for (button in listOf(NoteSaveCopy.RETRY, NoteSaveCopy.COPY)) compose.onNode(hasText(button) and hasClickAction()).assertHeightIsAtLeast(48.dp)
+
+        compose.onNodeWithText(NoteSaveCopy.COPY).performClick()
+        compose.onNodeWithText(NoteSaveCopy.NOT_SAVED).assertDoesNotExist()
+        compose.runOnIdle { assertEquals("Titles", open.title.title) }
+        compose.runOnIdle { Keyboard(open.title).run { compose("x"); finish() } }
+        compose.onNodeWithText(NoteSaveCopy.NOT_SAVED).assertIsDisplayed()
+        keys = HeldKeys(fakeKey(), ownUser)
+        compose.onNodeWithText(NoteSaveCopy.RETRY).performClick()
+        compose.onNodeWithText(NoteSaveCopy.NOT_SAVED).assertDoesNotExist()
+        compose.runOnIdle { assertEquals("Titlesx", store.writes.single().opened().title) }
+    }
+
+    /** One PNG per screen and theme, in `app/build/outputs/editor-gallery/`. */
+    @Test
+    fun `every editor screen draws`() = compose.drawSamples(
+        listOf<Pair<String, @Composable () -> Unit>>(
+            "lists" to { Box(Modifier.background(Theme.colors.cardBg)) { EditorScreen() } },
+            "failed save" to {
+                val open = rememberOpenNote(remember { openedNote("<p>Words that are only here.</p><ul><li><p>milk</p></li><li><p>bread</p></li></ul><p></p>", "A title long enough to run on to a second line") }, RecordingNoteStore()) { null }
+                open.title.append("!")
+                open.saver.flush()
+                Page(open)
+            },
+            "untitled" to { Page(rememberOpenNote(remember { openedNote("<p></p>", "") }, RecordingNoteStore()) { null }) },
+            "copy failed" to {
+                Box(Modifier.background(Theme.colors.cardBg)) { FailedSaveBanner(SaveFailure.TITLE_TOO_LONG, copyFailed = true, onRetry = {}, onCopy = {}) }
+            },
+        ),
+        "editor-gallery",
+    )
+}

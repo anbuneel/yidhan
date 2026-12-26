@@ -173,6 +173,17 @@ class KotlinNoteHtmlTest {
                 save("splitAndJoined", Typist("<h2>one <strong>two</strong> three</h2><p>four</p>").also { it.at(6).type("\n").at(0).type("\n").at(12).backspace() }),
                 save("overEverything", Typist("<h3>a</h3><p>b<br>c</p>").also { it.select(0, 5).type("x \n y") }),
                 save("lastHeading", Typist("<p>a</p>").also { it.at(1).type("\n").run { toggleHeading(HeadingLevel.THREE, it.selection) } }),
+                save("lists", Typist("<p></p>").also {
+                    it.type("To do\n").run { toggleList(ListKind.BULLET, it.selection) }.type("milk\n")
+                    mark(it, BOLD).type("bread").hardBreak().type("brown")
+                    mark(it, BOLD).type("\n\nThen\n").run { toggleList(ListKind.ORDERED, it.selection) }.type("bake\neat  it")
+                }),
+                save("splitList", Typist("<ol><li><p>a</p></li><li><p></p></li><li><p>c</p></li></ol><p></p>").also { it.at(2).type("\n").backspace() }),
+                save("pastedHtml", Typist("<p>ab</p>").also {
+                    it.at(1).paste(html = "<h2>One</h2><ul><li><b>x</b><ol><li>y</li></ol></li></ul><blockquote>quote</blockquote><pre>a\n  b</pre><table><td>1<td>2</table>")
+                }),
+                save("pastedMarkdown", Typist("<p></p>").also { it.paste(text = "# T\r\n\r\n1. a\r\n2. **b**\r\n\r\n[x](y) & <z>") }),
+                save("pastedText", Typist("<ul><li><p>ab</p></li></ul><p></p>").also { it.at(1).paste(text = "one\n\ttwo  _three_\n") }),
             )
         }
 

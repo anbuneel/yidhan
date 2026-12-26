@@ -1,6 +1,7 @@
 package com.yidhan.app.editor
 
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.util.TypedValue
@@ -9,6 +10,7 @@ import com.yidhan.app.R
 import com.yidhan.app.renderer.ReadingFonts
 import com.yidhan.core.editor.EditorBlock
 import com.yidhan.core.notehtml.HeadingLevel
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /** The colours of the editor, from the theme. */
@@ -17,6 +19,7 @@ internal data class EditorColors(
     @field:ColorInt val heading: Int,
     @field:ColorInt val accent: Int,
     @field:ColorInt val selection: Int,
+    @field:ColorInt val placeholder: Int,
 )
 
 /**
@@ -64,6 +67,36 @@ internal class EditorStyle(context: Context, var colors: EditorColors) {
      */
     fun line(block: EditorBlock): Line = lines.getValue((block as? EditorBlock.Heading)?.level)
 
+    // Lists: the reader's column, gap and disc (ListViews.kt), with its caps for large text sizes.
+
+    private val density = context.resources.displayMetrics.density
+    val markerGap = minOf(em * 5 / 19.2f, 8 * density).roundToInt()
+
+    /** Between two items of one list. */
+    val itemGap = (em * 4 / 19.2f).roundToInt()
+    private val indent = minOf(em * 20 / 19.2f, 28 * density).roundToInt()
+
+    /** Digits of one width, so "10." and "11." line up. */
+    private val marker = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; textSize = em; fontFeatureSettings = "tnum" }
+    private val numberWidths = mutableMapOf<Int, Int>()
+
+    /** How far an item's text is from the edge: enough for a number of this many digits. None is a bullet. */
+    fun itemIndent(digits: Int): Int = numberWidths.getOrPut(digits) {
+        if (digits == 0) indent else maxOf(indent, ceil(marker.measureText("0".repeat(digits) + ".")).toInt() + markerGap)
+    }
+
+    /** Draws a number, or a disc for 0, that ends at [edge]. [dir] is -1 where the text runs from the right. */
+    fun drawMarker(canvas: Canvas, number: Int, edge: Int, dir: Int, baseline: Int) {
+        marker.color = colors.accent
+        if (number == 0) {
+            val radius = em * BULLET / 2
+            canvas.drawCircle(edge - dir * radius, baseline - em * BULLET_CENTRE, radius, marker)
+        } else {
+            marker.textAlign = if (dir > 0) Paint.Align.RIGHT else Paint.Align.LEFT
+            canvas.drawText("$number.", edge.toFloat(), baseline.toFloat(), marker)
+        }
+    }
+
     /** The same face with bold or italic added. A heading is bold already, so its bold text looks the same, as in the reader. */
     fun add(paint: Paint, bold: Boolean = false, italic: Boolean = false) {
         val now = faces.indexOf(paint.typeface).coerceAtLeast(0)
@@ -71,13 +104,13 @@ internal class EditorStyle(context: Context, var colors: EditorColors) {
     }
 
     fun size(block: EditorBlock): Float = when (block) {
-        EditorBlock.Paragraph -> em
+        EditorBlock.Paragraph, is EditorBlock.Item -> em
         is EditorBlock.Heading -> sizes.getValue(block.level)
     }
 
     /** Space above a block, on top of the 1em after every block. The first block of a note has none. */
     fun gapAbove(block: EditorBlock): Float = when (block) {
-        EditorBlock.Paragraph -> 0f
+        EditorBlock.Paragraph, is EditorBlock.Item -> 0f
         is EditorBlock.Heading -> (HEADINGS.getValue(block.level).gap - 1) * em
     }
 
@@ -86,6 +119,8 @@ internal class EditorStyle(context: Context, var colors: EditorColors) {
 
     private companion object {
         const val BODY_LINE = 1.65f
+        const val BULLET = 0.248f * 19 / 17
+        const val BULLET_CENTRE = 0.218f * 19 / 17
         val HEADINGS = mapOf(
             HeadingLevel.ONE to HeadingStyle(32f, 1.21f, 32 / 19.2f),
             HeadingLevel.TWO to HeadingStyle(25f, 1.24f, 28 / 19.2f),
