@@ -14,7 +14,6 @@ type Reply = () => Response | Promise<Response>;
 
 const net = vi.hoisted(() => ({ fetch: null as unknown as typeof fetch }));
 
-vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => false } }));
 vi.mock('../lib/supabase', async (importOriginal) => {
   vi.stubEnv('VITE_SUPABASE_URL', 'http://supabase.test');
   vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon');

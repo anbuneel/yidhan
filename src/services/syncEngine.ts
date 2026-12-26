@@ -5,8 +5,6 @@
  * Handles conflict detection and self-ignore for realtime events.
  */
 
-import { Capacitor } from '@capacitor/core';
-import { Network } from '@capacitor/network';
 import { clearPullMarks, movePullMark, readPullMark } from './pullMarks';
 import { dbNoteToLocal, dbTagToLocal } from './serverRows';
 import { markNoteTagSynced, reconcileNoteTags } from './noteTagSync';
@@ -47,35 +45,6 @@ import {
   requireEncryptedQueuePayload,
 } from '../utils/noteEncryptionInvariant';
 import { withCrossTabSyncLock } from './syncLock';
-
-// Lazy check for native platform (avoids issues at module initialization)
-let _isNative: boolean | null = null;
-function isNativePlatform(): boolean {
-  if (_isNative === null) {
-    try {
-      _isNative = Capacitor.isNativePlatform();
-    } catch {
-      _isNative = false;
-    }
-  }
-  return _isNative;
-}
-
-// Check if online - uses Capacitor Network on native, navigator.onLine on web
-async function isOnline(): Promise<boolean> {
-  if (isNativePlatform()) {
-    try {
-      const status = await Network.getStatus();
-      return status.connected;
-    } catch (error) {
-      // Fail safe: assume offline to prevent burning through retries
-      // This preserves queued operations until network is properly detected
-      console.warn('Capacitor Network plugin failed, assuming offline:', error);
-      return false;
-    }
-  }
-  return navigator.onLine;
-}
 
 // Track pending mutations to self-ignore realtime events
 const pendingMutations = new Set<string>();
@@ -1488,8 +1457,7 @@ export function processQueue(userId: string): Promise<SyncResult> {
 async function doProcessQueue(userId: string): Promise<SyncResult> {
   const result = createEmptySyncResult();
 
-  // Check if online (uses Capacitor Network on native for reliable detection)
-  if (!(await isOnline())) {
+  if (!navigator.onLine) {
     return result;
   }
 

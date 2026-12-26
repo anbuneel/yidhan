@@ -1,11 +1,13 @@
 Status: ACTIVE
-Last verified: 2026-12-21
+Last verified: 2026-12-26
 
 # Move the vault into its own table (item 136)
 
 The design for roadmap item 136. Approved by the owner on 2026-12-21; the answers are under
 **Decisions**. Pull request 1 (the database) added `add_account_vaults.sql`. Pull request 2
-(the web) moves the web and Android to the table.
+(the web) moves the web. Since this was written, the Kotlin app replaced the Android wrapper
+around the web build (`DECISIONS.md`, 2026-12-25). It reads `user_metadata`, as the iPhone
+app does, and moves in a pull request of its own.
 
 It replaces two parts of `2026-09-07-key-migration-and-rotation-design.md`: where the
 vault lives (§1.1) and how a write is made conditional (§4.1). The keys, wraps and key
@@ -95,7 +97,7 @@ refuses it.
 - Account setup is an insert of `data` alone. A `23505` (duplicate key) goes through the same check.
 
 **A read** needs a request, where today the fields arrive with the session. That changes
-three things on the web and Android.
+three things on the web.
 
 1. **There is a fourth answer: "not known yet".** Today a missing salt means "new
    account" and shows passphrase setup. A failed read must never do that.
@@ -154,8 +156,8 @@ In one transaction:
 
 The snapshot is dropped by hand a week or so later, once nobody needs the undo script.
 
-**Why a marker and not an empty space.** An old client, such as a tab left open or an old
-APK, reads a missing salt as a new account and offers setup. It would then write notes
+**Why a marker and not an empty space.** An old client, such as a tab left open or a phone
+build from before its move, reads a missing salt as a new account and offers setup. It would then write notes
 under a second key. The marker stops that.
 
 **Why `moved`, which is not valid base64.** The old web client stops while decoding it and
@@ -169,7 +171,7 @@ for a while.
 **What an old client loses.** It cannot unlock until it is updated, and it forgets a
 remembered key. Notes on the device are untouched, and a signed-in client that is locked
 still sends its queue, because queued notes are already encrypted. A web tab updates on
-reload. An Android install needs a new APK.
+reload. A phone needs a new build.
 
 Tokens issued before migration B carry the old fields until they refresh, normally within
 an hour.
@@ -181,13 +183,34 @@ an hour.
 2. Run migration A by hand, then `verify_migration_state.sql`.
 3. Merge the web change. Vercel deploys on merge, so the database must be ready first.
    If it is not, the existing "database update pending" screen shows.
-4. Install the new Android APK and the new iOS build, and reload every open tab.
+4. Reload every open web tab. Install the iPhone and Android builds that read the table,
+   once they exist. Migration B waits for both.
 5. Unlock on each device once.
 6. Run migration B by hand. Items 25 and 103 can start.
 
 Between steps 2 and 4, do not change the passphrase, replace the recovery key or set up an
-account on an old client. Migration B catches it if that happens. The iOS app is an old
-client until its part ships: it cannot open an account set up on the new web build.
+account on an old client. Migration B catches it if that happens.
+
+### The phones between the web's move and their own
+
+Both phone apps are old clients until their part ships. Read in their code on 2026-12-26,
+not run. A new key is never made in any of these, and no note becomes unreadable:
+
+| On the web, after the deploy | On the phone |
+|---|---|
+| Nothing | Opens as before, with the passphrase, the recovery key or the fingerprint or face |
+| A new account is set up | Shows the unlock screen, never setup. No passphrase opens it: "Unlock failed: Invalid salt length". It writes nothing and counts no failed try |
+| A new passphrase is saved | Still opens with the **old** passphrase, and calls the new one incorrect. Same `K`, so notes read and sync |
+| A recovery key is made or replaced | Does not know the new key. A replaced one still opens the phone |
+
+Two things to avoid until then:
+
+- **Do not save a new passphrase on a phone.** It would go to `user_metadata` only, so the
+  web would keep the other one. Migration B stops on it.
+- **Do not open a new account on a phone just after setting it up on the web while the
+  connection is bad.** The marker is sent right after the row. If it is lost, the phone sees
+  a new account and offers setup, which would make a second key. The next passphrase unlock
+  on the web sends the marker again.
 
 ### Interruption and rollback
 
@@ -208,6 +231,13 @@ The undo script copies the rows back into `user_metadata`. It is written and tes
   legacy fallback still works (`DECISIONS.md`, 2026-11-08).
 - **Recovery key.** It moves inside `vault`. A printed key keeps working, because the
   wrap and its bound data do not change.
+- **A damaged recovery wrap.** No client replaces it. The passphrase still opens the notes,
+  and Settings says that the record cannot be read and to write to us. Until it is repaired
+  the reader can neither make a recovery key nor change the passphrase, so the passphrase
+  is the only way in. The repair is by hand in the SQL editor: with
+  `account_vaults_before_update` disabled for that one statement, remove `recoveryWrap`
+  from the row's `vault` and raise `revision` by one. The trigger refuses it otherwise,
+  because `recoveryVersion` may not go away. The reader then makes a new key.
 - **Remembered browser and Face ID.** Both still verify the key check. Asking again after
   a passphrase change stays with item 25.
 - **Passkeys.** `vault_passkey_wraps` stays a separate table, as its design recommends.
@@ -279,10 +309,12 @@ The web and Swift vectors keep their values. The fake account in
 2. **Web.** One vault store module, the four states, the local copy, and the four writers
    (`vaultUnlock`, `recoveryKit`, `accountSetup`, the key-check upgrade). Every reader of
    `user_metadata.vault` in `src/` moves to the store. `src/types/database.ts` gains the
-   table and `REQUIRED_SCHEMA_VERSION` becomes 2. `recoveryKit.ts` restarts
-   `recoveryVersion` at 1 over a damaged recovery wrap, which the database would refuse;
-   it must count on from the stored number.
-3. **iOS.** The reader, the two stores and the vectors.
+   table and `REQUIRED_SCHEMA_VERSION` becomes 2. `recoveryKit.ts` refuses
+   to make a recovery key over a damaged recovery wrap, writes nothing and says why, as the
+   client contract and both phone apps do (#429; owner, 2026-12-26). See **Accounts that
+   need care**.
+3. **iOS**, and **Android** in a pull request of its own. The reader, the two stores and the
+   vectors.
 4. **Clean-up.** Migration B, its undo script, T7 to T10.
 
 Encryption and auth are touched, so 1, 2 and 4 get a multi-agent review. The docs that

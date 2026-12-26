@@ -10,6 +10,7 @@ export const changelog: ChangelogEntry[] = [
   { version: '3.43.0', date: '2026-12-26', changes: [
     { type: 'improvement', text: 'If you save a new passphrase or recovery key on two devices at once, the second is now told, and neither change is lost. A change made on another device is picked up when you come back to the app' },
     { type: 'fix', text: 'If Yidhan cannot reach your account on a new device, it now says so and lets you try again' },
+    { type: 'fix', text: 'If the recovery key record in your account is damaged, Yidhan now says so and leaves it alone. Before, a new recovery key replaced it' },
   ] },
   { version: '3.42.13', date: '2026-12-26', changes: [
     { type: 'fix', text: 'A change from another device no longer goes missing when you write here before it arrives. Your notes are read once more in full after this update' },

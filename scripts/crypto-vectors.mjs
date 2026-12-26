@@ -137,7 +137,7 @@ function writeRow(data, revision) {
   for (const key of Object.keys(before ?? {})) assert.ok(key in data, `a write dropped ${key}`);
   let fields = Object.keys(data).filter((key) => !isDeepStrictEqual(data[key], before?.[key]));
   if (before) {
-    // iOS still sends an update as a merge of named fields, and this list is what its
+    // The phone apps still send an update as a merge of named fields. This list is what their
     // tests compare with: the vault first, and a key check always with its version.
     const keyCheck = ['encryption_key_check', 'encryption_key_check_iv', 'encryption_key_check_version'];
     fields = [...fields.filter((key) => !keyCheck.includes(key)), ...(fields.some((key) => keyCheck.includes(key)) ? keyCheck : [])];

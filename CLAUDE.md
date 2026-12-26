@@ -1,7 +1,8 @@
 # Yidhan — working agreement
 
 A calm, distraction-free, end-to-end-encrypted note-taking app. React 19 +
-TypeScript + Vite, Tailwind v4, Tiptap, Supabase, Capacitor (Android).
+TypeScript + Vite, Tailwind v4, Tiptap, Supabase.
+Native apps: SwiftUI in `ios/`, Kotlin in `android/`.
 Live at https://yidhan.vercel.app.
 
 This file owns operating rules and architectural invariants — the things an agent
@@ -267,8 +268,8 @@ another device's words, and the time alone hides them from the pull and the push
 - **The vault row** (`src/services/vaultStore.ts`): a failed or empty read is never "not
   set up", because a second setup makes a second key. A write names the `revision` it
   read; when it loses, re-read and decide again, never resend. The localStorage copy
-  opens the notes offline, and goes on sign-out or account switch, not on lock. iOS still
-  uses `user_metadata` (`docs/plans/2026-12-21-vault-table-design.md`).
+  opens the notes offline, and goes on sign-out or account switch, not on lock. The phone
+  apps still use `user_metadata` (`docs/plans/2026-12-21-vault-table-design.md`).
 - **Key storage:** React state plus sessionStorage; optional localStorage via opt-in
   "Remember this browser" (default off). Every restore path — including refresh-time
   sessionStorage — must verify the key-check before unlocking, so a stale key after a
@@ -316,7 +317,7 @@ mechanics live in `src/services/syncEngine.ts`. Five things not to change:
 
 **Persistent storage:** an unsynced note lives only in IndexedDB, which browsers may clear
 under disk pressure. `useStoragePersistence` requests `navigator.storage.persist()` on
-launch and on `appinstalled`. Native counts as granted; a browser without the API is not
+launch and on `appinstalled`. A browser without the API is not
 flagged; an API that *throws* counts as denied, because only a grant makes storage safe.
 
 ## Area notes

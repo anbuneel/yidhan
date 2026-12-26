@@ -698,12 +698,42 @@ describe('two devices write at once (item 136, T2)', () => {
     app.unmount();
   }, 30_000);
 
-  it('a damaged recovery wrap is replaced with the next number, not with 1', async () => {
-    server.data = { ...server.data, vault: { ...migratedVault, recoveryWrap: { version: 1, recoveryVersion: 4 } } };
+  // #429. The contract: a wrap that reads as damaged or newer is never overwritten.
+  const unreadableWraps: Array<[string, Record<string, unknown>]> = [
+    ['damaged', { version: 1, recoveryVersion: 4 }],
+    ['newer', { version: 2, recoveryVersion: 4 }],
+  ];
+
+  it.each(unreadableWraps)('no recovery key is made over a %s recovery wrap, and nothing is written', async (_name, wrap) => {
+    server.data = { ...server.data, vault: { ...migratedVault, recoveryWrap: wrap } };
     const app = await openApp();
     await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
-    await makeKit();
-    expect(serverVault().recoveryWrap?.recoveryVersion).toBe(5);
+    expect(h.ctx.recoveryScreen).toBeNull();
+    const before = structuredClone(server.data);
+    server.write.mockClear();
+    for (const replace of [false, true]) {
+      await act(async () => {
+        await expect(h.ctx.prepareRecoveryKit({ replace })).rejects.toMatchObject({ code: 'unreadable' });
+      });
+    }
+    expect(server.write).not.toHaveBeenCalled();
+    expect(server.data).toEqual(before);
+    // The passphrase still opens the notes.
+    app.unmount();
+    expect(await freshPassphraseUnlock(PASSPHRASE)).toBe(true);
+  }, 60_000);
+
+  it.each(unreadableWraps)('a wrap that becomes %s while the key is on screen is not written over', async (_name, wrap) => {
+    const app = await openApp();
+    await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
+    let kit!: PreparedRecoveryKit;
+    await act(async () => { kit = await h.ctx.prepareRecoveryKit(); });
+    server.data = { ...server.data, vault: { ...migratedVault, recoveryWrap: wrap } };
+    server.write.mockClear();
+    await act(async () => { await expect(kit.commit()).rejects.toMatchObject({ code: 'unreadable' }); });
+    expect(server.write).not.toHaveBeenCalled();
+    expect((server.data.vault as VaultMetadata).recoveryWrap).toEqual(wrap);
+    kit.discard();
     app.unmount();
   }, 30_000);
 });

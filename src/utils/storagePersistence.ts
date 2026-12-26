@@ -17,7 +17,6 @@
  * subscribes React to it.
  */
 
-import { Capacitor } from '@capacitor/core';
 import { addReliabilityBreadcrumb, reportReliabilityIssue } from './reliabilityTelemetry';
 
 export type PersistenceState =
@@ -96,13 +95,6 @@ export async function ensurePersistentStorage(
   if (inFlight) return inFlight;
 
   inFlight = (async () => {
-    // Native app data is not subject to browser eviction heuristics; reporting
-    // it as at-risk would be a false alarm.
-    if (Capacitor.isNativePlatform()) {
-      publish({ state: 'granted' });
-      return 'granted' as const;
-    }
-
     const manager = getStorageManager();
     if (!manager) {
       publish({ state: 'unsupported' });

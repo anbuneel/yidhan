@@ -171,6 +171,10 @@ beforeEach(() => {
   });
 });
 
+async function settle() {
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+}
+
 describe('EncryptionContext telemetry', () => {
   it('verifies session restore before unlocking', async () => {
     const fakeKeys = createFakeKeys();
@@ -300,6 +304,72 @@ describe('EncryptionContext telemetry', () => {
         encryption_key_check_iv: 'key-check-iv-v2',
         encryption_key_check_version: 2,
       });
+    });
+  });
+
+  describe('the legacy key-check upgrade against another device (W3)', () => {
+    const oldFormat = {
+      encryption_salt: 'c2FsdA==',
+      encryption_key_check: 'key-check',
+      encryption_key_check_iv: 'key-check-iv',
+    };
+    // A new passphrase set elsewhere: a new wrap, and a retired check so the old
+    // passphrase stops opening the account. Writing the old check back would undo that.
+    const newPassphrase = {
+      ...oldFormat,
+      encryption_key_check: 'retired',
+      encryption_key_check_iv: 'retired-iv',
+      encryption_key_check_version: 2,
+      vault: { ...validVault, wrapVersion: 2, keyCheckVersion: 2 },
+    };
+
+    async function unlockFromOldSession() {
+      sessionStorage.setItem(
+        'yidhan-vault-user-1-vault-session',
+        JSON.stringify({ encKey: 'enc', hashKey: 'hash', salt: 'salt' })
+      );
+      mockImportSessionKeys.mockResolvedValue(createFakeKeys());
+      mockVerifyKeyCheck.mockResolvedValue(true);
+      render(<EncryptionProvider><Probe /></EncryptionProvider>);
+      await waitFor(() => expect(screen.getByText('unlocked')).toBeInTheDocument());
+    }
+
+    it('a change that lands between its read and its write is kept: the revision refuses it', async () => {
+      signIn(oldFormat);
+      server.write.mockImplementationOnce(async (sent) => {
+        server.data = newPassphrase;
+        return server.apply(sent);
+      });
+      await unlockFromOldSession();
+      await waitFor(() => expect(server.write).toHaveBeenCalled());
+      await settle();
+      // Sent once, refused, and not sent again.
+      expect(server.write).toHaveBeenCalledTimes(1);
+      expect(server.write.mock.calls[0][0]).toMatchObject({ kind: 'update', expected: 1, revision: 2 });
+      expect(server.data).toEqual(newPassphrase);
+    });
+
+    it('a change that lands before its read is seen, and nothing is written', async () => {
+      signIn(oldFormat);
+      let reads = 0;
+      server.read.mockImplementation(async (userId) => {
+        // The first read opens the account. Every later one follows the other device.
+        if (reads++ === 1) server.data = newPassphrase;
+        return server.select(userId);
+      });
+      await unlockFromOldSession();
+      await waitFor(() => expect(reads).toBeGreaterThan(1));
+      await settle();
+      expect(server.write).not.toHaveBeenCalled();
+      expect(server.data).toEqual(newPassphrase);
+    });
+
+    it('a vault that is already stored travels with the upgrade', async () => {
+      const vault = { version: 2, from: 'a newer app' };
+      signIn({ ...oldFormat, vault });
+      await unlockFromOldSession();
+      await waitFor(() => expect(server.data.encryption_key_check).toBe('key-check-v2'));
+      expect(server.data.vault).toEqual(vault);
     });
   });
 
@@ -672,10 +742,6 @@ describe('EncryptionContext wrapped-key migration (item 24)', () => {
         <MigrationProbe />
       </EncryptionProvider>
     );
-  }
-
-  async function settle() {
-    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   }
 
   it('unlocks a migrated account through the vault without deriving legacy keys or migrating again', async () => {

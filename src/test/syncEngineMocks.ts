@@ -25,10 +25,6 @@ export const mockClearQueuedNoteCreates = vi.fn();
 export const mockReconcileNoteTags = vi.fn();
 
 // Module mock shapes — consumed by the vi.mock factories
-export const capacitorMock = {
-  Capacitor: { isNativePlatform: () => false },
-};
-
 export const supabaseMock = {
   supabase: { from: (...args: unknown[]) => mockFrom(...args) },
   fetchAllPaginated: (...args: unknown[]) => mockFetchAllPaginated(...args),

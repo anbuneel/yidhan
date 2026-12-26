@@ -23,7 +23,7 @@ import { copyMasterKey, masterVerifiesVault, rewrapVault } from '../lib/vaultKey
 import { openVaultWithRecoveryKey, unwrapWithRecoveryKey, wrapWithRecoveryKey } from '../lib/recoveryKey';
 import { formatRecoveryKey, generateRecoveryKey, parseRecoveryKey } from '../lib/recoveryKeyFormat';
 import { readRecoveryWrap, readVaultMetadata } from '../lib/vaultMetadata';
-import type { VaultMetadata } from '../lib/vaultMetadata';
+import type { RecoveryWrapMetadata, VaultMetadata } from '../lib/vaultMetadata';
 import { addReliabilityBreadcrumb, reportReliabilityIssue } from '../utils/reliabilityTelemetry';
 import { migrationInFlight } from './vaultUnlock';
 import type { VaultData, VaultRow, VaultStore } from './vaultStore';
@@ -40,9 +40,11 @@ export { validatePassphrasePolicy } from '../utils/passphrasePolicy';
  * - `not-ready`: the account has no usable vault yet (the migration has not landed).
  * - `changed`: the vault changed on another device since this one read it.
  * - `exists`: a recovery key exists and the caller did not ask to replace it.
+ * - `unreadable`: the stored recovery wrap is damaged or from a newer app. It is never
+ *   written over (`docs/reference/client-contract.md`, "Keys"). Nothing changed.
  * - `failed`: anything else. Nothing is reported as done.
  */
-export type RecoveryKitErrorCode = 'offline' | 'not-ready' | 'changed' | 'exists' | 'failed';
+export type RecoveryKitErrorCode = 'offline' | 'not-ready' | 'changed' | 'exists' | 'unreadable' | 'failed';
 
 export class RecoveryKitError extends Error {
   readonly code: RecoveryKitErrorCode;
@@ -107,13 +109,12 @@ async function saveVault(
   return vault;
 }
 
-/**
- * The number after the stored `recoveryVersion`. Read from the raw field, so a damaged
- * wrap still counts: the database refuses a number that goes down.
- */
-function nextRecoveryVersion(rawRecoveryWrap: unknown): number {
-  const stored = (rawRecoveryWrap as { recoveryVersion?: unknown } | null | undefined)?.recoveryVersion;
-  return typeof stored === 'number' && stored > 0 ? Math.floor(stored) + 1 : 1;
+/** The stored recovery wrap, or null when there is none. Throws `unreadable` for any other. */
+function storedRecoveryWrap(fresh: FreshVault): RecoveryWrapMetadata | null {
+  const stored = readRecoveryWrap(fresh.raw.recoveryWrap);
+  if (stored.status === 'valid') return stored.recoveryWrap;
+  if (stored.status === 'absent') return null;
+  throw new RecoveryKitError('unreadable', 'The stored recovery wrap cannot be read');
 }
 
 // ============================================================================
@@ -137,7 +138,8 @@ export interface PreparedRecoveryKit {
  *
  * Copies `K` out of `keys` before its first await. Refuses up front, before any
  * key is shown, when the account has no usable vault yet, when `keys` no longer
- * verify it (a lock zeroed them), or when a recovery key already exists and
+ * verify it (a lock zeroed them), when the stored recovery wrap cannot be read, or
+ * when a recovery key already exists and
  * `replace` is not set: a device with stale metadata must not silently replace a
  * key made elsewhere.
  */
@@ -166,15 +168,11 @@ export async function prepareRecoveryKit({
     if (!(await masterVerifiesVault(master, fresh.vault, userId))) {
       throw new RecoveryKitError('failed', 'The vault key is no longer available');
     }
-    const existing = readRecoveryWrap(fresh.raw.recoveryWrap);
-    if (existing.status === 'unsupported') {
-      // A newer app made it. Do not overwrite what this one cannot read.
-      throw new RecoveryKitError('failed', 'The stored recovery wrap has a newer format');
-    }
-    if (existing.status === 'valid' && !replace) {
+    const existing = storedRecoveryWrap(fresh);
+    if (existing && !replace) {
       throw new RecoveryKitError('exists', 'A recovery key already exists');
     }
-    expected = existing.status === 'valid' ? existing.recoveryWrap.wrappedKey : null;
+    expected = existing?.wrappedKey ?? null;
   } catch (err) {
     master.fill(0);
     throw reportKitError('Preparing the recovery key failed', 'recovery_kit', err);
@@ -200,19 +198,20 @@ export async function prepareRecoveryKit({
     const ownMaster = master.slice();
     try {
       const fresh = await readFreshVault(store, userId);
-      const current = fresh.vault.recoveryWrap?.wrappedKey ?? null;
+      const stored = storedRecoveryWrap(fresh);
+      const current = stored?.wrappedKey ?? null;
       if (current !== null && written.has(current)) {
         // An earlier attempt landed and only its confirmation was lost.
         discard();
         return;
       }
-      if (current !== expected || readRecoveryWrap(fresh.raw.recoveryWrap).status === 'unsupported') {
+      if (current !== expected) {
         throw new RecoveryKitError('changed', 'The recovery key changed on another device');
       }
       if (!(await masterVerifiesVault(ownMaster, fresh.vault, userId))) {
         throw new RecoveryKitError('changed', 'The vault key changed on another device');
       }
-      const recoveryVersion = nextRecoveryVersion(fresh.raw.recoveryWrap);
+      const recoveryVersion = (stored?.recoveryVersion ?? 0) + 1;
       const recoveryWrap = await wrapWithRecoveryKey(ownRk, ownMaster, userId, recoveryVersion);
 
       // Self-check before writing: the wrap must open with this key to these bytes.

@@ -9,7 +9,6 @@ import 'fake-indexeddb/auto';
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest';
 import Dexie from 'dexie';
 
-vi.mock('@capacitor/core', async () => (await import('../test/syncEngineMocks')).capacitorMock);
 vi.mock('../lib/supabase', async () => (await import('../test/syncEngineMocks')).supabaseMock);
 vi.mock('./offlineNotes', async () => (await import('../test/syncEngineMocks')).offlineNotesMock);
 vi.mock('./offlineTags', async () => (await import('../test/syncEngineMocks')).offlineTagsMock);

@@ -2,22 +2,13 @@
 
 Item 136, the web part. The findings that were fixed are listed in the pull request.
 
-## Rejected: "Isolate the vault-store mocks across test suites" (Codex, P2)
+## Settled on `main`: "Isolate the vault-store mocks across test suites" (Codex, P2)
 
-**Claim:** `vaultStore.test.ts` fails when it runs with `EncryptionContext.test.tsx`.
-
-**Checked:** the failure is real, but this change does not cause it. When one Vitest
-worker runs several files in the `vmThreads` pool, mocks from one file reach the next.
-`main` (6af41db) fails the same way:
-
-| Command on `main` | Result |
-|---|---|
-| `npx vitest run --maxWorkers=1 src/contexts` | 81 of 95 tests fail |
-| `npx vitest run --maxWorkers=1 src/services` | 22 of 346 tests fail |
-
-With the default number of workers, the two named files passed together three times out of
-three, and the full suite passes. Changing the new file would not help the others. The fix
-belongs in the `pool` setting in `vite.config.ts`, which was chosen for a Windows bug.
+`vaultStore.test.ts` fails when it runs with `EncryptionContext.test.tsx` in one Vitest worker,
+because mocks from one file reach the next. It was first rejected here, because other files on
+`main` failed the same way and the cause was the pool setting, not this change. Commit fb8892dd
+then stopped Vitest from ever running with one worker. Checked on 2026-12-26, on one core: 17
+tests fail before the merge with `main`, as the finding says, and none after it.
 
 ## Left as they are: rare cases
 

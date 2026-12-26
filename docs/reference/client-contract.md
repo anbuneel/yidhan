@@ -81,7 +81,8 @@ cannot read, or loses access to data it could read.
 - `wrapVersion`, `keyCheckVersion` and `recoveryVersion` start at 1. A new recovery key
   is stored with the last `recoveryVersion` plus one.
 - A vault or recovery wrap that reads as `unsupported` or `malformed`
-  (`vaultMetadata.ts`) is never overwritten.
+  (`vaultMetadata.ts`) is never overwritten. Making a recovery key over one is refused,
+  writes nothing and tells the reader why (#429).
 - **Legacy fallback** (`vaultUnlock.ts`, `DECISIONS.md` 2026-11-08): when the vault is
   `malformed` or `unsupported`, or does not open with the passphrase, try the legacy
   derivation. Unlock only if the legacy key check verifies, and never replace the
@@ -132,9 +133,11 @@ functions alone. Port those procedures and their checks.
   because another device finished first. Confirm the recovery wrap reopens to `K`.
   Write `encryption_salt`, `retiredLegacyKeyCheck`, `encryption_version: 1` and the
   vault with its recovery wrap in one write, then read back.
-- Roadmap #136 moves the vault out of `user_metadata` into a table. iOS reads and
-  writes the vault through one adapter, so the move changes one file. The order of
-  #136 against the first App Store build is open question 4, decided before 169.
+- **The web keeps these fields in `account_vaults`, not in `user_metadata`** (roadmap #136,
+  `docs/plans/2026-12-21-vault-table-design.md`). There, "fresh metadata" is the row, and a
+  write names the `revision` it read. When it loses, read again and decide again; never
+  resend. The phone apps still use `user_metadata` until their part ships. Every other rule
+  here holds in both places.
 
 **Notes**
 

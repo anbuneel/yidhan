@@ -8,15 +8,11 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { liveQuery } from 'dexie';
 import { useAuth } from '../contexts/AuthContext';
 import { getSyncQueueSnapshot } from '../services/offlineNotes';
 import { describeSyncFailure } from '../utils/syncErrorMessages';
 import { useNetworkStatus } from './useNetworkStatus';
-
-// On native platforms, assume online (network detection is unreliable in WebViews)
-const isNative = Capacitor.isNativePlatform();
 
 /** Show pending indicator only after items have been stuck this long */
 const STUCK_THRESHOLD_MS = 30_000;
@@ -253,15 +249,12 @@ export function useSyncStatus(): SyncStatus {
     }
   }, [isOnline, refresh]);
 
-  // On native, treat as always online (sync will naturally fail if truly offline)
-  const effectiveOnline = isNative || isOnline;
-
   return {
     pendingCount: snapshot.pendingCount,
     blockedCount: snapshot.blockedCount,
     blockedReason: snapshot.blockedReason,
-    isOnline: effectiveOnline,
-    isSynced: snapshot.pendingCount === 0 && snapshot.blockedCount === 0 && effectiveOnline,
+    isOnline,
+    isSynced: snapshot.pendingCount === 0 && snapshot.blockedCount === 0 && isOnline,
     isStuck: snapshot.isStuck,
     lastChecked,
     refresh,

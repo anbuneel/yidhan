@@ -19,6 +19,43 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — No app makes a recovery key over a recovery wrap it cannot read
+
+**Status:** Active
+
+**Why:** Issue #429. The client contract says that a recovery wrap that reads as damaged is never
+overwritten, and both phone apps follow it. The web replaced a damaged one, and the vault table design
+told it to count on from the stored number.
+
+**Decision:** The contract wins (owner, 2026-12-26). The web refuses, writes nothing, and says that the
+record cannot be read, that the passphrase still opens the notes, and how to reach us. It checks when it
+makes the key and again just before the write. The repair is by hand (`2026-12-21-vault-table-design.md`,
+"Accounts that need care").
+
+**Cost accepted:** Until the repair, the account has no recovery key and cannot change its passphrase.
+
+**Rejected:** Letting a reader with an open vault replace a damaged wrap, on all three apps. It would
+repair itself, but one app that reads a good wrap as damaged would then destroy a working recovery key.
+
+---
+
+## 2026-12-26 — The web drops its Capacitor code
+
+**Status:** Active
+
+**Why:** The vault table's web part put the app shell at 287.3 KB of 287 and the precache at 1214.3 KB of
+1212. The Android wrapper went on 2026-12-25, so every `isNativePlatform()` branch in `src/` was dead.
+
+**Decision:** `src/` no longer imports Capacitor. The app shell is 283.7 KB and the precache 1210.1 KB.
+No limit goes up. The app shell's limit and target go from 287 to 285 KB, by the rule set on 2026-12-22:
+the measurement plus 1 KB, if this lands smaller. The packages, `capacitor.config.ts` and the `cap:`
+scripts are still there, and go in a later change.
+
+**Rejected:** Raising both limits. Leaving another page out of the precache: it would no longer open
+offline.
+
+---
+
 ## 2026-12-26 — On the iPhone, a note in conflict can be changed, and auto-lock asks iOS for a wake
 
 **Status:** Active
@@ -906,12 +943,10 @@ what the server already has, is kept on lock so offline unlock works, and goes o
 or account switch. An unlock waits up to 3 seconds for the current row, then uses the copy.
 The store belongs to the provider and is passed to the lazy modules, so no key state sits
 in a module. After a setup the web leaves the `moved` marker in `user_metadata`. Without
-it, an old tab, APK or iOS build sees a new account and makes a second key.
+it, an old tab or a phone app sees a new account and makes a second key.
 
-Size: the app shell had 0.6 KB left. The two account notices, the passphrase policy and the
-practice-notes migration now load on demand, which keeps it at its 285 KB limit. The
-precache still grows by the new code: its limit and target go from 1205 to 1209 KB, the
-measured 1207.8 KB rounded up plus 1 KB.
+Size: the two account notices, the passphrase policy and the practice-notes migration load on
+demand. See also 2026-12-26, "The web drops its Capacitor code".
 
 **Rejected:**
 - *Sending an unlock straight to the copy.* After a passphrase change on another device the

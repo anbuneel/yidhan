@@ -1,13 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const { mockIsNative, mockBreadcrumb, mockReport } = vi.hoisted(() => ({
-  mockIsNative: vi.fn(() => false),
+const { mockBreadcrumb, mockReport } = vi.hoisted(() => ({
   mockBreadcrumb: vi.fn(),
   mockReport: vi.fn(),
-}));
-
-vi.mock('@capacitor/core', () => ({
-  Capacitor: { isNativePlatform: () => mockIsNative() },
 }));
 
 vi.mock('./reliabilityTelemetry', () => ({
@@ -33,7 +28,6 @@ function stubStorage(overrides: Partial<StorageManager> | undefined) {
 describe('storagePersistence', () => {
   beforeEach(() => {
     resetStoragePersistenceForTests();
-    mockIsNative.mockReturnValue(false);
   });
 
   afterEach(() => {
@@ -101,15 +95,6 @@ describe('storagePersistence', () => {
     expect(mockReport.mock.calls[0][0]).toMatchObject({
       data: { trigger: 'launch', error: 'SecurityError' },
     });
-  });
-
-  it('treats native platforms as granted without touching the browser API', async () => {
-    mockIsNative.mockReturnValue(true);
-    const persist = vi.fn();
-    stubStorage({ persisted: vi.fn(), persist });
-
-    await expect(ensurePersistentStorage()).resolves.toBe('granted');
-    expect(persist).not.toHaveBeenCalled();
   });
 
   it('shares one in-flight request between concurrent callers', async () => {
