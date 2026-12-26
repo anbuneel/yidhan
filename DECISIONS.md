@@ -47,8 +47,7 @@ repair itself, but one app that reads a good wrap as damaged would then destroy 
 1212. The Android wrapper went on 2026-12-25, so every `isNativePlatform()` branch in `src/` was dead.
 
 **Decision:** `src/` no longer imports Capacitor. The app shell is 283.7 KB and the precache 1210.1 KB.
-No limit goes up. The app shell's limit and target go from 287 to 285 KB, by the rule set on 2026-12-22:
-the measurement plus 1 KB, if this lands smaller. The packages, `capacitor.config.ts` and the `cap:`
+This change moves no limit. The packages, `capacitor.config.ts` and the `cap:`
 scripts are still there, and go in a later change.
 
 **Rejected:** Raising both limits. Leaving another page out of the precache: it would no longer open
