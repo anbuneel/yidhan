@@ -102,6 +102,7 @@ class AccountExportReaderTest {
         session.signIn(account.name, PASSWORD).join()
         session.unlock(account.passphrase.toCharArray()).join()
         library.load().join()
+        settled()
         val before = server.requests.size
         for (format in ExportFormat.PLAIN) {
             exports.prepare(format)?.join()

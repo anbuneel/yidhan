@@ -71,7 +71,11 @@ class AccountDeletionTest {
         session.start().join()
         session.signIn(account.name, PASSWORD).join()
         session.unlock(account.passphrase.toCharArray()).join()
-        Setup(server, gateway, session, coroutineContext.job).body()
+        Setup(server, gateway, session, coroutineContext.job).apply {
+            // The question about the marker goes out beside the unlock. The tests count what follows it.
+            settled()
+            body()
+        }
         coroutineContext.job.children.toList().joinAll()
         assertEquals(emptyList(), server.violations)
         assertEquals(account.metadata, server.account(account.name).vault)

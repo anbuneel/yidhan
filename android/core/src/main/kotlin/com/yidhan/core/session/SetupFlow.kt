@@ -61,6 +61,8 @@ class SetupFlow internal constructor(
     private val onOpen: (MasterKey) -> Unit,
     private val onSetUpElsewhere: () -> Unit,
     private val onSessionRefused: () -> Unit,
+    /** The server holds the setup of this user. */
+    private val onStored: (SignedInUser) -> Unit,
 ) {
     private val mutableState = MutableStateFlow(SetupState())
     val state: StateFlow<SetupState> = mutableState.asStateFlow()
@@ -185,10 +187,8 @@ class SetupFlow internal constructor(
             if (generation == started) saveFailed(error)
             return@run
         } finally {
-            // Also when a lock put this setup away meanwhile. Nobody waits for it.
-            if (current.isStored) {
-                val _ = run { gateway.markMetadataMoved(user.id) }
-            }
+            // Also when a lock put this setup away meanwhile.
+            if (current.isStored) onStored(user)
         }
         // Locked or signed out while it ran. The account is set up; the keys go nowhere.
         if (generation != started) return@run saved.wipe()

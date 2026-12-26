@@ -205,6 +205,9 @@ class AppSession(
     private var followUp: PassphraseUnlock.FollowUp? = null
     private var followUpRun: Job? = null
 
+    /** The marker for older apps, on its way. A lock lets it go on: it holds no key. A sign-out stops it. */
+    private var marking: Job? = null
+
     internal class Recovery(val keys: PendingRecovery) {
         /**
          * A save under this recovery reached the wire, so no later failure may say that nothing
@@ -233,6 +236,7 @@ class AppSession(
             showNotice(UnlockNotice.Message(SetupCopy.SET_UP_ELSEWHERE))
         },
         onSessionRefused = ::showSignIn,
+        onStored = ::leaveMarker,
     )
 
     /** Asking for the account's deletion, and "Welcome back". */
@@ -466,7 +470,7 @@ class AppSession(
                 // Both need the server's own records.
                 if (reader.copy != null) return outcome.followUp.wipe()
                 askAboutBiometrics(user)
-                run { gateway.markMetadataMoved(user.id) }
+                leaveMarker(user)
                 runFollowUps(gateway, outcome.followUp, user.id)
             }
             PassphraseUnlock.WrongPassphrase -> recordFailedAttempt(user.id, isOffline = reader.copy != null)
@@ -563,6 +567,14 @@ class AppSession(
     }
 
     // Follow-ups
+
+    /** The account's row is on the server. Nobody waits for this, and nothing is said when it fails. */
+    private fun leaveMarker(user: SignedInUser) {
+        // Signed out while the row was being saved.
+        if (gateway == null || state.value.user != user) return
+        marking?.cancel()
+        marking = run { gateway.markMetadataMoved(user.id) }
+    }
 
     /**
      * Runs the tickets a passphrase unlock returned: the key-check upgrade first, then the
@@ -1010,6 +1022,7 @@ class AppSession(
      */
     private fun showSignIn(isLost: Boolean = true) {
         nextEpoch()
+        marking?.cancel()
         if (isLost) {
             biometrics?.delete()
             copy.forget()
