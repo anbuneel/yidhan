@@ -67,6 +67,9 @@ class KeyRecordStorageTest {
 
     private suspend fun AppSession.unlockNow() = unlock(account.passphrase.toCharArray()).join()
 
+    /** Waits for what the session does on the side: it stores the copy without holding up the unlock. */
+    private suspend fun settled() = currentCoroutineContext().job.children.toList().joinAll()
+
     /** Signed in and unlocked once, then the app is started again without a connection. */
     private fun offline(body: suspend (AppSession) -> Unit) = runBlocking {
         val first = appSession(gateway, keyRecords = storage)
@@ -74,6 +77,7 @@ class KeyRecordStorageTest {
         first.signIn(account.name, PASSWORD).join()
         first.unlockNow()
         assertEquals(Screen.UNLOCKED, first.state.value.screen)
+        settled()
         assertNotNull(storage.load())
         first.lock()
         var isOnline = false
@@ -155,7 +159,7 @@ class KeyRecordStorageTest {
         assertEquals(Screen.LOCKED, session.state.value.screen)
         assertEquals(UnlockNotice.Message(UnlockCopy.CHANGED_ELSEWHERE), session.state.value.unlockNotice)
         assertNull(session.keyHolder.keys)
-        currentCoroutineContext().job.children.toList().joinAll()
+        settled()
         assertNull(storage.load())
         assertFalse(preferences.contains("sealed_records"))
     }
