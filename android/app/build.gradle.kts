@@ -56,13 +56,13 @@ android {
                 device = "Pixel 2"
                 apiLevel = libs.versions.minSdk.get().toInt()
                 systemImageSource = "aosp"
-                require64Bit = true
+                testedAbi = "x86_64"
             }
             create("api36") {
                 device = "Pixel 2"
                 apiLevel = 36
                 systemImageSource = "aosp-atd"
-                require64Bit = true
+                testedAbi = "x86_64"
             }
         }
     }
