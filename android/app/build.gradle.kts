@@ -77,7 +77,7 @@ dependencies {
 
     testImplementation(testFixtures(project(":core")))
     testImplementation(libs.kotlin.test.junit)
-    // Draws the real Compose screens on the JVM.
+    // Runs the real Compose screens, EditText and text layout on the JVM.
     testDebugImplementation(platform(libs.compose.bom))
     testDebugImplementation(libs.compose.ui.test.junit4)
     testDebugImplementation(libs.robolectric)
