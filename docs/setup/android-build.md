@@ -60,9 +60,9 @@ is `testDebugUnitTest`.
 
 | File | Written by | Read by |
 |---|---|---|
-| `web-vectors.json` | `npm run vectors:generate` | `ContractVectorTest.kt`, `CryptoRefusalTest.kt`, and the Swift tests |
-| `swift-vectors.json` | the Swift tests | `ContractVectorTest.kt` and the web |
-| `kotlin-vectors.json` | `KotlinVectorTest.kt` | `src/lib/__tests__/kotlinVectors.test.ts` |
+| `web-vectors.json` | `npm run vectors:generate` | `ContractVectorTest.kt`, `CryptoRefusalTest.kt`, the tests in `core/vault`, and the Swift tests |
+| `swift-vectors.json` | the Swift tests | `ContractVectorTest.kt`, `VaultVectorTest.kt` and the web |
+| `kotlin-vectors.json` | `KotlinVectorTest.kt`, with the vault accounts from `VaultKotlinVectors.kt` | `src/lib/__tests__/kotlinVectors.test.ts` |
 
 `KotlinVectorTest` fails when its file is stale. The file takes its note text and titles from
 the web's, so rewrite the web file first, then this one:
@@ -70,6 +70,12 @@ the web's, so rewrite the web file first, then this one:
 ```bash
 YIDHAN_WRITE_KOTLIN_VECTORS=1 ./gradlew :core:test --tests '*KotlinVectorTest'
 ```
+
+`core/src/testFixtures` holds `FakeAccountStore`, an account in memory. Another module's
+tests get it with `testImplementation(testFixtures(project(":core")))`.
+
+`passphrase-words.txt` in `core`'s resources is a copy of `src/data/passphraseWords.ts`.
+`PassphraseSuggestionTest` fails when the two differ; copy the new words in.
 
 A diff in a vector file is a change to what users' data looks like. If it was not meant, the
 code is wrong, not the file.
