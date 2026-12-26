@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { SupportPage } from './SupportPage';
 
 vi.mock('../contexts/AuthContext', () => ({
@@ -48,14 +48,34 @@ describe('SupportPage', () => {
     expect(answer).not.toHaveTextContent(/Without it, your encrypted notes cannot be decrypted/i);
   });
 
-  it('describes the live self-serve account deletion flow instead of saying it is paused', () => {
+  // Google Play and the App Store link to this section.
+  it('has a heading for account deletion that names Yidhan, with the steps for each app', () => {
     render(<SupportPage {...nav} />);
-    const heading = screen.getByRole('heading', { name: /How do I delete my account/i });
-    const answer = heading.nextElementSibling;
-    expect(answer).toHaveTextContent(/Settings/i);
-    expect(answer).toHaveTextContent(/Let go of Yidhan/i);
-    expect(answer).toHaveTextContent(/14-day grace period/i);
-    expect(answer).toHaveTextContent(/sign back in and choose "Stay"/i);
-    expect(answer).not.toHaveTextContent(/paused for public launch/i);
+    const section = screen.getByRole('heading', { level: 2, name: 'Delete your Yidhan account' }).closest('section')!;
+    for (const app of [/on the web/i, /android app/i, /iphone app/i]) {
+      const steps = within(section).getByRole('heading', { level: 3, name: app }).nextElementSibling;
+      expect(steps).toHaveTextContent(/open Settings/);
+      expect(steps).toHaveTextContent(/"Let go of Yidhan", then "Let go"/);
+      expect(steps).toHaveTextContent(/account password, not your passphrase/);
+      expect(steps).toHaveTextContent(/one-time code/);
+    }
+    expect(section).toHaveTextContent(/14 days later/);
+    expect(section).toHaveTextContent(/sign back in before then and choose "Stay"/);
+    expect(screen.queryByRole('heading', { name: /How do I delete my account/i })).not.toBeInTheDocument();
+  });
+
+  it('says what a deletion keeps, and that the record has no end date', () => {
+    render(<SupportPage {...nav} />);
+    const kept = screen.getByRole('heading', { name: 'What is kept' }).nextElementSibling;
+    expect(kept).toHaveTextContent(/record of the deletion, with no end date/i);
+    expect(kept).toHaveTextContent(/Sentry/);
+    expect(kept).toHaveTextContent(/Supabase/);
+  });
+
+  it('says how to ask for a deletion without signing in, and shows the address once', () => {
+    render(<SupportPage {...nav} />);
+    const answer = screen.getByRole('heading', { name: 'If you cannot sign in' }).nextElementSibling;
+    expect(answer).toHaveTextContent(/write to the email address under "Get help"/);
+    expect(document.body.textContent!.match(/anbs\.dev@gmail\.com/g)).toHaveLength(1);
   });
 });

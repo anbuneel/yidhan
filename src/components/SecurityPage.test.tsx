@@ -50,6 +50,14 @@ describe('SecurityPage', () => {
     expect(screen.getByText(/Tag names\./)).toBeInTheDocument();
   });
 
+  // useDemoMigration moves practice notes into any account that signs in there.
+  it('says practice drafts are sent at sign-up or sign-in, and a stolen database holds more than dates', () => {
+    render(<SecurityPage {...nav} />);
+    expect(document.body).toHaveTextContent(/sent only when you sign up or sign in there, and it is encrypted first/);
+    expect(document.body).not.toHaveTextContent(/never sent anywhere/);
+    expect(document.body).toHaveTextContent(/ciphertext in place of your notes, and the details in the next section/);
+  });
+
   it('says tag names are plaintext today, without softening it', () => {
     render(<SecurityPage {...nav} />);
     expect(screen.getByText(/stored in plaintext today/i)).toBeInTheDocument();
@@ -138,13 +146,15 @@ describe('PrivacyPage links to the threat model', () => {
     render(<PrivacyPage {...nav} />);
 
     expect(screen.getByText(/delete your account from Settings \("Let go of Yidhan"\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/14-day grace period/i)).toBeInTheDocument();
+    expect(screen.getByText(/set to be deleted 14 days later/i)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/paused for public launch/i);
-    expect(screen.getByText('Last updated November 2026')).toBeInTheDocument();
+    expect(screen.getByText('Last updated December 2026')).toBeInTheDocument();
   });
 
-  it('does not change TermsPage revision date when TermsPage was not edited', () => {
+  it('does not promise on /terms that everything goes at once', () => {
     render(<TermsPage {...nav} />);
-    expect(screen.getByText('Last updated March 2026')).toBeInTheDocument();
+    expect(document.body).toHaveTextContent(/you can delete your account at any time/);
+    expect(document.body).not.toHaveTextContent(/delete everything/);
+    expect(screen.getByText('Last updated December 2026')).toBeInTheDocument();
   });
 });

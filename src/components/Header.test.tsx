@@ -47,6 +47,18 @@ describe('Header', () => {
     expect(newNote.className).not.toMatch(/focus:ring/);
   });
 
+  // user-event drops files the accept list does not name, as the file picker does.
+  it('takes a .yidhan backup for import, and still not a file import cannot read', async () => {
+    const onImportFile = vi.fn();
+    render(<Header {...defaultProps} onImportFile={onImportFile} />);
+    const picker = screen.getByLabelText('Import notes file');
+    await userEvent.upload(picker, new File(['x'], 'photo.png', { type: 'image/png' }));
+    expect(onImportFile).not.toHaveBeenCalled();
+    const backup = new File(['{}'], 'yidhan-backup-2026-12-26-090000.yidhan');
+    await userEvent.upload(picker, backup);
+    expect(onImportFile).toHaveBeenCalledExactlyOnceWith(backup);
+  });
+
   // Design critique K9.
   it('does not scale the search box on focus, and keeps the focus border', () => {
     render(<Header {...defaultProps} />);

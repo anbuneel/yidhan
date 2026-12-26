@@ -17,11 +17,11 @@ const SURFACES = [
 ];
 
 describe('import and export claims', () => {
-  it('the import picker cannot read .yidhan, which is why the copy says so', () => {
+  it('the import picker offers .yidhan backups, which useImport opens with their passphrase', () => {
     const header = read('src/components/Header.tsx');
     const accept = /accept="([^"]+)"/.exec(header)?.[1];
-    expect(accept).toBe('.json,.md,.markdown');
-    expect(accept).not.toContain('yidhan');
+    expect(accept).toBe('.json,.md,.markdown,.yidhan');
+    expect(read('src/utils/fileLimits.ts')).toContain("BACKUP_FILE_EXTENSION = '.yidhan'");
   });
 
   it('the profile menu holds export and import, not Settings', () => {
@@ -41,7 +41,7 @@ describe('import and export claims', () => {
     const text = read(path);
     expect(text).not.toMatch(/from settings you can (import|export)/i);
     expect(text).not.toMatch(/open settings and use the export/i);
-    expect(text).not.toMatch(/import [^.]{0,60}\.yidhan backup/i);
+    expect(text).not.toMatch(/import cannot read it|cannot import/i);
     expect(text).not.toMatch(/export [^.]{0,40}\(json, markdown, or an encrypted \.yidhan backup\)/i);
   });
 });

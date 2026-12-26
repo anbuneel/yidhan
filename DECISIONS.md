@@ -19,6 +19,24 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — The precache limit goes to 1,218 KB for the privacy and support pages, and the vault table
+
+**Status:** Active
+
+**Why:** The privacy and support pages now cover the Android and iPhone apps, and say how to delete an
+account and what is kept (PR #465). The new text and the changelog lines took the precache from 1210.6
+to 1212.1 KB, over its 1212 KB limit. Sharing the repeated styles and link code between
+sections was tried, and saved nothing after compression.
+
+**Decision:** The `precache` limit and target go 1212 -> 1218. The owner approved it. That is more than
+this pull request needs: it leaves room for the vault table (PR #400), about 4 KB. The app-shell limit
+stays at 287.
+
+**Rejected:** Cutting more text from the pages: what is left is what a reader, Google Play and Apple
+need. 1214 KB, enough for this pull request only: the vault table would need another raise.
+
+---
+
 ## 2026-12-26 — The browser suite runs in four shards, and each has its own test account
 
 **Status:** Active
@@ -36,6 +54,8 @@ are never passed to a test. A shard fails if any account is set and its own is n
 When this was decided no account secret was set at all, so CI ran no authenticated test; the
 shared-account risk was a future one. The split costs about three more minutes of runner
 time for setup, on a public repository where minutes are free.
+
+---
 
 ## 2026-12-26 — Android unlocks without a connection, from a copy of the key records on the phone
 

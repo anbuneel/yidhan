@@ -236,7 +236,7 @@ export function TermsPage({
                       Privacy Policy
                     </a>
                   )}
-                  . The short version: your notes are encrypted, we don't sell data, and you can delete everything at any time.
+                  . The short version: your notes are encrypted, we don't sell data, and you can delete your account at any time.
                 </p>
               </div>
             </section>
@@ -251,7 +251,7 @@ export function TermsPage({
                 borderTop: '1px solid var(--glass-border)',
               }}
             >
-              Last updated March 2026
+              Last updated December 2026
             </p>
           </div>
         </div>

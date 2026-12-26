@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -165,6 +166,14 @@ internal fun SettingsScreen(
             SettingsSection(BackupCopy.SECTION) { BackupRows(export, onBackUp, onSaveFile, onStopExport, restore) }
             SettingsSection(DeletionCopy.SECTION) { SettingsAction(DeletionCopy.LET_GO_LINK, onLetGo) }
             SettingsSection(SettingsCopy.ABOUT) {
+                val browser = LocalUriHandler.current
+                SettingsAction(SettingsCopy.PRIVACY_POLICY, {
+                    try {
+                        browser.openUri(SettingsCopy.PRIVACY_POLICY_URL)
+                    } catch (_: IllegalArgumentException) {
+                        // No browser on this phone.
+                    }
+                })
                 Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, Arrangement.SpaceBetween) {
                     SettingsLabel(SettingsCopy.VERSION)
                     BasicText("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = sans(16, 22, Theme.colors.textSecondary))

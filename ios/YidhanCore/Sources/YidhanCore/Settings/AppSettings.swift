@@ -98,6 +98,9 @@ public enum SettingsCopy {
     public static let yourNotes = "Your notes"
     public static let about = "About"
     public static let version = "Version"
+    public static let privacyPolicy = "Privacy policy"
+    /// Opens in the browser. The app itself never requests it.
+    public static let privacyPolicyURL = URL(string: "https://yidhan.vercel.app/privacy")!
 
     /// "0.1.0 (1)".
     public static func versionText(short: String?, build: String?) -> String {
