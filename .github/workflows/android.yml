@@ -15,7 +15,7 @@ name: Android
 
 on:
   push:
-    branches: [main]
+    branches: [main, claude/android-k2-4]
     paths: &paths
       - 'android/**'
       - 'tests/contract-fixtures/**'
