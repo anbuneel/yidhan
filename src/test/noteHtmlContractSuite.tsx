@@ -61,6 +61,12 @@ interface SwiftCase {
 const fixture = (name: string) => readFileSync(resolve(process.cwd(), 'tests/contract-fixtures', name), 'utf8');
 const webCorpus = JSON.parse(fixture('web-note-html.json')) as { schemaMarkOrder: string[]; cases: WebCase[] };
 const swiftCases = (JSON.parse(fixture('swift-note-html.json')) as { cases: SwiftCase[] }).cases;
+/**
+ * One case for each distinct HTML. Swift tests reach the same note in different ways, and
+ * nearly half the cases repeat another's HTML byte for byte; loading it twice proves
+ * nothing more.
+ */
+const swiftLoads = [...new Map([...swiftCases].reverse().map((entry) => [entry.html, entry])).values()].reverse();
 const utf8Hex = (text: string) => Buffer.from(text, 'utf8').toString('hex');
 
 const hasTaskList = (html: string) => html.includes('data-type="taskList"');
@@ -225,7 +231,7 @@ export function defineNoteHtmlContract(part: number, parts: number) {
       for (const entry of swiftCases) expect(utf8Hex(entry.html), entry.name).toBe(entry.htmlUtf8Hex);
     });
 
-    it.each(mine(swiftCases))('$name', async (entry) => {
+    it.each(mine(swiftLoads))('$name', async (entry) => {
       const { editor, onChange, unmount } = await mountEditor(entry.html);
       try {
         if (hasTaskList(entry.html)) {

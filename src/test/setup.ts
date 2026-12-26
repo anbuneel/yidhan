@@ -12,6 +12,21 @@ if (!globalThis.crypto?.subtle) {
   });
 }
 
+// jsdom 27 gives every document its own selector engine, and each engine adds nine listeners
+// to the one test window. `DOMParser` makes a document, so every `sanitizeHtml` call left nine
+// more behind, and adding one scans all the others: the note corpora spent most of their time
+// there. The listeners only record the last focus, key or mouse event for that document's
+// `:focus-visible` and `:active`. No event reaches a parsed document, so its listeners are
+// dropped. The page's own were added before this file runs, and stay. jsdom 29 fixes this but
+// writes `<` in a link address as `&lt;`, which the note HTML corpora do not hold.
+const SELECTOR_ENGINE_HANDLERS = new Set(['_handleFocusEvent', '_handleKeyboardEvent', '_handleMouseEvent']);
+const addWindowListener = window.addEventListener;
+window.addEventListener = function (this: Window, ...args: Parameters<typeof addWindowListener>) {
+  const listener = args[1];
+  if (typeof listener === 'function' && SELECTOR_ENGINE_HANDLERS.has(listener.name)) return;
+  addWindowListener.apply(this, args);
+} as typeof window.addEventListener;
+
 /**
  * Global test setup
  * Provides common mocks and utilities for all tests
