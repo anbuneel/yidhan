@@ -242,7 +242,8 @@ no fingerprint and works while the phone is locked, because the background send 
 
 The JVM has no Keystore, so the tests in `supabase` use one in memory (`FakeKeystore`).
 `KeystoreSealDeviceTest` uses the real one, also with the phone locked. It sets the PIN 1111 and
-takes it away again, so run the device tests on an emulator that has no PIN.
+takes it away again, so run the device tests on an emulator that has no PIN. CI runs the locked part
+on API 28 only: its API 36 image is made for tests and has no lock screen.
 
 ## The Supabase project
 

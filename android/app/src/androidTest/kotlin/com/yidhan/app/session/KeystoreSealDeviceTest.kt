@@ -1,6 +1,7 @@
 package com.yidhan.app.session
 
 import android.app.KeyguardManager
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
@@ -15,6 +16,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.Assume.assumeFalse
 
 /** The stored sign-in's key in the real Keystore, which the JVM does not have. The text is fake. */
 class KeystoreSealDeviceTest {
@@ -53,15 +55,20 @@ class KeystoreSealDeviceTest {
         assertNull(seal.open(sealed), "a new key opened it")
     }
 
-    /** The background send reads and refreshes the sign-in then. */
+    /**
+     * The background send reads and refreshes the sign-in then. An "atd" image, which CI uses for the
+     * newer Android, has no lock screen, so there this runs on API 28 only.
+     */
     @Test
     fun worksWhileThePhoneIsLocked() {
+        val image = "${Build.PRODUCT} ${Build.FINGERPRINT}"
+        assumeFalse("no lock screen on $image", "atd" in image)
         val sealed = assertNotNull(seal.seal("fake"))
         val resealed: String
         shell("locksettings set-pin $PIN")
         try {
             shell("input keyevent ${KeyEvent.KEYCODE_POWER}")
-            assertTrue(waitFor { keyguard.isDeviceLocked }, "the phone did not lock")
+            assertTrue(waitFor { keyguard.isDeviceLocked }, "the phone did not lock: has a PIN ${keyguard.isDeviceSecure}, $image")
             assertEquals("fake", seal.open(sealed))
             // And with a key that is made now, after a refresh that found the old one broken.
             seal.forget()
