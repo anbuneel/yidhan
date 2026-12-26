@@ -70,6 +70,22 @@ cannot be settled, so that note cannot be deleted for good either.
 "Delete all" as a whole.
 
 ---
+## 2026-12-26 — GitHub decides when the web deploys, not Vercel
+
+**Status:** Active
+
+**Why:** Vercel deployed every push to `main`. In seven hours 22 merges deployed, most of
+them with only Android files, each building the same site and each counted against the
+account's 100 deployments a day. Vercel's own skip, the Ignored Build Step, is counted too.
+
+**Decision:** `vercel.json` turns off all of Vercel's automatic deployments. A workflow,
+`deploy-web.yml`, runs on each push to `main` and calls a Vercel Deploy Hook only when a file
+the web build reads changed. `scripts/ci-scope.mjs` holds that rule; any doubt deploys.
+
+**Trade-off:** The deploy now depends on a secret, the hook's URL, and on GitHub Actions
+being up. If the workflow fails, `main` is not deployed until it is run again. Vercel's docs
+do not say that a hook works while automatic deployments are off, so the first merge is the
+test, and the way back is one line in `vercel.json`.
 
 ## 2026-12-26 — A pull request of only unit-test files skips the browser jobs
 

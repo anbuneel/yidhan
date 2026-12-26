@@ -345,7 +345,8 @@ VITE_SUPABASE_ANON_KEY=xxx
 VITE_SENTRY_DSN=...        # optional — leave empty to disable
 ```
 
-Deployed on Vercel, auto-deploying from `main`. `vercel.json` holds the rewrites for
+Deployed on Vercel from `main` by `.github/workflows/deploy-web.yml`, which skips a push
+that changes no web file. `vercel.json` holds the rewrites for
 `/s/*` share routes, app-wide security headers, and no-store cache headers on shared note
 pages. When deploying to a new domain, update Supabase → Authentication → URL
 Configuration (Site URL and Redirect URLs) or OAuth will break.

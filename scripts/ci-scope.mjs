@@ -12,6 +12,8 @@
  * - On a pull request, `browser_tests=false` skips `service-worker`, `perf` and `e2e`.
  *   The files above give false, and so do unit-test files: the unit tests read them and
  *   no browser suite does. The merge to main runs the browser jobs.
+ * - `deploy_web=false` is for deploy-web.yml: a push to main of only files the web build
+ *   does not read. It then leaves Vercel alone.
  *
  * With `--gate` it is the `ci-passed` job: it reads the other jobs' results and fails
  * unless each one succeeded or was skipped by this rule.
@@ -74,6 +76,17 @@ export function needsFullTests(eventName, files) {
 export function needsBrowserTests(eventName, files) {
   if (eventName !== 'pull_request' || !files || files.length === 0) return true;
   return !files.every((file) => isUnreadDoc(file) || isUnreadAppFile(file) || isUnitTestFile(file));
+}
+
+/**
+ * False only on a push whose every file the web build leaves out: docs, app files,
+ * unit-test files and .github/. Anything else deploys, and so does any doubt.
+ */
+export function needsWebDeploy(eventName, files) {
+  if (eventName !== 'push' || !files || files.length === 0) return true;
+  return !files.every(
+    (file) => isUnreadDoc(file) || isUnreadAppFile(file) || isUnitTestFile(file) || file.startsWith('.github/'),
+  );
 }
 
 /**
@@ -161,4 +174,5 @@ if (isMain && process.argv.includes('--gate')) {
   console.error(files ? `${files.length} changed files` : 'Could not list the changed files.');
   console.log(`full_tests=${needsFullTests(eventName, files)}`);
   console.log(`browser_tests=${needsBrowserTests(eventName, files)}`);
+  console.log(`deploy_web=${needsWebDeploy(eventName, files)}`);
 }
