@@ -39,6 +39,9 @@ class DeviceLibraryTest {
             return PulledRows(here).also { beforeRead() }
         }
 
+        var hasAll = false
+        override suspend fun hasAll(userId: LowercaseUuid) = hasAll
+
         override fun note(id: LowercaseUuid): PulledRows {
             calls += "note"
             return PulledRows(here.filter { it.id == id })
@@ -124,6 +127,31 @@ class DeviceLibraryTest {
         device.failure = { LibraryFailure.UNSAFE_DATA }
         library.load().join()
         assertEquals(LibraryState.Failed(LibraryFailure.UNSAFE_DATA), library.state.value)
+
+        // Nor while the next try runs, nor when it cannot tell.
+        val gate = Gate()
+        device.beforeSyncEnds = gate::pass
+        device.failure = { LibraryFailure.OFFLINE }
+        val load = library.load()
+        gate.untilArrived()
+        assertEquals(LibraryState.Loading, library.state.value)
+        gate.open()
+        load.join()
+        assertEquals(LibraryState.Failed(LibraryFailure.OFFLINE), library.state.value)
+    }
+
+    @Test
+    fun `an empty library that has once been whole shows as empty at once`() = sessionTest {
+        device.hasAll = true
+        val gate = Gate()
+        device.beforeSyncEnds = gate::pass
+        val library = library()
+        unlocked(migrated)
+        val load = library.load()
+        gate.untilArrived()
+        assertEquals(LibraryState.Loaded(emptyList(), isRefreshing = true), library.state.value)
+        gate.open()
+        load.join()
     }
 
     @Test

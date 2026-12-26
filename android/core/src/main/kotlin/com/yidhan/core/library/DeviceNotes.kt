@@ -7,7 +7,7 @@ import com.yidhan.core.crypto.LowercaseUuid
  * ([com.yidhan.core.store.EditingPermission]). For any other account the library reads the server,
  * and nothing is stored.
  *
- * [Library] calls it, on the session's thread. Only [notes] may run on any other.
+ * [Library] calls it, on the session's thread. Only [notes] and [hasAll] may run on any other.
  */
 interface DeviceNotes {
     /** Whether [userId]'s library is read from this device. Asked first: nothing is opened for anyone else. */
@@ -16,7 +16,10 @@ interface DeviceNotes {
     /** All of [userId]'s notes as they are here, unsent words included. Opens the store the first time. */
     suspend fun notes(userId: LowercaseUuid): PulledRows
 
-    /** The same for one note, once [notes] has opened the store. Without rows when the note is not here. */
+    /** Whether this device has once had every note. Until then no notes means that they are not here yet. */
+    suspend fun hasAll(userId: LowercaseUuid): Boolean
+
+    /** As [notes] for one note, once that has opened the store. Without rows when the note is not here. */
     fun note(id: LowercaseUuid): PulledRows
 
     /**

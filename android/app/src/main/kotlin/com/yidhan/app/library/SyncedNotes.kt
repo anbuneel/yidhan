@@ -38,6 +38,9 @@ import com.yidhan.store.saveOver
 import com.yidhan.store.standing
 import com.yidhan.store.sync.SyncEngine
 import com.yidhan.store.sync.SyncPause
+import com.yidhan.store.sync.hasWholeLibrary
+import com.yidhan.store.sync.offerConflicts
+import com.yidhan.store.sync.openConflicts
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -167,6 +170,8 @@ class SyncedNotes(
 
     override suspend fun notes(userId: LowercaseUuid): PulledRows = withContext(work) { opened(userId).store.libraryRows() }
 
+    override suspend fun hasAll(userId: LowercaseUuid): Boolean = withContext(work) { opened(userId).store.hasWholeLibrary() }
+
     override fun note(id: LowercaseUuid): PulledRows = checkNotNull(opened).store.libraryRows(id)
 
     override suspend fun sync(userId: LowercaseUuid): LibraryFailure? {
@@ -289,12 +294,35 @@ class SyncedNotes(
         if (words != null) return editor(stored ?: fresh ?: NoteForEditing.new(held.userId, id), words.basedOn)
         val standing = store.standing(id, basedOn = row?.contentHash)
         return when {
-            standing == NoteStanding.InConflict -> NoteView.InConflict(opened.conflicts)
+            standing == NoteStanding.InConflict -> {
+                // Opening the note takes back a "Not now", until the next one.
+                if (!gate.blocksWrites) store.offerConflicts(id)
+                NoteView.InConflict(opened.conflicts)
+            }
             standing == NoteStanding.InTrash || (row == null && fresh == null) -> NoteView.Gone
             gate.blocksWrites -> NoteView.EditingOff
             opening is NoteForEditing.Opening.ReadOnly -> NoteView.ReadOnly(opening.reason)
             else -> editor(stored ?: fresh!!, row?.contentHash)
         }
+    }
+
+    /**
+     * The reader asks for a refresh: [load] is it. The conflicts put off with "Not now" are offered
+     * again, which no other sync may do. Returns the note whose conflict should open now, or null.
+     */
+    suspend fun refresh(load: suspend () -> Unit): LowercaseUuid? {
+        val store = opened?.store
+        // The refresh goes on without this: a database that is behind takes no writes.
+        suspend fun <R> orNull(body: (LocalNoteDatabase) -> R): R? = try {
+            store?.let { withContext(work) { body(it) } }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        orNull { it.offerConflicts() }
+        load()
+        return orNull { it.openConflicts().firstOrNull() }?.takeIf { shown == null && keys.held != null }
     }
 
     /** The reader has settled the open note's conflict. Its screen reads it again, and the choice is sent. */

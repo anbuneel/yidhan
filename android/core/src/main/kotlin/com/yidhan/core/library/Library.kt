@@ -157,11 +157,12 @@ class Library(
         val held = session.keyHolder.held ?: return
         val device = device?.takeIf { it.holds(held.userId) }
         if (device == null && puller == null) return
-        if (state.value is LibraryState.Loaded) updateLoaded { it.copy(isRefreshing = true) } else mutableState.value = LibraryState.Loading
+        val before = state.value
+        if (before is LibraryState.Loaded) updateLoaded { it.copy(isRefreshing = true) } else mutableState.value = LibraryState.Loading
         // A lock can wipe the keys while a read runs. The read then throws, and shows no notes.
         fun isOpen() = session.keyHolder.keys === held.keys
         try {
-            if (device != null) return readDevice(device, held, ::isOpen)
+            if (device != null) return readDevice(device, held, wasUnsafe = before == LibraryState.Failed(LibraryFailure.UNSAFE_DATA), ::isOpen)
             val notes = withContext(work) { LibraryBuilder.build(puller!!.pull(held.userId), held.keys, held.userId) }
             if (!isOpen()) return
             val loaded = LibraryState.Loaded(notes)
@@ -177,8 +178,8 @@ class Library(
         }
     }
 
-    /** The notes that are here show at once, and again after the sync. */
-    private suspend fun readDevice(device: DeviceNotes, held: HeldKeys, isOpen: () -> Boolean) {
+    /** The notes that are here show at once, and again after the sync. After unsafe data nothing shows until a sync has ended well. */
+    private suspend fun readDevice(device: DeviceNotes, held: HeldKeys, wasUnsafe: Boolean, isOpen: () -> Boolean) {
         suspend fun notesHere(): List<LibraryNote> {
             while (true) {
                 val before = refreshes
@@ -194,15 +195,15 @@ class Library(
             show(loaded.copy(open = open?.let { loaded.readable(it.id) ?: it }))
         }
 
-        if (state.value !is LibraryState.Loaded) {
+        if (state.value !is LibraryState.Loaded && !wasUnsafe) {
             val notes = notesHere()
+            val hasAll = notes.isNotEmpty() || device.hasAll(held.userId)
             if (!isOpen()) return
-            // None can mean that they are not here yet, so that waits for the sync.
-            if (notes.isNotEmpty()) publish(notes, isRefreshing = true, failure = null)
+            if (hasAll) publish(notes, isRefreshing = true, failure = null)
         }
         val failure = device.sync(held.userId)
         if (!isOpen()) return
-        if (failure == LibraryFailure.UNSAFE_DATA) return fail(failure)
+        if (failure == LibraryFailure.UNSAFE_DATA || (failure != null && wasUnsafe)) return fail(failure)
         val notes = notesHere()
         if (!isOpen()) return
         if (failure != null && notes.isEmpty() && state.value !is LibraryState.Loaded) fail(failure) else publish(notes, isRefreshing = false, failure)

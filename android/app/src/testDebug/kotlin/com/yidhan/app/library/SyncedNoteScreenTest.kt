@@ -309,6 +309,15 @@ class SyncedNoteScreenTest {
         // "Not now" leaves both, and opening the note asks again.
         compose.onNodeWithText(ConflictCopy.NOT_NOW).performScrollTo().performClick()
         waitFor { !isShown(ConflictCopy.TITLE) }
+        // No sync brings it back, but the reader's own refresh does.
+        app.wait { app.library.load().join() }
+        compose.waitForIdle()
+        compose.onAllNodesWithText(ConflictCopy.TITLE).assertCountEquals(0)
+        compose.onNodeWithContentDescription(LibraryCopy.MENU).performClick()
+        compose.onNodeWithText(LibraryCopy.REFRESH).performClick()
+        waitFor { isShown(ConflictCopy.TITLE) }
+        compose.onNodeWithText(ConflictCopy.NOT_NOW).performScrollTo().performClick()
+        waitFor { !isShown(ConflictCopy.TITLE) }
         compose.onNodeWithText("One").performClick()
         waitFor { isShown(ConflictCopy.TITLE) }
         compose.onNodeWithContentDescription(ConflictCopy.button(ConflictChoice.LOCAL, isDeletedElsewhere = false).spoken).performScrollTo().performClick()

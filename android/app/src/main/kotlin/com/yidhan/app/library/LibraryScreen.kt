@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -68,6 +69,7 @@ import com.yidhan.core.settings.SettingsCopy
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** The library, its reader and the settings, bound to [library]. */
 @Composable
@@ -107,6 +109,7 @@ fun LibraryRoot(
         }
     }
     val notes = tools.notes?.takeIf { it.holds(user) }
+    val scope = rememberCoroutineScope()
     val isLoaded = state is LibraryState.Loaded
     // Words that were not stored when the vault locked: the app opens where they are.
     if (notes != null) LaunchedEffect(notes, isLoaded) {
@@ -116,8 +119,13 @@ fun LibraryRoot(
     }
     kept.SaveableStateProvider("library") {
         LibraryScreen(
-            state, now, onOpen = library::open, onClose = library::close, onLoad = { library.load() }, onLock, onSignOut,
-            search, library.search::setQuery,
+            state, now, onOpen = library::open, onClose = library::close, onLoad = {
+                if (notes == null) library.load() else scope.launch {
+                    val conflict = notes.refresh { library.load().join() }
+                    if (conflict != null && (library.state.value as? LibraryState.Loaded)?.open == null) library.open(conflict)
+                }
+            },
+            onLock, onSignOut, search, library.search::setQuery,
             onSettings = { onSettings(true) },
             view = view,
             onView = {
