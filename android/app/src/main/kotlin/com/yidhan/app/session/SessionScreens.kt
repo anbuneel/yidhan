@@ -1,0 +1,101 @@
+package com.yidhan.app.session
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import com.yidhan.app.LogoMark
+import com.yidhan.core.session.SignInCopy
+import com.yidhan.core.session.UnlockCopy
+
+// The sign-in and unlock screens. Each takes plain values and functions, so the debug gallery
+// can show any state without a server. `SessionRoot` binds them to the session.
+
+/** No Supabase project in this build. Only a developer sees this. */
+@Composable
+fun NotConfiguredScreen() = SessionSheet {
+    SessionTitle("Not configured", Modifier.padding(bottom = 8.dp))
+    SessionBody("This build has no Supabase project, so it cannot sign in. The steps are in docs/setup/android-build.md, under \"The Supabase project\".")
+}
+
+/** Email and password. Google and GitHub come with K6-2. */
+@Composable
+fun SignInScreen(error: String?, isWorking: Boolean, onSignIn: (email: String, password: String) -> Unit) = SessionSheet {
+    val email = rememberTextFieldState()
+    // Not rememberTextFieldState, which writes the text into the activity's saved state.
+    val password = remember { TextFieldState() }
+    val passwordFocus = remember { FocusRequester() }
+    val canSubmit = email.text.isNotBlank() && password.text.isNotEmpty() && !isWorking
+    val submit = { if (canSubmit) onSignIn(email.text.toString(), password.text.toString()) }
+
+    LogoMark(Modifier.padding(bottom = 16.dp).size(44.dp))
+    SessionTitle(SignInCopy.TITLE, Modifier.padding(bottom = 24.dp))
+    SessionField(SignInCopy.EMAIL, email, ContentType.Username, imeAction = ImeAction.Next) { passwordFocus.requestFocus() }
+    Column(Modifier.padding(top = 16.dp, bottom = 20.dp)) {
+        SessionField(SignInCopy.PASSWORD, password, ContentType.Password, Modifier.focusRequester(passwordFocus), isSecret = true, onImeAction = submit)
+    }
+    if (error != null) SessionNotice(error, Modifier.padding(bottom = 16.dp))
+    SessionPrimaryButton(if (isWorking) SignInCopy.BUTTON_BUSY else SignInCopy.BUTTON, submit, isEnabled = canSubmit, isBusy = isWorking)
+}
+
+/** "Unlock your notes". The recovery key and biometrics come with K6-1 and K10-1. */
+@Composable
+fun UnlockScreen(
+    notice: String?,
+    lockoutSeconds: Int?,
+    isWorking: Boolean,
+    onUnlock: (passphrase: CharArray) -> Unit,
+    onSignOut: () -> Unit,
+) = SessionSheet {
+    // Never in the activity's saved state, which Android can write to disk.
+    val passphrase = remember { TextFieldState() }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val canSubmit = passphrase.text.isNotEmpty() && lockoutSeconds == null && !isWorking
+    // The field is empty before the unlock starts, so the text is not on screen while it runs.
+    val submit = { if (canSubmit) onUnlock(passphrase.take()) }
+
+    SessionTitle(UnlockCopy.TITLE, Modifier.padding(bottom = 8.dp))
+    SessionBody(UnlockCopy.BODY, Modifier.padding(bottom = 24.dp))
+    SessionField(
+        UnlockCopy.FIELD_LABEL, passphrase, ContentType.Password, Modifier.focusRequester(focus),
+        placeholder = UnlockCopy.PLACEHOLDER, isSecret = true, onImeAction = submit,
+    )
+    Column(Modifier.padding(top = 16.dp)) {
+        if (notice != null) SessionNotice(notice, Modifier.padding(bottom = 16.dp))
+        val title = when {
+            isWorking -> UnlockCopy.BUTTON_BUSY
+            lockoutSeconds != null -> UnlockCopy.lockedButton(lockoutSeconds)
+            else -> UnlockCopy.BUTTON
+        }
+        SessionPrimaryButton(title, submit, Modifier.padding(bottom = 8.dp), isEnabled = canSubmit, isBusy = isWorking)
+        SessionQuietButton(SignInCopy.SIGN_OUT, onSignOut)
+    }
+}
+
+/** The account has never set a passphrase. Setup is on the web until K6-4. */
+@Composable
+fun NeedsWebSetupScreen(onSignOut: () -> Unit) = SessionSheet {
+    SessionTitle(UnlockCopy.NOT_SET_UP_TITLE, Modifier.padding(bottom = 8.dp))
+    SessionBody(UnlockCopy.NOT_SET_UP_BODY, Modifier.padding(bottom = 24.dp))
+    SessionQuietButton(SignInCopy.SIGN_OUT, onSignOut)
+}
+
+/** Stands where the library goes (K3-2), so lock and sign-out can be tried. */
+@Composable
+fun UnlockedScreen(onLock: () -> Unit, onSignOut: () -> Unit) = SessionSheet {
+    SessionTitle("Your notes are unlocked", Modifier.padding(bottom = 8.dp))
+    SessionBody("This build does not show them yet.", Modifier.padding(bottom = 24.dp))
+    SessionPrimaryButton("Lock now", onLock, Modifier.padding(bottom = 8.dp))
+    SessionQuietButton(SignInCopy.SIGN_OUT, onSignOut)
+}

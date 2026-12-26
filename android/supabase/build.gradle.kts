@@ -1,4 +1,4 @@
-// Every call to Supabase, behind interfaces in core. The K3 sessions fill it.
+// Every call to Supabase, behind interfaces in core.
 plugins {
     alias(libs.plugins.android.library)
 }
@@ -17,9 +17,19 @@ android {
         sourceCompatibility = JavaVersion.toVersion(libs.versions.jvmTarget.get())
         targetCompatibility = JavaVersion.toVersion(libs.versions.jvmTarget.get())
     }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 dependencies {
     api(project(":core"))
+    implementation(libs.androidx.core)
+    implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.ktor.client.okhttp)
+
+    testImplementation(testFixtures(project(":core")))
     testImplementation(libs.kotlin.test.junit)
+    testImplementation(libs.ktor.client.mock)
+    testImplementation(libs.robolectric)
 }

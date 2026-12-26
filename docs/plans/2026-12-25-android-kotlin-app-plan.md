@@ -1,5 +1,5 @@
 Status: ACTIVE
-Last verified: 2026-12-25
+Last verified: 2026-12-26
 
 # Android app in Kotlin
 
@@ -247,15 +247,15 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K0-1 | Contract document, shared fixture path | Opus, medium | PR | cloud | — | done, #413 |
 | K1-1 | Gradle project, empty app, `android.yml`, build guide | Opus, medium | PR | SDK | — | done, #412 |
 | K2-1 | Wire format, keys, key checks, note cipher and hash, Argon2id spike | Opus, high | PR | cloud | K0-1, K1-1 | done, #416 |
-| K2-2 | Vault procedures, recovery key text, passphrase policy | Opus, high | PR | cloud | K2-1 | running |
-| K2-3 | Letters, backup envelope, key memory, three-way CI | Opus, high | PR | cloud | K2-2 | todo |
-| K3-1 | Sign-in, unlock, lock, auto-lock | Opus, medium | PR | SDK | K2-2 | todo |
-| K3-2 | Pull, library, locked cards, `FLAG_SECURE` | Opus, medium | PR | SDK | K3-1 | todo |
+| K2-2 | Vault procedures, recovery key text, passphrase policy | Opus, high | PR | cloud | K2-1 | done, #420 |
+| K2-3 | Letters, backup envelope, key memory, three-way CI | Opus, high | PR | cloud | K2-2 | review, #423 |
+| K3-1 | Sign-in, unlock, lock, auto-lock | Opus, medium | PR | SDK | K2-2 | done, #422 |
+| K3-2 | Pull, library, locked cards, `FLAG_SECURE` | Opus, medium | PR | SDK | K3-1 | running |
 | K3-3 | Renderer: parser and blocks | Opus, medium | Direct after review | SDK | K1-1 | done, #415 |
-| K3-4 | Renderer: marks, lists, task lists, links | Opus, medium | Direct after review | SDK | K3-3 | review, #418 |
+| K3-4 | Renderer: marks, lists, task lists, links | Opus, medium | Direct after review | SDK | K3-3 | done, #418 |
 | K4-1 | The editor spike | Opus, high | Draft PR | device | K1-1 | review, draft #414, phone run deferred |
-| K4-2 | Schema model, serializer, fidelity gate, headless Tiptap gate | Opus, high | PR | cloud | K3-4 | todo |
-| K4-3 | Text view: paragraphs, headings, bold, italic | Opus, medium | PR | SDK | K4-2 | todo |
+| K4-2 | Schema model, serializer, fidelity gate, headless Tiptap gate | Opus, high | PR | cloud | K3-4 | done, #421 |
+| K4-3 | Text view: paragraphs, headings, bold, italic | Opus, medium | PR | SDK | K4-2 | running |
 | K4-4 | Flat lists, paste, title, failed saves | Opus, medium | PR | SDK | K4-3 | todo |
 | K4-5 | Notes and queue tables, encrypted autosave, test-account switch | Opus, high | PR | cloud | K2-3, K3-2 | todo |
 | K5-1 | Schema guard, queue, batches, retries | Opus, high | PR | cloud | K4-5 | todo |
@@ -263,8 +263,8 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K5-3 | Pulls, cursors, membership scans | Opus, high | PR | cloud | K5-2 | todo |
 | K5-4 | Realtime, conflicts, startup hydration | Opus, high | PR | cloud | K5-3 | todo |
 | K5-5 | Background flush, sign-out, the two-device test | Opus, high | PR | SDK | K5-4, K4-4 | todo |
-| K6-1 | Recovery-key unlock, migration, key-check upgrade | Opus, high | PR | SDK | K3-1 | todo |
-| K6-2 | Google and GitHub sign-in | Opus, medium | PR | SDK | K3-1 | todo |
+| K6-1 | Recovery-key unlock, migration, key-check upgrade | Opus, high | PR | SDK | K3-1 | running |
+| K6-2 | Google and GitHub sign-in | Opus, medium | PR | SDK | K3-1 | running |
 | K6-3 | Sign in with Apple through the web flow | Opus, medium | PR | SDK | K6-2 | todo |
 | K6-4 | Account setup on the phone; deletion request and cancel | Opus, high | PR | SDK | K6-1 | todo |
 | K7-1 | Tags, pin, delete, trash | Opus, medium | Direct after review | SDK | K5-5 | todo |
@@ -614,6 +614,15 @@ Learned from the first sessions (2026-12-25):
   commands. Maven Central has answered 429, which Gradle reports as "plugin not
   found"; retry before concluding anything. In `store` and `supabase` the test task is
   `testDebugUnitTest`. Each session adds the libraries it needs to `libs.versions.toml`.
+- When Maven Central answers 429, a local Gradle init script that puts Google's mirror
+  first works: `https://maven-central.storage-download.googleapis.com/maven2`. For
+  Robolectric, also set `robolectric.dependency.repo.url` and `.id` on the test JVM.
+  Keep the script out of the repo.
+- The Claude review runs only when a PR opens, and it did not run on #420, which likely
+  conflicted with `main` at that moment. Merge `main` in just before opening a PR, and
+  check a few minutes later that the review started. If not, ask for it once with an
+  `@claude review` comment.
+- `.gitignore` drops every `*.txt`. A new one under `android/` needs an exception.
 - Never run the `cap:*` npm scripts: they write into `android/`.
 - `main` requires a PR branch to be up to date, so every push to `main` restarts the
   CI of every open PR. The orchestrator pushes plan updates only when it merges a PR.

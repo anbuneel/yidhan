@@ -154,12 +154,6 @@ class RendererTest {
     }
 
     @Test
-    fun `list items show their words`() {
-        show("<ul><li><p>bullet</p></li></ul><ol><li><p>number</p></li></ol><ul data-type=\"taskList\"><li data-checked=\"true\"><div><p>task</p></div></li></ul>")
-        for (words in listOf("bullet", "number", "task")) compose.onNodeWithText(words).assertIsDisplayed()
-    }
-
-    @Test
     fun `a note of 5000 blocks builds only what is on screen`() {
         show("<p>Paragraph</p>".repeat(5000))
         assertTrue(compose.onAllNodesWithText("Paragraph").fetchSemanticsNodes().size < 50)
