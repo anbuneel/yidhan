@@ -108,9 +108,13 @@ if it cannot. `coverage` is skipped with `full-tests`.
 One job that needs every other job. It always runs and always reports. It passes when each
 job succeeded or was skipped by the scope rule, and fails on a failed, cancelled or
 otherwise skipped job (`gateFailures` in `scripts/ci-scope.mjs`, tested in
-`src/test/ciScope.test.ts`). It is the check for branch protection to require: a red suite
-then blocks the merge, and adding or sharding a job needs no settings change. Until the
-setting is changed, `fast-checks` is still the only required check.
+`src/test/ciScope.test.ts`). It is the one check branch protection requires on `main`,
+since 2026-12-26: a red suite blocks the merge, and adding or sharding a job needs no
+settings change. Before that the required check was `fast-checks`, and a pull request
+could merge with failing tests.
+
+It covers `ci.yml` only. `ios.yml` and `android.yml` are not required checks, so look at
+them yourself before merging a change that runs them.
 
 ### database
 
@@ -247,8 +251,8 @@ the same reason as `ios.yml`.
 There is none in `ci.yml`, deliberately. It was removed on 2026-09-07.
 
 The push trigger used to carry `paths-ignore: ['docs/**', '*.md', 'LICENSE']`, which
-conflicted with branch protection. `main` requires the `fast-checks` status, and a
-workflow that never triggers never reports one — so on a docs-only push the check sat in
+conflicted with branch protection. `main` required the `fast-checks` status then (it
+requires `ci-passed` now), and a workflow that never triggers never reports one — so on a docs-only push the check sat in
 **"expected"** forever rather than failing. The push could then only land by bypassing
 the rule, which `enforce_admins: false` silently permitted for the repository owner and
 denied to everyone else, with no way for them to satisfy it. That contradicted the
@@ -257,7 +261,7 @@ denied to everyone else, with no way for them to satisfy it. That contradicted t
 Filtering by path and requiring a status check on the same branch cannot both hold. The
 required check won: a minute of CI on a docs commit is the price of the protection rule
 meaning something. Do not reintroduce `paths-ignore` on the push trigger without also
-removing `fast-checks` from the required checks on `main`.
+removing the required check (`ci-passed`) on `main`.
 
 ## Configuration
 
@@ -276,7 +280,7 @@ on:
 Branch protection on `main` (classic, not a ruleset):
 
 ```json
-"required_status_checks": { "contexts": ["fast-checks"], "strict": true },
+"required_status_checks": { "contexts": ["ci-passed"], "strict": true },
 "enforce_admins": false
 ```
 
@@ -351,6 +355,8 @@ deployments now; to see a branch, run it locally.
 
 ## History
 
+- **2026-12-26**: `ci-passed` is the required check on `main`, in place of `fast-checks`.
+  The up-to-date rule is unchanged.
 - **2026-12-26**: CI made fast. No job waits for `fast-checks`; a newer push cancels a PR's
   older run; `full-tests` is three shards and `coverage` joins their coverage on the PR;
   `ci-passed` is one check for every job; the note HTML contract is eight test files, not

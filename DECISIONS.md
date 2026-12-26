@@ -160,6 +160,7 @@ anything else, or any doubt, runs everything. App files made or copied from the 
 sources run everything: generated theme files, logos, icons and the passphrase word lists.
 `main` still runs the browser jobs on every merge, and the unit tests on an Android merge.
 `ci-passed` is one check that passes only when each job succeeded or this rule skipped it.
+It is the required check on `main`, in place of `fast-checks`, so a failing test blocks a merge.
 `vercel.json` turns off Vercel's automatic deployments for every branch but `main`.
 
 **iOS was left running everything in the first version of this rule (#438).** No reason is
