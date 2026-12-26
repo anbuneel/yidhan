@@ -76,6 +76,11 @@ internal class EditorSelfCheck(
             Keyboard(view).run { adopt(4, 7); connection.commitText("the", 1) }
             expect(EditorSave.Html("<p>see <strong>the</strong> end</p>"), view.takeSave())
         }
+        check("Gboard's correction, a delete and then the new word, keeps the bold") {
+            val view = editor("<p>see <strong>teh</strong></p>", caret = 7)
+            Keyboard(view).correct("teh", "the")
+            expect(EditorSave.Html("<p>see <strong>the&nbsp;</strong></p>"), view.takeSave())
+        }
         check("select all, then type, then undo") {
             val view = editor(NOTES.last())
             view.selectAll()

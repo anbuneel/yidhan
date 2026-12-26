@@ -163,6 +163,21 @@ class EditorEngineTest {
         assertEquals(html, typist.undo().html)
     }
 
+    /** Gboard's correction, letter by letter as the engine sees it. */
+    @Test
+    fun `a corrected word keeps each unchanged letter's marks, and undo returns the old word`() {
+        val html = "<p>a <em>t</em><strong>eh</strong></p><h1>b</h1>"
+        val typist = Typist(html).at(5).change(2, 5, "")
+        typist.engine.correctDeleted()
+        typist.change(2, 2, "the ")
+        assertEquals("<p>a <em>t</em><strong>he </strong></p><h1>b</h1><p></p>", typist.html)
+        assertEquals(html, typist.undo().html)
+        assertEquals("<p>a <em>t</em><strong>he </strong></p><h1>b</h1><p></p>", typist.redo().html)
+        // Nothing was deleted just before, so this is plain typing.
+        typist.engine.correctDeleted()
+        assertEquals("<p>xa <em>t</em><strong>he </strong></p><h1>b</h1><p></p>", typist.at(0).type("x").html)
+    }
+
     @Test
     fun `typing in another place starts another step`() {
         val typist = Typist("<p>one two</p>").at(3).type("x")
@@ -197,7 +212,10 @@ class EditorEngineTest {
                     0, 1 -> typist.at(a).type(pieces.filter { it.length < 2 }.random(random))
                     2 -> typist.select(a, b).change(a, b, pieces.random(random))
                     3 -> typist.at(b).change(a, b, pieces.random(random))
-                    4 -> typist.at(a).hardBreak()
+                    4 -> if (random.nextBoolean()) typist.at(a).hardBreak() else typist.at(b).change(a, b, "").also {
+                        typist.engine.correctDeleted()
+                        typist.change(a, a, pieces.random(random))
+                    }
                     5 -> typist.select(a, b).run { toggleMark(EditableMark.entries.random(random), typist.selection) }
                     6 -> typist.select(a, b).run { setBlock(headings.random(random), typist.selection) }
                     else -> typist.at(a).run { toggleMark(BOLD, typist.selection) }

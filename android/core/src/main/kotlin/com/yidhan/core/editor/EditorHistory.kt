@@ -62,18 +62,31 @@ internal class EditorHistory(private val buffer: EditorBuffer) {
             old.isEmpty() -> at == last.end && before?.isWhitespace() == false
             else -> at + old.length == last.end && new.startsWith(old)
         }
-        val step = done.lastOrNull().takeIf { continues }
-        val open = step?.regions?.firstOrNull { it.holds(region.at, region.at + region.length) }
         val delta = new.length - old.length
-        if (open == null) {
+        if (!continues || !extend(region, delta)) {
             region.length += delta
             begin(selection, region)
-        } else {
-            undone.clear()
-            open.length += delta
-            step.regions.forEach { if (it.at > open.at) it.at += delta }
         }
         typing = Typing(kind, at + new.length)
+    }
+
+    /** Records [new] at [at], in the step that deleted the word it replaces. */
+    fun corrected(selection: TextSelection, region: Region, at: Int, new: String) {
+        if (!extend(region, new.length)) {
+            region.length += new.length
+            begin(selection, region)
+        }
+        typing = Typing(Kind.TYPE, at + new.length)
+    }
+
+    /** Lets the last step cover a change of [delta] characters in [region]. False when it does not reach there. */
+    private fun extend(region: Region, delta: Int): Boolean {
+        val step = done.lastOrNull() ?: return false
+        val open = step.regions.firstOrNull { it.holds(region.at, region.at + region.length) } ?: return false
+        undone.clear()
+        open.length += delta
+        step.regions.forEach { if (it.at > open.at) it.at += delta }
+        return true
     }
 
     /** Adds [added] characters after the last paragraph to the step in progress. Call it before they are added. */

@@ -20,6 +20,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.BaseInputConnection
+import android.view.inputmethod.CorrectionInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
@@ -213,7 +214,7 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
     }
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? =
-        super.onCreateInputConnection(outAttrs)?.let { Connection(com.yidhan.app.editor.TmpLog(it)) }
+        super.onCreateInputConnection(outAttrs)?.let(::Connection)
 
     /**
      * The selection as it was when the keyboard's call came in. Android moves the caret to the
@@ -233,8 +234,34 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
             }
         }
 
+        private var batches = 0
+        private var deletedInBatch = false
+
+        override fun beginBatchEdit(): Boolean {
+            batches++
+            return super.beginBatchEdit()
+        }
+
+        override fun endBatchEdit(): Boolean {
+            batches = maxOf(0, batches - 1)
+            if (batches == 0) deletedInBatch = false
+            return super.endBatchEdit()
+        }
+
+        /** What a keyboard types in the same batch as a delete replaces what it deleted. */
+        private inline fun commit(run: () -> Boolean): Boolean {
+            if (deletedInBatch) engine.correctDeleted()
+            return input(run)
+        }
+
+        /** Gboard on Android 15 deletes the word, sends this, and then commits the new word. */
+        override fun commitCorrection(info: CorrectionInfo?): Boolean {
+            engine.correctDeleted()
+            return super.commitCorrection(info)
+        }
+
         override fun finishComposingText() = input { super.finishComposingText() }
-        override fun commitText(text: CharSequence, cursor: Int) = input { super.commitText(text, cursor) }
+        override fun commitText(text: CharSequence, cursor: Int) = commit { super.commitText(text, cursor) }
         override fun setComposingText(text: CharSequence, cursor: Int) = input { super.setComposingText(text, cursor) }
 
         // Android 13 and later call these forms.
@@ -242,12 +269,13 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
             if (Build.VERSION.SDK_INT >= 33) super.setComposingText(text, cursor, attribute) else super.setComposingText(text, cursor)
         }
 
-        override fun commitText(text: CharSequence, cursor: Int, attribute: TextAttribute?) = input {
+        override fun commitText(text: CharSequence, cursor: Int, attribute: TextAttribute?) = commit {
             if (Build.VERSION.SDK_INT >= 33) super.commitText(text, cursor, attribute) else super.commitText(text, cursor)
         }
 
         /** Some keyboards delete one half of an emoji. A note holding half of one cannot be encrypted, so the other half goes too. */
         override fun deleteSurroundingText(before: Int, after: Int): Boolean {
+            deletedInBatch = batches > 0
             val composing = BaseInputConnection.getComposingSpanStart(text)
             val from = minOf(selection.start, if (composing < 0) Int.MAX_VALUE else composing) - before
             val to = maxOf(selection.end, BaseInputConnection.getComposingSpanEnd(text)) + after
@@ -255,6 +283,11 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
                 if (before > 0 && text.cutsPair(from)) before + 1 else before,
                 if (after > 0 && text.cutsPair(to)) after + 1 else after,
             )
+        }
+
+        override fun deleteSurroundingTextInCodePoints(before: Int, after: Int): Boolean {
+            deletedInBatch = batches > 0
+            return super.deleteSurroundingTextInCodePoints(before, after)
         }
     }
 

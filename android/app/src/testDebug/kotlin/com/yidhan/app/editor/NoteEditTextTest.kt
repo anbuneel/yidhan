@@ -152,6 +152,51 @@ class NoteEditTextTest {
     }
 
     @Test
+    fun `a correction that deletes the word and commits another keeps its marks, in one undo step`() {
+        val view = editorWith("<p>see x</p>")
+        view.setSelection(4)
+        view.toggleMark(BOLD)
+        val keyboard = Keyboard(view)
+        keyboard.commit("teh")
+        keyboard.correct("teh", "the")
+        assertEquals("<p>see <strong>the </strong>x</p>", view.saved())
+        view.undo()
+        assertEquals("<p>see <strong>teh</strong>x</p>", view.saved())
+        view.undo()
+        assertEquals("<p>see x</p>", view.saved())
+        view.redo()
+        view.redo()
+        assertEquals("<p>see <strong>the </strong>x</p>", view.saved())
+    }
+
+    @Test
+    fun `a word deleted and another typed after it is not a correction`() {
+        val view = editorWith("<p>see <strong>teh</strong></p>")
+        view.setSelection(7)
+        val keyboard = Keyboard(view)
+        keyboard.connection.deleteSurroundingText(3, 0)
+        keyboard.commit("x")
+        assertEquals("<p>see x</p>", view.saved())
+        view.undo()
+        assertEquals("<p>see&nbsp;</p>", view.saved())
+    }
+
+    @Test
+    fun `a delete and an insert in one batch are a replacement`() {
+        val view = editorWith("<p>see <strong>teh</strong> x</p>")
+        view.setSelection(7)
+        Keyboard(view).connection.run {
+            beginBatchEdit()
+            deleteSurroundingText(3, 0)
+            commitText("the", 1)
+            endBatchEdit()
+        }
+        assertEquals("<p>see <strong>the</strong> x</p>", view.saved())
+        view.undo()
+        assertEquals(EditorSave.Html("<p>see <strong>teh</strong> x</p>"), view.takeSave())
+    }
+
+    @Test
     fun `a longer or shorter correction, in one call with its space`() {
         val view = editorWith("<p><strong>recieve</strong></p><p><em>definately</em></p>")
         val keyboard = Keyboard(view)
@@ -376,7 +421,7 @@ class NoteEditTextTest {
     }
 
     @Test
-    fun `a letter near the top of a long note does not lay out the rest`() {
+    fun `the layout of a long note is watched quietly`() {
         val view = editorWith(long)
         val plain = showEditor { EditText(it) }.apply { setText(view.text.toString()) }
         fun time(of: EditText): Long {
@@ -389,13 +434,7 @@ class NoteEditTextTest {
         }
         // Recorded, not asserted: this computer is not a phone.
         println("EDITOR long note, ${view.length()} characters, µs per change: editor ${time(view)}, plain EditText ${time(plain)}")
-        // This is what makes it fast. If Android renames the class it looks for, it stops working.
-        var told = 0
-        view.text.setSpan(object : android.text.SpanWatcher {
-            override fun onSpanAdded(text: android.text.Spannable?, what: Any?, start: Int, end: Int) = Unit
-            override fun onSpanRemoved(text: android.text.Spannable?, what: Any?, start: Int, end: Int) = Unit
-            override fun onSpanChanged(text: android.text.Spannable?, what: Any?, a: Int, b: Int, c: Int, d: Int) { told++ }
-        }, 0, view.length(), 0)
+        // QuietEditable makes it fast. If Android renames this class, it stops working.
         val watchers = Class.forName("android.text.DynamicLayout\$ChangeWatcher")
         assertEquals(1, view.text.getSpans(0, view.length(), watchers).size)
     }

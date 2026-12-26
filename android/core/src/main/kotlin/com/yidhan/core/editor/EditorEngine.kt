@@ -25,6 +25,11 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
     /** The marks the next letter typed at [Pending.at] takes: ProseMirror's stored marks. */
     private var pending: Pending? = null
     private var change: Change? = null
+
+    /** The word a keyboard just deleted, while what it types next could be a correction of it. */
+    private var deleted: Change? = null
+    private var correcting = false
+
     /** The note was stored as nothing at all, not as an empty paragraph, and stays so while it is empty. */
     private var emptyIsNoBlocks = false
 
@@ -43,7 +48,12 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         val charBefore: Char?,
         val selection: TextSelection,
         val region: EditorHistory.Region,
+        /** This is the second half of a correction, and [old] was deleted in the first half. */
+        val corrects: Boolean = false,
     ) {
+        fun correctedAt(region: EditorHistory.Region) =
+            Change(start, old, oldMarks, firstBlock, blockAfter, marksBefore, charBefore, selection, region, corrects = true)
+
         fun endsParagraph(i: Int) = old[i] == '\n' && oldMarks[i] and MarkBits.BREAK == 0
 
         /** The marks of the character before place [i] of [old], or null at the start of a paragraph. */
@@ -60,6 +70,7 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
     internal fun load(document: EditableDocument) {
         history.clear()
         pending = null
+        deleted = null
         emptyIsNoBlocks = document.blocks.isEmpty()
         buffer.show(EditorText.of(document))
     }
@@ -76,6 +87,13 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
 
     /** Before [count] characters at [at] are replaced by someone other than the engine. */
     fun willChange(at: Int, count: Int, selection: TextSelection) {
+        val word = deleted?.takeIf { correcting && count == 0 && it.start == at }
+        deleted = null
+        correcting = false
+        if (word != null) {
+            change = word.correctedAt(history.capture(at, at))
+            return
+        }
         val old = buffer.text.substring(at, at + count)
         val start = buffer.paragraphStart(at)
         change = Change(
@@ -91,6 +109,15 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         )
     }
 
+    /**
+     * The keyboard will now type what replaces the word it just deleted. Gboard corrects a word
+     * this way on Android 15. The new letters take the old ones' marks, and undo brings the old
+     * word back in one step.
+     */
+    fun correctDeleted() {
+        correcting = deleted != null
+    }
+
     /** After that change, which put [count] characters there. Returns false when it changed nothing. */
     fun didChange(count: Int): Boolean {
         val change = change ?: return false
@@ -101,7 +128,7 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         buffer.setMarks(change.start, marks)
         setBlocks(change, new, marks, prefix, suffix)
         // A keyboard often sends the word it already sent. That is no edit, and no undo step.
-        if (new == change.old) return false
+        if (new == change.old && !change.corrects) return false
 
         val at = change.start + prefix
         val inserted = new.substring(prefix, new.length - suffix)
@@ -113,7 +140,9 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
                 change.marksAfter(prefix)?.let { Pending(at, it) }
             else -> null
         }
-        history.typed(change.selection, change.region, change.start, change.old, new, change.charBefore)
+        if (change.corrects) history.corrected(change.selection, change.region, change.start, new)
+        else history.typed(change.selection, change.region, change.start, change.old, new, change.charBefore)
+        if (new.isEmpty() && change.selection.isCaret && change.blockAfter.isEmpty()) deleted = change
         addTrailingParagraph()
         return true
     }
@@ -265,6 +294,7 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
             }
         }
         if (after.contentEquals(before)) return false
+        deleted = null
         history.begin(selection, history.capture(range.start, range.end))
         buffer.setMarks(range.start, after)
         pending = null
@@ -285,6 +315,7 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
     fun setBlock(block: EditorBlock, selection: TextSelection): Boolean {
         val starts = selectedParagraphs(selection)
         if (starts.all { buffer.block(it) == block }) return false
+        deleted = null
         history.begin(selection, history.capture(starts.first(), starts.last()))
         for (start in starts) buffer.setBlock(start, buffer.paragraphEnd(start), block)
         addTrailingParagraph()
@@ -313,6 +344,7 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         val at = range.start
         val start = buffer.paragraphStart(at)
         val block = buffer.block(start)
+        deleted = null
         val keepsMarks = pending?.at == at || buffer.paragraphStart(range.end) < range.end
         val marks = typingMarks(at)
         val region = history.capture(at, range.end)
@@ -343,10 +375,12 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         buffer.setBlock(end + 1, end + 1, EditorBlock.Paragraph)
     }
 
-    /** Forgets a mark switched on at a caret that has moved away. */
+    /** Forgets a mark switched on, or a word deleted, at a caret that has moved away. */
     fun caretMoved(to: Int) {
         // During a change the caret moves before the letters are looked at.
-        if (change == null && pending?.at != to) pending = null
+        if (change != null) return
+        if (pending?.at != to) pending = null
+        if (deleted?.start != to) deleted = null
     }
 
     // Undo
@@ -355,8 +389,13 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
     val canRedo: Boolean get() = history.canRedo
 
     /** Takes the last step back. [selection] is the one now; returns the one to set, or null when there is no step. */
-    fun undo(selection: TextSelection): TextSelection? = history.undo(selection).also { pending = null }
-    fun redo(selection: TextSelection): TextSelection? = history.redo(selection).also { pending = null }
+    fun undo(selection: TextSelection): TextSelection? = history.undo(selection).also { forget() }
+    fun redo(selection: TextSelection): TextSelection? = history.redo(selection).also { forget() }
+
+    private fun forget() {
+        pending = null
+        deleted = null
+    }
 
     private companion object {
         /** The marks of a letter typed next to this character: a hard break passes on its marks, not that it is a break. */
