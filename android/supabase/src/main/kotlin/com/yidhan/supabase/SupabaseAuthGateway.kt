@@ -11,6 +11,7 @@ import com.yidhan.core.session.SignedInUser
 import com.yidhan.core.store.EditingPermission
 import com.yidhan.core.store.TestAccountSetting
 import com.yidhan.core.sync.NoteWriteServer
+import com.yidhan.core.sync.PullServer
 import com.yidhan.core.sync.SchemaVersionReader
 import com.yidhan.core.vault.AccountMetadata
 import com.yidhan.core.vault.AccountMetadataReader
@@ -59,7 +60,11 @@ class SupabaseAuthGateway internal constructor(
      * that user edit.
      */
     fun noteWriteServer(userId: LowercaseUuid, testAccount: TestAccountSetting): NoteWriteServer? =
-        if (EditingPermission.allowsEditing(userId, testAccount)) SupabaseNoteWriteServer(api, sessions, userId) else null
+        if (EditingPermission.allowsEditing(userId, testAccount)) SupabaseNoteWriteServer(api, SyncRequests(sessions, userId)) else null
+
+    /** Reads what changed in [userId]'s notes and tags, for the store. Null as for [noteWriteServer]. */
+    fun pullServer(userId: LowercaseUuid, testAccount: TestAccountSetting): PullServer? =
+        if (EditingPermission.allowsEditing(userId, testAccount)) SupabasePullServer(api, SyncRequests(sessions, userId)) else null
 
     override suspend fun restoreSession(): SignedInUser? {
         val stored = sessions.current() ?: return null

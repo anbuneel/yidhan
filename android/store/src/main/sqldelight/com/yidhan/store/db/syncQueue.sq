@@ -67,6 +67,10 @@ SELECT count(*) FROM syncQueue WHERE status = ?;
 isQueued:
 SELECT EXISTS (SELECT 1 FROM syncQueue WHERE entityType = :entityType AND entityId = :entityId);
 
+-- Every entity with a change that waits, blocked ones too.
+queuedIds:
+SELECT DISTINCT entityId FROM syncQueue WHERE entityType = ?;
+
 -- What else waits for an entity, blocked changes too.
 otherOperations:
 SELECT operation FROM syncQueue WHERE entityType = :entityType AND entityId = :entityId AND id <> :exceptId;
