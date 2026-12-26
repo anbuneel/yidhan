@@ -25,3 +25,6 @@ CREATE TABLE noteTags (
 );
 
 CREATE INDEX noteTags_tagId ON noteTags (tagId);
+
+markLinkSynced:
+UPDATE noteTags SET syncStatus = 'synced', lastSyncedAt = :now WHERE noteId = :noteId AND tagId = :tagId;

@@ -5,6 +5,7 @@ import com.yidhan.core.library.NotePuller
 import com.yidhan.core.session.AuthGateway
 import com.yidhan.core.session.AuthGatewayException
 import com.yidhan.core.session.SignedInUser
+import com.yidhan.core.sync.SchemaVersionReader
 import com.yidhan.core.vault.AccountMetadata
 import com.yidhan.core.vault.AccountMetadataReader
 import com.yidhan.core.vault.AccountMetadataStore
@@ -37,6 +38,9 @@ class SupabaseAuthGateway internal constructor(
 
     /** Reads the notes with the same session. */
     val notePuller: NotePuller = SupabaseNotePuller(api, sessions)
+
+    /** Reads the database's migration level with the same session. The answer goes to the app's `SchemaGate`. */
+    val schemaVersionReader: SchemaVersionReader = SupabaseSchemaVersionReader(api, sessions)
 
     override suspend fun restoreSession(): SignedInUser? {
         val stored = sessions.current() ?: return null

@@ -32,11 +32,12 @@ sqldelight {
 
 dependencies {
     api(project(":core"))
+    implementation(libs.kotlinx.coroutines.core)
     implementation(libs.sqldelight.android.driver)
 
     testImplementation(testFixtures(project(":core")))
     testImplementation(libs.kotlin.test.junit)
-    testImplementation(libs.kotlinx.coroutines.core)
+    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.sqldelight.jvm.driver)
 }
