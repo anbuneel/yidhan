@@ -16,7 +16,7 @@ class CopiedText private constructor(val text: String, val html: String) {
             // Words from inside one item are no list to another app. An editor reads the item from the context.
             val body = if (item == null) blocks else listOf(EditorBlock.Paragraph)
             val html = NoteHtmlSerializer.serialize(EditorText(content.text, content.marks, body).document())
-            return CopiedText(content.text, EditorHtml.withContext(html, depth(body.first()), depth(body.last()), item?.kind))
+            return CopiedText(content.text, EditorHtml.withContext(html, depth(body.first()), depth(body.last()), item))
         }
 
         /** How many nodes ProseMirror opens to reach the text: the paragraph, and a list and an item for each level. */
@@ -35,7 +35,7 @@ class CopiedText private constructor(val text: String, val html: String) {
                 val path = tree.path(i) ?: continue
                 val goesOn = first.size > path.size && first.isIn(path) && path.last().kind == first.last().kind
                 new[path] = if (goesOn) listOf(first.last()) else new[path.dropLast(1)].orEmpty() + path.last()
-                tree.blocks[i] = Item(new.getValue(path))
+                tree.blocks[i] = (tree.blocks[i] as Item).movedTo(new.getValue(path))
             }
             tree.repair()
             return tree.blocks
@@ -49,17 +49,20 @@ class CopiedText private constructor(val text: String, val html: String) {
  * keeps its lists and its spaces between the two.
  */
 internal object EditorHtml {
-    /** [list] is the kind of the list the text comes from an item of, when the HTML does not say so. */
-    class Context(val list: ListKind?)
+    /** [list] is the kind of the list the text comes from an item of, when the HTML does not say so, and [checked] the item's tick. */
+    class Context(val list: ListKind?, val checked: Boolean = false)
 
     private const val ATTRIBUTE = "data-pm-slice"
     private val VALUE = Regex("$ATTRIBUTE\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')")
 
-    fun withContext(html: String, start: Int, end: Int, list: ListKind?): String {
-        val around = when (list) {
+    private val TICK = Regex("(?:\"|&quot;)checked(?:\"|&quot;):true")
+
+    fun withContext(html: String, start: Int, end: Int, item: Item?): String {
+        val around = when (item?.kind) {
             null -> ""
             ListKind.BULLET -> "\"bulletList\",null,\"listItem\",null"
             ListKind.ORDERED -> "\"orderedList\",null,\"listItem\",null"
+            ListKind.TASK -> "\"taskList\",null,\"taskItem\",{\"checked\":${item.checked}}"
         }
         return html.replaceFirst(">", " $ATTRIBUTE=\"$start $end [${around.replace("\"", "&quot;")}]\">")
     }
@@ -68,7 +71,8 @@ internal object EditorHtml {
     fun contextOf(html: String): Context? {
         val match = VALUE.find(html) ?: return null
         val around = match.groupValues[1] + match.groupValues[2]
-        val kinds = mapOf("bulletList" to ListKind.BULLET, "taskList" to ListKind.BULLET, "orderedList" to ListKind.ORDERED)
-        return Context(kinds.maxByOrNull { around.lastIndexOf(it.key) }?.takeIf { it.key in around }?.value)
+        val kinds = mapOf("bulletList" to ListKind.BULLET, "taskList" to ListKind.TASK, "orderedList" to ListKind.ORDERED)
+        val (name, list) = kinds.maxBy { around.lastIndexOf(it.key) }.takeIf { it.key in around } ?: return Context(null)
+        return Context(list, list == ListKind.TASK && TICK.containsMatchIn(around.substringAfterLast(name)))
     }
 }

@@ -86,5 +86,5 @@ fun NoteEditor(editor: NoteEditText, modifier: Modifier = Modifier, title: NoteT
 private val editorColors: EditorColors
     @Composable @ReadOnlyComposable
     get() = Theme.colors.run {
-        EditorColors(textNote.toArgb(), textPrimary.toArgb(), accent.toArgb(), accent.copy(alpha = 0.25f).toArgb(), textPlaceholder.toArgb())
+        EditorColors(textNote.toArgb(), textPrimary.toArgb(), accent.toArgb(), accent.copy(alpha = 0.25f).toArgb(), textPlaceholder.toArgb(), textTertiary.toArgb(), onAccent.toArgb())
     }

@@ -25,9 +25,19 @@ sealed interface EditorBlock {
      * A list item. [path] is the lists it is in, outermost first and its own last. Items with the
      * same path are items of one list. An item whose path is one level longer than the item before
      * it starts a list nested in that item. [ListTree] keeps the paths a tree.
+     *
+     * Two items of one checklist can differ in [checked], so ask whether they share a list by [path].
      */
-    data class Item(val path: List<ListLevel>) : EditorBlock {
+    data class Item(val path: List<ListLevel>, val checked: Boolean = false) : EditorBlock {
+        init {
+            require(!checked || kind == ListKind.TASK) { "only a checklist's item has a tick" }
+        }
+
         val kind: ListKind get() = path.last().kind
+        val unchecked: Item get() = if (checked) Item(path) else this
+
+        /** The item in another list. It keeps its tick only in a checklist, so a tick never comes back later. */
+        fun movedTo(path: List<ListLevel>) = Item(path, checked && path.last().kind == ListKind.TASK)
     }
 }
 
@@ -36,7 +46,9 @@ sealed interface EditorBlock {
  * stay two (`<ul>…</ul><ul>…</ul>`). A list is always in one piece, with nothing but what is
  * nested in it between its items.
  */
-data class ListLevel(val kind: ListKind, val list: Int)
+data class ListLevel(val kind: ListKind, val list: Int) {
+    val isTask: Boolean get() = kind == ListKind.TASK
+}
 
 /** Whether an item with this path is in the list [list] ends with: an item of it, or nested in one. */
 fun List<ListLevel>.isIn(list: List<ListLevel>): Boolean = size >= list.size && list.indices.all { this[it] == list[it] }
@@ -83,7 +95,7 @@ class EditorText(val text: String, val marks: IntArray, val blocks: List<EditorB
                         if (open.isEmpty()) out += model else open.last().nested += model
                         open += list
                     }
-                    open.last().add(content)
+                    open.last().add(content, block.checked)
                 }
             }
         }
@@ -97,9 +109,9 @@ class EditorText(val text: String, val marks: IntArray, val blocks: List<EditorB
         /** The lists nested in the last item. */
         var nested = mutableListOf<EditableBlock.ItemList>()
 
-        fun add(content: List<EditableInline>) {
+        fun add(content: List<EditableInline>, checked: Boolean) {
             nested = mutableListOf()
-            items += EditableListItem(content, nested)
+            items += EditableListItem(content, nested, checked)
         }
     }
 
@@ -146,10 +158,10 @@ class EditorText(val text: String, val marks: IntArray, val blocks: List<EditorB
             }
             var lists = 0
             fun list(list: EditableBlock.ItemList, around: List<ListLevel>) {
-                val item = EditorBlock.Item(around + ListLevel(list.kind, ++lists))
-                for ((content, nested) in list.items) {
-                    paragraph(item, content)
-                    nested.forEach { list(it, item.path) }
+                val path = around + ListLevel(list.kind, ++lists)
+                for (item in list.items) {
+                    paragraph(EditorBlock.Item(path, item.checked), item.content)
+                    item.lists.forEach { list(it, path) }
                 }
             }
             for (block in document.blocks) {

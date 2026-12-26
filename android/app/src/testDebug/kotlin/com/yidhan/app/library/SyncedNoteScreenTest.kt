@@ -28,6 +28,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.yidhan.app.editor.Keyboard
 import com.yidhan.app.editor.NoteEditText
+import com.yidhan.app.editor.done
+import com.yidhan.app.editor.tapBox
+import com.yidhan.app.editor.task
+import com.yidhan.app.editor.tl
 import com.yidhan.app.editor.NoteTitleEditText
 import com.yidhan.app.session.SessionRoot
 import com.yidhan.app.session.testTools
@@ -199,7 +203,13 @@ class SyncedNoteScreenTest {
         compose.runOnIdle { editor.setSelection(0, 5) }
         press(EditorCommandCopy.heading(HeadingLevel.TWO))
         press(EditorCommandCopy.ITALIC)
-        val edited = "<h2><em>plain</em></h2><ul><li><p>first</p><ul><li><p><strong>second</strong></p></li></ul></li></ul><p></p>"
+        val edited = "<h2><em>plain</em></h2>${tl(task("first", lists = tl(done("<strong>second</strong>"))))}<p></p>"
+        compose.runOnIdle { editor.setSelection(8) }
+        press(EditorCommandCopy.CHECKLIST)
+        command(EditorCommandCopy.CHECKLIST).assertIsOn()
+        command(EditorCommandCopy.BULLET_LIST).assertIsOff()
+        command(EditorCommandCopy.OUTDENT).assertIsEnabled()
+        compose.runOnIdle { editor.tapBox(12) }
         compose.runOnIdle { assertEquals(edited, editor.html()) }
         press(EditorCommandCopy.UNDO)
         press(EditorCommandCopy.REDO)

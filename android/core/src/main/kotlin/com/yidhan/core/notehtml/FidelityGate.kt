@@ -8,9 +8,6 @@ enum class ReadOnlyReason {
     // The web editor writes these and Android does not edit them yet. Each goes, or gets
     // narrower, in the K8 session named.
 
-    /** A checklist (K8-2). */
-    TASK_LIST,
-
     /** Underline, strikethrough, inline code or highlight (K8-3). */
     MARK,
 
@@ -43,7 +40,7 @@ enum class ReadOnlyReason {
     /** `<h4>` to `<h6>`. */
     HEADING_LEVEL,
 
-    /** `<ul></ul>` or `<ol></ol>`. */
+    /** `<ul></ul>` or `<ol></ol>`, or a checklist with no items. */
     EMPTY_LIST,
 
     /** A list more than [MAX_LIST_DEPTH] levels deep. */
@@ -118,9 +115,7 @@ object FidelityGate {
             val level = HeadingLevel.of(block.level) ?: refuse(ReadOnlyReason.HEADING_LEVEL)
             EditableBlock.Heading(level, textBlock(block.attributes, block.content))
         }
-        is BulletList -> list(ListKind.BULLET, block.attributes, block.items, depth = 1)
-        is OrderedList -> list(ListKind.ORDERED, block.attributes, block.items, depth = 1)
-        is TaskList -> refuse(ReadOnlyReason.TASK_LIST)
+        is BulletList, is OrderedList, is TaskList -> list(block, depth = 1)!!
         is Blockquote -> refuse(ReadOnlyReason.BLOCKQUOTE)
         is CodeBlock -> refuse(ReadOnlyReason.CODE_BLOCK)
         is HorizontalRule -> refuse(ReadOnlyReason.HORIZONTAL_RULE)
@@ -128,26 +123,31 @@ object FidelityGate {
         is LooseInline -> refuse(ReadOnlyReason.LOOSE_CONTENT)
     }
 
-    private fun list(kind: ListKind, attributes: List<HtmlAttribute>, items: List<ListItem>, depth: Int): EditableBlock.ItemList {
+    /** The list [block] is, or null when it is no list. */
+    private fun list(block: NoteBlock, depth: Int): EditableBlock.ItemList? = when (block) {
+        is BulletList -> list(ListKind.BULLET, block.attributes, block.items, depth) { item(it.attributes, it.blocks, depth) }
+        is OrderedList -> list(ListKind.ORDERED, block.attributes, block.items, depth) { item(it.attributes, it.blocks, depth) }
+        // The byte compare checks the values of these attributes, the label, the box and the `div`.
+        is TaskList -> list(ListKind.TASK, block.attributes.without("data-type"), block.items, depth) {
+            item(it.attributes.without("data-type", "data-checked"), it.blocks, depth, it.isChecked)
+        }
+        else -> null
+    }
+
+    private fun <T> list(kind: ListKind, attributes: List<HtmlAttribute>, items: List<T>, depth: Int, item: (T) -> EditableListItem): EditableBlock.ItemList {
         if (depth > MAX_LIST_DEPTH) refuse(ReadOnlyReason.LIST_DEPTH)
         refuseAny(attributes)
         if (items.isEmpty()) refuse(ReadOnlyReason.EMPTY_LIST)
-        return EditableBlock.ItemList(kind, items.map { item(it, depth) })
+        return EditableBlock.ItemList(kind, items.map(item))
     }
 
-    private fun item(item: ListItem, depth: Int): EditableListItem {
-        refuseAny(item.attributes)
-        val paragraph = item.blocks.firstOrNull() as? Paragraph ?: refuse(ReadOnlyReason.LIST_ITEM_CONTENT)
+    private fun List<HtmlAttribute>.without(vararg names: String) = filter { it.name !in names }
+
+    private fun item(attributes: List<HtmlAttribute>, blocks: List<NoteBlock>, depth: Int, checked: Boolean = false): EditableListItem {
+        refuseAny(attributes)
+        val paragraph = blocks.firstOrNull() as? Paragraph ?: refuse(ReadOnlyReason.LIST_ITEM_CONTENT)
         val content = textBlock(paragraph.attributes, paragraph.content)
-        val lists = item.blocks.drop(1).map {
-            when (it) {
-                is BulletList -> list(ListKind.BULLET, it.attributes, it.items, depth + 1)
-                is OrderedList -> list(ListKind.ORDERED, it.attributes, it.items, depth + 1)
-                is TaskList -> refuse(ReadOnlyReason.TASK_LIST)
-                else -> refuse(ReadOnlyReason.LIST_ITEM_CONTENT)
-            }
-        }
-        return EditableListItem(content, lists)
+        return EditableListItem(content, blocks.drop(1).map { list(it, depth + 1) ?: refuse(ReadOnlyReason.LIST_ITEM_CONTENT) }, checked)
     }
 
     /** A paragraph's or heading's content. */

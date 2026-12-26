@@ -75,6 +75,7 @@ fun EditorToolbar(editor: NoteEditText, modifier: Modifier = Modifier) {
             Divider()
             Choice(EditorCommandCopy.BULLET_LIST, state.list == ListKind.BULLET, { editor.toggleList(ListKind.BULLET) }) { Symbol(R.drawable.ic_list, it) }
             Choice(EditorCommandCopy.NUMBERED_LIST, state.list == ListKind.ORDERED, { editor.toggleList(ListKind.ORDERED) }) { Symbol(R.drawable.ic_list_numbered, it) }
+            Choice(EditorCommandCopy.CHECKLIST, state.list == ListKind.TASK, { editor.toggleList(ListKind.TASK) }) { Symbol(R.drawable.ic_checklist, it) }
             Command(EditorCommandCopy.INDENT, R.drawable.ic_indent, state.canIndent, editor::indent)
             Command(EditorCommandCopy.OUTDENT, R.drawable.ic_outdent, state.list != null, editor::outdent)
             Divider()

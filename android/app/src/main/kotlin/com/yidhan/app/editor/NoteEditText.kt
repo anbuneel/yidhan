@@ -11,6 +11,7 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.os.Bundle
 import android.text.Editable
 import android.text.InputType
 import android.text.Spanned
@@ -24,7 +25,11 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
+import android.view.MotionEvent
+import android.view.SoundEffectConstants
 import android.view.View
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.CorrectionInfo
 import android.view.inputmethod.EditorInfo
@@ -34,8 +39,10 @@ import android.view.inputmethod.InputMethodManager
 import android.view.inputmethod.TextAttribute
 import android.widget.EditText
 import android.widget.Toast
+import com.yidhan.app.R
 import com.yidhan.core.editor.EditableNote
 import com.yidhan.core.editor.EditorBlock
+import com.yidhan.core.editor.EditorCommandCopy
 import com.yidhan.core.editor.EditorEngine
 import com.yidhan.core.editor.EditorSave
 import com.yidhan.core.editor.EditorSession
@@ -146,7 +153,17 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
     fun setParagraph() = command { engine.setBlock(EditorBlock.Paragraph, selection) }
 
     /** Makes the selected paragraphs items of this list, or plain again if they all are. */
-    fun toggleList(kind: ListKind) = command { engine.toggleList(kind, selection); true }
+    fun toggleList(kind: ListKind) = command { engine.toggleList(kind, selection) }
+
+    /**
+     * Ticks or unticks the box of the checklist item [at] is in. It is an edit like any other, saved and
+     * undone, but the caret stays and no keyboard opens. A word being composed ends, so that the tick
+     * is saved without waiting for it.
+     */
+    internal fun toggleTask(at: Int) {
+        if (isComposing()) settle()
+        command { engine.toggleTask(at, selection) }
+    }
 
     /** Nests the selected items one level deeper. Tab does it too, and types nothing anywhere: a tab would be saved as a space. */
     fun indent() = command { engine.sinkItems(selection) }
@@ -332,6 +349,62 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
+    // Task boxes. They are drawn beside the text, so a touch on one is looked for here, before Android
+    // takes it for the caret.
+
+    /** The start of the item whose box a finger is on, from its touch until it lifts or scrolls away. */
+    private var touchedBox: Int? = null
+
+    /**
+     * The start of the checklist item whose box is at this point of the view, or null. The target reaches
+     * past the box on the outer side and up and down, and never onto the item's words.
+     */
+    private fun boxAt(x: Float, y: Float): Int? {
+        val layout = layout ?: return null
+        val row = y - totalPaddingTop
+        if (row < 0 || row >= layout.height) return null
+        val line = layout.getLineForVertical(row.toInt())
+        val start = layout.getLineStart(line)
+        val span = text.getSpans(start, start, BlockSpan::class.java).firstOrNull { text.getSpanStart(it) == start && !it.isEmpty } ?: return null
+        if ((span.block as? EditorBlock.Item)?.kind != ListKind.TASK) return null
+        val density = resources.displayMetrics.density
+        // The gap below the last item is a tall one.
+        if (row > layout.getLineBaseline(line) + style.line(span.block).descent + 8 * density) return null
+        val fromEdge = if (layout.getParagraphDirection(line) > 0) x - totalPaddingLeft else width - totalPaddingRight - x
+        val gap = style.markerGap(ListKind.TASK)
+        val end = span.getLeadingMargin(true) - gap
+        return start.takeIf { fromEdge >= end - style.boxSize - BOX_REACH * density && fromEdge < end + gap / 2f }
+    }
+
+    @SuppressLint("ClickableViewAccessibility") // The box is no click on the view. A screen reader has an action for it, below.
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val isDown = event.actionMasked == MotionEvent.ACTION_DOWN
+        if (isDown) touchedBox = if (event.isButtonPressed(MotionEvent.BUTTON_SECONDARY)) null else boxAt(event.x, event.y)
+        val box = touchedBox ?: return super.onTouchEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) touchedBox = null
+        if (event.actionMasked == MotionEvent.ACTION_UP && boxAt(event.x, event.y) == box) {
+            playSoundEffect(SoundEffectConstants.CLICK)
+            toggleTask(box)
+        }
+        return true
+    }
+
+    /** A screen reader cannot reach a box, so the note offers Check or Uncheck while the caret is in a checklist's item. */
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        if (session == null || selectionStart < 0) return
+        val item = (typingState.block as? EditorBlock.Item)?.takeIf { it.kind == ListKind.TASK } ?: return
+        info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.toggle_task, if (item.checked) EditorCommandCopy.UNCHECK else EditorCommandCopy.CHECK))
+    }
+
+    override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
+        if (action != R.id.toggle_task) return super.performAccessibilityAction(action, arguments)
+        toggleTask(selection.start)
+        // The action has another name now.
+        sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+        return true
+    }
+
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? =
         super.onCreateInputConnection(outAttrs)?.let(::Connection)
 
@@ -482,6 +555,8 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
     }
 
     private companion object {
+        /** How far past a task box a touch still counts, in dp. */
+        const val BOX_REACH = 20
         const val TOO_LONG_TO_COPY = "Could not copy. Select less and try again."
     }
 }

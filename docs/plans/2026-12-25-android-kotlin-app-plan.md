@@ -264,7 +264,7 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K5-2 | Note and tag writes | Opus, high | PR | cloud | K5-1 | done, #443 |
 | K5-3 | Pulls, cursors, membership scans | Opus, high | PR | cloud | K5-2 | done, #445 |
 | K5-4 | Realtime, conflicts, startup hydration | Opus, high | PR | cloud | K5-3 | done, #447 |
-| K5-5 | Background flush, sign-out, the two-device test | Opus, high | PR | SDK | K5-4, K4-6 | running |
+| K5-5 | Background flush, sign-out, the two-device test | Opus, high | PR | SDK | K5-4, K4-6 | review, #450 |
 | K6-1 | Recovery-key unlock, migration, key-check upgrade | Opus, high | PR | SDK | K3-1 | done, #425 |
 | K6-2 | Google and GitHub sign-in | Opus, medium | PR | SDK | K3-1 | done, #437 |
 | K6-3 | Sign in with Apple through the web flow | Opus, medium | PR | SDK | K6-2 | todo |
@@ -274,8 +274,8 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K7-3 | Letters | Opus, high | PR | SDK | K5-5 | todo |
 | K7-4 | JSON export, share as PDF, print, settings, the List view | Opus, medium | Direct after review | SDK | K3-2 | done, #437 |
 | K8-1 | Nested bullet and numbered lists | Opus, medium | PR | SDK | K4-4 | done, #446 |
-| K8-2 | Checklists | Opus, medium | PR | SDK | K8-1 | running |
-| K8-3 | Underline, strikethrough, inline code, highlight, links | Opus, medium | PR | SDK | K8-2 | todo |
+| K8-2 | Checklists | Opus, medium | PR | SDK | K8-1 | done, #449 |
+| K8-3 | Underline, strikethrough, inline code, highlight, links | Opus, medium | PR | SDK | K8-2 | running |
 | K8-4 | Quotes, code blocks, rules | Opus, medium | PR | SDK | K8-3 | todo |
 | K8-5 | Alignment and long list items | Opus, medium | PR | SDK | K8-4 | todo |
 | K9-1 | Encrypted `.yidhan` backups | Opus, high | PR | SDK | K5-5, K2-3 | todo |
@@ -926,6 +926,8 @@ the store refuses an update to a note with no row.
 - Not: a note with an element not yet done still opens read-only.
 - Also, in K8-1: copy and cut inside the editor keep marks and lists. Today they give
   plain text only.
+- Also, in K8-5: a paste over several paragraphs can still hide a line on screen until the
+  next layout, in about 1 of 900 random runs (#449). Stored words are safe. Find the cause.
 - Also, in K8-5: smart typography (Swift `Editor/EditorSmartTypography.swift`).
 
 #### K9-1 · Encrypted backups

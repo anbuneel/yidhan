@@ -6,6 +6,7 @@ import android.os.Looper
 import android.os.Parcelable
 import android.util.SparseArray
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
 import com.yidhan.core.notehtml.NoteHtmlParser
@@ -71,6 +72,41 @@ class OpenNoteTest {
         assertTrue(open.saver.close())
         assertEquals(emptyList(), saved)
         assertNull(open.failure())
+    }
+
+    private val checklist = tl(task("a"), done("b")) + "<h2>c</h2>"
+
+    /** Saving this note as it is would add a paragraph to it. */
+    @Test
+    fun `opening a checklist note, tapping its words and leaving writes nothing`() {
+        val open = open(checklist)
+        pause()
+        val (x, y) = open.editor.box(2)
+        open.editor.tap(x + 40, y)
+        Keyboard(open.editor).run { adopt(2, 3); finish() }
+        // A finger that comes down on a box and scrolls.
+        open.editor.tap(x, y, x to y + 40, last = MotionEvent.ACTION_CANCEL)
+        pause()
+        assertTrue(open.saver.close())
+        assertEquals(emptyList(), saved)
+    }
+
+    @Test
+    fun `a tick is an edit, saved once, and one taken back before the save is none`() {
+        val open = open("${tl(task("a"), done("b"))}<p>c</p>")
+        pause()
+        open.editor.tapBox(0)
+        open.editor.tapBox(0)
+        pause()
+        assertEquals(emptyList(), saved)
+        // The keyboard holds a word. The tick does not wait for it.
+        open.editor.requestFocus()
+        Keyboard(open.editor).adopt(2, 3)
+        open.editor.tapBox(0)
+        pause()
+        assertEquals("Title" to "${tl(done("a"), done("b"))}<p>c</p>", saved.single())
+        assertTrue(open.saver.close())
+        assertEquals(1, saved.size)
     }
 
     private fun word(open: OpenNote, from: Int, to: Int) = open.title.title.substring(from, to)

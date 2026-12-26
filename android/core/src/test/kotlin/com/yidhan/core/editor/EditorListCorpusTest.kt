@@ -18,8 +18,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * The `edit` cases of `web-note-html.json`: the same note and the same keys, commands and
- * pastes must store what the web stored, with the caret in the same place. It runs every case
+ * The `edit` and `checklistEdit` cases of `web-note-html.json`: the same note and the same keys,
+ * commands, pastes and box taps must store what the web stored, with the caret in the same place. It runs every case
  * whose note and result Android's editor can hold and whose steps it has.
  */
 class EditorListCorpusTest {
@@ -36,7 +36,7 @@ class EditorListCorpusTest {
         var run = 0
         val failures = mutableListOf<String>()
         for (case in Fixtures.read(File("../../tests/contract-fixtures/web-note-html.json")).list("cases")) {
-            if (case.text("source") != "edit" || openNote(case.text("stored")) !is NoteOpening.Editable) continue
+            if (case.text("source") !in setOf("edit", "checklistEdit") || openNote(case.text("stored")) !is NoteOpening.Editable) continue
             // Where the iPhone differs on purpose, its reasons hold here too: the last paragraph, and tabs.
             val iPhone = case["ios"]?.jsonObject
             val expected = iPhone?.text("stored") ?: case.text("storedAfterEdit")
@@ -56,14 +56,14 @@ class EditorListCorpusTest {
             assertEquals(case.text("stored"), typist.html, "$name undone")
         }
         assertEquals("", failures.joinToString("\n"))
-        assertTrue(run > 330, "only $run cases ran")
+        assertTrue(run > 470, "only $run cases ran")
     }
 
     /** Smart typography, links and the marks of K8 are not in the Android editor. */
     private fun isHere(step: JsonObject): Boolean {
         val (what, value) = step.entries.single()
         return when (what) {
-            "at", "select", "type", "pasteHTML", "pasteText" -> true
+            "at", "select", "type", "check", "pasteHTML", "pasteText" -> true
             "key" -> value.string in KEYS
             "command" -> value.string in COMMANDS
             "typeKeys" -> !Regex("[\"']|--|\\.\\.\\.").containsMatchIn(value.string)
@@ -77,6 +77,7 @@ class EditorListCorpusTest {
             "at" -> at(offset(numbers(value)))
             "select" -> value.jsonArray.map { offset(numbers(it)) }.let { (from, to) -> select(from, to) }
             "type", "typeKeys" -> type(value.string)
+            "check" -> run { toggleTask(offset(listOf(value.jsonPrimitive.int, 0)), selection) }
             "pasteHTML" -> paste(html = value.string)
             "pasteText" -> paste(text = value.string)
             "key" -> KEYS.getValue(value.string)()
@@ -112,6 +113,7 @@ class EditorListCorpusTest {
         val COMMANDS = mapOf<String, Typist.() -> Unit>(
             "bulletList" to { run { toggleList(ListKind.BULLET, selection) } },
             "orderedList" to { run { toggleList(ListKind.ORDERED, selection) } },
+            "taskList" to { run { toggleList(ListKind.TASK, selection) } },
             "paragraph" to block(EditorBlock.Paragraph),
             "heading1" to block(EditorBlock.Heading(HeadingLevel.ONE)),
             "heading2" to block(EditorBlock.Heading(HeadingLevel.TWO)),

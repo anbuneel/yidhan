@@ -99,10 +99,11 @@ internal class Typist(html: String, serializeForSave: (EditableDocument) -> Stri
 
     /** The key as the app sends it: to the engine first, then as an ordinary delete. */
     fun backspace() = apply {
+        buffer.caret = selection.start
         when (engine.backspace(selection)) {
             KeyResult.ORDINARY -> if (!selection.isCaret) change(selection.start, selection.end, "")
             else if (selection.start > 0) change(selection.start - lengthBefore(selection.start), selection.start, "")
-            else -> at(selection.start)
+            else -> at(buffer.caret)
         }
         buffer.checkBlocks()
     }
