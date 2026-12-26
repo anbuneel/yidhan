@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { DerivedKeys } from '../lib/encryption';
 import { VaultLockedSaveError } from '../utils/saveErrors';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -1849,6 +1849,51 @@ describe('Editor', () => {
 
       // Should NOT show the banner — it's our own save echoing back
       expect(screen.queryByText('Updated on another device')).not.toBeInTheDocument();
+    });
+
+    it('goes on quietly over half an emoji while someone types', async () => {
+      // Like the app: a save is shown at once, and later the note is read from the store again.
+      const saves: { title: string; content: string }[] = [];
+      type Stored = { title: string; content: string };
+      const app = { readAgain: undefined as unknown as (stored: Stored) => void };
+      function App() {
+        const [note, setNote] = useState(mockNote);
+        useEffect(() => { app.readAgain = (stored) => setNote((shown) => ({ ...shown, ...stored })); }, []);
+        return <Editor {...defaultProps} note={note} onUpdate={async (next) => {
+          saves.push({ title: next.title, content: next.content });
+          setNote(next);
+        }} />;
+      }
+      render(<App />);
+      const title = screen.getByLabelText('Note title');
+      const body = screen.getByTestId('editor-content');
+      const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+      const codes = () => [...(title as HTMLTextAreaElement).value].map((c) => c.codePointAt(0));
+
+      fireEvent.change(title, { target: { value: 'Half \ud83d' } });
+      fireEvent.change(body, { target: { value: '<p>half \ud83d</p>' } });
+      await pass(800);
+      const stored = { title: 'Half \ufffd', content: '<p>half \ufffd</p>' };
+      expect(saves).toEqual([stored]);
+
+      // The next words are typed, and then the first save is read back.
+      fireEvent.change(body, { target: { value: '<p>half \ud83d more</p>' } });
+      act(() => app.readAgain(stored));
+      expect(screen.queryByText('Updated on another device')).not.toBeInTheDocument();
+      expect(codes().at(-1)).toBe(0xd83d);
+      await pass(800);
+      expect(saves).toHaveLength(2);
+
+      // Once the second is read back too, nothing is left to save, however long the note stays open.
+      act(() => app.readAgain({ ...stored, content: '<p>half \ufffd more</p>' }));
+      await pass(10_000);
+      expect(saves).toHaveLength(2);
+
+      // The second half completes the emoji, as some keyboards send it.
+      fireEvent.change(title, { target: { value: 'Half \ud83d\ude00' } });
+      expect(codes().at(-1)).toBe(0x1f600);
+      await pass(800);
+      expect(saves.at(-1)?.title).toBe('Half \ud83d\ude00');
     });
 
     it('"Load changes" applies remote content and dismisses banner', async () => {

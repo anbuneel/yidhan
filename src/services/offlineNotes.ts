@@ -22,6 +22,8 @@ import {
   OFFLINE_CACHE_SCHEMA_VERSION,
 } from '../lib/offlineDb';
 import { fetchNoteTagRows } from './noteTagSync';
+import { movePullMark } from './pullMarks';
+import { dbNoteToLocal, dbTagToLocal } from './serverRows';
 import {
   deletedServerVersion,
   hasUnsentWords,
@@ -38,10 +40,7 @@ import {
   addReliabilityBreadcrumb as addHydrationBreadcrumb,
   reportReliabilityIssue,
 } from '../utils/reliabilityTelemetry';
-import {
-  assertLaunchEncryptedAppNote,
-  assertLaunchEncryptedDbNote,
-} from '../utils/noteEncryptionInvariant';
+import { assertLaunchEncryptedAppNote } from '../utils/noteEncryptionInvariant';
 
 // Convert LocalNote to App Note
 function localNoteToNote(localNote: LocalNote, tags: Tag[] = []): Note {
@@ -71,50 +70,6 @@ function localTagToTag(localTag: LocalTag): Tag {
     color: localTag.color as TagColor,
     createdAt: new Date(localTag.createdAt),
     updatedAt: localTag.serverUpdatedAt ? new Date(localTag.serverUpdatedAt) : undefined,
-  };
-}
-
-// Convert DB Note to LocalNote
-function dbNoteToLocal(dbNote: DbNote, userId: string): LocalNote {
-  assertLaunchEncryptedDbNote(dbNote, dbNote.id, 'to cache');
-
-  // Use server timestamp for lastSyncedAt to avoid clock skew issues
-  const serverTime = new Date(dbNote.updated_at).getTime();
-  const displayTime = new Date(dbNote.display_updated_at ?? dbNote.updated_at).getTime();
-  return {
-    id: dbNote.id,
-    userId,
-    title: '',
-    content: '',
-    pinned: dbNote.pinned ?? false,
-    deletedAt: dbNote.deleted_at ? new Date(dbNote.deleted_at).getTime() : null,
-    createdAt: new Date(dbNote.created_at).getTime(),
-    updatedAt: displayTime,
-    syncStatus: 'synced',
-    lastSyncedAt: serverTime,
-    serverUpdatedAt: serverTime,
-    localUpdatedAt: serverTime,
-    encryptedPayload: dbNote.encrypted_payload ?? null,
-    encryptionIv: dbNote.encryption_iv ?? null,
-    encryptionVersion: dbNote.encryption_version ?? null,
-    contentHash: dbNote.content_hash ?? null,
-    confirmedContentHash: dbNote.content_hash ?? null,
-  };
-}
-
-// Convert DB Tag to LocalTag
-function dbTagToLocal(dbTag: DbTag, userId: string): LocalTag {
-  const serverTime = new Date(dbTag.updated_at).getTime();
-  return {
-    id: dbTag.id,
-    userId,
-    name: dbTag.name,
-    color: dbTag.color,
-    createdAt: new Date(dbTag.created_at).getTime(),
-    syncStatus: 'synced',
-    lastSyncedAt: serverTime,
-    serverUpdatedAt: serverTime,
-    localUpdatedAt: serverTime,
   };
 }
 
@@ -275,6 +230,7 @@ export async function hydrateFromServer(userId: string): Promise<void> {
       const localTags = await db.tags.toArray();
       const localNoteTags = await db.noteTags.toArray();
       const localNotesById = new Map(localNotes.map((note) => [note.id, note]));
+      let oldestLeft = Infinity;
       const mergedNotes = notesData.map((n) => {
         const serverNote = dbNoteToLocal(n as DbNote, userId);
         const localNote = localNotesById.get(serverNote.id);
@@ -282,6 +238,7 @@ export async function hydrateFromServer(userId: string): Promise<void> {
         // Preserve unresolved local state so hydration cannot erase
         // conflict or otherwise non-synced edits after metadata resets.
         if (localNote && localNote.syncStatus !== 'synced') {
+          oldestLeft = Math.min(oldestLeft, serverNote.lastSyncedAt!);
           return localNote;
         }
 
@@ -337,6 +294,10 @@ export async function hydrateFromServer(userId: string): Promise<void> {
       if (mergedNoteTags.length > 0) {
         await db.noteTags.bulkPut(mergedNoteTags);
       }
+
+      // Everything on the server was read, so the first pull asks only for what came after.
+      await movePullMark(userId, 'notes', notesData.map((n) => new Date(n.updated_at).getTime()), oldestLeft);
+      await movePullMark(userId, 'tags', mergedTags.map((tag) => tag.serverUpdatedAt!));
 
       await db.meta.put({
         key: HYDRATION_META_KEY,
@@ -597,18 +558,23 @@ export function restoreNoteOffline(userId: string, noteId: string): Promise<void
 }
 
 /**
- * Permanently delete a note offline
+ * Permanently delete a note offline.
+ *
+ * Returns false, and changes nothing, while the note is in conflict: the version another
+ * device wrote would go too, and the reader may not have seen it. They choose first.
  */
 export async function permanentDeleteNoteOffline(
   userId: string,
   noteId: string
-): Promise<void> {
+): Promise<boolean> {
   const db = getOfflineDb(userId);
 
-  // Delete from IndexedDB
-  await db.transaction('rw', [db.notes, db.noteTags, db.syncQueue, db.conflicts], async () => {
+  return db.transaction('rw', [db.notes, db.noteTags, db.syncQueue, db.conflicts], async () => {
+    if ((await db.notes.get(noteId))?.syncStatus === 'conflict') return false;
+
     // Remove note
     await db.notes.delete(noteId);
+    // A record left by a conflict that has since ended.
     await removeStoredConflict(userId, noteId);
 
     // Remove related note-tag relationships
@@ -619,10 +585,12 @@ export async function permanentDeleteNoteOffline(
     await db.syncQueue
       .filter((entry) => entry.entityId === noteId || isTagLinkOf(entry, { noteId }))
       .delete();
-  });
 
-  // Queue for sync (server delete)
-  await queueSyncOperation(userId, 'delete', 'note', noteId, {});
+    // Queue for sync (server delete), with the rest: a pull must not find the note gone here
+    // and no delete waiting, or it would bring the note back.
+    await queueSyncOperation(userId, 'delete', 'note', noteId, {});
+    return true;
+  });
 }
 
 /**

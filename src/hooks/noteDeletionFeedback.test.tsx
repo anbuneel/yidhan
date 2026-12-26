@@ -150,6 +150,7 @@ describe('note deletion feedback', () => {
       setNotes: vi.fn(),
       refreshFadedNotesCount: vi.fn(),
       triggerCoalescedSync: vi.fn(),
+      offerConflicts: vi.fn(),
     }));
 
     await act(async () => {

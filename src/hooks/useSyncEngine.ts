@@ -16,6 +16,7 @@ import {
   setConflictHandler,
   isSyncInProgress,
   clearSyncState,
+  getDisplayUpdatedAt,
   reportConflict,
   type SyncResult,
   type ConflictInfo,
@@ -23,9 +24,9 @@ import {
   type PullError,
   type NoteConflictServerVersion,
 } from '../services/syncEngine';
-import { getPendingSyncCount, queueSyncOperation } from '../services/offlineNotes';
+import { getPendingSyncCount } from '../services/offlineNotes';
 import { createPendingSyncQueueEntry, getOfflineDb } from '../lib/offlineDb';
-import { decryptNote, encryptNote, type DerivedKeys } from '../lib/encryption';
+import { decryptNote, type DerivedKeys } from '../lib/encryption';
 import { createEncryptedNote } from '../services/encryptedNotes';
 import {
   hasEmptyPlaintextColumns,
@@ -69,12 +70,6 @@ export interface SyncState {
   dismissConflict: (conflict: ConflictInfo) => void;
   /** Open the conflicts that wait in storage: every one, or one note's. False when none does. */
   offerConflicts: (noteId?: string) => Promise<boolean>;
-}
-
-function getDisplayUpdatedAt(
-  note: Pick<NoteConflictServerVersion, 'updated_at' | 'display_updated_at'>
-): string {
-  return note.display_updated_at ?? note.updated_at;
 }
 
 /**
@@ -533,6 +528,18 @@ async function resolveConflictWithQueueOwnership(
     });
   };
 
+  // One version as a note of its own. Encrypted again, because the AAD includes the note's
+  // id, and with a title within the limit, because no save of a longer one would work.
+  const keepAsNewNote = async (
+    version: { ciphertext: string; iv: string },
+    withKeys: DerivedKeys,
+    suffix: string
+  ) => {
+    const { title, content } = await decryptNote(localNote.id, userId, version, withKeys.encryptionKey);
+    const copyTitle = title.slice(0, MAX_NOTE_TITLE_LENGTH - suffix.length).replace(/[\uD800-\uDBFF]$/, '') + suffix;
+    return createEncryptedNote(userId, copyTitle, content, withKeys, false);
+  };
+
   // Persist the unchosen version before touching either original. This uses the
   // existing encrypted copy path and requires no revision-history migration.
   let copyKey: string | null = null;
@@ -547,10 +554,7 @@ async function resolveConflictWithQueueOwnership(
     // Only reuse a copy that is still on disk, so a user who discards one and
     // retries still gets the losing version preserved.
     if (!written || !(await db.notes.get(written))) {
-      const content = await decryptNote(localNote.id, userId, losing, keys.encryptionKey);
-      const suffix = ' (conflict copy)';
-      const copyTitle = content.title.slice(0, MAX_NOTE_TITLE_LENGTH - suffix.length).replace(/[\uD800-\uDBFF]$/, '') + suffix;
-      const copy = await createEncryptedNote(userId, copyTitle, content.content, keys, false);
+      const copy = await keepAsNewNote(losing, keys, ' (conflict copy)');
       writtenConflictCopies.set(copyKey, copy.id);
     }
   }
@@ -656,48 +660,7 @@ async function resolveConflictWithQueueOwnership(
       }
 
       // Keep both: update local with server version, create new note with local content
-      const newNoteId = crypto.randomUUID();
-      const now = Date.now();
-
-      // Encrypted note: decrypt local content, re-encrypt with new noteId
-      // (AAD includes noteId, so a raw copy would fail decryption)
-      const { title, content } = await decryptNote(
-        localNote.id, userId,
-        { ciphertext: localNote.encryptedPayload!, iv: localNote.encryptionIv! },
-        keys.encryptionKey
-      );
-      const reEncrypted = await encryptNote(
-        newNoteId, userId, `${title} (copy)`, content, keys
-      );
-
-      await db.notes.add({
-        id: newNoteId,
-        userId,
-        title: '',
-        content: '',
-        pinned: false,
-        deletedAt: null,
-        createdAt: now,
-        updatedAt: now,
-        syncStatus: 'pending',
-        lastSyncedAt: null,
-        serverUpdatedAt: null,
-        localUpdatedAt: now,
-        encryptedPayload: reEncrypted.ciphertext,
-        encryptionIv: reEncrypted.iv,
-        encryptionVersion: reEncrypted.version,
-        contentHash: reEncrypted.contentHash,
-      });
-
-      await queueSyncOperation(userId, 'create', 'note', newNoteId, {
-        title: '',
-        content: '',
-        pinned: false,
-        encrypted_payload: reEncrypted.ciphertext,
-        encryption_iv: reEncrypted.iv,
-        encryption_version: reEncrypted.version,
-        content_hash: reEncrypted.contentHash,
-      });
+      await keepAsNewNote({ ciphertext: localNote.encryptedPayload!, iv: localNote.encryptionIv! }, keys, ' (copy)');
 
       if (isHardDeletedConflict) {
         await deleteOriginalNoteLocalState();

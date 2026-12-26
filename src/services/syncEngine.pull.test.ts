@@ -16,11 +16,11 @@ vi.mock('../lib/encryption', async () => (await import('../test/syncEngineMocks'
 vi.mock('./encryptedNotes', async () => (await import('../test/syncEngineMocks')).encryptedNotesMock);
 vi.mock('./noteTagSync', async () => (await import('../test/syncEngineMocks')).noteTagSyncMock);
 
-import { clearSyncState, isSyncInProgress, processQueue, pullRemoteChanges, fullSync, resumeSync } from './syncEngine';
+import { clearSyncState, invalidateSyncPullCursors, isSyncInProgress, processQueue, pullRemoteChanges, fullSync, resumeSync } from './syncEngine';
 import { getOfflineDb } from '../lib/offlineDb';
 import type { SyncQueueEntry } from '../lib/offlineDb';
 import { mockFrom, mockFetchAllPaginated, mockGetPendingSyncQueue } from '../test/syncEngineMocks';
-import { TEST_USER_ID, resetSyncTestState, clearTestDb, createDeferred, encryptedServerFields } from '../test/syncEngineTestKit';
+import { TEST_USER_ID, resetSyncTestState, clearTestDb, buildEntry, buildServerNoteRow, buildSyncedLocalNote, createDeferred, encryptedServerFields } from '../test/syncEngineTestKit';
 
 describe('pullRemoteChanges behavior', () => {
   beforeEach(async () => {
@@ -260,6 +260,93 @@ describe('pullRemoteChanges behavior', () => {
     const storedTag = await db.tags.get('tag-1');
     expect(storedTag).toBeDefined();
     expect(storedTag!.name).toBe('Work');
+  });
+});
+
+describe('the pull mark', () => {
+  const T0 = '2026-01-15T00:00:00.000Z';
+  const T1 = '2026-01-16T00:00:00.000Z';
+  const T2 = '2026-01-17T00:00:00.000Z';
+  const db = getOfflineDb(TEST_USER_ID);
+  const tag = (id: string, updated_at: string) => ({ id, name: id, color: 'gold', created_at: T0, updated_at });
+  type Page = { data: unknown[]; error: Error | null };
+
+  /** One pull over these replies. Returns the time each table was asked for newer rows than. */
+  async function pull(replies: { notes?: Page; tags?: Page }, during?: () => Promise<unknown>) {
+    const since: Record<string, string | null> = {};
+    let table = '';
+    const query = { select: () => query, gt: (_column: string, time: string) => { since[table] = time; return query; } };
+    mockFrom.mockImplementation((name: string) => { table = name; return query; });
+    const ids = async (name: 'notes' | 'tags') => ({
+      data: [...(await db[name].toArray()), ...((replies[name]?.data ?? []) as { id: string }[])].map(({ id }) => ({ id })),
+      error: null,
+    });
+    const data = (name: 'notes' | 'tags') => async (factory: () => unknown) => {
+      since[name] = null;
+      factory();
+      if (name === 'tags') await during?.();
+      return replies[name] ?? { data: [], error: null };
+    };
+    mockFetchAllPaginated.mockReset()
+      .mockImplementationOnce(data('notes')).mockImplementationOnce(() => ids('notes'))
+      .mockImplementationOnce(data('tags')).mockImplementationOnce(() => ids('tags'));
+    const result = await pullRemoteChanges(TEST_USER_ID);
+    return { since, result };
+  }
+  const ok = (...data: unknown[]): Page => ({ data, error: null });
+
+  beforeEach(async () => {
+    resetSyncTestState();
+    await clearTestDb('notes', 'tags', 'noteTags', 'syncQueue');
+  });
+  afterEach(async () => {
+    clearSyncState();
+    await clearTestDb('notes', 'tags', 'noteTags', 'syncQueue');
+  });
+
+  it('does not move when a pull fails half way, though what it read is kept', async () => {
+    await pull({ notes: ok(buildServerNoteRow('a', { updated_at: T0 })) });
+    const half = { data: [buildServerNoteRow('c', { updated_at: T2 })], error: new Error('page 2 down') };
+    await pull({ notes: half });
+    expect(await db.notes.get('c')).toBeDefined();
+    const { since } = await pull({ notes: ok(buildServerNoteRow('b', { updated_at: T1 })) });
+    expect(since.notes).toBe(T0);
+    expect(await db.notes.get('b')).toBeDefined();
+  });
+
+  it('does not move when a sent tag is marked synced', async () => {
+    await pull({ tags: ok(tag('a', T0)) });
+    await db.tags.update('a', { lastSyncedAt: Date.parse(T2), serverUpdatedAt: Date.parse(T2) });
+    expect((await pull({ tags: ok(tag('b', T1)) })).since.tags).toBe(T0);
+    expect((await pull({})).since.tags).toBe(T1);
+  });
+
+  it('keeps a tag renamed here while the tags were on their way', async () => {
+    await pull({ tags: ok(tag('a', T0)) });
+    await pull({ tags: ok({ ...tag('a', T1), name: 'there' }) }, () => db.tags.update('a', { name: 'here', syncStatus: 'pending' }));
+    expect(await db.tags.get('a')).toMatchObject({ name: 'here', syncStatus: 'pending' });
+  });
+
+  it('does not bring back a tag whose delete still waits', async () => {
+    await db.syncQueue.add(buildEntry({ operation: 'delete', entityType: 'tag', entityId: 'a' }));
+    await pull({ tags: ok(tag('a', T1), tag('b', T1)) });
+    expect((await db.tags.toArray()).map(({ id }) => id)).toEqual(['b']);
+  });
+
+  it('does not put an older row over one that came live during the pull', async () => {
+    const live = buildSyncedLocalNote('a', {
+      syncStatus: 'synced', contentHash: 'newer', confirmedContentHash: 'newer', lastSyncedAt: Date.parse(T2), serverUpdatedAt: Date.parse(T2),
+    });
+    await db.notes.put(live);
+    await pull({ notes: ok(buildServerNoteRow('a', { updated_at: T1 })) });
+    expect(await db.notes.get('a')).toEqual(live);
+  });
+
+  it('starts over after the cursors are reset', async () => {
+    await pull({ notes: ok(buildServerNoteRow('a', { updated_at: T0 })), tags: ok(tag('a', T0)) });
+    expect((await pull({})).since).toEqual({ notes: T0, tags: T0 });
+    await invalidateSyncPullCursors(TEST_USER_ID);
+    expect((await pull({})).since).toEqual({ notes: null, tags: null });
   });
 });
 
