@@ -26,8 +26,16 @@ data class DeletionState(
         /** "Letting go", with the date and the warning. */
         data class Explain(val releaseAt: Instant, val identity: DeletionIdentity) : Step
 
+        /** Over "Letting go", after "Let go": what the sign-out at the end would lose. */
+        data class AskUnsent(val work: UnsentWork, val explain: Explain) : Step
+
         /** "Confirm it's you". */
-        data class Confirm(val identity: DeletionIdentity, val codeSent: Boolean = false) : Step
+        data class Confirm(
+            val identity: DeletionIdentity,
+            val codeSent: Boolean = false,
+            /** The reader chose "Let go anyway". It ends with this step. */
+            val evenUnsent: Boolean = false,
+        ) : Step
 
         /** "Welcome back": a request is waiting, to cancel or to leave as it is. */
         data class WelcomeBack(val request: AccountDeletionStatus) : Step
@@ -39,7 +47,8 @@ data class DeletionState(
  * `ReAuthModal.tsx`, `WelcomeBackPrompt.tsx`; `AccountDeletionModel.swift`).
  *
  * The server checks the password or the emailed code, and gives a token only then; nothing else
- * counts as proof. A request that succeeds signs out, as on the web.
+ * counts as proof. A request that succeeds signs out, as on the web. That deletes the notes on this
+ * phone, so it asks before the proof when some of them are not on the server, as a sign-out does.
  *
  * [AppSession] owns this. [vaultClosed] closes "Letting go" and "Confirm it's you", so a token
  * made before a lock is never sent. "Welcome back" stays over a lock, because it works on the
@@ -49,7 +58,9 @@ class DeletionFlow internal constructor(
     private val gateway: AccountDeletionGateway?,
     private val user: () -> SignedInUser?,
     private val run: (suspend () -> Unit) -> Job,
-    private val onSignOut: () -> Unit,
+    /** What this phone holds of the user and the server does not. */
+    private val unsentWork: suspend () -> UnsentWork,
+    private val onSignOut: (evenUnsent: Boolean) -> Unit,
     /** The reader's own sign-out, which may ask something first. */
     private val onLeave: () -> Unit,
     private val onSessionRefused: () -> Unit,
@@ -149,14 +160,23 @@ class DeletionFlow internal constructor(
         )
     }
 
-    /** "Let go": on to "Confirm it's you". */
-    fun letGo() {
-        (step as? DeletionState.Step.Explain)?.let { show(DeletionState.Step.Confirm(it.identity)) }
+    /** "Let go": on to "Confirm it's you", past a question when something is unsent. */
+    fun letGo(): Job = run {
+        val explain = step as? DeletionState.Step.Explain ?: return@run
+        work(unsentWork) { work ->
+            // The sign-out looks again before it deletes: something may have come in since.
+            show(if (work == UnsentWork.Nothing) DeletionState.Step.Confirm(explain.identity) else DeletionState.Step.AskUnsent(work, explain))
+        }
+    }
+
+    /** "Let go anyway". */
+    fun letGoAnyway() {
+        (step as? DeletionState.Step.AskUnsent)?.let { show(DeletionState.Step.Confirm(it.explain.identity, evenUnsent = true)) }
     }
 
     /** "Cancel". Not while a password or a code is on its way. */
     fun cancel() {
-        val isBusy = state.value.isWorking && step != DeletionState.Step.Opening
+        val isBusy = state.value.isWorking && step is DeletionState.Step.Confirm
         if (!isBusy) vaultClosed()
     }
 
@@ -194,7 +214,7 @@ class DeletionFlow internal constructor(
             onFailure = { if (usesCode && isVerified) mutableState.update { it.copy(step = confirm.copy(codeSent = false)) } },
         ) { request ->
             mutableState.value = DeletionState(banner = DeletionCopy.farewell(DeletionCopy.date(request.releaseAt)))
-            onSignOut()
+            onSignOut(confirm.evenUnsent)
         }
     }
 

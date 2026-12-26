@@ -114,10 +114,14 @@ internal fun SignOutQuestion(work: UnsentWork, onSignOut: () -> Unit, onCancel: 
     Dialog(onCancel) { SignOutQuestionCard(work, onSignOut, onCancel) }
 
 @Composable
-internal fun SignOutQuestionCard(work: UnsentWork, onSignOut: () -> Unit, onCancel: () -> Unit) = SessionCard(SignOutCopy.TITLE, SignOutCopy.body(work)) {
+internal fun SignOutQuestionCard(work: UnsentWork, onSignOut: () -> Unit, onCancel: () -> Unit) =
+    UnsentQuestionCard(SignOutCopy.TITLE, SignOutCopy.body(work), SignOutCopy.ANYWAY, onSignOut, onCancel)
+
+@Composable
+internal fun UnsentQuestionCard(title: String, body: String, anyway: String, onAnyway: () -> Unit, onCancel: () -> Unit) = SessionCard(title, body) {
     // Cancel is the filled one: it loses nothing.
     SessionPrimaryButton(SignOutCopy.CANCEL, onCancel, Modifier.padding(bottom = 8.dp))
-    SessionQuietButton(SignOutCopy.ANYWAY, onSignOut)
+    SessionQuietButton(anyway, onAnyway)
 }
 
 @Composable
