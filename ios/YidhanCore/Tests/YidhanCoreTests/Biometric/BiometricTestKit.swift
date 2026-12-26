@@ -26,6 +26,7 @@ final class FakeBiometricKeychain: BiometricKeychain, @unchecked Sendable {
     private var confirms = 0
     private var deletes: [String] = []
     private var deleteAlls = 0
+    private var availabilityCalls = 0
 
     /// Setting `.notEnrolled` drops every item, as iOS does for a `.biometryCurrentSet`
     /// item when the last face or finger is removed.
@@ -51,7 +52,10 @@ final class FakeBiometricKeychain: BiometricKeychain, @unchecked Sendable {
     /// When set, `confirmUser` waits here before it answers.
     var gateInConfirm: Gate?
 
-    func availability() -> BiometricAvailability { lock.withLock { availabilityValue } }
+    func availability() -> BiometricAvailability {
+        lock.withLock { availabilityCalls += 1 }
+        return lock.withLock { availabilityValue }
+    }
     func biometricState() -> Data? { lock.withLock { state } }
 
     func confirmUser(reason: String) async -> BiometricPromptResult {
@@ -123,6 +127,8 @@ final class FakeBiometricKeychain: BiometricKeychain, @unchecked Sendable {
     var returnedKeys: [MasterKey] { lock.withLock { keysReturned } }
     var readCount: Int { lock.withLock { reads } }
     var confirmCount: Int { lock.withLock { confirms } }
+    /// How often the device was asked what Face ID can do.
+    var availabilityCount: Int { lock.withLock { availabilityCalls } }
     var deleteAllCount: Int { lock.withLock { deleteAlls } }
 }
 
@@ -144,17 +150,30 @@ final class BiometricTestDefaults {
 @MainActor
 struct BiometricHarness {
     let base: SessionHarness
-    let keychain = FakeBiometricKeychain()
-    let testDefaults = BiometricTestDefaults()
+    let keychain: FakeBiometricKeychain
+    let testDefaults: BiometricTestDefaults
     let biometric: BiometricUnlock
 
     var session: AppSession { base.session }
     var gateway: FakeAuthGateway { base.gateway }
 
-    /// - Parameter installed: false to see the first launch after an install.
-    init(accounts: [String], installed: Bool = true) {
-        base = SessionHarness(accounts: accounts)
+    /// - Parameters:
+    ///   - installed: false to see the first launch after an install.
+    ///   - keyRecords: where the copy of the key records goes. Nil: the session keeps none.
+    init(accounts: [String], installed: Bool = true, keyRecords: FakeKeyRecordStorage? = nil) {
+        keychain = FakeBiometricKeychain()
+        testDefaults = BiometricTestDefaults()
+        base = SessionHarness(accounts: accounts, keyRecords: keyRecords)
         if installed { testDefaults.defaults.set(true, forKey: BiometricUnlock.installMarkerKey) }
+        biometric = BiometricUnlock(keychain: keychain, defaults: testDefaults.defaults)
+        base.session.attachBiometric(biometric)
+    }
+
+    /// The same phone after the app's process has ended.
+    init(relaunching last: BiometricHarness, as name: String) {
+        keychain = last.keychain
+        testDefaults = last.testDefaults
+        base = SessionHarness(relaunching: last.base, as: name)
         biometric = BiometricUnlock(keychain: keychain, defaults: testDefaults.defaults)
         base.session.attachBiometric(biometric)
     }

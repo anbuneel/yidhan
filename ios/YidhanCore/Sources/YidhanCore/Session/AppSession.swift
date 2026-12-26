@@ -12,6 +12,10 @@ import Observation
 /// The deletion request and cancel go through `deletion` (169-5).
 /// An account with nothing to migrate and a current key check is never written to.
 ///
+/// Without a connection it unlocks from a copy of the account's key records on this phone
+/// (`KeyRecordCopy`). Before the next request goes out, the server is asked whether they
+/// still hold (`confirmUnlock`, through `RequestGate`).
+///
 /// Every change of user or vault state bumps `epoch`, and every bump wipes the held
 /// keys, the library, the follow-up tickets and the pending recovery keys. A sign-in or unlock that was started
 /// under an older epoch drops its result when it finishes, so an unlock still running
@@ -111,10 +115,21 @@ public final class AppSession {
     @ObservationIgnored private(set) var biometric: BiometricUnlock?
     /// Replacing the stored key after a passphrase unlock. Cancelled on the next epoch bump.
     @ObservationIgnored private var biometricTask: Task<Void, Never>?
-    /// Set when a Face ID unlock was decided offline, by the key check stored with the
-    /// item alone. The first account read that succeeds afterwards checks it against the
-    /// server. Cleared on the next epoch bump.
-    @ObservationIgnored private(set) var unverifiedBiometricUnlock: BiometricItemInfo?
+    /// The copy of the key records on this phone. Nil: no unlock without a connection.
+    @ObservationIgnored private let keyRecords: KeyRecordCopy?
+    /// What the open vault was opened from without a connection, until the server has been
+    /// asked about it. `requestGate` is closed as long as it is set. Cleared on the next
+    /// epoch bump.
+    @ObservationIgnored private(set) var unconfirmed: KeyRecords? {
+        didSet {
+            if unconfirmed == nil { gateway?.requestGate?.open() } else { gateway?.requestGate?.close(for: epoch) }
+        }
+    }
+    /// The read of the account that asks about it, while it runs.
+    @ObservationIgnored private var question: UnlockQuestion?
+    /// The stored sign-in could not be read at launch, so whether someone is signed in is
+    /// not known. Read again when the app comes to the front.
+    @ObservationIgnored private var signInUnread = false
     /// Face ID starts by itself once per arrival at the unlock screen, at launch and
     /// after auto-lock, and on each return to the app while it is locked. Not right after
     /// Lock now (the reader just put it away), and not again after a prompt that was
@@ -214,23 +229,27 @@ public final class AppSession {
     ///   - gateway: nil when the build has no configuration. The session then stays on
     ///     `.notConfigured` and does nothing.
     ///   - now: a monotonic clock that keeps counting while the device sleeps.
+    ///   - keyRecords: the copy of the key records. Nil: no unlock without a connection.
     public convenience init(
         gateway: (any AuthGateway)?,
+        keyRecords: KeyRecordCopy? = nil,
         autoLockAfter: Duration = AppSession.defaultAutoLockAfter,
         now: @escaping @MainActor () -> ContinuousClock.Instant = { ContinuousClock.now }
     ) {
-        self.init(gateway: gateway, autoLockAfter: autoLockAfter, now: now) { passphrase, reader in
+        self.init(gateway: gateway, keyRecords: keyRecords, autoLockAfter: autoLockAfter, now: now) { passphrase, reader in
             try await PassphraseUnlock.unlock(passphrase: passphrase, reader: reader)
         }
     }
 
     init(
         gateway: (any AuthGateway)?,
+        keyRecords: KeyRecordCopy? = nil,
         autoLockAfter: Duration = AppSession.defaultAutoLockAfter,
         now: @escaping @MainActor () -> ContinuousClock.Instant = { ContinuousClock.now },
         unlocker: @escaping Unlocker
     ) {
         self.gateway = gateway
+        self.keyRecords = keyRecords
         puller = gateway?.notePuller
         self.autoLockAfter = autoLockAfter
         self.now = now
@@ -238,6 +257,30 @@ public final class AppSession {
         deletion = AccountDeletionModel(gateway: gateway?.accountDeletion)
         screen = gateway == nil ? .notConfigured : .starting
         deletion.session = self
+        keyRecords?.user = { [weak self] in self?.user?.id }
+        gateway?.requestGate?.connect { [weak self] unlock in
+            // With no session left nobody can ask, and nothing may go out.
+            guard let self else { throw CancellationError() }
+            try await self.confirmUnlock(unlock)
+        }
+    }
+
+    // MARK: The account
+
+    /// Every read of the account goes through here, so the copy of the key records follows
+    /// what the server says.
+    private func accountReader(_ gateway: any AuthGateway) -> any AccountMetadataReader {
+        keyRecords?.keeping(gateway.metadataReader) ?? gateway.metadataReader
+    }
+
+    private func metadataStore(_ gateway: any AuthGateway, for userId: LowercaseUUID, mayWrite: @escaping @Sendable () async -> Bool) -> (any AccountMetadataStore)? {
+        guard let keyRecords else { return gateway.metadataStore(for: userId, mayWrite: mayWrite) }
+        return keyRecords.keeping(mayWrite: mayWrite) { gateway.metadataStore(for: userId, mayWrite: $0) }
+    }
+
+    private func accountSetupStore(_ gateway: any AuthGateway, for userId: LowercaseUUID, mayWrite: @escaping @Sendable () async -> Bool) -> (any AccountMetadataStore)? {
+        guard let keyRecords else { return gateway.accountSetupStore(for: userId, mayWrite: mayWrite) }
+        return keyRecords.keeping(mayWrite: mayWrite) { gateway.accountSetupStore(for: userId, mayWrite: $0) }
     }
 
     // MARK: Launch
@@ -258,14 +301,29 @@ public final class AppSession {
                 // stays: a session the server refused may have left unsent words in it,
                 // and only an explicit sign-out deletes them (168-5 review).
                 biometric?.deleteAll()
+                keyRecords?.forget()
                 screen = .signIn
             }
+        } catch AuthGatewayError.storedSignInUnreadable {
+            guard epoch == started else { return }
+            // Not a sign-out: nothing is deleted.
+            signInUnread = true
+            screen = .signIn
         } catch {
             guard epoch == started else { return }
             // A rejected session is already cleared by the gateway. Any other failure
             // also lands on sign-in; a new sign-in replaces whatever is stored.
             showSignIn()
         }
+    }
+
+    /// The app is in front again after a launch that could not read the stored sign-in.
+    private func readSignInAgain() {
+        guard signInUnread, screen == .signIn, !isWorking else { return }
+        signInUnread = false
+        hasStarted = false
+        screen = .starting
+        Task { await start() }
     }
 
     // MARK: Sign-in and sign-out
@@ -427,7 +485,7 @@ public final class AppSession {
         epoch += 1
         let started = epoch
         isWorking = true
-        let reader = ExpectedUserReader(base: gateway.metadataReader, userId: user.id)
+        let reader = UnlockReader(base: ExpectedUserReader(base: accountReader(gateway), userId: user.id), copy: keyRecords)
         // Argon2id runs once or twice inside; keep it off the main actor.
         let unlocker = self.unlocker
         let result: Result<PassphraseUnlock.Outcome, any Error> = await Task.detached(priority: .userInitiated) {
@@ -446,19 +504,105 @@ public final class AppSession {
 
         switch result {
         case .success(.unlocked(let unlocked)):
-            lockouts[user.id] = nil
-            keyHolder.hold(unlocked.keys, for: user.id)
-            biometricOffer = nil
-            screen = .unlocked
-            startSyncIfAllowed()
+            let copy = reader.usedCopy
+            open(unlocked.keys, for: user, from: copy)
+            guard copy == nil else {
+                // All of what follows needs the server's own records. It is not made up for
+                // later: the next unlock with a connection offers it again.
+                unlocked.followUp.wipe()
+                return
+            }
             runFollowUps(unlocked.followUp, passphrase: passphrase, userId: user.id, epoch: started)
             refreshBiometricKey(for: user.id, epoch: started)
             if let biometric, biometric.mayInvite(for: user.id) { biometricInvite = biometric.kind }
         case .success(.wrongPassphrase):
-            recordFailedAttempt(for: user.id)
+            recordFailedAttempt(for: user.id, isOffline: reader.usedCopy != nil)
         case .failure(let error):
             await handleUnlockFailure(error)
         }
+    }
+
+    /// Hands checked keys to the app after a passphrase or Face ID unlock. `copy`: what they
+    /// were checked against without a connection. The caller has checked the epoch, the
+    /// screen and the user, with no await since.
+    private func open(_ keys: MasterKey, for user: SignedInUser, from copy: KeyRecords?) {
+        lockouts[user.id] = nil
+        // Before the keys are held: nothing may go out before the server has been asked.
+        unconfirmed = copy
+        keyHolder.hold(keys, for: user.id)
+        biometricOffer = nil
+        screen = .unlocked
+        startSyncIfAllowed()
+    }
+
+    /// After an unlock from the copy: asks the server whether its records still hold.
+    /// Returns when they do, and at once when nothing is to be asked. Requests that wait
+    /// share one read.
+    ///
+    /// When the passphrase or the key was changed on another device, the vault locks, which
+    /// saves the words on screen first, and the copy and the Face ID key go. What waits to
+    /// be sent stays queued.
+    ///
+    /// Throws `CancellationError` when the unlock with that epoch is over, and the error of
+    /// the read when the server could not be asked. The vault then stays open.
+    private func confirmUnlock(_ unlock: Int) async throws {
+        guard epoch == unlock else { throw CancellationError() }
+        guard unconfirmed != nil else { return }
+        let question = self.question ?? ask()
+        switch await question.value() {
+        case .stands:
+            // The answer was about this unlock: another one has another question.
+            guard epoch == unlock else { throw CancellationError() }
+        case .ended:
+            throw CancellationError()
+        case .failed(let error):
+            throw error
+        }
+    }
+
+    private func ask() -> UnlockQuestion {
+        let question = UnlockQuestion()
+        self.question = question
+        let started = epoch
+        Task {
+            let answer = await askNow(started)
+            if self.question === question { self.question = nil }
+            question.finish(answer)
+        }
+        return question
+    }
+
+    private func askNow(_ started: Int) async -> UnlockQuestion.Answer {
+        guard let gateway, let user else { return .ended }
+        let fresh: AccountMetadata
+        do {
+            fresh = try await ExpectedUserReader(base: accountReader(gateway), userId: user.id).readAccount()
+        } catch {
+            guard epoch == started else { return .ended }
+            guard case AuthGatewayError.sessionRejected = error else { return .failed(error) }
+            showSignIn()
+            return .ended
+        }
+        guard epoch == started, let records = unconfirmed, let keys = keyHolder.keys, keyHolder.userId == user.id else { return .ended }
+        if records.stillHold(keys, fresh: fresh) {
+            unconfirmed = nil
+            noteRecoveryKey(in: fresh)
+            return .stands
+        }
+        biometric?.deleteItem(for: user.id)
+        // In the background the offer waits for the return, as after an auto-lock there.
+        if backgroundedAt != nil { lockedInBackground = true }
+        lock(reason: .manual)
+        keyRecords?.forget()
+        unlockNotice = .message(UnlockCopy.changedElsewhere)
+        return .ended
+    }
+
+    /// Asks with nothing to send: the app is back in front.
+    private func confirmUnlockIfNeeded() {
+        guard unconfirmed != nil else { return }
+        let unlock = epoch
+        Task { try? await confirmUnlock(unlock) }
     }
 
     private static func discard(_ result: Result<PassphraseUnlock.Outcome, any Error>) {
@@ -520,8 +664,8 @@ public final class AppSession {
             await self?.isCurrent(started) ?? false
         }
         guard
-            let upgradeStore = gateway.metadataStore(for: userId, mayWrite: mayWrite),
-            let migrationStore = gateway.metadataStore(for: userId, mayWrite: mayWrite)
+            let upgradeStore = metadataStore(gateway, for: userId, mayWrite: mayWrite),
+            let migrationStore = metadataStore(gateway, for: userId, mayWrite: mayWrite)
         else {
             // A gateway that cannot write: nothing to run.
             followUp.wipe()
@@ -578,7 +722,11 @@ public final class AppSession {
         followUpTask?.cancel()
         biometricTask?.cancel()
         biometricTask = nil
-        unverifiedBiometricUnlock = nil
+        unconfirmed = nil
+        // Whoever waits for it is told at once. The read may go on: ending it could lose a
+        // token refresh on its way.
+        question?.finish(.ended)
+        question = nil
         biometricAutoPromptDue = false
         biometricInvite = nil
         biometricInviteNote = nil
@@ -619,7 +767,7 @@ public final class AppSession {
         epoch += 1
         let started = epoch
         isWorking = true
-        let reader = ExpectedUserReader(base: gateway.metadataReader, userId: user.id)
+        let reader = ExpectedUserReader(base: accountReader(gateway), userId: user.id)
         let result: Result<RecoveryUnlock.Outcome, any Error> = await Task.detached(priority: .userInitiated) {
             do {
                 // Not a recovery key at all: say so without a read.
@@ -677,14 +825,15 @@ public final class AppSession {
         let mayWrite: @Sendable () async -> Bool = { [weak self] in
             await self?.isCurrent(started) ?? false
         }
-        guard let base = gateway.metadataStore(for: user.id, mayWrite: mayWrite) else {
+        guard let base = metadataStore(gateway, for: user.id, mayWrite: mayWrite) else {
             newPassphraseError = RecoveryCopy.mayNotHaveSaved
             return
         }
         let store = WriteTrackingStore(base: base)
         // The re-wrap raises `keyCheckVersion`. Delete the stored Face ID key before the
         // write can go out, so no outcome (a lost read-back, a lock meanwhile) leaves an
-        // out-of-date key that would still unlock offline. It is not replaced; the next
+        // out-of-date key behind. The copy of the key records goes too, right before the
+        // write is sent (`KeyRecordCopy`). The key is not replaced; the next
         // passphrase unlock stores it again. A failed delete is retried, and nothing is
         // offered until it succeeds.
         biometric?.deleteItem(for: user.id)
@@ -759,11 +908,11 @@ public final class AppSession {
     // MARK: Face ID
 
     /// Attaches Face ID unlock. Call once, before `start()`. On the first launch after
-    /// an install it deletes every stored item first.
+    /// an install it deletes every stored item first, the copy of the key records included.
     public func attachBiometric(_ biometric: BiometricUnlock) {
         guard self.biometric == nil else { return }
         self.biometric = biometric
-        biometric.sweepAfterInstall()
+        biometric.sweepAfterInstall(alsoDeleting: { keyRecords?.sweepAfterInstall() ?? true })
         refreshBiometricSetting()
         if screen == .locked { refreshBiometricOffer() }
     }
@@ -821,8 +970,9 @@ public final class AppSession {
     ///
     /// The key goes through the same path as a passphrase unlock: a new epoch, a result
     /// dropped and wiped if the epoch, the screen or the user changed, and `hold` only
-    /// after the key check. Online, a fresh read decides (key check, then
-    /// `keyCheckVersion`); offline, the key check stored with the item decides. Writes
+    /// after the key check. A read of the account made after the prompt decides (key check,
+    /// then `keyCheckVersion`). Without a connection the copy on this phone stands in for
+    /// it; without a copy nothing opens, and the item stays. Writes
     /// nothing, runs no follow-up, and holds no passphrase. No outcome counts toward the
     /// passphrase lockout.
     public func unlockWithBiometrics() async {
@@ -847,21 +997,24 @@ public final class AppSession {
             return
         }
 
-        let fresh: AccountMetadata?
+        let reader = UnlockReader(base: ExpectedUserReader(base: accountReader(gateway), userId: user.id), copy: keyRecords)
+        let account: AccountMetadata
         do {
-            fresh = try await ExpectedUserReader(base: gateway.metadataReader, userId: user.id).readAccount()
-        } catch AuthGatewayError.network {
-            fresh = nil
-        } catch AuthGatewayError.sessionRejected {
-            keys.wipe()
-            guard epoch == started else { return }
-            showSignIn()
-            return
+            account = try await reader.readAccount()
         } catch {
             keys.wipe()
             guard epoch == started else { return }
             isWorking = false
-            unlockNotice = .message(UnlockCopy.generic)
+            switch error {
+            case AuthGatewayError.sessionRejected:
+                showSignIn()
+            case is CancellationError:
+                break
+            case AuthGatewayError.network:
+                unlockNotice = .message(UnlockCopy.network)
+            default:
+                unlockNotice = .message(UnlockCopy.generic)
+            }
             return
         }
         // Locked, signed out or switched user during the read: drop the key.
@@ -871,18 +1024,10 @@ public final class AppSession {
         }
         isWorking = false
 
-        switch BiometricUnlock.decide(keys: keys, userId: user.id, info: info, fresh: fresh) {
+        switch BiometricUnlock.decide(keys: keys, userId: user.id, info: info, account: account) {
         case .unlock:
-            // No await between the checks above and `hold`.
-            lockouts[user.id] = nil
-            keyHolder.hold(keys, for: user.id)
-            biometricOffer = nil
-            screen = .unlocked
-            // Offline: the server's keyCheckVersion was not seen. Check it on the first
-            // read that succeeds, before the library pulls, sync starts or the key is
-            // stored again.
-            if fresh == nil { unverifiedBiometricUnlock = info }
-            startSyncIfAllowed()
+            // No await between the checks above and this.
+            open(keys, for: user, from: reader.usedCopy)
         case .stale, .keyCheckFailed:
             keys.wipe()
             biometric.deleteItem(for: user.id)
@@ -951,13 +1096,15 @@ public final class AppSession {
             return failBiometricSetting(BiometricCopy.notAvailable)
         }
 
-        // After an offline Face ID unlock, the server must confirm the key first, or a
-        // stale key would be stored again under the new version.
-        guard await verifyOfflineBiometricUnlock() else {
-            if screen == .unlocked { failBiometricSetting(BiometricCopy.offline(kind)) }
-            return
-        }
+        // After an unlock from the copy the server must confirm it first, or a stale key
+        // would be stored under the new version.
         let started = epoch
+        do {
+            try await confirmUnlock(started)
+        } catch {
+            guard epoch == started, screen == .unlocked else { return }
+            return failBiometricSetting(error as? AuthGatewayError == .network ? BiometricCopy.offline(kind) : BiometricCopy.failed(kind))
+        }
         biometricSetting?.isWorking = true
         let prompt = await biometric.confirmUser()
         guard epoch == started, screen == .unlocked, self.user == user, keyHolder.userId == user.id else { return }
@@ -978,7 +1125,7 @@ public final class AppSession {
 
         let account: AccountMetadata
         do {
-            account = try await ExpectedUserReader(base: gateway.metadataReader, userId: user.id).readAccount()
+            account = try await ExpectedUserReader(base: accountReader(gateway), userId: user.id).readAccount()
         } catch AuthGatewayError.sessionRejected {
             guard epoch == started else { return }
             showSignIn()
@@ -1018,14 +1165,14 @@ public final class AppSession {
     private func refreshBiometricKey(for userId: LowercaseUUID, epoch started: Int) {
         guard let gateway, let biometric, biometric.isOn(for: userId) else { return }
         let previous = followUpTask
-        let reader = ExpectedUserReader(base: gateway.metadataReader, userId: userId)
+        let reader = ExpectedUserReader(base: accountReader(gateway), userId: userId)
         biometricTask = Task { [weak self] in
             await previous?.value
             guard let self, self.isCurrent(started), !Task.isCancelled else { return }
             guard let account = try? await reader.readAccount() else { return }
             // No await between this check and the store.
             guard
-                self.isCurrent(started), self.screen == .unlocked, self.unverifiedBiometricUnlock == nil,
+                self.isCurrent(started), self.screen == .unlocked,
                 let keys = self.keyHolder.keys, self.keyHolder.userId == userId
             else { return }
             if biometric.refresh(keys, for: userId, account: account) == .biometricSetChanged {
@@ -1037,43 +1184,6 @@ public final class AppSession {
     /// Waits for the stored-key refresh, if any. For tests.
     func biometricWorkFinished() async {
         await biometricTask?.value
-    }
-
-    /// After a Face ID unlock decided offline: reads the account and runs the online
-    /// decision (key check, then `keyCheckVersion`). True when the session may go on:
-    /// nothing to check, or the server confirmed the key. A stale key locks, deletes the
-    /// item and asks for the passphrase. No connection keeps it unverified: the library
-    /// shows it is offline and pulls nothing, and nothing is stored.
-    private func verifyOfflineBiometricUnlock() async -> Bool {
-        guard let info = unverifiedBiometricUnlock else { return true }
-        guard let gateway, screen == .unlocked, let user, let keys = keyHolder.keys, keyHolder.userId == user.id else { return false }
-        let started = epoch
-        let account: AccountMetadata
-        do {
-            account = try await ExpectedUserReader(base: gateway.metadataReader, userId: user.id).readAccount()
-        } catch AuthGatewayError.sessionRejected {
-            if epoch == started { showSignIn() }
-            return false
-        } catch {
-            if epoch == started, screen == .unlocked {
-                library.finishLoad(library.beginLoad(), with: .failure(.offline))
-            }
-            return false
-        }
-        guard epoch == started, screen == .unlocked, keyHolder.keys === keys, unverifiedBiometricUnlock == info else { return false }
-        switch BiometricUnlock.decide(keys: keys, userId: user.id, info: info, fresh: account) {
-        case .unlock:
-            unverifiedBiometricUnlock = nil
-            startSyncIfAllowed()
-            return true
-        case .stale, .keyCheckFailed:
-            let kind = biometric?.kind ?? .faceID
-            // The key is out of date: delete it, then lock.
-            if let user = self.user { biometric?.deleteItem(for: user.id) }
-            lock(reason: .manual)
-            unlockNotice = .message(BiometricCopy.needsPassphrase(kind))
-            return false
-        }
     }
 
     /// In the background the offer waits for the return (`didBecomeActive`).
@@ -1136,9 +1246,6 @@ public final class AppSession {
 
     private func loadLibrary(refresh: Bool) async {
         guard screen == .unlocked, let keys = keyHolder.keys, let userId = keyHolder.userId else { return }
-        // A Face ID unlock decided offline is checked against the server before any pull.
-        guard await verifyOfflineBiometricUnlock() else { return }
-        guard screen == .unlocked, keyHolder.keys === keys else { return }
         if let sync, sync.isOpen(for: userId) {
             await loadLocalLibrary(sync, keys: keys, userId: userId, refresh: refresh)
             return
@@ -1204,10 +1311,11 @@ public final class AppSession {
     }
 
     /// Starts sync for the open vault, if this account gets one. Only from `.unlocked`
-    /// with keys held, and never while a Face ID unlock decided offline is unverified.
+    /// with keys held. After an unlock from the copy it starts too: the notes on this phone
+    /// open and edits queue, and `RequestGate` holds every request.
     private func startSyncIfAllowed() {
         guard
-            let sync, screen == .unlocked, unverifiedBiometricUnlock == nil,
+            let sync, screen == .unlocked,
             let user, keyHolder.keys != nil, keyHolder.userId == user.id
         else { return }
         sync.vaultOpened(userId: user.id, keyHolder: keyHolder)
@@ -1293,6 +1401,8 @@ public final class AppSession {
         let isDue = timeUntilAutoLock.map { $0 <= .zero } ?? false
         backgroundedAt = nil
         if isDue { autoLock() }
+        readSignInAgain()
+        confirmUnlockIfNeeded()
         guard lockedInBackground else { return }
         lockedInBackground = false
         // Asked only now: a phone that is itself locked may not say what Face ID can do.
@@ -1432,7 +1542,7 @@ public final class AppSession {
         let mayWrite: @Sendable () async -> Bool = { [weak self] in
             await self?.isCurrent(started) ?? false
         }
-        guard let base = gateway.accountSetupStore(for: user.id, mayWrite: mayWrite) else {
+        guard let base = accountSetupStore(gateway, for: user.id, mayWrite: mayWrite) else {
             setupError = SetupCopy.failed
             return
         }
@@ -1598,6 +1708,12 @@ public final class AppSession {
     // MARK: Private
 
     private func enterLocked(_ signedIn: SignedInUser) async {
+        if signInUnread {
+            // A sign-in starts with nothing stored, as after a sign-out.
+            signInUnread = false
+            biometric?.deleteAll()
+            keyRecords?.forget()
+        }
         keyHolder.clear()
         library.clear()
         user = signedIn
@@ -1618,12 +1734,9 @@ public final class AppSession {
         guard let gateway else { return }
         let started = epoch
         do {
-            let account = try await gateway.metadataReader.readAccount()
+            let account = try await accountReader(gateway).readAccount()
             guard epoch == started, screen == .locked, user == signedIn, account.userId == signedIn.id else { return }
-            // The web's test: `vault.recoveryWrap != null`.
-            if let wrap = account.metadata["vault"]?.objectValue?["recoveryWrap"], wrap != .null {
-                hasRecoveryKey = true
-            }
+            noteRecoveryKey(in: account)
             if !(account.metadata["encryption_salt"]?.isTruthy ?? false) {
                 // Setup never writes over a vault of any kind, so an account with a
                 // vault and no salt cannot be set up here.
@@ -1637,6 +1750,11 @@ public final class AppSession {
             // Offline or a server error: stay on the unlock screen. Unlocking reads again
             // and says what went wrong.
         }
+    }
+
+    /// The web's test: `vault.recoveryWrap != null`.
+    private func noteRecoveryKey(in account: AccountMetadata) {
+        if let wrap = account.metadata["vault"]?.objectValue?["recoveryWrap"], wrap != .null { hasRecoveryKey = true }
     }
 
     private func handleUnlockFailure(_ error: any Error) async {
@@ -1661,7 +1779,7 @@ public final class AppSession {
         }
     }
 
-    private func recordFailedAttempt(for userId: LowercaseUUID) {
+    private func recordFailedAttempt(for userId: LowercaseUUID, isOffline: Bool) {
         var lockout = lockouts[userId] ?? Lockout()
         lockout.failedAttempts += 1
         if lockout.failedAttempts >= UnlockCopy.maxFailedAttempts {
@@ -1672,7 +1790,7 @@ public final class AppSession {
         } else {
             lockout.lockedUntil = nil
             lockouts[userId] = lockout
-            unlockNotice = .message(UnlockCopy.wrongPassphrase(attemptsRemaining: UnlockCopy.maxFailedAttempts - lockout.failedAttempts))
+            unlockNotice = .message(UnlockCopy.wrongPassphrase(attemptsRemaining: UnlockCopy.maxFailedAttempts - lockout.failedAttempts, isOffline: isOffline))
         }
     }
 
@@ -1696,6 +1814,7 @@ public final class AppSession {
         // No stored key outlives it, for any user. The epoch bump above already stopped
         // sync and closed the database.
         biometric?.deleteAll()
+        keyRecords?.forget()
         if clearingLocalData { sync?.clearLocalData() }
         biometricOffer = nil
         keyHolder.clear()

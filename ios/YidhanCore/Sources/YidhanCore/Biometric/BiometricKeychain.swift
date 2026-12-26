@@ -55,9 +55,9 @@ enum BiometricPromptResult: Equatable, Sendable {
     case noPasscode
 }
 
-/// What is stored beside `K`, in the item's attributes. It holds no secret: the user id,
-/// the vault's `keyCheckVersion` when `K` was stored, and the vault's key check, which is
-/// already in the account's metadata. It can be read without a prompt.
+/// What is stored beside `K`, in the item's attributes. It holds no secret: the user id
+/// and the vault's `keyCheckVersion` when `K` was stored. Items from before 2026-12-26 also
+/// hold the vault's key check, which nothing reads any more.
 struct BiometricItemInfo: Codable, Equatable, Sendable {
     static let currentFormat = 1
 
@@ -66,10 +66,6 @@ struct BiometricItemInfo: Codable, Equatable, Sendable {
     var userId: String
     /// `vault.keyCheckVersion` when `K` was stored. An item without one never unlocks.
     var keyCheckVersion: Int?
-    /// `vault.keyCheck` and `vault.keyCheckIv` when `K` was stored. Only the offline path
-    /// verifies against these; online, the fresh metadata decides.
-    var keyCheck: String?
-    var keyCheckIv: String?
 }
 
 /// What reading `K` back gave.
@@ -105,7 +101,7 @@ protocol BiometricKeychain: Sendable {
     /// Whether an item exists for this user, without a prompt. Only presence: on a
     /// real iPhone the item's attributes cannot be read before the prompt (the simulator
     /// reads them). The attributes arrive with the key, after the prompt, and every
-    /// check on them (user, `keyCheckVersion`, key check) runs there.
+    /// check on them (user, `keyCheckVersion`) runs there.
     func hasItem(for userId: LowercaseUUID) -> Bool
     /// Replaces any item for this user. Shows no prompt.
     func store(_ keys: MasterKey, info: BiometricItemInfo, for userId: LowercaseUUID) throws

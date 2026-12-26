@@ -35,10 +35,10 @@ public struct SupabaseLetterServer: LetterServer {
     private let base: SupabaseNoteWriteServer
 
     /// Refused unless `EditingPermission` allows `userId`, as the note write server is.
-    public init(
+    init(
         client: SupabaseClient,
         configuration: SupabaseConfiguration,
-        urlSession: URLSession,
+        urlSession: GatedSession,
         userId: LowercaseUUID,
         testAccount: TestAccountSetting
     ) throws {

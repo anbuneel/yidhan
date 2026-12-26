@@ -137,8 +137,9 @@ struct SessionSyncShouldNotFireTests {
         #expect(sync.clears == clears)
     }
 
-    @Test func aFaceIDUnlockDecidedOfflineStartsNothingUntilVerified() async {
-        let harness = BiometricHarness(accounts: ["migrated"])
+    /// The notes on this phone open and edits queue. `RequestGate` holds every request.
+    @Test func anUnlockFromTheCopyStartsSyncAtOnce() async {
+        let harness = BiometricHarness(accounts: ["migrated"], keyRecords: FakeKeyRecordStorage())
         let sync = RecordingSync()
         harness.session.attachSync(sync)
         await harness.enrolAndAutoLock("migrated")
@@ -146,32 +147,25 @@ struct SessionSyncShouldNotFireTests {
         harness.gateway.reads(.network)
         await harness.session.unlockWithBiometrics()
         #expect(harness.session.screen == .unlocked)
-        #expect(sync.opens == opensBefore, "offline: not verified, so no sync")
-
-        // Still offline: the library's check fails, and still nothing starts.
-        await harness.session.loadLibrary()
-        #expect(sync.opens == opensBefore)
-
-        // Back online: the check passes, and sync starts.
-        harness.gateway.reads(.answer)
-        await harness.session.loadLibrary()
+        #expect(harness.session.unconfirmed != nil)
         #expect(sync.opens == opensBefore + 1)
     }
 
-    @Test func aStaleOfflineFaceIDUnlockNeverStartsSync() async {
-        let harness = BiometricHarness(accounts: ["migrated"])
+    @Test func aPassphraseChangedElsewhereClosesTheSyncOfAnUnlockFromTheCopy() async {
+        let harness = BiometricHarness(accounts: ["migrated"], keyRecords: FakeKeyRecordStorage())
         let sync = RecordingSync()
+        sync.testUser = harness.userId("migrated")
         harness.session.attachSync(sync)
         await harness.enrolAndAutoLock("migrated")
-        let opensBefore = sync.opens
         harness.gateway.reads(.network)
         await harness.session.unlockWithBiometrics()
-        // The key check version moved on the server meanwhile: the key is stale.
+        #expect(sync.open != nil)
         setVaultField(harness.store("migrated"), "keyCheckVersion", .integer(2))
         harness.gateway.reads(.answer)
-        await harness.session.loadLibrary()
+        try? await harness.gateway.request()
         #expect(harness.session.screen == .locked)
-        #expect(sync.opens == opensBefore)
+        #expect(sync.open == nil)
+        #expect(sync.clears == 0)
     }
 
     @Test func noSyncForTheAccountMeansTheReadOnlyPullAsBefore() async {

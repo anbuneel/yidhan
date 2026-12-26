@@ -122,7 +122,7 @@ struct AccountExportRecordingTests {
         recorder.server.setRows(rows, table: "tags", userId: account.userId)
         let reader = SupabaseAccountExportReader(
             client: gateway.client, restURL: recorder.configuration.url.appending(path: "rest/v1"),
-            anonKey: "fake-anon-key", urlSession: recorder.urlSession(), pageSize: 2
+            anonKey: "fake-anon-key", urlSession: GatedSession(recorder.urlSession(), gate: RequestGate()), pageSize: 2
         )
         let before = recorder.requests.count
         let details = try await reader.details(for: LowercaseUUID(account.userId)!)

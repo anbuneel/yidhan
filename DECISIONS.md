@@ -19,6 +19,46 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — The iPhone unlocks without a connection too, and one gate holds back every request
+
+**Status:** Active
+
+**Why:** The iPhone could open offline with Face ID only, checked against a key check stored beside the key.
+It then showed no notes and started no sync until the server had been asked. A passphrase opened nothing
+offline. The owner agreed on 2026-12-26 that both phones follow the same rules
+(`docs/reference/client-contract.md`, "The copy of the key records").
+
+**Decision:**
+
+- The copy is one Keychain item: this device only, never synchronized, readable while the phone is unlocked.
+  It asks for no face, because a reader without Face ID needs it too. The security trade is the one in the
+  Android entry below.
+- After an unlock from the copy the notes on the phone open and edits queue. One gate stands before every
+  request. It opens when the server has confirmed the records. The code that sends takes a type that has the
+  gate inside, not a plain URL session, so a new request cannot forget it.
+- The key behind Face ID no longer carries a key check of its own. The copy decides offline. Without a copy
+  Face ID opens nothing offline, and the key stays.
+- A request that waits at the gate when the vault closes is not sent. The iPhone sends nothing while locked, so
+  the queue waits for the next unlock.
+- A sign-in that the Keychain cannot read at launch is no longer taken for a sign-out. Nothing is deleted, and
+  it is read again when the app comes to the front.
+
+**Cost accepted:**
+
+- After the update, Face ID and the passphrase open nothing offline until the app has read the account once.
+- Each request waits at most 30 seconds for an answer, not the system's 60, so an unlock on a connection that
+  answers nothing takes up to 30 seconds, and up to 60 when the sign-in needs a refresh first.
+
+**Rejected:**
+
+- A check at each place that sends: Android had one that opened a socket too early.
+- Keeping the key check beside the Face ID key as a second way in: two sets of rules for one question, and it
+  does not show that the vault was wrapped again.
+- A Keychain item that needs Face ID or the phone's passcode.
+- Taking any network error for "no connection": a cancelled request is one, and would have opened the copy.
+
+---
+
 ## 2026-12-26 — The precache limit goes to 1,218 KB for the privacy and support pages, and the vault table
 
 **Status:** Active

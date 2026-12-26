@@ -61,6 +61,10 @@ gets a GitHub issue, linked from the record. "Ran it, all good" is not a record.
 | A7 | Set auto-lock to the shortest time in Settings. Go to the home screen, wait past it, come back | The unlock screen, not the library | Sim |
 | A7b | From Xcode, with a note open and auto-lock on 15 minutes: type a word, go to the home screen, wait 15 minutes, pause the app in the debugger and run `e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"com.yidhan.app.auto-lock"]`, then continue. Open the app | The unlock screen. After unlocking, the word is in the note | Phone |
 | A8 | With a note open, open the App Switcher | The privacy cover, not the note | Sim, Phone |
+| A8b | Unlock once with a connection. Quit the app, turn on airplane mode, open it and enter the passphrase | The notes open. An edit says "Saved here", not "Synced". Turn airplane mode off: they stay open and the edit reaches the web | Sim, Phone |
+| A8c | As A8b. While offline, set a new passphrase on the web with the recovery key, and type two more words on the phone without leaving the note. Turn airplane mode off | The phone locks and says the passphrase was changed on another device. The old passphrase is refused, also in airplane mode. The new one opens the notes, and the web gets the two words | Sim, Phone |
+| A8d | Restart the phone, turn on airplane mode, open the app | Still signed in, and the passphrase opens the notes | Phone |
+| A8e | Sign out, turn on airplane mode, open the app | The sign-in screen | Sim |
 | A9 | Start an unlock, sign out before it finishes, sign in as another account | None of the first account's notes appear | Sim |
 | A10 | From Safari, open `com.yidhan.app://anything` | The app opens; nothing changes, nobody is signed in or unlocked | Sim |
 | A11 | Unlock with the recovery key | A new passphrase is asked for; no note shows until it is saved. Back out before saving: still locked | Sim |
@@ -160,6 +164,7 @@ The simulator can enrol and match a face from its menu; a real face needs a phon
 | I6 | Fail Face ID | The passphrase field is offered | Sim, Phone |
 | I7 | With Face ID on, open the app | Face ID starts by itself, with no tap. The passphrase box never shows first | Sim, Phone |
 | I8 | With Face ID on, tap the padlock (Lock now) | The unlock screen; Face ID does not start until tapped. Swipe home and open the app: Face ID starts by itself | Sim, Phone |
+| I8b | With Face ID on, quit the app, turn on airplane mode, open it | Face ID opens the notes. After A8c with Face ID on, the phone locks and Face ID is not offered until the new passphrase was used | Phone |
 | I9 | With Face ID off, unlock with the passphrase | "Use Face ID next time?", once. After either answer it is not asked again | Phone |
 
 ## Two devices

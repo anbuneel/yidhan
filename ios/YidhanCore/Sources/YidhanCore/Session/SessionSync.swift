@@ -6,9 +6,10 @@ import Foundation
 /// lives in `YidhanStore` (`NoteSyncHost`) and is built next to `SessionFactory.makeSession`.
 /// The session tells it four things and asks it one:
 ///
-/// - `vaultOpened`: keys are held for this user, and the server has confirmed them. Not
-///   while locked, not during a recovery unlock before the new passphrase is saved, and
-///   not after an offline Face ID unlock until it is verified.
+/// - `vaultOpened`: keys are held for this user. Not while locked, and not during a
+///   recovery unlock before the new passphrase is saved. After an unlock without a
+///   connection the server has not confirmed the keys yet: the notes open, and
+///   `RequestGate` holds back every request until it has.
 /// - `vaultClosing`: every epoch bump (lock, auto-lock, sign-out, a refused session, a
 ///   new sign-in or unlock attempt), before the key is wiped. Stops everything now.
 /// - `clearLocalData`: after sign-out, a refused session, and at launch with nobody

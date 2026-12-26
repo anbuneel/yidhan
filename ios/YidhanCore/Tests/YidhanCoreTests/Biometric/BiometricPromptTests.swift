@@ -93,7 +93,7 @@ struct BiometricAutoPromptTests {
 
     @Test func aStaleKeyFoundAfterAnOfflineUnlockIsStillDeleted() async {
         // Lock now no longer deletes the item, so the stale-key path deletes it itself.
-        let harness = BiometricHarness(accounts: ["migrated"])
+        let harness = BiometricHarness(accounts: ["migrated"], keyRecords: FakeKeyRecordStorage())
         await harness.enrolAndAutoLock("migrated")
         setVaultField(harness.store("migrated"), "keyCheckVersion", .integer(2))
         harness.gateway.reads(.network)
@@ -105,7 +105,7 @@ struct BiometricAutoPromptTests {
         #expect(harness.session.screen == .locked)
         #expect(harness.keychain.itemCount == 0)
         #expect(harness.session.biometricOffer == nil)
-        #expect(harness.session.unlockNoticeText == BiometricCopy.needsPassphrase(.faceID))
+        #expect(harness.session.unlockNoticeText == UnlockCopy.changedElsewhere)
     }
 
     @Test func aCancelledPromptDoesNotStartAgainButATapStillWorks() async {

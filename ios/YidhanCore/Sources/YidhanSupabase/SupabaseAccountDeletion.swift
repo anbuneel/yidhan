@@ -19,7 +19,7 @@ struct SupabaseAccountDeletion: AccountDeletionGateway {
     let client: SupabaseClient
     let baseURL: URL
     let anonKey: String
-    let urlSession: URLSession
+    let urlSession: GatedSession
 
     static let functionPath = "functions/v1/confirm-sensitive-action"
     static let requestPath = "rest/v1/rpc/request_account_deletion"
