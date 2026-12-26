@@ -21,6 +21,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineStart
@@ -80,9 +81,11 @@ class EncryptedBackupTest {
 
     @Test
     fun `a file asking for two lanes is refused, not taken for a wrong passphrase`() {
-        // The web opens this one. It has never written one.
+        // The file is sound and the passphrase is right. The web refuses it for the same reason.
         val lanes = web.obj("parallelismTwo")
-        assertTrue(lanes.obj("web").flag("opened"))
+        assertFalse(lanes.obj("web").flag("opened"))
+        assertEquals("BackupFormatError", lanes.obj("web").text("error"))
+        assertEquals("${Reason.UnsupportedParallelism(2).text} Nothing was restored.", lanes.obj("web").text("message"))
         assertRefused(Reason.UnsupportedParallelism(2), lanes.text("fileText"), lanes.text("passphrase"))
         assertNotEquals(Reason.UnsupportedParallelism(2).text, Reason.WrongPassphrase.text)
         assertEquals(0, derivations)
@@ -94,11 +97,11 @@ class EncryptedBackupTest {
         assertTrue(changed.size >= 33)
         for (entry in changed) {
             val name = entry.text("name")
-            // Covered above: the one answer that differs.
-            if (name == "parallelism-2") continue
             derivations = 0
             val error = assertFailsWith<BackupException>(name) { open(entry.text("fileText"), entry.text("passphrase")) }
-            assertEquals(entry.obj("web").text("message"), error.message, name)
+            // The web says of two lanes that nothing was restored, too.
+            val more = if (name == "parallelism-2") " Nothing was restored." else ""
+            assertEquals(entry.obj("web").text("message"), error.message + more, name)
             val wrongPassphrase = entry.obj("web").text("error") == "BackupPassphraseError"
             assertEquals(wrongPassphrase, error.reason == Reason.WrongPassphrase, name)
             assertEquals(if (wrongPassphrase) 1 else 0, derivations, name)
@@ -153,6 +156,10 @@ class EncryptedBackupTest {
         val file = ascii.text("fileText")
         val utf16 = assertFailsWith<BackupException> { EncryptedBackup.readEnvelope(file.toByteArray(Charsets.UTF_16)) }
         assertEquals(Reason.Damaged(), utf16.reason)
+        // One bad byte, in a field that nothing else checks.
+        val bytes = file.toByteArray()
+        bytes[file.indexOf("\"createdAt\": \"") + 15] = -1
+        assertEquals(Reason.Damaged(), assertFailsWith<BackupException> { EncryptedBackup.readEnvelope(bytes) }.reason)
         // Nested deep enough to exhaust the parser's stack.
         assertRefused(Reason.Damaged(), "[".repeat(1_000_000), passphrase)
         assertRefused(Reason.Damaged(), "{\"format\":".repeat(1_000_000), passphrase)

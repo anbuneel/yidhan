@@ -168,9 +168,9 @@ export function useImport({
     setBackupRestoreError(null);
     let backup: Awaited<ReturnType<typeof loadBackupCode>> | null = null;
     try {
-      const [loadedBackup, { readFileAsText }] = await Promise.all([loadBackupCode(), loadExportCode()]);
-      backup = loadedBackup;
-      const payload = await backup.openEncryptedBackup(await readFileAsText(file), passphrase);
+      // The import needs the export code next. Loading it here reports a failed load now.
+      [backup] = await Promise.all([loadBackupCode(), loadExportCode()]);
+      const payload = await backup.openEncryptedBackup(await backup.readBackupFile(file), passphrase);
       setPendingBackupFile(null);
       await handleImportFile(file, payload);
     } catch (error) {

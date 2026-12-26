@@ -345,6 +345,13 @@ in `docs/plans/2026-12-21-vault-table-design.md`, which differ from these.
   in the file>`.
 - KDF parameters are read from the file, memory in KiB, and refused outside the web's
   bounds. The decrypted payload is the version 2 account export.
+- Every app writes one Argon2id lane (`parallelism` 1), and every app refuses a file that
+  names 2 to 4, with its own reason and before it derives a key. It is not a wrong
+  passphrase. Below 1 or above 4 the file is damaged.
+- Every app writes UTF-8, and every app refuses a file, or a decrypted payload, that is not
+  UTF-8. A byte order mark in front of the file is ignored.
+- A form that any released version wrote must still open. Before a reader refuses a form,
+  check the history of all three writers.
 - The backup reader accepts up to 50 MiB, but the web's import screen refuses any file
   over 10 MiB before it checks for a backup (`useImport.ts`). A backup larger than
   10 MiB does not import on the web today. That is a web bug, #175.

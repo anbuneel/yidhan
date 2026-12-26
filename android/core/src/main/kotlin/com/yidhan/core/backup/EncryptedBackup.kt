@@ -36,9 +36,9 @@ class BackupException(val reason: Reason) : Exception(reason.text) {
             Reason("This backup file looks incomplete or damaged." + detail?.let { " ($it)" }.orEmpty())
 
         /**
-         * The file asks for 2 to 4 lanes. The web opens such a file but has only ever written
-         * 1, and [Argon2Engine] runs one lane. Refused, so it is not taken for a wrong
-         * passphrase.
+         * The file asks for 2 to 4 lanes. No app has written one and every app refuses it;
+         * [Argon2Engine] runs one lane. It has its own reason, so it is not taken for a wrong
+         * passphrase. After this text the web also says that nothing was restored.
          */
         data class UnsupportedParallelism(val lanes: Int) :
             Reason("This backup was made with settings this app cannot open.")

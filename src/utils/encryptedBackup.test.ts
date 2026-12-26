@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { deriveArgon2id } from '../lib/argon2';
+import { toBase64 } from '../lib/encryption';
 import {
   BACKUP_FORMAT,
   BACKUP_FORMAT_VERSION,
@@ -10,6 +13,7 @@ import {
   openEncryptedBackup,
   MAX_BACKUP_PAYLOAD_SIZE,
   parseBackupEnvelope,
+  readBackupFile,
   type EncryptedBackupEnvelope,
 } from './encryptedBackup';
 import { exportFullAccountData, parseImportedJSON } from './exportImport';
@@ -382,7 +386,6 @@ describe('KDF parameters read from the file are bounded', () => {
     ['iterations', 1],
     ['iterations', 4],
     ['parallelism', 1],
-    ['parallelism', 4],
   ];
 
   for (const [field, value] of inside) {
@@ -395,6 +398,139 @@ describe('KDF parameters read from the file are bounded', () => {
       expect(vi.mocked(deriveArgon2id).mock.calls[0][0]).toMatchObject({ [field]: value });
     });
   }
+});
+
+/** What a web version sealed, or a file no app writes, with the parameters given. */
+async function sealBy(
+  payload: Uint8Array,
+  cost: { iterations: number; memorySize: number; parallelism: number }
+): Promise<string> {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const keyBytes = await deriveArgon2id({ password: PASSPHRASE, salt, hashLength: 32, ...cost });
+  const key = await crypto.subtle.importKey('raw', keyBytes as BufferSource, 'AES-GCM', false, ['encrypt']);
+  const additionalData = new TextEncoder().encode(`yidhan-backup:1:${toBase64(salt)}`);
+  const sealed = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData }, key, payload as BufferSource);
+  return JSON.stringify({
+    format: 'yidhan-backup',
+    formatVersion: 1,
+    createdAt: '2026-12-26T00:00:00.000Z',
+    kdf: { name: 'argon2id', salt: toBase64(salt), ...cost },
+    cipher: { name: 'AES-256-GCM', iv: toBase64(iv) },
+    ciphertext: toBase64(new Uint8Array(sealed)),
+  }, null, 2);
+}
+
+const USUAL_COST = { iterations: 3, memorySize: 65536, parallelism: 1 };
+
+interface FixtureBackup {
+  name: string;
+  passphrase: string;
+  fileText: string;
+}
+
+function fixtureJson(name: string) {
+  return JSON.parse(readFileSync(resolve(__dirname, `../../tests/contract-fixtures/${name}.json`), 'utf8'));
+}
+
+/** Every backup in tests/contract-fixtures that an app wrote. */
+function writtenBackups(): FixtureBackup[] {
+  const vectors = ['web', 'swift', 'kotlin'].flatMap((app) =>
+    (fixtureJson(`${app}-vectors`).backups.files as FixtureBackup[]).map((f) => ({ ...f, name: `${app}-vectors ${f.name}` }))
+  );
+  const phones = ['swift', 'kotlin'].flatMap((app) =>
+    (fixtureJson(`${app}-backup-files`).cases as Array<{ passphrase: string; files: FixtureBackup[] }>).flatMap((c) =>
+      c.files.map((f) => ({ ...f, name: `${app}-backup-files ${f.name}`, passphrase: c.passphrase }))
+    )
+  );
+  return [...vectors, ...phones, { ...fixtureJson('web-backup-restore').backup, name: 'web-backup-restore' }];
+}
+
+describe('a backup no app has written', () => {
+  const NOTHING = /Nothing was restored\.$/;
+
+  async function refusal(open: () => Promise<unknown>): Promise<Error> {
+    vi.mocked(deriveArgon2id).mockClear();
+    const error = await open().then(() => null, (e: unknown) => e);
+    expect(error).toBeInstanceOf(BackupFormatError);
+    return error as Error;
+  }
+
+  // The fixture's file is sound and its passphrase is right: only the lanes are wrong.
+  it('is refused when it asks for two lanes, and not as damaged or a wrong passphrase', async () => {
+    const { fileText, passphrase } = fixtureJson('web-vectors').backups.parallelismTwo;
+    const error = await refusal(() => openEncryptedBackup(fileText, passphrase));
+    expect(error.message).toBe('This backup was made with settings this app cannot open. Nothing was restored.');
+    expect(deriveArgon2id).not.toHaveBeenCalled();
+  });
+
+  for (const lanes of [2, 3, 4]) {
+    it(`is refused with ${lanes} lanes before a key is derived`, async () => {
+      const file = JSON.parse(writtenBackups()[0].fileText) as EncryptedBackupEnvelope;
+      file.kdf.parallelism = lanes;
+      const error = await refusal(() => openEncryptedBackup(JSON.stringify(file), PASSPHRASE));
+      expect(error.message).toMatch(/settings this app cannot open/);
+      expect(deriveArgon2id).not.toHaveBeenCalled();
+    });
+  }
+
+  it('is refused when the file is UTF-16', async () => {
+    const { fileText } = writtenBackups()[0];
+    const units = Uint16Array.from(`\uFEFF${fileText}`, (c) => c.charCodeAt(0));
+    const error = await refusal(() => readBackupFile(new File([units], 'a.yidhan')));
+    expect(error.message).toMatch(/incomplete or damaged/);
+    expect(error.message).toMatch(NOTHING);
+  });
+
+  it('is refused when a byte outside the sealed part is not UTF-8', async () => {
+    const { fileText } = writtenBackups()[0];
+    const bytes = new TextEncoder().encode(fileText);
+    bytes[fileText.indexOf('"createdAt": "') + 15] = 0xff;
+    const error = await refusal(() => readBackupFile(new File([bytes], 'a.yidhan')));
+    expect(error.message).toMatch(NOTHING);
+  });
+
+  it('is refused when the sealed export is not UTF-8', async () => {
+    const payload = new TextEncoder().encode(makePayload());
+    payload[makePayload().indexOf('A pinned')] = 0xff;
+    const file = await sealBy(payload, USUAL_COST);
+    const error = await refusal(() => openEncryptedBackup(file, PASSPHRASE));
+    expect(error.message).toMatch(NOTHING);
+  }, KDF_TIMEOUT);
+});
+
+describe('a backup an app has written still opens', () => {
+  const backups = writtenBackups();
+
+  it('finds the fixtures of all three apps', () => {
+    expect(backups).toHaveLength(14);
+  });
+
+  it.each(backups)('$name', async ({ fileText, passphrase }) => {
+    const text = await readBackupFile(new File([fileText], 'a.yidhan'));
+    expect(text).toBe(fileText);
+    expect(parseImportedJSON(await openEncryptedBackup(text, passphrase)).notes.length).toBeGreaterThan(0);
+  }, KDF_TIMEOUT);
+
+  // No web version has written another cost. The bounds leave room for one, with one lane.
+  it.each([
+    { iterations: 1, memorySize: 8192, parallelism: 1 },
+    { iterations: 4, memorySize: 16384, parallelism: 1 },
+  ])('with other costs inside the bounds: $iterations passes, $memorySize KiB', async (cost) => {
+    const file = await sealBy(new TextEncoder().encode(makePayload()), cost);
+    expect(parseImportedJSON(await openEncryptedBackup(file, PASSPHRASE)).notes).toHaveLength(2);
+  }, KDF_TIMEOUT);
+
+  it('with a byte order mark in front', async () => {
+    const { fileText } = backups[0];
+    expect(await readBackupFile(new File([`\uFEFF${fileText}`], 'a.yidhan'))).toBe(fileText);
+  });
+
+  it('with words outside ASCII in its notes', async () => {
+    const payload = exportFullAccountData([{ ...NOTES[0], title: 'கடிதம் 🌿' }], [journal], [], { displayName: null, email: '' });
+    const file = await createEncryptedBackup(payload, PASSPHRASE);
+    expect(await openEncryptedBackup(file, PASSPHRASE)).toBe(payload);
+  }, KDF_TIMEOUT);
 });
 
 describe('buildBackupFilename', () => {
