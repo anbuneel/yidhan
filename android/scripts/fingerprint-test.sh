@@ -31,6 +31,8 @@ enrol() {
     # It closes at once when a fingerprint is already there.
     if [ "$before" -gt 0 ]; then action=android.settings.FINGERPRINT_SETTINGS; fi
   fi
+  # Or the page from last time comes back.
+  adb shell am force-stop com.android.settings
   adb shell am start -W -a "$action" >/dev/null
   for _ in $(seq 60); do
     now=$(enrolled)
