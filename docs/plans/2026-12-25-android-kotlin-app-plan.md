@@ -290,9 +290,10 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | X5 | Android: unlock without a connection | Opus, high | PR | SDK | X4 | todo |
 | X6 | iPhone: unlock without a connection | Opus, high | PR | cloud, iOS CI | X3, X5 | todo |
 | X7 | The shared contract: conflicts, retries, live updates | Opus, medium | PR | cloud | X1, X3, two-device test | todo |
+| X8 | Privacy link in the app; the privacy and support pages cover Android | Opus, medium | PR | SDK | X4 | todo |
 
 39 K sessions build the app. The X sessions came later: they bring the three apps in line
-(**Briefs X1 to X7**). A session that runs long splits in two (K4-3 becomes K4-3a and K4-3b), and
+(**Briefs X1 to X8**). A session that runs long splits in two (K4-3 becomes K4-3a and K4-3b), and
 the table and the tracker gain a row.
 
 **Builds** says where the session can compile and test its work: `cloud` needs only
@@ -970,7 +971,7 @@ the store refuses an update to a note with no row.
   FOREGROUND_SERVICE; K4-6 added ACCESS_NETWORK_STATE. argon2kt ships no R8 keep rules:
   check a minified build.
 
-### Briefs X1 to X7: the three apps in line
+### Briefs X1 to X8: the three apps in line
 
 Building this app showed where the three apps differ. The owner went through the list on
 2026-12-26 (`DECISIONS.md`). The findings come from reading code; most were not
@@ -1025,6 +1026,15 @@ nothing and say so in the report.**
   `docs/reference/client-contract.md` from the web's code and `CLAUDE.md`.
 - R7: a new note keeps its device's clock time. R9: a password manager may save the
   passphrase. Both are accepted; say so there and in the security notes.
+
+#### X8 · Privacy link, privacy page, support page
+- The gaps are listed in `docs/setup/android-play-store.md`, "Before you submit", 2 to 4,
+  and "Account deletion".
+- Build: a privacy policy link in the Android settings; `/privacy` covers the phone apps and
+  what an account deletion keeps; `/support` says how to delete an account on Android and on
+  the web, what is deleted, what is kept, and how to ask without signing in.
+- Every sentence comes from the code. The contact address is the owner's choice.
+- The owner reads the new wording before the merge (2026-12-26).
 
 ## Out of scope for v1
 
