@@ -50,6 +50,8 @@ class DeletionFlow internal constructor(
     private val user: () -> SignedInUser?,
     private val run: (suspend () -> Unit) -> Job,
     private val onSignOut: () -> Unit,
+    /** The reader's own sign-out, which may ask something first. */
+    private val onLeave: () -> Unit,
     private val onSessionRefused: () -> Unit,
     private val clock: Clock = Clock.systemUTC(),
 ) {
@@ -119,7 +121,7 @@ class DeletionFlow internal constructor(
 
     /** "Continue letting go": signs out and leaves the request as it is. */
     fun continueLettingGo() {
-        if (step is DeletionState.Step.WelcomeBack && !state.value.isWorking) onSignOut()
+        if (step is DeletionState.Step.WelcomeBack && !state.value.isWorking) onLeave()
     }
 
     // Letting go

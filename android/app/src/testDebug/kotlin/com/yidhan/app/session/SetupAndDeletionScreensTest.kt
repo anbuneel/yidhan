@@ -280,6 +280,8 @@ class SetupAndDeletionScreensTest {
         type(SetupCopy.KEY, next)
         tap(SetupCopy.SAVE_KEY)
         waitFor(SetupCopy.DONE_TITLE)
+        // No starter notes are promised where none are written.
+        compose.onNodeWithText(SetupCopy.doneBody(withStarterNotes = false)).assertIsDisplayed()
         assertNull(session.keyHolder.keys)
         tap(SetupCopy.OPEN)
         waitForLibrary()

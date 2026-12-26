@@ -53,7 +53,7 @@ import kotlinx.coroutines.delay
 
 /** The step [setup] is on. */
 @Composable
-fun SetupRoot(setup: SetupFlow, onSignOut: () -> Unit) {
+fun SetupRoot(setup: SetupFlow, writesStarterNotes: Boolean, onSignOut: () -> Unit) {
     val state by setup.state.collectAsState()
     when (state.step) {
         SetupState.Step.PASSPHRASE -> {
@@ -76,7 +76,7 @@ fun SetupRoot(setup: SetupFlow, onSignOut: () -> Unit) {
                 onShowAgain = setup::showRecoveryKeyAgain, onBack = setup::backToPassphrase.takeIf { !state.writeSent },
             )
         }
-        SetupState.Step.DONE -> SetupDoneScreen(onOpen = setup::open)
+        SetupState.Step.DONE -> SetupDoneScreen(writesStarterNotes, onOpen = setup::open)
     }
 }
 
@@ -232,10 +232,10 @@ fun SetupConfirmKeyScreen(
 
 /** Step 3. */
 @Composable
-fun SetupDoneScreen(onOpen: () -> Unit) = SessionSheet {
+fun SetupDoneScreen(writesStarterNotes: Boolean, onOpen: () -> Unit) = SessionSheet {
     SessionHint(SetupCopy.step(3), Modifier.padding(bottom = 8.dp))
     SessionTitle(SetupCopy.DONE_TITLE, Modifier.padding(bottom = 8.dp))
-    SessionBody(SetupCopy.DONE_BODY, Modifier.padding(bottom = 24.dp))
+    SessionBody(SetupCopy.doneBody(writesStarterNotes), Modifier.padding(bottom = 24.dp))
     SessionPrimaryButton(SetupCopy.OPEN, onOpen)
 }
 

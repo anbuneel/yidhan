@@ -3,58 +3,61 @@ package com.yidhan.app.library
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.yidhan.app.conflict.NoteConflicts
-import com.yidhan.app.conflict.StoredConflicts
 import com.yidhan.app.editor.OpenNote
 import com.yidhan.core.crypto.KeyWipedException
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.library.DeviceNotes
+import com.yidhan.core.library.Library
 import com.yidhan.core.library.LibraryFailure
+import com.yidhan.core.library.LibraryState
 import com.yidhan.core.library.PulledRows
 import com.yidhan.core.notehtml.ReadOnlyReason
+import com.yidhan.core.session.AccountData
 import com.yidhan.core.session.AuthGatewayException
 import com.yidhan.core.session.HeldKeys
+import com.yidhan.core.session.UnsentWork
 import com.yidhan.core.session.VaultKeyHolder
 import com.yidhan.core.store.EditingPermission
 import com.yidhan.core.store.KeptWords
 import com.yidhan.core.store.NoteForEditing
 import com.yidhan.core.store.NoteWrite
 import com.yidhan.core.store.NoteWriteStore
+import com.yidhan.core.store.StarterNotes
 import com.yidhan.core.store.TestAccountSetting
-import com.yidhan.core.sync.NoteWriteServer
-import com.yidhan.core.sync.PullServer
 import com.yidhan.core.sync.SchemaCompatibility
-import com.yidhan.core.sync.SchemaGate
 import com.yidhan.core.sync.SchemaGuard
 import com.yidhan.core.sync.SchemaVersionReader
+import com.yidhan.core.sync.SessionEndedException
 import com.yidhan.store.LocalNoteDatabase
 import com.yidhan.store.LocalStoreException
 import com.yidhan.store.NoteStanding
 import com.yidhan.store.StoredNoteRow
+import com.yidhan.store.addStarterNotes
 import com.yidhan.store.fields
 import com.yidhan.store.libraryRows
 import com.yidhan.store.saveOver
 import com.yidhan.store.standing
-import com.yidhan.store.sync.SyncEngine
-import com.yidhan.store.sync.SyncPause
+import com.yidhan.store.sync.DrainResult
+import com.yidhan.store.sync.FullSyncResult
+import com.yidhan.store.sync.LiveUpdate
+import com.yidhan.store.sync.LiveUpdates
+import com.yidhan.store.sync.PullResult
 import com.yidhan.store.sync.hasWholeLibrary
 import com.yidhan.store.sync.offerConflicts
 import com.yidhan.store.sync.openConflicts
+import com.yidhan.store.sync.queueCounts
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-
-/** What sync needs of the server, for one user. */
-class SyncServers(val pull: PullServer, val write: NoteWriteServer)
 
 /** What opening a note on this device gives its screen. */
 sealed interface NoteView {
@@ -101,14 +104,24 @@ class OpenNoteFile internal constructor(
     }
 }
 
+/** Asks Android to run [SyncedNotes.sendInBackground], also when the app has been ended by then. */
+interface BackgroundSends {
+    /** In place of one asked for before. It runs once there is a network. */
+    fun schedule()
+
+    fun cancel()
+}
+
 /**
  * The notes on this device and their sync, for an account that may edit (`NoteSyncHost.swift`,
- * `SyncedNotes.swift`). Nothing is opened for any other account.
+ * `NoteSyncSession.swift`). Nothing is opened for any other account.
  *
- * It holds one store and the store's one [SyncEngine]. Both stay when the vault locks: they hold
- * ciphertext only. A sync runs after an unlock and on a manual refresh ([sync]), and what waits is
- * sent after each save. Syncs in the background, on reconnect and by the clock are not here yet
- * (plan session K5-5).
+ * What syncs, and when:
+ * - After an unlock and on a manual refresh, all of it ([sync]).
+ * - After each save, what waits. A change that fails goes again when its delay is over.
+ * - While the vault is open, the app in front and the phone online: each change as it comes live, and
+ *   all of it every minute and on each return to that state ([LiveUpdates]).
+ * - In the background and while locked, only what waits, which needs no key ([sendInBackground]).
  *
  * It also knows the note that is open in the editor. That note is saved before a lock wipes the
  * keys, and taken off the screen after.
@@ -122,60 +135,39 @@ class SyncedNotes(
     private val testAccount: TestAccountSetting,
     private val scope: CoroutineScope,
     /** Null when the build has no Supabase project, or does not let this user edit. */
-    private val servers: (LowercaseUuid) -> SyncServers?,
+    servers: (LowercaseUuid) -> SyncServers?,
     private val schema: SchemaVersionReader,
     private val isOnline: () -> Boolean,
+    /** Asked from any thread. */
+    isSignedIn: (LowercaseUuid) -> Boolean,
+    private val background: BackgroundSends,
     /** Where the disk is read, and sync runs. */
     private val work: CoroutineContext = Dispatchers.IO,
-) : DeviceNotes {
-    private class Opened(val store: LocalNoteDatabase, val engine: SyncEngine, val runs: Job, val conflicts: NoteConflicts) {
-        suspend fun close() {
-            engine.stop()
-            // A stopped run may still write down an answer.
-            runs.children.toList().joinAll()
-            store.close()
-        }
-    }
+) : DeviceNotes, AccountData {
+    private val stores = NoteStores(context, testAccount, servers, isSignedIn, isOnline, ::held, work)
+    private val gate get() = stores.gate
 
-    /** The app's one answer to whether the database has the migrations this build needs. */
-    private val gate = SchemaGate()
-    private val pause = SyncPause()
-    private val opening = Mutex()
-
-    @Volatile
-    private var opened: Opened? = null
-
-    /** The server has ended the session. The library's own read finds that out too, and leaves. */
-    var onSessionEnded: () -> Unit = {}
+    /** Shows these notes. It hears of every change that it did not ask for. */
+    var library: Library? = null
 
     init {
         // Never closed: this lives as long as the session.
         keys.observeBeforeClear(::flush)
+        scope.launch { stores.finishDeletions() }
     }
 
     override fun holds(userId: LowercaseUuid) = EditingPermission.allowsEditing(userId, testAccount)
 
-    private suspend fun opened(userId: LowercaseUuid): Opened = opening.withLock {
-        opened?.let {
-            if (it.store.userId == userId) return it
-            opened = null
-            it.close()
-        }
-        val servers = checkNotNull(servers(userId))
-        val store = LocalNoteDatabase.open(context, userId, testAccount, gate)
-        val runs = SupervisorJob()
-        val engine = SyncEngine(store, servers.pull, servers.write, CoroutineScope(work + runs), pause, isOnline)
-        Opened(store, engine, runs, StoredConflicts(store, engine, ::held)).also { opened = it }
+    override suspend fun notes(userId: LowercaseUuid): PulledRows = withContext(work) {
+        stores.open(userId).store.also(::addStarterNotes).libraryRows()
     }
 
-    override suspend fun notes(userId: LowercaseUuid): PulledRows = withContext(work) { opened(userId).store.libraryRows() }
+    override suspend fun hasAll(userId: LowercaseUuid): Boolean = withContext(work) { stores.open(userId).store.hasWholeLibrary() }
 
-    override suspend fun hasAll(userId: LowercaseUuid): Boolean = withContext(work) { opened(userId).store.hasWholeLibrary() }
-
-    override fun note(id: LowercaseUuid): PulledRows = checkNotNull(opened).store.libraryRows(id)
+    override fun note(id: LowercaseUuid): PulledRows = checkNotNull(stores.current).store.libraryRows(id)
 
     override suspend fun sync(userId: LowercaseUuid): LibraryFailure? {
-        val opened = withContext(work) { opened(userId) }
+        val opened = stores.open(userId)
         checkSchema()
         val result = try {
             opened.engine.fullSync()
@@ -185,6 +177,14 @@ class SyncedNotes(
         }
         storeChanged()
         if (result.sessionEnded) throw AuthGatewayException(AuthGatewayException.Reason.SESSION_REJECTED)
+        retryLater(result.push)
+        openConflict()
+        hasSynced = true
+        follow(syncsFirst = false)
+        return failure(result)
+    }
+
+    private fun failure(result: FullSyncResult): LibraryFailure? {
         val pull = result.pull ?: return LibraryFailure.OFFLINE
         return when {
             pull.refused -> LibraryFailure.UNSAFE_DATA
@@ -201,28 +201,219 @@ class SyncedNotes(
         if (answer != SchemaCompatibility.Unknown) gate.compatibility = answer
     }
 
+    // Setup
+
+    /** The keys of an account that was set up here, until its first notes are read. */
+    @Volatile
+    private var newAccount: HeldKeys? = null
+
+    override fun accountSetUp() {
+        newAccount = keys.held
+    }
+
+    private fun addStarterNotes(store: LocalNoteDatabase) {
+        val held = newAccount?.takeIf { it.userId == store.userId } ?: return
+        newAccount = null
+        try {
+            store.addStarterNotes(StarterNotes.prepare(held, System.currentTimeMillis()))
+        } catch (_: Exception) {
+            // The account works without them.
+        }
+    }
+
+    // Syncs that nobody asks for
+
+    private var isInFront = false
+
+    /** The library has had its sync of this unlock. */
+    private var hasSynced = false
+    private var following: Job? = null
+    private var retry: Job? = null
+
+    /** The app is in front. */
+    fun enterFront() {
+        isInFront = true
+        follow()
+    }
+
+    /** The app has left the front. The open note's screen has saved it by now. */
+    fun leaveFront() {
+        isInFront = false
+        stopSyncs()
+        sendLater()
+    }
+
+    fun connectionChanged(isOnline: Boolean) {
+        if (isOnline) follow() else stopSyncs()
+    }
+
+    /** Follows the server's changes when all allows it. [syncsFirst]: with a sync before the stream is there. */
+    private fun follow(syncsFirst: Boolean = true) {
+        val userId = keys.userId
+        if (userId == null || !isInFront || !hasSynced || !isOnline() || following?.isActive == true) return
+        following = scope.launch {
+            try {
+                val opened = stores.open(userId)
+                checkSchema()
+                coroutineScope {
+                    if (syncsFirst) launch { updated(LiveUpdate.Synced(opened.engine.fullSync())) }
+                    opened.live.run(::updated)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: SessionEndedException) {
+                sessionEnded()
+            } catch (_: Exception) {
+                // The store takes no writes, or the disk failed. The next return to the front tries again, and so does a refresh.
+            }
+        }
+    }
+
+    private fun stopSyncs() {
+        following?.cancel()
+        following = null
+        retry?.cancel()
+        retry = null
+        stores.current?.engine?.stop()
+    }
+
+    private fun updated(update: LiveUpdate) {
+        when (update) {
+            is LiveUpdate.Stored -> {
+                storeChanged()
+                library?.deviceChanged()
+            }
+            is LiveUpdate.Synced -> {
+                val result = update.result
+                if (result.sessionEnded) return sessionEnded()
+                if (result.stopped) return
+                storeChanged()
+                retryLater(result.push)
+                if (result.pull != null) library?.synced(failure(result), hasChanged = result.pull?.hasChanged == true || result.push?.hasChanged == true)
+            }
+        }
+        openConflict()
+    }
+
+    private val PullResult.hasChanged get() = pulledNotes + deletedNotes + pulledTags + deletedTags + addedLinks + removedLinks > 0
+    private val DrainResult.hasChanged get() = processed + conflicts > 0
+
+    /** The server has ended the session. The library's own read finds that out too, and leaves. */
+    private fun sessionEnded() {
+        library?.load()
+    }
+
+    /** Sends again once the first delay of a failed change is over. With no answer there is no delay: that waits for the network. */
+    private fun retryLater(push: DrainResult?) {
+        retry?.cancel()
+        retry = null
+        val at = push?.takeUnless { it.stopped || it.sessionEnded }?.nextAttemptAt ?: return
+        if (!isInFront || keys.held == null) return
+        retry = scope.launch {
+            // It can be over already, when another change took long.
+            delay((at - System.currentTimeMillis()).coerceAtLeast(SOONEST_RETRY_MILLIS))
+            retry = null
+            send()
+        }
+    }
+
+    /** Leaves what waits to [sendInBackground]. */
+    private fun sendLater() {
+        val store = stores.current?.store ?: return
+        val isWaiting = try {
+            store.queueCounts().pending > 0
+        } catch (_: Exception) {
+            true
+        }
+        if (isWaiting) background.schedule()
+    }
+
+    /**
+     * Sends what waits of [userId], who is signed in. It needs no key, so the vault can be locked and
+     * the app just started for this. False when some of it still waits, for another try later.
+     */
+    suspend fun sendInBackground(userId: LowercaseUuid): Boolean {
+        if (!holds(userId)) return true
+        try {
+            val opened = stores.openExisting(userId) ?: return true
+            suspend fun isDone() = withContext(work) { opened.store.queueCounts().pending } == 0L
+            if (isDone()) return true
+            checkSchema()
+            val result = opened.engine.drain()
+            storeChanged()
+            // Nothing more goes until the reader has signed in.
+            return result.sessionEnded || isDone()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (refused: LocalStoreException) {
+            // Signed out meanwhile.
+            return refused.reason == LocalStoreException.Reason.WRONG_USER
+        } catch (_: Exception) {
+            return false
+        }
+    }
+
+    // Conflicts
+
+    /** Opens the first conflict that waits for an answer, unless a note is open. One put off with "Not now" does not. */
+    private fun openConflict() {
+        val library = library ?: return
+        val shows = library.state.value as? LibraryState.Loaded ?: return
+        if (shows.open != null || shown != null || keys.held == null) return
+        val conflict = try {
+            stores.current?.store?.openConflicts()?.firstOrNull()
+        } catch (_: Exception) {
+            null
+        }
+        if (conflict != null) library.open(conflict)
+    }
+
+    // Sign-out
+
+    override suspend fun unsentWork(userId: LowercaseUuid): UnsentWork {
+        flush()
+        return stores.unsent(userId, kept?.noteId)
+    }
+
+    override suspend fun delete(userId: LowercaseUuid, evenUnsent: Boolean) {
+        // Nobody is signed in to send it.
+        background.cancel()
+        try {
+            if (stores.delete(userId, evenUnsent) && lostWordsOf == userId) lostWordsOf = null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The next launch goes on with it.
+        }
+    }
+
     // Sending
 
     private var sending: Job? = null
     private var isWaiting = false
 
-    /** Sends what waits, now or right after the send that is on its way. A change that fails waits for the next call. */
+    /** Sends what waits, now or right after the send that is on its way. */
     private fun send() {
-        val opened = opened ?: return
+        val opened = stores.current ?: return
         isWaiting = true
         if (sending?.isActive == true) return
         sending = scope.launch {
             while (isWaiting) {
                 isWaiting = false
                 val result = try {
-                    opened.engine.drain().also { storeChanged() }
+                    opened.engine.drain()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
                     // The store takes no writes, or the disk failed. The changes are still queued.
                     return@launch
                 }
-                if (result.sessionEnded) return@launch onSessionEnded()
+                storeChanged()
+                if (result.sessionEnded) return@launch sessionEnded()
+                retryLater(result)
+                // A note's screen has the list read that note when it closes.
+                if (shown == null && result.hasChanged) library?.deviceChanged()
+                openConflict()
             }
         }
     }
@@ -242,6 +433,18 @@ class SyncedNotes(
 
     /** The words of the open note that no save could store, once their screen is gone. */
     private var kept: KeptWords? = null
+
+    /** Whose [kept] the disk did not take either. */
+    private var keptNowhere: LowercaseUuid? = null
+    private var lostWordsOf by mutableStateOf<LowercaseUuid?>(null)
+
+    /** The last lock lost words of this user: no save could store them, and the disk had no room for the file. */
+    val hasLostWords get() = lostWordsOf.let { it != null && it == keys.userId }
+
+    fun dismissLostWords() {
+        lostWordsOf = null
+    }
+
     private val keptFile get() = keys.userId?.let { KeptWordsFile(context, it) }
 
     /** The keys at the time of a save. */
@@ -250,28 +453,48 @@ class SyncedNotes(
     /** The id of a new, empty note, to open with [com.yidhan.core.library.Library.openNew]. Null when the vault is locked. */
     fun newNote(): LowercaseUuid? = keys.userId?.let { user -> NoteForEditing.new(user).also { fresh = it }.noteId }
 
-    private var hasOfferedKept = false
+    private var hasOffered = false
 
-    /** The note whose words were not stored when the vault last locked, to open again. Null when there is none, and after the first call of an unlock. */
-    suspend fun keptNote(): LowercaseUuid? {
+    /**
+     * The note to open by itself after an unlock: the one whose words were not stored when the vault
+     * last locked, or else the first in conflict, also after a "Not now". Null when there is none, and
+     * after the first call of an unlock.
+     */
+    suspend fun noteToOpen(): LowercaseUuid? {
         val (held, file) = (keys.held ?: return null) to (keptFile ?: return null)
-        if (hasOfferedKept) return null
-        hasOfferedKept = true
+        if (hasOffered) return null
+        hasOffered = true
         val found = withContext(work) { file.read(held) }
+        val conflict = orNull { store ->
+            store.offerConflicts()
+            store.openConflicts().firstOrNull()
+        }
         if (keys.keys !== held.keys || kept != null || shown != null) return null
         kept = found
-        return found?.noteId
+        return found?.noteId ?: conflict
     }
 
-    /** Reads a note for its screen. Null when the vault has locked. Then the screen goes anyway. */
-    suspend fun read(id: LowercaseUuid): NoteView? {
+    /** Null when there is no store, or it does not answer. */
+    private suspend fun <R> orNull(body: (LocalNoteDatabase) -> R): R? = try {
+        stores.current?.store?.let { withContext(work) { body(it) } }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+
+    /**
+     * Reads a note for its screen. Null when the vault has locked. Then the screen goes anyway.
+     * [isOpening]: the reader has just opened it, and this is not a sync that has it read again.
+     */
+    suspend fun read(id: LowercaseUuid, isOpening: Boolean = true): NoteView? {
         val held = keys.held ?: return null
         val words = kept?.takeIf { it.noteId == id }
         val fresh = fresh?.takeIf { it.noteId == id }
         val view = try {
             withContext(work) {
-                val opened = opened(held.userId)
-                view(opened, id, opened.store.note(id), held, words, fresh)
+                val opened = stores.open(held.userId)
+                view(opened, id, opened.store.note(id), held, words, fresh, isOpening)
             }
         } catch (_: KeyWipedException) {
             null
@@ -283,7 +506,15 @@ class SyncedNotes(
         return view.takeIf { keys.keys === held.keys }
     }
 
-    private fun view(opened: Opened, id: LowercaseUuid, row: StoredNoteRow?, held: HeldKeys, words: KeptWords?, fresh: NoteForEditing?): NoteView {
+    private fun view(
+        opened: NoteStores.Opened,
+        id: LowercaseUuid,
+        row: StoredNoteRow?,
+        held: HeldKeys,
+        words: KeptWords?,
+        fresh: NoteForEditing?,
+        isOpening: Boolean,
+    ): NoteView {
         val store = opened.store
         val opening = row?.let { NoteForEditing.open(it.fields, id, held) }
         // Its ciphertext is never written over, whatever else is waiting.
@@ -295,8 +526,8 @@ class SyncedNotes(
         val standing = store.standing(id, basedOn = row?.contentHash)
         return when {
             standing == NoteStanding.InConflict -> {
-                // Opening the note takes back a "Not now", until the next one.
-                if (!gate.blocksWrites) store.offerConflicts(id)
+                // Opening the note takes back a "Not now", until the next one. A sync does not.
+                if (isOpening && !gate.blocksWrites) store.offerConflicts(id)
                 NoteView.InConflict(opened.conflicts)
             }
             standing == NoteStanding.InTrash || (row == null && fresh == null) -> NoteView.Gone
@@ -307,22 +538,13 @@ class SyncedNotes(
     }
 
     /**
-     * The reader asks for a refresh: [load] is it. The conflicts put off with "Not now" are offered
-     * again, which no other sync may do. Returns the note whose conflict should open now, or null.
+     * The reader asks for a refresh. The conflicts put off with "Not now" are offered
+     * again, which no other sync may do.
      */
-    suspend fun refresh(load: suspend () -> Unit): LowercaseUuid? {
-        val store = opened?.store
+    suspend fun refresh() {
         // The refresh goes on without this: a database that is behind takes no writes.
-        suspend fun <R> orNull(body: (LocalNoteDatabase) -> R): R? = try {
-            store?.let { withContext(work) { body(it) } }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            null
-        }
         orNull { it.offerConflicts() }
-        load()
-        return orNull { it.openConflicts().firstOrNull() }?.takeIf { shown == null && keys.held != null }
+        library?.load()?.join()
     }
 
     /** The reader has settled the open note's conflict. Its screen reads it again, and the choice is sent. */
@@ -364,7 +586,7 @@ class SyncedNotes(
         if (shown.open.saver.flush()) return
         keep(shown)
         val (words, held) = (kept ?: return) to (keys.held ?: return)
-        keptFile?.write(words, held)
+        keptNowhere = held.userId.takeIf { keptFile?.write(words, held) != true }
     }
 
     private fun keep(shown: Shown) {
@@ -376,6 +598,7 @@ class SyncedNotes(
     private fun forgetKept(id: LowercaseUuid) {
         if (kept?.noteId != id) return
         kept = null
+        keptNowhere = null
         keptFile?.delete()
     }
 
@@ -387,7 +610,7 @@ class SyncedNotes(
 
     /** After a sync or a send: the open note may have a newer version, be in conflict, or be gone. */
     private fun storeChanged() {
-        val (store, held) = (opened?.store ?: return) to (keys.held ?: return)
+        val (store, held) = (stores.current?.store ?: return) to (keys.held ?: return)
         val shown = shown
         // A note in the reader is read again: it may be one the editor can open now, or be gone.
         if (shown == null) {
@@ -425,7 +648,10 @@ class SyncedNotes(
     }
 
     override fun cleared() {
-        opened?.engine?.stop()
+        stopSyncs()
+        sendLater()
+        hasSynced = false
+        newAccount = null
         sending?.cancel()
         sending = null
         isWaiting = false
@@ -435,7 +661,13 @@ class SyncedNotes(
         }
         shown = null
         fresh = null
+        if (kept != null) keptNowhere?.let { lostWordsOf = it }
         kept = null
-        hasOfferedKept = false
+        keptNowhere = null
+        hasOffered = false
+    }
+
+    private companion object {
+        const val SOONEST_RETRY_MILLIS = 250L
     }
 }

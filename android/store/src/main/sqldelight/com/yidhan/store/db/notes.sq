@@ -136,6 +136,10 @@ WHERE id = :id;
 bringBack:
 UPDATE notes SET syncStatus = 'pending', deletedAt = NULL WHERE id = ?;
 
+-- The notes with words or a change the server has not confirmed, or in conflict.
+unsyncedIds:
+SELECT id FROM notes WHERE syncStatus <> 'synced';
+
 -- What a pull brings.
 
 noteStatuses:

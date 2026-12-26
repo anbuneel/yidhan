@@ -172,6 +172,9 @@ object SetupCopy {
 
     const val DONE_TITLE = "Your notes are ready"
     const val DONE_BODY = "Your passphrase opens your notes on any device. If you forget it, use your recovery key to choose a new one."
+
+    /** The web always adds the second line. The phone does when it writes those notes. */
+    fun doneBody(withStarterNotes: Boolean) = if (withStarterNotes) "$DONE_BODY A few starter notes are waiting." else DONE_BODY
     const val OPEN = "Open my notes"
 
     const val OFFLINE = "You’re offline. Finishing setup needs a connection. Try again once you’re back online."
@@ -188,4 +191,21 @@ object SetupCopy {
         |
         |If you forget your passphrase, choose “Use your recovery key” on the unlock screen and enter this key. Keep it somewhere safe. Anyone with it can open your notes.
     """.trimMargin()
+}
+
+/** The question before a sign-out that would lose something (`SignOutCopy` in `SignOutConfirmation.swift`). */
+object SignOutCopy {
+    const val TITLE = "Sign out of this phone?"
+    const val ANYWAY = "Sign out anyway"
+    const val CANCEL = "Cancel"
+
+    fun body(work: UnsentWork): String {
+        val what = when (work) {
+            is UnsentWork.Notes -> if (work.count == 1) "1 note has changes" else "${work.count} notes have changes"
+            UnsentWork.OtherChanges -> "This phone has tag changes"
+            UnsentWork.Unknown, UnsentWork.Nothing -> "This phone may hold changes"
+        }
+        return "$what that have not reached the server yet. They sync when this phone is online. " +
+            "Signing out deletes them from this phone, and they cannot be recovered."
+    }
 }

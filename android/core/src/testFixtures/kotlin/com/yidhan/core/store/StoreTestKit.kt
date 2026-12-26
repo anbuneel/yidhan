@@ -1,5 +1,6 @@
 package com.yidhan.core.store
 
+import com.yidhan.core.crypto.EncryptedNote
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.crypto.MasterKey
 import com.yidhan.core.crypto.NoteCipher
@@ -106,3 +107,6 @@ class RecordingNoteStore(override val userId: LowercaseUuid = ownUser) : NoteWri
         writes += write
     }
 }
+
+/** A save of [words], which any device has sealed with this account's own key. */
+fun writeOf(words: EncryptedNote, noteId: LowercaseUuid, userId: LowercaseUuid, isNew: Boolean, at: Long) = NoteWrite(noteId, userId, words, isNew, at)

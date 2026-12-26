@@ -96,6 +96,84 @@ class DeviceLibraryTest {
     }
 
     @Test
+    fun `a change on this device shows nothing while the vault is locked, or for an account that may not edit`() {
+        for ((way, _, leave) in waysOut) sessionTest {
+            device.here = listOf(note(1))
+            val library = loaded()
+            val gate = Gate()
+            device.beforeRead = gate::pass
+            library.deviceChanged()
+            gate.untilArrived()
+            leave()
+            gate.open()
+            library.deviceChanged()
+            library.synced(null, hasChanged = true)
+            library.synced(LibraryFailure.UNSAFE_DATA, hasChanged = false)
+            settled()
+            assertEquals(LibraryState.Idle, library.state.value, way)
+            device.beforeRead = {}
+        }
+        sessionTest {
+            val device = FakeDevice(mayEdit = false)
+            val library = library(device)
+            unlocked(migrated)
+            library.load().join()
+            device.calls.clear()
+            library.deviceChanged()
+            settled()
+            assertEquals(emptyList(), device.calls)
+            assertEquals(1, serverReads)
+        }
+    }
+
+    @Test
+    fun `a sync nobody asked for says nothing when it fails, and never brings unsafe notes back`() = sessionTest {
+        device.here = listOf(note(1))
+        val library = loaded()
+        val before = library.state.value
+        device.calls.clear()
+        for (failure in listOf(LibraryFailure.OFFLINE, LibraryFailure.SERVER)) library.synced(failure, hasChanged = false)
+        assertSame(before, library.state.value)
+        assertEquals(emptyList(), device.calls)
+
+        library.deviceChanged()
+        library.synced(LibraryFailure.UNSAFE_DATA, hasChanged = true)
+        val unsafe = LibraryState.Failed(LibraryFailure.UNSAFE_DATA)
+        assertEquals(unsafe, library.state.value)
+        library.deviceChanged()
+        library.synced(LibraryFailure.OFFLINE, hasChanged = true)
+        settled()
+        assertEquals(unsafe, library.state.value)
+        library.synced(null, hasChanged = false)
+        settled()
+        assertEquals(1, library.shown.notes.size)
+    }
+
+    @Test
+    fun `changes on this device show with no sync, the open note stays open, and a burst is read once more only`() = sessionTest {
+        device.here = listOf(note(1))
+        device.failure = { LibraryFailure.OFFLINE }
+        val library = loaded()
+        library.open(noteId(1))
+        device.calls.clear()
+        val gate = Gate()
+        device.beforeRead = gate::pass
+        library.deviceChanged()
+        gate.untilArrived()
+        device.here = listOf(note(2), note(3))
+        repeat(5) { library.deviceChanged() }
+        gate.open()
+        settled()
+        assertEquals(listOf("notes", "notes"), device.calls)
+        assertEquals(listOf<String?>("Note 2", "Note 3"), library.titles)
+        assertEquals(noteId(1), library.shown.open?.id)
+        // Only a sync that ends well takes the line away.
+        assertEquals(LibraryFailure.OFFLINE, library.shown.refreshFailure)
+        library.synced(null, hasChanged = false)
+        assertNull(library.shown.refreshFailure)
+    }
+
+    @Test
     fun `every way out clears the notes and the device's words while a sync runs, and nothing comes back`() {
         for ((name, screen, leave) in waysOut) sessionTest {
             device.here = listOf(note(1))
