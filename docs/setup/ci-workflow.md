@@ -164,7 +164,7 @@ A separate workflow for the native app under `ios/` (`docs/setup/ios-build.md`).
   files. `swift test` runs the golden vectors on the Swift side: it reads every web
   vector, and it fails if `swift-vectors.json` is stale. The web side of
   `swift-vectors.json` is `src/lib/__tests__/swiftVectors.test.ts`, which runs in
-  `ci.yml` with the other unit tests.
+  `ci.yml` with the other unit tests. It also opens every vector in `kotlin-vectors.json`.
 
 It triggers on PRs to `main` and pushes to `main` that touch `ios/**`, the shared fixtures
 (`tests/contract-fixtures/**`), the web paths in the client contract's CI scope
@@ -203,7 +203,8 @@ Both jobs run on Ubuntu.
   `:core:test`, which opens every web and Swift crypto vector and fails if
   `kotlin-vectors.json` or `kotlin-note-html.json` is stale. The web side of those files is
   `src/lib/__tests__/kotlinVectors.test.ts` and `src/components/kotlinNoteHtml.test.tsx`
-  (headless Tiptap), in `ci.yml`. Then it runs the unit tests of the other modules, `:app:lintDebug` and
+  (headless Tiptap), in `ci.yml`. The Swift side of `kotlin-vectors.json` is
+  `KotlinVectorTests.swift`, in `ios.yml`. Then it runs the unit tests of the other modules, `:app:lintDebug` and
   `:app:assembleDebug`. It uploads the debug APK, and the reports when it fails.
 
 It triggers on PRs to `main` and pushes to `main` that touch `android/**`, the shared

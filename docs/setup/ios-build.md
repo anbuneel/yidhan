@@ -66,7 +66,10 @@ is fake.
 | File | Written by | Read by |
 |---|---|---|
 | `web-vectors.json` | `npm run vectors:generate` (`scripts/crypto-vectors.mjs`, which runs the code in `src/lib/` with fixed salts and IVs) | `WebVectorTests.swift` and `ShouldNotFireTests.swift`, in `swift test` |
-| `swift-vectors.json` | `SwiftVectorTests.swift` | `src/lib/__tests__/swiftVectors.test.ts`, in `npm run test:run` |
+| `swift-vectors.json` | `SwiftVectorTests.swift` | `src/lib/__tests__/swiftVectors.test.ts`, in `npm run test:run`, and the Kotlin tests |
+
+`KotlinVectorTests.swift` opens a third file, `kotlin-vectors.json`, which the Android
+tests write (`docs/setup/android-build.md`).
 
 Both files are committed, and CI fails when either is stale. After a change to the
 crypto on either side, rewrite them in this order, because the Swift file takes its

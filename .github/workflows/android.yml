@@ -98,6 +98,7 @@ jobs:
       # every web and Swift vector and fails if kotlin-vectors.json or kotlin-note-html.json
       # is stale. The web side of those files is src/lib/__tests__/kotlinVectors.test.ts and
       # src/components/kotlinNoteHtml.test.tsx (headless Tiptap), in ci.yml's test run.
+      # The Swift side of kotlin-vectors.json is KotlinVectorTests.swift, in ios.yml.
       # ios.yml checks that web-note-html.json is current; a rewritten one runs this file.
       - name: Test core
         run: ./gradlew --console=plain :core:test
