@@ -27,6 +27,7 @@ import com.yidhan.app.gallery.sessionSamples
 import com.yidhan.app.theme.YidhanTheme
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.AuthGateway
+import com.yidhan.core.session.OAuthRequest
 import com.yidhan.core.session.SignInCopy
 import com.yidhan.core.session.SignedInUser
 import com.yidhan.core.session.UnlockCopy
@@ -71,6 +72,8 @@ class SessionScreensTest {
             override val metadataReader = store
             override suspend fun restoreSession(): SignedInUser? = null
             override suspend fun signIn(email: String, password: String) = SignedInUser(account.userId)
+            override fun authorizeUrl(request: OAuthRequest) = error("not used")
+            override suspend fun signIn(code: String, request: OAuthRequest) = error("not used")
             override suspend fun signOut() = Unit
         }
         return AppSession(gateway, CoroutineScope(Dispatchers.Main.immediate), PassphraseUnlock(vaultDerivation)::unlock, { time })
@@ -117,7 +120,7 @@ class SessionScreensTest {
     @Test
     fun `a typed password is not in the saved state, and the email is`() {
         val restoration = StateRestorationTester(compose)
-        restoration.setContent { YidhanTheme(false) { SignInScreen(null, false, { _, _ -> }) } }
+        restoration.setContent { YidhanTheme(false) { SignInScreen(null, false, null, { _, _ -> }, {}) } }
         compose.onNodeWithContentDescription(SignInCopy.EMAIL).performTextInput("a@example.test")
         compose.onNodeWithContentDescription(SignInCopy.PASSWORD).performTextInput("fake secret")
         compose.onNodeWithText(SignInCopy.BUTTON).assertIsEnabled()

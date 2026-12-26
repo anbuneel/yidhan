@@ -13,6 +13,7 @@ agp = "9.5.3"
 kotlin = "2.5.0"
 
 activity = "1.13.1"
+androidxBrowser = "1.10.0"
 androidxCore = "1.20.0"
 androidxTestRunner = "1.7.0"
 # Argon2id on the phone. After a change, run NativeArgon2Test on an emulator.
@@ -29,6 +30,7 @@ robolectric = "4.18.1"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
+androidx-browser = { module = "androidx.browser:browser", version.ref = "androidxBrowser" }
 androidx-core = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
 androidx-lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "lifecycle" }
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidxTestRunner" }

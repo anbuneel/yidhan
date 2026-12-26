@@ -16,4 +16,10 @@ class MainActivity : ComponentActivity() {
             YidhanTheme { SessionRoot(session) }
         }
     }
+
+    /** Also runs when the reader closes the sign-in browser. A callback has been handled by then. */
+    override fun onResume() {
+        super.onResume()
+        (application as YidhanApplication).session.returnedToApp()
+    }
 }

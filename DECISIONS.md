@@ -19,6 +19,34 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — Android's Google and GitHub sign-in waits on disk, and its callback proves nothing
+
+**Status:** Active
+
+**Why:** On the iPhone the callback comes only from the browser sheet the app opened, and the
+app ignores every URL opened from outside. Android has no such sheet in every browser: the
+callback is an ordinary link to the app, which any app or web page can open. Android can also
+end the app's process while the browser is in front, so a sign-in kept in memory could be lost.
+
+**Decision:** One browser sign-in waits at a time, with its PKCE verifier, in the app's private
+preferences. The first callback uses it up. It is also dropped when the reader comes back
+without a callback, signs in another way or signs out. A callback with nothing waiting is
+ignored. The callback has its own activity, so the main screen keeps Android's default launch
+mode: with `singleTask`, opening the app from its icon would close the browser tab, and a
+reader who left it to read a two-factor code would lose the sign-in. The tab is ephemeral where
+the browser allows it, for the iPhone's reason: the next person is asked which account to use.
+
+**Cost accepted:** The verifier is on disk for the minutes a sign-in takes. It is no use without
+the code. Another app can send a false callback while a sign-in waits; the reader then sees an
+error and tries again, and nobody is signed in.
+
+**Rejected:** A marker in the redirect URL, to tell a false callback apart while one waits:
+Supabase would need a wildcard redirect URL, which is a wider hole than the one it closes. Auth
+Tab, which returns the callback privately: only some browsers have it, so the link would still
+be needed. It can be added later.
+
+---
+
 ## 2026-12-26 — Android talks to the auth server itself, not through supabase-kt's auth plugin
 
 **Status:** Active

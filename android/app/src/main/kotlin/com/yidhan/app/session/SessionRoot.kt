@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalContext
 import com.yidhan.app.LogoScreen
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.SessionState
@@ -21,7 +22,14 @@ fun SessionRoot(session: AppSession) {
     when (state.screen) {
         SessionState.Screen.NOT_CONFIGURED -> NotConfiguredScreen()
         SessionState.Screen.STARTING -> LogoScreen()
-        SessionState.Screen.SIGN_IN -> SignInScreen(state.signInError, state.isWorking, onSignIn = { email, password -> session.signIn(email, password) })
+        SessionState.Screen.SIGN_IN -> {
+            val context = LocalContext.current
+            SignInScreen(
+                state.signInError, state.isWorking, state.oauthProvider,
+                onSignIn = { email, password -> session.signIn(email, password) },
+                onProvider = { provider -> session.signIn(provider, context::openSignInTab) },
+            )
+        }
         SessionState.Screen.NEEDS_WEB_SETUP -> NeedsWebSetupScreen(onSignOut = { session.signOut() })
         SessionState.Screen.LOCKED -> {
             val lockout = lockoutSeconds(session, state)

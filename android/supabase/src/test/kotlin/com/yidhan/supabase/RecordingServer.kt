@@ -1,6 +1,8 @@
 package com.yidhan.supabase
 
 import com.yidhan.core.session.AppSession
+import com.yidhan.core.session.MemoryOAuthRequestStore
+import com.yidhan.core.session.OAuthRequestStore
 import com.yidhan.core.vault.AccountVector
 import com.yidhan.core.vault.PassphraseUnlock
 import com.yidhan.core.vault.vaultDerivation
@@ -10,8 +12,11 @@ import io.ktor.client.request.HttpRequestData
 import io.ktor.content.TextContent
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.Url
 import io.ktor.http.headersOf
 import java.io.IOException
+import java.security.MessageDigest
+import java.util.Base64
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
@@ -57,6 +62,10 @@ class RecordingServer(vararg accounts: AccountVector) {
     private val accounts = accounts.associate { it.name to Account(it.userId.value, it.metadata) }
     private val accessTokens = mutableMapOf<String, Account>()
     private val refreshTokens = mutableMapOf<String, Account>()
+    private class Flow(val account: Account, val challenge: String)
+
+    /** Codes not used yet. */
+    private val flows = mutableMapOf<String, Flow>()
     private var issued = 0
     private val scripts = mutableMapOf<String, ArrayDeque<Scripted>>()
     private val recorded = mutableListOf<Recorded>()
@@ -78,6 +87,25 @@ class RecordingServer(vararg accounts: AccountVector) {
     fun script(line: String, vararg replies: Scripted) {
         scripts.getOrPut(line, ::ArrayDeque).addAll(replies)
     }
+
+    /**
+     * The browser's part: opens the authorize address, signs in as [name] with the provider, and
+     * returns the callback the auth server sends the browser to.
+     */
+    @Synchronized
+    fun browse(authorizeUrl: String, name: String): String {
+        val url = Url(authorizeUrl)
+        check(url.host == HOST && url.encodedPath == "/auth/v1/authorize") { "not the authorize page" }
+        check(url.parameters["redirect_to"] == "com.yidhan.app://auth-callback") { "the server would refuse the redirect" }
+        check(url.parameters["code_challenge_method"] == "s256")
+        check(url.parameters["provider"] in setOf("google", "github"))
+        val code = "00000000-0000-4000-8000-${(flows.size + issued + 1).toString().padStart(12, '0')}"
+        flows[code] = Flow(account(name), checkNotNull(url.parameters["code_challenge"]))
+        return "com.yidhan.app://auth-callback?code=$code"
+    }
+
+    private fun s256(verifier: String) =
+        Base64.getUrlEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray()))
 
     /** Ends every session of the account, as a sign-out on another device does. */
     @Synchronized
@@ -135,6 +163,16 @@ class RecordingServer(vararg accounts: AccountVector) {
                     issue(account)
                 }
             }
+            EXCHANGE -> {
+                // As the real server: the code works once, and only with its own verifier.
+                val flow = flows.remove(body.getValue("auth_code").jsonPrimitive.content)
+                val verifier = body.getValue("code_verifier").jsonPrimitive.content
+                when {
+                    flow == null -> error(404, "flow_state_not_found", "invalid flow state, no valid flow state found")
+                    flow.challenge != s256(verifier) -> error(400, "bad_code_verifier", "code challenge does not match previously saved code verifier")
+                    else -> issue(flow.account)
+                }
+            }
             REFRESH -> refreshTokens.remove(body.getValue("refresh_token").jsonPrimitive.content)?.let(::issue)
                 ?: error(400, "refresh_token_not_found", "Invalid Refresh Token: Refresh Token Not Found")
             GET_USER -> bearer?.let { 200 to user(it) } ?: error(403, "bad_jwt", "invalid JWT")
@@ -179,11 +217,12 @@ class RecordingServer(vararg accounts: AccountVector) {
         const val HOST = "recorder.example.test"
         const val LIFETIME = 3600L
         const val SIGN_IN = "POST /auth/v1/token?grant_type=password"
+        const val EXCHANGE = "POST /auth/v1/token?grant_type=pkce"
         const val REFRESH = "POST /auth/v1/token?grant_type=refresh_token"
         const val GET_USER = "GET /auth/v1/user"
         const val PUT_USER = "PUT /auth/v1/user"
         const val LOGOUT = "POST /auth/v1/logout?scope=global"
-        private val READ_ONLY = setOf(SIGN_IN, REFRESH, GET_USER, LOGOUT)
+        private val READ_ONLY = setOf(SIGN_IN, EXCHANGE, REFRESH, GET_USER, LOGOUT)
     }
 }
 
@@ -200,5 +239,8 @@ class MemoryStorage(@Volatile var text: String? = null) : SessionStorage {
 private val unlock = PassphraseUnlock(vaultDerivation)
 
 /** The app's own session over [gateway], with the real unlock. */
-fun CoroutineScope.appSession(gateway: SupabaseAuthGateway, now: () -> Duration = { 0.seconds }) =
-    AppSession(gateway, this, unlock::unlock, now)
+fun CoroutineScope.appSession(
+    gateway: SupabaseAuthGateway,
+    now: () -> Duration = { 0.seconds },
+    oauthRequest: OAuthRequestStore = MemoryOAuthRequestStore(),
+) = AppSession(gateway, this, unlock::unlock, now, oauthRequest = oauthRequest)
