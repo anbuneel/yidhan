@@ -264,14 +264,14 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K5-2 | Note and tag writes | Opus, high | PR | cloud | K5-1 | done, #443 |
 | K5-3 | Pulls, cursors, membership scans | Opus, high | PR | cloud | K5-2 | done, #445 |
 | K5-4 | Realtime, conflicts, startup hydration | Opus, high | PR | cloud | K5-3 | done, #447 |
-| K5-5 | Background flush, sign-out, the two-device test | Opus, high | PR | SDK | K5-4, K4-6 | review, #450 |
+| K5-5 | Background flush, sign-out, the two-device test | Opus, high | PR | SDK | K5-4, K4-6 | done, #450 |
 | K6-1 | Recovery-key unlock, migration, key-check upgrade | Opus, high | PR | SDK | K3-1 | done, #425 |
 | K6-2 | Google and GitHub sign-in | Opus, medium | PR | SDK | K3-1 | done, #437 |
 | K6-3 | Sign in with Apple through the web flow | Opus, medium | PR | SDK | K6-2 | todo |
 | K6-4 | Account setup on the phone; deletion request and cancel | Opus, high | PR | SDK | K6-1 | done, #437 |
-| K7-1 | Tags, pin, delete, trash | Opus, medium | Direct after review | SDK | K5-5 | todo |
+| K7-1 | Tags, pin, delete, trash | Opus, medium | Direct after review | SDK | K5-5 | running |
 | K7-2 | Search | Opus, medium | Direct after review | SDK | K3-2 | done, #437 |
-| K7-3 | Letters | Opus, high | PR | SDK | K5-5 | todo |
+| K7-3 | Letters | Opus, high | PR | SDK | K5-5 | running |
 | K7-4 | JSON export, share as PDF, print, settings, the List view | Opus, medium | Direct after review | SDK | K3-2 | done, #437 |
 | K8-1 | Nested bullet and numbered lists | Opus, medium | PR | SDK | K4-4 | done, #446 |
 | K8-2 | Checklists | Opus, medium | PR | SDK | K8-1 | done, #449 |
@@ -493,7 +493,7 @@ one more safety net than iOS had: two reference clients and three-way vectors.
 - **R1** ran after K2-3 (2026-12-26: pass with fixes, built as K2-4): a review of the
   whole `core` crypto against the contract and
   the vectors, before any screen holds a key.
-- **R2** runs after K5-5: a review of the store and sync engine against the sync
+- **R2** (started 2026-12-26) runs after K5-5: a review of the store and sync engine against the sync
   invariants in `CLAUDE.md`, before editing turns on for real accounts.
 - Fable also takes one session when an Opus PR in crypto, sync or auth draws a finding
   a user could hit.
@@ -956,6 +956,9 @@ the store refuses an update to a note with no row.
 - Build: `docs/setup/android-play-store.md`, `android-device-checklist.md`; the
   `README.md` and `PRODUCT.md` rows.
 - Owner: the Play account, the signing key, every upload, the closed test.
+- Also: androidx.work (#450) adds the permissions WAKE_LOCK, RECEIVE_BOOT_COMPLETED and
+  FOREGROUND_SERVICE; K4-6 added ACCESS_NETWORK_STATE. argon2kt ships no R8 keep rules:
+  check a minified build.
 
 ## Out of scope for v1
 
