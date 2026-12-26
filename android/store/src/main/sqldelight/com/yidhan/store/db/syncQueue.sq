@@ -1,0 +1,48 @@
+import com.yidhan.store.QueueEntityType;
+import com.yidhan.store.QueueOperation;
+import com.yidhan.store.QueueStatus;
+
+-- Changes waiting to be sent (SyncQueueEntry in offlineDb.ts).
+CREATE TABLE syncQueue (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  clientMutationId TEXT NOT NULL UNIQUE,
+  operation TEXT AS QueueOperation NOT NULL CHECK (operation IN (
+    'create', 'update', 'delete', 'soft_delete', 'restore', 'pin', 'add_tag', 'remove_tag'
+  )),
+  entityType TEXT AS QueueEntityType NOT NULL CHECK (entityType IN ('note', 'tag', 'noteTag')),
+  entityId TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  createdAt INTEGER NOT NULL,
+  retryCount INTEGER NOT NULL DEFAULT 0,
+  status TEXT AS QueueStatus NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'blocked')),
+  lastError TEXT,
+  lastAttemptAt INTEGER,
+  blockedAt INTEGER,
+  updatedAt INTEGER NOT NULL,
+  -- A queued note carries empty title and content, and ciphertext. Compared as text, since
+  -- Android 9 has no JSON functions: the payload must be written without spaces.
+  CHECK (
+    entityType <> 'note' OR operation NOT IN ('create', 'update') OR (
+      instr(payload, '"title":""') > 0 AND
+      instr(payload, '"content":""') > 0 AND
+      instr(payload, '"encrypted_payload":"') > 0 AND
+      instr(payload, '"encrypted_payload":""') = 0
+    )
+  )
+);
+
+CREATE INDEX syncQueue_entity ON syncQueue (entityType, entityId);
+CREATE INDEX syncQueue_status ON syncQueue (status);
+CREATE INDEX syncQueue_createdAt ON syncQueue (createdAt);
+CREATE INDEX syncQueue_blockedAt ON syncQueue (blockedAt);
+
+-- In the order they were queued. By id and not by createdAt: the phone's clock can move back.
+all:
+SELECT * FROM syncQueue ORDER BY id;
+
+add:
+INSERT INTO syncQueue (clientMutationId, operation, entityType, entityId, payload, createdAt, updatedAt)
+VALUES (:clientMutationId, :operation, :entityType, :entityId, :payload, :now, :now);
+
+deleteNoteUpdates:
+DELETE FROM syncQueue WHERE entityType = 'note' AND operation = 'update' AND entityId = ?;

@@ -1,6 +1,7 @@
 package com.yidhan.supabase
 
 import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.library.NotePuller
 import com.yidhan.core.session.AuthGateway
 import com.yidhan.core.session.AuthGatewayException
 import com.yidhan.core.session.SignedInUser
@@ -15,7 +16,7 @@ import kotlinx.coroutines.withContext
 /**
  * [AuthGateway] over the Supabase auth server: email and password sign-in, sign-out, session
  * restore and a fresh read of the account. [metadataStore] and [accountSetupStore] are the
- * only ways to write; [AuthGateway] does not have them.
+ * only ways to write; [AuthGateway] does not have the second.
  */
 class SupabaseAuthGateway internal constructor(
     configuration: SupabaseConfiguration,
@@ -33,6 +34,9 @@ class SupabaseAuthGateway internal constructor(
     private val clock = nowSeconds
 
     override val metadataReader: AccountMetadataReader = SupabaseMetadataReader(api, sessions)
+
+    /** Reads the notes with the same session. */
+    val notePuller: NotePuller = SupabaseNotePuller(api, sessions)
 
     override suspend fun restoreSession(): SignedInUser? {
         val stored = sessions.current() ?: return null
@@ -69,12 +73,7 @@ class SupabaseAuthGateway internal constructor(
         }
     }
 
-    /**
-     * A store for one run of a vault procedure (the migration, the key-check upgrade, the
-     * re-wrap), for [userId] only. It asks [mayWrite] immediately before it sends the write,
-     * and sends nothing if the answer is no.
-     */
-    fun metadataStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean): AccountMetadataStore =
+    override fun metadataStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean): AccountMetadataStore =
         SupabaseMetadataStore(api, sessions, metadataReader, userId, SupabaseMetadataStore.Purpose.VAULT, mayWrite)
 
     /**
@@ -87,19 +86,5 @@ class SupabaseAuthGateway internal constructor(
 
 /** A fresh `GET /auth/v1/user` on every call, as `supabase.auth.getUser()` on the web. */
 internal class SupabaseMetadataReader(private val api: AuthApi, private val sessions: AuthSessions) : AccountMetadataReader {
-    override suspend fun readAccount(): AccountMetadata {
-        val session = sessions.live()
-        val first = api.user(session.accessToken)
-        if (!first.isRefused) return first.account()
-
-        // The server refused a token this phone thought was good: a clock that runs slow, or a
-        // token that ran out on the way. Refresh once and try again.
-        val renewed = sessions.refresh(session)
-        val second = api.user(renewed.accessToken)
-        if (!second.isRefused) return second.account()
-
-        // A token made a moment ago is refused too: the user is gone or banned.
-        sessions.end(renewed)
-        throw sessionRejected()
-    }
+    override suspend fun readAccount(): AccountMetadata = sessions.send { api.user(it) }.account()
 }

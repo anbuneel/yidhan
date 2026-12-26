@@ -14,8 +14,8 @@ How to build, test and run the native Android app under `android/`. The plan is
 | `android/gradle/libs.versions.toml` | Every version, including the minimum and target Android |
 | `android/app/src/main/kotlin/com/yidhan/app/theme/Theme.generated.kt` | Theme colours, written by `npm run theme:generate`. Do not edit by hand |
 
-Sources are under `src/main/kotlin`, tests under `src/test/kotlin`. `store` is empty until
-its sessions fill it.
+Sources are under `src/main/kotlin`, tests under `src/test/kotlin`. The local tables are
+`.sq` files under `android/store/src/main/sqldelight/`.
 
 This replaced the Capacitor project on 2026-12-25 (`DECISIONS.md`). Do not run
 `npx cap sync` or the `cap:*` npm scripts: they write Capacitor files into this project.
@@ -126,9 +126,42 @@ They are in the Supabase dashboard, under Project Settings > API. The host has n
 The environment variables `YIDHAN_SUPABASE_HOST` and `YIDHAN_SUPABASE_ANON_KEY` win over the
 file. Use a test account, not your real one.
 
-The tests in `supabase/` never reach a network. `RecordingServer` is an auth server in memory
-behind the real gateway. It records every request and refuses any that is not on its list of
-reads, so a test fails when signing in or unlocking writes something.
+The tests in `supabase/` never reach a network. `RecordingServer` is a Supabase project in
+memory, its auth server and tables, behind the real gateway. It records every request and
+refuses any that is not on its list of reads, so a test fails when signing in, unlocking or
+loading the library writes something. `VaultWriteTest` allows writes, for the migration, the
+key-check upgrade and a recovery's new passphrase.
+
+## The test account
+
+Only one account can edit notes in the Android app: the test account. Every other account
+reads. Put its user id (Supabase dashboard > Authentication > Users) in
+`android/local.properties`, or in `YIDHAN_TEST_ACCOUNT_USER_ID`:
+
+```properties
+yidhan.testAccount.userId=00000000-0000-0000-0000-000000000000
+```
+
+It is empty in the repo and in CI, so a CI build edits for nobody. `EditingPermission` in
+`core/store` holds the check and the switch for every account, which is off. The local store
+asks it again before it opens a file and before every write.
+
+## Local tables
+
+`store` keeps one SQLite file per user, `notes-<user id>.sqlite`, through SQLDelight. It holds
+ciphertext only. The tables have the iPhone's columns (`StoreSchema.swift`), and
+`LocalNoteDatabaseTest` reads that file and fails when the two differ.
+
+- Write SQL for SQLite 3.22, which Android 9 has: no `STRICT`, no `ON CONFLICT DO UPDATE`, no
+  JSON functions. The SQLDelight dialect (3.18) refuses newer syntax, but not a function the
+  phone lacks. The tests cannot catch that either: their SQLite is newer.
+- Once a build with these tables is on someone's phone, change them only with a numbered
+  migration: `1.sqm` beside the `.sq` files, and the same change in the `CREATE TABLE`.
+- Most tests run on the JVM's SQLite. `AndroidDatabaseTest` opens real files with the Android
+  driver, on Robolectric.
+
+`SwiftStoredRowsTest` saves the notes in `swift-stored-rows.json` with the iPhone's keys, IVs
+and times, and must store the iPhone's rows and queue. The web's tests read the same file.
 
 ## Run on the emulator
 
@@ -155,14 +188,18 @@ times, then Developer options > USB debugging. Connect it and press Run.
 Debug builds install a second icon, **Yidhan gallery**, for screens checked by eye. They
 live in `android/app/src/debug/`, so release builds do not have them. Add one to `entries`
 in `GalleryActivity.kt`; the note renderer's are in `RendererSamples.kt`, the sign-in and
-unlock screens in `SessionSamples.kt`. Tests of debug
+unlock screens in `SessionSamples.kt`, the library in `LibrarySamples.kt`. Tests of debug
 code go in `src/testDebug/kotlin`.
 
 Tests that need Android itself, such as Compose layout, use Robolectric. Its first run
 downloads one Android jar per version tested (100 to 200 MB each) to `~/.m2`. `RendererTest`
 also draws every renderer sample, in light and dark, to PNGs in
 `android/app/build/outputs/renderer-gallery/`, so a cloud session can look at them.
-`SessionScreensTest` does the same in `session-gallery/`.
+`SessionScreensTest` does the same in `session-gallery/`, and `LibraryScreenTest` in
+`library-gallery/`.
+
+Every window has `FLAG_SECURE`, the gallery's too, so a screenshot of the emulator or a phone
+is blank. Use the PNGs above.
 
 ## Fonts
 

@@ -33,6 +33,7 @@ dependencies {
 
     testImplementation(libs.bouncycastle.provider)
     testImplementation(libs.kotlin.test.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
 
 tasks.test {

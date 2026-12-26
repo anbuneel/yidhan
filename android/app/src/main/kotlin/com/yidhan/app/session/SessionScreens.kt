@@ -48,13 +48,15 @@ fun SignInScreen(error: String?, isWorking: Boolean, onSignIn: (email: String, p
     SessionPrimaryButton(if (isWorking) SignInCopy.BUTTON_BUSY else SignInCopy.BUTTON, submit, isEnabled = canSubmit, isBusy = isWorking)
 }
 
-/** "Unlock your notes". The recovery key and biometrics come with K6-1 and K10-1. */
+/** "Unlock your notes", with a passphrase. Biometrics come with K10-1. */
 @Composable
 fun UnlockScreen(
     notice: String?,
     lockoutSeconds: Int?,
     isWorking: Boolean,
+    hasRecoveryKey: Boolean,
     onUnlock: (passphrase: CharArray) -> Unit,
+    onUseRecoveryKey: () -> Unit,
     onSignOut: () -> Unit,
 ) = SessionSheet {
     // Never in the activity's saved state, which Android can write to disk.
@@ -66,7 +68,7 @@ fun UnlockScreen(
     val submit = { if (canSubmit) onUnlock(passphrase.take()) }
 
     SessionTitle(UnlockCopy.TITLE, Modifier.padding(bottom = 8.dp))
-    SessionBody(UnlockCopy.BODY, Modifier.padding(bottom = 24.dp))
+    SessionBody(if (hasRecoveryKey) UnlockCopy.BODY_WITH_RECOVERY_KEY else UnlockCopy.BODY, Modifier.padding(bottom = 24.dp))
     SessionField(
         UnlockCopy.FIELD_LABEL, passphrase, ContentType.Password, Modifier.focusRequester(focus),
         placeholder = UnlockCopy.PLACEHOLDER, isSecret = true, onImeAction = submit,
@@ -79,6 +81,7 @@ fun UnlockScreen(
             else -> UnlockCopy.BUTTON
         }
         SessionPrimaryButton(title, submit, Modifier.padding(bottom = 8.dp), isEnabled = canSubmit, isBusy = isWorking)
+        SessionQuietButton(UnlockCopy.USE_RECOVERY_KEY, onUseRecoveryKey, isEnabled = !isWorking)
         SessionQuietButton(SignInCopy.SIGN_OUT, onSignOut)
     }
 }
@@ -88,14 +91,5 @@ fun UnlockScreen(
 fun NeedsWebSetupScreen(onSignOut: () -> Unit) = SessionSheet {
     SessionTitle(UnlockCopy.NOT_SET_UP_TITLE, Modifier.padding(bottom = 8.dp))
     SessionBody(UnlockCopy.NOT_SET_UP_BODY, Modifier.padding(bottom = 24.dp))
-    SessionQuietButton(SignInCopy.SIGN_OUT, onSignOut)
-}
-
-/** Stands where the library goes (K3-2), so lock and sign-out can be tried. */
-@Composable
-fun UnlockedScreen(onLock: () -> Unit, onSignOut: () -> Unit) = SessionSheet {
-    SessionTitle("Your notes are unlocked", Modifier.padding(bottom = 8.dp))
-    SessionBody("This build does not show them yet.", Modifier.padding(bottom = 24.dp))
-    SessionPrimaryButton("Lock now", onLock, Modifier.padding(bottom = 8.dp))
     SessionQuietButton(SignInCopy.SIGN_OUT, onSignOut)
 }

@@ -1,0 +1,27 @@
+import com.yidhan.store.SyncStatus;
+
+-- Tag names are plaintext by design. No foreign keys, as on the web: a link may name a tag
+-- that a pull has not stored yet.
+CREATE TABLE tags (
+  id TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id = lower(id)),
+  userId TEXT NOT NULL CHECK (length(userId) = 36 AND userId = lower(userId)),
+  name TEXT NOT NULL CHECK (name <> ''),
+  color TEXT NOT NULL CHECK (color IN ('terracotta', 'gold', 'forest', 'stone', 'indigo', 'clay', 'sage', 'plum')),
+  createdAt INTEGER NOT NULL,
+  syncStatus TEXT AS SyncStatus NOT NULL CHECK (syncStatus IN ('synced', 'pending', 'conflict')),
+  lastSyncedAt INTEGER,
+  serverUpdatedAt INTEGER,
+  localUpdatedAt INTEGER NOT NULL
+);
+
+CREATE INDEX tags_name ON tags (name);
+
+CREATE TABLE noteTags (
+  noteId TEXT NOT NULL CHECK (length(noteId) = 36 AND noteId = lower(noteId)),
+  tagId TEXT NOT NULL CHECK (length(tagId) = 36 AND tagId = lower(tagId)),
+  syncStatus TEXT AS SyncStatus NOT NULL CHECK (syncStatus IN ('synced', 'pending', 'conflict')),
+  lastSyncedAt INTEGER,
+  PRIMARY KEY (noteId, tagId)
+);
+
+CREATE INDEX noteTags_tagId ON noteTags (tagId);

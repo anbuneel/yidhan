@@ -13,7 +13,9 @@ import com.yidhan.core.crypto.testEngine
 import com.yidhan.core.crypto.text
 import com.yidhan.core.crypto.uuid
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 // The web's test accounts, for the vault, session and Supabase tests. Every passphrase, key and
 // id here is fake.
@@ -60,3 +62,36 @@ private val webVault get() = Fixtures.web.obj("vault")
 val webAccounts by lazy { webVault.list("accounts").map(::AccountVector) }
 
 fun webAccount(name: String) = webAccounts.single { it.name == name }
+
+/**
+ * The web's recovery-key reset (`recovery-reset`): an account with a recovery wrap, the key
+ * that opens it, and the passphrases before and after.
+ */
+object RecoveryVector {
+    private val json = webVault.list("procedures").single { it.text("name") == "recovery-reset" }
+    val recoveryKeyText = json.text("recoveryKeyText")
+
+    /** A key the account had before. It parses, and opens nothing now. */
+    val replacedKeyText = json.text("replacedRecoveryKeyText")
+    val newPassphrase = json.text("newPassphrase")
+    val account = AccountVector(
+        JsonObject(
+            mapOf(
+                "name" to JsonPrimitive("recovery-reset"),
+                "userId" to json.getValue("userId"),
+                "metadata" to json.getValue("before"),
+                "attempts" to JsonArray(
+                    listOf(
+                        JsonObject(
+                            mapOf(
+                                "passphrase" to json.getValue("oldPassphrase"),
+                                "result" to JsonPrimitive("unlocked"),
+                                "masterKeyHex" to json.getValue("masterKeyHex"),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        ),
+    )
+}
