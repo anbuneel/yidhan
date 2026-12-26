@@ -4,6 +4,7 @@ import com.yidhan.core.crypto.EncryptedNote
 import com.yidhan.core.library.LibraryTime
 import com.yidhan.core.library.ServerNoteRow
 import com.yidhan.core.library.ServerTagRow
+import com.yidhan.core.library.TagRules
 import com.yidhan.core.sync.SyncFailure
 import com.yidhan.core.sync.SyncFailureException
 import com.yidhan.store.StoredNoteRow
@@ -18,7 +19,7 @@ internal fun refuse(message: String): Nothing = throw SyncFailureException(SyncF
 /** The change waits, uses up a try and goes again (`RetryableSyncError`). */
 internal fun retry(message: String): Nothing = throw SyncFailureException(SyncFailure(message, askedToRetry = true))
 
-private fun millis(text: String): Long = LibraryTime.parse(text)?.toEpochMilli() ?: refuse("Unreadable server timestamp")
+internal fun millis(text: String): Long = LibraryTime.parse(text)?.toEpochMilli() ?: refuse("Unreadable server timestamp")
 
 private val ISO = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC)
 
@@ -29,11 +30,17 @@ internal fun isoTime(millis: Long): String = ISO.format(Instant.ofEpochMilli(mil
 internal val ServerTagRow.serverTime: Long
     get() = millis(updatedAt ?: createdAt ?: refuse("Tag $id came back with no timestamp"))
 
+/** The table holds only the web's colours. */
+internal val ServerTagRow.knownColor: String
+    get() = color?.takeIf { it in TagRules.COLORS } ?: TagRules.DEFAULT_COLOR
+
 /**
  * A note's row on the server, checked. A row with text in a plaintext column, or without all of
  * its encryption fields, throws: it is never compared, stored or written over.
  */
 internal class ServerVersion(private val row: ServerNoteRow) {
+    val id get() = row.id
+
     val words: EncryptedNote = row.fields.run {
         val (payload, iv, hash) = listOf(encryptedPayload, encryptionIv, contentHash).map { it.orEmpty() }
         val version = encryptionVersion
@@ -46,6 +53,7 @@ internal class ServerVersion(private val row: ServerNoteRow) {
     /** As the server sent it. A write filters on this text: a parsed time drops Postgres's microseconds. */
     val updatedAt: String = row.updatedAt ?: refuse("Server note ${row.id} has no updated_at")
     val serverTime: Long = millis(updatedAt)
+    val createdAt: Long = millis(row.createdAt ?: refuse("Server note $id has no created_at"))
     val pinned get() = row.pinned
     val deletedAt: Long? = row.deletedAt?.let(::millis)
     val displayUpdatedAt: Long = row.displayUpdatedAt?.let(::millis) ?: serverTime
@@ -62,6 +70,12 @@ internal class ServerVersion(private val row: ServerNoteRow) {
 
     val deletedAtText get() = row.deletedAt
     val displayUpdatedAtText get() = row.displayUpdatedAt
+
+    /** Older than the version whose `updated_at` was [raw]. Compared in full: two versions can share a millisecond. */
+    fun isOlderThan(raw: String?): Boolean {
+        val other = LibraryTime.parse(raw) ?: return false
+        return LibraryTime.parse(updatedAt)!! < other
+    }
 
     fun hasMovedSince(local: StoredNoteRow): Boolean =
         local.serverUpdatedAtRaw?.let { it != updatedAt } ?: (serverTime > (local.lastSyncedAt ?: 0))

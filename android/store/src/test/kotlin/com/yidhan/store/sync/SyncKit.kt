@@ -5,6 +5,7 @@ import com.yidhan.core.crypto.uuid
 import com.yidhan.core.store.SAVED_AT
 import com.yidhan.core.store.noteOne
 import com.yidhan.core.store.ownUser
+import com.yidhan.core.sync.PullServer
 import com.yidhan.core.sync.SyncFailure
 import com.yidhan.store.LocalNoteDatabase
 import com.yidhan.store.QueueEntry
@@ -78,7 +79,7 @@ class FakeTransport(
     }
 }
 
-/** A drain with no retry delay unless a test asks for one. */
+/** An engine with no retry delay unless a test asks for one. Only a full sync pulls. */
 internal fun CoroutineScope.drainOf(
     store: LocalNoteDatabase,
     transport: SyncTransport,
@@ -86,4 +87,5 @@ internal fun CoroutineScope.drainOf(
     isOnline: () -> Boolean = { true },
     delay: RetryDelay = RetryDelay(firstMillis = 0),
     now: () -> Long = { SAVED_AT },
-) = SyncDrain(store, transport, this, pause, isOnline, now, delay)
+    pullServer: PullServer = FakeNoteServer(transport.userId),
+) = SyncEngine(SyncPuller(store, pullServer, now), SyncDrain(store, transport, isOnline, now, delay), this, pause, isOnline)
