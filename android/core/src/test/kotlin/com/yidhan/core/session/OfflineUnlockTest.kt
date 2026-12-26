@@ -27,6 +27,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -467,6 +468,29 @@ class OfflineUnlockTest {
         session.saveNewPassphrase(NEW_PASSPHRASE.toCharArray(), NEW_PASSPHRASE.toCharArray()).join()
         settled()
         assertNull(copy.stored)
+    }
+
+    @Test
+    fun `a new passphrase goes out only once the old copy is gone from the disk, and not after a lock meanwhile`() {
+        for (locks in listOf(false, true)) sessionTest(RecoveryVector.account) {
+            signedIn(RecoveryVector.account)
+            session.useRecoveryKey()
+            session.unlockWithRecoveryKey(RecoveryVector.recoveryKeyText).join()
+            settled()
+            val deleting = Gate()
+            copy.before = { if (it == "delete") deleting.pass() }
+            val save = session.saveNewPassphrase(NEW_PASSPHRASE.toCharArray(), NEW_PASSPHRASE.toCharArray())
+            deleting.untilArrived()
+            // All else that could run has run.
+            repeat(100) { yield() }
+            assertEquals(emptyList(), gateway.writes)
+            if (locks) session.lock()
+            deleting.open()
+            save.join()
+            settled()
+            assertEquals(if (locks) 0 else 1, gateway.writes.size)
+            assertEquals(if (locks) Screen.LOCKED else Screen.UNLOCKED, screen)
+        }
     }
 
     // The copy itself

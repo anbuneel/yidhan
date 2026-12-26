@@ -154,7 +154,8 @@ reasons and the security trade are in `DECISIONS.md`, 2026-12-26.
 
 - Every read of the account that the server answers replaces it. If the account is not set up, it is
   deleted. An answer to a read that began before a newer one, or before a write, is not kept.
-- It is deleted right before any write of account metadata is sent. The read-back stores the new one.
+- It is deleted right before any write of account metadata is sent. The write waits until it is off the
+  disk, since the app can end at any moment. The read-back stores the new one.
 - It is deleted by a sign-out, an account deletion, a session the server refuses, a lost sign-in, and
   the check below. A lock and an auto-lock keep it.
 - When it cannot be encrypted or written, the old one still goes.

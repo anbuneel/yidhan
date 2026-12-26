@@ -70,15 +70,19 @@ internal class KeyRecordCopy(
         }
 
         override fun metadataStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean) =
-            keeping(gateway.metadataStore(userId) { mayWrite().also(::writing) })
+            keeping(gateway.metadataStore(userId) { putAway(); mayWrite() })
 
         override fun accountSetupStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean) =
-            keeping(gateway.accountSetupStore(userId) { mayWrite().also(::writing) })
+            keeping(gateway.accountSetupStore(userId) { putAway(); mayWrite() })
     }
 
-    /** A write is about to go out. It can land without the app hearing of it. */
-    private fun writing(isSent: Boolean) {
-        if (isSent) forget()
+    /**
+     * A write is about to go out, and can land without the app hearing of it. Waits until the copy is off
+     * the disk: the app can be ended next. So whether the write may go is asked after this.
+     */
+    private suspend fun putAway() {
+        forget()
+        settled()
     }
 
     private fun keeping(store: AccountMetadataStore) = object : AccountMetadataStore by store {
