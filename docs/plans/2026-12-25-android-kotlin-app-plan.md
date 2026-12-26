@@ -287,8 +287,8 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | X2 | Web: the vault table (#400) brought up to date, and a damaged recovery wrap | Opus, high | PR | cloud | — | running |
 | X3 | iPhone: six differences | Opus, high | PR | cloud, iOS CI | — | done, #463 |
 | X4 | Android: encrypted sign-in tokens, and a question before account deletion | Opus, high | PR | SDK | — | done, #461 |
-| X5 | Android: unlock without a connection | Opus, high | PR | SDK | X4 | running |
-| X6 | iPhone: unlock without a connection | Opus, high | PR | cloud, iOS CI | X3, X5 | todo |
+| X5 | Android: unlock without a connection | Opus, high | PR | SDK | X4 | done, #464 |
+| X6 | iPhone: unlock without a connection | Opus, high | PR | cloud, iOS CI | X3, X5, R3 | todo |
 | X7 | The shared contract: conflicts, retries, live updates | Opus, medium | PR | cloud | X1, X3, two-device test | todo |
 | X8 | Privacy link in the app; the privacy and support pages cover Android | Opus, medium | PR | SDK | X4 | running |
 | X9 | Web: refuse the backup files no app has written | Opus, medium | PR | cloud | X2 | todo |
@@ -509,6 +509,8 @@ one more safety net than iOS had: two reference clients and three-way vectors.
 - **R2** ran after K5-5 (2026-12-26: pass with fixes, built as K5-6). The two-device test
   waits for K5-6. It was: a review of the store and sync engine against the sync
   invariants in `CLAUDE.md`, before editing turns on for real accounts.
+- **R3** runs after X5 (2026-12-26, running): a review of the unlock without a connection and
+  of the encrypted sign-in tokens (#461, #464), before the iPhone copies the rules in X6.
 - Fable also takes one session when an Opus PR in crypto, sync or auth draws a finding
   a user could hit.
 - No session runs at `max` effort. Raise one session to `xhigh` only if its first

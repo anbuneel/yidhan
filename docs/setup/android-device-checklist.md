@@ -40,6 +40,7 @@ is not a record.
 | S7 | Try a screenshot, and open the recent apps | Neither shows the notes | Emu, Phone |
 | S8 | Turn the phone to the side and back on the library, a note and Settings | Nothing is lost or cut off | Emu, Phone |
 | S9 | Sign in, restart the phone, open Yidhan. Then change the phone's PIN and restart again | Still signed in both times. The stored sign-in needs a key in the phone's own Keystore, which each maker builds | Phone, Samsung |
+| S10 | Unlock once with a connection. Restart the phone, turn on airplane mode, open Yidhan and enter the passphrase | The notes open. Turn airplane mode off: they stay open, and an edit syncs. The copy of the key records needs a Keystore key too | Phone, Samsung |
 
 ## The keyboard
 
