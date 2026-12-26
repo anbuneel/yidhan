@@ -122,10 +122,13 @@ class SessionHarness(private val scope: CoroutineScope, val gateway: FakeAuthGat
     /** The follow-ups and the recovery wait here before Argon2id. */
     var beforeDerivation: suspend () -> Unit = {}
 
+    /** The reader's auto-lock choice. Null: never. */
+    var autoLockAfter: (LowercaseUuid) -> Duration? = { AppSession.DEFAULT_AUTO_LOCK }
+
     val session = AppSession(gateway, scope, ::unlock, { time }, {
         beforeDerivation()
         vaultDerivation
-    })
+    }, { autoLockAfter(it) })
     val state get() = session.state.value
     val screen get() = state.screen
     val heldKeys: MasterKey? get() = session.keyHolder.keys

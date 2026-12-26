@@ -8,7 +8,7 @@ import com.yidhan.core.crypto.ReadNote
 import java.text.Collator
 import java.time.Instant
 
-data class LibraryTag(val id: String, val name: String)
+data class LibraryTag(val id: String, val name: String, /** A name in the web's palette, or null. */ val color: String? = null)
 
 /** One note in the library, decrypted in memory. */
 data class LibraryNote(
@@ -19,6 +19,7 @@ data class LibraryNote(
     /** `display_updated_at`, or `updated_at` when that is missing, or the creation date. */
     val editedAt: Instant? = null,
     val tags: List<LibraryTag> = emptyList(),
+    val createdAt: Instant? = null,
 ) {
     data class Opened(val text: NoteText, val preview: NotePreview) {
         constructor(text: NoteText) : this(text, NotePreview.of(text))
@@ -50,7 +51,7 @@ object LibraryBuilder {
         // All of them first, so a plaintext row stops the read before anything is decrypted.
         for (row in rows.notes) NoteCipher.requireEncrypted(row.fields, row.id)
 
-        val tags = rows.tags.associateBy({ it.id }, { LibraryTag(it.id, it.name) })
+        val tags = rows.tags.associateBy({ it.id }, { LibraryTag(it.id, it.name, it.color) })
         val tagsByNote = rows.noteTags.groupBy({ it.noteId.lowercase() }, { tags[it.tagId] })
         val byName = Collator.getInstance().let { names -> Comparator<LibraryTag> { a, b -> names.compare(a.name, b.name) } }
         return rows.notes.filter { it.deletedAt.isNullOrEmpty() }.associateBy { it.id }.values.map { row ->
@@ -62,6 +63,7 @@ object LibraryBuilder {
                 pinned = row.pinned,
                 editedAt = LibraryTime.parse(row.displayUpdatedAt) ?: LibraryTime.parse(row.updatedAt) ?: LibraryTime.parse(row.createdAt),
                 tags = tagsByNote[row.id.value].orEmpty().filterNotNull().distinct().sortedWith(byName),
+                createdAt = LibraryTime.parse(row.createdAt),
             )
         }.sortedWith(LibraryNote.newestEditFirst)
     }

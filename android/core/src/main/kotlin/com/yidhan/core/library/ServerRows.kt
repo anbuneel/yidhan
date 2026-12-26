@@ -47,9 +47,9 @@ data class ServerNoteRow(
 }
 
 /** One `tags` row. Tag names are plaintext by design (`CLAUDE.md`, Security invariants). */
-data class ServerTagRow(val id: String, val name: String) {
+data class ServerTagRow(val id: String, val name: String, val color: String? = null) {
     companion object {
-        fun read(row: JsonObject) = ServerTagRow(row.required("id"), row.required("name"))
+        fun read(row: JsonObject) = ServerTagRow(row.required("id"), row.required("name"), row.text("color"))
     }
 }
 

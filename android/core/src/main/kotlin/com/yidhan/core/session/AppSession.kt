@@ -110,7 +110,8 @@ class AppSession(
     private val now: () -> Duration,
     /** Argon2id for the recovery key and the migration. Loading it may take time. */
     private val derivation: suspend () -> KeyDerivation,
-    private val autoLockAfter: Duration = DEFAULT_AUTO_LOCK,
+    /** The reader's choice of auto-lock time. Null: never. Read each time the app comes back. */
+    private val autoLockAfter: (LowercaseUuid) -> Duration? = { DEFAULT_AUTO_LOCK },
 ) {
     private val mutableState = MutableStateFlow(
         SessionState(if (gateway == null) SessionState.Screen.NOT_CONFIGURED else SessionState.Screen.STARTING),
@@ -455,7 +456,8 @@ class AppSession(
         backgroundedAt = null
         val isOpenOrOpening = screen == SessionState.Screen.UNLOCKED || screen == SessionState.Screen.NEW_PASSPHRASE ||
             (screen == SessionState.Screen.LOCKED && state.value.isWorking)
-        if (isOpenOrOpening && now() - since >= autoLockAfter) lock()
+        val limit = state.value.user?.let { autoLockAfter(it.id) } ?: return
+        if (isOpenOrOpening && now() - since >= limit) lock()
     }
 
     // Lockout
