@@ -128,7 +128,8 @@ file. Use a test account, not your real one.
 
 The tests in `supabase/` never reach a network. `RecordingServer` is an auth server in memory
 behind the real gateway. It records every request and refuses any that is not on its list of
-reads, so a test fails when signing in or unlocking writes something.
+reads, so a test fails when signing in or unlocking writes something. `VaultWriteTest` allows
+writes, for the migration, the key-check upgrade and a recovery's new passphrase.
 
 ## Run on the emulator
 
