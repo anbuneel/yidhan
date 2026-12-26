@@ -161,7 +161,8 @@ is "no row", ask the auth server too (`getUser`), with the same session. There a
   salt there. Every unlock with the passphrase, online, does it again, for a marker that was lost.
 - First ask `getUser` with one token. Write with that same token, and only if the answer is this user and
   holds neither field. Nobody waits for it, and a failure shows nothing.
-- `moved` is not a salt. It is never read as key records and never stored as a copy.
+- `moved` is not a salt. It is never read as key records and never stored as a copy. A phone stores a copy
+  only when the salt is valid base64, which `moved` is not.
 
 *An app that is updated*
 

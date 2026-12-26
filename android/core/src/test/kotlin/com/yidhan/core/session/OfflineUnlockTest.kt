@@ -315,19 +315,24 @@ class OfflineUnlockTest {
         session.useRecoveryKey()
         session.unlockWithRecoveryKey(RecoveryVector.recoveryKeyText).join()
         settled()
-        val old = assertNotNull(copy.stored)
         val gate = Gate()
         // The app has asked whether it may send, and the server has not answered yet.
         gateway.afterMayWrite = { gate.pass() }
         gateway.store(account.name).scriptWrites(WriteBehaviour.APPLY_THEN_FAIL)
         val save = session.saveNewPassphrase(NEW_PASSPHRASE.toCharArray(), NEW_PASSPHRASE.toCharArray())
         gate.untilArrived()
-        // What another read of the account stores when it is answered now.
-        copy.stored = old
+        // The reader locks and unlocks meanwhile. The server still has the old records.
+        session.lock()
+        session.unlock(account.passphrase.toCharArray()).join()
+        assertEquals(Screen.UNLOCKED, screen)
         gate.open()
         save.join()
         settled()
         assertNull(copy.stored)
+        goOffline()
+        session.lock()
+        enter(account.passphrase)
+        assertEquals(Screen.LOCKED to UnlockCopy.NETWORK, screen to noticeText)
     }
 
     @Test
@@ -382,6 +387,7 @@ class OfflineUnlockTest {
             "empty" to { it.copy.stored = "{}" },
             "a later version" to { it.copy.stored = it.copy.stored!!.replace("\"version\":1,\"userId\"", "\"version\":2,\"userId\"") },
             "no salt" to { it.copy.stored = it.copy.stored!!.replace("encryption_salt", "other") },
+            "a salt that is not base64" to { it.copy.stored = copyOf(migrated.metadata.with("encryption_salt", JsonPrimitive("*not base64*"))) },
             // An app from before the table could store these: it read them where the marker is.
             "the marker" to { it.copy.stored = copyOf(MovedMarker.fields) },
             "the marker beside a key check" to { it.copy.stored = copyOf(JsonObject(migrated.metadata + MovedMarker.fields)) },
