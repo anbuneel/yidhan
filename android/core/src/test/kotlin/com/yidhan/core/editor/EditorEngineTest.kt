@@ -198,17 +198,18 @@ class EditorEngineTest {
 
     @Test
     fun `random edits undo to the first note and redo to the last`() {
-        val pieces = listOf("a", "the", "\n", " ", "\uD83D\uDC4D", "x\ny", "")
+        val pieces = listOf("a", "the", "\n", " ", "\uD83D\uDC4D", "x\ny", "", "a.com ", "b.org\nc")
         val headings = HeadingLevel.entries.map(EditorBlock::Heading) + EditorBlock.Paragraph
         for (seed in 1..400) {
             val random = Random(seed)
-            val first = "<h1>on<em>e</em></h1><p><strong>two</strong> th<br>ree</p><p></p><h2>four</h2>"
+            val first = "<h1>on<em>e</em></h1><p><strong>two</strong> th<br>ree <code>c</code> " +
+                "<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://a.example\">li<u>nk</u></a></p><p></p><h2>four</h2>"
             val typist = Typist(first)
             repeat(40) {
                 // Letter positions only: a keyboard does not cut an emoji in half.
                 val places = (0..typist.buffer.text.length).filter { it == 0 || !typist.buffer.text[it - 1].isHighSurrogate() }
                 val (a, b) = listOf(places.random(random), places.random(random)).sorted()
-                when (random.nextInt(8)) {
+                when (random.nextInt(10)) {
                     0, 1 -> typist.at(a).type(pieces.filter { it.length < 2 }.random(random))
                     2 -> typist.select(a, b).change(a, b, pieces.random(random))
                     3 -> typist.at(b).change(a, b, pieces.random(random))
@@ -218,7 +219,9 @@ class EditorEngineTest {
                     }
                     5 -> typist.select(a, b).run { toggleMark(EditableMark.entries.random(random), typist.selection) }
                     6 -> typist.select(a, b).run { setBlock(headings.random(random), typist.selection) }
-                    else -> typist.at(a).run { toggleMark(BOLD, typist.selection) }
+                    7 -> typist.select(a, b).link(listOf(null, "https://a.example", "tel:1").random(random))
+                    8 -> typist.at(places.last()).run { exitMark(typist.selection) }
+                    else -> typist.at(a).run { toggleMark(EditableMark.entries.random(random), typist.selection) }
                 }
                 typist.buffer.checkBlocks()
                 val save = typist.session.takeSave()

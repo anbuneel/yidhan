@@ -43,7 +43,8 @@ import java.util.UUID
 import kotlinx.coroutines.delay
 
 private val SAMPLE = "<h1>A heading</h1><p>Plain, <strong>bold</strong>, <em>italic</em> and " +
-    "<strong><em>both</em></strong>.<br>A line after a hard break.</p><h2>A smaller heading</h2><ul><li><p>A bullet item</p></li><li><p>Another, with enough words to run on to a second line of its own" +
+    "<strong><em>both</em></strong>, <u>underlined</u>, <s>struck</s>, <mark>highlighted</mark>, <code>code</code> and " +
+    "<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/\">a link</a>.<br>A line after a hard break.</p><h2>A smaller heading</h2><ul><li><p>A bullet item</p></li><li><p>Another, with enough words to run on to a second line of its own" +
     "</p></li></ul><p>More words.</p>" + "<ul data-type=\"taskList\">" + task("A task that is done", true) + task("One that is not", false) + "</ul>" + "<ol>" + (1..11).joinToString("") { "<li><p>Item $it</p></li>" } + "</ol><p>The end.</p>"
 
 private fun task(text: String, checked: Boolean) = "<li data-checked=\"$checked\" data-type=\"taskItem\"><label><input type=\"checkbox\"" +

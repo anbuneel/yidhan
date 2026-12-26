@@ -15,6 +15,7 @@ import com.yidhan.core.editor.NoteOpening
 import com.yidhan.core.editor.openNote
 import com.yidhan.core.notehtml.EditableMark.BOLD
 import com.yidhan.core.notehtml.EditableMark.ITALIC
+import com.yidhan.core.notehtml.EditableMark.UNDERLINE
 import com.yidhan.core.notehtml.HeadingLevel
 import com.yidhan.core.notehtml.ListKind
 
@@ -49,7 +50,7 @@ internal class EditorSelfCheck(
                 expect(EditorSave.Unchanged, view.takeSave())
             }
         }
-        check("a note with a link does not open here") {
+        check("a note with a link the web would not write does not open here") {
             expect(true, openNote("<p><a href=\"https://a.example\">a</a></p>") is NoteOpening.ReadOnly)
         }
         check("a tap on a box ticks it and leaves the caret, and a tap on the words does not") {
@@ -107,10 +108,10 @@ internal class EditorSelfCheck(
             Keyboard(view).paste()
             expect(EditorSave.Html(html), view.takeSave())
         }
-        check("a paste from a web page keeps bold and lists, and nothing else") {
+        check("a paste from a web page keeps bold, lists and links, and nothing else") {
             val view = editor("<p>ab</p>", caret = 1)
             Keyboard(view).paste("x", "<meta charset='utf-8'><h2 style=\"color:red\">One <a href=\"https://a.example\">link</a></h2><ul><li><b>two</b></li></ul><img src=x><p>three</p>")
-            expect(EditorSave.Html("<p>aOne link</p><ul><li><p><strong>two</strong></p></li></ul><p>threeb</p>"), view.takeSave())
+            expect(EditorSave.Html("<p>aOne ${link("https://a.example", "link")}</p><ul><li><p><strong>two</strong></p></li></ul><p>threeb</p>"), view.takeSave())
         }
         check("a paste of plain text with Windows line ends") {
             val view = editor("<p></p>")
@@ -123,8 +124,34 @@ internal class EditorSelfCheck(
             Keyboard(view).paste("## T\r\n\r\n- [ ] a\r\n- [x] b\r\n\r\n1. a\r\n2. **b**\r\n\r\n> q ***r***\n\n```\nx\n  *y*\n```")
             expect(EditorSave.Html("<h2>T</h2>${checklist(false, true).removeSuffix("<p></p>")}<ol><li><p>a</p></li><li><p><strong>b</strong></p></li></ol><p>q <strong><em>r</em></strong></p><p>x<br>&nbsp; *y*</p>"), view.takeSave())
             val plain = editor("<p></p>")
-            Keyboard(plain).paste("an *em* and __strong__ word")
-            expect(EditorSave.Html("<p>an <em>em</em> and <strong>strong</strong> word</p>"), plain.takeSave())
+            Keyboard(plain).paste("an *em*, __strong__ and ==marked== word, https://a.example")
+            expect(EditorSave.Html("<p>an <em>em</em>, <strong>strong</strong> and <mark>marked</mark> word, ${link("https://a.example", "https://a.example")}</p>"), plain.takeSave())
+            val markdown = editor("<p></p>")
+            Keyboard(markdown).paste("[a](https://a.example/?b&c) ~~d~~ `e` [f](javascript:x)")
+            expect(EditorSave.Html("<p>${link("https://a.example/?b&amp;c", "a")} <s>d</s> <code>e</code> f</p>"), markdown.takeSave())
+        }
+        check("the keyboard's line under a composing word is not saved, and one the writer chose is") {
+            val view = editor("<p></p>")
+            Keyboard(view).run { compose("one"); space() }
+            view.toggleMark(UNDERLINE)
+            Keyboard(view).run { compose("two"); finish() }
+            expect(EditorSave.Html("<p>one <u>two</u></p>"), view.takeSave())
+        }
+        check("an address becomes a link at the space after it, and undo takes both back") {
+            val view = editor("<p></p>")
+            Keyboard(view).run { type("see example.com now"); finish() }
+            expect(EditorSave.Html("<p>see ${link("http://example.com", "example.com")} now</p>"), view.takeSave())
+            while (view.canUndo) view.undo()
+            expect(EditorSave.Html("<p></p>"), view.takeSave())
+        }
+        check("a tap on a link moves the caret and changes nothing") {
+            val view = editor("<p>${link("https://a.example", "a link to tap on")}</p>")
+            view.tap(view.totalPaddingLeft + view.layout.getPrimaryHorizontal(6), view.totalPaddingTop + view.layout.getLineBaseline(0) - 4f)
+            settle(view)
+            expect(true, view.selectionStart in 1 until view.length())
+            // The device's own keyboard may have taken over the word the caret is in now.
+            view.settle()
+            expect(EditorSave.Unchanged, view.takeSave())
         }
         check("the title: return goes to the body and types nothing") {
             val title = NoteTitleEditText(context, "Title", COLORS)
@@ -253,7 +280,7 @@ internal class EditorSelfCheck(
         fun newEditor(context: Context, note: EditableNote) =
             NoteEditText(context, note, COLORS)
 
-        val COLORS = EditorColors(Color.BLACK, Color.BLACK, Color.BLACK, Color.LTGRAY, Color.GRAY, Color.DKGRAY, Color.WHITE)
+        val COLORS = EditorColors(Color.BLACK, Color.BLACK, Color.BLACK, Color.LTGRAY, Color.GRAY, Color.DKGRAY, Color.WHITE, Color.BLUE, Color.YELLOW, Color.LTGRAY)
 
         /** What [typeList] must save. It is `typed/lists` in kotlin-note-html.json. */
         const val TYPED_LIST = "<p>To do</p><ul><li><p>milk</p></li><li><p><strong>bread</strong><br><strong>brown</strong></p></li></ul>" +
@@ -300,6 +327,8 @@ internal class EditorSelfCheck(
             }
         }
 
+        private fun link(href: String, text: String) = "<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"$href\">$text</a>"
+
         private const val NESTED = "<ul><li><p>a</p><ul><li><p>b</p></li></ul></li></ul><p></p>"
 
         /** Two items, "a" and "b", with these ticks. */
@@ -312,6 +341,7 @@ internal class EditorSelfCheck(
             checklist(true, false),
             "", "<p></p>", "<h2>Ends in a heading</h2>", NESTED,
             "<ol><li><p>a</p></li><li><p></p></li></ol><ol><li><p>b</p></li></ol><ul><li><p>c<br>d</p></li></ul>",
+            "<p><u>a</u><s>b</s><code>c</code><mark>d</mark> ${link("https://a.example", "e<strong>f</strong>")}</p>",
             "<h1>Title</h1><p>one<br>two</p><p></p><h3>Three</h3><p>a <strong>b <em>c</em></strong><em>d</em> 👍🏽 cafe\u0301</p>",
         )
     }

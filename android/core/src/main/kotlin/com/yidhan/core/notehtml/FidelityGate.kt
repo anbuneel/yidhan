@@ -8,15 +8,6 @@ enum class ReadOnlyReason {
     // The web editor writes these and Android does not edit them yet. Each goes, or gets
     // narrower, in the K8 session named.
 
-    /** Underline, strikethrough, inline code or highlight (K8-3). */
-    MARK,
-
-    /**
-     * Any link (K8-3). A link the web would not keep, such as `javascript:`, stays read-only
-     * for good: K8-3 needs the iPhone's `LinkHref` rule before it opens the others.
-     */
-    LINK,
-
     /** `<blockquote>` (K8-4). */
     BLOCKQUOTE,
 
@@ -36,6 +27,12 @@ enum class ReadOnlyReason {
     LIST_ITEM_CONTENT,
 
     // The web editor does not write these; only an import can store them.
+
+    /**
+     * A link the web's editor would not write: no address, one [LinkHref] refuses, such as
+     * `javascript:`, or another `target` or `rel`. Never editable, and never repaired.
+     */
+    LINK,
 
     /** `<h4>` to `<h6>`. */
     HEADING_LEVEL,
@@ -154,35 +151,50 @@ object FidelityGate {
     private fun textBlock(attributes: List<HtmlAttribute>, content: List<NoteInline>): List<EditableInline> {
         if (attributes.valueOf("style")?.contains("text-align", ignoreCase = true) == true) refuse(ReadOnlyReason.TEXT_ALIGN)
         refuseAny(attributes)
-        return buildList { flatten(content, emptySet()) }.normalized()
+        return buildList { flatten(content, emptySet(), null) }.normalized()
     }
 
-    private fun MutableList<EditableInline>.flatten(content: List<NoteInline>, marks: Set<EditableMark>) {
+    private fun MutableList<EditableInline>.flatten(content: List<NoteInline>, marks: Set<EditableMark>, link: String?) {
         for (node in content) {
             when (node) {
                 is NoteInline.Text -> {
                     if (node.text.any(Char::isLineStructure)) refuse(ReadOnlyReason.WHITESPACE)
-                    add(EditableInline.Text(node.text, marks))
+                    add(EditableInline.Text(node.text, marks, link))
                 }
                 is NoteInline.HardBreak -> {
                     refuseAny(node.attributes)
-                    add(EditableInline.HardBreak(marks))
+                    add(EditableInline.HardBreak(marks, link))
                 }
-                is NoteInline.Element -> {
+                is NoteInline.Element -> if (node.mark.kind == InlineMark.Kind.LINK) {
+                    flatten(node.content, marks, link(node.mark.attributes))
+                } else {
                     val added = mark(node.mark.kind)
                     refuseAny(node.mark.attributes)
-                    flatten(node.content, marks + added)
+                    flatten(node.content, marks + added, link)
                 }
             }
         }
     }
 
-    /** `<b>` and `<i>` map to bold and italic here; the compare refuses them, since the serializer writes `<strong>` and `<em>`. */
+    /** The address of a link in the web's form. The compare checks the order of the attributes. */
+    private fun link(attributes: List<HtmlAttribute>): String {
+        val href = attributes.valueOf("href")
+        val isStoredForm = attributes.size == 3 && attributes.valueOf("target") == "_blank" && attributes.valueOf("rel") == "noopener noreferrer"
+        if (href == null || !isStoredForm || !LinkHref.isKeptByWeb(href)) refuse(ReadOnlyReason.LINK)
+        return href
+    }
+
+    /**
+     * `<b>`, `<i>`, `<del>` and `<strike>` map to a mark here; the compare refuses them, since the
+     * serializer writes `<strong>`, `<em>` and `<s>`. It refuses code with another mark too.
+     */
     private fun mark(kind: InlineMark.Kind): EditableMark = when (kind) {
         InlineMark.Kind.BOLD -> EditableMark.BOLD
         InlineMark.Kind.ITALIC -> EditableMark.ITALIC
-        InlineMark.Kind.UNDERLINE, InlineMark.Kind.STRIKE, InlineMark.Kind.CODE, InlineMark.Kind.HIGHLIGHT -> refuse(ReadOnlyReason.MARK)
-        InlineMark.Kind.LINK -> refuse(ReadOnlyReason.LINK)
-        InlineMark.Kind.OTHER -> refuse(ReadOnlyReason.OTHER_ELEMENT)
+        InlineMark.Kind.UNDERLINE -> EditableMark.UNDERLINE
+        InlineMark.Kind.STRIKE -> EditableMark.STRIKE
+        InlineMark.Kind.CODE -> EditableMark.CODE
+        InlineMark.Kind.HIGHLIGHT -> EditableMark.HIGHLIGHT
+        InlineMark.Kind.LINK, InlineMark.Kind.OTHER -> refuse(ReadOnlyReason.OTHER_ELEMENT)
     }
 }

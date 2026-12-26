@@ -1,7 +1,9 @@
 package com.yidhan.core.editor
 
+import com.yidhan.core.crypto.NoteValidation
 import com.yidhan.core.notehtml.EditableMark
 import com.yidhan.core.notehtml.HeadingLevel
+import com.yidhan.core.notehtml.LinkHref
 import com.yidhan.core.notehtml.ListKind
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
@@ -13,9 +15,10 @@ import org.jsoup.nodes.TextNode
  * what the editor holds (`PasteHTMLReader.swift`).
  *
  * It keeps `p`, `h1` to `h3`, `ul`, `ol`, checklists, `li` and `br`; bold from `strong`, `b` and
- * `font-weight`; italic from `em`, `i` and `font-style`. Everything else keeps its words and
- * loses itself:
- * - A link, a span, colours, sizes and alignment leave plain text.
+ * `font-weight`; italic from `em`, `i` and `font-style`; underline from `u` and strikethrough from
+ * `s`, `del` and `strike`, both from `text-decoration` too; `code`; `mark`, without its colour; and a
+ * link whose address [LinkHref] allows. Everything else keeps its words and loses itself:
+ * - Any other link, a span, colours, sizes and alignment leave plain text.
  * - A `div`, a quote, a table or an `h4` ends the paragraph before it.
  * - A second paragraph in an item is a paragraph after it.
  * - A code block is one paragraph with a hard break for each line end.
@@ -28,8 +31,8 @@ import org.jsoup.nodes.TextNode
  * comes from inside an item when the copy says so.
  */
 internal object PasteHtmlReader {
-    fun read(html: String, keepSpaces: Boolean, copy: EditorHtml.Context? = null): List<PasteSlice.Block> =
-        Reader(keepSpaces, copy).run {
+    fun read(html: String, links: LinkTable, keepSpaces: Boolean, copy: EditorHtml.Context? = null): List<PasteSlice.Block> =
+        Reader(links, keepSpaces, copy).run {
             visit(Jsoup.parseBodyFragment(html).body().childNodes(), 0)
             close()
             blocks
@@ -56,13 +59,15 @@ internal object PasteHtmlReader {
     private val BOLD_WEIGHT = Regex("bold(er)?|[5-9][0-9]{2,}")
     private val BOLD = MarkBits.of(EditableMark.BOLD)
     private val ITALIC = MarkBits.of(EditableMark.ITALIC)
+    private val UNDERLINE = MarkBits.of(EditableMark.UNDERLINE)
+    private val STRIKE = MarkBits.of(EditableMark.STRIKE)
 
     /** Deeper than this the rest is read as plain text. The walk is recursive, and real pages nest far less. */
     private const val MAX_DEPTH = 48
 
     private fun Char.isSpace() = this == ' ' || this == '\t' || this == '\n' || this == '\r' || this == '\u000C'
 
-    private class Reader(private val keepSpaces: Boolean, private val copy: EditorHtml.Context?) {
+    private class Reader(private val links: LinkTable, private val keepSpaces: Boolean, private val copy: EditorHtml.Context?) {
         val blocks = mutableListOf<PasteSlice.Block>()
 
         /** The paragraph being filled, or null between two. */
@@ -101,7 +106,7 @@ internal object PasteHtmlReader {
                 in IGNORED -> return
                 "br" -> if (!isLast || copy != null || element.parent()?.normalName() in INLINE_PARENTS) {
                     ensureOpen()
-                    add('\n', inherited and PasteMarkRules.CODE.inv() or MarkBits.BREAK)
+                    add('\n', inherited or MarkBits.BREAK)
                 }
                 "p" -> block(element, inherited, EditorBlock.Paragraph)
                 "h1", "h2", "h3" -> block(element, inherited, EditorBlock.Heading(HeadingLevel.of(tag[1].digitToInt())!!))
@@ -173,7 +178,7 @@ internal object PasteHtmlReader {
             val code = element.wholeText().withPlainLineEnds().removeSuffix("\n")
             if (code.isEmpty()) return
             ensureOpen()
-            for (char in code) add(char, if (char == '\n') MarkBits.BREAK else PasteMarkRules.CODE)
+            for (char in code) add(char, if (char == '\n') MarkBits.BREAK else PasteMarkRules.CODE_BLOCK)
             finish()
         }
 
@@ -224,16 +229,30 @@ internal object PasteHtmlReader {
             val weight = style["font-weight"]
             val slant = style["font-style"]
             var mask = inherited
-            if (weight == "400") mask = mask and BOLD.inv() else if (weight != null && BOLD_WEIGHT.matches(weight)) mask = mask or BOLD
-            if (slant == "normal") mask = mask and ITALIC.inv() else if (slant == "italic") mask = mask or ITALIC
-            return when (element.normalName()) {
-                "strong" -> mask or BOLD
-                "b" -> if (weight == "normal") mask else mask or BOLD
-                "em" -> mask or ITALIC
-                "i" -> if (slant == "normal") mask else mask or ITALIC
-                "code" -> mask or PasteMarkRules.CODE
-                else -> mask
+            if (weight == "400") mask = mask and BOLD.inv() else if (weight != null && BOLD_WEIGHT.matches(weight)) mask = MarkBits.add(mask, BOLD)
+            if (slant == "normal") mask = mask and ITALIC.inv() else if (slant == "italic") mask = MarkBits.add(mask, ITALIC)
+            val lines = style["text-decoration"].orEmpty()
+            if ("line-through" in lines) mask = MarkBits.add(mask, STRIKE)
+            if ("underline" in lines) mask = MarkBits.add(mask, UNDERLINE)
+            val mark = when (element.normalName()) {
+                "strong" -> BOLD
+                "b" -> if (weight == "normal") 0 else BOLD
+                "em" -> ITALIC
+                "i" -> if (slant == "normal") 0 else ITALIC
+                "u" -> UNDERLINE
+                "s", "del", "strike" -> STRIKE
+                "code" -> MarkBits.of(EditableMark.CODE)
+                "mark" -> MarkBits.of(EditableMark.HIGHLIGHT)
+                "a" -> address(element)?.let(links::bits) ?: 0
+                else -> 0
             }
+            return MarkBits.add(mask, mark)
+        }
+
+        /** Tiptap keeps a link it allows, and the sanitizer trims its address on the next save. */
+        private fun address(link: Element): String? {
+            val href = link.attr("href")
+            return NoteValidation.ecmaScriptTrim(href).takeIf { LinkHref.tiptapAllows(href) && LinkHref.isKeptByWeb(it) }
         }
 
         private fun declarations(element: Element): Map<String, String> =

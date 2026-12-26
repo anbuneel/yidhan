@@ -53,17 +53,55 @@ data class ListLevel(val kind: ListKind, val list: Int) {
 /** Whether an item with this path is in the list [list] ends with: an item of it, or nested in one. */
 fun List<ListLevel>.isIn(list: List<ListLevel>): Boolean = size >= list.size && list.indices.all { this[it] == list[it] }
 
-/** A character's marks as bits: one for each [EditableMark], and one for a hard break. */
+/**
+ * A character's marks as one number: a bit for each [EditableMark], a bit for a hard break, and
+ * the number of the link it is in, which the text's [LinkTable] gives an address.
+ */
 object MarkBits {
     const val BREAK = 1 shl 30
+
+    /** Where the link's number goes. Zero there is no link. */
+    const val LINK = 0x1FFFFF00
+    internal const val LINK_SHIFT = 8
+    private val CODE = of(EditableMark.CODE)
 
     fun of(mark: EditableMark): Int = 1 shl mark.ordinal
     fun of(marks: Set<EditableMark>): Int = marks.fold(0) { bits, mark -> bits or of(mark) }
     fun marks(bits: Int): Set<EditableMark> = EditableMark.entries.filterTo(mutableSetOf()) { bits and of(it) != 0 }
+
+    /**
+     * [bits] with one mark or link more, as ProseMirror's `Mark.addToSet` adds it: code takes the
+     * place of every other mark and of a link, nothing is added to code, and a new link takes the
+     * place of the old one.
+     */
+    fun add(bits: Int, mark: Int): Int = when {
+        mark == CODE -> bits and BREAK or CODE
+        bits and CODE != 0 -> bits
+        mark and LINK != 0 -> bits and LINK.inv() or mark
+        else -> bits or mark
+    }
+}
+
+/** The addresses of a text's links. A number, once given, always means the same address. */
+class LinkTable {
+    private val hrefs = mutableListOf<String>()
+    private val bits = mutableMapOf<String, Int>()
+
+    /** The [MarkBits.LINK] part of a character in a link to [href]. */
+    fun bits(href: String): Int = bits.getOrPut(href) {
+        hrefs += href
+        (hrefs.size shl MarkBits.LINK_SHIFT).also { check(it and MarkBits.LINK == it) { "too many links" } }
+    }
+
+    /** The address of the link a character is in, or null. */
+    fun href(bits: Int): String? = (bits and MarkBits.LINK).let { if (it == 0) null else hrefs[(it shr MarkBits.LINK_SHIFT) - 1] }
+
+    /** The same marks, with the link's number [to] has for its address. */
+    internal fun move(bits: Int, to: LinkTable): Int = href(bits)?.let { bits and MarkBits.LINK.inv() or to.bits(it) } ?: bits
 }
 
 /** Text with a mask for each character and a block for each paragraph: a whole note, or a few paragraphs of one. */
-class EditorText(val text: String, val marks: IntArray, val blocks: List<EditorBlock>) {
+class EditorText(val text: String, val marks: IntArray, val blocks: List<EditorBlock>, val links: LinkTable) {
     init {
         require(marks.size == text.length)
         require(blocks.size == 1 + text.indices.count(::endsParagraph))
@@ -119,25 +157,28 @@ class EditorText(val text: String, val marks: IntArray, val blocks: List<EditorB
         var i = from
         while (i < to) {
             val marks = MarkBits.marks(marks[i])
+            val link = links.href(this@EditorText.marks[i])
             if (text[i] == '\n') {
-                add(EditableInline.HardBreak(marks))
+                add(EditableInline.HardBreak(marks, link))
                 i++
                 continue
             }
             val start = i
             while (i < to && text[i] != '\n' && this@EditorText.marks[i] == this@EditorText.marks[start]) i++
-            add(EditableInline.Text(text.substring(start, i), marks))
+            add(EditableInline.Text(text.substring(start, i), marks, link))
         }
     }
 
     override fun equals(other: Any?) =
-        other is EditorText && text == other.text && marks.contentEquals(other.marks) && blocks == other.blocks
+        other is EditorText && text == other.text && blocks == other.blocks && marks.indices.all {
+            (marks[it] xor other.marks[it]) and MarkBits.LINK.inv() == 0 && links.href(marks[it]) == other.links.href(other.marks[it])
+        }
 
     override fun hashCode() = text.hashCode()
 
     companion object {
-        /** The text of a note [openNote] opened. One with no blocks is one empty paragraph here. */
-        fun of(document: EditableDocument): EditorText {
+        /** The text of a note [openNote] opened. One with no blocks is one empty paragraph here. Its addresses go into [links]. */
+        fun of(document: EditableDocument, links: LinkTable = LinkTable()): EditorText {
             val text = StringBuilder()
             val marks = mutableListOf<Int>()
             fun add(piece: String, mask: Int) {
@@ -145,9 +186,12 @@ class EditorText(val text: String, val marks: IntArray, val blocks: List<EditorB
                 repeat(piece.length) { marks += mask }
             }
             fun addAll(content: List<EditableInline>) {
-                for (node in content) when (node) {
-                    is EditableInline.Text -> add(node.text, MarkBits.of(node.marks))
-                    is EditableInline.HardBreak -> add("\n", MarkBits.of(node.marks) or MarkBits.BREAK)
+                for (node in content) {
+                    val bits = MarkBits.of(node.marks) or (node.link?.let(links::bits) ?: 0)
+                    when (node) {
+                        is EditableInline.Text -> add(node.text, bits)
+                        is EditableInline.HardBreak -> add("\n", bits or MarkBits.BREAK)
+                    }
                 }
             }
             val blocks = mutableListOf<EditorBlock>()
@@ -171,7 +215,7 @@ class EditorText(val text: String, val marks: IntArray, val blocks: List<EditorB
                     is EditableBlock.ItemList -> list(block, emptyList())
                 }
             }
-            return EditorText(text.toString(), marks.toIntArray(), blocks.ifEmpty { listOf(EditorBlock.Paragraph) })
+            return EditorText(text.toString(), marks.toIntArray(), blocks.ifEmpty { listOf(EditorBlock.Paragraph) }, links)
         }
     }
 }

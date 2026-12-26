@@ -6,13 +6,21 @@ import com.yidhan.core.notehtml.forEachMatch
 
 /**
  * What a paste puts into the note: paragraphs, headings and list items, with text and hard
- * breaks in bold and italic, and nothing else. Fonts, colours, links, images and attributes have
- * no place in it, so they cannot reach the note.
+ * breaks in the editor's marks and in links [LinkHref] allows, and nothing else. Fonts, colours,
+ * images and attributes have no place in it, so they cannot reach the note.
  *
  * The rules are what the web stores after the same paste, kept to what the editor holds
  * (`EditorPaste.swift`). `EditorListCorpusTest` replays the web's own results.
  */
-class PasteSlice internal constructor(internal val blocks: List<Block>) {
+class PasteSlice internal constructor(
+    internal val blocks: List<Block>,
+    internal val links: LinkTable,
+    /**
+     * All of its text as Tiptap's link-on-paste reads it, before the rules for marks. When that is one
+     * address, a paste over selected words links them. Null for Markdown, which never does.
+     */
+    internal val address: String? = null,
+) {
     /** There is nothing to paste: only an image, for example. */
     val isEmpty: Boolean get() = blocks.isEmpty()
 
@@ -32,31 +40,38 @@ class PasteSlice internal constructor(internal val blocks: List<Block>) {
          * [EditorEngine.pasteMarks] gives. HTML from this editor or the web's is read exactly: its
          * spaces and breaks stay, and `*x*` in it is text.
          */
-        fun of(html: String?, text: String?, marks: Int): PasteSlice {
+        fun of(html: String?, text: String?, marks: PasteMarks): PasteSlice {
             if (html != null && html.any { !NoteValidation.isEcmaScriptWhitespace(it) }) {
                 val copy = EditorHtml.contextOf(html)
-                val blocks = if (copy != null) PasteHtmlReader.read(html, keepSpaces = true, copy)
-                else PasteMarkRules.apply(PasteHtmlReader.read(html, keepSpaces = false))
+                val read = PasteHtmlReader.read(html, marks.links, keepSpaces = copy != null, copy)
+                val blocks = if (copy != null) read else PasteMarkRules.apply(read, marks.links)
                 // An image alone brings nothing, unless the clipboard has words for it.
-                if (blocks.isNotEmpty() || text.orEmpty().all(NoteValidation::isEcmaScriptWhitespace)) return slice(blocks)
+                if (blocks.isNotEmpty() || text.orEmpty().all(NoteValidation::isEcmaScriptWhitespace)) return slice(blocks, marks.links, textOf(read))
             }
             val lines = text.orEmpty().withPlainLineEnds()
             if (!PasteMarkdown.looksLikeMarkdown(lines)) return ofPlainText(lines, marks)
-            return slice(PasteHtmlReader.read(PasteMarkdown.toHtml(lines), keepSpaces = true))
+            return slice(PasteHtmlReader.read(PasteMarkdown.toHtml(lines), marks.links, keepSpaces = true), marks.links, null)
         }
 
         /** Text as it is, for "Paste as plain text" too. A run of line breaks ends one paragraph. */
-        fun ofPlainText(text: String, marks: Int): PasteSlice {
-            if (text.isEmpty()) return PasteSlice(emptyList())
+        fun ofPlainText(text: String, marks: PasteMarks): PasteSlice {
+            if (text.isEmpty()) return PasteSlice(emptyList(), marks.links)
             val blocks = text.withPlainLineEnds().split(BLANK_LINES)
-                .map { Block(EditorBlock.Paragraph, it.withWholeCharacters(), IntArray(it.length) { marks }) }
-            return slice(PasteMarkRules.apply(blocks))
+                .map { Block(EditorBlock.Paragraph, it.withWholeCharacters(), IntArray(it.length) { marks.bits }) }
+            return slice(PasteMarkRules.apply(blocks, marks.links), marks.links, textOf(blocks))
         }
 
-        private fun slice(blocks: List<Block>) = PasteSlice(
-            blocks.map { block -> Block(block.block, block.text, IntArray(block.marks.size) { block.marks[it] and PasteMarkRules.CODE.inv() }) },
+        private fun textOf(blocks: List<Block>) = blocks.joinToString("") { it.text }
+
+        private fun slice(blocks: List<Block>, links: LinkTable, address: String?) = PasteSlice(
+            blocks.map { block -> Block(block.block, block.text, IntArray(block.marks.size) { block.marks[it] and PasteMarkRules.CODE_BLOCK.inv() }) }, links, address,
         )
     }
+}
+
+/** The marks plain text takes where it is pasted, from [EditorEngine.pasteMarks]. With none, plain. */
+class PasteMarks internal constructor(internal val bits: Int, internal val links: LinkTable) {
+    constructor() : this(0, LinkTable())
 }
 
 /** Windows and old Mac line ends as `\n`. A `\r` in a note would be saved as a space. */
@@ -71,44 +86,69 @@ internal fun String.withWholeCharacters(): String {
 }
 
 /**
- * The web's paste rules for marks (Tiptap's `markPasteRule`): `*x*`, `_x_`, `**x**` and `__x__`
- * lose their markers and take the mark. They run on pasted HTML and plain text, not on Markdown,
- * each over the whole paste on the result of the one before.
+ * The web's paste rules for marks (Tiptap's `markPasteRule`): `==x==`, `~~x~~`, `*x*`, `_x_`,
+ * `` `x` ``, `**x**` and `__x__` lose their markers and take the mark, and an address becomes a link.
+ * They run on pasted HTML and plain text, not on Markdown, each over the whole paste on the result
+ * of the one before, and never on a code block.
  *
- * The web has rules for highlight, strikethrough and code too. The editor cannot hold those
- * marks yet, so their markers stay as text.
+ * Code holds no other mark. A rule that finds its markers on code does nothing in the whole paste, as
+ * in Tiptap, so `<code>__init__</code>` keeps its letters. The rule for code itself always runs.
  */
 internal object PasteMarkRules {
-    /** On text that was `<code>` in pasted HTML. Never in a note: a finished [PasteSlice] has none. */
-    const val CODE = 1 shl 29
+    /** On the text of a pasted code block. Never in a note: a finished [PasteSlice] has none. */
+    const val CODE_BLOCK = 1 shl 29
+    private val CODE = MarkBits.of(EditableMark.CODE)
 
     /** JavaScript's `\s`, spelled out: Android's `\s` differs from the JVM's. */
     const val SPACE = "\\t\\n\\u000B\\f\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF"
 
-    private class Rule(marker: String, mark: EditableMark) {
-        val length = marker.length
+    /** The first group of [pattern] is the markers, each [length] long, and what is between them. */
+    private class Rule(val length: Int, mark: EditableMark, val pattern: Regex) {
         val bit = MarkBits.of(mark)
-        private val c = marker.take(1)
-        private val m = "[$c]".repeat(length)
-        val pattern = Regex("(?:^|[$SPACE])($m(?![$SPACE]+$m)([^$c]+)$m(?![$SPACE]+$m))")
+    }
+
+    private fun rule(marker: String, mark: EditableMark): Rule {
+        val c = marker.take(1)
+        val m = "[$c]".repeat(marker.length)
+        return Rule(marker.length, mark, Regex("(?:^|[$SPACE])($m(?![$SPACE]+$m)([^$c]+)$m(?![$SPACE]+$m))"))
     }
 
     private val rules = listOf(
-        Rule("*", EditableMark.ITALIC), Rule("_", EditableMark.ITALIC), Rule("**", EditableMark.BOLD), Rule("__", EditableMark.BOLD),
+        rule("==", EditableMark.HIGHLIGHT), rule("~~", EditableMark.STRIKE), rule("*", EditableMark.ITALIC), rule("_", EditableMark.ITALIC),
+        Rule(1, EditableMark.CODE, Regex("(`[^`]+`)(?!`)")), rule("**", EditableMark.BOLD), rule("__", EditableMark.BOLD),
     )
 
-    fun apply(blocks: List<PasteSlice.Block>): List<PasteSlice.Block> =
-        rules.fold(blocks, ::apply)
+    fun apply(blocks: List<PasteSlice.Block>, links: LinkTable): List<PasteSlice.Block> =
+        link(rules.fold(blocks, ::apply), links)
+
+    /** What a rule reads: a hard break is U+FFFC, as in Tiptap, so no space. A code block is not read. */
+    private val PasteSlice.Block.readable: String
+        get() = if (marks.any { it and CODE_BLOCK != 0 }) "" else text.replace('\n', '\uFFFC')
 
     private fun apply(blocks: List<PasteSlice.Block>, rule: Rule): List<PasteSlice.Block> {
-        // A hard break reads as U+FFFC, as in Tiptap, so no space.
         val found = blocks.map { block ->
-            buildList { block.text.replace('\n', '\uFFFC').forEachMatch(rule.pattern) { add(it.start(1) until it.end(1)) } }
+            val text = block.readable
+            buildList {
+                // A second backtick before the first one is no code. The rule goes on after that match.
+                text.forEachMatch(rule.pattern) { if (rule.bit != CODE || it.start() == 0 || text[it.start() - 1] != '`') add(it.start(1) until it.end(1)) }
+            }
         }
-        // `<code>__init__</code>` is not bold. Tiptap then drops the rule for the whole paste.
-        val inCode = blocks.zip(found).any { (block, ranges) -> ranges.any { range -> range.any { block.marks[it] and CODE != 0 } } }
-        if (inCode) return blocks
+        val isOnCode = blocks.zip(found).any { (block, ranges) ->
+            ranges.any { range -> (range.first + rule.length..range.last).any { block.marks[it] and CODE != 0 } }
+        }
+        if (isOnCode && rule.bit != CODE) return blocks
         return blocks.zip(found) { block, ranges -> if (ranges.isEmpty()) block else mark(block, ranges, rule) }
+    }
+
+    /** Link's rule, the last one: each address in the text becomes a link to itself. */
+    private fun link(blocks: List<PasteSlice.Block>, links: LinkTable): List<PasteSlice.Block> {
+        val found = blocks.map { block -> Linkify.find(block.readable).mapNotNull { link -> EditorLinks.addressOf(link)?.let { link to it } } }
+        if (blocks.zip(found).any { (block, all) -> all.any { (link, _) -> (link.start until link.end).any { block.marks[it] and CODE != 0 } } }) return blocks
+        return blocks.zip(found) { block, all ->
+            val marks = block.marks.copyOf()
+            for ((link, href) in all) for (i in link.start until link.end) marks[i] = MarkBits.add(marks[i], links.bits(href))
+            PasteSlice.Block(block.block, block.text, marks)
+        }
     }
 
     private fun mark(block: PasteSlice.Block, ranges: List<IntRange>, rule: Rule): PasteSlice.Block {
@@ -118,7 +158,7 @@ internal object PasteMarkRules {
         fun copy(until: Int, bit: Int) {
             for (i in next until until) {
                 text.append(block.text[i])
-                marks += block.marks[i] or bit
+                marks += if (bit == 0) block.marks[i] else MarkBits.add(block.marks[i], bit)
             }
         }
         for (range in ranges) {

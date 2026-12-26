@@ -7,6 +7,7 @@ import android.view.inputmethod.BaseInputConnection
 import com.yidhan.core.editor.EditorBlock
 import com.yidhan.core.editor.EditorBuffer
 import com.yidhan.core.editor.EditorText
+import com.yidhan.core.editor.LinkTable
 import com.yidhan.core.editor.ListLevel
 import com.yidhan.core.editor.MarkBits
 import com.yidhan.core.notehtml.EditableMark
@@ -14,7 +15,7 @@ import com.yidhan.core.notehtml.ListKind
 import com.yidhan.core.notehtml.MAX_LIST_DEPTH
 
 /**
- * The text view's text, as the rules see it: marks are [MarkSpan]s and blocks are [BlockSpan]s.
+ * The text view's text, as the rules see it: marks and links are [MarkSpan]s and blocks are [BlockSpan]s.
  * No other span is ever read.
  */
 internal class SpanBuffer(private val host: Host, private val style: EditorStyle) : EditorBuffer {
@@ -27,17 +28,29 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
     }
 
     override val text: Editable get() = host.editable
+    override val links = LinkTable()
+
+    /** Goes up with each change here, so with each one that can move a mark. Typing always ends in [setMarks]. */
+    var changes = 0
+        private set
     override val isComposing: Boolean get() = BaseInputConnection.getComposingSpanStart(text) >= 0
 
     override fun marks(from: Int, to: Int): IntArray = text.marks(from, to)
-    override fun setMarks(from: Int, marks: IntArray) = text.setMarks(from, marks)
+    override fun setMarks(from: Int, marks: IntArray) {
+        changes++
+        text.setMarks(from, marks)
+    }
 
     override fun block(start: Int): EditorBlock =
         text.getSpans(start, start, BlockSpan::class.java).lastOrNull { text.getSpanStart(it) == start }?.block ?: EditorBlock.Paragraph
 
-    override fun setBlock(start: Int, end: Int, block: EditorBlock) = text.setBlock(start, end, block)
+    override fun setBlock(start: Int, end: Int, block: EditorBlock) {
+        changes++
+        text.setBlock(start, end, block)
+    }
 
     override fun replace(from: Int, to: Int, with: String) = host.changing {
+        changes++
         val anchor = Selection.getSelectionStart(text)
         val caret = Selection.getSelectionEnd(text)
         text.replace(from, to, with)
@@ -47,6 +60,7 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
 
     /** Built apart from the view and handed over whole: the view then lays it out once. */
     override fun show(content: EditorText) {
+        changes++
         val new = QuietEditable(content.text)
         new.setMarks(0, content.marks)
         var start = 0
@@ -66,7 +80,9 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
 
     /** Tells each item its number, its indent and what follows it, after an edit. Draws again only those that changed. */
     fun placeItems() {
-        if (itemsMoved) text.placeItems()
+        if (!itemsMoved) return
+        changes++
+        text.placeItems()
     }
 
     private fun Editable.placeItems() {
@@ -115,7 +131,9 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
     private fun Spanned.marks(from: Int, to: Int): IntArray {
         val out = IntArray(to - from)
         for (span in getSpans(from, to, MarkSpan::class.java)) {
-            for (i in maxOf(from, getSpanStart(span)) until minOf(to, getSpanEnd(span))) out[i - from] = out[i - from] or span.bit
+            // A character is in one link. Text dropped into another link could bring its span along.
+            val kept = if (span.bit and MarkBits.LINK != 0) MarkBits.LINK.inv() else -1
+            for (i in maxOf(from, getSpanStart(span)) until minOf(to, getSpanEnd(span))) out[i - from] = out[i - from] and kept or span.bit
         }
         return out
     }
@@ -123,23 +141,24 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
     private fun Editable.setMarks(from: Int, marks: IntArray) {
         val to = from + marks.size
         val now = marks(from, to)
-        for (bit in BITS) {
-            if (marks.indices.all { marks[it] and bit == now[it] and bit }) continue
-            // Spans that touch the range join it, so one bold run stays one span.
+        for (part in PARTS) {
+            if (marks.indices.all { marks[it] and part == now[it] and part }) continue
+            // Spans that touch the range join it, so one bold run, or one link, stays one span.
             val touching = getSpans(maxOf(0, from - 1), minOf(length, to + 1), MarkSpan::class.java)
-                .filter { it.bit == bit && getSpanEnd(it) >= from && getSpanStart(it) <= to }
+                .filter { it.bit and part != 0 && getSpanEnd(it) >= from && getSpanStart(it) <= to }
             val left = touching.minOfOrNull(::getSpanStart)?.coerceAtMost(from) ?: from
             val right = touching.maxOfOrNull(::getSpanEnd)?.coerceAtLeast(to) ?: to
+            val around = marks(left, right)
             touching.forEach(::removeSpan)
-            var runStart = -1
+            var runStart = left
+            var run = 0
             for (i in left..right) {
-                val on = i < right && (i < from || i >= to || marks[i - from] and bit != 0)
-                if (on && runStart < 0) runStart = i
-                if (!on && runStart >= 0) {
-                    // Neither end grows by itself: the rules decide what new text takes.
-                    setSpan(MarkSpan(bit, style), runStart, i, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    runStart = -1
-                }
+                val bit = if (i == right) 0 else (if (i in from until to) marks[i - from] else around[i - left]) and part
+                if (bit == run) continue
+                // Neither end grows by itself: the rules decide what new text takes.
+                if (run != 0) setSpan(MarkSpan(run, style), runStart, i, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                run = bit
+                runStart = i
             }
         }
     }
@@ -157,10 +176,11 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
         // Fixed at both ends, and allowed to be empty: an EXCLUSIVE_EXCLUSIVE span is not.
         val span = keep ?: BlockSpan(block, style)
         span.isEmpty = isEmpty
-        setSpan(span, start, end, Spanned.SPAN_INCLUSIVE_EXCLUSIVE)
+        setSpan(span, start, end, Spanned.SPAN_INCLUSIVE_EXCLUSIVE or BlockSpan.PRIORITY)
     }
 
     private companion object {
-        val BITS = EditableMark.entries.map { MarkBits.of(it) } + MarkBits.BREAK
+        /** The parts of a mask a span holds one of. */
+        val PARTS = EditableMark.entries.map { MarkBits.of(it) } + MarkBits.BREAK + MarkBits.LINK
     }
 }
