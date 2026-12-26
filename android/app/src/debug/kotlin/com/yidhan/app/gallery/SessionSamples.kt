@@ -7,7 +7,6 @@ import com.yidhan.app.session.NotConfiguredScreen
 import com.yidhan.app.session.RecoveryKeyScreen
 import com.yidhan.app.session.SignInScreen
 import com.yidhan.app.session.UnlockScreen
-import com.yidhan.app.session.UnlockedScreen
 import com.yidhan.core.session.RecoveryCopy
 import com.yidhan.core.session.SignInErrorText
 import com.yidhan.core.session.UnlockCopy
@@ -30,7 +29,6 @@ val sessionSamples: List<Pair<String, @Composable () -> Unit>> = listOf(
     "new passphrase, saving" to { NewPassphraseScreen(error = null, isWorking = true, onSave = { _, _ -> }, onCancel = {}) },
     "finish setup on the web" to { NeedsWebSetupScreen(onSignOut = {}) },
     "not configured" to { NotConfiguredScreen() },
-    "unlocked" to { UnlockedScreen(onLock = {}, onSignOut = {}) },
 )
 
 @Composable
