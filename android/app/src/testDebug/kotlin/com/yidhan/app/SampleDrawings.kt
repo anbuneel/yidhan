@@ -3,6 +3,7 @@ package com.yidhan.app
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -18,7 +19,8 @@ fun ComposeContentTestRule.drawSamples(samples: List<Pair<String, @Composable ()
     val directory = File("build/outputs/$folder").apply { mkdirs() }
     var sample by mutableStateOf(samples.first())
     var dark by mutableStateOf(false)
-    setContent { YidhanTheme(dark) { sample.second() } }
+    // Keyed, so a sample does not start with what the last one remembered.
+    setContent { YidhanTheme(dark) { key(sample.first) { sample.second() } } }
     for (next in samples) for (theme in listOf(false, true)) {
         sample = next
         dark = theme

@@ -1,5 +1,7 @@
 package com.yidhan.app.library
 
+import android.os.Bundle
+import android.os.Parcel
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -7,12 +9,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -21,8 +27,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
+import androidx.test.platform.app.InstrumentationRegistry
 import com.yidhan.app.drawSamples
 import com.yidhan.app.gallery.librarySamples
 import com.yidhan.app.theme.YidhanTheme
@@ -33,11 +42,17 @@ import com.yidhan.core.library.LibraryNote
 import com.yidhan.core.library.LibraryState
 import com.yidhan.core.library.LibraryTag
 import com.yidhan.core.library.noteId
+import com.yidhan.core.search.SearchCopy
+import com.yidhan.core.search.SearchMatch
+import com.yidhan.core.search.SearchOutcome
+import com.yidhan.core.search.SearchState
 import com.yidhan.core.session.DeletionCopy
 import com.yidhan.core.session.SignInCopy
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -61,6 +76,23 @@ class LibraryScreenTest {
 
     private val locked = LibraryNote(noteId(99), opened = null, editedAt = now)
 
+    /** What the library would answer: every note whose title has the query, best match last to first. */
+    private var search by mutableStateOf(SearchState())
+
+    private fun answer(query: String) {
+        if (query == search.query) return
+        calls += "query $query"
+        val notes = (state as LibraryState.Loaded).notes.filter { query in it.opened?.text?.title.orEmpty() }.reversed()
+        val matches = notes.associate { it.id to SearchMatch(setOf(query), it.opened!!.text.title, "Before $query after") }
+        search = if (query.isEmpty()) SearchState() else SearchState(query, SearchOutcome.Ranked(notes, matches))
+    }
+
+    private val field get() = compose.onNode(hasSetTextAction())
+    private fun back() {
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
     private fun show(first: LibraryState, fontScale: Float = 1f) {
         state = first
         compose.setContent {
@@ -69,6 +101,7 @@ class LibraryScreenTest {
                     LibraryScreen(
                         state, now, onOpen = { calls += "open $it" }, onClose = { calls += "close" },
                         onLoad = { calls += "load" }, onLock = { calls += "lock" }, onSignOut = { calls += "sign out" }, onLetGo = { calls += "let go" },
+                        search, ::answer,
                     )
                 }
             }
@@ -160,7 +193,118 @@ class LibraryScreenTest {
         }
     }
 
+    // Search, where it should not fire
+
+    @Test
+    fun `an empty library is not a search that found nothing`() {
+        search = SearchState("Note", SearchOutcome.Ranked(emptyList(), emptyMap()))
+        show(LibraryState.Loaded(emptyList()))
+        compose.onNodeWithText(LibraryCopy.EMPTY_TITLE).assertIsDisplayed()
+        compose.onAllNodesWithText(SearchCopy.NO_MATCHES).assertCountEquals(0)
+        compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+        state = LibraryState.Loaded(listOf(note(1)))
+        compose.onNodeWithText(SearchCopy.NO_MATCHES).assertIsDisplayed()
+        compose.onAllNodesWithText(LibraryCopy.EMPTY_TITLE).assertCountEquals(0)
+    }
+
+    @Test
+    fun `system back closes the open note first, then clears the search, then does nothing here`() {
+        val notes = listOf(note(1), note(2))
+        show(LibraryState.Loaded(notes))
+        field.performTextInput("Note 1")
+        compose.waitForIdle()
+        calls.clear()
+        state = LibraryState.Loaded(notes, open = notes[0])
+        compose.waitForIdle()
+        back()
+        assertEquals(listOf("close"), calls)
+        assertEquals("Note 1", search.query)
+        state = LibraryState.Loaded(notes)
+        compose.waitForIdle()
+        field.assertTextEquals("Note 1")
+        back()
+        assertEquals(listOf("close", "query "), calls)
+        back()
+        assertEquals(listOf("close", "query "), calls)
+    }
+
+    @Test
+    fun `what is typed is not in the state Android keeps for the activity`() {
+        show(LibraryState.Loaded(listOf(note(1), note(2))))
+        field.performTextInput("Note")
+        compose.waitForIdle()
+        val saved = Bundle()
+        compose.runOnUiThread { InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(compose.activity, saved) }
+        val parcel = Parcel.obtain()
+        saved.writeToParcel(parcel, 0)
+        val bytes = parcel.marshall()
+        parcel.recycle()
+        assertTrue(bytes.isNotEmpty())
+        for (text in listOf(Charsets.UTF_8, Charsets.UTF_16LE).map { String(bytes, it) + String(bytes.drop(1).toByteArray(), it) }) {
+            assertFalse("Note" in text)
+        }
+    }
+
     // What it does
+
+    @Test
+    fun `results are in the search's order, marked, with no chapters, and open their note`() {
+        show(LibraryState.Loaded(listOf(note(1), note(2), locked)))
+        field.performTextInput("Note")
+        compose.waitForIdle()
+        compose.onAllNodesWithText("This week").assertCountEquals(0)
+        compose.onAllNodesWithText(LibraryCopy.LOCKED_TITLE).assertCountEquals(0)
+        val first = compose.onNodeWithText("Note 2")
+        assertTrue(first.getUnclippedBoundsInRoot().top < compose.onNodeWithText("Note 1").getUnclippedBoundsInRoot().top)
+        val title = compose.onNodeWithText("Note 2", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].single()
+        assertEquals(listOf(0 to 4), title.spanStyles.map { it.start to it.end })
+        compose.onAllNodesWithText("Before Note after").assertCountEquals(2)
+        first.performClick()
+        assertEquals("open ${noteId(2)}", calls.last())
+    }
+
+    @Test
+    fun `clearing a search brings the library back where it was, from the field or from no matches`() {
+        show(LibraryState.Loaded((1..30).map(::note)))
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(20)
+        field.performTextInput("Note")
+        compose.waitForIdle()
+        // The results start at their own top, and so do the next query's.
+        compose.onNodeWithText("Note 30").assertIsDisplayed()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(15)
+        field.performTextReplacement("Note 1")
+        compose.waitForIdle()
+        compose.onNodeWithText("Note 19").assertIsDisplayed()
+        compose.onNodeWithContentDescription(SearchCopy.CLEAR).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Note 20").assertIsDisplayed()
+
+        field.performTextInput("nothing")
+        compose.onNodeWithText(SearchCopy.NO_MATCHES).assertIsDisplayed()
+        compose.onNodeWithText(SearchCopy.CLEAR).performClick()
+        compose.waitForIdle()
+        assertEquals("", field.assertIsFocused().fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        compose.onNodeWithText("Note 20").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the number of matches is said once typing stops`() {
+        show(LibraryState.Loaded(listOf(note(1), note(2))))
+        compose.mainClock.autoAdvance = false
+        field.performTextInput("Note")
+        compose.mainClock.advanceTimeBy(500)
+        compose.onAllNodesWithContentDescription(SearchCopy.announcement(2)).assertCountEquals(0)
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onAllNodesWithContentDescription(SearchCopy.announcement(2)).assertCountEquals(1)
+    }
+
+    @Test
+    fun `text typed before the index is ready waits, and the list does not show`() {
+        search = SearchState("Note", SearchOutcome.Pending)
+        show(LibraryState.Loaded(listOf(note(1))))
+        compose.onNodeWithText(SearchCopy.SEARCHING).assertIsDisplayed()
+        compose.onAllNodesWithText("Note 1").assertCountEquals(0)
+    }
 
     @Test
     fun `a card opens its note, and the menu refreshes, locks and signs out`() {

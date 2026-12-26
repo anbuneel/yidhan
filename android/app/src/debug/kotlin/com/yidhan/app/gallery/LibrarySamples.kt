@@ -8,6 +8,9 @@ import com.yidhan.core.library.LibraryFailure
 import com.yidhan.core.library.LibraryNote
 import com.yidhan.core.library.LibraryState
 import com.yidhan.core.library.LibraryTag
+import com.yidhan.core.search.SearchMatch
+import com.yidhan.core.search.SearchOutcome
+import com.yidhan.core.search.SearchState
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -50,4 +53,21 @@ val librarySamples: List<Pair<String, @Composable () -> Unit>> = listOf(
     "offline" to LibraryState.Failed(LibraryFailure.OFFLINE),
     "server error" to LibraryState.Failed(LibraryFailure.SERVER),
     "unsafe data" to LibraryState.Failed(LibraryFailure.UNSAFE_DATA),
-).map { (name, state) -> name to { LibraryScreen(state, now, onOpen = {}, onClose = {}, onLoad = {}, onLock = {}, onSignOut = {}, onLetGo = {}) } }
+).map { (name, state) -> sample(name, state) } + listOf(
+    "search results" to SearchState(
+        "pots the",
+        SearchOutcome.Ranked(
+            notes.take(2),
+            mapOf(
+                garden.id to SearchMatch(setOf("pots", "the"), "Garden in winter", "Move the pots in before the first frost.\nLemon tree\nBoth rosemary pots\nLater\nCut back the vine."),
+                notes[1].id to SearchMatch(setOf("the"), "", "Ask Amma about the lime pickle recipe, and how long it sits in the sun"),
+            ),
+        ),
+    ),
+    "search with operators" to SearchState("is:pinned", SearchOutcome.Filtered(listOf(garden))),
+    "search running" to SearchState("pots", SearchOutcome.Pending),
+    "search, nothing found" to SearchState("a long query that does not fit in the field", SearchOutcome.Ranked(emptyList(), emptyMap())),
+).map { (name, search) -> sample(name, LibraryState.Loaded(notes), search) }
+
+private fun sample(name: String, state: LibraryState, search: SearchState = SearchState()): Pair<String, @Composable () -> Unit> =
+    name to { LibraryScreen(state, now, onOpen = {}, onClose = {}, onLoad = {}, onLock = {}, onSignOut = {}, onLetGo = {}, search) }
