@@ -260,8 +260,8 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K4-4 | Flat lists, paste, title, failed saves | Opus, medium | PR | SDK | K4-3 | todo |
 | K4-5 | Notes and queue tables, encrypted autosave, test-account switch | Opus, high | PR | cloud | K2-3, K3-2 | done, #434 |
 | K4-6 | The editor in the note screen, over the local store; kept drafts | Opus, high | PR | SDK | K5-3, K4-4 | todo |
-| K5-1 | Schema guard, queue, batches, retries | Opus, high | PR | cloud | K4-5 | running |
-| K5-2 | Note and tag writes | Opus, high | PR | cloud | K5-1 | todo |
+| K5-1 | Schema guard, queue, batches, retries | Opus, high | PR | cloud | K4-5 | done, #436 |
+| K5-2 | Note and tag writes | Opus, high | PR | cloud | K5-1 | running |
 | K5-3 | Pulls, cursors, membership scans | Opus, high | PR | cloud | K5-2 | todo |
 | K5-4 | Realtime, conflicts, startup hydration | Opus, high | PR | cloud | K5-3 | todo |
 | K5-5 | Background flush, sign-out, the two-device test | Opus, high | PR | SDK | K5-4, K4-6 | todo |
@@ -315,7 +315,9 @@ environment once D6 adds it); `device` needs a real phone for its evidence.
 - Applying a migration by hand, if one turns out to be needed. None is planned.
 - Merging: the owner's rule from 2026-12-25 is that a PR in this plan merges once both
   bot reviews are complete, every finding is resolved, and CI is green. The
-  orchestrator checks all three and merges (squash). A build session never merges.
+  orchestrator checks all three and merges (squash). Two exceptions, from 2026-12-26:
+  a Vercel check that is red only from its daily limit does not block a PR with no web
+  code, and a Fable review stands in for Codex while Codex is at its usage limit. A build session never merges.
 
 ## Milestones
 
@@ -863,6 +865,7 @@ the store refuses an update to a note with no row.
 #### K7-1 · Tags, pin, trash
 - Read: Swift `Library/TagRules.swift`, `FadedNotes.swift`; `YidhanStore/NoteActions.swift`.
 - Not: a pin, fade or restore stores the whole row it gets back.
+- Also: Copy as text, from milestone K7. No other brief has it.
 
 #### K7-2 · Search
 - Read: web `src/utils/searchQuery.ts`, `searchText.ts`; Swift `YidhanCore/Search/`;

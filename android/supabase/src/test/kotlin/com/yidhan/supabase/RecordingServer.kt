@@ -215,6 +215,8 @@ class RecordingServer(vararg accounts: AccountVector) {
     /** PostgREST for the pull's queries. An unknown parameter fails the test. */
     private fun rows(stored: List<JsonObject>, line: String): List<JsonObject> {
         val query = Url("https://$HOST${line.removePrefix("GET ")}").parameters
+        // One row, read without an order or a limit.
+        if (query.names() == setOf("select")) return stored
         val order = query["order"].orEmpty().split(",").map { it.removeSuffix(".asc") }
         fun JsonObject.key() = order.joinToString("|") { getValue(it).jsonPrimitive.content }
         var after = ""
@@ -318,7 +320,7 @@ class RecordingServer(vararg accounts: AccountVector) {
         /** With the user's id after it. */
         const val DELETION_STATUS = "GET /rest/v1/account_deletion_requests?select=*&user_id=eq."
         private val DELETION = setOf(CONFIRM, REQUEST_DELETION, CANCEL_DELETION)
-        private val TABLES = setOf("notes", "tags", "note_tags")
+        private val TABLES = setOf("notes", "tags", "note_tags", "schema_version")
         private val READ_ONLY = setOf(SIGN_IN, EXCHANGE, REFRESH, GET_USER, LOGOUT)
     }
 }

@@ -7,8 +7,8 @@ How to build, test and run the native Android app under `android/`. The plan is
 
 | Path | What it is |
 |---|---|
-| `android/core/` | Plain Kotlin/JVM module: crypto, models, note schema, sync engine. No Android imports, so its tests need no device and no Android SDK |
-| `android/store/` | Android library: the notes on the device and the sync queue |
+| `android/core/` | Plain Kotlin/JVM module: crypto, models, note schema, the rules sync decides by. No Android imports, so its tests need no device and no Android SDK |
+| `android/store/` | Android library: the notes on the device, the sync queue and what sends it |
 | `android/supabase/` | Android library: every call to Supabase |
 | `android/app/` | The app: Kotlin and Jetpack Compose, application id `com.yidhan.app` |
 | `android/gradle/libs.versions.toml` | Every version, including the minimum and target Android |
