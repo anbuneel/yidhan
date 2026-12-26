@@ -232,9 +232,16 @@ no recovery key.
 
 The sign-in session (access and refresh token) is stored by supabase-swift in the
 Keychain, so the app opens on the unlock screen after a relaunch. The vault keys are
-held in memory only. They are cleared by Lock now, by Sign out, and when the app comes
-back after an hour or more in the background, the web's default auto-lock time. Sign
-out ends every session of the account, as it does on the web.
+held in memory only. They are cleared by Lock now, by Sign out, and by auto-lock after an
+hour in the background (the web's default) or the time chosen in Settings. Sign out ends
+every session of the account, as it does on the web.
+
+Auto-lock in the background is up to iOS. It suspends the app seconds after it leaves the
+screen, and a suspended app runs nothing. So the app asks iOS for one background refresh
+after the auto-lock time (`BackgroundAutoLock.swift`). When iOS grants it, the open note
+is saved and the key is wiped. iOS may do this later than the time, or never: with
+Background App Refresh off, in Low Power Mode, or for an app that is rarely opened. Then
+the key is wiped when the app comes back, before anything is shown.
 
 ## Editing and the test-account setting
 

@@ -176,12 +176,24 @@ public enum LetterFailure: Error, Equatable, Sendable {
     case rowChanged
     /// `23514`: the expiry is more than 30 days ahead of the server's clock, or missing.
     case expiryTooLong
-    /// The server refused or failed the request.
+    /// The server refused the request.
     case server
-    /// The server answered with something this build does not read.
+    /// The server, or a gateway in front of it, is in trouble (408, 425, 429 or 5xx). A
+    /// write may have landed.
+    case unclear
+    /// The server answered with something this build does not read. A write may have
+    /// landed.
     case unreadable
     /// The request was cancelled.
     case cancelled
+
+    /// After this answer to a write, the letter may be stored all the same.
+    var mayHaveLanded: Bool {
+        switch self {
+        case .offline, .cancelled, .unclear, .unreadable: true
+        case .sessionEnded, .notAllowed, .alreadyExists, .rowChanged, .expiryTooLong, .server: false
+        }
+    }
 }
 
 /// The `note_shares` requests the web sends, for one user. `SupabaseLetterServer`

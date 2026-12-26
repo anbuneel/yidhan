@@ -161,7 +161,7 @@ public struct SupabaseLetterServer: LetterServer {
         case "23505": throw LetterFailure.alreadyExists
         case "23514": throw LetterFailure.expiryTooLong
         case "PGRST116": throw LetterFailure.rowChanged
-        default: throw LetterFailure.server
+        default: throw [408, 425, 429].contains(reply.status) || reply.status >= 500 ? LetterFailure.unclear : LetterFailure.server
         }
     }
 }

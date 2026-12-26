@@ -310,7 +310,7 @@ struct LiveUpdatesShouldNotFireTests {
         saver.flush(.debounce)
         await harness.session.settle()
         let queueBefore = try harness.store.queueEntries()
-        #expect(queueBefore.count == 1 && queueBefore.first?.retryCount == 1)
+        #expect(queueBefore.count == 1 && queueBefore.first?.lastAttemptAt != nil)
         let pendingId = try #require(LowercaseUUID(queueBefore[0].entityId))
         let pendingBefore = try #require(try harness.store.note(id: pendingId))
         // Another device writes a note.
