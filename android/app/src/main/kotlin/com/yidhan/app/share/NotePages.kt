@@ -19,6 +19,7 @@ import android.text.style.RelativeSizeSpan
 import android.text.style.StrikethroughSpan
 import android.text.style.TypefaceSpan
 import android.text.style.UnderlineSpan
+import androidx.core.graphics.withTranslation
 import com.yidhan.app.R
 import com.yidhan.app.renderer.expandTabs
 import com.yidhan.core.notehtml.InlineStyle
@@ -305,12 +306,11 @@ private class PageWriter(private val paper: Paper, private val fonts: PrintFonts
         if (isFirst) block.block?.marker?.let { drawMarker(it, block, top + layout.getLineBaseline(0)) }
         val from = layout.getLineTop(first)
         draw { canvas ->
-            canvas.save()
-            canvas.translate(block.x, top - from)
-            // Only this page's lines. Not cut at the sides, where a letter may lean out.
-            if (!isWhole) canvas.clipRect(-block.x, from.toFloat(), paper.width.toFloat(), from + height)
-            layout.draw(canvas)
-            canvas.restore()
+            canvas.withTranslation(block.x, top - from) {
+                // Only this page's lines. Not cut at the sides, where a letter may lean out.
+                if (!isWhole) clipRect(-block.x, from.toFloat(), paper.width.toFloat(), from + height)
+                layout.draw(this)
+            }
         }
     }
 

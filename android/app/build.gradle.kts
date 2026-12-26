@@ -67,6 +67,7 @@ dependencies {
     implementation(libs.argon2kt)
     implementation(platform(libs.compose.bom))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.core)
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.compose.foundation)
     implementation(libs.compose.ui.tooling.preview)
