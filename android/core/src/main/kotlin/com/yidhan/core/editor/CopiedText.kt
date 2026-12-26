@@ -11,8 +11,9 @@ import com.yidhan.core.notehtml.NoteHtmlSerializer
  */
 class CopiedText private constructor(val text: String, val html: String) {
     internal companion object {
-        fun of(content: EditorText): CopiedText {
-            val blocks = rooted(content.blocks)
+        /** [checked] is the tick of the checklist item the first paragraph is in. That item can start before the selection. */
+        fun of(content: EditorText, checked: Boolean): CopiedText {
+            val blocks = rooted(content.blocks, checked)
             val single = blocks.singleOrNull()
             // Words from inside one item or quote are no list or quote to another app. An editor reads those from the context.
             val body = if (single != null) listOf(single.at(emptyList())) else blocks
@@ -27,7 +28,7 @@ class CopiedText private constructor(val text: String, val html: String) {
          * The blocks without the lists around the first one, which nothing in the selection shows, but for the
          * one it is an item of. Later blocks of those lists go on in that one when it is of their kind.
          */
-        private fun rooted(blocks: List<EditorBlock>): List<EditorBlock> {
+        private fun rooted(blocks: List<EditorBlock>, checked: Boolean): List<EditorBlock> {
             val head = blocks[0]
             // A paragraph from further down in an item starts the item now.
             val list = (head.places.lastOrNull() as? ListLevel)?.takeIf { head is Item || head is Paragraph }
@@ -35,7 +36,7 @@ class CopiedText private constructor(val text: String, val html: String) {
             val first = head.places - gone
             val joined = mutableSetOf<Place>()
             return blocks.mapIndexed { i, block ->
-                if (i == 0) return@mapIndexed if (list != null) Item(first, (head as? Item)?.checked == true, head.align) else block.at(first)
+                if (i == 0) return@mapIndexed if (list != null) Item(first, checked && list.isTask, head.align) else block.at(first)
                 val own = (block as? Item)?.list
                 if (own != null && gone.remove(own) && own.kind == list?.kind) joined += own
                 val at = block.places.indexOfLast { it in joined }

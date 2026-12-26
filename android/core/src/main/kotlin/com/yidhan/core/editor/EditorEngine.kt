@@ -936,6 +936,7 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
                 buffer.paragraphStarts(start, range.end).map(buffer::block),
                 buffer.links,
             ),
+            checked = taskAt(start)?.second?.checked == true,
         )
     }
 

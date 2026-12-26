@@ -154,6 +154,18 @@ class EditorChecklistTest {
     }
 
     @Test
+    fun `a copy from a later paragraph of an item keeps that item's tick`() {
+        fun copied(html: String, from: Int, to: Int) = Typist(html).select(from, to).copyTo(Typist("<p></p>"), 0).html
+        val note = "${tl(done("one", "<p>two</p>"), task("three", lists = "<p>four</p>"))}<p></p>"
+        assertEquals("${tl(done("two"))}<p></p>", copied(note, 4, 7))
+        assertEquals("${tl(done("two"), task("three"))}<p></p>", copied(note, 4, 13))
+        // The item before it has a tick, and its own has none.
+        assertEquals("${tl(task("four"))}<p></p>", copied(note, 14, 18))
+        // A bullet in an item with a tick has none.
+        assertEquals("${ul("c")}<p></p>", copied("${tl(done("a", "<ul><li><p>b</p><p>c</p></li></ul>"))}<p></p>", 4, 5))
+    }
+
+    @Test
     fun `a copy from the web's editor keeps its ticks`() {
         fun paste(context: String) = Typist("<p></p>").paste("<p data-pm-slice='1 1 $context'>a</p>", "a").html
         assertEquals("${tl(done("a"))}<p></p>", paste("[\"taskList\",null,\"taskItem\",{\"checked\":true}]"))
