@@ -34,6 +34,14 @@ class AuthGatewayException(val reason: Reason, val serverMessage: String = "") :
  * [accountSetupStore] are the only ways to write to its metadata. The `supabase` module implements it; tests use a fake.
  */
 interface AuthGateway {
+    /**
+     * Runs before every request to the server, but for the sign-in, its refresh, the sign-out,
+     * [metadataReader] and the stores. What it throws is the request's error, and nothing is sent. From any thread.
+     * [AppSession] sets it: after an unlock without a connection the server is first asked whether
+     * the passphrase is still the one.
+     */
+    var beforeRequests: suspend () -> Unit
+
     /** Reads the signed-in account fresh from the server on every call. */
     val metadataReader: AccountMetadataReader
 

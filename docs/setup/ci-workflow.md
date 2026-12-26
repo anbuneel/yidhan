@@ -25,7 +25,8 @@ iOS-related path changes. See **iOS workflow** below. The Android app has
 
 `scripts/ci-scope.mjs` holds the rule, and `src/test/ciScope.test.ts` tests it. The docs are
 `docs/**` and root `*.md`, except `README.md` and `PRODUCT.md`, which tests read. The app
-files are `android/**` and `ios/**`, except those made or copied from the web's sources: the
+files are `android/**`, `ios/**` and the apps' own workflows (`android.yml`, `ios.yml`), except
+those made or copied from the web's sources: the
 generated theme files, the logo drawables and image sets, the launcher and app icons, and
 the passphrase word lists. The unit-test files are `tests/contract-fixtures/**`,
 `src/test/**` and `src/**/*.test.ts(x)`: the unit tests read them, the build leaves them out
@@ -375,6 +376,8 @@ only app files, docs, unit-test files and `.github/` deploys nothing. Any doubt 
 
 ## History
 
+- **2026-12-26**: A PR that changes `android.yml` or `ios.yml` beside app files skips the web
+  jobs. No web job reads them, and each workflow runs itself when it changes.
 - **2026-12-26**: `deploy-web.yml` deploys the web, and only when a push to `main` changes a
   file the web build reads. `vercel.json` turns off all of Vercel's own deployments. That
   morning 22 merges deployed in seven hours, most of them Android-only.

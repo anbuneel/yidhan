@@ -15,10 +15,11 @@ import javax.crypto.spec.GCMParameterSpec
  * cannot read it either: a copy of the app's files opens nothing on another phone.
  *
  * It needs no fingerprint and works while the phone is locked, because the background send refreshes
- * the session then. The vault keys have a key of their own with stricter rules (`KeystoreBiometricStore`).
+ * the session then, and the vault can be opened with the passphrase alone. The vault keys have a key of their own with stricter rules (`KeystoreBiometricStore`).
  *
  * Phones differ in what a broken Keystore throws, unchecked exceptions included, so each call here
- * catches them all. Not thread-safe: [PreferencesSessionStorage] calls it under a lock.
+ * catches them all. Not thread-safe: [PreferencesSessionStorage] and [PreferencesKeyRecordStorage] call
+ * theirs under a lock.
  */
 class KeystoreSeal(private val keyName: String = "yidhan-session") : SessionSeal {
     private fun keystore() = KeyStore.getInstance(KEYSTORE).apply { load(null) }

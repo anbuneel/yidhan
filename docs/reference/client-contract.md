@@ -136,6 +136,57 @@ functions alone. Port those procedures and their checks.
   writes the vault through one adapter, so the move changes one file. The order of
   #136 against the first App Store build is open question 4, decided before 169.
 
+**The copy of the key records**
+
+A phone app unlocks without a connection from a copy of the account's key records on that phone.
+Android does (`KeyRecords.kt`, `KeyRecordCopy.kt`); the iPhone app is to follow these same rules. The
+reasons and the security trade are in `DECISIONS.md`, 2026-12-26.
+
+*What it holds*
+
+- The user id, `encryption_salt`, the three `encryption_key_check` fields, and `vault` without
+  `recoveryWrap`. Known fields only. A vault this build cannot read is left out.
+- Never a passphrase, a key, a recovery key, the recovery wrap or any other metadata.
+- One copy, of one user. It is stored encrypted by a key that does not leave the phone's Keystore or
+  Keychain, and is in no phone backup.
+
+*When it changes*
+
+- Every read of the account that the server answers replaces it. If the account is not set up, it is
+  deleted. An answer to a read that began before a newer one, or before a write, is not kept.
+- It is deleted right before any write of account metadata is sent. The write waits until it is off the
+  disk, since the app can end at any moment. The read-back stores the new one.
+- It is deleted by a sign-out, an account deletion, a session the server refuses, a lost sign-in, and
+  the check below. A lock and an auto-lock keep it.
+- When it cannot be encrypted or written, the old one still goes.
+
+*When it is used*
+
+- Only to unlock with the passphrase or with Face ID or a fingerprint, and only when the read of the
+  account failed for lack of a connection: no route, a timeout, no answer. An error, a refusal, or
+  the answer that there is no vault is an answer, and the copy is then not used.
+- A copy of another user is refused. A missing, damaged or unreadable copy means "no copy", and the
+  app says that there is no connection. It never means "no vault", so setup never shows.
+- The unlock verifies the key check, as always. A wrong passphrase counts towards the lockout. A
+  stored Face ID or fingerprint key must match the copy's `keyCheckVersion`.
+- It is never the base for a write. An unlock from it runs no migration and no key-check upgrade, does
+  not offer or turn on Face ID or a fingerprint, and a recovery key does not open it.
+
+*The first contact with the server*
+
+- After an unlock from the copy, the account is read before any other request goes out: a pull, a
+  send, live updates, a letter, a backup, the background send. Requests that wait share that read. The
+  read is also made when the connection returns and when the app comes to the front.
+- When that read fails, nothing else is sent, the notes stay open and the next request asks again.
+- The unlock stands when the held `K` opens the fresh key check, and `vault.wrappedKey` and
+  `vault.keyCheckVersion` are the copy's. `K` alone is not enough: a new passphrase wraps the same
+  `K`. An account that had no vault stands with none, or with one at `wrapVersion` 1 and
+  `keyCheckVersion` 1, which another device's migration made. A new recovery key changes nothing here.
+- Otherwise the passphrase or the key was changed on another device. The app saves the words on
+  screen while it still has the key, deletes the stored Face ID or fingerprint key, locks, deletes the
+  copy, and says why. The queue stays, and is sent as it is while locked: it is ciphertext.
+- Until a send is confirmed, a note edited after such an unlock is not "Synced".
+
 **Notes**
 
 - Title and content as one JSON blob, AES-256-GCM, 12-byte random IV, AAD

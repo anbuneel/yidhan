@@ -422,10 +422,11 @@ class BiometricSessionTest {
     }
 
     @Test
-    fun `offline or a server error opens nothing and keeps the key`() {
+    fun `offline without a copy, or a server error, opens nothing and keeps the key`() {
         val texts = mapOf(offline to UnlockCopy.NETWORK, AuthGatewayException(AuthGatewayException.Reason.SERVER) to UnlockCopy.GENERIC)
         for ((error, text) in texts) turnedOn {
             session.lock()
+            copy.isBroken = error.reason == AuthGatewayException.Reason.NETWORK
             gateway.beforeRead = { throw error }
             touch()
             assertLockedWithNoKey(text)

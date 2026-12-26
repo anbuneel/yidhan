@@ -15,8 +15,8 @@ private const val TAGS = "tags"
 
 /**
  * The time to ask for newer notes from, or null for all of them. It is the newest `updated_at`
- * a finished pull has read, so a send never moves it past another device's change. The web takes
- * the newest synced row's, which a send does move.
+ * a finished pull has read, so a send never moves it past another device's change. The web keeps the
+ * same mark (`src/services/pullMarks.ts`).
  */
 internal fun LocalNoteDatabase.notesCursor(): Long? =
     if (tables.notesQueries.hasUnconfirmed().executeAsOne()) null else cursor(NOTES)

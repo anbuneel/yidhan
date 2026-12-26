@@ -245,6 +245,18 @@ The JVM has no Keystore, so the tests in `supabase` use one in memory (`FakeKeys
 takes it away again, so run the device tests on an emulator that has no PIN. CI runs the locked part
 on API 28 only: its API 36 image is made for tests and takes no PIN.
 
+## Unlock without a connection
+
+A copy of the account's key records is in `shared_prefs/key-records.xml`, encrypted by its own Keystore key
+(`KeyRecords.kt` and `KeyRecordCopy.kt` in `core`, `PreferencesKeyRecordStorage.kt` in `supabase`). The rules are in
+`docs/reference/client-contract.md`, "The copy of the key records".
+
+- Each read of the account that the server answers updates it. A sign-out deletes it with its key.
+- After an unlock from it, `AuthGateway.beforeRequests` holds back every request until the account has been read
+  and compared. A new kind of request must go through `AuthSessions.send`, or call `beforeRequests` itself.
+- `OfflineUnlockTest` in `core` has the cases, `KeyRecordStorageTest` in `supabase` the storage and the order of
+  requests, and `OfflineUnlockNotesTest` in `app` the notes and the background send.
+
 ## The Supabase project
 
 A build signs in only when it knows a Supabase project. Without one the app says "Not
@@ -496,6 +508,23 @@ adb logcat -d | grep -i zorvintel
    `local.properties` in place of the first, and run the app again.
 2. Sign in on the emulator and finish the setup. The last step says that a few starter notes are
    waiting. Both are in the library, with the welcome pinned, and on the web.
+
+**Part 10. Unlock without a connection**
+
+1. Unlock with a connection and wait for **Synced**. Turn on airplane mode, run
+   `adb shell am force-stop com.yidhan.app`, open the app and enter the passphrase. The library opens, and says
+   that you are offline. Edit A: it says **Saved here**, never **Synced**.
+2. Press Home, run `adb shell am kill com.yidhan.app` and turn airplane mode off. Do not open the app. Within a few
+   minutes the web has the edit.
+3. Do step 1 again. Then change the passphrase on another device: in a private browser window sign in, choose
+   **Use your recovery key** (the test account needs one), and set a new one. In the emulator type two more words in A and do not leave the note. Turn
+   airplane mode off. The app locks and says that the passphrase was changed on another device.
+4. The old passphrase is refused, now and in airplane mode. The new one opens the notes, and the web has the two
+   words.
+5. Do steps 1 and 3 once more with the fingerprint on. After the lock there is no fingerprint button until you turn
+   it on again.
+6. Sign out, turn on airplane mode and open the app: it shows the sign-in screen.
+   `adb shell run-as com.yidhan.app cat shared_prefs/key-records.xml` has no `sealed_records`, or there is no such file.
 
 If all of it passed, `EditingPermission.realAccountsMayEdit` can be turned on. `EditingPermissionTest`
 pins it, and changes in the same commit.

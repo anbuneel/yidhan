@@ -44,8 +44,12 @@ function isUnreadDoc(file) {
   return file.startsWith('docs/') || /^[^/]+\.md$/.test(file);
 }
 
-/** A file of a native app that the web neither writes nor reads. */
+/** The apps' own workflows. No web job reads them, and each runs itself when it changes. */
+const APP_WORKFLOWS = ['.github/workflows/android.yml', '.github/workflows/ios.yml'];
+
+/** A file of a native app that the web neither writes nor reads, or an app's workflow. */
 function isUnreadAppFile(file) {
+  if (APP_WORKFLOWS.includes(file)) return true;
   return (file.startsWith('android/') || file.startsWith('ios/')) && !COPIED_FROM_WEB.some((pattern) => pattern.test(file));
 }
 

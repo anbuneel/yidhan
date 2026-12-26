@@ -7,7 +7,7 @@ import com.yidhan.core.session.OAuthProvider
 import com.yidhan.core.session.OAuthRequest
 import com.yidhan.core.session.OAuthRequestStore
 
-/** Where the sign-in is kept between launches. The vault keys never come here. */
+/** Where the sign-in is kept between launches. The vault keys never come here, wrapped or not. */
 interface SessionStorage {
     /** Null too when what is stored can no longer be read. */
     fun load(): String?
