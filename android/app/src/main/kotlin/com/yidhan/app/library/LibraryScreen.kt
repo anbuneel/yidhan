@@ -45,8 +45,10 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.yidhan.app.LogoMark
 import com.yidhan.app.R
+import com.yidhan.app.session.SessionCard
 import com.yidhan.app.session.SessionPrimaryButton
 import com.yidhan.app.settings.SettingsRoot
 import com.yidhan.app.share.NoteShareMenu
@@ -111,19 +113,19 @@ fun LibraryRoot(
     val notes = tools.notes?.takeIf { it.holds(user) }
     val scope = rememberCoroutineScope()
     val isLoaded = state is LibraryState.Loaded
-    // Words that were not stored when the vault locked: the app opens where they are.
+    // Words that were not stored when the vault locked, or a note in conflict: the app opens there.
     if (notes != null) LaunchedEffect(notes, isLoaded) {
-        val id = (if (isLoaded) notes.keptNote() else null) ?: return@LaunchedEffect
+        val id = (if (isLoaded) notes.noteToOpen() else null) ?: return@LaunchedEffect
         val shown = library.state.value as? LibraryState.Loaded ?: return@LaunchedEffect
         if (shown.open == null) if (shown.notes.any { it.id == id }) library.open(id) else library.openNew(id)
+    }
+    if (notes?.hasLostWords == true) Dialog(notes::dismissLostWords) {
+        SessionCard(LibraryCopy.LOST_TITLE, LibraryCopy.LOST_BODY) { SessionPrimaryButton(LibraryCopy.LOST_DISMISS, notes::dismissLostWords) }
     }
     kept.SaveableStateProvider("library") {
         LibraryScreen(
             state, now, onOpen = library::open, onClose = library::close, onLoad = {
-                if (notes == null) library.load() else scope.launch {
-                    val conflict = notes.refresh { library.load().join() }
-                    if (conflict != null && (library.state.value as? LibraryState.Loaded)?.open == null) library.open(conflict)
-                }
+                if (notes == null) library.load() else scope.launch { notes.refresh() }
             },
             onLock, onSignOut, search, library.search::setQuery,
             onSettings = { onSettings(true) },

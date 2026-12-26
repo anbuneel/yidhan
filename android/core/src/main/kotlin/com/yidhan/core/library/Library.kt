@@ -44,8 +44,9 @@ sealed interface LibraryState {
 
 /**
  * The open vault's notes, decrypted, in memory only (`Library.swift`). An account that may edit
- * reads them from this device, filled by a sync after the unlock and on a manual refresh. Every
- * other account reads the server, and that way never writes.
+ * reads them from this device, filled by a sync after the unlock and on a manual refresh, and tells
+ * this of every other change with [deviceChanged] and [synced]. Every other account reads the
+ * server, and that way never writes.
  *
  * The notes go in the same call that drops the keys: lock, auto-lock, sign-out and a new
  * unlock. A load still running then is cancelled, and its result is dropped.
@@ -73,6 +74,7 @@ class Library(
     val search = LibrarySearch(scope, work)
 
     private var loading: Job? = null
+    private var rereading: Job? = null
     private val whenCleared = mutableListOf<() -> Unit>()
 
     /** Counts the notes read again by themselves, so a read of them all that began before one is made again. */
@@ -85,6 +87,8 @@ class Library(
     private fun clear() {
         loading?.cancel()
         loading = null
+        rereading?.cancel()
+        rereading = null
         search.clear()
         device?.cleared()
         mutableState.value = LibraryState.Idle
@@ -107,6 +111,8 @@ class Library(
     /** Loads or refreshes. A load already running is not started twice. */
     fun load(): Job {
         loading?.takeIf { it.isActive }?.let { return it }
+        // This reads them all, and later.
+        rereading?.cancel()
         return scope.launch(start = CoroutineStart.LAZY) { pull() }.also {
             loading = it
             it.start()
@@ -147,6 +153,47 @@ class Library(
         show(shown.copy(notes = (shown.notes.filter { it.id != id } + note).sortedWith(LibraryNote.newestEditFirst)))
     }
 
+    /** Notes on this device have changed with no load: another device's change came, or a send was answered. */
+    fun deviceChanged() {
+        // A read that runs is made again. A load ends with one.
+        refreshes++
+        if (loading?.isActive == true || rereading?.isActive == true) return
+        if (state.value != LibraryState.Loading && state.value !is LibraryState.Loaded) return
+        rereading = scope.launch {
+            val held = session.keyHolder.held ?: return@launch
+            val device = device?.takeIf { it.holds(held.userId) } ?: return@launch
+            fun isOpen() = session.keyHolder.keys === held.keys
+            try {
+                val notes = notesHere(device, held)
+                if (isOpen()) publish(notes, isRefreshing = false, (state.value as? LibraryState.Loaded)?.refreshFailure)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // The load says what is wrong.
+                if (isOpen()) load()
+            }
+        }
+    }
+
+    /** A sync this did not ask for has ended, with [failure] or well. [hasChanged]: it stored something. */
+    fun synced(failure: LibraryFailure?, hasChanged: Boolean) {
+        // The load that runs shares that sync, or has one of its own.
+        if (loading?.isActive == true) return deviceChanged()
+        val before = state.value
+        when {
+            before == LibraryState.Idle -> return
+            failure == LibraryFailure.UNSAFE_DATA -> {
+                rereading?.cancel()
+                return fail(failure)
+            }
+            // Nobody asked for it, so a list that is here stays as it is, and so does what it says.
+            failure != null -> Unit
+            before is LibraryState.Failed -> mutableState.value = LibraryState.Loading
+            else -> updateLoaded { it.copy(refreshFailure = null) }
+        }
+        if (hasChanged || state.value == LibraryState.Loading) deviceChanged()
+    }
+
     /** The search index is built again only when a note has changed. */
     private fun show(loaded: LibraryState.Loaded) {
         if (loaded.notes != (state.value as? LibraryState.Loaded)?.notes) search.show(loaded.notes)
@@ -178,25 +225,25 @@ class Library(
         }
     }
 
+    private suspend fun notesHere(device: DeviceNotes, held: HeldKeys): List<LibraryNote> {
+        while (true) {
+            val before = refreshes
+            val notes = withContext(work) { LibraryBuilder.build(device.notes(held.userId), held.keys, held.userId) }
+            if (before == refreshes) return notes
+        }
+    }
+
+    private fun publish(notes: List<LibraryNote>, isRefreshing: Boolean, failure: LibraryFailure?) {
+        val loaded = LibraryState.Loaded(notes, isRefreshing, failure)
+        val open = (state.value as? LibraryState.Loaded)?.open
+        // The open note's screen decides what becomes of it: it may hold words that are not stored.
+        show(loaded.copy(open = open?.let { loaded.readable(it.id) ?: it }))
+    }
+
     /** The notes that are here show at once, and again after the sync. After unsafe data nothing shows until a sync has ended well. */
     private suspend fun readDevice(device: DeviceNotes, held: HeldKeys, wasUnsafe: Boolean, isOpen: () -> Boolean) {
-        suspend fun notesHere(): List<LibraryNote> {
-            while (true) {
-                val before = refreshes
-                val notes = withContext(work) { LibraryBuilder.build(device.notes(held.userId), held.keys, held.userId) }
-                if (before == refreshes) return notes
-            }
-        }
-
-        fun publish(notes: List<LibraryNote>, isRefreshing: Boolean, failure: LibraryFailure?) {
-            val loaded = LibraryState.Loaded(notes, isRefreshing, failure)
-            val open = (state.value as? LibraryState.Loaded)?.open
-            // The open note's screen decides what becomes of it: it may hold words that are not stored.
-            show(loaded.copy(open = open?.let { loaded.readable(it.id) ?: it }))
-        }
-
         if (state.value !is LibraryState.Loaded && !wasUnsafe) {
-            val notes = notesHere()
+            val notes = notesHere(device, held)
             val hasAll = notes.isNotEmpty() || device.hasAll(held.userId)
             if (!isOpen()) return
             if (hasAll) publish(notes, isRefreshing = true, failure = null)
@@ -204,7 +251,7 @@ class Library(
         val failure = device.sync(held.userId)
         if (!isOpen()) return
         if (failure == LibraryFailure.UNSAFE_DATA || (failure != null && wasUnsafe)) return fail(failure)
-        val notes = notesHere()
+        val notes = notesHere(device, held)
         if (!isOpen()) return
         if (failure != null && notes.isEmpty() && state.value !is LibraryState.Loaded) fail(failure) else publish(notes, isRefreshing = false, failure)
     }

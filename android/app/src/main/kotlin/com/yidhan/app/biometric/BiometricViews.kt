@@ -26,10 +26,9 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import com.yidhan.app.session.SessionBody
+import com.yidhan.app.session.SessionCard
 import com.yidhan.app.session.SessionPrimaryButton
 import com.yidhan.app.session.SessionQuietButton
-import com.yidhan.app.session.SessionTitle
 import com.yidhan.app.session.sans
 import com.yidhan.app.theme.Theme
 import com.yidhan.core.biometric.BiometricCopy
@@ -74,24 +73,11 @@ internal fun BiometricQuestion(setting: BiometricSetting, onTurnOn: () -> Unit, 
 
 @Composable
 internal fun BiometricQuestionCard(kind: BiometricKind, onTurnOn: () -> Unit, onNotNow: () -> Unit) =
-    Card(BiometricCopy.askTitle(kind), BiometricCopy.askBody(kind)) {
+    SessionCard(BiometricCopy.askTitle(kind), BiometricCopy.askBody(kind)) {
         SessionPrimaryButton(BiometricCopy.TURN_ON, onTurnOn, Modifier.padding(bottom = 8.dp))
         SessionQuietButton(BiometricCopy.NOT_NOW, onNotNow)
     }
 
 @Composable
 internal fun BiometricNoteCard(note: String, onDismiss: () -> Unit) =
-    Card(BiometricCopy.NOT_TURNED_ON, note) { SessionPrimaryButton(BiometricCopy.OK, onDismiss) }
-
-@Composable
-private fun Card(title: String, body: String, buttons: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
-    Column(
-        Modifier.widthIn(max = 400.dp).clip(shape).background(Theme.colors.bgPrimary).border(1.dp, Theme.colors.glassBorder, shape)
-            .verticalScroll(rememberScrollState()).padding(24.dp),
-    ) {
-        SessionTitle(title, Modifier.padding(bottom = 8.dp))
-        SessionBody(body, Modifier.padding(bottom = 24.dp))
-        buttons()
-    }
-}
+    SessionCard(BiometricCopy.NOT_TURNED_ON, note) { SessionPrimaryButton(BiometricCopy.OK, onDismiss) }

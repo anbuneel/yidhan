@@ -8,6 +8,7 @@ import android.os.SystemClock
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.work.Configuration
 import com.yidhan.app.biometric.BiometricPrompter
 import com.yidhan.app.biometric.KeystoreBiometricStore
 import com.yidhan.app.crypto.NativeArgon2
@@ -30,10 +31,11 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Holds the session for as long as the process lives, so turning the phone does not lock it. */
-open class YidhanApplication : Application() {
+open class YidhanApplication : Application(), Configuration.Provider {
     /** On the main thread, like everything in [AppSession]. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -61,21 +63,44 @@ open class YidhanApplication : Application() {
             autoLockAfter = { settings.autoLock(it).after },
             oauthRequest = PreferencesOAuthRequestStore(this),
             biometrics = KeystoreBiometricStore(this, biometricPrompter),
+            accountData = { notes },
         )
     }
 
     /** The open vault's notes. Here for the same reason, and gone from memory when it locks. */
-    val library: Library by lazy { Library(session, gateway?.notePuller, scope, device = notes).also { library -> notes?.onSessionEnded = { library.load() } } }
+    val library: Library by lazy { Library(session, gateway?.notePuller, scope, device = notes).also { notes?.library = it } }
 
     /** The notes on this device, for the account that may edit. Null when the build has no Supabase project. */
     private val notes: SyncedNotes? by lazy {
         gateway?.let { gateway ->
             fun servers(user: LowercaseUuid): SyncServers? {
-                return SyncServers(gateway.pullServer(user, testAccount) ?: return null, gateway.noteWriteServer(user, testAccount) ?: return null)
+                return SyncServers(
+                    gateway.pullServer(user, testAccount) ?: return null,
+                    gateway.noteWriteServer(user, testAccount) ?: return null,
+                    gateway.liveServer(user, testAccount) ?: return null,
+                )
             }
-            SyncedNotes(this, session.keyHolder, testAccount, scope, ::servers, gateway.schemaVersionReader, ::isOnline)
+            SyncedNotes(
+                this, session.keyHolder, testAccount, scope, ::servers, gateway.schemaVersionReader, ::isOnline,
+                isSignedIn = { session.state.value.user?.id == it }, WorkManagerSends(this),
+            ).also { watchNetwork(it::connectionChanged) }
         }
     }
+
+    /**
+     * Sends what waits for whoever is signed in, with the vault as it is: [SendWorker] runs it, and so
+     * does each return to the front, because a crash leaves no work behind. False when some of it still
+     * waits.
+     */
+    suspend fun sendInBackground(): Boolean = withContext(Dispatchers.Main.immediate) {
+        val notes = notes ?: return@withContext true
+        session.start().join()
+        val user = session.state.value.user ?: return@withContext true
+        notes.sendInBackground(user.id)
+    }
+
+    /** WorkManager starts at its first use, and not with the app: the manifest takes its own start out. */
+    override val workManagerConfiguration get() = Configuration.Builder().build()
 
     val settings by lazy { AppSettings(PreferencesSettings(this)) }
     val tools by lazy { LibraryTools(this, library, settings, scope, gateway?.accountExportReader, notes) }
@@ -88,6 +113,16 @@ open class YidhanApplication : Application() {
         registerActivityLifecycleCallbacks(SecureWindows)
         // The whole app, not one activity: turning the phone stops an activity too.
         ProcessLifecycleOwner.get().lifecycle.addObserver(AutoLockObserver(session, this))
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) {
+                notes?.enterFront()
+                scope.launch { sendInBackground() }
+            }
+
+            override fun onStop(owner: LifecycleOwner) {
+                notes?.leaveFront()
+            }
+        })
     }
 }
 

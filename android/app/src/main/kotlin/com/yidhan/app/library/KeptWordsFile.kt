@@ -16,18 +16,22 @@ import java.io.IOException
 internal class KeptWordsFile(context: Context, userId: LowercaseUuid) {
     private val file = AtomicFile(File(context.filesDir, "kept-words-$userId"))
 
-    /** A full disk loses them. There is nowhere else to put them. */
-    fun write(words: KeptWords, held: HeldKeys) {
+    val exists get() = file.baseFile.exists()
+
+    /** False when the disk is full. There is nowhere else to put them. */
+    fun write(words: KeptWords, held: HeldKeys): Boolean {
         val stream = try {
             file.startWrite()
         } catch (_: IOException) {
-            return
+            return false
         }
-        try {
+        return try {
             stream.write(words.seal(held))
             file.finishWrite(stream)
+            true
         } catch (_: IOException) {
             file.failWrite(stream)
+            false
         }
     }
 

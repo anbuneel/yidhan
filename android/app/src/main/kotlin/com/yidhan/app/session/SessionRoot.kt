@@ -51,6 +51,8 @@ fun SessionRoot(session: AppSession, library: Library, tools: LibraryTools) {
             },
         )
     }
+    // Over the cover too: "Continue letting go" signs out.
+    state.signOutQuestion?.let { SignOutQuestion(it, onSignOut = session::confirmSignOut, onCancel = session::cancelSignOut) }
 }
 
 @Composable
@@ -74,8 +76,8 @@ private fun SessionScreen(
                 onProvider = { provider -> session.signIn(provider, context::openSignInTab) },
             )
         }
-        SessionState.Screen.SET_UP -> SetupRoot(session.setup, onSignOut = { session.signOut() })
-        SessionState.Screen.NEEDS_WEB_SETUP -> NeedsWebSetupScreen(onSignOut = { session.signOut() })
+        SessionState.Screen.SET_UP -> SetupRoot(session.setup, session.writesStarterNotes, onSignOut = { session.requestSignOut() })
+        SessionState.Screen.NEEDS_WEB_SETUP -> NeedsWebSetupScreen(onSignOut = { session.requestSignOut() })
         SessionState.Screen.LOCKED -> if (state.usesRecoveryKey) {
             BackHandler { session.usePassphrase() }
             val notice = (state.unlockNotice as? UnlockNotice.Message)?.text
@@ -91,7 +93,7 @@ private fun SessionScreen(
             StartBiometricsIfDue(session)
             UnlockScreen(
                 notice, lockout, state.isWorking, state.hasRecoveryKey, onUnlock = { session.unlock(it) },
-                onUseRecoveryKey = { session.useRecoveryKey() }, onSignOut = { session.signOut() },
+                onUseRecoveryKey = { session.useRecoveryKey() }, onSignOut = { session.requestSignOut() },
                 biometrics = state.biometricOffer, onBiometrics = { session.unlockWithBiometrics() },
             )
         }
@@ -107,7 +109,7 @@ private fun SessionScreen(
             val setting = state.biometricSetting
             LibraryRoot(
                 library, checkNotNull(state.user).id, tools, isSettingsOpen, onSettings, onSaveFile,
-                onLock = { session.lock() }, onSignOut = { session.signOut() }, onLetGo = { session.deletion.begin() },
+                onLock = { session.lock() }, onSignOut = { session.requestSignOut() }, onLetGo = { session.deletion.begin() },
                 setting, onBiometrics = { session.setBiometrics(it) },
             )
             if (setting != null) BiometricQuestion(

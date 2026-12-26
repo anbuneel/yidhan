@@ -33,6 +33,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -88,6 +89,8 @@ data class SessionState(
     val biometricOffer: BiometricOffer? = null,
     /** In the open app. Null when the phone cannot do it. */
     val biometricSetting: BiometricSetting? = null,
+    /** "Sign out of this phone?" is on screen, with what that would lose. */
+    val signOutQuestion: UnsentWork? = null,
 ) {
     enum class Screen {
         /** No project host or key in this build. No network call is made. */
@@ -152,6 +155,8 @@ class AppSession(
     private val oauthRequest: OAuthRequestStore = MemoryOAuthRequestStore(),
     /** Null: no fingerprint unlock. */
     private val biometrics: BiometricStore? = null,
+    /** The notes on this phone. Asked for at each use: it is made with this session. Null: none are kept. */
+    private val accountData: () -> AccountData? = { null },
 ) {
     private val mutableState = MutableStateFlow(
         SessionState(if (gateway == null) SessionState.Screen.NOT_CONFIGURED else SessionState.Screen.STARTING),
@@ -170,8 +175,8 @@ class AppSession(
     private var backgroundedAt: Duration? = null
 
     /**
-     * The server sign-out still running. A sign-in waits for it, so a late logout cannot end
-     * the session that sign-in creates.
+     * The sign-out still running. A sign-in waits for it, so a late logout cannot end the session
+     * that sign-in creates, and the notes here are gone before anyone else is in.
      */
     private var pendingSignOut: Job? = null
 
@@ -198,7 +203,12 @@ class AppSession(
     /** Setting up a new account, while the screen is [SessionState.Screen.SET_UP]. */
     val setup = SetupFlow(
         gateway, { state.value.user.takeIf { screen == SessionState.Screen.SET_UP } }, derivation, ::run,
-        onOpen = { keys -> state.value.user?.let { opened(keys, it, hasRecoveryKey = true) } },
+        onOpen = { keys ->
+            state.value.user?.let {
+                opened(keys, it, hasRecoveryKey = true)
+                accountData()?.accountSetUp()
+            }
+        },
         onSetUpElsewhere = {
             showLocked(biometricsStart = false)
             showNotice(UnlockNotice.Message(SetupCopy.SET_UP_ELSEWHERE))
@@ -207,7 +217,10 @@ class AppSession(
     )
 
     /** Asking for the account's deletion, and "Welcome back". */
-    val deletion = DeletionFlow(gateway?.deletion, { state.value.user }, ::run, onSignOut = { signOut() }, onSessionRefused = ::showSignIn)
+    val deletion = DeletionFlow(gateway?.deletion, { state.value.user }, ::run, onSignOut = { signOut() }, onLeave = { requestSignOut() }, onSessionRefused = ::showSignIn)
+
+    /** Whether "Your notes are ready" may say that starter notes are waiting. */
+    val writesStarterNotes: Boolean get() = state.value.user?.let { accountData()?.holds(it.id) } == true
 
     private fun nextEpoch(): Int {
         keyHolder.clear()
@@ -219,6 +232,8 @@ class AppSession(
         recovery = null
         setup.drop()
         deletion.vaultClosed()
+        // It was asked about another state of things.
+        cancelSignOut()
         return ++epoch
     }
 
@@ -323,17 +338,52 @@ class AppSession(
         mutableState.update { it.copy(signInError = text, isWorking = false, oauthProvider = null) }
 
     /**
-     * Clears the keys and the screen first, then ends the session on the server. The returned
-     * job ends when the server has answered or could not be reached.
+     * The reader's own "Sign out" (`requestSignOut` on the iPhone). It deletes the notes on this
+     * phone, so it asks first when some of them are not on the server.
      */
-    fun signOut(): Job {
-        val leaving = screen != SessionState.Screen.NOT_CONFIGURED && screen != SessionState.Screen.SIGN_IN
-        if (gateway == null || !leaving) return run {}
+    fun requestSignOut(): Job = run {
+        if (!isSignedIn) return@run
+        val started = epoch
+        val work = state.value.user?.let { accountData()?.unsentWork(it.id) } ?: UnsentWork.Nothing
+        when {
+            epoch != started -> Unit
+            // Looks again before it deletes: the reader may have written something since.
+            work == UnsentWork.Nothing -> signOut()
+            else -> mutableState.update { it.copy(signOutQuestion = work) }
+        }
+    }
+
+    /** "Sign out anyway". Does nothing once the question is gone: a lock or an ended session takes it away. */
+    fun confirmSignOut() {
+        if (state.value.signOutQuestion != null) signOut(evenUnsent = true)
+    }
+
+    fun cancelSignOut() = mutableState.update { it.copy(signOutQuestion = null) }
+
+    /**
+     * Signs out and asks nothing, so notes that are not on the server stay on this phone, for when
+     * the reader comes back.
+     *
+     * Clears the keys and the screen first, then the notes here and the session on the server. The
+     * returned job ends when the server has answered or could not be reached.
+     */
+    fun signOut(): Job = signOut(evenUnsent = false)
+
+    private val isSignedIn
+        get() = gateway != null && screen != SessionState.Screen.NOT_CONFIGURED && screen != SessionState.Screen.SIGN_IN
+
+    private fun signOut(evenUnsent: Boolean): Job {
+        if (gateway == null || !isSignedIn) return run {}
+        val user = state.value.user
         showSignIn()
         val previous = pendingSignOut
         return run {
             previous?.join()
-            gateway.signOut()
+            coroutineScope {
+                // At once: the server can take its time to answer.
+                launch(start = CoroutineStart.UNDISPATCHED) { user?.let { accountData()?.delete(it.id, evenUnsent) } }
+                gateway.signOut()
+            }
         }.also { pendingSignOut = it }
     }
 

@@ -16,6 +16,7 @@ import com.yidhan.app.session.SetupDoneScreen
 import com.yidhan.app.session.SetupKeyScreen
 import com.yidhan.app.session.SetupPassphraseScreen
 import com.yidhan.app.session.SignInScreen
+import com.yidhan.app.session.SignOutQuestionCard
 import com.yidhan.app.session.UnlockScreen
 import com.yidhan.app.session.WelcomeBackScreen
 import com.yidhan.core.biometric.BiometricCopy
@@ -28,6 +29,7 @@ import com.yidhan.core.session.RecoveryCopy
 import com.yidhan.core.session.SetupCopy
 import com.yidhan.core.session.SignInErrorText
 import com.yidhan.core.session.UnlockCopy
+import com.yidhan.core.session.UnsentWork
 
 /** The sign-in and unlock screens in each state, with no server behind them. */
 val sessionSamples: List<Pair<String, @Composable () -> Unit>> = listOf(
@@ -44,6 +46,7 @@ val sessionSamples: List<Pair<String, @Composable () -> Unit>> = listOf(
     "unlock, fingerprints changed" to { UnlockSample(BiometricCopy.changed(BiometricKind.FINGERPRINT)) },
     "fingerprint question" to { BiometricQuestionCard(BiometricKind.FINGERPRINT, onTurnOn = {}, onNotNow = {}) },
     "fingerprint not turned on" to { BiometricNoteCard(BiometricCopy.NOT_CONFIRMED, onDismiss = {}) },
+    "sign out with unsent notes" to { SignOutQuestionCard(UnsentWork.Notes(3), onSignOut = {}, onCancel = {}) },
     "recovery key" to { RecoveryKeyScreen(notice = null, isWorking = false, onSubmit = {}, onUsePassphrase = {}) },
     "recovery key, wrong key" to { RecoveryKeyScreen(RecoveryCopy.WRONG_KEY, isWorking = false, onSubmit = {}, onUsePassphrase = {}) },
     "recovery key, working" to { RecoveryKeyScreen(notice = null, isWorking = true, onSubmit = {}, onUsePassphrase = {}) },
@@ -58,7 +61,8 @@ val sessionSamples: List<Pair<String, @Composable () -> Unit>> = listOf(
     "setup, confirm the key" to { SetupConfirmSample(error = null, isWorking = false) },
     "setup, not saved yet" to { SetupConfirmSample(SetupCopy.NOT_SAVED_YET, isWorking = false) },
     "setup, saving" to { SetupConfirmSample(error = null, isWorking = true) },
-    "setup, done" to { SetupDoneScreen(onOpen = {}) },
+    "setup, done" to { SetupDoneScreen(writesStarterNotes = false, onOpen = {}) },
+    "setup, done, with starter notes" to { SetupDoneScreen(writesStarterNotes = true, onOpen = {}) },
     "letting go, checking" to { LettingGoOpeningScreen(error = null, onRetry = {}, onCancel = {}) },
     "letting go, offline" to { LettingGoOpeningScreen(DeletionCopy.OFFLINE, onRetry = {}, onCancel = {}) },
     "letting go" to { LettingGoScreen("9 January 2027", onLetGo = {}, onCancel = {}) },

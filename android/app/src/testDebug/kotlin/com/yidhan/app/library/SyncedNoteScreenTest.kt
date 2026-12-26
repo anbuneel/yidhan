@@ -46,6 +46,9 @@ import com.yidhan.core.library.ServerNoteRow
 import com.yidhan.core.library.noteId
 import com.yidhan.core.notehtml.HeadingLevel
 import com.yidhan.core.notehtml.ReadOnlyReason
+import com.yidhan.core.session.SignInCopy
+import com.yidhan.core.session.SignOutCopy
+import com.yidhan.core.session.UnsentWork
 import com.yidhan.core.share.NoteShareCopy
 import java.io.File
 import kotlin.test.AfterTest
@@ -132,6 +135,8 @@ class SyncedNoteScreenTest {
         compose.onNodeWithText("Linked").performClick()
         waitFor { isShown(LibraryCopy.editOnWeb(ReadOnlyReason.LINK)) }
         assertNull(find<NoteEditText>())
+        // It comes with the note's text, which is parsed on another thread.
+        waitFor { compose.onAllNodesWithContentDescription(NoteShareCopy.MENU).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription(NoteShareCopy.MENU).assertIsDisplayed()
         back()
         compose.onNodeWithText(LibraryCopy.LOCKED_TITLE).performClick()

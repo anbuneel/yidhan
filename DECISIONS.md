@@ -19,6 +19,57 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — On Android, a sign-out deletes unsent notes only when the reader has said so
+
+**Status:** Active
+
+**Why:** A sign-out takes the account's notes off the phone, so the next person finds nothing. Some
+of them may not be on the server. The iPhone asks before its own Sign out, but deletes without asking
+after a request to delete the account. The person can come back from that request for some days.
+Android can also end the app between the deletion of the database and that of the kept words.
+
+**Decision:** Sign out counts what is unsent, without a key, and asks when there is any or when it
+cannot tell. "Continue letting go" on the unlock screen is the reader's own sign-out too, and asks.
+Every sign-out that asks nothing deletes the files only when nothing in them is unsent, and looks
+again right before it deletes. A session the server ended deletes nothing. An empty file named after
+the account is written before the first deletion and removed after the last. The next launch finishes
+what it finds there. The next sign-in waits for the deletion.
+
+**Cost accepted:** After a request to delete the account, unsent notes stay on the phone, encrypted,
+until that person signs in again or the app is removed. When kept words are on the phone and other
+notes are unsent, the question gives no number: the file does not say which note it is of.
+
+**Rejected:** Deleting without asking after a deletion request, as on the iPhone. A sync before the
+sign-out, for the reason of 2026-12-14: offline is the common case there. Deleting in the same step
+as the server's sign-out: the server can take its time to answer, or never.
+
+---
+
+## 2026-12-26 — Android sends from the background with WorkManager, and only what waits
+
+**Status:** Active
+
+**Why:** Android can end the app at any time once it leaves the front. The iPhone gets a few seconds
+to finish a sync there. Android gives no such promise, and an edit made offline would wait for the
+next unlock.
+
+**Decision:** Leaving the front or locking stops the live stream and every sync. When a change waits,
+the app asks WorkManager for one run as soon as there is a network. That run sends the queue and pulls
+nothing. The queue is ciphertext, so it needs no key and never asks for the passphrase. It carries no
+account id: it sends for whoever is signed in when it runs, and does nothing for an account that may
+not edit. Each return to the front does the same, because a crash leaves no work behind. WorkManager
+starts at its first use, so an account that may not edit never starts it.
+
+**Cost accepted:** Android chooses the moment, and can wait minutes or hours when it saves battery. A
+send that was on its way when the app left the front is cut and sent again. The server has it once
+either way. Force-stopping the app in Android's settings stops this until it is opened again.
+
+**Rejected:** A foreground service: it needs a notification for a second of work. Work that runs every
+few hours to pull: the notes are only read after an unlock, which syncs. Asking for a run at each
+save: the app sends by itself while it is open.
+
+---
+
 ## 2026-12-26 — On Android, words that could not be saved go back on screen by themselves
 
 **Status:** Active
@@ -37,6 +88,9 @@ same path brings words back when Android rebuilds the screen.
 
 **Cost accepted:** A second note that also fails to save replaces the first one's file. A disk too
 full for the file loses the words, and nothing says so. The iPhone records that loss.
+
+**Erratum 2026-12-26:** The loss is said since session K5-5, after the next unlock. Only while the app
+has not been ended in between: a full disk has no room for a mark either.
 
 **Rejected:** The iPhone's list and its Restore button. With one open note, the words' own screen
 says the same and needs no other. Saving the words cut to the limit: the app would change what was
@@ -188,7 +242,8 @@ now: nothing can be read offline until the offline store (K5) exists.
 
 ## 2026-12-26 — Android writes no starter notes until it has a write queue
 
-**Status:** Active
+**Status:** Superseded: the queue exists, and session K5-5 writes them through it for an account that may
+edit. The rest get none until the editing switch is on.
 
 **Why:** The web and the iPhone give a new account two starter notes. The contract says every
 note write goes to the local store and a queue first, and Android has neither until K5. K6-4

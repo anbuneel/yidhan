@@ -17,6 +17,7 @@ import com.yidhan.core.store.AutosaveState
 import com.yidhan.core.store.SaveFailure
 import com.yidhan.core.sync.SchemaVersionRead
 import com.yidhan.store.SyncStatus
+import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -327,7 +328,7 @@ class SyncedNotesTest {
         // Its screen goes only after the next frame.
         notes.removed(open)
         app.unlockAgain()
-        assertNull(app.wait { notes.keptNote() })
+        assertNull(app.wait { notes.noteToOpen() })
         assertEquals("<p>abc</p>", edit().editor.html())
     }
 
@@ -343,8 +344,8 @@ class SyncedNotesTest {
         assertFalse("xxxx" in app.keptWords.readText(Charsets.ISO_8859_1))
 
         app.unlockAgain()
-        assertEquals(noteId(1), app.wait { notes.keptNote() })
-        assertNull(app.wait { notes.keptNote() })
+        assertEquals(noteId(1), app.wait { notes.noteToOpen() })
+        assertNull(app.wait { notes.noteToOpen() })
         val again = edit()
         assertEquals("<p>ab</p>", again.editor.html())
         assertEquals(NoteValidation.MAX_TITLE_LENGTH + 1, again.title.title.length)
@@ -356,7 +357,26 @@ class SyncedNotesTest {
         assertEquals("Short" to "<p>ab</p>", text(server.notes[noteId(1)])?.run { title to content })
         app.session.lock()
         app.unlockAgain()
-        assertNull(app.wait { notes.keptNote() })
+        assertNull(app.wait { notes.noteToOpen() })
+    }
+
+    @Test
+    fun `words that a full disk loses at a lock are said to be lost, to their reader only, until read`() {
+        unlockWith(app.rows.note(1, "One", "<p>a</p>"))
+        assertFalse(notes.hasLostWords)
+        // Nothing can be written where either way of writing the file wants to.
+        val blocked = listOf("", ".new", ".bak").map { File("${app.keptWords.path}$it/x").apply { mkdirs() } }
+        val open = edit()
+        open.type("b")
+        open.makeTooLong()
+        app.session.lock()
+        assertFalse(notes.hasLostWords)
+        app.unlockAgain()
+        assertTrue(notes.hasLostWords)
+        assertNull(app.wait { notes.noteToOpen() })
+        notes.dismissLostWords()
+        assertFalse(notes.hasLostWords)
+        blocked.forEach { it.parentFile!!.deleteRecursively() }
     }
 
     @Test
@@ -376,7 +396,7 @@ class SyncedNotesTest {
             app.session.lock()
             change()
             app.unlockAgain()
-            assertEquals(noteId(1), app.wait { notes.keptNote() })
+            assertEquals(noteId(1), app.wait { notes.noteToOpen() })
             val again = edit()
             assertEquals("<p>ab</p>", again.editor.html())
             again.title.setText("Mine")
