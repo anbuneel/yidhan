@@ -41,7 +41,8 @@ struct KotlinVectorTests {
         #expect(try PassphraseUnlock.unlock(passphrase: old, account: account.account).isWrongPassphrase)
 
         let vault = try #require(VaultMetadata.read(account.metadata["vault"]).vault)
-        let replaced = try #require(RecoveryKey(text: try #require(account.replacedRecoveryKeyText)))
+        let replacedText = try #require(account.replacedRecoveryKeyText)
+        let replaced = try #require(RecoveryKey(text: replacedText))
         #expect(VaultBuilder.openVault(recoveryKey: replaced, vault: vault, userId: uuid(account.userId)) == nil)
     }
 
@@ -50,11 +51,13 @@ struct KotlinVectorTests {
         let second = kotlin.letters.letters[1]
         let token = try #require(LetterToken(first.token))
         let key = try #require(LetterKey(fragmentText: first.keyFragment))
+        let otherToken = try #require(LetterToken(second.token))
+        let otherKey = try #require(LetterKey(fragmentText: second.keyFragment))
         #expect(throws: LetterCipher.Failure.didNotDecrypt) {
-            try LetterCipher.decrypt(first.encrypted, token: try #require(LetterToken(second.token)), key: key)
+            try LetterCipher.decrypt(first.encrypted, token: otherToken, key: key)
         }
         #expect(throws: LetterCipher.Failure.didNotDecrypt) {
-            try LetterCipher.decrypt(first.encrypted, token: token, key: try #require(LetterKey(fragmentText: second.keyFragment)))
+            try LetterCipher.decrypt(first.encrypted, token: token, key: otherKey)
         }
     }
 
@@ -157,7 +160,8 @@ struct KotlinVectorTests {
         let withKey = kotlin.vault.accounts.filter { $0.recoveryKeyText != nil }
         #expect(withKey.count == 4)
         for account in withKey {
-            let key = try #require(RecoveryKey(text: try #require(account.recoveryKeyText)), "\(account.name)")
+            let text = try #require(account.recoveryKeyText)
+            let key = try #require(RecoveryKey(text: text), "\(account.name)")
             let vault = try #require(VaultMetadata.read(account.metadata["vault"]).vault, "\(account.name)")
             let master = try #require(VaultBuilder.openVault(recoveryKey: key, vault: vault, userId: uuid(account.userId)), "\(account.name)")
             #expect(master.bytes.hex == account.masterKeyHex, "\(account.name)")
@@ -198,7 +202,8 @@ struct KotlinVectorTests {
     @Test func lettersOpenFromTheirLinks() throws {
         for letter in kotlin.letters.letters {
             for link in [letter.linkWithSlug, letter.linkWithoutSlug] {
-                let parsed = try #require(LetterLink.parse(url: try #require(URL(string: link))), "\(link)")
+                let url = try #require(URL(string: link))
+                let parsed = try #require(LetterLink.parse(url: url), "\(link)")
                 #expect(parsed.token.value == letter.token, "\(letter.name)")
                 #expect(try parsed.key.fragmentText() == letter.keyFragment, "\(letter.name)")
                 let opened = try LetterCipher.decrypt(letter.encrypted, token: parsed.token, key: parsed.key)
