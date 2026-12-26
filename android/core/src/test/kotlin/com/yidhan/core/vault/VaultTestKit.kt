@@ -33,25 +33,6 @@ import kotlinx.serialization.json.JsonPrimitive
 
 // Shared by the vault tests. Every passphrase, key, recovery key and id here is fake.
 
-/**
- * Real Argon2id, run once for each input. The tests unlock the same few accounts many times,
- * and each run takes 64 MiB and a good part of a second.
- */
-val vaultDerivation = KeyDerivation(
-    object : Argon2Engine {
-        private val known = ConcurrentHashMap<List<Any>, ByteArray>()
-
-        override fun derive(
-            passphrase: ByteArray,
-            salt: ByteArray,
-            parameters: Argon2Parameters,
-            outputBytes: Int,
-        ): ByteArray = known.computeIfAbsent(listOf(passphrase.hex(), salt.hex(), parameters, outputBytes)) {
-            testEngine.derive(passphrase, salt, parameters, outputBytes)
-        }.copyOf()
-    },
-)
-
 val passphraseUnlock = PassphraseUnlock(vaultDerivation)
 val recoveryUnlock = RecoveryUnlock(vaultDerivation)
 val vaultMigration = VaultMigration(vaultDerivation)
@@ -90,29 +71,9 @@ internal class FixedRandom(private val chunks: ArrayDeque<ByteArray>) : VaultRan
     }
 }
 
-// Accounts in the vector files
-
-class AccountVector(private val json: JsonObject) {
-    val name = json.text("name")
-    val userId = uuid(json.text("userId"))
-    val metadata = json.obj("metadata")
-    val attempts get() = json.list("attempts")
-    val account get() = AccountMetadata(userId, metadata)
-
-    fun store() = FakeAccountStore(userId, metadata)
-
-    private val opening get() = attempts.first { it.text("result") == "unlocked" }
-
-    /** The first passphrase the web unlocked with, and the `K` it reached. */
-    val passphrase get() = opening.text("passphrase")
-    val masterKeyHex get() = opening.text("masterKeyHex")
-    fun master(): MasterKey = masterKey(masterKeyHex)
-}
+// Procedures in the vector files
 
 private val webVault get() = Fixtures.web.obj("vault")
-val webAccounts by lazy { webVault.list("accounts").map(::AccountVector) }
-
-fun webAccount(name: String) = webAccounts.single { it.name == name }
 
 class ProcedureVector(val json: JsonObject) {
     val userId = uuid(json.text("userId"))

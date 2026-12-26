@@ -5,6 +5,7 @@
          phone. fullBackupContent covers Android 11 and earlier, dataExtractionRules 12 and
          later, where some phones copy between devices even with allowBackup off. -->
     <application
+        android:name=".YidhanApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -15,7 +16,8 @@
 
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
