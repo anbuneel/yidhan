@@ -100,12 +100,13 @@ class KeyRecordStorageTest {
             "the migration level" to { gateway.schemaVersionReader.read() },
             "a deletion request" to { gateway.deletion.status(user) },
         )
+        server.deletionAllowed = true
         for ((name, ask) in kinds) {
             reset()
             offline {
                 val before = server.lines.size
                 // The server in memory does not know every table a backup reads. The order is what counts.
-                runCatching { ask() }
+                val _ = runCatching { ask() }
                 val lines = server.lines.drop(before)
                 assertEquals(GET_USER, lines.first(), name)
                 assertTrue(lines.size > 1, name)
@@ -150,7 +151,7 @@ class KeyRecordStorageTest {
     fun `a vault that changed on another device locks the app at the first pull`() = offline { session ->
         val stored = server.account(account.name)
         stored.metadata = JsonObject(stored.metadata + ("vault" to JsonObject(stored.metadata.getValue("vault").jsonObject + ("wrappedKey" to JsonNull))))
-        runCatching { gateway.pullServer(account.userId, setting)!!.noteIds() }
+        val _ = runCatching { gateway.pullServer(account.userId, setting)!!.noteIds() }
         assertEquals(Screen.LOCKED, session.state.value.screen)
         assertEquals(UnlockNotice.Message(UnlockCopy.CHANGED_ELSEWHERE), session.state.value.unlockNotice)
         assertNull(session.keyHolder.keys)

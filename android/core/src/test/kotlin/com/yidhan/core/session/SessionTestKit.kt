@@ -19,11 +19,13 @@ import com.yidhan.core.vault.webAccount
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
 
 // Every email, password, passphrase and id here is fake.
@@ -38,7 +40,8 @@ class Gate {
         opened.await()
     }
 
-    suspend fun untilArrived() = arrived.await()
+    /** Fails, and does not hang, when nobody comes. */
+    suspend fun untilArrived() = withTimeout(30.seconds) { arrived.await() }
     fun open() = opened.complete(Unit)
 }
 

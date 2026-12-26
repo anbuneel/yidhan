@@ -255,6 +255,9 @@ class SignOutTest {
     fun `a sign-out during a send leaves nothing of that account, and nothing more goes`() {
         app.unlock()
         app.notes.enterFront()
+        // The sync this starts is over, or it could send the first of them.
+        app.until { server.open == 1 }
+        app.pass()
         app.save(1, "Mine")
         app.save(2, "Mine too")
         server.holding = CompletableDeferred()
