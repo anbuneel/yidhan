@@ -1,7 +1,7 @@
 name: CI
 
 on:
-  # No paths-ignore on push. Branch protection requires the `fast-checks` status on
+  # No paths-ignore on push. Branch protection requires the `ci-passed` status on
   # main, and a workflow that never triggers never reports one — so the check sat in
   # "expected" forever and a docs-only push could only land by bypassing the rule as
   # an admin. Anyone else was blocked outright with no way to satisfy it, which
