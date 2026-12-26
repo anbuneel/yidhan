@@ -1,6 +1,7 @@
 package com.yidhan.store.sync
 
 import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.sync.SessionEndedException
 import com.yidhan.core.sync.SyncFailure
 import com.yidhan.store.LocalNoteDatabase
 import com.yidhan.store.LocalStoreException
@@ -37,9 +38,6 @@ sealed interface SendOutcome {
 
     data class Failed(val failure: SyncFailure) : SendOutcome
 }
-
-/** The server refused the session, or there is none. Thrown by a [SyncTransport]: nothing more can be sent. */
-class SessionEndedException : Exception()
 
 /**
  * Sends one queued change. The drain takes an entry off the queue only after its send returns, so

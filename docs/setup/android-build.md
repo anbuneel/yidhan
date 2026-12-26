@@ -77,6 +77,7 @@ with `testImplementation(testFixtures(project(":core")))`.
 
 `passphrase-words.txt` in `core`'s resources is a copy of `src/data/passphraseWords.ts`.
 `PassphraseSuggestionTest` fails when the two differ; copy the new words in.
+`StarterNotes.kt` holds the web's starter notes the same way, checked by `StarterNotesTest`.
 
 A diff in a vector file is a change to what users' data looks like. If it was not meant, the
 code is wrong, not the file.

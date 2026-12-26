@@ -2,8 +2,11 @@ package com.yidhan.store
 
 import app.cash.sqldelight.ColumnAdapter
 import com.yidhan.core.crypto.StoredNoteFields
+import com.yidhan.store.db.NoteConflicts
+import com.yidhan.store.db.NoteTags
 import com.yidhan.store.db.Notes
 import com.yidhan.store.db.SyncQueue
+import com.yidhan.store.db.Tags
 import com.yidhan.store.db.Waiting
 
 typealias StoredNoteRow = Notes
@@ -56,3 +59,11 @@ val StoredNoteRow.fields: StoredNoteFields
         encryptionVersion = encryptionVersion.toInt(),
         contentHash = contentHash,
     )
+
+typealias StoredTag = Tags
+
+/** A note's link to a tag. */
+typealias StoredTagLink = NoteTags
+
+/** The server's version of a note in conflict. */
+typealias StoredConflict = NoteConflicts

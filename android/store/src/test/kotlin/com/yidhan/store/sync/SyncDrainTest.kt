@@ -10,6 +10,7 @@ import com.yidhan.core.store.ownUser
 import com.yidhan.core.store.stranger
 import com.yidhan.core.sync.SchemaCompatibility
 import com.yidhan.core.sync.SchemaGate
+import com.yidhan.core.sync.SessionEndedException
 import com.yidhan.store.LocalStoreException
 import com.yidhan.store.LocalStoreException.Reason
 import com.yidhan.store.QueueEntry

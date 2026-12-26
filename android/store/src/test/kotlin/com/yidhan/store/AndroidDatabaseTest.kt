@@ -13,9 +13,11 @@ import com.yidhan.core.store.opened
 import com.yidhan.core.store.ownUser
 import com.yidhan.core.store.stranger
 import com.yidhan.core.sync.SchemaGate
+import com.yidhan.store.sync.FakeNoteServer
 import com.yidhan.store.sync.FakeTransport
 import com.yidhan.store.sync.QueueCounts
 import com.yidhan.store.sync.SendOutcome
+import com.yidhan.store.sync.ServerSyncTransport
 import com.yidhan.store.sync.SyncDrain
 import com.yidhan.store.sync.SyncPause
 import com.yidhan.store.sync.queueCounts
@@ -28,11 +30,14 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -94,6 +99,41 @@ class AndroidDatabaseTest {
             assertEquals("<p>xy</p>", it.note(noteOne)!!.fields.opened().content)
             assertEquals(listOf(QueueOperation.CREATE, QueueOperation.UPDATE), it.queueEntries().map { entry -> entry.operation })
         }
+    }
+
+    /** The queries of the changes and the sends, through Android's own SQLite calls. */
+    @Test
+    fun `changes are stored, sent and settled`() = open().use { store ->
+        val server = FakeNoteServer()
+        fun sync() = runBlocking {
+            SyncDrain(store, ServerSyncTransport(store, server), CoroutineScope(Dispatchers.IO), SyncPause(), isOnline = { true }).drain()
+        }
+        store.apply(fakeWrite("T", "<p>1</p>", isNew = true))
+        val tag = store.createTag("Work", 1)
+        assertTrue(store.addTag(tag, noteOne, 1))
+        assertFalse(store.addTag(tag, noteOne, 2))
+        assertTrue(store.setPinned(noteOne, true, 3))
+        assertEquals(4, sync().processed)
+        assertEquals(SyncStatus.SYNCED, store.note(noteOne)!!.syncStatus)
+        assertTrue(store.renameTag(tag, "Job", 4))
+        server.remove(noteOne)
+        assertTrue(store.moveToTrash(noteOne, 5))
+        assertEquals(2, sync().processed)
+        assertEquals(1, sync().processed)
+        assertEquals(setOf("$noteOne:$tag"), server.links)
+        assertTrue(store.restoreFromTrash(noteOne, 6))
+        store.apply(fakeWrite("T", "<p>2</p>"))
+        server.update(noteOne, JsonObject(mapOf("content_hash" to JsonPrimitive("other words"))))
+        assertEquals(1, sync().conflicts)
+        assertEquals("other words", store.conflict(noteOne)!!.serverContentHash)
+        assertFalse(store.addStarterNotes(emptyList()))
+        store.moveToTrash(noteOne, 7)
+        assertTrue(store.deletePermanently(noteOne, 8))
+        assertTrue(store.deleteTag(tag, 9))
+        assertFalse(store.deleteTag(tag, 10))
+        assertEquals(2, sync().processed)
+        assertEquals(emptyMap(), server.notes + server.tags)
+        assertTrue(store.addStarterNotes(emptyList()))
     }
 
     /** The editor saves on one thread while a run sends on others. The tables are one file. */
