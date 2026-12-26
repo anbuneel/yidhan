@@ -5,9 +5,9 @@ Last verified: 2026-12-26
 
 The design for roadmap item 136. Approved by the owner on 2026-12-21; the answers are under
 **Decisions**. Pull request 1 (the database) added `add_account_vaults.sql`. Pull request 2
-(the web) moves the web. Since this was written, the Kotlin app replaced the Android wrapper
-around the web build (`DECISIONS.md`, 2026-12-25). It moved in #469, and the
-iPhone in #472.
+(the web) moved the web in #400. Since this was written, the Kotlin app replaced the Android
+wrapper around the web build (`DECISIONS.md`, 2026-12-25). It moved in #469, and the
+iPhone in #472. Pull request 4 adds migration B and its undo script, for the owner to run.
 
 It replaces two parts of `2026-09-07-key-migration-and-rotation-design.md`: where the
 vault lives (§1.1) and how a write is made conditional (§4.1). The keys, wraps and key
@@ -141,17 +141,33 @@ From then on the new build reads and writes the table only.
 
 ### Migration B: remove the old copy
 
-In one transaction:
+`supabase/migrations/remove_old_vault_copies.sql`. In one transaction:
 
 1. Compares `user_metadata` with the snapshot for every account, and checks that every
    account with a salt has a row. A difference means an old client wrote the old place
    after migration A. **Any difference stops it with nothing changed**, and the owner
-   looks at that account by hand.
+   looks at that account by hand. `supabase/vault_copies_preflight.sql` is the read-only query
+   that names each account by its id, the fields that differ and what to do.
 2. Replaces the six fields in `user_metadata` with a fixed marker, the same for every
    account that has a row: `encryption_salt` as the word `moved`, and
    `vault: { "version": 2 }`. An account set up on the new web build already has it: the
    web writes the marker itself once the row is stored, or at the next passphrase unlock
-   if that was lost, so an old client does not offer that account a setup. The checks in step 1 skip an account whose salt is the marker.
+   if that was lost, so an old client does not offer that account a setup. Step 1 takes an account
+   that has a row and exactly the marker as it is, and one that has a row and nothing in
+   `user_metadata`: there is no old copy to lose. A marker with no row stops it, and so does a
+   marker with anything else beside it, which an old client that was still open can leave.
+
+It locks `auth.users` against writes while it runs, for well under a second, and gives up after 10
+seconds if something else holds that table. The lock does not cover one case. A sign-in or a name
+change reads the whole column, merges in memory and writes it back (**Why move it**, point 2), so
+one that read before migration B and writes after it brings the old copy back. It locks nobody out:
+a client reads the row, and the web uses the old copy only to unlock when it has no row and no copy of
+one. `verify_migration_state.sql` then says "waiting for migration B" again, and a second run
+settles it.
+
+**`schema_version` stays at 2.** A client refuses to write when the database is behind the version
+it needs. No client needs migration B: each reads the same row before and after it. Raising it would
+not hold back an old client either, because that needs only version 1.
 
 **The browser tests' accounts will differ.** `e2e/recovery-kit.spec.ts` makes a recovery key and
 saves the passphrase again on a real test account. Run with code from before #400, it writes
@@ -159,14 +175,27 @@ saves the passphrase again on a real test account. Run with code from before #40
 on up to four accounts. Their emails are the secrets `E2E_TEST_EMAIL_1` to `_4`. To settle one,
 once #400 is live and no old code runs:
 
-1. Unlock it on the web with the passphrase in its secret. The row is then the current record.
-2. For that account only, set `account_vaults_snapshot.data` to the six fields that `user_metadata`
-   holds now. Step 1 then compares equal, and migration B replaces the old copy with the marker.
+1. Run the preflight. It must say "differs": the salt is the row's. An old client
+   never makes a new key for an account that has a salt, so the row and the old copy then wrap the
+   same `K`, and only the passphrase or the recovery key can be different. "Second key" is another
+   case, with its own steps in the preflight.
+2. Open the row with the passphrase in its secret, by the steps at the top of the preflight file. A
+   plain unlock is no proof: when the row does not arrive within 3 seconds, or the browser remembers a
+   key, the web can open with the old copy itself.
+3. Run the settling statement at the top of the preflight file. For that account only, it sets
+   `account_vaults_snapshot.data` to the six fields that `user_metadata` holds now. Step 1 of
+   migration B then compares equal, and it replaces the old copy with the marker.
+4. Run migration B soon after. A browser test on code from before #400 would write the old place again.
 
-Do this only for a test account. For any other account a difference still means: look by hand, and
-first check that the row and the old copy open with the same passphrase.
+A recovery key made on the old client is lost with the old copy. The tests never need theirs again.
+For any other account a difference still means: look by hand. The same steps apply, but step 2 can
+fail, because the passphrase in use may be in the old copy only. Then stop and change nothing. A typing
+mistake looks the same, so no script here puts the old copy in the row's place: that would delete a
+wrap on a guess.
 
-The snapshot is dropped by hand a week or so later, once nobody needs the undo script.
+The snapshot is dropped by hand about a week later, once every device has unlocked since and the
+preflight shows nothing but "marker" and "not set up": `DROP TABLE public.account_vaults_snapshot;`.
+After that neither the undo script nor migration B can run.
 
 **Why a marker and not an empty space.** An old client, such as a tab left open or a phone
 build from before its move, reads a missing salt as a new account and offers setup. It would then write notes
@@ -203,7 +232,8 @@ an hour.
 4. Reload every open web tab. Install the iPhone and Android builds that read the table,
    once they exist. Migration B waits for both.
 5. Unlock on each device once.
-6. Run migration B by hand. Items 25 and 103 can start.
+6. Run the preflight, settle what it names, and run migration B by hand. Then run
+   `verify_migration_state.sql`. Items 25 and 103 can start.
 
 Between steps 2 and 4, do not change the passphrase, replace the recovery key or set up an
 account on an old client. Migration B catches it if that happens.
@@ -247,8 +277,15 @@ Things to avoid until then:
 | Between A and B | Nothing to resume | If no vault has changed since A, redeploy the old web build. If one has, run the undo script first |
 | Migration B | Rolls back whole | The undo script, then redeploy the old build |
 
-The undo script copies the rows back into `user_metadata`. It is written and tested
-**before** migration B is run.
+The undo script, `supabase/undo_remove_old_vault_copies.sql`, copies the rows back into
+`user_metadata`, so today's passphrase opens the account. It stops with nothing changed when
+`user_metadata` holds a key that it would destroy. It replaces the snapshot with what it restored, so
+migration B can run again. Once old clients have written again, the preflight names those accounts, one
+by one. **Never drop the tables to start over:** the undo takes only the web back, and the phones keep
+their records in the table. It was tested **before** migration B is run.
+
+A session keeps the marker for up to an hour after the undo. An old client says "Unlock failed" until
+its token refreshes. Signing out and in is quicker, but on the web it deletes unsent notes.
 
 ## Accounts that need care
 
@@ -362,7 +399,12 @@ If real users arrive before this ships, answer 1 has to be asked again.
 
 ## Not checked
 
-- Migration A has run only on plain Postgres 15 with a stand-in for Supabase's roles and
-  `auth` schema, not on a Supabase project.
-- How many accounts exist, and how many were never migrated to a wrapped key. The site is
-  public, so someone may have signed up. Step 1 of the order counts them.
+- Migration B and the undo script have run only on plain Postgres with a stand-in for Supabase's
+  roles and `auth` schema, not on a Supabase project. The stand-in gives `auth.users` to
+  `supabase_auth_admin` with row level security on, and runs the scripts as a role with the rights
+  `postgres` has there: no superuser, `BYPASSRLS`, all rights on the table (read in
+  `supabase/postgres` on 2026-12-26). Migration A ran on the project on 2026-12-26: 8 accounts, all
+  the owner's, each with a row.
+- The old web build was not deployed again after the undo. Its reader functions, from the commit
+  before #400, opened the restored record once by hand; the tests use today's, which differ only in
+  the writes.
