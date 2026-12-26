@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { changedFiles, gateFailures, needsFullTests } from '../../scripts/ci-scope.mjs';
+import { changedFiles, gateFailures, needsBrowserTests, needsFullTests } from '../../scripts/ci-scope.mjs';
 import { generateThemeAndroid } from '../../scripts/theme-kotlin';
 import { THEME_SWIFT_PATH } from '../../scripts/theme-swift';
 
@@ -12,6 +12,7 @@ const KOTLIN = 'android/app/src/main/kotlin/com/yidhan/app/MainActivity.kt';
 const SWIFT = 'ios/Yidhan/App.swift';
 const pr = (...files: string[]) => needsFullTests('pull_request', files);
 const push = (...files: string[]) => needsFullTests('push', files);
+const prBrowser = (...files: string[]) => needsBrowserTests('pull_request', files);
 
 describe('a pull request that must run everything', () => {
   it.each([
@@ -79,6 +80,59 @@ describe('a pull request that skips the web jobs', () => {
     expect(pr(SWIFT, 'ios/Yidhan.xcodeproj/project.pbxproj', 'ios/YidhanCore/Package.swift')).toBe(false);
     expect(pr(SWIFT, 'ios/Yidhan/Assets.xcassets/Leaf.imageset/leaf.pdf', 'ios/Yidhan/Fonts/A.ttf')).toBe(false);
     expect(pr(SWIFT, KOTLIN, 'docs/progress.md', 'DECISIONS.md')).toBe(false);
+  });
+});
+
+describe('a pull request of only unit-test files', () => {
+  const UNIT = [
+    'tests/contract-fixtures/kotlin-note-html.json',
+    'src/components/kotlinNoteHtml.test.tsx',
+    'src/utils/swiftBackupImport.test.ts',
+    'src/test/noteEditorMount.tsx',
+    'src/test/fixtures/a.json',
+  ];
+
+  it('runs the unit tests and skips the browser jobs', () => {
+    for (const file of UNIT) {
+      expect(pr(file), file).toBe(true);
+      expect(prBrowser(file), file).toBe(false);
+      expect(prBrowser(KOTLIN, SWIFT, 'DECISIONS.md', file), file).toBe(false);
+    }
+    expect(prBrowser(...UNIT)).toBe(false);
+  });
+
+  it('skips the browser jobs whenever it skips the unit tests', () => {
+    expect(prBrowser(KOTLIN)).toBe(false);
+    expect(prBrowser(SWIFT, 'docs/progress.md')).toBe(false);
+  });
+
+  it.each([
+    'src/App.tsx',
+    'src/test.ts',
+    'src/testing/helper.ts',
+    'src/components/__snapshots__/A.test.tsx.snap',
+    'tests/manual/checklist.md',
+    'tests/contract-fixtures.json',
+    'e2e/auth.spec.ts',
+    'e2e-sw/update.spec.ts',
+    'supabase/tests/account-vaults.test.mjs',
+    'scripts/ci-scope.test.ts',
+    'package.json',
+    '.github/workflows/android.yml',
+    'android/app/src/main/res/drawable/logo_leaf.xml',
+    'README.md',
+  ])('runs the browser jobs for %s', (file) => {
+    expect(prBrowser(file)).toBe(true);
+    expect(prBrowser(...UNIT, KOTLIN, file)).toBe(true);
+  });
+
+  it('runs the browser jobs on a push, an empty list, a failed diff or an unknown event', () => {
+    expect(needsBrowserTests('push', UNIT)).toBe(true);
+    expect(needsBrowserTests('push', ['docs/progress.md'])).toBe(true);
+    expect(prBrowser()).toBe(true);
+    expect(needsBrowserTests('pull_request', null)).toBe(true);
+    expect(needsBrowserTests('workflow_dispatch', UNIT)).toBe(true);
+    expect(needsBrowserTests(undefined, UNIT)).toBe(true);
   });
 });
 
@@ -187,6 +241,28 @@ describe('the rule matches what the tests read', () => {
     const hits = tests.filter((file) => /['"](\.{1,2}\/)*(android|ios|docs)\//.test(readFileSync(join(root, file), 'utf8')));
     expect(hits).toEqual([]);
   });
+
+  // If either fails, a browser suite or the app now reads a unit-test file. Take that file
+  // out of isUnitTestFile in scripts/ci-scope.mjs.
+  it('no browser suite names a unit test, src/test/ or the contract fixtures', () => {
+    const suites = ['e2e', 'e2e-sw', 'e2e-perf'].flatMap((dir) =>
+      readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' })
+        .filter((file) => /\.(ts|tsx|mjs|js)$/.test(file))
+        .map((file) => join(dir, file)),
+    );
+    suites.push('playwright.config.ts', 'playwright.sw.config.ts', 'playwright.perf.config.ts');
+    expect(suites.length).toBeGreaterThan(10);
+    const hits = suites.filter((file) => /contract-fixtures|src\/test\/|\.test['"]|\.test\.tsx?['"]/.test(readFileSync(join(root, file), 'utf8')));
+    expect(hits).toEqual([]);
+  });
+
+  it('no app file imports from src/test/ or from a unit test', () => {
+    const app = readdirSync(join(root, 'src'), { recursive: true, encoding: 'utf8' })
+      .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file) && !/^test[\\/]/.test(file));
+    expect(app.length).toBeGreaterThan(100);
+    const hits = app.filter((file) => /from ['"][^'"]*(\/test\/|\.test)['"]?/.test(readFileSync(join(root, 'src', file), 'utf8')));
+    expect(hits).toEqual([]);
+  });
 });
 
 describe('the ci-passed check', () => {
@@ -194,10 +270,11 @@ describe('the ci-passed check', () => {
     Object.fromEntries(
       ['scope', 'fast-checks', 'full-tests', 'coverage', 'database', 'service-worker', 'perf', 'e2e'].map((job) => [job, { result }]),
     );
-  const gate = (eventName: string, fullTests: string, changed: Record<string, string> = {}) =>
+  const gate = (eventName: string, fullTests: string, changed: Record<string, string> = {}, browserTests = fullTests) =>
     gateFailures({
       eventName,
       fullTests,
+      browserTests,
       needs: { ...all('success'), ...Object.fromEntries(Object.entries(changed).map(([job, result]) => [job, { result }])) },
     });
   const WEB = { 'full-tests': 'skipped', coverage: 'skipped', database: 'skipped', 'service-worker': 'skipped', perf: 'skipped', e2e: 'skipped' };
@@ -209,6 +286,15 @@ describe('the ci-passed check', () => {
 
   it('passes a pull request whose web jobs the rule skipped', () => {
     expect(gate('pull_request', 'false', WEB)).toEqual([]);
+  });
+
+  it('passes a pull request whose browser jobs the rule skipped, and no other job', () => {
+    const BROWSER = { 'service-worker': 'skipped', perf: 'skipped', e2e: 'skipped' };
+    expect(gate('pull_request', 'true', BROWSER, 'false')).toEqual([]);
+    expect(gate('pull_request', 'true', WEB, 'false')).toEqual(['full-tests', 'coverage', 'database']);
+    expect(gate('pull_request', 'true', BROWSER, 'true')).toEqual(Object.keys(BROWSER));
+    expect(gate('pull_request', 'true', BROWSER, '')).toEqual(Object.keys(BROWSER));
+    expect(gate('push', 'true', BROWSER, 'false')).toEqual(Object.keys(BROWSER));
   });
 
   it('passes a push whose unit tests the rule skipped, and no other job', () => {

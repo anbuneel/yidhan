@@ -15,24 +15,29 @@ iOS-related path changes. See **iOS workflow** below. The Android app has
 
 ## Workflow Behavior
 
-| Change | fast-checks | full-tests, coverage | database, service-worker, perf, e2e |
-|--------|-------------|----------------------|-------------------------------------|
-| PR: only Android files, iOS files and docs that no web test reads | Runs | Skipped | Skipped |
-| PR: anything else | Runs | Runs | Runs |
-| Push to `main`: only docs and `ios/**` | Runs | Skipped | Runs |
-| Push to `main`: anything else, Android included | Runs | Runs | Runs |
+| Change | fast-checks | full-tests, coverage | database | service-worker, perf, e2e |
+|--------|-------------|----------------------|----------|---------------------------|
+| PR: only Android files, iOS files and docs that no web test reads | Runs | Skipped | Skipped | Skipped |
+| PR: those, plus unit-test files | Runs | Runs | Runs | Skipped |
+| PR: anything else | Runs | Runs | Runs | Runs |
+| Push to `main`: only docs and `ios/**` | Runs | Skipped | Runs | Runs |
+| Push to `main`: anything else, Android included | Runs | Runs | Runs | Runs |
 
 `scripts/ci-scope.mjs` holds the rule, and `src/test/ciScope.test.ts` tests it. The docs are
 `docs/**` and root `*.md`, except `README.md` and `PRODUCT.md`, which tests read. The app
 files are `android/**` and `ios/**`, except those made or copied from the web's sources: the
 generated theme files, the logo drawables and image sets, the launcher and app icons, and
-the passphrase word lists. Anything the rule does not name runs everything:
-`tests/contract-fixtures/**`, package files and workflow files among them. So does an empty
-file list, or one git cannot give. If a new test reads a file from the skipped set, add that
-file to the script.
+the passphrase word lists. The unit-test files are `tests/contract-fixtures/**`,
+`src/test/**` and `src/**/*.test.ts(x)`: the unit tests read them, the build leaves them out
+and no browser suite opens them, so a PR that adds only those to the skipped set runs the
+unit tests and the database job and skips the three browser jobs. Anything the rule does not
+name runs everything: package files and workflow files among them. So does an empty file
+list, or one git cannot give. If a new test reads a file from the skipped set, add that file
+to the script.
 
 A skipped web job is not a gap for the apps: `android.yml` and `ios.yml` run in full on that
-pull request, and the merge to `main` runs the browser jobs. A push to `main` of only iOS
+pull request, and the merge to `main` runs the browser jobs. The same holds for a PR of
+unit-test files: its merge runs the browser jobs. A push to `main` of only iOS
 files skips the unit tests, as it did before; an Android merge runs them.
 
 ## Workflow Structure
@@ -291,9 +296,13 @@ full-tests: # and coverage
   needs: scope
   if: needs.scope.outputs.full_tests != 'false'
 
-database: # and service-worker, perf, e2e
+database:
   needs: scope
   if: github.event_name != 'pull_request' || needs.scope.outputs.full_tests != 'false'
+
+service-worker: # and perf, e2e
+  needs: scope
+  if: github.event_name != 'pull_request' || needs.scope.outputs.browser_tests != 'false'
 ```
 
 The output comes from `git diff`, not from the push event: GitHub leaves the per-commit file
@@ -336,7 +345,7 @@ run rather than bypassing the rule.
 ### Tests not running
 
 The change touched only files no test reads. The `Decide which of the longer jobs run` step
-in `scope` prints `full_tests=true` or `full_tests=false`.
+in `scope` prints `full_tests=true` or `full_tests=false`, and the same for `browser_tests`.
 
 ### Forcing full tests
 
@@ -355,6 +364,10 @@ deployments now; to see a branch, run it locally.
 
 ## History
 
+- **2026-12-26**: A PR of only unit-test files (contract fixtures, `src/test/**`,
+  `*.test.ts(x)`), with or without app files and docs, skips `service-worker`, `perf` and
+  `e2e`. Seven of ten Android PRs that morning waited 13 minutes on `e2e` for a fixture
+  change. `scope` prints `browser_tests` beside `full_tests`.
 - **2026-12-26**: `ci-passed` is the required check on `main`, in place of `fast-checks`.
   The up-to-date rule is unchanged.
 - **2026-12-26**: CI made fast. No job waits for `fast-checks`; a newer push cancels a PR's
