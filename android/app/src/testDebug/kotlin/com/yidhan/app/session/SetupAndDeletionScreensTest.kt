@@ -236,6 +236,22 @@ class SetupAndDeletionScreensTest {
         assertEquals(listOf("send", "123456"), calls)
     }
 
+    @Test
+    fun `a lock on step 1 empties a typed passphrase, and asking for another suggestion does not`() {
+        val session = show(webAccount("no-salt"))
+        waitFor(SetupCopy.PASSPHRASE_TITLE)
+        tap(SetupCopy.TYPE_OWN)
+        for (field in listOf(SetupCopy.PASSPHRASE, SetupCopy.CONFIRM)) type(field, "fake passphrase 12")
+        compose.runOnIdle { session.setup.newSuggestion() }
+        compose.onNodeWithText(SetupCopy.CONTINUE).assertIsEnabled()
+        // What an auto-lock calls. The screen stays the same one.
+        compose.runOnIdle { session.lock() }
+        compose.onNodeWithText(SetupCopy.CONTINUE).assertIsNotEnabled()
+        for (field in listOf(SetupCopy.PASSPHRASE, SetupCopy.CONFIRM)) type(field, "x")
+        compose.onNodeWithText(SetupCopy.strength("Too short")).assertIsDisplayed()
+        assertEquals(SessionState.Screen.SET_UP, session.state.value.screen)
+    }
+
     // The whole way
 
     @Test

@@ -96,6 +96,14 @@ fun SetupPassphraseScreen(
     var typesOwn by rememberSaveable { mutableStateOf(startsWithOwn) }
     val passphrase = remember { TextFieldState() }
     val confirmation = remember { TextFieldState() }
+    // An auto-lock starts setup again on this same screen, and takes the suggestion away. What was
+    // typed goes with it.
+    LaunchedEffect(suggestion == null) {
+        if (suggestion == null) {
+            passphrase.clearText()
+            confirmation.clearText()
+        }
+    }
     val focusManager = LocalFocusManager.current
     val isMatch = passphrase.text.contentEquals(confirmation.text)
     val canSubmit = !isWorking && if (typesOwn) isMatch && PassphrasePolicy.validate(passphrase.text) == null else suggestion != null
