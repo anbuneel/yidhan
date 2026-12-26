@@ -22,12 +22,19 @@ function getErrorMessage(error: unknown): string {
   return String(error);
 }
 
+/** Vite's error when a chunk's stylesheet is missing. */
+export function isStylesheetLoadError(error: unknown): boolean {
+  return getErrorMessage(error).includes('Unable to preload CSS');
+}
+
 export function isChunkLoadError(error: unknown): boolean {
   const message = getErrorMessage(error);
   return (
     message.includes('Failed to fetch dynamically imported module') ||
     message.includes('Loading chunk') ||
-    message.includes('Loading CSS chunk') ||
+    isStylesheetLoadError(error) ||
+    // Safari, when a script's address answers with a page.
+    message.includes('is not a valid JavaScript MIME type') ||
     message.includes("Importing a module script failed") ||
     message.includes('error loading dynamically imported module')
   );

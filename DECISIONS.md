@@ -103,6 +103,26 @@ K10-1 brings the Keystore in and can revisit it).
 
 ---
 
+## 2026-12-26 — The precache limit goes to 1,212 KB for the web bug fixes
+
+**Status:** Active
+
+**Why:** `main` measured 1,209.8 KB in CI against a limit of 1,210. The fourteen fixes in
+PR #419 add about 0.3 KB after a trim of their code and release notes, so any small change
+would now have failed the check.
+
+**Decision:** The `precache` limit and target go 1210 -> 1212, by the usual rule: the
+measurement (1,210.1 KB), rounded up, plus 1 KB. The target moves because a limit may not
+sit above it. The owner approved the number.
+
+**Cost accepted:** An installed app downloads up to 2 KB more. The web part of the vault
+table (PR #400) adds about 4 KB and needs its own decision.
+
+**Rejected:** Leaving the "What's new" page out of the precache, as the Compare page is. It
+would free about 32 KB, but the page would no longer open offline.
+
+---
+
 ## 2026-12-25 — Argon2id on Android is native code, through argon2kt
 
 **Status:** Active

@@ -812,6 +812,15 @@ nav {
   }
 }
 
+/* The ring for J/K (the card has focus) and Tab (its Open button has focus). An outline,
+   because the shadow above is unlayered and beats a Tailwind ring. Inside the edge, because
+   the swipe wrapper on touch screens clips anything outside it. */
+.note-card:focus-visible,
+.note-card:has(> .focus-ring:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
 /* Note Card Preview - Scaled down rich text.
    Five lines at most. A longer note stops on a full-contrast line ending in an
    ellipsis: line clamp counts lines through paragraphs and list items. Every block
@@ -1869,8 +1878,9 @@ nav {
     background: Canvas !important;
   }
 
-  /* Nothing outside the note: toasts, ribbons, menus and dialogs. */
-  body:has(.editor-page) *:not(.editor-page, .editor-page *, :has(.editor-page)),
+  /* Nothing outside the note: toasts, ribbons, menus and dialogs. The recovery key sheet
+     has its own print rules (RecoveryKeyKit.css). */
+  body:has(.editor-page) *:not(.editor-page, .editor-page *, :has(.editor-page), .recovery-kit-sheet, .recovery-kit-sheet *),
   .editor-page > :not(main),
   .editor-page > main > :not(.editor-writing-area),
   .editor-writing-area > :not(.editor-title-zone, .editor-body),
