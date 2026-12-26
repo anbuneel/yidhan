@@ -266,7 +266,7 @@ only. Not run yet: write the date and what failed under each part.
 Set up:
 
 1. Make a test account on the web, and a second one for part 6. Put three notes in the first, with
-   no links, quotes or checklists: the Android editor may not keep those yet.
+   no links or quotes: the Android editor may not keep those yet.
 2. Do steps 1 and 2 of **Try editing on an emulator**, with the first account's user id. Use an API 37
    image. If you have time, do parts 1 and 4 again on API 28.
 3. Airplane mode is in the emulator's own quick settings: swipe down from the top. `adb` is in the

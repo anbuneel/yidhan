@@ -135,6 +135,8 @@ class SyncedNoteScreenTest {
         compose.onNodeWithText("Linked").performClick()
         waitFor { isShown(LibraryCopy.editOnWeb(ReadOnlyReason.LINK)) }
         assertNull(find<NoteEditText>())
+        // It comes with the note's text, which is parsed on another thread.
+        waitFor { compose.onAllNodesWithContentDescription(NoteShareCopy.MENU).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription(NoteShareCopy.MENU).assertIsDisplayed()
         back()
         compose.onNodeWithText(LibraryCopy.LOCKED_TITLE).performClick()
