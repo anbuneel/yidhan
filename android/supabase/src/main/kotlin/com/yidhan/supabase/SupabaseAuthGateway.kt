@@ -2,6 +2,7 @@ package com.yidhan.supabase
 
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.export.AccountExportReader
+import com.yidhan.core.letters.LetterServer
 import com.yidhan.core.library.NotePuller
 import com.yidhan.core.session.AccountDeletionGateway
 import com.yidhan.core.session.AuthGateway
@@ -26,7 +27,7 @@ import kotlinx.coroutines.withContext
  * [AuthGateway] over the Supabase auth server: email, Google and GitHub sign-in, sign-out, session
  * restore and a fresh read of the account. [metadataStore] and [accountSetupStore] are the
  * only ways to write to its metadata, [deletion] asks for its deletion, [noteWriteServer]
- * writes the notes, and [liveServer] hears of their changes.
+ * writes the notes, [liveServer] hears of their changes, and [letterServer] shares them.
  */
 class SupabaseAuthGateway internal constructor(
     configuration: SupabaseConfiguration,
@@ -71,6 +72,10 @@ class SupabaseAuthGateway internal constructor(
     /** [userId]'s changes as they happen, for the store. Null as for [noteWriteServer]. */
     fun liveServer(userId: LowercaseUuid, testAccount: TestAccountSetting): LiveServer? =
         if (EditingPermission.allowsEditing(userId, testAccount)) SupabaseLiveServer(sockets, SyncRequests(sessions, userId)) else null
+
+    /** Reads and writes [userId]'s letters. Null as for [noteWriteServer]: a letter is a write too. */
+    fun letterServer(userId: LowercaseUuid, testAccount: TestAccountSetting): LetterServer? =
+        if (EditingPermission.allowsEditing(userId, testAccount)) SupabaseLetterServer(api, SyncRequests(sessions, userId)) else null
 
     override suspend fun restoreSession(): SignedInUser? {
         val stored = sessions.current() ?: return null

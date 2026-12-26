@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.yidhan.app.R
 import com.yidhan.app.library.MenuButton
 import com.yidhan.app.library.MenuItem
+import com.yidhan.core.letters.LetterCopy
 import com.yidhan.core.library.Library
 import com.yidhan.core.notehtml.NoteDocument
 import com.yidhan.core.share.NoteShareCopy
@@ -72,9 +73,12 @@ private fun Context.copyText(text: String): Boolean = try {
     false
 }
 
-/** A note's readable copies: a PDF for another app, paper, and its text. The menu says they are not encrypted. */
+/**
+ * The letter, then a note's readable copies: a PDF for another app, paper, and its text. The menu says that
+ * the copies are not encrypted. [onLetter] is null where no letter can be made.
+ */
 @Composable
-internal fun NoteShareMenu(words: () -> SharedWords, sharer: NoteSharer) {
+internal fun NoteShareMenu(words: () -> SharedWords, sharer: NoteSharer, onLetter: (() -> Unit)? = null) {
     val context = LocalContext.current
     // Leaving the note stops the work.
     val scope = rememberCoroutineScope()
@@ -110,5 +114,6 @@ internal fun NoteShareMenu(words: () -> SharedWords, sharer: NoteSharer) {
             },
         ),
         heading = NoteShareCopy.COPIES_HEADING,
+        first = onLetter?.let { MenuItem(LetterCopy.MENU_ITEM, action = it) },
     )
 }

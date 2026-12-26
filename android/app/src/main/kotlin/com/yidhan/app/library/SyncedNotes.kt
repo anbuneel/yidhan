@@ -9,6 +9,9 @@ import com.yidhan.app.conflict.NoteConflicts
 import com.yidhan.app.editor.OpenNote
 import com.yidhan.core.crypto.KeyWipedException
 import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.letters.LetterRefusal
+import com.yidhan.core.letters.LetterSheet
+import com.yidhan.core.letters.LetterSourceRead
 import com.yidhan.core.library.DeviceNotes
 import com.yidhan.core.library.Library
 import com.yidhan.core.library.LibraryFailure
@@ -38,6 +41,7 @@ import com.yidhan.store.NoteStanding
 import com.yidhan.store.StoredNoteRow
 import com.yidhan.store.addStarterNotes
 import com.yidhan.store.fields
+import com.yidhan.store.letterSource
 import com.yidhan.store.libraryRows
 import com.yidhan.store.saveOver
 import com.yidhan.store.standing
@@ -465,7 +469,7 @@ class SyncedNotes(
 
     private class Shown(val open: OpenNote, val file: OpenNoteFile)
 
-    private var shown: Shown? = null
+    private var shown by mutableStateOf<Shown?>(null)
 
     /** Goes up when the open note has to be read again: its screen calls [read]. */
     var readings by mutableIntStateOf(0)
@@ -638,6 +642,49 @@ class SyncedNotes(
         kept = KeptWords(shown.open.saver.note.noteId, words, shown.file.basedOn)
     }
 
+    // The open note as a letter
+
+    /** Not in the reader, as on the iPhone, nor for a note that another device has moved to the trash. */
+    val offersLetter get() = shown?.open?.isInTrash == false
+
+    /** "Share as letter" is open. Here and not in its screen: a turn of the phone must not lose a link that is shown once. */
+    var letter by mutableStateOf<LetterSheet?>(null)
+        private set
+
+    /** Saves the words on screen first. When that fails, the banner that says so is there, and no sheet. */
+    fun shareAsLetter() {
+        val (shown, opened) = (shown ?: return) to (stores.current ?: return)
+        if (!offersLetter || !shown.open.saver.flush()) return
+        closeLetter()
+        val id = shown.open.saver.note.noteId
+        letter = LetterSheet(id, opened.letters, { letterSource(id) }, keys, scope).also { it.load() }
+    }
+
+    /** Closes [sheet], and not one that has been opened since. */
+    fun closeLetter(sheet: LetterSheet? = letter) {
+        sheet?.close()
+        if (letter === sheet) letter = null
+    }
+
+    /** The note as stored, if that is also what the screen shows. */
+    private fun letterSource(id: LowercaseUuid): LetterSourceRead {
+        val (store, held) = stores.current?.store to keys.held
+        if (store == null || held == null) return LetterSourceRead.Refused(LetterRefusal.CLOSED)
+        val shown = shown?.takeIf { it.open.saver.note.noteId == id }
+        if (shown != null && shown.file.basedOn == null) return LetterSourceRead.Refused(LetterRefusal.EMPTY)
+        val read = try {
+            store.letterSource(id, held)
+        } catch (_: Exception) {
+            return LetterSourceRead.Refused(LetterRefusal.CLOSED)
+        }
+        return when {
+            read !is LetterSourceRead.Ready -> read
+            shown?.open?.saver?.hasUnsavedWords() == true -> LetterSourceRead.Refused(LetterRefusal.UNSAVED_WORDS)
+            shown?.file?.basedOn != read.source.contentHash -> LetterSourceRead.Refused(LetterRefusal.NOT_ON_SCREEN)
+            else -> read
+        }
+    }
+
     private fun forgetKept(id: LowercaseUuid) {
         if (kept?.noteId != id) return
         kept = null
@@ -689,9 +736,11 @@ class SyncedNotes(
             }
             NoteStanding.Gone -> if (!saver.hasUnsavedWords()) readings++
         }
+        letter?.noteChanged()
     }
 
     override fun cleared() {
+        closeLetter()
         actions.cleared()
         stopSyncs()
         sendLater()

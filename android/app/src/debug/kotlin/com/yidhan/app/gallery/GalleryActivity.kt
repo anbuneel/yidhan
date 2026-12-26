@@ -44,6 +44,7 @@ private val entries: List<Pair<String, @Composable () -> Unit>> =
         sessionSamples.map { (name, screen) -> "Session: $name" to screen } +
         librarySamples.map { (name, screen) -> "Library: $name" to screen } +
         conflictSamples.map { (name, screen) -> "Conflict: $name" to screen } +
+        letterSamples.map { (name, screen) -> "Letter: $name" to screen } +
         settingsSamples.map { (name, screen) -> "Settings: $name" to screen } +
         rendererSamples.map { sample -> "Renderer: ${sample.name}" to { RendererSampleScreen(sample) } }
 

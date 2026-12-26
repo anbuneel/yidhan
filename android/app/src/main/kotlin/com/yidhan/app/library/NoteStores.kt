@@ -4,6 +4,7 @@ import android.content.Context
 import com.yidhan.app.conflict.NoteConflicts
 import com.yidhan.app.conflict.StoredConflicts
 import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.letters.LetterServer
 import com.yidhan.core.session.HeldKeys
 import com.yidhan.core.session.UnsentWork
 import com.yidhan.core.store.TestAccountSetting
@@ -29,8 +30,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** What sync needs of the server, for one user. */
-class SyncServers(val pull: PullServer, val write: NoteWriteServer, val live: LiveServer)
+/** What sync and sharing need of the server, for one user. */
+class SyncServers(val pull: PullServer, val write: NoteWriteServer, val live: LiveServer, val letters: LetterServer)
 
 /** All that this phone keeps of one user's notes: the database and the words no save could store. */
 internal class AccountFiles(private val context: Context, private val userId: LowercaseUuid) {
@@ -86,7 +87,14 @@ internal class NoteStores(
     private val held: () -> HeldKeys?,
     private val work: CoroutineContext,
 ) {
-    class Opened(val store: LocalNoteDatabase, val engine: SyncEngine, val live: LiveUpdates, private val runs: Job, val conflicts: NoteConflicts) {
+    class Opened(
+        val store: LocalNoteDatabase,
+        val engine: SyncEngine,
+        val live: LiveUpdates,
+        private val runs: Job,
+        val conflicts: NoteConflicts,
+        val letters: LetterServer,
+    ) {
         suspend fun endRuns() {
             engine.stop()
             // A stopped run may still write down an answer.
@@ -127,7 +135,7 @@ internal class NoteStores(
         val store = LocalNoteDatabase.open(context, userId, testAccount, gate)
         val runs = SupervisorJob()
         val engine = SyncEngine(store, servers.pull, servers.write, CoroutineScope(work + runs), pause, isOnline)
-        return Opened(store, engine, LiveUpdates(engine, servers.live), runs, StoredConflicts(store, engine, held)).also { current = it }
+        return Opened(store, engine, LiveUpdates(engine, servers.live), runs, StoredConflicts(store, engine, held), servers.letters).also { current = it }
     }
 
     /** What [userId]'s files hold that the server does not. [kept] is a note whose words no save could store, when that is known. */
