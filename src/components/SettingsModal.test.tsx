@@ -1,11 +1,17 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import type { UserIdentity } from '@supabase/supabase-js';
 import type { UseSessionSettingsResult } from '../hooks/useSessionSettings';
 import type { UseVaultSettingsResult } from '../hooks/useVaultSettings';
 
 // Tests for the Security tab. The recovery key status comes from the
 // account's vault metadata; the parsers are mocked so each case sets it directly.
-const mockUser: { user_metadata: Record<string, unknown>; app_metadata: Record<string, unknown>; email: string } = {
+const mockUser: {
+  user_metadata: Record<string, unknown>;
+  app_metadata: Record<string, unknown>;
+  email: string;
+  identities?: UserIdentity[];
+} = {
   user_metadata: { vault: {} },
   app_metadata: { provider: 'email' },
   email: 'writer@example.test',
@@ -346,5 +352,26 @@ describe('SettingsModal tabs', () => {
     profile.focus();
     fireEvent.keyDown(profile, { key: 'ArrowRight' });
     expect(screen.getByRole('tab', { name: 'Security' })).toHaveFocus();
+  });
+
+  describe('the Password tab', () => {
+    const identity = (provider: string) => ({ provider }) as unknown as UserIdentity;
+    afterEach(() => { mockUser.identities = undefined; });
+
+    it.each([
+      ['an email account', 'email', ['email'], true],
+      ['an email account later linked to Google', 'email', ['email', 'google'], true],
+      ['a Google account later linked to email', 'google', ['google', 'email'], true],
+      ['a Google account', 'google', ['google'], false],
+      ['a GitHub account linked to Google', 'github', ['github', 'google'], false],
+      ['a Google account whose identities are missing', 'google', undefined, false],
+      ['an email account whose identities are missing', 'email', undefined, true],
+      ['a Google account with an empty identity list', 'google', [], false],
+    ] as const)('for %s', (_name, provider, identities, shown) => {
+      mockUser.app_metadata = { provider };
+      mockUser.identities = identities?.map(identity);
+      renderSettings();
+      expect(screen.queryAllByRole('tab', { name: 'Password' })).toHaveLength(shown ? 1 : 0);
+    });
   });
 });

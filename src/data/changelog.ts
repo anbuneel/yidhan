@@ -7,6 +7,17 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.42.12', date: '2026-12-25', changes: [
+    { type: 'fix', text: 'On iPhone, a note you tag there can be shared as a letter once the tag has synced' },
+  ] },
+  { version: '3.42.11', date: '2026-12-25', changes: [
+    { type: 'fix', text: 'Pinning or deleting a note deep in a long chapter keeps your place' },
+    { type: 'fix', text: 'The selected note card, New note and Scroll to top show a ring when you use the keyboard' },
+    { type: 'fix', text: 'Ctrl+Shift+C copies the open note on Windows and Linux' },
+    { type: 'fix', text: 'Find and replace no longer matches across a line break' },
+    { type: 'fix', text: 'Printing a recovery key prints only the key, even with a note open' },
+    { type: 'fix', text: 'Fixes for shared note links, password reset, the Password tab, blocked site data and tabs left open during an update' },
+  ] },
   { version: '3.42.10', date: '2026-12-25', changes: [
     { type: 'fix', text: 'On iPhone, when a note changed on two devices and you keep this one\'s version, it stays in your library even if the other device had faded it' },
     { type: 'fix', text: 'On iPhone, the App Switcher no longer shows faded notes, tags or a link\'s address' },

@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { goToLibrary, createTag, filterByTag, clearTagFilters, noteCard } from './fixtures';
 
@@ -18,6 +19,21 @@ function uniqueTagName(prefix: string): string {
     );
   }
   return name;
+}
+
+/**
+ * The filter button of one tag, by its exact name. The account can hold other tags,
+ * so nothing here may go by position.
+ */
+const tagFilter = (page: Page, name: string) =>
+  page.getByRole('button', { name: `Filter by ${name}`, exact: true });
+
+/** Open the edit dialog of one tag, and only that one. */
+async function openTagEditor(page: Page, name: string): Promise<void> {
+  const pill = page.locator('[data-tag-pill]').filter({ has: tagFilter(page, name) });
+  await pill.hover();
+  await pill.getByRole('button', { name: 'Edit tag', exact: true }).click();
+  await expect(page.getByRole('dialog').getByPlaceholder(/tag name/i)).toHaveValue(name);
 }
 
 test.describe('Tags', () => {
@@ -81,19 +97,15 @@ test.describe('Tags', () => {
 
       await createTag(page, originalName);
 
-      // Hover to show edit button
-      const tagPill = page.getByRole('button', { name: new RegExp(originalName, 'i') });
-      await tagPill.hover();
-
-      // Click edit
-      await page.getByRole('button', { name: 'Edit tag' }).first().click();
+      await openTagEditor(page, originalName);
 
       // Update name
       await page.getByPlaceholder(/tag name/i).fill(newName);
       await page.getByRole('button', { name: /save/i }).click();
 
-      // New name should appear
-      await expect(page.getByRole('button', { name: new RegExp(newName, 'i') })).toBeVisible();
+      // The new name replaces the old one
+      await expect(tagFilter(page, newName)).toBeVisible();
+      await expect(tagFilter(page, originalName)).toHaveCount(0);
     });
 
     // Tags lost their colour in the UI in #279; an edit keeps the stored colour.
@@ -103,10 +115,7 @@ test.describe('Tags', () => {
 
       await createTag(page, tagName);
 
-      // Edit tag
-      const tagPill = page.getByRole('button', { name: new RegExp(tagName, 'i') });
-      await tagPill.hover();
-      await page.getByRole('button', { name: 'Edit tag' }).first().click();
+      await openTagEditor(page, tagName);
 
       await expect(page.getByRole('dialog')).toBeVisible();
       await expect(page.getByRole('button', { name: /forest|terracotta/i })).toHaveCount(0);
@@ -123,10 +132,7 @@ test.describe('Tags', () => {
 
       await createTag(page, tagName);
 
-      // Edit tag
-      const tagPill = page.getByRole('button', { name: new RegExp(tagName, 'i') });
-      await tagPill.hover();
-      await page.getByRole('button', { name: 'Edit tag' }).first().click();
+      await openTagEditor(page, tagName);
 
       // Delete. TagModal has no confirm step. Scoped to the dialog: a note card's
       // "Open note: ... delete ..." button would match /delete/ too.
@@ -134,7 +140,7 @@ test.describe('Tags', () => {
       await expect(page.getByRole('dialog')).not.toBeVisible();
 
       // Tag should be gone
-      await expect(page.getByRole('button', { name: new RegExp(tagName, 'i') })).not.toBeVisible();
+      await expect(tagFilter(page, tagName)).toHaveCount(0);
     });
   });
 

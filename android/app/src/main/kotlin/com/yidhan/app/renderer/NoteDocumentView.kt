@@ -228,7 +228,7 @@ internal object NoteStyles {
         @Composable @ReadOnlyComposable
         get() = base.copy(
             color = Theme.colors.textSecondary,
-            fontSize = 19.sp,
+            fontSize = 19.sp * LocalReadingScale.current,
             fontStyle = FontStyle.Italic,
             lineHeight = 1.54.em,
         )
@@ -238,7 +238,7 @@ internal object NoteStyles {
         get() = base.copy(
             color = Theme.colors.textNote,
             fontFamily = ReadingFonts.mono,
-            fontSize = 15.sp,
+            fontSize = 15.sp * LocalReadingScale.current,
             lineHeight = 1.66.em,
             textDirection = TextDirection.Ltr,
         )
@@ -253,7 +253,7 @@ internal object NoteStyles {
         }
         return base.copy(
             color = Theme.colors.textPrimary,
-            fontSize = size,
+            fontSize = size * LocalReadingScale.current,
             fontWeight = FontWeight.SemiBold,
             lineHeight = line,
             lineHeightStyle = shortLines,

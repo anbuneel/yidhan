@@ -69,6 +69,8 @@ cannot read, or loses access to data it could read.
 
 **Keys**
 
+- Every account key costs 3 passes over 64 MiB (65,536 KiB) with one lane, Argon2
+  version 1.3 (`ARGON2_PARAMS` in `encryption.ts`). Another cost derives another key.
 - Legacy derivation: Argon2id over the passphrase and the 16-byte `encryption_salt`,
   64 bytes out. The first 32 bytes are the AES-256-GCM key, the last 32 the
   HMAC-SHA-256 key.
@@ -76,6 +78,8 @@ cannot read, or loses access to data it could read.
   with AES-256-GCM, AAD `vault:<userId>:<wrapVersion>`.
 - Recovery wrap: the 32-byte recovery key is the AES-256-GCM key itself, **with no
   Argon2id**. It wraps the same `K` with AAD `vault-recovery:<userId>:<recoveryVersion>`.
+- `wrapVersion`, `keyCheckVersion` and `recoveryVersion` start at 1. A new recovery key
+  is stored with the last `recoveryVersion` plus one.
 - A vault or recovery wrap that reads as `unsupported` or `malformed`
   (`vaultMetadata.ts`) is never overwritten.
 - **Legacy fallback** (`vaultUnlock.ts`, `DECISIONS.md` 2026-11-08): when the vault is
@@ -97,6 +101,8 @@ cannot read, or loses access to data it could read.
 - Every restore path verifies the key check before unlocking, Face ID included.
 - A re-wrap keeps `K`, so a key check made before a passphrase change still verifies
   after it. Only `keyCheckVersion` shows that the passphrase changed (see 106).
+- Five wrong passphrases in a row close the passphrase form for one minute, counted by
+  user. A wrong recovery key does not count.
 
 **Metadata writes**
 
@@ -114,6 +120,14 @@ functions alone. Port those procedures and their checks.
   and `retiredLegacyKeyCheck`. Without the retired check, the old passphrase still
   unlocks a migrated account through the legacy fallback. Read back afterwards and
   confirm the new wrap is stored.
+- Migration (`migrateToWrappedKey` in `vaultUnlock.ts`) runs only after a legacy unlock of
+  an account whose vault is `absent`, with the passphrase that unlock used. Refuse unless
+  `K` opens the legacy key check. Read fresh after Argon2id and stop if the user changed or
+  a vault is there in any form. Write the whole vault in one write that leaves the legacy
+  fields alone, then read back and confirm a complete vault.
+- The key-check upgrade (`upgradeLegacyKeyCheck`) runs only after the legacy key check
+  has verified in format v1. It writes the three `encryption_key_check` fields and nothing
+  else.
 - New account setup (`accountSetup.ts`): refuse if `encryption_salt` already exists,
   because another device finished first. Confirm the recovery wrap reopens to `K`.
   Write `encryption_salt`, `retiredLegacyKeyCheck`, `encryption_version: 1` and the

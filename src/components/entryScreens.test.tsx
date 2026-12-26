@@ -13,6 +13,8 @@ vi.mock('./Auth', () => ({
 }));
 vi.mock('./NotFoundPage', () => ({ NotFoundPage: () => <div data-testid="not-found" /> }));
 vi.mock('../pages/DemoPage', () => ({ DemoPage: () => <div data-testid="demo-page" /> }));
+vi.mock('./SharedNoteView', () => ({ SharedNoteView: () => <div data-testid="shared-note" /> }));
+vi.mock('./PublicPage', () => ({ PublicPage: ({ page }: { page: string }) => <div data-testid="public-page">{page}</div> }));
 vi.mock('./LandingPage', () => ({ LandingPage: () => <div data-testid="landing" /> }));
 
 function baseProps(overrides: Partial<EntryScreenProps> = {}): EntryScreenProps {
@@ -85,6 +87,36 @@ describe('renderEntryScreen', () => {
 
     render(<>{renderEntryScreen(baseProps(props))}</>);
     expect(await screen.findByTestId(testId)).toBeInTheDocument();
+  });
+
+  // The letter's token and key stay in memory after the reader leaves its address, so
+  // that Back can show it again.
+  describe('a shared letter', () => {
+    const token = 'abcdefghijklmnopqrstuv';
+    const shareRoute = { token, shareKey: new Uint8Array(32) };
+
+    it.each(['changelog', 'roadmap'] as const)('gives way to /%s, and comes back with Back', async (page) => {
+      const props = { route: { name: 'share', token }, shareRoute } as const;
+      const { rerender } = render(<>{renderEntryScreen(baseProps(props))}</>);
+      expect(await screen.findByTestId('shared-note')).toBeInTheDocument();
+
+      rerender(<>{renderEntryScreen(baseProps({ route: { name: page }, shareRoute }))}</>);
+      expect(await screen.findByTestId('public-page')).toHaveTextContent(page);
+      expect(screen.queryByTestId('shared-note')).toBeNull();
+
+      rerender(<>{renderEntryScreen(baseProps(props))}</>);
+      expect(await screen.findByTestId('shared-note')).toBeInTheDocument();
+    });
+
+    it('does not return when the reader goes on to the landing page', async () => {
+      render(<>{renderEntryScreen(baseProps({ route: { name: 'library' }, shareRoute }))}</>);
+      expect(await screen.findByTestId('landing')).toBeInTheDocument();
+      expect(screen.queryByTestId('shared-note')).toBeNull();
+    });
+
+    it('hands over to the library for a signed-in reader who leaves it', () => {
+      expect(renderEntryScreen(baseProps({ route: { name: 'library' }, shareRoute, isSignedIn: true }))).toBeNull();
+    });
   });
 
   it('renders no sign-in screen while the auth modal is closed', async () => {

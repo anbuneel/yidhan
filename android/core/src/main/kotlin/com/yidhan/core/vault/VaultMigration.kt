@@ -23,18 +23,26 @@ class VaultMigration internal constructor(derivation: KeyDerivation, private val
     private val builder = VaultBuilder(derivation)
 
     /**
-     * What a migration needs besides the passphrase. Only a legacy unlock of an account with
-     * no vault makes one. [migrate] leaves it intact for a retry, so [wipe] it when done.
+     * Everything a migration needs. Only a legacy unlock of an account with no vault makes one.
+     * [migrate] leaves it intact for a retry, so [wipe] it when done.
      */
     class Ticket internal constructor(
         internal val userId: LowercaseUuid,
         internal val master: MasterKey,
+        /**
+         * The passphrase that unlock verified. The new vault opens with it and nothing else, so
+         * a caller cannot name another one.
+         */
+        internal val passphrase: PassphraseBytes,
         internal val legacySalt: ByteArray,
         /** The legacy key check the unlock verified. `K` must still open it before it is wrapped. */
         internal val legacyKeyCheck: LegacyKeyCheckFields,
     ) : AutoCloseable {
-        /** Zeroes this copy of `K`. [migrate] then throws [KeyWipedException] and writes nothing. */
-        fun wipe() = master.wipe()
+        /** Zeroes this copy of `K` and the passphrase. [migrate] then throws [KeyWipedException] and writes nothing. */
+        fun wipe() {
+            master.wipe()
+            passphrase.wipe()
+        }
 
         override fun close() = wipe()
     }
@@ -56,12 +64,11 @@ class VaultMigration internal constructor(derivation: KeyDerivation, private val
     /**
      * One write that carries the whole vault, so an interruption leaves either no vault or a
      * complete one. The legacy fields are not touched. Runs Argon2id once.
-     *
-     * [passphrase] must be the one the reader just unlocked with: the new vault opens with it.
      */
-    suspend fun migrate(ticket: Ticket, passphrase: CharArray, store: AccountMetadataStore): Outcome {
-        val vault = PassphraseBytes(passphrase).use { bytes ->
-            deriving { builder.migratedVault(bytes, ticket.master, ticket.legacySalt, ticket.userId, ticket.legacyKeyCheck, clock, random) }
+    suspend fun migrate(ticket: Ticket, store: AccountMetadataStore): Outcome {
+        if (ticket.master.isWiped) throw KeyWipedException()
+        val vault = deriving {
+            builder.migratedVault(ticket.passphrase, ticket.master, ticket.legacySalt, ticket.userId, ticket.legacyKeyCheck, clock, random)
         }
 
         // The session may have changed while Argon2id ran. A vault written into another

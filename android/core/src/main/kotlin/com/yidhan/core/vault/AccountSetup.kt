@@ -46,7 +46,8 @@ class AccountSetup private constructor(
     private var discarded = false
 
     /**
-     * The recovery key, grouped, to show once. Nothing else keeps it. Empty after [discard].
+     * The recovery key, grouped, to show once. Nothing else keeps it. Empty once a [commit] has
+     * confirmed its write, and after [discard].
      */
     val recoveryKeyText: String get() = synchronized(lock) { recoveryKey.text }
 
@@ -99,6 +100,8 @@ class AccountSetup private constructor(
                 // the next sign-in unlocks it.
                 checkNotDiscarded()
                 committed = true
+                // The writer has typed it back, and nothing uses it again.
+                recoveryKey.wipe()
                 built.master.copy()
             }
         } finally {

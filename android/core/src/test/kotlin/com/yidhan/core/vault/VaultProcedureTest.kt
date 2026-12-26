@@ -94,6 +94,23 @@ class VaultProcedureTest {
     }
 
     @Test
+    fun `the recovery key is gone once setup is saved, and stays while it is not`() = vaultTest {
+        val store = emptyStore()
+        val setup = prepareSetup()
+        val shown = setup.recoveryKeyText
+        store.scriptWrites(WriteBehaviour.FAIL)
+        assertFailsWith<FakeStoreException> { setup.commit(store) }
+        assertEquals(shown, setup.recoveryKeyText)
+
+        val keys = setup.commit(store)
+        assertEquals("", setup.recoveryKeyText)
+        assertStops(Reason.ALREADY_SET_UP) { setup.newRecoveryKey() }
+        // A second tap still gets the account's keys.
+        assertEquals(keys.hex(), setup.commit(store).hex())
+        assertEquals(keys.hex(), VaultBuilder.openVault(checkNotNull(RecoveryKey.parse(shown)), validVault(store.metadata), vaultUser)?.hex())
+    }
+
+    @Test
     fun `setup stops when another device finished first`() = vaultTest {
         val setup = prepareSetup()
         for (name in listOf("new-account", "unmigrated", "migrated")) {
@@ -168,8 +185,9 @@ class VaultProcedureTest {
         assertStops(Reason.DISCARDED) { setup.commit(store) }
         assertTrue(store.writes.isEmpty())
         // The next tap saves the key now on screen.
+        val shown = setup.recoveryKeyText
         setup.commit(store)
-        assertNotNull(store.recover(setup.recoveryKeyText).pending)
+        assertNotNull(store.recover(shown).pending)
     }
 
     @Test
@@ -209,28 +227,27 @@ class VaultProcedureTest {
     @Test
     fun `migration stops when the account or the vault changed`() = vaultTest {
         val unmigrated = webAccount("unmigrated")
-        val passphrase = unmigrated.passphrase.toCharArray()
         val ticket = assertNotNull(unmigrated.unlock().unlocked.followUp.migration)
 
         // Another device migrated first.
         val migrated = webAccount("migrated").store()
-        assertEquals(VaultMigration.Outcome.VAULT_ALREADY_PRESENT, vaultMigration.migrate(ticket, passphrase, migrated))
+        assertEquals(VaultMigration.Outcome.VAULT_ALREADY_PRESENT, vaultMigration.migrate(ticket, migrated))
         // Another account signed in while Argon2id ran.
         val other = FakeAccountStore(otherVaultUser, json())
-        assertEquals(VaultMigration.Outcome.ACCOUNT_CHANGED, vaultMigration.migrate(ticket, passphrase, other))
+        assertEquals(VaultMigration.Outcome.ACCOUNT_CHANGED, vaultMigration.migrate(ticket, other))
         assertTrue((migrated.writes + other.writes).isEmpty())
 
         // The write is accepted and does not read back; then the server refuses it.
         val flaky = unmigrated.store()
         flaky.beforeRead { if (it == 2) flaky.metadata = unmigrated.metadata }
-        assertStops(Reason.NOT_PERSISTED) { vaultMigration.migrate(ticket, passphrase, flaky) }
+        assertStops(Reason.NOT_PERSISTED) { vaultMigration.migrate(ticket, flaky) }
         val refusing = unmigrated.store()
         refusing.scriptWrites(WriteBehaviour.FAIL)
-        assertFailsWith<FakeStoreException> { vaultMigration.migrate(ticket, passphrase, refusing) }
+        assertFailsWith<FakeStoreException> { vaultMigration.migrate(ticket, refusing) }
         assertEquals(unmigrated.metadata, refusing.metadata)
 
         // The ticket is still good for a retry, and the legacy fields stay.
-        assertEquals(VaultMigration.Outcome.MIGRATED, vaultMigration.migrate(ticket, passphrase, refusing))
+        assertEquals(VaultMigration.Outcome.MIGRATED, vaultMigration.migrate(ticket, refusing))
         assertEquals(unmigrated.metadata, refusing.metadata.with("vault", null))
         val after = unmigrated.unlock(metadata = refusing.metadata).unlocked
         assertEquals(PassphraseUnlock.Path.VAULT, after.path)
@@ -261,6 +278,19 @@ class VaultProcedureTest {
         assertNull(webAccount("unmigrated").unlock().unlocked.followUp.legacyKeyCheckUpgrade)
     }
 
+    /** Nothing at the call names a passphrase, so none but the unlock's can end up in the vault. */
+    @Test
+    fun `a migrated vault opens with the passphrase of the unlock, whatever the caller did to its array`() = vaultTest {
+        val unmigrated = webAccount("unmigrated")
+        val typed = unmigrated.passphrase.toCharArray()
+        val unlocked = passphraseUnlock.unlock(typed, unmigrated.account).unlocked
+        "another fake passphrase".toCharArray().copyInto(typed, endIndex = minOf(typed.size, 23))
+        val store = unmigrated.store()
+        assertEquals(VaultMigration.Outcome.MIGRATED, vaultMigration.migrate(assertNotNull(unlocked.followUp.migration), store))
+        assertEquals(PassphraseUnlock.Path.VAULT, unmigrated.unlock(metadata = store.metadata).unlocked.path)
+        assertWrongPassphrase(unmigrated.unlock(typed.concatToString(), store.metadata))
+    }
+
     @Test
     fun `a wiped ticket writes nothing, also when wiped during the read`() = vaultTest {
         val v1 = webAccount("unmigrated-v1-key-check")
@@ -270,10 +300,11 @@ class VaultProcedureTest {
             val upgrade = assertNotNull(unlocked.followUp.legacyKeyCheckUpgrade)
             val store = v1.store()
             if (duringRead) store.beforeRead { unlocked.followUp.wipe() } else unlocked.followUp.wipe()
-            assertFailsWith<Exception> { vaultMigration.migrate(migration, v1.passphrase.toCharArray(), store) }
+            assertFailsWith<KeyWipedException> { vaultMigration.migrate(migration, store) }
             assertFailsWith<KeyWipedException> { LegacyKeyCheckUpgrade.upgrade(upgrade, store) }
             assertTrue(store.writes.isEmpty())
             assertZeroed(migration.master)
+            assertTrue(migration.passphrase.storage.rawForTesting().all { it == 0.toByte() })
             assertZeroed(upgrade.keys)
             // The unlocked keys are another copy.
             assertEquals(v1.masterKeyHex, unlocked.keys.hex())
@@ -319,6 +350,18 @@ class VaultProcedureTest {
         val kit = RecoveryKit.prepare(first.master(), first.userId, store)
         store.userId = otherVaultUser
         assertStops(Reason.ACCOUNT_CHANGED) { kit.commit(store) }
+        assertTrue(store.writes.isEmpty())
+    }
+
+    @Test
+    fun `a recovery kit does not wrap a key the stored vault no longer holds`() = vaultTest {
+        val migrated = webAccount("migrated")
+        val store = migrated.store()
+        val kit = RecoveryKit.prepare(migrated.master(), migrated.userId, store)
+        // Another device gave the account a new K. The recovery wrap is as it was: none.
+        val other = VaultBuilder.keyCheckUnder(masterKey(vaultBytes("foreign-master", 64).hex()), migrated.userId, labelledRandom("other"))
+        store.metadata = migrated.metadata.withVaultField("keyCheck", jsonValue(other.keyCheck)).withVaultField("keyCheckIv", jsonValue(other.keyCheckIv))
+        assertStops(Reason.CHANGED_ELSEWHERE) { kit.commit(store) }
         assertTrue(store.writes.isEmpty())
     }
 

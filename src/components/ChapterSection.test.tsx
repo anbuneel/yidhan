@@ -1,9 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Note } from '../types';
 import { createMockNote } from '../test/factories';
 import type { ChapterKey } from '../utils/temporalGrouping';
+import { ChapteredLibrary } from './ChapteredLibrary';
 import { ChapterSection } from './ChapterSection';
 
 function chapterProps(chapterKey: ChapterKey, notes: Note[]) {
@@ -245,5 +247,128 @@ describe('ChapterSection list view', () => {
 
     rerender(<ChapterSection {...props} view="list" />);
     expect(rows().length).toBeGreaterThanOrEqual(cardsShown);
+  });
+});
+
+describe('ChapterSection keeps loaded notes when the list changes', () => {
+  const make = (count: number, prefix = 'k') =>
+    Array.from({ length: count }, (_, i) => createMockNote({ id: `${prefix}-${i}`, title: `${prefix} ${i}` }));
+  const shown = () => document.querySelectorAll('[data-library-card-id]').length;
+  const isShown = (id: string) => document.querySelector(`[data-library-card-id="${id}"]`) !== null;
+
+  type Extra = Partial<ComponentProps<typeof ChapterSection>>;
+
+  /** Render a chapter with 30 of its 60 notes loaded (44 rows in a list), and nothing selected. */
+  function renderLoaded(notes = make(60), extra: Extra = {}) {
+    const props = { ...chapterProps('thisWeek', notes), ...extra };
+    const { rerender } = render(<ChapterSection {...props} focusedNoteId="k-24" />);
+    const show = (next: Extra) => rerender(<ChapterSection {...props} {...next} />);
+    show({});
+    expect(shown()).toBe(extra.view === 'list' ? 44 : 30);
+    return { notes, show };
+  }
+
+  it.each([['cards', 30], ['list', 44]] as const)('after one note leaves, in %s view', (view, loaded) => {
+    const { notes, show } = renderLoaded(make(60), { view });
+    show({ notes: notes.filter((note) => note.id !== 'k-20') });
+    expect(shown()).toBe(loaded);
+    expect(isShown('k-20')).toBe(false);
+    expect(isShown('k-29')).toBe(true);
+  });
+
+  it('after a note arrives at the top, without dropping the last loaded one', () => {
+    const { notes, show } = renderLoaded();
+    show({ notes: [createMockNote({ id: 'new' }), ...notes] });
+    expect(isShown('new')).toBe(true);
+    expect(isShown('k-29')).toBe(true);
+  });
+
+  it('after an edited note moves to the top', () => {
+    const { notes, show } = renderLoaded();
+    show({ notes: [notes[25], ...notes.filter((note) => note.id !== 'k-25')] });
+    expect(shown()).toBe(30);
+  });
+
+  it('through several single changes in a row', () => {
+    const { notes, show } = renderLoaded();
+    for (let left = 59; left > 40; left -= 1) show({ notes: notes.slice(0, left) });
+    expect(shown()).toBe(30);
+  });
+
+  it('loads at most one more step when many notes arrive at once', () => {
+    const { notes, show } = renderLoaded();
+    show({ notes: [...make(50, 'pulled'), ...notes] });
+    expect(shown()).toBe(36);
+  });
+
+  it('starts again when the list is replaced', () => {
+    const { show } = renderLoaded();
+    show({ notes: make(60, 'other') });
+    expect(shown()).toBe(6);
+  });
+
+  it('starts again when a filter leaves a few of the notes, and when it is cleared', () => {
+    const { notes, show } = renderLoaded();
+    show({ notes: notes.slice(10, 30) });
+    expect(shown()).toBe(6);
+    show({ notes });
+    expect(shown()).toBe(6);
+  });
+
+  it('starts again when the reader changes the sort, even if few notes move', () => {
+    const { notes, show } = renderLoaded(make(60), { arrangementKey: 'updated:updated' });
+    show({ notes: [notes[1], notes[0], ...notes.slice(2)], arrangementKey: 'updated:created' });
+    expect(shown()).toBe(6);
+  });
+
+  it('hears about a new sort from the library', () => {
+    const now = Date.now();
+    const notes = make(60).map((note, i) => ({
+      ...note,
+      updatedAt: new Date(now - i * 1000),
+      createdAt: new Date(now - (i < 2 ? 1 - i : i) * 1000),
+    }));
+    const props = { notes, onNoteClick: vi.fn(), onNoteDelete: vi.fn(), onTogglePin: vi.fn() };
+    const byEdit = { basis: 'updated', sort: 'updated' } as const;
+    const { rerender } = render(<ChapteredLibrary {...props} arrangement={byEdit} focusedNoteId="k-24" />);
+    rerender(<ChapteredLibrary {...props} arrangement={byEdit} />);
+    expect(shown()).toBe(30);
+
+    rerender(<ChapteredLibrary {...props} arrangement={{ basis: 'updated', sort: 'created' }} />);
+    expect(shown()).toBe(6);
+  });
+
+  it('shows every match while searching and starts again when the search ends', () => {
+    const { notes, show } = renderLoaded();
+    const matches = notes.slice(0, 55);
+    show({ notes: matches, isSearching: true, searchQuery: 'k' });
+    expect(shown()).toBe(55);
+    show({ notes });
+    expect(shown()).toBe(6);
+  });
+
+  it('still reveals a selected note further down after a change', () => {
+    const { notes, show } = renderLoaded();
+    show({ notes: notes.slice(1), focusedNoteId: 'k-45' });
+    expect(isShown('k-45')).toBe(true);
+  });
+
+  it('keeps the count through a view switch and a change in the new view', () => {
+    const { notes, show } = renderLoaded();
+    show({ view: 'list' });
+    show({ view: 'list', notes: notes.slice(1) });
+    expect(shown()).toBe(30);
+    show({ notes: notes.slice(1) });
+    expect(shown()).toBe(30);
+  });
+
+  it('never shows less than the first step after a short chapter grows', () => {
+    const notes = make(12);
+    const props = chapterProps('thisWeek', notes.slice(0, 3));
+    const { rerender } = render(<ChapterSection {...props} />);
+    rerender(<ChapterSection {...props} notes={notes.slice(0, 4)} />);
+    expect(shown()).toBe(4);
+    rerender(<ChapterSection {...props} notes={notes} />);
+    expect(shown()).toBeGreaterThanOrEqual(6);
   });
 });

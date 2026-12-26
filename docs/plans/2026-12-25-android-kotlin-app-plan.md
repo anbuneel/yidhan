@@ -249,38 +249,38 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K2-1 | Wire format, keys, key checks, note cipher and hash, Argon2id spike | Opus, high | PR | cloud | K0-1, K1-1 | done, #416 |
 | K2-2 | Vault procedures, recovery key text, passphrase policy | Opus, high | PR | cloud | K2-1 | done, #420 |
 | K2-3 | Letters, backup envelope, key memory, three-way CI | Opus, high | PR | cloud | K2-2 | done, #423 |
-| K2-4 | Fixes from review gate R1 | Opus, high | PR | SDK | K2-3 | review, #430 |
+| K2-4 | Fixes from review gate R1 | Opus, high | PR | SDK | K2-3 | done, #437 |
 | K3-1 | Sign-in, unlock, lock, auto-lock | Opus, medium | PR | SDK | K2-2 | done, #422 |
 | K3-2 | Pull, library, locked cards, `FLAG_SECURE` | Opus, medium | PR | SDK | K3-1 | done, #426 |
 | K3-3 | Renderer: parser and blocks | Opus, medium | Direct after review | SDK | K1-1 | done, #415 |
 | K3-4 | Renderer: marks, lists, task lists, links | Opus, medium | Direct after review | SDK | K3-3 | done, #418 |
 | K4-1 | The editor spike | Opus, high | Draft PR | device | K1-1 | review, draft #414, phone run deferred |
 | K4-2 | Schema model, serializer, fidelity gate, headless Tiptap gate | Opus, high | PR | cloud | K3-4 | done, #421 |
-| K4-3 | Text view: paragraphs, headings, bold, italic | Opus, medium | PR | SDK | K4-2 | review, #427 |
-| K4-4 | Flat lists, paste, title, failed saves | Opus, medium | PR | SDK | K4-3 | todo |
+| K4-3 | Text view: paragraphs, headings, bold, italic | Opus, medium | PR | SDK | K4-2 | done, #437 |
+| K4-4 | Flat lists, paste, title, failed saves | Opus, medium | PR | SDK | K4-3 | running |
 | K4-5 | Notes and queue tables, encrypted autosave, test-account switch | Opus, high | PR | cloud | K2-3, K3-2 | done, #434 |
 | K4-6 | The editor in the note screen, over the local store; kept drafts | Opus, high | PR | SDK | K5-3, K4-4 | todo |
 | K5-1 | Schema guard, queue, batches, retries | Opus, high | PR | cloud | K4-5 | done, #436 |
-| K5-2 | Note and tag writes | Opus, high | PR | cloud | K5-1 | running |
+| K5-2 | Note and tag writes | Opus, high | PR | cloud | K5-1 | review, #439 |
 | K5-3 | Pulls, cursors, membership scans | Opus, high | PR | cloud | K5-2 | todo |
 | K5-4 | Realtime, conflicts, startup hydration | Opus, high | PR | cloud | K5-3 | todo |
 | K5-5 | Background flush, sign-out, the two-device test | Opus, high | PR | SDK | K5-4, K4-6 | todo |
 | K6-1 | Recovery-key unlock, migration, key-check upgrade | Opus, high | PR | SDK | K3-1 | done, #425 |
-| K6-2 | Google and GitHub sign-in | Opus, medium | PR | SDK | K3-1 | review, #424 |
+| K6-2 | Google and GitHub sign-in | Opus, medium | PR | SDK | K3-1 | done, #437 |
 | K6-3 | Sign in with Apple through the web flow | Opus, medium | PR | SDK | K6-2 | todo |
-| K6-4 | Account setup on the phone; deletion request and cancel | Opus, high | PR | SDK | K6-1 | review, #431 |
+| K6-4 | Account setup on the phone; deletion request and cancel | Opus, high | PR | SDK | K6-1 | done, #437 |
 | K7-1 | Tags, pin, delete, trash | Opus, medium | Direct after review | SDK | K5-5 | todo |
-| K7-2 | Search | Opus, medium | Direct after review | SDK | K3-2 | review, #433 |
+| K7-2 | Search | Opus, medium | Direct after review | SDK | K3-2 | done, #437 |
 | K7-3 | Letters | Opus, high | PR | SDK | K5-5 | todo |
-| K7-4 | JSON export, share as PDF, print, settings, the List view | Opus, medium | Direct after review | SDK | K3-2 | review, #435 |
+| K7-4 | JSON export, share as PDF, print, settings, the List view | Opus, medium | Direct after review | SDK | K3-2 | done, #437 |
 | K8-1 | Nested bullet and numbered lists | Opus, medium | PR | SDK | K4-4 | todo |
 | K8-2 | Checklists | Opus, medium | PR | SDK | K8-1 | todo |
 | K8-3 | Underline, strikethrough, inline code, highlight, links | Opus, medium | PR | SDK | K8-2 | todo |
 | K8-4 | Quotes, code blocks, rules | Opus, medium | PR | SDK | K8-3 | todo |
 | K8-5 | Alignment and long list items | Opus, medium | PR | SDK | K8-4 | todo |
 | K9-1 | Encrypted `.yidhan` backups | Opus, high | PR | SDK | K5-5, K2-3 | todo |
-| K9-2 | Markdown export and the full account backup | Opus, medium | PR | SDK | K7-4 | todo |
-| K10-1 | Biometric unlock | Opus, high | PR | device | K3-1 | review, #432 |
+| K9-2 | Markdown export and the full account backup | Opus, medium | PR | SDK | K7-4 | running |
+| K10-1 | Biometric unlock | Opus, high | PR | device | K3-1 | done, #437 |
 | K11-1 | Data safety answers, device checklist, listing | Sonnet, medium | Direct | cloud | K5-5, K6-4, K7-1, K7-3, K10-1 | todo |
 
 38 sessions. A session that runs long splits in two (K4-3 becomes K4-3a and K4-3b), and
@@ -508,17 +508,35 @@ whose **Needs** are all `done`, it:
 
 1. Starts a new cloud session with the launch prompt below, the model and effort from
    the table, and the repository attached. Sessions with nothing between them start
-   in one step and run at the same time. Sessions that commit direct to `main` run one
-   at a time.
+   in one step and run at the same time, within the limits in **Parallel sessions**.
+   Sessions that commit direct to `main` run one at a time.
 2. Ends its turn. A finished session reports back, and a failed one raises an event.
    It also checks in on a schedule, hourly, as the owner asked on 2026-12-25: it lists
    the child sessions and the open PRs with their CI state, and tells the owner what
    is ready to merge, what is running and what is stuck. A check-in reads no
    transcripts.
 3. Reads the report, checks it against the PR's diff and CI, and sets the row's
-   **Status** in this file and on the tracker.
+   **Status** in this file and on the tracker, once per batch of merges.
 4. Merges the PR under the owner's rule (see **Steps that need the owner**), and stops
    for the owner where the brief says so.
+
+**Parallel sessions.** Rules from 2026-12-26, after seven finished PRs blocked one
+another and the account passed Vercel's limit of 100 deployments a day.
+
+- **Three build sessions at most** at one time. A session counts until its PR is merged
+  or closed, so a PR waiting on review or CI holds its place. The parked draft #414 does
+  not count.
+- **Never two in the same module.** Here a module is one package of a Gradle module, such
+  as the editor or the export code in `android/app`. Before starting a session, compare
+  its brief with the files of every open PR. If they overlap, wait.
+- **Only the orchestrator edits this plan and `docs/progress.md`.** It does so in one
+  commit per batch of merges, from the text in each PR's description, and pushes once.
+- **More than two PRs ready: combine them** into one PR, and merge that. Close the others
+  with a link to it.
+- **Start nothing new until the CI change merges.** That is the PR that replaces #438: it
+  lets an Android-only PR skip the web jobs and stops Vercel previews. Running sessions
+  finish. Then merge `main` into every open Android branch, because Vercel is expected to
+  read its settings from the branch. Delete this rule once that is done.
 
 The owner can also run a session by hand: open a new session, pick the model and
 effort from the table, and paste the launch prompt.
@@ -591,6 +609,13 @@ its context before it has built anything.
     It restarts from this file at each milestone's end.
 11. **Build sessions never poll.** Not a sub-agent, not CI. Only the orchestrator
     checks in, on its schedule.
+12. **Leave the shared logs alone.** A build session does not edit this plan or
+    `docs/progress.md`. It puts its progress entry in the PR description, under
+    `Progress entry`, and the orchestrator copies it over. This replaces the rule in
+    `CLAUDE.md` that a change carries its own progress entry.
+13. **Test on an emulator locally where you can.** Where you cannot, use the
+    `device-tests` jobs in `android.yml`. Do not add a temporary workflow: three sessions
+    did, and every push to their branches started another run.
 
 ## Session briefs
 
@@ -627,10 +652,12 @@ Learned from the first sessions (2026-12-25):
   conflicted with `main` at that moment. Merge `main` in just before opening a PR, and
   check a few minutes later that the review started. If not, ask for it once with an
   `@claude review` comment.
+- Seven finished PRs waited on one another because each touched the same files and needed a
+  30-minute CI run. #437 merged them as one. See **Parallel sessions**.
 - `.gitignore` drops every `*.txt`. A new one under `android/` needs an exception.
 - Never run the `cap:*` npm scripts: they write into `android/`.
 - `main` requires a PR branch to be up to date, so every push to `main` restarts the
-  CI of every open PR. The orchestrator pushes plan updates only when it merges a PR.
+  CI of every open PR. The orchestrator pushes plan updates once per batch of merges.
   A macOS runner is sometimes not assigned and the iOS `build` is cancelled with no
   steps run; re-run it once.
 - K4-1's findings are in `android/app/src/debug/kotlin/com/yidhan/app/spike/RESULTS.md`

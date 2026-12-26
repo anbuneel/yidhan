@@ -250,6 +250,7 @@ extension LocalNoteDatabase {
     }
 
     /// Records one send's outcome in one transaction (`processQueuedEntryAndPersist`).
+    /// A sent `add_tag` also marks its link row synced.
     func recordOutcome(_ outcome: SyncSendOutcome, for entry: QueueEntryRow, at date: Date) throws -> RecordedOutcome {
         try checkWritable(userId)
         let now = Self.milliseconds(date)
@@ -263,6 +264,7 @@ extension LocalNoteDatabase {
                     sql: "DELETE FROM syncQueue WHERE id = ? AND clientMutationId = ?",
                     arguments: [entry.id, entry.clientMutationId]
                 )
+                if decision == .done { try Self.markLinkSynced(db, sentBy: entry, at: now) }
             case .willRetry(let count):
                 try Self.updateEntry(db, entry, status: "pending", retryCount: count, lastError: Self.errorText(outcome), now: now, blocked: false)
             case .blocked(let count):
@@ -272,6 +274,24 @@ extension LocalNoteDatabase {
             }
         }
         return decision
+    }
+
+    /// `markNoteTagSynced`: the server has the link this `add_tag` sent, so its row here
+    /// is synced. A link removed since is not put back, and one with a newer entry still
+    /// queued, blocked or not, stays as it is. Call after the sent entry is deleted.
+    private static func markLinkSynced(_ db: Database, sentBy entry: QueueEntryRow, at now: Int64) throws {
+        guard entry.entityType == QueueEntityType.noteTag.rawValue,
+              entry.operation == QueueOperation.addTag.rawValue,
+              let link = noteTagParts(entry.entityId)
+        else { return }
+        try db.execute(
+            sql: """
+            UPDATE noteTags SET syncStatus = 'synced', lastSyncedAt = ?
+            WHERE noteId = ? AND tagId = ?
+              AND NOT EXISTS (SELECT 1 FROM syncQueue WHERE entityType = 'noteTag' AND entityId = ?)
+            """,
+            arguments: [now, link.noteId, link.tagId, entry.entityId]
+        )
     }
 
     /// The exception path of `processQueuedEntryAndPersist`: recording the outcome

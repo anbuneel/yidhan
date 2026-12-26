@@ -75,9 +75,7 @@ export function WhisperBack({ scrollContainerRef, bottomToolbarRef }: WhisperBac
         fixed z-20
         ${bottomToolbarRef ? 'whisper-back-above-toolbar' : ''}
         transition-all duration-300 ease-out
-        focus:outline-none
-        focus:ring-2
-        focus:ring-[var(--color-accent)]
+        focus-ring
         active:scale-95
 
         /* Mobile: bottom-right, icon only, larger touch target */

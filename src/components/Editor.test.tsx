@@ -1176,18 +1176,32 @@ describe('Editor', () => {
       });
     });
 
-    it('copies note on Cmd+Shift+C', async () => {
+    // With Shift held, Windows and Linux report 'C'; macOS reports 'c' while Cmd is down.
+    it.each([
+      ['Ctrl+Shift+C', { key: 'C', ctrlKey: true }],
+      ['Cmd+Shift+C', { key: 'c', metaKey: true }],
+    ])('copies note on %s', async (_label, keys) => {
+      vi.mocked(noteClipboard.copyNoteToClipboard).mockClear();
       render(<Editor {...defaultProps} />);
 
-      fireEvent.keyDown(window, {
-        key: 'c',
-        metaKey: true,
-        shiftKey: true
-      });
+      // False means the browser's own shortcut was prevented.
+      expect(fireEvent.keyDown(window, { ...keys, shiftKey: true })).toBe(false);
 
       await waitFor(() => {
-        expect(noteClipboard.copyNoteToClipboard).toHaveBeenCalled();
+        expect(noteClipboard.copyNoteToClipboard).toHaveBeenCalledTimes(1);
       });
+    });
+
+    it.each([
+      ['Ctrl+C', { key: 'c', ctrlKey: true }],
+      ['Ctrl+C with Caps Lock', { key: 'C', ctrlKey: true }],
+      ['Shift+C', { key: 'C', shiftKey: true }],
+    ])('leaves %s to the browser', (_label, keys) => {
+      vi.mocked(noteClipboard.copyNoteToClipboard).mockClear();
+      render(<Editor {...defaultProps} />);
+
+      expect(fireEvent.keyDown(window, keys)).toBe(true);
+      expect(noteClipboard.copyNoteToClipboard).not.toHaveBeenCalled();
     });
 
     it('opens Link at a collapsed editor caret on unshifted Ctrl/Cmd+K', () => {

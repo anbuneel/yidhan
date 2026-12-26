@@ -35,6 +35,9 @@ data class RecoveryWrapMetadata(
     /** ISO 8601 time. May be empty: the web checks only that it is a string. */
     val createdAt: String,
 ) {
+    /** Never prints what is stored. */
+    override fun toString() = "RecoveryWrapMetadata"
+
     /** What a client finds in `vault.recoveryWrap`. */
     sealed interface Read {
         data object Absent : Read
@@ -93,6 +96,9 @@ data class VaultMetadata(
     /** Present only when a valid recovery wrap is stored. */
     val recoveryWrap: RecoveryWrapMetadata?,
 ) {
+    /** Never prints what is stored. */
+    override fun toString() = "VaultMetadata"
+
     /** What a client finds in `user_metadata.vault`. */
     sealed interface Read {
         /** Never migrated. Legacy unlock. */
@@ -154,6 +160,9 @@ data class VaultMetadata(
 /** The legacy key-check fields of `user_metadata`. */
 internal data class LegacyKeyCheckFields(val keyCheck: String, val keyCheckIv: String, val format: KeyCheckFormat) {
     constructor(sealed: KeyCheck.Sealed) : this(sealed.keyCheck, sealed.keyCheckIv, sealed.format)
+
+    /** Never prints what is stored. */
+    override fun toString() = "LegacyKeyCheckFields"
 
     /** The three fields, as the web writes them. The version is a number. */
     val jsonFields: Map<String, JsonElement>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { PreparedRecoveryKit } from '../contexts/EncryptionContext';
 import { recoveryKeysMatch } from '../lib/recoveryKeyFormat';
 import {
@@ -246,15 +247,19 @@ export function RecoveryKeyKit({
         >
           I&rsquo;ve saved it
         </button>
-        <div data-sensitive className="recovery-kit-sheet" aria-hidden="true">
-          <h1>Yidhan recovery key</h1>
-          {accountEmail && <p>For {accountEmail}</p>}
-          <p className="recovery-kit-sheet-key">{displayKey}</p>
-          <p>
-            If you forget your passphrase, choose &ldquo;Use your recovery key&rdquo; on the unlock
-            screen and enter this key. Keep this page somewhere safe. Anyone with it can open your notes.
-          </p>
-        </div>
+        {/* On body, so printing it can hide everything else, whatever screen is behind. */}
+        {createPortal(
+          <div data-sensitive className="recovery-kit-sheet" aria-hidden="true">
+            <h1>Yidhan recovery key</h1>
+            {accountEmail && <p>For {accountEmail}</p>}
+            <p className="recovery-kit-sheet-key">{displayKey}</p>
+            <p>
+              If you forget your passphrase, choose &ldquo;Use your recovery key&rdquo; on the unlock
+              screen and enter this key. Keep this page somewhere safe. Anyone with it can open your notes.
+            </p>
+          </div>,
+          document.body
+        )}
       </>
     );
   } else {

@@ -1,6 +1,5 @@
 package com.yidhan.core.library
 
-import com.yidhan.core.crypto.MasterKey
 import com.yidhan.core.session.AuthGatewayException
 import com.yidhan.core.session.Gate
 import com.yidhan.core.session.SessionHarness
@@ -96,6 +95,16 @@ class LibraryTest {
             assertEquals(LibraryState.Idle, library.state.value, name)
             assertEquals(screen, this.screen, name)
         }
+    }
+
+    @Test
+    fun `a lock between the pull and the decryption shows nothing`() = sessionTest {
+        answer({ rows.two().also { session.lock() } })
+        val library = library()
+        unlocked(migrated)
+        library.load().join()
+        assertEquals(LibraryState.Idle, library.state.value)
+        assertEquals(Screen.LOCKED, screen)
     }
 
     @Test
@@ -223,13 +232,6 @@ class LibraryTest {
         refresh.join()
         assertNull(library.shown.open)
         assertFalse(library.shown.isRefreshing)
-    }
-
-    @Test
-    fun `a wiped key opens nothing`() {
-        val keys: MasterKey = migrated.master()
-        keys.wipe()
-        assertEquals(listOf(null, null), LibraryBuilder.build(rows.two(), keys, migrated.userId).map { it.opened })
     }
 
     @Test

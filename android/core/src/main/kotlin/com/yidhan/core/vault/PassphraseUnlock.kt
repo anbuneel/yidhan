@@ -81,7 +81,7 @@ class PassphraseUnlock(private val derivation: KeyDerivation) {
     }
 
     /**
-     * Each ticket holds its own copy of `K`. Nothing wipes a ticket that is dropped, so a
+     * Each ticket holds its own copy of `K`, and the migration's the passphrase too. Nothing wipes a ticket that is dropped, so a
      * caller that does not use them must call [wipe].
      */
     class FollowUp internal constructor(
@@ -147,7 +147,11 @@ class PassphraseUnlock(private val derivation: KeyDerivation) {
             legacy.keys,
             Path.LEGACY,
             FollowUp(
-                migration = if (absent) VaultMigration.Ticket(account.userId, legacy.keys.copy(), salt, legacy.keyCheck) else null,
+                migration = if (absent) {
+                    VaultMigration.Ticket(account.userId, legacy.keys.copy(), passphrase.copy(), salt, legacy.keyCheck)
+                } else {
+                    null
+                },
                 legacyKeyCheckUpgrade = legacy.upgradeTicket(account),
                 offerRecoveryKey = absent,
             ),

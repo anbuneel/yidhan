@@ -1,5 +1,6 @@
 package com.yidhan.app.session
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,9 +54,9 @@ import com.yidhan.app.theme.Theme
 // The shared look of the sign-in and vault screens (`SessionScreenStyle.swift`): the page
 // colour with no panel, and one filled button a screen. Sizes are the iPhone's, in sp.
 
-private val corner = RoundedCornerShape(8.dp)
+internal val corner = RoundedCornerShape(8.dp)
 
-private fun sans(size: Int, line: Int, color: Color, semibold: Boolean = false, align: TextAlign = TextAlign.Unspecified) = TextStyle(
+internal fun sans(size: Int, line: Int, color: Color, semibold: Boolean = false, align: TextAlign = TextAlign.Unspecified) = TextStyle(
     color = color,
     fontFamily = AppFonts.sans,
     fontSize = size.sp,
@@ -86,8 +87,26 @@ internal fun SessionTitle(text: String, modifier: Modifier = Modifier) = BasicTe
 )
 
 @Composable
-internal fun SessionBody(text: String, modifier: Modifier = Modifier) =
-    BasicText(text, modifier, style = sans(16, 24, Theme.colors.textSecondary))
+internal fun SessionBody(text: String, modifier: Modifier = Modifier, isStrong: Boolean = false) =
+    BasicText(text, modifier, style = sans(16, 24, if (isStrong) Theme.colors.textPrimary else Theme.colors.textSecondary))
+
+/** Small words beside a field or a step. */
+@Composable
+internal fun SessionHint(text: String, modifier: Modifier = Modifier, color: Color = Theme.colors.textSecondary) =
+    BasicText(text, modifier, style = sans(14, 20, color))
+
+/**
+ * A secret to read or write down. It cannot be selected: the system's own Copy would not mark it
+ * as one. [spoken] is what TalkBack says.
+ */
+@Composable
+internal fun SessionSecret(text: String, spoken: String = text) = BasicText(
+    // A line ends only after a hyphen, so no word or group of four is split.
+    text.replace("-", "-\u200B"),
+    Modifier.fillMaxWidth().border(1.dp, Theme.colors.inputBorder, corner).padding(12.dp)
+        .semantics { contentDescription = spoken },
+    style = sans(17, 28, Theme.colors.textPrimary).copy(fontFamily = FontFamily.Monospace),
+)
 
 /** An error under a form, read out when it appears. */
 @Composable
@@ -107,6 +126,7 @@ internal fun SessionField(
     placeholder: String = "",
     isSecret: Boolean = false,
     isRecoveryKey: Boolean = false,
+    keyboard: KeyboardType = KeyboardType.Email,
     imeAction: ImeAction = ImeAction.Go,
     onImeAction: () -> Unit,
 ) {
@@ -144,10 +164,10 @@ internal fun SessionField(
             )
         } else {
             // A password keyboard neither suggests nor learns what is typed. It does not hide it.
-            val keyboard = if (isRecoveryKey) KeyboardType.Password else KeyboardType.Email
+            val shown = if (isRecoveryKey) KeyboardType.Password else keyboard
             BasicTextField(
                 state, input, textStyle = style, cursorBrush = cursor, decorator = frame, lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = keyboard, imeAction = imeAction),
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = shown, imeAction = imeAction),
                 onKeyboardAction = { onImeAction() },
             )
         }
@@ -156,18 +176,51 @@ internal fun SessionField(
 
 /** The one filled button on a screen. Off reads as off: the tinted surface and tertiary text. */
 @Composable
-internal fun SessionPrimaryButton(title: String, onClick: () -> Unit, modifier: Modifier = Modifier, isEnabled: Boolean = true, isBusy: Boolean = false) {
+internal fun SessionPrimaryButton(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isEnabled: Boolean = true,
+    isBusy: Boolean = false,
+    isDestructive: Boolean = false,
+) {
     val filled = isEnabled || isBusy
+    val fill = if (isDestructive) Theme.colors.destructive else Theme.colors.ctaBg
     Box(
-        modifier.fillMaxWidth().clip(corner).background(if (filled) Theme.colors.ctaBg else Theme.colors.bgTertiary)
+        modifier.fillMaxWidth().clip(corner).background(if (filled) fill else Theme.colors.bgTertiary)
             .clickable(enabled = isEnabled && !isBusy, role = Role.Button, onClick = onClick)
             .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center,
     ) {
-        val color = if (filled) Theme.colors.ctaText else Theme.colors.textTertiary
+        val color = when {
+            !filled -> Theme.colors.textTertiary
+            isDestructive -> Theme.colors.destructiveText
+            else -> Theme.colors.ctaText
+        }
         BasicText(title, style = sans(17, 22, color, semibold = true, align = TextAlign.Center))
     }
 }
+
+/** An outlined button, such as Copy. */
+@Composable
+internal fun SessionSecondaryButton(title: String, onClick: () -> Unit, modifier: Modifier = Modifier, isEnabled: Boolean = true) = Box(
+    modifier.fillMaxWidth().clip(corner).border(1.dp, Theme.colors.inputBorder, corner)
+        .clickable(enabled = isEnabled, role = Role.Button, onClick = onClick)
+        .heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 11.dp),
+    contentAlignment = Alignment.Center,
+) {
+    BasicText(title, style = sans(16, 22, if (isEnabled) Theme.colors.textPrimary else Theme.colors.textTertiary, semibold = true, align = TextAlign.Center))
+}
+
+/** One line over the top of any screen, read out when it appears. A tap hides it. */
+@Composable
+internal fun SessionBanner(text: String, onHide: () -> Unit, modifier: Modifier = Modifier) = BasicText(
+    text,
+    modifier.safeDrawingPadding().padding(horizontal = 20.dp, vertical = 8.dp).widthIn(max = 440.dp).clip(corner)
+        .background(Theme.colors.bgSecondary).border(1.dp, Theme.colors.glassBorder, corner).clickable(onClick = onHide)
+        .padding(horizontal = 16.dp, vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+    style = sans(14, 20, Theme.colors.textPrimary, align = TextAlign.Center),
+)
 
 /** A plain text action under the main one, such as Sign out. */
 @Composable
@@ -185,5 +238,12 @@ internal fun SessionQuietButton(title: String, onClick: () -> Unit, modifier: Mo
  */
 internal fun TextFieldState.take(): CharArray {
     val typed = text
-    return CharArray(typed.length) { typed[it] }.also { clearText() }
+    return CharArray(typed.length) { typed[it] }.also { forget() }
+}
+
+/** Empties the field and its undo history, which would bring the text back at Ctrl+Z. */
+@OptIn(ExperimentalFoundationApi::class)
+internal fun TextFieldState.forget() {
+    clearText()
+    undoState.clearHistory()
 }

@@ -76,6 +76,7 @@ class LetterTest {
         assertEquals("DID_NOT_DECRYPT", error.message)
         assertNull(error.cause)
         assertEquals("LetterPayload", plain.payload().toString())
+        assertEquals("LetterToken", plain.token().toString())
     }
 
     @Test

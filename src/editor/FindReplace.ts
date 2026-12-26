@@ -36,7 +36,12 @@ function findMatches(state: EditorState, query: string): FindMatch[] {
     const segments: Array<{ text: string; from: number; offset: number }> = [];
     let text = '';
     node.descendants((child, childPosition) => {
-      if (!child.isText || !child.text) return;
+      if (!child.isText || !child.text) {
+        // A line break ends the run of text. The Find field cannot hold a newline,
+        // so no match spans it.
+        if (child.isLeaf) text += '\n';
+        return;
+      }
       segments.push({ text: child.text, from: blockPosition + 1 + childPosition, offset: text.length });
       text += child.text;
     });

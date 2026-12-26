@@ -46,8 +46,9 @@ class KeyMemoryTest {
 
         assertTrue(keys.isWiped)
         assertContentEquals(ByteArray(64), raw)
-        assertEquals(ReadNote.Locked, NoteCipher.read(note.fields(), noteId, userId, keys))
-        assertFailsWith<NoteDecryptException> { NoteCipher.decrypt(note.text("ciphertext"), note.text("iv"), noteId, userId, keys) }
+        // Not a locked note: the note is fine, and the reader is gone.
+        assertFailsWith<KeyWipedException> { NoteCipher.read(note.fields(), noteId, userId, keys) }
+        assertFailsWith<KeyWipedException> { NoteCipher.decrypt(note.text("ciphertext"), note.text("iv"), noteId, userId, keys) }
         assertFalse(KeyCheck.verify(keys, check.keyCheck, check.keyCheckIv, userId, check.format))
         assertFailsWith<KeyWipedException> { NoteCipher.encrypt(ValidatedNote("a", "b"), noteId, userId, keys) }
         assertFailsWith<KeyWipedException> { NoteCipher.contentHash("a", "b", keys) }
@@ -91,6 +92,21 @@ class KeyMemoryTest {
         }
         assertContentEquals(ByteArray(32), half)
         assertFalse(keys.isWiped)
+    }
+
+    @Test
+    fun `a key wiped while it was in use gives no result`() {
+        for (withHalf in listOf<MasterKey.((ByteArray) -> String) -> String>({ withEncryptionKey(it) }, { withHashKey(it) })) {
+            val keys = Fixtures.webNoteKeys
+            assertEquals("read", keys.withHalf { "read" })
+            // A lock on another thread, after the half was copied out and before the text came back.
+            assertFailsWith<KeyWipedException> {
+                keys.withHalf {
+                    keys.wipe()
+                    "read"
+                }
+            }
+        }
     }
 
     @Test
