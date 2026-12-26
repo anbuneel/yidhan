@@ -33,6 +33,8 @@ android {
         // docs/setup/android-build.md, "The Supabase project". The key is the public one.
         buildConfigField("String", "SUPABASE_HOST", "\"${buildSetting("YIDHAN_SUPABASE_HOST", "yidhan.supabase.host").get()}\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${buildSetting("YIDHAN_SUPABASE_ANON_KEY", "yidhan.supabase.anonKey").get()}\"")
+        // "The test account" in the same file: the one account that may edit.
+        buildConfigField("String", "TEST_ACCOUNT_USER_ID", "\"${buildSetting("YIDHAN_TEST_ACCOUNT_USER_ID", "yidhan.testAccount.userId").get()}\"")
     }
     buildFeatures {
         buildConfig = true

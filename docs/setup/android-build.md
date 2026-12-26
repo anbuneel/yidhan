@@ -14,8 +14,8 @@ How to build, test and run the native Android app under `android/`. The plan is
 | `android/gradle/libs.versions.toml` | Every version, including the minimum and target Android |
 | `android/app/src/main/kotlin/com/yidhan/app/theme/Theme.generated.kt` | Theme colours, written by `npm run theme:generate`. Do not edit by hand |
 
-Sources are under `src/main/kotlin`, tests under `src/test/kotlin`. `store` is empty until
-its sessions fill it.
+Sources are under `src/main/kotlin`, tests under `src/test/kotlin`. The local tables are
+`.sq` files under `android/store/src/main/sqldelight/`.
 
 This replaced the Capacitor project on 2026-12-25 (`DECISIONS.md`). Do not run
 `npx cap sync` or the `cap:*` npm scripts: they write Capacitor files into this project.
@@ -147,6 +147,37 @@ memory, its auth server and tables, behind the real gateway. It records every re
 refuses any that is not on its list of reads, so a test fails when signing in, unlocking or
 loading the library writes something. `VaultWriteTest` allows writes, for the migration, the
 key-check upgrade and a recovery's new passphrase.
+
+## The test account
+
+Only one account can edit notes in the Android app: the test account. Every other account
+reads. Put its user id (Supabase dashboard > Authentication > Users) in
+`android/local.properties`, or in `YIDHAN_TEST_ACCOUNT_USER_ID`:
+
+```properties
+yidhan.testAccount.userId=00000000-0000-0000-0000-000000000000
+```
+
+It is empty in the repo and in CI, so a CI build edits for nobody. `EditingPermission` in
+`core/store` holds the check and the switch for every account, which is off. The local store
+asks it again before it opens a file and before every write.
+
+## Local tables
+
+`store` keeps one SQLite file per user, `notes-<user id>.sqlite`, through SQLDelight. It holds
+ciphertext only. The tables have the iPhone's columns (`StoreSchema.swift`), and
+`LocalNoteDatabaseTest` reads that file and fails when the two differ.
+
+- Write SQL for SQLite 3.22, which Android 9 has: no `STRICT`, no `ON CONFLICT DO UPDATE`, no
+  JSON functions. The SQLDelight dialect (3.18) refuses newer syntax, but not a function the
+  phone lacks. The tests cannot catch that either: their SQLite is newer.
+- Once a build with these tables is on someone's phone, change them only with a numbered
+  migration: `1.sqm` beside the `.sq` files, and the same change in the `CREATE TABLE`.
+- Most tests run on the JVM's SQLite. `AndroidDatabaseTest` opens real files with the Android
+  driver, on Robolectric.
+
+`SwiftStoredRowsTest` saves the notes in `swift-stored-rows.json` with the iPhone's keys, IVs
+and times, and must store the iPhone's rows and queue. The web's tests read the same file.
 
 ## Run on the emulator
 

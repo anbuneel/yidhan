@@ -11,6 +11,7 @@ import com.yidhan.app.crypto.NativeArgon2
 import com.yidhan.core.crypto.KeyDerivation
 import com.yidhan.core.library.Library
 import com.yidhan.core.session.AppSession
+import com.yidhan.core.store.TestAccountSetting
 import com.yidhan.core.vault.PassphraseUnlock
 import com.yidhan.supabase.PreferencesSessionStorage
 import com.yidhan.supabase.SupabaseAuthGateway
@@ -52,6 +53,9 @@ class YidhanApplication : Application() {
 
     /** The open vault's notes. Here for the same reason, and gone from memory when it locks. */
     val library: Library by lazy { Library(session, gateway?.notePuller, scope) }
+
+    /** The one account that may edit, for `EditingPermission` and the local store. */
+    val testAccount = TestAccountSetting.of(BuildConfig.TEST_ACCOUNT_USER_ID)
 
     override fun onCreate() {
         super.onCreate()
