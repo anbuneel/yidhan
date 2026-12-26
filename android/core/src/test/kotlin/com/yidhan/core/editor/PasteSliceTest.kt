@@ -29,16 +29,17 @@ class PasteSliceTest {
     @Test
     fun `nothing outside the subset is stored, and its words are kept`() {
         assertEquals("<p>a link, x, red</p>", html("<p>a <a href=\"javascript:alert(1)\">link</a>, <a href=\"file:///x\">x</a>, <font color=\"red\">red</font></p>"))
-        assertEquals("<p>said</p><p>after</p>", html("<blockquote class=\"x\"><p>said</p></blockquote><hr><p style=\"text-align:center\">after</p>"))
+        assertEquals("<blockquote><p>said</p></blockquote><hr><p>after</p>", html("<blockquote class=\"x\"><p>said</p></blockquote><hr><p style=\"text-align:center\">after</p>"))
         assertEquals("<p>&lt;b&gt; &amp;amp; x</p>", html("&lt;b&gt; &amp;amp; <custom-tag onload=\"x\">x</custom-tag>"))
         assertEquals("<ol><li><p>a</p></li></ol><p>more</p><ol><li><p>b</p></li></ol><p></p>", html("<ol><li><p>a</p><p>more</p></li><li>b</li></ol>"))
     }
 
     @Test
     fun `a pasted code block keeps its lines`() {
-        assertEquals("<p>if x:<br>&nbsp; y<br><br>z</p><p>after</p>", html("<pre><code>if x:\n  y\n\nz\n</code></pre><p>after</p>"))
-        assertEquals("<p>a<br>b</p>", html("<pre>a<br>b</pre>"))
-        assertEquals("<p>a:</p><p>x = 1<br>y *= 2</p>", text("a:\n\n```py\nx = 1\ny *= 2\n```"))
+        assertEquals("<pre><code>if x:\n  y\n\nz\n</code></pre><p>after</p>", html("<pre><code>if x:\n  y\n\nz\n</code></pre><p>after</p>"))
+        assertEquals("<pre><code>a\nb</code></pre><p></p>", html("<pre>a<br>b</pre>"))
+        assertEquals("<ul><li><p>a<br>b</p></li></ul><p></p>", html("<ul><li><pre>a\nb</pre></li></ul>"), "in an item it is text (K8-5)")
+        assertEquals("<p>a:</p><pre><code>x = 1\ny *= 2</code></pre><p></p>", text("a:\n\n```py\nx = 1\ny *= 2\n```"))
     }
 
     @Test
@@ -127,7 +128,7 @@ class PasteSliceTest {
 
     @Test
     fun `an address in a pasted code block stays plain text`() =
-        assertEquals("<p>GET https://a.example/__x__</p>", html("<pre>GET https://a.example/__x__</pre>"))
+        assertEquals("<pre><code>GET https://a.example/__x__</code></pre><p></p>", html("<pre>GET https://a.example/__x__</pre>"))
 
     @Test
     fun `a paste from another note's editor keeps each link's own address`() {
@@ -147,7 +148,7 @@ class PasteSliceTest {
     fun `windows line ends never reach the note, in text, Markdown and code`() {
         assertEquals("<p>a</p><p>b</p><p>c</p>", text("a\r\nb\r\n\r\nc"))
         assertEquals("<h1>T</h1><ul><li><p>a</p></li><li><p>b</p></li></ul><p>c</p>", text("# T\r\n\r\n- a\r\n- b\r\n\r\nc"))
-        assertEquals("<p>a<br>b</p>", html("<pre>a\r\nb</pre>"))
+        assertEquals("<pre><code>a\nb</code></pre><p></p>", html("<pre>a\r\nb</pre>"))
         assertTrue('\r' !in Typist("<p></p>").paste(text = "a\r\nb\rc").buffer.text)
     }
 
@@ -160,15 +161,16 @@ class PasteSliceTest {
     // Markdown
 
     @Test
-    fun `Markdown the editor cannot hold stays as typed`() {
+    fun `Markdown rules, and what only looks like one`() {
         assertEquals("<p>see docs</p>", text("see [docs](javascript:x)"))
-        assertEquals("<p>a</p><p>---</p><p>b</p>", text("a\n\n---\n\nb"))
+        assertEquals("<p>a</p><hr><p>b</p>", text("a\n\n---\n\nb"))
+        assertEquals("<p><strong>a</strong></p><p>---- b</p><p>--- c</p>", text("**a**\n\n---- b\n\n--- c"))
     }
 
     @Test
     fun `Markdown headings, lists, quotes and marks`() {
         assertEquals(
-            "<h1>One</h1><h3>Three</h3><p>Four</p><p>text <strong><em>all</em></strong></p><ol><li><p>a</p></li><li><p>b</p></li></ol><p>said</p>",
+            "<h1>One</h1><h3>Three</h3><p>Four</p><p>text <strong><em>all</em></strong></p><ol><li><p>a</p></li><li><p>b</p></li></ol><blockquote><p>said</p></blockquote><p></p>",
             text("# One\n### Three\n#### Four\n\ntext ***all***\n\n1. a\n2. b\n\n> said"),
         )
         assertEquals("<p>raw <strong>html</strong></p><h2>then</h2><p></p>", text("<p>raw <b>html</b></p>\n\n## then"))

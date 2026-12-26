@@ -299,10 +299,10 @@ class SyncedNotesTest {
         unlockWith(app.rows.note(1, "One", "<p>a</p>"))
         edit()
         val before = notes.readings
-        server.put(app.rows.note(1, "One", "<blockquote><p>a</p></blockquote>"))
+        server.put(app.rows.note(1, "One", "<p><a href=\"file:///a\">a</a></p>"))
         app.wait { app.library.load().join() }
         assertTrue(notes.readings > before)
-        assertEquals(NoteView.ReadOnly(ReadOnlyReason.BLOCKQUOTE), read())
+        assertEquals(NoteView.ReadOnly(ReadOnlyReason.LINK), read())
     }
 
     // Leaving with words that are not saved
@@ -384,7 +384,7 @@ class SyncedNotesTest {
         for (change in listOf<() -> Unit>(
             { server.put(app.rows.note(1, "One", "<p>theirs</p>")) },
             // Not one the editor can open.
-            { server.put(app.rows.note(1, "One", "<blockquote><p>theirs</p></blockquote>")) },
+            { server.put(app.rows.note(1, "One", "<p><a href=\"file:///a\">theirs</a></p>")) },
             { server.notes.remove(noteId(1)) },
         )) {
             app = EditingApp()

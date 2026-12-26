@@ -10,16 +10,29 @@ import com.yidhan.core.notehtml.ListKind
 
 // A note as the text view holds it: one string.
 //
-// - `\n` ends a paragraph. Each paragraph, heading or list item of the model is one paragraph
-//   of the string, and the last one has no `\n` after it.
+// - `\n` ends a paragraph. Each paragraph, heading, list item, code block or rule of the model is one
+//   paragraph of the string, and the last one has no `\n` after it. A rule's paragraph is empty.
 // - A hard break (`<br>`) is a `\n` too, with [MarkBits.BREAK] on it. Android breaks a line
-//   only at `\n`, not at U+2028, which the iPhone uses (K4-1, RESULTS.md).
+//   only at `\n`, not at U+2028, which the iPhone uses (K4-1, RESULTS.md). So is each line end in a
+//   code block, which has no other mark. The web turns one into the other when code becomes text.
 // - Every character has a mask of marks. A `\n` that ends a paragraph has none.
 
 /** What one paragraph of the text is. */
 sealed interface EditorBlock {
-    data object Paragraph : EditorBlock
-    data class Heading(val level: HeadingLevel) : EditorBlock
+    /**
+     * The quotes it is in, outermost first, each by a number no other quote or list of the note has: two
+     * quotes can touch, and stay two. A quote is always in one piece.
+     */
+    val quotes: List<Int>
+
+    data class Paragraph(override val quotes: List<Int> = emptyList()) : EditorBlock
+    data class Heading(val level: HeadingLevel, override val quotes: List<Int> = emptyList()) : EditorBlock
+
+    /** A whole code block, all its lines. */
+    data class Code(override val quotes: List<Int> = emptyList()) : EditorBlock
+
+    /** A rule (`<hr>`). It has no text. The caret on it is the web's selected rule. */
+    data class Rule(override val quotes: List<Int> = emptyList()) : EditorBlock
 
     /**
      * A list item. [path] is the lists it is in, outermost first and its own last. Items with the
@@ -28,18 +41,33 @@ sealed interface EditorBlock {
      *
      * Two items of one checklist can differ in [checked], so ask whether they share a list by [path].
      */
-    data class Item(val path: List<ListLevel>, val checked: Boolean = false) : EditorBlock {
+    data class Item(val path: List<ListLevel>, val checked: Boolean = false, override val quotes: List<Int> = emptyList()) : EditorBlock {
         init {
             require(!checked || kind == ListKind.TASK) { "only a checklist's item has a tick" }
         }
 
         val kind: ListKind get() = path.last().kind
-        val unchecked: Item get() = if (checked) Item(path) else this
+        val unchecked: Item get() = if (checked) copy(checked = false) else this
 
         /** The item in another list. It keeps its tick only in a checklist, so a tick never comes back later. */
-        fun movedTo(path: List<ListLevel>) = Item(path, checked && path.last().kind == ListKind.TASK)
+        fun movedTo(path: List<ListLevel>) = Item(path, checked && path.last().kind == ListKind.TASK, quotes)
     }
+
+    /** The same block in these quotes instead of its own. */
+    fun inQuotes(quotes: List<Int>): EditorBlock = when (this) {
+        is Paragraph -> Paragraph(quotes)
+        is Heading -> copy(quotes = quotes)
+        is Code -> Code(quotes)
+        is Rule -> Rule(quotes)
+        is Item -> copy(quotes = quotes)
+    }
+
+    /** Whether its text can have marks and links. */
+    val holdsMarks: Boolean get() = this !is Code && this !is Rule
 }
+
+/** How many of the first quotes, or lists, these two share. */
+internal fun <T> List<T>.shared(other: List<T>): Int = indices.firstOrNull { it >= other.size || this[it] != other[it] } ?: size
 
 /**
  * One list. [list] is a number no other list of the note has: two lists of one kind can touch, and
@@ -114,30 +142,46 @@ class EditorText(val text: String, val marks: IntArray, val blocks: List<EditorB
         var start = 0
         val out = mutableListOf<EditableBlock>()
         val open = mutableListOf<OpenList>()
+        val quotes = mutableListOf<OpenQuote>()
         for (block in blocks) {
             var end = start
             while (end < text.length && !endsParagraph(end)) end++
-            val content = inline(start, end)
+            val from = start
             start = end + 1
-            if (block !is EditorBlock.Item) open.clear()
+            val sharedQuotes = quotes.map { it.number }.shared(block.quotes)
+            if (block !is EditorBlock.Item || sharedQuotes != block.quotes.size || sharedQuotes != quotes.size) open.clear()
+            while (quotes.size > sharedQuotes) quotes.removeAt(quotes.lastIndex)
+            for (number in block.quotes.drop(sharedQuotes)) {
+                val quote = OpenQuote(number)
+                (quotes.lastOrNull()?.blocks ?: out) += EditableBlock.Quote(quote.blocks)
+                quotes += quote
+            }
+            val around = quotes.lastOrNull()?.blocks ?: out
             when (block) {
-                EditorBlock.Paragraph -> out += EditableBlock.Paragraph(content)
-                is EditorBlock.Heading -> out += EditableBlock.Heading(block.level, content)
+                is EditorBlock.Paragraph -> around += EditableBlock.Paragraph(inline(from, end))
+                is EditorBlock.Heading -> around += EditableBlock.Heading(block.level, inline(from, end))
+                is EditorBlock.Code -> around += EditableBlock.Code(text.substring(from, end))
+                is EditorBlock.Rule -> around += EditableBlock.Rule
                 is EditorBlock.Item -> {
-                    val shared = open.zip(block.path).takeWhile { (list, level) -> list.level == level }.size
+                    val shared = open.map { it.level }.shared(block.path)
                     while (open.size > shared) open.removeAt(open.lastIndex)
                     if (block.path.size > shared) {
                         check(block.path.size == shared + 1) { "an item with no item around it" }
                         val list = OpenList(block.path.last())
                         val model = EditableBlock.ItemList(list.level.kind, list.items)
-                        if (open.isEmpty()) out += model else open.last().nested += model
+                        if (open.isEmpty()) around += model else open.last().nested += model
                         open += list
                     }
-                    open.last().add(content, block.checked)
+                    open.last().add(inline(from, end), block.checked)
                 }
             }
         }
         return EditableDocument(out)
+    }
+
+    /** A quote [document] is still filling. */
+    private class OpenQuote(val number: Int) {
+        val blocks = mutableListOf<EditableBlock>()
     }
 
     /** A list [document] is still filling. */
@@ -200,22 +244,32 @@ class EditorText(val text: String, val marks: IntArray, val blocks: List<EditorB
                 blocks += block
                 addAll(content)
             }
-            var lists = 0
-            fun list(list: EditableBlock.ItemList, around: List<ListLevel>) {
-                val path = around + ListLevel(list.kind, ++lists)
+            var last = 0
+            fun list(list: EditableBlock.ItemList, around: List<ListLevel>, quotes: List<Int>) {
+                val path = around + ListLevel(list.kind, ++last)
                 for (item in list.items) {
-                    paragraph(EditorBlock.Item(path, item.checked), item.content)
-                    item.lists.forEach { list(it, path) }
+                    paragraph(EditorBlock.Item(path, item.checked, quotes), item.content)
+                    item.lists.forEach { list(it, path, quotes) }
                 }
             }
-            for (block in document.blocks) {
-                when (block) {
-                    is EditableBlock.Paragraph -> paragraph(EditorBlock.Paragraph, block.content)
-                    is EditableBlock.Heading -> paragraph(EditorBlock.Heading(block.level), block.content)
-                    is EditableBlock.ItemList -> list(block, emptyList())
+            fun addBlocks(all: List<EditableBlock>, quotes: List<Int>) {
+                for (block in all) {
+                    when (block) {
+                        is EditableBlock.Paragraph -> paragraph(EditorBlock.Paragraph(quotes), block.content)
+                        is EditableBlock.Heading -> paragraph(EditorBlock.Heading(block.level, quotes), block.content)
+                        is EditableBlock.ItemList -> list(block, emptyList(), quotes)
+                        is EditableBlock.Quote -> addBlocks(block.blocks, quotes + ++last)
+                        is EditableBlock.Code -> {
+                            paragraph(EditorBlock.Code(quotes), emptyList())
+                            text.append(block.text)
+                            for (char in block.text) marks += if (char == '\n') MarkBits.BREAK else 0
+                        }
+                        EditableBlock.Rule -> paragraph(EditorBlock.Rule(quotes), emptyList())
+                    }
                 }
             }
-            return EditorText(text.toString(), marks.toIntArray(), blocks.ifEmpty { listOf(EditorBlock.Paragraph) }, links)
+            addBlocks(document.blocks, emptyList())
+            return EditorText(text.toString(), marks.toIntArray(), blocks.ifEmpty { listOf(EditorBlock.Paragraph()) }, links)
         }
     }
 }

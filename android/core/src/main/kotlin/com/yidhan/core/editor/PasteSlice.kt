@@ -5,7 +5,7 @@ import com.yidhan.core.notehtml.EditableMark
 import com.yidhan.core.notehtml.forEachMatch
 
 /**
- * What a paste puts into the note: paragraphs, headings and list items, with text and hard
+ * What a paste puts into the note: paragraphs, headings, list items, quotes, code blocks and rules, with text and hard
  * breaks in the editor's marks and in links [LinkHref] allows, and nothing else. Fonts, colours,
  * images and attributes have no place in it, so they cannot reach the note.
  *
@@ -41,6 +41,7 @@ class PasteSlice internal constructor(
          * spaces and breaks stay, and `*x*` in it is text.
          */
         fun of(html: String?, text: String?, marks: PasteMarks): PasteSlice {
+            if (marks.isInCode && !text.isNullOrEmpty()) return ofCode(text, marks.links)
             if (html != null && html.any { !NoteValidation.isEcmaScriptWhitespace(it) }) {
                 val copy = EditorHtml.contextOf(html)
                 val read = PasteHtmlReader.read(html, marks.links, keepSpaces = copy != null, copy)
@@ -56,9 +57,16 @@ class PasteSlice internal constructor(
         /** Text as it is, for "Paste as plain text" too. A run of line breaks ends one paragraph. */
         fun ofPlainText(text: String, marks: PasteMarks): PasteSlice {
             if (text.isEmpty()) return PasteSlice(emptyList(), marks.links)
+            if (marks.isInCode) return ofCode(text, marks.links)
             val blocks = text.withPlainLineEnds().split(BLANK_LINES)
-                .map { Block(EditorBlock.Paragraph, it.withWholeCharacters(), IntArray(it.length) { marks.bits }) }
+                .map { Block(EditorBlock.Paragraph(), it.withWholeCharacters(), IntArray(it.length) { marks.bits }) }
             return slice(PasteMarkRules.apply(blocks, marks.links), marks.links, textOf(blocks))
+        }
+
+        /** Into a code block the text goes as it is, tabs and empty lines too. */
+        private fun ofCode(text: String, links: LinkTable): PasteSlice {
+            val code = text.withPlainLineEnds().withWholeCharacters()
+            return PasteSlice(listOf(Block(EditorBlock.Code(), code, IntArray(code.length) { if (code[it] == '\n') MarkBits.BREAK else 0 })), links)
         }
 
         private fun textOf(blocks: List<Block>) = blocks.joinToString("") { it.text }
@@ -69,8 +77,8 @@ class PasteSlice internal constructor(
     }
 }
 
-/** The marks plain text takes where it is pasted, from [EditorEngine.pasteMarks]. With none, plain. */
-class PasteMarks internal constructor(internal val bits: Int, internal val links: LinkTable) {
+/** The marks plain text takes where it is pasted, from [EditorEngine.pasteMarks]. With none, plain. In a code block a paste is always its plain text. */
+class PasteMarks internal constructor(internal val bits: Int, internal val links: LinkTable, internal val isInCode: Boolean = false) {
     constructor() : this(0, LinkTable())
 }
 

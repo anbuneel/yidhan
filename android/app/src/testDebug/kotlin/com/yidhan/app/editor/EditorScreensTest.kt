@@ -96,6 +96,13 @@ class EditorScreensTest {
                     tl(done("Read ${a("the page")}, <u>all</u> of <code>it</code> <mark>today</mark>"), task("Then ${a("write")}")) + "<p>\u05E9\u05DC\u05D5\u05DD <mark>\u05E2\u05D5\u05DC\u05DD abc</mark> \u05D8\u05D5\u05D1</p><p>one <mark>two \u05E9\u05DC\u05D5\u05DD</mark></p>"
                 Page(rememberOpenNote(remember { openedNote(html, "Marks") }, RecordingNoteStore()) { null })
             },
+            "quotes, code and rules" to {
+                val html = "<p>Before the quote.</p><blockquote><p>A quoted paragraph that runs long enough to wrap on to a second line, with <strong>bold</strong> and <code>code</code>.</p>" +
+                    "<p>Another.</p><ul><li><p>A bullet in it</p></li></ul><blockquote><h3>A quote in it</h3><p>Deeper</p></blockquote></blockquote>" +
+                    "<p>Between.</p><pre><code>if (a) {\n\tb()\n}\nfunction withANameLongEnough(toWrap, onToASecondLine) {}</code></pre><p>Above the rule.</p><hr><p>Below it.</p>" +
+                    "<h2>A heading</h2><blockquote><pre><code>code in a quote</code></pre></blockquote><blockquote><p>\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD</p></blockquote><p></p>"
+                Page(rememberOpenNote(remember { openedNote(html, "Blocks") }, RecordingNoteStore()) { null })
+            },
             "link dialog" to { LinkDialog(EditorLinkTarget(TextSelection(0, 3), "https://a.example/page"), onSave = {}, onClose = {}) },
             "failed save" to {
                 val open = rememberOpenNote(remember { openedNote("<p>Words that are only here.</p><ul><li><p>milk</p></li><li><p>bread</p></li></ul><p></p>", "A title long enough to run on to a second line") }, RecordingNoteStore()) { null }
