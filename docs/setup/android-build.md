@@ -125,6 +125,11 @@ input connection, not with a real keyboard, so try the **Editor** entry by hand 
 `LibraryExportTest` reads `swift-export-files.json`, which the web's importer checks
 (`src/utils/swiftExportImport.test.ts`): the same notes must give the same bytes here. After
 the iPhone's exporter changes, rewrite that file first (`docs/setup/ios-build.md`).
+`AccountExportTest` does the same with `swift-markdown-account-exports.json`.
+
+`MarkdownExportTest` checks the web's own output, `web-markdown-export.json`, written by
+`node scripts/markdown-export-fixture.mjs`. The converter is a list of regular expressions, and
+Android's are not the JVM's, so `MarkdownDeviceTest` checks the same file on an emulator.
 
 Robolectric has no PDF writer, so the JVM tests use a stand-in (`FakePdfDocument.kt`).
 `NotePdfTest` checks the real one. It is one of the device tests under **Argon2id**, which CI

@@ -59,6 +59,9 @@ class Library(
     private val mutableState = MutableStateFlow<LibraryState>(LibraryState.Idle)
     val state: StateFlow<LibraryState> = mutableState.asStateFlow()
 
+    /** Whose notes these are. Null while the vault is locked. */
+    val userId: LowercaseUuid? get() = session.keyHolder.userId
+
     /** Its index and query go in the same call as the notes. */
     val search = LibrarySearch(scope, work)
 

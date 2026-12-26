@@ -4,6 +4,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.yidhan.app.library.LibraryTools
 import com.yidhan.core.biometric.BiometricStore
 import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.export.AccountExportDetails
+import com.yidhan.core.export.AccountLetter
 import com.yidhan.core.library.Library
 import com.yidhan.core.session.AccountDeletionGateway
 import com.yidhan.core.session.AppSession
@@ -63,8 +65,10 @@ fun testTools(library: Library, stored: MutableMap<String, String> = mutableMapO
             stored[key] = value
         }
     })
-    return LibraryTools(ApplicationProvider.getApplicationContext(), library, settings, CoroutineScope(Dispatchers.Main.immediate))
+    return LibraryTools(ApplicationProvider.getApplicationContext(), library, settings, CoroutineScope(Dispatchers.Main.immediate)) { fakeAccountDetails }
 }
+
+val fakeAccountDetails = AccountExportDetails("Fake Name", "a@example.test", emptyList(), listOf(AccountLetter("n", "fake-letter-token", null, "2026-12-01T00:00:00+00:00")))
 
 suspend fun AppSession.signInAndUnlock(account: AccountVector) {
     start().join()

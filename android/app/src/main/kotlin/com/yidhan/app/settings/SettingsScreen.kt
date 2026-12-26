@@ -54,6 +54,7 @@ import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.export.ExportController
 import com.yidhan.core.export.ExportCopy
 import com.yidhan.core.export.ExportFile
+import com.yidhan.core.export.ExportFormat
 import com.yidhan.core.export.ExportState
 import com.yidhan.core.library.LibraryCopy
 import com.yidhan.core.session.BiometricSetting
@@ -90,7 +91,7 @@ internal fun SettingsRoot(
             settings.setAutoLock(it, user)
         },
         biometrics, onBiometrics,
-        export, onExport = { exports.prepare() }, onSaveFile, onStopExport = exports::stop,
+        export, onExport = { exports.prepare(it) }, onSaveFile, onStopExport = exports::stop,
         onLetGo, onDone,
     )
 }
@@ -114,7 +115,7 @@ internal fun SettingsScreen(
     biometrics: BiometricSetting?,
     onBiometrics: (Boolean) -> Unit,
     export: ExportState,
-    onExport: () -> Unit,
+    onExport: (ExportFormat) -> Unit,
     onSaveFile: (ExportFile) -> Unit,
     onStopExport: () -> Unit,
     onLetGo: () -> Unit,
@@ -151,32 +152,32 @@ internal fun SettingsScreen(
     }
 }
 
-/** The export's one row, or the export that is running or ready. */
+/** A row for each export, or the export that is running or ready. */
 @Composable
-private fun ExportRows(state: ExportState, onExport: () -> Unit, onSaveFile: (ExportFile) -> Unit, onStop: () -> Unit) {
+private fun ExportRows(state: ExportState, onExport: (ExportFormat) -> Unit, onSaveFile: (ExportFile) -> Unit, onStop: () -> Unit) {
     when (state) {
         ExportState.Idle -> {
-            SettingsAction(ExportCopy.ACTION, onExport)
-            SettingsHint(ExportCopy.NOT_ENCRYPTED)
+            for (format in ExportFormat.entries) SettingsAction(ExportCopy.action(format), { onExport(format) })
+            SettingsHint("${ExportCopy.NOT_ENCRYPTED} ${ExportCopy.FULL_BACKUP_HINT}")
         }
-        ExportState.Preparing -> {
-            SettingsStatus(ExportCopy.PREPARING)
+        is ExportState.Preparing -> {
+            SettingsStatus(ExportCopy.preparing(state.format))
             SettingsAction(ExportCopy.CANCEL, onStop)
         }
-        ExportState.Failed -> {
-            SessionNotice(ExportCopy.FAILED)
-            SettingsAction(LibraryCopy.RETRY, onExport)
+        is ExportState.Failed -> {
+            SessionNotice(ExportCopy.failure(state))
+            SettingsAction(LibraryCopy.RETRY, { onExport(state.format) })
             SettingsAction(ExportCopy.CANCEL, onStop)
         }
         is ExportState.Ready -> {
             val files = state.export.files
-            ExportCopy.lines(state.export).forEachIndexed { index, line -> if (index == 0) SettingsStatus(line) else SettingsHint(line) }
+            ExportCopy.lines(state.export, state.format).forEachIndexed { index, line -> if (index == 0) SettingsStatus(line) else SettingsHint(line) }
             files.forEachIndexed { index, file ->
                 val isSaved = file in state.saved
                 if (isSaved) SettingsStatus(if (files.size == 1) ExportCopy.SAVED else ExportCopy.savedPart(index + 1, files.size))
                 else SettingsAction(if (files.size == 1) ExportCopy.SAVE else ExportCopy.savePart(index + 1, files.size), { onSaveFile(file) })
             }
-            if (state.saveFailed) SessionNotice(ExportCopy.FAILED)
+            if (state.saveFailed) SessionNotice(ExportCopy.SAVE_FAILED)
             SettingsAction(if (state.saved.size == files.size) ExportCopy.DONE else ExportCopy.CANCEL, onStop)
         }
     }

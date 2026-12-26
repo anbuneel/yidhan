@@ -175,6 +175,11 @@ jobs:
       - name: Run the device tests
         run: ./gradlew --console=plain :app:connectedDebugAndroidTest
 
+      # Gradle's log does not say which test failed, or why.
+      - name: Show the failures
+        if: failure()
+        run: grep -rhE -A 12 '<testcase|<failure' --include='*.xml' app/build/outputs/androidTest-results/ | grep -B 1 -A 12 '<failure' | cut -c 1-600 || true
+
       # How long an unlock takes there, and what the Argon2id self-check adds.
       - name: Show the unlock timing
         run: grep -rhoE 'UNLOCK-TIMING.*' app/build/outputs/androidTest-results | sort -u
