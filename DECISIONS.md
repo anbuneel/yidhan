@@ -19,6 +19,24 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — The browser suite runs in four shards, and each has its own test account
+
+**Status:** Active
+
+**Why:** `e2e` took 12 minutes on one runner, and every other job ended within 4. With the
+up-to-date rule and several sessions merging, a web pull request paid those 12 minutes again
+each time `main` moved. The split had been held back because shards would share one test
+account, and the cleanup deletes what the account created since its shard began.
+
+**Decision:** Four shards, one runner each. Shard N reads its own account from
+`E2E_TEST_EMAIL_N`, `E2E_TEST_PASSWORD_N` and `E2E_TEST_PASSPHRASE_N`. The unnumbered secrets
+are never passed to a test. A shard fails if any account is set and its own is not.
+
+**Trade-off:** Four accounts to make and keep, each with its own vault, where there was one.
+When this was decided no account secret was set at all, so CI ran no authenticated test; the
+shared-account risk was a future one. The split costs about three more minutes of runner
+time for setup, on a public repository where minutes are free.
+
 ## 2026-12-26 — Android unlocks without a connection, from a copy of the key records on the phone
 
 **Status:** Active
