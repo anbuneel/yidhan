@@ -16,7 +16,7 @@ import kotlinx.coroutines.withContext
 /**
  * [AuthGateway] over the Supabase auth server: email and password sign-in, sign-out, session
  * restore and a fresh read of the account. [metadataStore] and [accountSetupStore] are the
- * only ways to write; [AuthGateway] does not have them.
+ * only ways to write; [AuthGateway] does not have the second.
  */
 class SupabaseAuthGateway internal constructor(
     configuration: SupabaseConfiguration,
@@ -73,12 +73,7 @@ class SupabaseAuthGateway internal constructor(
         }
     }
 
-    /**
-     * A store for one run of a vault procedure (the migration, the key-check upgrade, the
-     * re-wrap), for [userId] only. It asks [mayWrite] immediately before it sends the write,
-     * and sends nothing if the answer is no.
-     */
-    fun metadataStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean): AccountMetadataStore =
+    override fun metadataStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean): AccountMetadataStore =
         SupabaseMetadataStore(api, sessions, metadataReader, userId, SupabaseMetadataStore.Purpose.VAULT, mayWrite)
 
     /**

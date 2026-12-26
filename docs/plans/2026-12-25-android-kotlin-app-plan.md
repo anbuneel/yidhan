@@ -250,7 +250,7 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K2-2 | Vault procedures, recovery key text, passphrase policy | Opus, high | PR | cloud | K2-1 | done, #420 |
 | K2-3 | Letters, backup envelope, key memory, three-way CI | Opus, high | PR | cloud | K2-2 | done, #423 |
 | K3-1 | Sign-in, unlock, lock, auto-lock | Opus, medium | PR | SDK | K2-2 | done, #422 |
-| K3-2 | Pull, library, locked cards, `FLAG_SECURE` | Opus, medium | PR | SDK | K3-1 | running |
+| K3-2 | Pull, library, locked cards, `FLAG_SECURE` | Opus, medium | PR | SDK | K3-1 | review, #426 |
 | K3-3 | Renderer: parser and blocks | Opus, medium | Direct after review | SDK | K1-1 | done, #415 |
 | K3-4 | Renderer: marks, lists, task lists, links | Opus, medium | Direct after review | SDK | K3-3 | done, #418 |
 | K4-1 | The editor spike | Opus, high | Draft PR | device | K1-1 | review, draft #414, phone run deferred |
@@ -263,10 +263,10 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K5-3 | Pulls, cursors, membership scans | Opus, high | PR | cloud | K5-2 | todo |
 | K5-4 | Realtime, conflicts, startup hydration | Opus, high | PR | cloud | K5-3 | todo |
 | K5-5 | Background flush, sign-out, the two-device test | Opus, high | PR | SDK | K5-4, K4-4 | todo |
-| K6-1 | Recovery-key unlock, migration, key-check upgrade | Opus, high | PR | SDK | K3-1 | review, #425 |
+| K6-1 | Recovery-key unlock, migration, key-check upgrade | Opus, high | PR | SDK | K3-1 | done, #425 |
 | K6-2 | Google and GitHub sign-in | Opus, medium | PR | SDK | K3-1 | review, #424 |
 | K6-3 | Sign in with Apple through the web flow | Opus, medium | PR | SDK | K6-2 | todo |
-| K6-4 | Account setup on the phone; deletion request and cancel | Opus, high | PR | SDK | K6-1 | todo |
+| K6-4 | Account setup on the phone; deletion request and cancel | Opus, high | PR | SDK | K6-1 | running |
 | K7-1 | Tags, pin, delete, trash | Opus, medium | Direct after review | SDK | K5-5 | todo |
 | K7-2 | Search | Opus, medium | Direct after review | SDK | K3-2 | todo |
 | K7-3 | Letters | Opus, high | PR | SDK | K5-5 | todo |
@@ -278,7 +278,7 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K8-5 | Alignment and long list items | Opus, medium | PR | SDK | K8-4 | todo |
 | K9-1 | Encrypted `.yidhan` backups | Opus, high | PR | SDK | K5-5, K2-3 | todo |
 | K9-2 | Markdown export and the full account backup | Opus, medium | PR | SDK | K7-4 | todo |
-| K10-1 | Biometric unlock | Opus, high | PR | device | K3-1 | todo |
+| K10-1 | Biometric unlock | Opus, high | PR | device | K3-1 | running |
 | K11-1 | Data safety answers, device checklist, listing | Sonnet, medium | Direct | cloud | K5-5, K6-4, K7-1, K7-3, K10-1 | todo |
 
 36 sessions. A session that runs long splits in two (K4-3 becomes K4-3a and K4-3b), and

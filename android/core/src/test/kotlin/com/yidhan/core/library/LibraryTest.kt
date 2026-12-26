@@ -1,7 +1,6 @@
 package com.yidhan.core.library
 
 import com.yidhan.core.crypto.MasterKey
-import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.AuthGatewayException
 import com.yidhan.core.session.Gate
 import com.yidhan.core.session.SessionHarness
@@ -10,7 +9,9 @@ import com.yidhan.core.session.migrated
 import com.yidhan.core.session.otherUser
 import com.yidhan.core.session.sessionTest
 import com.yidhan.core.session.someoneElse
+import com.yidhan.core.session.waysOut
 import com.yidhan.core.vault.AccountVector
+import com.yidhan.core.vault.RecoveryVector
 import com.yidhan.core.vault.VaultProcedureException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -63,19 +64,9 @@ class LibraryTest {
 
     // Leaving the unlocked state
 
-    private val waysOut: Map<String, SessionHarness.() -> Unit> = mapOf(
-        "lock" to { session.lock() },
-        "auto-lock" to {
-            session.didEnterBackground()
-            time += AppSession.DEFAULT_AUTO_LOCK
-            session.didBecomeActive()
-        },
-        "sign-out" to { session.signOut() },
-    )
-
     @Test
     fun `every way out clears the notes in the same call`() {
-        for ((name, leave) in waysOut) sessionTest {
+        for ((name, _, leave) in waysOut) sessionTest {
             val library = loaded()
             library.open(noteId(1))
             assertNotNull(library.shown.open)
@@ -90,7 +81,7 @@ class LibraryTest {
     @Test
     fun `a pull that returns after any way out is dropped`() {
         val late = listOf<() -> PulledRows>({ rows.two() }, failing(AuthGatewayException.Reason.NETWORK), failing(AuthGatewayException.Reason.SESSION_REJECTED))
-        for ((name, leave) in waysOut) for (reply in late) sessionTest {
+        for ((name, _, leave) in waysOut) for (reply in late) sessionTest {
             answer(reply)
             val gate = Gate()
             beforeAnswer = gate::pass
@@ -147,6 +138,25 @@ class LibraryTest {
         running.join()
         library.start()
         assertEquals(1, pulledFor.size)
+    }
+
+    @Test
+    fun `a recovery key alone loads nothing, and the notes come once the new passphrase is saved`() = sessionTest(RecoveryVector.account) {
+        answer({ LibraryRows(RecoveryVector.account).two() })
+        val library = library()
+        signedIn(RecoveryVector.account)
+        session.useRecoveryKey()
+        session.unlockWithRecoveryKey(RecoveryVector.recoveryKeyText).join()
+        assertEquals(Screen.NEW_PASSPHRASE, screen)
+        library.start()
+        library.load().join()
+        assertEquals(LibraryState.Idle, library.state.value)
+        assertEquals(emptyList(), pulledFor)
+
+        session.saveNewPassphrase(RecoveryVector.newPassphrase.toCharArray(), RecoveryVector.newPassphrase.toCharArray()).join()
+        assertEquals(Screen.UNLOCKED, screen)
+        library.load().join()
+        assertEquals(listOf<String?>("First fake note", "Second fake note"), library.titles)
     }
 
     // Encrypted reads fail closed
