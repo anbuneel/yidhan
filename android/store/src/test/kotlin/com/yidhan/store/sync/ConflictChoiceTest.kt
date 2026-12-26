@@ -251,6 +251,8 @@ class ConflictChoiceTest {
         assertNull(store.conflict(noteOne))
         assertEquals(2, server.notes.size)
         live()
+        // The first settles the dates the server gave.
+        pull()
         assertEquals(PullResult(), pull())
     }
 
@@ -449,6 +451,7 @@ class ConflictChoiceTest {
             assertEquals(setOf("$noteOne:$tag"), server.links)
             assertEquals(SyncStatus.SYNCED, local.syncStatus)
             live()
+            pull()
             assertEquals(PullResult(), pull())
         }
     }

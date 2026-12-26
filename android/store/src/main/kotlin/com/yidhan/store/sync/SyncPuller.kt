@@ -100,7 +100,8 @@ internal class SyncPuller(
         forItsUser {
             when (event) {
                 LiveEvent.Opened -> false
-                is LiveEvent.NoteChanged -> whole(event.row)?.let { store.takeLiveNote(checked(it), now()) } ?: false
+                is LiveEvent.NoteChanged ->
+                    !isKnown(event.row) && whole(event.row)?.let { store.takeLiveNote(checked(it), now()) } ?: false
                 is LiveEvent.NoteDeleted -> store.takeLiveDelete(event.id, now())
                 is LiveEvent.TagChanged -> store.takeLiveTag(PulledTag(event.row))
                 is LiveEvent.TagDeleted -> store.takeLiveTagDelete(event.id)
@@ -112,6 +113,9 @@ internal class SyncPuller(
     } catch (_: SyncFailureException) {
         false
     }
+
+    /** An echo. Seen before [whole], which would ask the server for each pin of a long note. */
+    private fun isKnown(row: ServerNoteRow) = row.updatedAt != null && row.updatedAt == store.note(row.id)?.serverUpdatedAtRaw
 
     /** The row, or the server's when its ciphertext was left out. Null when the note is gone by now. */
     private suspend fun whole(row: ServerNoteRow): ServerNoteRow? =

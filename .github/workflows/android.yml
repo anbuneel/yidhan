@@ -132,7 +132,8 @@ jobs:
           retention-days: 14
 
   # src/androidTest on emulators. The phone's Argon2id is native code and its AES and HMAC are
-  # Android's own, so the JVM tests above cannot show that they give the web's bytes.
+  # Android's own, so the JVM tests above cannot show that they give the web's bytes. The store's
+  # run the sync engine on Android's own SQLite, which is 3.22 on API 28.
   device-tests:
     name: device-tests (API ${{ matrix.api }})
     runs-on: ubuntu-latest
@@ -173,12 +174,12 @@ jobs:
         run: ./start-emulator.sh '${{ matrix.image }}'
 
       - name: Run the device tests
-        run: ./gradlew --console=plain :app:connectedDebugAndroidTest
+        run: ./gradlew --console=plain --continue :app:connectedDebugAndroidTest :store:connectedDebugAndroidTest
 
       # Gradle's log does not say which test failed, or why.
       - name: Show the failures
         if: failure()
-        run: grep -rhE -A 12 '<testcase|<failure' --include='*.xml' app/build/outputs/androidTest-results/ | grep -B 1 -A 12 '<failure' | cut -c 1-600 || true
+        run: grep -rhE -A 12 '<testcase|<failure' --include='*.xml' {app,store}/build/outputs/androidTest-results/ | grep -B 1 -A 12 '<failure' | cut -c 1-600 || true
 
       # How long an unlock takes there, and what the Argon2id self-check adds.
       - name: Show the unlock timing
@@ -193,5 +194,6 @@ jobs:
             android/emulator.log
             android/app/build/reports/androidTests/
             android/app/build/outputs/androidTest-results/
+            android/store/build/outputs/androidTest-results/
           if-no-files-found: ignore
           retention-days: 14

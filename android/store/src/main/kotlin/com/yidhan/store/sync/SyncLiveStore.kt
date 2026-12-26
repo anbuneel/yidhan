@@ -32,9 +32,9 @@ internal fun LocalNoteDatabase.takeLiveNote(server: ServerVersion, now: Long): B
             isWanted
         }
         local.isInConflict -> markInConflict(server.id, server, now)
-        // The echo of this device's own change, or a row that waited behind a pull.
-        server.isOlderThan(local.serverUpdatedAtRaw) || local.isSameAs(server) -> false
-        waiting.isNotEmpty() && server.updatedAt == local.serverUpdatedAtRaw -> false
+        // The echo of this device's own change, or a row that waited behind a pull. The date the
+        // server gave an edit from here comes with the next pull, as on the iPhone.
+        server.updatedAt == local.serverUpdatedAtRaw || server.isOlderThan(local.serverUpdatedAtRaw) -> false
         local.hasUnsentWords(waiting) -> {
             val isFadedUnderThem = server.deletedAt != null && local.deletedAt == null && waiting.none { it in TRASH_OPERATIONS }
             isFadedUnderThem && markInConflict(server.id, server, now)

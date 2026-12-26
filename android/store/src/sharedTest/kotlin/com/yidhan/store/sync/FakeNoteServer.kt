@@ -28,7 +28,7 @@ import com.yidhan.store.QueueOperation
 import com.yidhan.store.column
 import com.yidhan.store.database
 import com.yidhan.store.fields
-import com.yidhan.store.jvmDriver
+import com.yidhan.store.memoryDriver
 import com.yidhan.store.moveToTrash
 import com.yidhan.store.restoreFromTrash
 import com.yidhan.store.setPinned
@@ -235,9 +235,9 @@ const val BASE = "<p>base</p>"
 const val HERE = "<p>words from here</p>"
 const val THERE = "<p>words from there</p>"
 
-/** This phone, a server, and another device that writes straight to it. [phone] is for a store that is not the JVM's. */
+/** This phone, a server, and another device that writes straight to it. [phone] is for a store with a file. */
 class TwoDevices(phone: LocalNoteDatabase? = null) {
-    val driver by lazy(::jvmDriver)
+    val driver by lazy(::memoryDriver)
     val store = phone ?: database(driver)
     val server = FakeNoteServer()
     private var clock = SAVED_AT

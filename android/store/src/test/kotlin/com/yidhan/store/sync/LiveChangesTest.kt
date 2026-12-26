@@ -133,8 +133,14 @@ class LiveChangesTest {
         assertEquals(THERE, devices.localText)
         assertTrue(devices.local.pinned)
         assertEquals(listOf("note"), server.names)
-        server.remove(noteOne)
+        // Known by now, so it is not asked for again.
         assertEquals(listOf(false), devices.live(listOf(bare)))
+        assertEquals(listOf("note"), server.names)
+        // One more change, and the note is gone before it can be read.
+        devices.otherDeviceSets("pinned", JsonPrimitive(false))
+        val late = (server.changes.last() as LiveEvent.NoteChanged).row.let { LiveEvent.NoteChanged(it.copy(fields = it.fields.copy(encryptedPayload = null))) }
+        server.remove(noteOne)
+        assertEquals(listOf(false), devices.live(listOf(late)))
         assertNotNull(store.note(noteOne))
     }
 

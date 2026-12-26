@@ -60,7 +60,7 @@ internal fun LocalNoteDatabase.applyPull(pulled: PulledRows, now: Long): PullRes
 }
 
 /** Every column a pull stores is as the server has it. */
-internal fun StoredNoteRow.isSameAs(server: ServerVersion) = serverUpdatedAtRaw == server.updatedAt &&
+private fun StoredNoteRow.isSameAs(server: ServerVersion) = serverUpdatedAtRaw == server.updatedAt &&
     contentHash == server.words.contentHash && hasNoOwnWords &&
     // A create that found its row there took the version and not the metadata.
     pinned == server.pinned && deletedAt == server.deletedAt && updatedAt == server.displayUpdatedAt

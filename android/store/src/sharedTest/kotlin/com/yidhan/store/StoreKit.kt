@@ -2,24 +2,19 @@ package com.yidhan.store
 
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
-import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.store.TestAccountSetting
 import com.yidhan.core.store.fakeWrite
 import com.yidhan.core.store.noteOne
 import com.yidhan.core.store.ownUser
 import com.yidhan.core.sync.SchemaGate
-import com.yidhan.store.db.NoteTables
-import java.io.File
+
+// Shared by the JVM tests (src/test) and the device tests (src/androidTest). `memoryDriver` is in each.
 
 val testAccount = TestAccountSetting(ownUser)
 
-/** The tables on the JVM's SQLite, in memory or in [file]. */
-fun jvmDriver(file: File? = null): SqlDriver =
-    JdbcSqliteDriver(file?.let { "jdbc:sqlite:$it" } ?: JdbcSqliteDriver.IN_MEMORY).also { NoteTables.Schema.create(it).value }
-
 fun database(
-    driver: SqlDriver = jvmDriver(),
+    driver: SqlDriver = memoryDriver(),
     userId: LowercaseUuid = ownUser,
     setting: TestAccountSetting = testAccount,
     gate: SchemaGate = SchemaGate(),

@@ -79,8 +79,6 @@ class LiveChangesShouldNotFireTest {
         store.restoreFromTrash(noteOne, devices.now())
         store.removeTag(tag, noteOne, devices.now())
         devices.sync()
-        // The dates here come from the last answers, but for a display date only a pull settles.
-        devices.pull()
         assertEquals(9, server.changes.size)
         changesNothing()
         assertEquals(emptyList(), store.queueEntries())
