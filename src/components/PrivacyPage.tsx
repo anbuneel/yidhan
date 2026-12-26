@@ -144,7 +144,7 @@ export function PrivacyPage({
                   If you turn on "Remember this browser," the key also stays in the browser after you close it, until you press Lock now, sign out, or turn the setting off. We recommend it only on personal devices you trust.
                 </p>
                 <p>
-                  Notes you write in the practice space, before you have an account, are stored in your browser without encryption. They are sent only if you create an account, encrypted.
+                  Notes you write without an account are stored in your browser without encryption. When you sign up or sign in there, they are encrypted and moved into your account.
                 </p>
                 <p>
                   <strong style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>On Android and iPhone:</strong> The encryption key is in memory while your notes are open. If you turn on fingerprint or face unlock, the key is also stored on the phone, behind your fingerprint or face, until you turn that off or sign out. The apps leave your notes out of the phone's backups.

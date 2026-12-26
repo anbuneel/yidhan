@@ -16,6 +16,12 @@ describe('PrivacyPage', () => {
     expect(document.body).toHaveTextContent(/The Android and iPhone apps do not use Sentry/);
   });
 
+  // useDemoMigration runs for any signed-in user, not only a new one.
+  it('says that notes written without an account move at sign-in too, not only at sign-up', () => {
+    render(<PrivacyPage {...nav} />);
+    expect(document.body).toHaveTextContent(/When you sign up or sign in there, they are encrypted and moved into your account/);
+  });
+
   it('says that one record stays after a deletion', () => {
     render(<PrivacyPage {...nav} />);
     expect(document.body).toHaveTextContent(/One record of the deletion stays, with no end date/);
