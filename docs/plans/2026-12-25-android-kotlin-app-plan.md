@@ -249,13 +249,13 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K2-1 | Wire format, keys, key checks, note cipher and hash, Argon2id spike | Opus, high | PR | cloud | K0-1, K1-1 | done, #416 |
 | K2-2 | Vault procedures, recovery key text, passphrase policy | Opus, high | PR | cloud | K2-1 | done, #420 |
 | K2-3 | Letters, backup envelope, key memory, three-way CI | Opus, high | PR | cloud | K2-2 | running |
-| K3-1 | Sign-in, unlock, lock, auto-lock | Opus, medium | PR | SDK | K2-2 | running |
+| K3-1 | Sign-in, unlock, lock, auto-lock | Opus, medium | PR | SDK | K2-2 | review, #422 |
 | K3-2 | Pull, library, locked cards, `FLAG_SECURE` | Opus, medium | PR | SDK | K3-1 | todo |
 | K3-3 | Renderer: parser and blocks | Opus, medium | Direct after review | SDK | K1-1 | done, #415 |
 | K3-4 | Renderer: marks, lists, task lists, links | Opus, medium | Direct after review | SDK | K3-3 | done, #418 |
 | K4-1 | The editor spike | Opus, high | Draft PR | device | K1-1 | review, draft #414, phone run deferred |
-| K4-2 | Schema model, serializer, fidelity gate, headless Tiptap gate | Opus, high | PR | cloud | K3-4 | review, #421 |
-| K4-3 | Text view: paragraphs, headings, bold, italic | Opus, medium | PR | SDK | K4-2 | todo |
+| K4-2 | Schema model, serializer, fidelity gate, headless Tiptap gate | Opus, high | PR | cloud | K3-4 | done, #421 |
+| K4-3 | Text view: paragraphs, headings, bold, italic | Opus, medium | PR | SDK | K4-2 | running |
 | K4-4 | Flat lists, paste, title, failed saves | Opus, medium | PR | SDK | K4-3 | todo |
 | K4-5 | Notes and queue tables, encrypted autosave, test-account switch | Opus, high | PR | cloud | K2-3, K3-2 | todo |
 | K5-1 | Schema guard, queue, batches, retries | Opus, high | PR | cloud | K4-5 | todo |

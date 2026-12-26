@@ -22,16 +22,13 @@
  * Every case in both files is synthetic.
  */
 
-import { render, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Editor as HeadlessEditor } from '@tiptap/core';
-import type { Editor } from '@tiptap/react';
 import type { Schema } from '@tiptap/pm/model';
-import { TextSelection } from '@tiptap/pm/state';
-import { RichTextEditor } from './RichTextEditor';
 import { sanitizeHtml } from '../utils/sanitize';
+import { mountEditor, touch } from '../test/noteEditorMount';
 import {
   editorStoredFormAfter,
   editorStoredForms,
@@ -66,14 +63,6 @@ const webCorpus = JSON.parse(fixture('web-note-html.json')) as { schemaMarkOrder
 const swiftCases = (JSON.parse(fixture('swift-note-html.json')) as { cases: SwiftCase[] }).cases;
 const utf8Hex = (text: string) => Buffer.from(text, 'utf8').toString('hex');
 
-async function mountEditor(content: string) {
-  const ready = vi.fn<(editor: Editor) => void>();
-  const onChange = vi.fn<(html: string) => void>();
-  const view = render(<RichTextEditor content={content} onChange={onChange} onEditorReady={ready} />);
-  await waitFor(() => expect(ready).toHaveBeenCalled());
-  return { editor: ready.mock.calls[0][0], onChange, unmount: view.unmount };
-}
-
 /**
  * `sanitizeHtml` rewrites a task item's checkbox: Tiptap writes `checked="checked"` and no
  * `disabled`, the stored form has `checked=""` and `disabled=""`. So for a task list the
@@ -87,12 +76,6 @@ function checkboxStoredForm(raw: string): string {
 }
 
 const hasTaskList = (html: string) => html.includes('data-type="taskList"');
-
-/** A transaction with no edit, then a caret move to the end: what opening a note does. */
-function touch(editor: Editor): void {
-  editor.view.dispatch(editor.state.tr.setMeta('noteHtmlContract', 'no edit'));
-  editor.view.dispatch(editor.state.tr.setSelection(TextSelection.atEnd(editor.state.doc)));
-}
 
 /** The parts of a schema that decide what parses and what `getHTML()` writes. */
 function schemaShape(schema: Schema) {
