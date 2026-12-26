@@ -1,5 +1,6 @@
 package com.yidhan.app.library
 
+import android.database.sqlite.SQLiteDatabase
 import com.yidhan.app.session.AccountGateway
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.library.LibraryFailure
@@ -10,6 +11,7 @@ import com.yidhan.core.session.SessionState.Screen
 import com.yidhan.core.session.UnsentWork
 import com.yidhan.core.vault.webAccount
 import java.io.File
+import java.time.Instant
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -160,6 +162,26 @@ class SignOutTest {
         restart(isRemembered = true)
         app.pass()
         assertEquals(1L, app.waiting)
+    }
+
+    /** "Delete all" writes off the main thread. A sign-out that counts too early would delete the files with it unsent. */
+    @Test
+    fun `a sign-out in the middle of Delete all waits for it, and asks about what it left to send`() {
+        server.put(app.rows.note(1, "One", deletedAt = Instant.now().toString()))
+        app.unlock()
+        app.goOnline(false)
+        val other = SQLiteDatabase.openDatabase(app.database.path, null, SQLiteDatabase.OPEN_READWRITE)
+        other.beginTransaction()
+        app.notes.actions.deletePermanently(listOf(noteId(1)))
+        app.pass()
+        val asking = session.requestSignOut()
+        app.pass()
+        assertEquals(Screen.UNLOCKED, session.state.value.screen)
+        other.endTransaction()
+        other.close()
+        app.wait { asking.join() }
+        assertEquals(UnsentWork.Notes(1), question)
+        assertEquals(Screen.UNLOCKED, session.state.value.screen)
     }
 
     @Test

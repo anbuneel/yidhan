@@ -64,6 +64,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -509,15 +510,21 @@ class SyncedNotes(
 
     /**
      * As [change], for a change of many rows, which would hold up the main thread. [body] runs where the
-     * disk is read. Make it one transaction: a lock can come while it runs. When it does, or the caller is
-     * cancelled, [onDone] does not run. It is told the result before anything else happens.
+     * disk is read. Make it one transaction: a lock can come while it runs. A sign-out waits for it, and
+     * counts what it left to send.
+     *
+     * Neither a lock nor a cancelled caller stops it, or keeps [onDone] from being told what it wrote. A
+     * [body] that should then write nothing has to throw.
      */
     internal suspend fun <R> changeMany(body: (LocalNoteDatabase) -> R, onDone: (R) -> Unit = {}): R {
         val store = openStore ?: throw LocalStoreException(LocalStoreException.Reason.WRONG_USER)
-        val result = withContext(work) { body(store) }
-        onDone(result)
-        if (openStore === store) changed(note = null)
-        return result
+        return withContext(NonCancellable) {
+            val result = stores.use(store, body)
+            onDone(result)
+            // Behind a lock it is left to the background, as the lock did with what waited then.
+            if (openStore === store) changed(note = null) else sendLater()
+            result
+        }
     }
 
     private fun changed(note: LowercaseUuid?) {

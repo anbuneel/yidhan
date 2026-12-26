@@ -145,6 +145,12 @@ internal class NoteStores(
         return Opened(store, engine, LiveUpdates(engine, servers.live), runs, StoredConflicts(store, engine, held), servers.letters).also { current = it }
     }
 
+    /** Runs [body] on [store], which nothing closes or deletes meanwhile. Throws when that has happened already. */
+    suspend fun <R> use(store: LocalNoteDatabase, body: (LocalNoteDatabase) -> R): R = alone {
+        if (current?.store !== store) throw LocalStoreException(LocalStoreException.Reason.WRONG_USER)
+        body(store)
+    }
+
     /** What [userId]'s files hold that the server does not. [kept] is a note whose words no save could store, when that is known. */
     suspend fun unsent(userId: LowercaseUuid, kept: LowercaseUuid?): UnsentWork = alone { unsentNow(userId, kept) }
 

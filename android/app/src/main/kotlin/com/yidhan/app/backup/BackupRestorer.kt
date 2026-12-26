@@ -224,9 +224,12 @@ class BackupRestorer(
                     }
                 },
             ) { result ->
-                // It is written. Whatever goes wrong from here on, the reader is not told otherwise.
-                drop()
-                mutableState.value = RestoreState.Done(result)
+                // It is written. Whatever goes wrong from here on, the reader is not told otherwise. That is
+                // so after a lock or a cancel that came too late, unless another restore has begun.
+                if (writeEnd === end || state.value == RestoreState.Idle) {
+                    drop()
+                    mutableState.value = RestoreState.Done(result)
+                }
             }
             library.deviceChanged()
             state.value

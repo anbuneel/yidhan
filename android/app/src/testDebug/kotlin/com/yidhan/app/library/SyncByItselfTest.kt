@@ -1,5 +1,6 @@
 package com.yidhan.app.library
 
+import android.database.sqlite.SQLiteDatabase
 import android.os.SystemClock
 import com.yidhan.core.conflict.ConflictChoice
 import com.yidhan.core.crypto.LowercaseUuid
@@ -12,6 +13,7 @@ import com.yidhan.core.sync.SchemaVersionRead
 import com.yidhan.core.vault.webAccount
 import com.yidhan.store.SyncStatus
 import com.yidhan.store.sync.dismissConflict
+import java.time.Instant
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -416,6 +418,24 @@ class SyncByItselfTest {
         assertEquals(listOf("insert ${noteId(1)}"), server.writes)
         app.unlockAgain()
         assertEquals(listOf<String?>("One"), app.titles)
+    }
+
+    @Test
+    fun `what Delete all writes behind a lock is left to the background too`() {
+        server.put(note(1, "One").copy(deletedAt = Instant.now().toString()))
+        app.unlock()
+        // Holds up the write until the vault has locked.
+        val other = SQLiteDatabase.openDatabase(app.database.path, null, SQLiteDatabase.OPEN_READWRITE)
+        other.beginTransaction()
+        notes.actions.deletePermanently(listOf(noteId(1)))
+        app.pass()
+        app.session.lock()
+        assertFalse(app.sends.isScheduled)
+        other.endTransaction()
+        other.close()
+        app.until { app.sends.isScheduled }
+        assertTrue(send())
+        assertEquals(emptySet(), server.notes.keys.toSet())
     }
 
     @Test
