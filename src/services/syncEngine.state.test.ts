@@ -16,10 +16,9 @@ vi.mock('../lib/encryption', async () => (await import('../test/syncEngineMocks'
 vi.mock('./encryptedNotes', async () => (await import('../test/syncEngineMocks')).encryptedNotesMock);
 vi.mock('./noteTagSync', async () => (await import('../test/syncEngineMocks')).noteTagSyncMock);
 
-import { isPendingMutation, addPendingMutation, removePendingMutation, clearSyncState, isSyncInProgress, buildQueueBatches, invalidateSyncPullCursors } from './syncEngine';
+import { isPendingMutation, addPendingMutation, removePendingMutation, clearSyncState, isSyncInProgress, buildQueueBatches } from './syncEngine';
 import { mapSyncOutcome } from '../hooks/useSyncEngine';
-import { MIGRATION_SYNC_SENTINEL, getOfflineDb } from '../lib/offlineDb';
-import { TEST_USER_ID, buildEntry, buildResult, dataError, membershipError } from '../test/syncEngineTestKit';
+import { buildEntry, buildResult, dataError, membershipError } from '../test/syncEngineTestKit';
 
 describe('syncEngine', () => {
   beforeEach(() => {
@@ -97,69 +96,6 @@ describe('syncEngine', () => {
         clearSyncState();
         clearSyncState(); // idempotent — safe to call multiple times
       }).not.toThrow();
-    });
-  });
-
-  describe('invalidateSyncPullCursors', () => {
-    it('resets synced note and tag cursors to the migration sentinel', async () => {
-      const db = getOfflineDb(TEST_USER_ID);
-      await db.notes.put({
-        id: 'note-synced',
-        userId: TEST_USER_ID,
-        title: '',
-        content: '',
-        pinned: false,
-        deletedAt: null,
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-        syncStatus: 'synced',
-        lastSyncedAt: 1234,
-        serverUpdatedAt: 1234,
-        localUpdatedAt: 1234,
-        encryptedPayload: 'ciphertext-note-synced',
-        encryptionIv: 'iv-note-synced',
-        encryptionVersion: 1,
-        contentHash: 'hash-note-synced',
-      });
-      await db.notes.put({
-        id: 'note-pending',
-        userId: TEST_USER_ID,
-        title: '',
-        content: '',
-        pinned: false,
-        deletedAt: null,
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-        syncStatus: 'pending',
-        lastSyncedAt: 9999,
-        serverUpdatedAt: 9999,
-        localUpdatedAt: 9999,
-        encryptedPayload: 'ciphertext-note-pending',
-        encryptionIv: 'iv-note-pending',
-        encryptionVersion: 1,
-        contentHash: 'hash-note-pending',
-      });
-      await db.tags.put({
-        id: 'tag-synced',
-        userId: TEST_USER_ID,
-        name: 'Tag',
-        color: 'gold',
-        createdAt: Date.now(),
-        syncStatus: 'synced',
-        lastSyncedAt: 5678,
-        serverUpdatedAt: 5678,
-        localUpdatedAt: 5678,
-      });
-
-      await invalidateSyncPullCursors(TEST_USER_ID);
-
-      const syncedNote = await db.notes.get('note-synced');
-      const pendingNote = await db.notes.get('note-pending');
-      const syncedTag = await db.tags.get('tag-synced');
-
-      expect(syncedNote?.lastSyncedAt).toBe(MIGRATION_SYNC_SENTINEL);
-      expect(pendingNote?.lastSyncedAt).toBe(9999);
-      expect(syncedTag?.lastSyncedAt).toBe(MIGRATION_SYNC_SENTINEL);
     });
   });
 });

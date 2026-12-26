@@ -439,6 +439,22 @@ describe('a choice made on the conflict screen', () => {
     expect(await conflictsToOffer(USER)).toEqual([]);
   });
 
+  it('keeps both under a title of 200 characters, and the copy can be saved again', async () => {
+    const id = await syncedNote();
+    await otherDeviceWrites(id);
+    await updateEncryptedNote(USER, id, 'x'.repeat(200), HERE, keys);
+    await sync();
+    const [conflict] = await conflictsToOffer(USER, id);
+    await resolveConflict(USER, conflict, 'both', keys);
+
+    const copy = (await db.notes.toArray()).find((note) => note.id !== id)!;
+    const { title, content } = await decryptNote(copy.id, USER, { ciphertext: copy.encryptedPayload!, iv: copy.encryptionIv! }, keys.encryptionKey);
+    expect({ title, content }).toEqual({ title: `${'x'.repeat(193)} (copy)`, content: HERE });
+    await updateEncryptedNote(USER, copy.id, title, '<p>more</p>', keys);
+    await sync();
+    expect(await serverText(copy.id)).toBe('<p>more</p>');
+  });
+
   it.each(['local', 'server', 'both'] as const)(
     '%s does not lose a third edit this device has not heard of',
     async (choice) => {

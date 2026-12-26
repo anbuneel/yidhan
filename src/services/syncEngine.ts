@@ -8,11 +8,11 @@
 import { Capacitor } from '@capacitor/core';
 import { Network } from '@capacitor/network';
 import { clearPullMarks, movePullMark, readPullMark } from './pullMarks';
+import { dbNoteToLocal, dbTagToLocal } from './serverRows';
 import { markNoteTagSynced, reconcileNoteTags } from './noteTagSync';
 import { supabase, fetchAllPaginated } from '../lib/supabase';
 import {
   getOfflineDb,
-  MIGRATION_SYNC_SENTINEL,
   type SyncQueueEntry,
   type LocalNote,
   type LocalTag,
@@ -193,7 +193,7 @@ function isEncryptedLocalNote(note: LocalNote): boolean {
   return hasEmptyPlaintextColumns(note) && hasRequiredCamelEncryptionFields(note);
 }
 
-function getDisplayUpdatedAt(
+export function getDisplayUpdatedAt(
   note: Pick<ServerNoteVersion, 'updated_at' | 'display_updated_at'>
 ): string {
   return note.display_updated_at ?? note.updated_at;
@@ -709,7 +709,6 @@ async function takeServerRow(
   row: Database['public']['Tables']['notes']['Row']
 ): Promise<void> {
   const db = getOfflineDb(userId);
-  const serverTime = new Date(row.updated_at).getTime();
   await db.transaction('rw', [db.notes, db.syncQueue, db.conflicts], async () => {
     const note = await db.notes.get(noteId);
     if (!note) return;
@@ -725,20 +724,13 @@ async function takeServerRow(
     // Their push compares with this row itself.
     if (hasUnsentWords(note, waiting)) return;
 
-    await db.notes.update(noteId, {
-      encryptedPayload: row.encrypted_payload,
-      encryptionIv: row.encryption_iv,
-      encryptionVersion: row.encryption_version,
-      contentHash: row.content_hash,
-      confirmedContentHash: row.content_hash,
-      lastSyncedAt: serverTime,
-      serverUpdatedAt: serverTime,
+    await db.notes.put({
+      ...note,
+      ...dbNoteToLocal(row, userId),
+      localUpdatedAt: note.localUpdatedAt,
       // Another pin, fade or restore made here is newer than the row's.
-      ...(waiting.length > 0 ? { syncStatus: 'pending' as const } : {
-        syncStatus: 'synced' as const,
-        pinned: row.pinned,
-        deletedAt: row.deleted_at === null ? null : new Date(row.deleted_at).getTime(),
-        updatedAt: new Date(getDisplayUpdatedAt(row)).getTime(),
+      ...(waiting.length > 0 && {
+        syncStatus: 'pending', pinned: note.pinned, deletedAt: note.deletedAt, updatedAt: note.updatedAt,
       }),
     });
   });
@@ -1376,22 +1368,9 @@ async function processBatchWithLimit(
   return results;
 }
 
-export async function invalidateSyncPullCursors(userId: string): Promise<void> {
-  const db = getOfflineDb(userId);
-
-  await db.transaction('rw', [db.notes, db.tags, db.meta], async () => {
-    await clearPullMarks(userId);
-
-    await db.notes
-      .where('syncStatus')
-      .equals('synced')
-      .modify({ lastSyncedAt: MIGRATION_SYNC_SENTINEL });
-
-    await db.tags
-      .where('syncStatus')
-      .equals('synced')
-      .modify({ lastSyncedAt: MIGRATION_SYNC_SENTINEL });
-  });
+/** Make the next pull read everything again, after a live change could not be stored. */
+export function invalidateSyncPullCursors(userId: string): Promise<void> {
+  return clearPullMarks(userId);
 }
 
 async function processQueuedEntryAndPersist(
@@ -1649,33 +1628,10 @@ function isSameNote(local: LocalNote, incoming: LocalNote): boolean {
  */
 async function takePulledNote(
   userId: string,
-  serverNote: Database['public']['Tables']['notes']['Row']
+  serverNote: Database['public']['Tables']['notes']['Row'],
+  incoming: LocalNote
 ): Promise<'stored' | 'kept' | 'left'> {
   const db = getOfflineDb(userId);
-  // Use server timestamp for lastSyncedAt (not Date.now())
-  const serverTime = new Date(serverNote.updated_at).getTime();
-  const incoming: LocalNote = {
-    id: serverNote.id,
-    userId,
-    title: '',
-    content: '',
-    pinned: serverNote.pinned ?? false,
-    deletedAt: serverNote.deleted_at
-      ? new Date(serverNote.deleted_at).getTime()
-      : null,
-    createdAt: new Date(serverNote.created_at).getTime(),
-    updatedAt: new Date(getDisplayUpdatedAt(serverNote)).getTime(),
-    syncStatus: 'synced',
-    lastSyncedAt: serverTime,
-    serverUpdatedAt: serverTime,
-    localUpdatedAt: serverTime,
-    encryptedPayload: serverNote.encrypted_payload ?? null,
-    encryptionIv: serverNote.encryption_iv ?? null,
-    encryptionVersion: serverNote.encryption_version ?? null,
-    contentHash: serverNote.content_hash ?? null,
-    confirmedContentHash: serverNote.content_hash ?? null,
-  };
-
   // One transaction, so a save cannot land between the read and the write.
   return db.transaction('rw', [db.notes, db.syncQueue, db.conflicts], async () => {
     const local = await db.notes.get(serverNote.id);
@@ -1689,7 +1645,7 @@ async function takePulledNote(
       if (local.syncStatus === 'conflict') await updateStoredConflict(userId, serverNote);
       if (hasUnsentWords(local, queued)) return 'kept';
       if (queued.length > 0) return 'left';
-      if (serverTime < (local.lastSyncedAt ?? 0) || isSameNote(local, incoming)) return 'kept';
+      if (incoming.lastSyncedAt! < (local.lastSyncedAt ?? 0) || isSameNote(local, incoming)) return 'kept';
     }
 
     await db.notes.put(incoming);
@@ -1727,12 +1683,9 @@ async function doPullRemoteChanges(userId: string): Promise<PullResult> {
   // or deleted. A row whose ciphertext will not open is not one; it is stored and shows locked.
   const plaintext = updatedNotes.find((note) => !isEncryptedServerNote(note));
   if (plaintext) {
-    const error = createPlaintextServerNoteError(plaintext.id);
-    console.error('Pull stopped:', error);
-    return {
-      pulledNotes, pulledTags, deletedNotes, deletedTags,
-      errors: [{ entity: 'notes', operation: 'data', error }],
-    };
+    errors.push({ entity: 'notes', operation: 'data', error: createPlaintextServerNoteError(plaintext.id) });
+    console.error('Pull stopped:', errors[0].error);
+    return { pulledNotes, pulledTags, deletedNotes, deletedTags, errors };
   }
 
   if (notesError) {
@@ -1741,16 +1694,18 @@ async function doPullRemoteChanges(userId: string): Promise<PullResult> {
   }
 
   // Always process whatever data was fetched (even partial on mid-pagination error)
+  const times: number[] = [];
   let oldestLeft = Infinity;
   for (const serverNote of updatedNotes) {
-    const outcome = await takePulledNote(userId, serverNote);
+    const incoming = dbNoteToLocal(serverNote, userId);
+    const time = incoming.serverUpdatedAt!;
+    times.push(time);
+    const outcome = await takePulledNote(userId, serverNote, incoming);
     if (outcome === 'stored') pulledNotes++;
-    if (outcome === 'left') oldestLeft = Math.min(oldestLeft, new Date(serverNote.updated_at).getTime());
+    if (outcome === 'left') oldestLeft = Math.min(oldestLeft, time);
   }
   // A read that failed part way moves nothing: rows are paged by id, so any could be missing.
-  if (!notesError) {
-    await movePullMark(userId, 'notes', updatedNotes.map((note) => new Date(note.updated_at).getTime()), oldestLeft);
-  }
+  if (!notesError) await movePullMark(userId, 'notes', times, oldestLeft);
 
   errors.push(...await openUnstoredConflicts(userId));
 
@@ -1813,48 +1768,23 @@ async function doPullRemoteChanges(userId: string): Promise<PullResult> {
   }
 
   // Process fetched tags — only count actually-changed tags
-  const tagTimes: number[] = [];
-  for (const serverTag of tagPullData || []) {
-    // Use updated_at for the mark when available, fall back to created_at.
-    // This keeps the mark in the same time domain as the incremental query.
-    const serverTimestamp = new Date(serverTag.updated_at ?? serverTag.created_at).getTime();
-    tagTimes.push(serverTimestamp);
-
+  const pulledTagRows = (tagPullData || []).map((serverTag) => dbTagToLocal(serverTag, userId));
+  for (const incoming of pulledTagRows) {
     // One transaction, so a rename cannot land between the read and the write.
     await db.transaction('rw', [db.tags, db.syncQueue], async () => {
-      const localTag = await db.tags.get(serverTag.id);
+      const localTag = await db.tags.get(incoming.id);
 
       // Skip if local has pending changes, or was deleted here and the delete waits
-      if (localTag?.syncStatus === 'pending') return;
-      if (!localTag && await db.syncQueue.where('entityId').equals(serverTag.id)
+      if (localTag ? localTag.syncStatus === 'pending' : await db.syncQueue.where('entityId').equals(incoming.id)
         .and((entry) => entry.entityType === 'tag' && entry.operation === 'delete').count() > 0) return;
 
       // Only count as "pulled" if data actually differs
-      const hasChanges = !localTag || localTag.name !== serverTag.name || localTag.color !== serverTag.color;
-
-      if (!hasChanges) {
-        await db.tags.update(serverTag.id, {
-          lastSyncedAt: serverTimestamp,
-          serverUpdatedAt: serverTimestamp,
-        });
-        return;
-      }
-
-      await db.tags.put({
-        id: serverTag.id,
-        userId,
-        name: serverTag.name,
-        color: serverTag.color,
-        createdAt: new Date(serverTag.created_at).getTime(),
-        syncStatus: 'synced',
-        lastSyncedAt: serverTimestamp,
-        serverUpdatedAt: serverTimestamp,
-        localUpdatedAt: serverTimestamp,
-      });
+      if (localTag?.name === incoming.name && localTag.color === incoming.color) return;
+      await db.tags.put(incoming);
       pulledTags++;
     });
   }
-  if (!tagPullError) await movePullMark(userId, 'tags', tagTimes);
+  if (!tagPullError) await movePullMark(userId, 'tags', pulledTagRows.map((tag) => tag.serverUpdatedAt!));
 
   // --- Tag membership query (deletion detection) ---
   const { data: allTagIds, error: tagMembershipError } = await fetchAllPaginated<{ id: string }>(() =>

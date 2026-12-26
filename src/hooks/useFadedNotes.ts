@@ -136,32 +136,22 @@ export function useFadedNotes({
   // `/faded` is an address now, so the fetch hangs off being *on* the route rather
   // than off the click that used to be the only way to get there. Direct entry, a
   // refresh, and Back into the view all load the same way.
-  const loadFadedNotes = useCallback(async (ownerId: string, vaultKeys: DerivedKeys) => {
-    setFadedNotesLoading(true);
+  const loadFadedNotes = useCallback(async (quietly = false) => {
+    if (!userId || !keys) return;
+    if (!quietly) setFadedNotesLoading(true);
     try {
-      setFadedNotes(await fetchDecryptedFadedNotes(ownerId, vaultKeys));
+      setFadedNotes(await fetchDecryptedFadedNotes(userId, keys));
     } catch (error) {
       console.error('Failed to fetch faded notes:', error);
       toast.error('Failed to load faded notes');
     } finally {
       setFadedNotesLoading(false);
     }
-  }, []);
-
-  const reloadFadedNotes = async () => {
-    if (!userId || !keys) return;
-    try {
-      setFadedNotes(await fetchDecryptedFadedNotes(userId, keys));
-      await refreshFadedNotesCount();
-    } catch (error) {
-      console.error('Failed to reload faded notes:', error);
-    }
-  };
+  }, [userId, keys]);
 
   useEffect(() => {
-    if (!isViewingFaded || !userId || !keys) return;
-    void loadFadedNotes(userId, keys);
-  }, [isViewingFaded, userId, keys, loadFadedNotes]);
+    if (isViewingFaded) void loadFadedNotes();
+  }, [isViewingFaded, loadFadedNotes]);
 
   return {
     fadedNotes,
@@ -169,6 +159,9 @@ export function useFadedNotes({
     handleRestoreNote,
     handlePermanentDelete,
     handleEmptyFadedNotes,
-    reloadFadedNotes,
+    reloadFadedNotes: async () => {
+      await loadFadedNotes(true);
+      await refreshFadedNotesCount();
+    },
   };
 }

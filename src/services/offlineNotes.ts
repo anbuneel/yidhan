@@ -23,6 +23,7 @@ import {
 } from '../lib/offlineDb';
 import { fetchNoteTagRows } from './noteTagSync';
 import { movePullMark } from './pullMarks';
+import { dbNoteToLocal, dbTagToLocal } from './serverRows';
 import {
   deletedServerVersion,
   hasUnsentWords,
@@ -39,10 +40,7 @@ import {
   addReliabilityBreadcrumb as addHydrationBreadcrumb,
   reportReliabilityIssue,
 } from '../utils/reliabilityTelemetry';
-import {
-  assertLaunchEncryptedAppNote,
-  assertLaunchEncryptedDbNote,
-} from '../utils/noteEncryptionInvariant';
+import { assertLaunchEncryptedAppNote } from '../utils/noteEncryptionInvariant';
 
 // Convert LocalNote to App Note
 function localNoteToNote(localNote: LocalNote, tags: Tag[] = []): Note {
@@ -72,50 +70,6 @@ function localTagToTag(localTag: LocalTag): Tag {
     color: localTag.color as TagColor,
     createdAt: new Date(localTag.createdAt),
     updatedAt: localTag.serverUpdatedAt ? new Date(localTag.serverUpdatedAt) : undefined,
-  };
-}
-
-// Convert DB Note to LocalNote
-function dbNoteToLocal(dbNote: DbNote, userId: string): LocalNote {
-  assertLaunchEncryptedDbNote(dbNote, dbNote.id, 'to cache');
-
-  // Use server timestamp for lastSyncedAt to avoid clock skew issues
-  const serverTime = new Date(dbNote.updated_at).getTime();
-  const displayTime = new Date(dbNote.display_updated_at ?? dbNote.updated_at).getTime();
-  return {
-    id: dbNote.id,
-    userId,
-    title: '',
-    content: '',
-    pinned: dbNote.pinned ?? false,
-    deletedAt: dbNote.deleted_at ? new Date(dbNote.deleted_at).getTime() : null,
-    createdAt: new Date(dbNote.created_at).getTime(),
-    updatedAt: displayTime,
-    syncStatus: 'synced',
-    lastSyncedAt: serverTime,
-    serverUpdatedAt: serverTime,
-    localUpdatedAt: serverTime,
-    encryptedPayload: dbNote.encrypted_payload ?? null,
-    encryptionIv: dbNote.encryption_iv ?? null,
-    encryptionVersion: dbNote.encryption_version ?? null,
-    contentHash: dbNote.content_hash ?? null,
-    confirmedContentHash: dbNote.content_hash ?? null,
-  };
-}
-
-// Convert DB Tag to LocalTag
-function dbTagToLocal(dbTag: DbTag, userId: string): LocalTag {
-  const serverTime = new Date(dbTag.updated_at).getTime();
-  return {
-    id: dbTag.id,
-    userId,
-    name: dbTag.name,
-    color: dbTag.color,
-    createdAt: new Date(dbTag.created_at).getTime(),
-    syncStatus: 'synced',
-    lastSyncedAt: serverTime,
-    serverUpdatedAt: serverTime,
-    localUpdatedAt: serverTime,
   };
 }
 
@@ -615,8 +569,7 @@ export async function permanentDeleteNoteOffline(
 ): Promise<boolean> {
   const db = getOfflineDb(userId);
 
-  // Delete from IndexedDB
-  const deleted = await db.transaction('rw', [db.notes, db.noteTags, db.syncQueue, db.conflicts], async () => {
+  return db.transaction('rw', [db.notes, db.noteTags, db.syncQueue, db.conflicts], async () => {
     if ((await db.notes.get(noteId))?.syncStatus === 'conflict') return false;
 
     // Remove note
@@ -632,13 +585,12 @@ export async function permanentDeleteNoteOffline(
     await db.syncQueue
       .filter((entry) => entry.entityId === noteId || isTagLinkOf(entry, { noteId }))
       .delete();
+
+    // Queue for sync (server delete), with the rest: a pull must not find the note gone here
+    // and no delete waiting, or it would bring the note back.
+    await queueSyncOperation(userId, 'delete', 'note', noteId, {});
     return true;
   });
-  if (!deleted) return false;
-
-  // Queue for sync (server delete)
-  await queueSyncOperation(userId, 'delete', 'note', noteId, {});
-  return true;
 }
 
 /**

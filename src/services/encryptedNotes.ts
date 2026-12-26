@@ -9,7 +9,7 @@
  */
 
 import type { Note, Tag } from '../types';
-import type { DerivedKeys } from '../lib/encryption';
+import type { DerivedKeys, EncryptedNote } from '../lib/encryption';
 import type { LocalNote, SyncQueueEntry } from '../lib/offlineDb';
 import { encryptNote, decryptNote } from '../lib/encryption';
 import {
@@ -166,31 +166,58 @@ function textToStore(title: string, content: string) {
   return { validatedTitle, sanitizedContent: wellFormed(sanitizeHtml(content)) };
 }
 
+/** A save's ciphertext, as the local note and the note on screen hold it. */
+const localFields = (encrypted: EncryptedNote) => ({
+  encryptedPayload: encrypted.ciphertext,
+  encryptionIv: encrypted.iv,
+  encryptionVersion: encrypted.version,
+  contentHash: encrypted.contentHash,
+});
+
+/** The same, as the queue sends it. */
+const queuedFields = (encrypted: EncryptedNote) => ({
+  encrypted_payload: encrypted.ciphertext,
+  encryption_iv: encrypted.iv,
+  encryption_version: encrypted.version,
+  content_hash: encrypted.contentHash,
+});
+
+interface NewNote {
+  title: string;
+  content: string;
+  createdAt?: Date;
+  updatedAt?: Date;
+  pinned?: boolean;
+}
+
 /**
- * Create a new encrypted note.
+ * Encrypt a new note and store it with its queue entry.
  *
  * Encrypts title/content BEFORE writing to IndexedDB — no plaintext window.
  * The note in IndexedDB and sync queue only ever contains ciphertext.
+ *
+ * `sendDates` sends the dates too, for an import that keeps its own. Without them the
+ * server sets the time it gets the note.
  */
-export async function createEncryptedNote(
+async function storeNewNote(
   userId: string,
-  title: string,
-  content: string,
+  data: NewNote,
   keys: DerivedKeys,
-  pinned = false
+  now: number,
+  sendDates: boolean
 ): Promise<Note> {
   // Validate and sanitize before encryption
-  const { validatedTitle, sanitizedContent } = textToStore(title, content);
+  const { validatedTitle, sanitizedContent } = textToStore(data.title, data.content);
 
   const db = getOfflineDb(userId);
-  const now = Date.now();
   const noteId = crypto.randomUUID();
+  const createdAt = data.createdAt?.getTime() ?? now;
+  const updatedAt = data.updatedAt?.getTime() ?? now;
+  const pinned = data.pinned ?? false;
 
   // Encrypt BEFORE any write — no plaintext touches storage
   const encrypted = await encryptNote(noteId, userId, validatedTitle, sanitizedContent, keys);
 
-  // Write note + sync queue entry in a single Dexie transaction.
-  // If the app crashes between writes, either both or neither are persisted.
   const localNote: LocalNote = {
     id: noteId,
     userId,
@@ -198,16 +225,13 @@ export async function createEncryptedNote(
     content: '',
     pinned,
     deletedAt: null,
-    createdAt: now,
-    updatedAt: now,
+    createdAt,
+    updatedAt,
     syncStatus: 'pending',
     lastSyncedAt: null,
     serverUpdatedAt: null,
     localUpdatedAt: now,
-    encryptedPayload: encrypted.ciphertext,
-    encryptionIv: encrypted.iv,
-    encryptionVersion: encrypted.version,
-    contentHash: encrypted.contentHash,
+    ...localFields(encrypted),
   };
 
   const syncEntry: SyncQueueEntry = createPendingSyncQueueEntry({
@@ -218,14 +242,17 @@ export async function createEncryptedNote(
       title: '',
       content: '',
       pinned,
-      encrypted_payload: encrypted.ciphertext,
-      encryption_iv: encrypted.iv,
-      encryption_version: encrypted.version,
-      content_hash: encrypted.contentHash,
+      ...(sendDates && {
+        createdAt: new Date(createdAt).toISOString(),
+        updatedAt: new Date(updatedAt).toISOString(),
+      }),
+      ...queuedFields(encrypted),
     },
     createdAt: now,
   });
 
+  // Write note + sync queue entry in a single Dexie transaction.
+  // If the app crashes between writes, either both or neither are persisted.
   await db.transaction('rw', db.notes, db.syncQueue, async () => {
     await db.notes.add(localNote);
     await db.syncQueue.add(syncEntry);
@@ -236,17 +263,25 @@ export async function createEncryptedNote(
     id: noteId,
     title: validatedTitle,
     content: sanitizedContent,
-    createdAt: new Date(now),
-    updatedAt: new Date(now),
+    createdAt: new Date(createdAt),
+    updatedAt: new Date(updatedAt),
     tags: [],
     pinned,
     deletedAt: null,
     syncStatus: 'pending',
-    encryptedPayload: encrypted.ciphertext,
-    encryptionIv: encrypted.iv,
-    encryptionVersion: encrypted.version,
-    contentHash: encrypted.contentHash,
+    ...localFields(encrypted),
   };
+}
+
+/** Create a new encrypted note. */
+export async function createEncryptedNote(
+  userId: string,
+  title: string,
+  content: string,
+  keys: DerivedKeys,
+  pinned = false
+): Promise<Note> {
+  return storeNewNote(userId, { title, content, pinned }, keys, Date.now(), false);
 }
 
 /**
@@ -286,10 +321,7 @@ export async function updateEncryptedNote(
     payload: {
       title: '',
       content: '',
-      encrypted_payload: encrypted.ciphertext,
-      encryption_iv: encrypted.iv,
-      encryption_version: encrypted.version,
-      content_hash: encrypted.contentHash,
+      ...queuedFields(encrypted),
     },
     createdAt: now,
   });
@@ -303,10 +335,7 @@ export async function updateEncryptedNote(
       updatedAt: now,
       localUpdatedAt: now,
       syncStatus: current?.syncStatus === 'conflict' ? 'conflict' : 'pending',
-      encryptedPayload: encrypted.ciphertext,
-      encryptionIv: encrypted.iv,
-      encryptionVersion: encrypted.version,
-      contentHash: encrypted.contentHash,
+      ...localFields(encrypted),
     });
 
     // Compact: remove previous pending updates to same note
@@ -330,10 +359,7 @@ export async function updateEncryptedNote(
     pinned: existing.pinned,
     deletedAt: existing.deletedAt ? new Date(existing.deletedAt) : null,
     syncStatus: 'pending',
-    encryptedPayload: encrypted.ciphertext,
-    encryptionIv: encrypted.iv,
-    encryptionVersion: encrypted.version,
-    contentHash: encrypted.contentHash,
+    ...localFields(encrypted),
   };
 }
 
@@ -432,18 +458,10 @@ export async function decryptNoteFromServer(
  */
 export async function createEncryptedNotesBatch(
   userId: string,
-  notesData: Array<{
-    title: string;
-    content: string;
-    createdAt?: Date;
-    updatedAt?: Date;
-    tags?: Tag[];
-    pinned?: boolean;
-  }>,
+  notesData: Array<NewNote & { tags?: Tag[] }>,
   keys: DerivedKeys,
   onProgress?: (completed: number, total: number) => void
 ): Promise<Note[]> {
-  const db = getOfflineDb(userId);
   const now = Date.now();
   const encryptedNotes: Note[] = [];
 
@@ -452,73 +470,7 @@ export async function createEncryptedNotesBatch(
     const batch = notesData.slice(i, i + BATCH_SIZE);
 
     for (const noteData of batch) {
-      const { validatedTitle, sanitizedContent } = textToStore(noteData.title, noteData.content);
-
-      const noteId = crypto.randomUUID();
-      const createdAt = noteData.createdAt?.getTime() ?? now;
-      const updatedAt = noteData.updatedAt?.getTime() ?? now;
-      const pinned = noteData.pinned ?? false;
-
-      // Encrypt BEFORE writing
-      const encrypted = await encryptNote(noteId, userId, validatedTitle, sanitizedContent, keys);
-
-      const localNote: LocalNote = {
-        id: noteId,
-        userId,
-        title: '',
-        content: '',
-        pinned,
-        deletedAt: null,
-        createdAt,
-        updatedAt,
-        syncStatus: 'pending',
-        lastSyncedAt: null,
-        serverUpdatedAt: null,
-        localUpdatedAt: now,
-        encryptedPayload: encrypted.ciphertext,
-        encryptionIv: encrypted.iv,
-        encryptionVersion: encrypted.version,
-        contentHash: encrypted.contentHash,
-      };
-
-      const syncEntry: SyncQueueEntry = createPendingSyncQueueEntry({
-        operation: 'create',
-        entityType: 'note',
-        entityId: noteId,
-        payload: {
-          title: '',
-          content: '',
-          pinned,
-          createdAt: new Date(createdAt).toISOString(),
-          updatedAt: new Date(updatedAt).toISOString(),
-          encrypted_payload: encrypted.ciphertext,
-          encryption_iv: encrypted.iv,
-          encryption_version: encrypted.version,
-          content_hash: encrypted.contentHash,
-        },
-        createdAt: now,
-      });
-
-      await db.transaction('rw', db.notes, db.syncQueue, async () => {
-        await db.notes.add(localNote);
-        await db.syncQueue.add(syncEntry);
-      });
-
-      encryptedNotes.push({
-        id: noteId,
-        title: validatedTitle,
-        content: sanitizedContent,
-        createdAt: new Date(createdAt),
-        updatedAt: new Date(updatedAt),
-        tags: [],
-        pinned,
-        deletedAt: null,
-        syncStatus: 'pending',
-        encryptedPayload: encrypted.ciphertext,
-        encryptionIv: encrypted.iv,
-        encryptionVersion: encrypted.version,
-        contentHash: encrypted.contentHash,
-      });
+      encryptedNotes.push(await storeNewNote(userId, noteData, keys, now, true));
     }
 
     if (onProgress) {
