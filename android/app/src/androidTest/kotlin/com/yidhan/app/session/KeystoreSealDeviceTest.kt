@@ -56,13 +56,13 @@ class KeystoreSealDeviceTest {
     }
 
     /**
-     * The background send reads and refreshes the sign-in then. An "atd" image, which CI uses for the
-     * newer Android, has no lock screen, so there this runs on API 28 only.
+     * The background send reads and refreshes the sign-in then. CI's image for the newer Android is a
+     * slim one made for tests ("atd"), which takes no PIN, so there this runs on API 28 only.
      */
     @Test
     fun worksWhileThePhoneIsLocked() {
         val image = "${Build.PRODUCT} ${Build.FINGERPRINT}"
-        assumeFalse("no lock screen on $image", "atd" in image)
+        assumeFalse("$image takes no PIN", Build.PRODUCT.startsWith("sdk_slim"))
         val sealed = assertNotNull(seal.seal("fake"))
         val resealed: String
         shell("locksettings set-pin $PIN")
