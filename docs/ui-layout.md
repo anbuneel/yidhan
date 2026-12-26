@@ -535,6 +535,7 @@ Pinned notes:
 - Restore returns note to library
 - "Release" permanently removes note
 - "Release all" permanently deletes all faded notes
+- A note in conflict is kept by both, and its conflict screen opens instead
 
 ## Footer (Library & Landing Page)
 

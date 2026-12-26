@@ -482,6 +482,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     handleRestoreNote,
     handlePermanentDelete,
     handleEmptyFadedNotes,
+    reloadFadedNotes,
   } = useFadedNotes({
     userId: user?.id,
     keys,
@@ -489,6 +490,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     setNotes,
     refreshFadedNotesCount,
     triggerCoalescedSync,
+    offerConflicts,
   });
 
   const handleFadedNotesClick = () => {
@@ -689,6 +691,19 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     return <LoadingFallback message="Opening a new note..." />;
   }
 
+  const editorModalProps = {
+    ...accountModalProps,
+    showTagModal,
+    editingTag,
+    onCloseTagModal: handleCloseTagModal,
+    onSaveTag: handleSaveTag,
+    onDeleteTag: handleDeleteTag,
+    keys,
+    activeConflict,
+    onConflictResolve: handleConflictResolve,
+    onConflictDismiss: handleConflictDismiss,
+  };
+
   if (view === 'faded') {
     return (
       <>
@@ -704,23 +719,18 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
         onSettingsClick={() => setShowSettingsModal(true)}
       />
       {heldSavesNotice}
-      <AppModals scope="account" {...accountModalProps} />
+      {/* A delete here can open a conflict, and settling it can change this list. */}
+      <AppModals
+        scope="editor"
+        {...editorModalProps}
+        onConflictResolve={async (choice) => {
+          await handleConflictResolve(choice);
+          await reloadFadedNotes();
+        }}
+      />
       </>
     );
   }
-
-  const editorModalProps = {
-    ...accountModalProps,
-    showTagModal,
-    editingTag,
-    onCloseTagModal: handleCloseTagModal,
-    onSaveTag: handleSaveTag,
-    onDeleteTag: handleDeleteTag,
-    keys,
-    activeConflict,
-    onConflictResolve: handleConflictResolve,
-    onConflictDismiss: handleConflictDismiss,
-  };
 
   // Library View
   if (view === 'library') {
