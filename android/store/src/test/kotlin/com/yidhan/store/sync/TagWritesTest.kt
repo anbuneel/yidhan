@@ -166,6 +166,26 @@ class TagWritesTest {
     }
 
     @Test
+    fun `a new tag renamed here first keeps its new name when another device has the old one`() {
+        for (whileSending in listOf(false, true)) test {
+            synced()
+            val own = store.createTag("Work", now())
+            store.addTag(own, noteOne, now())
+            otherDeviceTags(tagId(9), "Work")
+            if (whileSending) {
+                server.before = { if (it.name == "tagNamed") { server.before = {}; store.renameTag(own, "Job", now()) } }
+            } else {
+                store.renameTag(own, "Job", now())
+            }
+            repeat(3) { sync() }
+            assertEquals("Job", store.tag(own)?.name, "$whileSending")
+            assertEquals("Job", nameOnServer(own), "$whileSending")
+            assertEquals(setOf("$noteOne:$own"), server.links, "$whileSending")
+            assertEquals(QueueCounts(0, 0), store.queueCounts(), "$whileSending")
+        }
+    }
+
+    @Test
     fun `a tag the server has lost goes here too, with its links and their changes`() = test {
         synced()
         val tag = syncedTag("Work")

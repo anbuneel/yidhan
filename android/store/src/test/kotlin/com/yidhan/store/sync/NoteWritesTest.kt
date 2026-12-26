@@ -454,6 +454,22 @@ class NoteWritesTest {
     }
 
     @Test
+    fun `the words of a rebuild are known too, though its answer was lost`() {
+        for (change in listOf<TwoDevices.() -> Unit>({}, { driver.run("DELETE FROM syncQueue"); store.setPinned(noteOne, true, now()) })) test {
+            synced()
+            edit()
+            change()
+            server.remove(noteOne)
+            server.script("insertNote", Trouble.LostAnswer)
+            assertEquals(1, sync().failed)
+            edit("<p>more words from here</p>")
+            assertEquals(0, sync().conflicts)
+            assertEquals("<p>more words from here</p>", serverText)
+            assertEquals(SyncStatus.SYNCED, local.syncStatus)
+        }
+    }
+
+    @Test
     fun `a note with no words of its own takes the other device's`() = test {
         synced()
         edit()

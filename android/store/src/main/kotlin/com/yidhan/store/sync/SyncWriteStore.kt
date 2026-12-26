@@ -173,6 +173,7 @@ internal fun LocalNoteDatabase.waitingNameChange(tagId: LowercaseUuid): QueueSta
  */
 internal fun LocalNoteDatabase.adoptTag(ownId: LowercaseUuid, server: ServerTagRow, now: Long): Unit = write {
     val serverId = LowercaseUuid.parse(server.id) ?: refuse("Server tag id is not a UUID")
+    if (tag(ownId)?.name != server.name) retry("Tag $ownId was renamed while it was being created")
     tables.tagsQueries.insertServerTag(
         id = serverId.value,
         userId = userId.value,

@@ -175,8 +175,10 @@ class ServerSyncTransport internal constructor(
         if (server.note(id) != null) retry("Note $id exists on the server but the write returned no row")
         val local = store.note(id) ?: return SendOutcome.Processed
         if (local.isInConflict) return conflict(id, null)
+        val columns = JsonObject(local.columns() + changes)
         store.requeueLinks(id, now())
-        val row = insert(id, local.columns() + changes) ?: version(id) ?: retry("Rebuilt note $id did not appear on the server")
+        store.markSent(id, columns.hash)
+        val row = insert(id, columns) ?: version(id) ?: retry("Rebuilt note $id did not appear on the server")
         store.markRebuilt(id, row)
         return SendOutcome.Processed
     }
@@ -201,7 +203,9 @@ class ServerSyncTransport internal constructor(
     }
 
     private suspend fun createTag(entry: QueueEntry, id: LowercaseUuid) {
-        val columns = entry.tagColumns()
+        // By the name it has now. The first one can be another device's, and the tag would become
+        // that one with the rename lost.
+        val columns = store.tag(id)?.let { tagColumns(it.name, it.color) } ?: entry.tagColumns()
         val row = server.tag(id) ?: try {
             // The web deletes its tag when no row comes back. Look first.
             server.insertTag(JsonObject(mapOf("id" to JsonPrimitive(id.value)) + columns)) ?: server.tag(id)
@@ -298,9 +302,12 @@ private fun QueueEntry.words(): JsonObject {
     return JsonObject(json.filterKeys { name -> name in NOTE_COLUMNS || Metadata.entries.any { it.column == name } })
 }
 
-private fun QueueEntry.tagColumns(): JsonObject = JsonObject(
-    listOf("name", "color").associateWith { JsonPrimitive(json()[it].text ?: refuse("Malformed tag in the queue")) },
-)
+private fun QueueEntry.tagColumns(): JsonObject {
+    val (name, color) = listOf("name", "color").map { json()[it].text ?: refuse("Malformed tag in the queue") }
+    return tagColumns(name, color)
+}
+
+private fun tagColumns(name: String, color: String) = JsonObject(mapOf("name" to JsonPrimitive(name), "color" to JsonPrimitive(color)))
 
 /** The whole row, for an insert. */
 private fun StoredNoteRow.columns() = mapOf(
