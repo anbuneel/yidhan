@@ -8,6 +8,7 @@ import com.yidhan.core.library.LibraryFailure
 import com.yidhan.core.library.LibraryNote
 import com.yidhan.core.library.LibraryState
 import com.yidhan.core.library.LibraryTag
+import com.yidhan.core.settings.LibraryViewChoice
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -42,6 +43,7 @@ private val notes = listOf(
 
 val librarySamples: List<Pair<String, @Composable () -> Unit>> = listOf(
     "notes" to LibraryState.Loaded(notes),
+    "list" to LibraryState.Loaded(notes),
     "refreshing" to LibraryState.Loaded(notes, isRefreshing = true),
     "refresh failed" to LibraryState.Loaded(notes.drop(3), refreshFailure = LibraryFailure.OFFLINE),
     "reader" to LibraryState.Loaded(notes, open = garden),
@@ -50,4 +52,7 @@ val librarySamples: List<Pair<String, @Composable () -> Unit>> = listOf(
     "offline" to LibraryState.Failed(LibraryFailure.OFFLINE),
     "server error" to LibraryState.Failed(LibraryFailure.SERVER),
     "unsafe data" to LibraryState.Failed(LibraryFailure.UNSAFE_DATA),
-).map { (name, state) -> name to { LibraryScreen(state, now, onOpen = {}, onClose = {}, onLoad = {}, onLock = {}, onSignOut = {}) } }
+).map { (name, state) ->
+    val view = if (name == "list") LibraryViewChoice.LIST else LibraryViewChoice.CARDS
+    name to { LibraryScreen(state, now, onOpen = {}, onClose = {}, onLoad = {}, onLock = {}, onSignOut = {}, view = view) }
+}

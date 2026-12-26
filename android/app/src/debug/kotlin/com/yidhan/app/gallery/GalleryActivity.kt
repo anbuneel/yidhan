@@ -40,6 +40,7 @@ class GalleryActivity : ComponentActivity() {
 private val entries: List<Pair<String, @Composable () -> Unit>> =
     sessionSamples.map { (name, screen) -> "Session: $name" to screen } +
         librarySamples.map { (name, screen) -> "Library: $name" to screen } +
+        settingsSamples.map { (name, screen) -> "Settings: $name" to screen } +
         rendererSamples.map { sample -> "Renderer: ${sample.name}" to { RendererSampleScreen(sample) } }
 
 @Composable

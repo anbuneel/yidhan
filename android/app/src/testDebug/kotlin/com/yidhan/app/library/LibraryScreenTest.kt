@@ -13,6 +13,8 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -23,8 +25,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.height
 import com.yidhan.app.drawSamples
 import com.yidhan.app.gallery.librarySamples
+import com.yidhan.app.renderer.LocalReadingScale
 import com.yidhan.app.theme.YidhanTheme
 import com.yidhan.core.crypto.NoteText
 import com.yidhan.core.library.LibraryCopy
@@ -34,6 +38,8 @@ import com.yidhan.core.library.LibraryState
 import com.yidhan.core.library.LibraryTag
 import com.yidhan.core.library.noteId
 import com.yidhan.core.session.SignInCopy
+import com.yidhan.core.settings.LibraryViewChoice
+import com.yidhan.core.settings.SettingsCopy
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -60,6 +66,8 @@ class LibraryScreenTest {
 
     private val locked = LibraryNote(noteId(99), opened = null, editedAt = now)
 
+    private var view by mutableStateOf(LibraryViewChoice.CARDS)
+
     private fun show(first: LibraryState, fontScale: Float = 1f) {
         state = first
         compose.setContent {
@@ -68,6 +76,7 @@ class LibraryScreenTest {
                     LibraryScreen(
                         state, now, onOpen = { calls += "open $it" }, onClose = { calls += "close" },
                         onLoad = { calls += "load" }, onLock = { calls += "lock" }, onSignOut = { calls += "sign out" },
+                        onSettings = { calls += "settings" }, view = view, onView = { view = it },
                     )
                 }
             }
@@ -159,18 +168,55 @@ class LibraryScreenTest {
         }
     }
 
+    @Test
+    fun `a locked row opens nothing, and only its button does anything`() {
+        view = LibraryViewChoice.LIST
+        show(LibraryState.Loaded(listOf(locked, note(1))))
+        compose.onNodeWithText(LibraryCopy.LOCKED_TITLE).assertHasNoClickAction().performClick()
+        assertEquals(emptyList(), calls)
+        compose.onNodeWithText(LibraryCopy.RETRY).performClick()
+        compose.onNodeWithText("Note 1").performClick()
+        assertEquals(listOf("load", "open ${noteId(1)}"), calls)
+    }
+
     // What it does
 
     @Test
-    fun `a card opens its note, and the menu refreshes, locks and signs out`() {
+    fun `the View menu turns cards into rows and back, with one tag and one line of preview`() {
+        val tagged = note(1).copy(
+            opened = LibraryNote.Opened(NoteText("Note 1", "<p>First line</p><p>Second line</p>")),
+            tags = listOf("garden", "home", "winter").map { LibraryTag(it, it) },
+        )
+        show(LibraryState.Loaded(listOf(tagged)))
+        compose.onNodeWithText("garden · home +1", substring = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("View: Cards").performClick()
+        compose.onNode(hasText("Cards") and isSelected()).assertIsDisplayed()
+        compose.onNodeWithText("List").performClick()
+        compose.onNodeWithText("garden +2", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("First line Second line", substring = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("View: List").performClick()
+        compose.onNodeWithText("Cards").performClick()
+        compose.onNodeWithText("garden · home +1", substring = true).assertIsDisplayed()
+        assertEquals(emptyList(), calls)
+    }
+
+    @Test
+    fun `at twice the text size a row keeps its date`() {
+        view = LibraryViewChoice.LIST
+        show(LibraryState.Loaded(listOf(note(1, "A title long enough to need more than one line of a phone"))), fontScale = 2f)
+        compose.onNodeWithText("Just now", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a card opens its note, and the menu refreshes, opens settings, locks and signs out`() {
         show(LibraryState.Loaded(listOf(note(1), locked)))
         compose.onNodeWithText("Note 1").performClick()
-        for (item in listOf(LibraryCopy.REFRESH, LibraryCopy.LOCK_NOW, SignInCopy.SIGN_OUT)) {
+        for (item in listOf(LibraryCopy.REFRESH, SettingsCopy.TITLE, LibraryCopy.LOCK_NOW, SignInCopy.SIGN_OUT)) {
             compose.onNodeWithContentDescription(LibraryCopy.MENU).performClick()
             compose.onNodeWithText(item).performClick()
             compose.onAllNodesWithText(item).assertCountEquals(0)
         }
-        assertEquals(listOf("open ${noteId(1)}", "load", "lock", "sign out"), calls)
+        assertEquals(listOf("open ${noteId(1)}", "load", "settings", "lock", "sign out"), calls)
     }
 
     @Test
@@ -192,6 +238,29 @@ class LibraryScreenTest {
         show(LibraryState.Loaded(listOf(tagged)), fontScale = 2f)
         compose.onNodeWithText("Just now", substring = true, useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("a long tag name here", substring = true, useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `the reading text size changes the open note and not the library`() {
+        val notes = listOf(note(1))
+        var scale by mutableStateOf(1f)
+        state = LibraryState.Loaded(notes)
+        compose.setContent {
+            CompositionLocalProvider(LocalReadingScale provides scale) {
+                YidhanTheme(false) { LibraryScreen(state, now, {}, {}, {}, {}, {}) }
+            }
+        }
+        fun heights(vararg texts: String) = listOf(1f, 1.15f).map {
+            scale = it
+            compose.waitForIdle()
+            texts.map { text -> compose.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot().height.value }
+        }
+        val (card, cardLarge) = heights("Note 1", "Body 1")
+        assertEquals(card, cardLarge)
+        state = LibraryState.Loaded(notes, open = notes[0])
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Body 1").fetchSemanticsNodes().isNotEmpty() }
+        val (page, pageLarge) = heights("Note 1", "Body 1")
+        for ((before, after) in page zip pageLarge) assertEquals(1.15f, after / before, 0.05f)
     }
 
     @Test

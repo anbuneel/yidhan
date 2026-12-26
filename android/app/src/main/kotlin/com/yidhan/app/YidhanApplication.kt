@@ -6,9 +6,12 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.yidhan.app.crypto.NativeArgon2
+import com.yidhan.app.library.LibraryTools
+import com.yidhan.app.settings.PreferencesSettings
 import com.yidhan.core.crypto.KeyDerivation
 import com.yidhan.core.library.Library
 import com.yidhan.core.session.AppSession
+import com.yidhan.core.settings.AppSettings
 import com.yidhan.core.vault.PassphraseUnlock
 import com.yidhan.supabase.PreferencesSessionStorage
 import com.yidhan.supabase.SupabaseAuthGateway
@@ -42,11 +45,15 @@ class YidhanApplication : Application() {
             // Counts while the phone sleeps, and does not move when the clock is set.
             now = { SystemClock.elapsedRealtime().milliseconds },
             derivation = ::derivation,
+            autoLockAfter = { settings.autoLock(it).after },
         )
     }
 
     /** The open vault's notes. Here for the same reason, and gone from memory when it locks. */
     val library: Library by lazy { Library(session, gateway?.notePuller, scope) }
+
+    val settings by lazy { AppSettings(PreferencesSettings(this)) }
+    val tools by lazy { LibraryTools(this, library, settings, scope) }
 
     override fun onCreate() {
         super.onCreate()

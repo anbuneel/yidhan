@@ -1,6 +1,9 @@
 package com.yidhan.app.session
 
+import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -8,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import com.yidhan.app.LogoScreen
 import com.yidhan.app.library.LibraryRoot
+import com.yidhan.app.library.LibraryTools
 import com.yidhan.core.library.Library
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.SessionState
@@ -18,8 +22,10 @@ import kotlinx.coroutines.delay
 
 /** Shows the screen [session] is on. */
 @Composable
-fun SessionRoot(session: AppSession, library: Library) {
+fun SessionRoot(session: AppSession, library: Library, tools: LibraryTools) {
     val state by session.state.collectAsState()
+    // Here and not in settings: a lock while the file screen is open must still get its answer, to take the empty file back.
+    val files = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { tools.saver.picked(it) }
     LaunchedEffect(session) { session.start() }
     when (state.screen) {
         SessionState.Screen.NOT_CONFIGURED -> NotConfiguredScreen()
@@ -51,7 +57,19 @@ fun SessionRoot(session: AppSession, library: Library) {
                 onCancel = { session.cancelRecovery() },
             )
         }
-        SessionState.Screen.UNLOCKED -> LibraryRoot(library, onLock = { session.lock() }, onSignOut = { session.signOut() })
+        SessionState.Screen.UNLOCKED -> LibraryRoot(
+            library, checkNotNull(state.user).id, tools,
+            onSaveFile = { file ->
+                tools.saver.asking(file)
+                try {
+                    files.launch(file.name)
+                } catch (_: ActivityNotFoundException) {
+                    tools.saver.notAsked()
+                }
+            },
+            onLock = { session.lock() },
+            onSignOut = { session.signOut() },
+        )
     }
 }
 

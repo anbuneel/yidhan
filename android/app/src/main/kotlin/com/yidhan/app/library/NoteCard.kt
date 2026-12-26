@@ -68,9 +68,13 @@ private fun OpenCard(note: LibraryNote, opened: LibraryNote.Opened, now: Instant
 
 /** A note whose ciphertext did not open (`LockedNoteCard.tsx`). */
 @Composable
-private fun LockedCard(note: LibraryNote, now: Instant, onRetry: () -> Unit) = CardSheet {
+private fun LockedCard(note: LibraryNote, now: Instant, onRetry: () -> Unit) = CardSheet { LockedNote(note, now, onRetry) }
+
+/** What a locked note says, as a card and as a row. */
+@Composable
+internal fun LockedNote(note: LibraryNote, now: Instant, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     val colors = Theme.colors
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(R.drawable.ic_lock, null, colors.textTertiary, Modifier.padding(top = 2.dp).size(20.dp))
         Column {
             BasicText(LibraryCopy.LOCKED_TITLE, style = serif(18, 24, colors.textPrimary))
