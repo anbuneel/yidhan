@@ -31,6 +31,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       full_tests: ${{ steps.scope.outputs.full_tests }}
+      browser_tests: ${{ steps.scope.outputs.browser_tests }}
     steps:
       # Two commits deep: on a pull request the script compares the merge commit with its
       # parents.
@@ -45,7 +46,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          scope=$(node scripts/ci-scope.mjs) || scope=full_tests=true
+          scope=$(node scripts/ci-scope.mjs) || scope=$'full_tests=true\nbrowser_tests=true'
           echo "$scope" | tee -a "$GITHUB_OUTPUT"
 
   # Fast checks - runs on every push to main and every PR
@@ -224,8 +225,9 @@ jobs:
   # guards anything if it actually runs, hence a job rather than a manual script.
   service-worker:
     needs: scope
-    # A pull request of only files no web test reads skips this. A push to main never does.
-    if: github.event_name != 'pull_request' || needs.scope.outputs.full_tests != 'false'
+    # A pull request of only files no browser suite reads skips this: app files, docs and
+    # unit-test files. A push to main never does.
+    if: github.event_name != 'pull_request' || needs.scope.outputs.browser_tests != 'false'
     runs-on: ubuntu-24.04 # ubuntu-latest is 26.04, which Playwright cannot install Chromium on
     steps:
       - name: Checkout code
@@ -258,8 +260,9 @@ jobs:
   # Runs beside the longer e2e job, so it adds no wall-clock time.
   perf:
     needs: scope
-    # A pull request of only files no web test reads skips this. A push to main never does.
-    if: github.event_name != 'pull_request' || needs.scope.outputs.full_tests != 'false'
+    # A pull request of only files no browser suite reads skips this: app files, docs and
+    # unit-test files. A push to main never does.
+    if: github.event_name != 'pull_request' || needs.scope.outputs.browser_tests != 'false'
     runs-on: ubuntu-24.04 # ubuntu-latest is 26.04, which Playwright cannot install Chromium on
     steps:
       - name: Checkout code
@@ -317,8 +320,9 @@ jobs:
   # is using. Shard it once each shard has its own account or its own rows.
   e2e:
     needs: scope
-    # A pull request of only files no web test reads skips this. A push to main never does.
-    if: github.event_name != 'pull_request' || needs.scope.outputs.full_tests != 'false'
+    # A pull request of only files no browser suite reads skips this: app files, docs and
+    # unit-test files. A push to main never does.
+    if: github.event_name != 'pull_request' || needs.scope.outputs.browser_tests != 'false'
     runs-on: ubuntu-24.04 # ubuntu-latest is 26.04, which Playwright cannot install Chromium on
     timeout-minutes: 30
     steps:
@@ -419,4 +423,5 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           FULL_TESTS: ${{ needs.scope.outputs.full_tests }}
+          BROWSER_TESTS: ${{ needs.scope.outputs.browser_tests }}
         run: node scripts/ci-scope.mjs --gate
