@@ -537,22 +537,25 @@ private struct FadedNoteRow: View {
             Text(verbatim: NoteActionCopy.countdown(daysRemaining: FadedNoteRetention.daysRemaining(deletedAt: faded.deletedAt, now: now)))
                 .font(LibraryFonts.date)
                 .foregroundStyle(Theme.textSecondary)
-            if faded.note.syncState == .conflict {
-                Text(NoteActionCopy.resolveFirst)
+            let inConflict = faded.note.syncState == .conflict
+            if inConflict {
+                Text(NoteActionCopy.restoreToChoose)
                     .font(LibraryFonts.date)
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            HStack(spacing: 20) {
+                Button(NoteActionCopy.restore, action: onRestore)
                     .foregroundStyle(Theme.accentText)
-            } else {
-                HStack(spacing: 20) {
-                    Button(NoteActionCopy.restore, action: onRestore)
-                        .foregroundStyle(Theme.accentText)
-                        .accessibilityIdentifier("faded-restore")
+                    .accessibilityIdentifier("faded-restore")
+                // Not over a version the reader may never have seen.
+                if !inConflict {
                     Button(NoteActionCopy.deletePermanently, action: onDelete)
                         .foregroundStyle(Theme.destructive)
                         .accessibilityIdentifier("faded-delete")
                 }
-                .font(LibraryFonts.hint)
-                .buttonStyle(.borderless)
             }
+            .font(LibraryFonts.hint)
+            .buttonStyle(.borderless)
         }
         .padding(.vertical, 6)
         .accessibilityElement(children: .contain)

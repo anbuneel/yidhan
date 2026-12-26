@@ -279,8 +279,8 @@ extension LocalNoteDatabase {
     static func token(local: StoredNoteRow, conflict: StoredNoteConflict) -> NoteConflictToken {
         NoteConflictToken(
             serverDeleted: conflict.serverDeleted,
-            serverUpdatedAtRaw: conflict.serverUpdatedAtRaw,
             serverContentHash: conflict.serverContentHash,
+            serverFaded: conflict.serverDeletedAt != nil,
             localContentHash: local.contentHash,
             localUpdatedAt: local.localUpdatedAt,
             localSyncStatus: local.syncStatus

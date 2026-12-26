@@ -199,6 +199,32 @@ extension LocalNoteDatabase {
         }
     }
 
+    /// `updateStoredConflict`: a pin, trash or restore of a note in conflict went out, so
+    /// the server's row is newer than the one kept. Keeps the newest, words included:
+    /// another device may have written since. Does nothing when the conflict has ended,
+    /// when another device deleted the note, or when the kept row is newer.
+    func refreshNoteConflict(noteId: String, server: ServerNoteRow) throws {
+        try checkWritable(userId)
+        guard server.isLaunchEncrypted, let raw = server.updatedAt, let stamp = ServerStamp(raw) else { throw Failure.invalidEntry }
+        try queue.write { db in
+            guard let kept = try String.fetchOne(db, sql: "SELECT serverUpdatedAtRaw FROM noteConflicts WHERE noteId = ? AND serverDeleted = 0", arguments: [noteId]),
+                  let keptStamp = ServerStamp(kept), stamp.milliseconds >= keptStamp.milliseconds
+            else { return }
+            try db.execute(
+                sql: """
+                UPDATE noteConflicts SET
+                  serverUpdatedAtRaw = ?, serverPinned = ?, serverDeletedAt = ?, serverDisplayUpdatedAt = ?,
+                  serverEncryptedPayload = ?, serverEncryptionIv = ?, serverEncryptionVersion = ?, serverContentHash = ?
+                WHERE noteId = ?
+                """,
+                arguments: [
+                    raw, server.pinned ?? false, server.deletedAt, server.displayUpdatedAt,
+                    server.encryptedPayload, server.encryptionIv, server.encryptionVersion, server.contentHash, noteId,
+                ]
+            )
+        }
+    }
+
     /// `adoptServerMetadata`: copies metadata another device changed into the local
     /// note, unless this device has another write queued for it, which is newer intent.
     func adoptServerMetadata(noteId: String, clientMutationId: String, row: ServerNoteRow, fields: Set<NoteMetadataField>) throws {
