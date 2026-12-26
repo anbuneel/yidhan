@@ -149,6 +149,8 @@ internal class EditorSelfCheck(
             view.tap(view.totalPaddingLeft + view.layout.getPrimaryHorizontal(6), view.totalPaddingTop + view.layout.getLineBaseline(0) - 4f)
             settle(view)
             expect(true, view.selectionStart in 1 until view.length())
+            // The device's own keyboard may have taken over the word the caret is in now.
+            view.settle()
             expect(EditorSave.Unchanged, view.takeSave())
         }
         check("the title: return goes to the body and types nothing") {
