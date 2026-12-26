@@ -10,6 +10,7 @@ import kotlin.test.assertTrue
 class PasteSliceTest {
     private fun html(html: String) = saved(Typist("<p></p>").paste(html = html))
     private fun text(text: String) = saved(Typist("<p></p>").paste(text = text))
+    private fun link(href: String, text: String) = "<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"$href\">$text</a>"
     private fun saved(typist: Typist) = NoteHtmlSerializer.serializeForSave(typist.engine.document)
         .also { assertTrue(openNote(it) is NoteOpening.Editable, it) }
 
@@ -27,7 +28,7 @@ class PasteSliceTest {
 
     @Test
     fun `nothing outside the subset is stored, and its words are kept`() {
-        assertEquals("<p>a link, struck, code</p>", html("<p>a <a href=\"https://a.example\" onclick=\"x()\">link</a>, <s>struck</s>, <code>code</code></p>"))
+        assertEquals("<p>a link, x, red</p>", html("<p>a <a href=\"javascript:alert(1)\">link</a>, <a href=\"file:///x\">x</a>, <font color=\"red\">red</font></p>"))
         assertEquals("<p>said</p><p>after</p>", html("<blockquote class=\"x\"><p>said</p></blockquote><hr><p style=\"text-align:center\">after</p>"))
         assertEquals("<p>&lt;b&gt; &amp;amp; x</p>", html("&lt;b&gt; &amp;amp; <custom-tag onload=\"x\">x</custom-tag>"))
         assertEquals("<ol><li><p>a</p></li></ol><p>more</p><ol><li><p>b</p></li></ol><p></p>", html("<ol><li><p>a</p><p>more</p></li><li>b</li></ol>"))
@@ -42,7 +43,7 @@ class PasteSliceTest {
 
     @Test
     fun `a rule for marks does not run on code`() {
-        assertEquals("<p>call __init__ now</p>", html("<p>call <code>__init__</code> now</p>"))
+        assertEquals("<p>call <code>__init__</code> now</p>", html("<p>call <code>__init__</code> now</p>"))
         assertEquals("<p>call <strong>init</strong> now</p>", html("<p>call __init__ now</p>"))
     }
 
@@ -94,6 +95,52 @@ class PasteSliceTest {
         assertEquals("<p>xby</p>", saved(Typist("<p>xy</p>").at(1).paste(html = "<p data-pm-slice=\"1 1 ${context("orderedList")}\">b</p>")))
     }
 
+    // Marks and links
+
+    @Test
+    fun `a paste keeps the web's marks, and code keeps no other`() {
+        assertEquals(
+            "<p><s>a</s> <s>b</s> <u>c</u> <s><u>d</u></s> <mark>e</mark> <code>f</code> <code>g</code></p>",
+            html("<p><del>a</del> <strike>b</strike> <u>c</u> <span style=\"text-decoration: underline line-through\">d</span> <mark style=\"background: red\" data-color=\"red\">e</mark> <b><code>f</code></b> <code><i>g</i></code></p>"),
+        )
+        assertEquals("<p><mark>a</mark> <em>b</em>, <strong>c</strong> 1 == 2</p>", text("==a== _b_, __c__ 1 == 2"))
+        assertEquals("<p>see ${link("https://a.example/x?a=1&amp;b", "docs")}, <s>this</s> and <code>that</code></p>", text("see [docs](https://a.example/x?a=1&b), ~~this~~ and `that`"))
+    }
+
+    @Test
+    fun `a pasted link keeps an address the web keeps, trimmed, and its words lose any other`() {
+        assertEquals("<p>${link("https://a.example", "a")} ${link("/b", "b")} c d</p>", html("<p><a href=\" https://a.example \" class=\"x\" onclick=\"x()\">a</a> <a href=\"/b\">b</a> <a href=\" java&#10;script:x\">c</a> <a name=\"x\">d</a></p>"))
+    }
+
+    @Test
+    fun `an address over selected words links them, and any other text replaces them`() {
+        fun over(text: String?, html: String? = null) = Typist("<p>one two</p>").select(0, 3).paste(html, text)
+        val linked = over("https://a.example/x")
+        assertEquals("<p>${link("https://a.example/x", "one")} two</p>", linked.html)
+        assertEquals(TextSelection(0, 3), linked.selection)
+        assertEquals("<p>one two</p>", linked.undo().html)
+        assertEquals("<p>${link("mailto:a@example.com", "one")} two</p>", over(null, "<p>a@example.com</p>").html)
+        assertEquals("<p>see ${link("https://a.example", "https://a.example")} two</p>", over("see https://a.example").html)
+        assertEquals("<p>javascript:x two</p>", over("javascript:x").html)
+        assertEquals("<p>x${link("https://a.example", "https://a.example")}</p>", Typist("<p>x</p>").at(1).paste(text = "https://a.example").html)
+    }
+
+    @Test
+    fun `an address in a pasted code block stays plain text`() =
+        assertEquals("<p>GET https://a.example/__x__</p>", html("<pre>GET https://a.example/__x__</pre>"))
+
+    @Test
+    fun `a paste from another note's editor keeps each link's own address`() {
+        val from = Typist("<p>${link("https://a.example", "a")} ${link("https://b.example", "b")}</p>").select(0, 3)
+        val into = Typist("<p>${link("https://c.example", "c")}</p>")
+        assertEquals("<p>${link("https://c.example", "c")}${link("https://a.example", "a")} ${link("https://b.example", "b")}</p>", from.copyTo(into, 1).html)
+        // The same for a slice made for one editor and pasted in the other.
+        val slice = PasteSlice.of("<a href=\"https://a.example\">a</a>", null, from.engine.pasteMarks(TextSelection(0)))
+        val other = Typist("<p>${link("https://c.example", "c")} </p>".replace(" </p>", "</p>"))
+        other.engine.paste(slice, TextSelection(0))
+        assertEquals("<p>${link("https://a.example", "a")}${link("https://c.example", "c")}</p>", other.html)
+    }
+
     // Line ends and characters
 
     @Test
@@ -114,7 +161,7 @@ class PasteSliceTest {
 
     @Test
     fun `Markdown the editor cannot hold stays as typed`() {
-        assertEquals("<p>see [docs](https://a.example/x) and ~~this~~ and `that`</p>", text("see [docs](https://a.example/x) and ~~this~~ and `that`"))
+        assertEquals("<p>see docs</p>", text("see [docs](javascript:x)"))
         assertEquals("<p>a</p><p>---</p><p>b</p>", text("a\n\n---\n\nb"))
     }
 
@@ -130,7 +177,7 @@ class PasteSliceTest {
     @Test
     fun `plain text pasted as plain text is not Markdown`() {
         val typist = Typist("<p></p>")
-        typist.at(typist.engine.paste(PasteSlice.ofPlainText("# a\n- b", 0), TextSelection(0)))
+        typist.at(typist.engine.paste(PasteSlice.ofPlainText("# a\n- b", PasteMarks()), TextSelection(0)).end)
         assertEquals("<p># a</p><p>- b</p>", typist.html)
     }
 

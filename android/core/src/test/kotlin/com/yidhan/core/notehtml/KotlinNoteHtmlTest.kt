@@ -11,7 +11,11 @@ import com.yidhan.core.notehtml.EditableBlock.Paragraph
 import com.yidhan.core.notehtml.EditableInline.HardBreak
 import com.yidhan.core.notehtml.EditableInline.Text
 import com.yidhan.core.notehtml.EditableMark.BOLD
+import com.yidhan.core.notehtml.EditableMark.CODE
+import com.yidhan.core.notehtml.EditableMark.HIGHLIGHT
 import com.yidhan.core.notehtml.EditableMark.ITALIC
+import com.yidhan.core.notehtml.EditableMark.STRIKE
+import com.yidhan.core.notehtml.EditableMark.UNDERLINE
 import java.io.File
 import kotlin.random.Random
 import kotlin.test.Test
@@ -58,9 +62,11 @@ class KotlinNoteHtmlTest {
             " ", "  ", "\u00A0", "\t", "\n", "\r", "\u000C", "\u2028", "\u2029", "\u0000", "\u0001", "\u007F", "\u0085", "\u200B",
             "\uFEFF", "\uFFFE", "a", "&", "&amp;", "&nbsp", "<", ">", "<p>", "</p>", "<!--", "\"", "'", "e\u0301", "\uD83D\uDC4D",
         )
+        val links = listOf(null, null, "https://a.example/?a=1&b=\"2\"\u00A0c", "https://b.example", "/notes")
         fun content() = List(random.nextInt(5)) {
             val marks = EditableMark.entries.filter { random.nextBoolean() }.toSet()
-            if (random.nextInt(4) == 0) HardBreak(marks) else Text(List(random.nextInt(4)) { pieces.random(random) }.joinToString(""), marks)
+            val link = links.random(random)
+            if (random.nextInt(4) == 0) HardBreak(marks, link) else Text(List(random.nextInt(4)) { pieces.random(random) }.joinToString(""), marks, link)
         }
         fun list(depth: Int): ItemList {
             val kind = ListKind.entries.random(random)
@@ -108,6 +114,8 @@ class KotlinNoteHtmlTest {
         private val i = setOf(ITALIC)
         private val br = HardBreak()
 
+        private const val A = "https://a.example"
+        private fun a(text: String, marks: Set<EditableMark> = emptySet()) = Text(text, marks, A)
         private fun t(text: String, marks: Set<EditableMark> = emptySet()) = Text(text, marks)
         private fun p(vararg content: EditableInline) = Paragraph(content.toList())
         private fun p(text: String) = p(t(text))
@@ -155,6 +163,11 @@ class KotlinNoteHtmlTest {
             "marks/markedBreakOnly" to listOf(p(HardBreak(b + i))),
             "marks/splitRunsJoined" to listOf(p(t("a", b), t("b", b), t("", i), t("c"))),
             "marks/inHeadingAndItem" to listOf(h(2, t("a", b), t(" "), t("b", i)), ul(item(t("c", b + i)))),
+            "marks/allInOne" to listOf(p(t("a", EditableMark.entries.toSet() - CODE), t("b", setOf(UNDERLINE, HIGHLIGHT)), t("c", setOf(STRIKE))), h(3, t("d", setOf(HIGHLIGHT)))),
+            "marks/codeTakesNoOther" to listOf(p(t("a", b), t("x < y  z", setOf(CODE, BOLD)), HardBreak(setOf(CODE)), t("*b*", setOf(CODE)), t("c", i))),
+            "links/marksInside" to listOf(p(t("see "), a("one "), a("two", b + UNDERLINE), HardBreak(link = A), a("three"), t("."))),
+            "links/neighbours" to listOf(p(a("one"), Text("two", link = "$A/2"), a("three"), Text("x", setOf(CODE), A))),
+            "links/addresses" to listOf(ul(*listOf("$A/?a=1&b=2", "$A/\"q\"\u00A0'", "mailto:a@b.example", "tel:+15551234", "/notes", "ftp://x").map { item(Text(it, link = it)) }.toTypedArray())),
             "text/entities" to listOf(p("Fish & chips <3 > 2 \"quotes\" 'single'")),
             "text/markupAsText" to listOf(p("<script>alert(1)</script> &amp; &nbsp; <!-- c -->")),
             "text/controlCharacters" to listOf(p("a\u0001b\u001Fc\u007Fd\u0085e")),
@@ -222,6 +235,15 @@ class KotlinNoteHtmlTest {
                     it.at(1).paste(html = "<h2>One</h2><ul><li><b>x</b><ol><li>y</li></ol></li></ul><blockquote>quote</blockquote><pre>a\n  b</pre><table><td>1<td>2</table>")
                 }),
                 save("pastedMarkdown", Typist("<p></p>").also { it.paste(text = "# T\r\n\r\n1. a\r\n2. **b**\r\n\r\n[x](y) & <z>") }),
+                save("marksAndLinks", Typist("<p></p>").also {
+                    for (mark in listOf(UNDERLINE, STRIKE, HIGHLIGHT, CODE)) {
+                        mark(it, mark).type(mark.name.lowercase())
+                        mark(it, mark).type(" ")
+                    }
+                    it.type("example.com (www.example.org/a?b=1&c) a@example.com\n").link("https://a.example/").type(" end\n").type("words here").select(it.selection.end - 4, it.selection.end).link("tel:123")
+                }),
+                save("pastedMarks", Typist("<p></p>").also { it.paste(html = "<p><a href=\"https://a.example/?a&amp;b\">a <b>b</b></a> ==c== ~~d~~ `e` <code>__f__</code> https://b.example/x_y_z</p>") }),
+                save("pastedMarkdownMarks", Typist("<p></p>").also { it.paste(text = "- [a](https://a.example?x=1&y) ~~b~~ `c *d*`\n- [e](javascript:x)") }),
                 save("pastedText", Typist("<ul><li><p>ab</p></li></ul><p></p>").also { it.at(1).paste(text = "one\n\ttwo  _three_\n") }),
             )
         }

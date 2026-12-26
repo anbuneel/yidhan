@@ -2,7 +2,8 @@ package com.yidhan.core.notehtml
 
 // The part of the note schema the Android editor edits, as the plan's milestone K4 sets it:
 // paragraphs (empty ones too), hard breaks, headings 1 to 3, bullet and numbered lists and
-// checklists with one paragraph per item and lists nested in it, bold and italic. K8 widens it.
+// checklists with one paragraph per item and lists nested in it, the six marks, and links. K8
+// widens it.
 //
 // This is a second model beside `NoteDocument`, not a change to it. `NoteDocument` keeps
 // whatever stored HTML holds, so the reader can draw any note. This one holds only what the
@@ -59,18 +60,24 @@ const val MAX_LIST_DEPTH = 50
 sealed interface EditableInline {
     val marks: Set<EditableMark>
 
+    /** The target of the link this is in, exactly as `href` holds it, or null. [LinkHref] says which there can be. */
+    val link: String?
+
     /**
      * Text as the writer typed it. A non-breaking space is U+00A0 here and `&nbsp;` in HTML.
      * Line breaks and tabs never come from the gate; a save turns any of them into spaces.
      */
-    data class Text(val text: String, override val marks: Set<EditableMark> = emptySet()) : EditableInline
+    data class Text(val text: String, override val marks: Set<EditableMark> = emptySet(), override val link: String? = null) : EditableInline
 
     /** `<br>`. A hard break inside bold text carries bold, as it does in ProseMirror. */
-    data class HardBreak(override val marks: Set<EditableMark> = emptySet()) : EditableInline
+    data class HardBreak(override val marks: Set<EditableMark> = emptySet(), override val link: String? = null) : EditableInline
 }
 
 /**
  * The marks of a run, in the schema's order, outermost first. They are held as a set, so the
  * order the writer applied them in cannot matter: the serializer writes them in this order.
+ * A link is outside all of them. It is no mark here, because it has a value ([EditableInline.link]).
+ *
+ * [CODE] excludes every other mark and a link, as Tiptap's Code mark does. [HIGHLIGHT] has no colour.
  */
-enum class EditableMark { BOLD, ITALIC }
+enum class EditableMark { BOLD, CODE, ITALIC, STRIKE, UNDERLINE, HIGHLIGHT }

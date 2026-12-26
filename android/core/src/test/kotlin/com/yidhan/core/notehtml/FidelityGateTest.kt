@@ -23,16 +23,7 @@ class FidelityGateTest {
 
     @Test
     fun `what the web edits and Android does not yet is read-only`() {
-        val link = "<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a>"
         assertReadOnly(
-            "<p><u>x</u></p>" to MARK,
-            "<p><s>x</s></p>" to MARK,
-            "<p><code>x</code></p>" to MARK,
-            "<p><mark>x</mark></p>" to MARK,
-            "<h1><strong>a<em>b<u>c</u></em></strong></h1><p></p>" to MARK,
-            "<ul><li><p><s>x</s></p></li></ul><p></p>" to MARK,
-            "<p>$link</p>" to LINK,
-            "<p><strong>$link</strong></p>" to LINK,
             "<blockquote><p>q</p></blockquote><p></p>" to BLOCKQUOTE,
             "<pre><code>x</code></pre><p></p>" to CODE_BLOCK,
             "<p>a</p><hr><p>b</p>" to HORIZONTAL_RULE,
@@ -43,7 +34,6 @@ class FidelityGateTest {
             "<ul><li><p>a</p><h2>b</h2></li></ul><p></p>" to LIST_ITEM_CONTENT,
             "<ul><li><p>a</p><ul><li><p>b</p></li></ul><p>c</p></li></ul><p></p>" to LIST_ITEM_CONTENT,
             "${checklist(task("a", true, "<p>b</p>"))}<p></p>" to LIST_ITEM_CONTENT,
-            "${checklist(task("<u>a</u>"))}<p></p>" to MARK,
         )
     }
 
@@ -51,13 +41,69 @@ class FidelityGateTest {
     fun `one such element anywhere refuses the whole note`() {
         val plain = "<h1>T</h1><p>a <strong>b</strong></p><ul><li><p>c</p></li></ul>"
         open("$plain<p>d</p>")
-        assertReadOnly("$plain<p>d <u>e</u></p>" to MARK, "<hr>$plain<p>d</p>" to HORIZONTAL_RULE)
+        assertReadOnly("$plain<p>d <kbd>e</kbd></p>" to OTHER_ELEMENT, "<hr>$plain<p>d</p>" to HORIZONTAL_RULE)
+    }
+
+    private fun link(href: String, text: String = "x") = "<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"$href\">$text</a>"
+
+    @Test
+    fun `a link the web's editor would not write is read-only`() = assertReadOnly(
+        "<p>${link("javascript:alert(1)")}</p>" to LINK,
+        "<p>${link("java&#10;script:alert(1)")}</p>" to LINK,
+        "<p>${link("data:text/html,x")}</p>" to LINK,
+        "<p>${link("file:///x")}</p>" to LINK,
+        "<p>${link("")}</p>" to LINK,
+        "<p>${link(" https://a.example")}</p>" to LINK,
+        "<p>${link("https://a.example/<")}</p>" to LINK,
+        "<p><a href=\"javascript:alert(1)\">x</a></p>" to LINK,
+        "<p><a>x</a></p>" to LINK,
+        // Another target, rel or attribute: an import's.
+        "<p><a href=\"https://a.example\">x</a></p>" to LINK,
+        "<p>${link("https://a.example").replace("_blank", "_self")}</p>" to LINK,
+        "<p>${link("https://a.example").replace(" noreferrer", "")}</p>" to LINK,
+        "<p>${link("https://a.example").replace("<a ", "<a style=\"color: red\" ")}</p>" to LINK,
+        "<p><a href=\"https://a.example\" target=\"_blank\" rel=\"noopener noreferrer\">x</a></p>" to NOT_STORED_FORM,
+        "<p>${link("https://a.example").replace("<a ", "<a class=\"x\" ")}</p>" to NOT_STORED_FORM,
+        // Raw characters an attribute's value is stored without.
+        "<p>${link("https://a.example/?a=1&b=2")}</p>" to NOT_STORED_FORM,
+        // One safe link does not open a note with another.
+        "<p>${link("https://a.example")}</p><ul><li><p>${link("javascript:alert(1)")}</p></li></ul><p></p>" to LINK,
+        // The link is outside every mark, and code holds none.
+        "<p><strong>${link("https://a.example")}</strong></p>" to NOT_STORED_FORM,
+        "<p>${link("https://a.example", "<code>x</code>")}</p>" to NOT_STORED_FORM,
+        "<p>${link("https://a.example", "")}</p>" to NOT_STORED_FORM,
+        "<p>${link("https://a.example")}${link("https://a.example")}</p>" to NOT_STORED_FORM,
+    )
+
+    @Test
+    fun `marks in any form but the web's are read-only`() = assertReadOnly(
+        "<p><del>x</del></p>" to NOT_STORED_FORM,
+        "<p><strike>x</strike></p>" to NOT_STORED_FORM,
+        "<p><u><s>x</s></u></p>" to NOT_STORED_FORM,
+        "<p><mark><em>x</em></mark></p>" to NOT_STORED_FORM,
+        "<p><strong><code>x</code></strong></p>" to NOT_STORED_FORM,
+        "<p><code><em>x</em></code></p>" to NOT_STORED_FORM,
+        "<p><mark style=\"background-color: red\">x</mark></p>" to ATTRIBUTE,
+        "<p><mark data-color=\"red\">x</mark></p>" to NOT_STORED_FORM,
+    )
+
+    @Test
+    fun `every mark and link opens`() {
+        val a = "https://a.example"
+        for (html in listOf(
+            "<p><u>x</u> <s>y</s> <code>z</code> <mark>w</mark></p>",
+            "<h1><strong>a<em>b<s>c<u>d<mark>e</mark></u></s></em></strong></h1><p></p>",
+            "${checklist(task("<u>a</u> <code>*b*</code>", true))}<p></p>",
+            "<p>${link(a, "x <strong>y<br>z</strong>")}<strong>w</strong></p>",
+            "<p>${link(a, "one")}${link("$a/2", "two")}</p>",
+            "<p>${link("$a/?a=1&amp;b=&quot;2&quot;&nbsp;c")} ${link("/notes")} ${link("ftp://x")}</p>",
+        )) open(html)
+        val content = (open("<p>${link("$a/?a&amp;b", "<u>x</u>")}</p>").blocks.single() as EditableBlock.Paragraph).content
+        assertEquals(listOf(Text("x", setOf(EditableMark.UNDERLINE), "$a/?a&b")), content)
     }
 
     @Test
-    fun `unknown tags, attributes and script links are read-only`() = assertReadOnly(
-        "<p><a href=\"javascript:alert(1)\">x</a></p>" to LINK,
-        "<p><a>x</a></p>" to LINK,
+    fun `unknown tags and attributes are read-only`() = assertReadOnly(
         "<p><span>x</span></p>" to OTHER_ELEMENT,
         "<p><kbd>x</kbd></p>" to OTHER_ELEMENT,
         "<div><p>x</p></div>" to OTHER_ELEMENT,

@@ -6,11 +6,11 @@ package com.yidhan.core.notehtml
  * part of the schema Android edits. Each rule comes from the web code and is pinned by
  * `web-note-html.json`:
  *
- * - No attributes except a checklist's, `<br>` with no slash, nothing between tags.
+ * - No attributes except a checklist's and a link's, `<br>` with no slash, nothing between tags.
  * - `&`, `<`, `>` and U+00A0 become `&amp;`, `&lt;`, `&gt;` and `&nbsp;`. Quotes stay. This
  *   is the HTML fragment serialization algorithm, which `getHTML()` and DOMPurify both run.
- * - Marks open in the schema's order, so bold is always outside italic, and a mark stays
- *   open across neighbours that share it.
+ * - A link opens first and then the marks in the schema's order, so bold is always outside
+ *   italic. Each stays open across neighbours that share it.
  */
 object NoteHtmlSerializer {
     /**
@@ -57,17 +57,18 @@ object NoteHtmlSerializer {
      * shares, from the outside in, close the rest, then open what it adds.
      */
     private fun StringBuilder.inline(content: List<EditableInline>) {
-        val open = ArrayDeque<EditableMark>()
+        // The start tags that are open.
+        val open = ArrayDeque<String>()
         fun closeTo(depth: Int) {
-            while (open.size > depth) append("</").append(tag(open.removeLast())).append('>')
+            while (open.size > depth) append("</").append(open.removeLast().drop(1).takeWhile(Char::isAsciiLetter)).append('>')
         }
         for (node in content.normalized()) {
-            val wanted = EditableMark.entries.filter { it in node.marks }
+            val wanted = listOfNotNull(node.link?.let(::linkOpen)) + EditableMark.entries.filter { it in node.marks }.map(::startTag)
             val shared = open.zip(wanted).takeWhile { (a, b) -> a == b }.size
             closeTo(shared)
-            for (mark in wanted.drop(shared)) {
-                append('<').append(tag(mark)).append('>')
-                open.addLast(mark)
+            for (tag in wanted.drop(shared)) {
+                append(tag)
+                open.addLast(tag)
             }
             when (node) {
                 is EditableInline.Text -> appendHtmlText(node.text)
@@ -77,9 +78,20 @@ object NoteHtmlSerializer {
         closeTo(0)
     }
 
-    private fun tag(mark: EditableMark) = when (mark) {
-        EditableMark.BOLD -> "strong"
-        EditableMark.ITALIC -> "em"
+    private fun startTag(mark: EditableMark) = when (mark) {
+        EditableMark.BOLD -> "<strong>"
+        EditableMark.CODE -> "<code>"
+        EditableMark.ITALIC -> "<em>"
+        EditableMark.STRIKE -> "<s>"
+        EditableMark.UNDERLINE -> "<u>"
+        EditableMark.HIGHLIGHT -> "<mark>"
+    }
+
+    /** Tiptap's `target` and `rel`, then the address. An attribute's value escapes `"` too. [LinkHref] keeps `<` and `>` out. */
+    private fun linkOpen(href: String) = buildString {
+        append("<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"")
+        append(href.replace("&", "&amp;").replace("\"", "&quot;").replace("\u00A0", "&nbsp;"))
+        append("\">")
     }
 }
 
@@ -96,19 +108,29 @@ internal fun StringBuilder.appendHtmlText(text: String) {
     }
 }
 
-/** ProseMirror's own rules for inline content: no empty text, and neighbouring text with the same marks is one node. */
+/** ProseMirror's own rules for inline content: no empty text, neighbouring text with the same marks is one node, and code has no other mark. */
 internal fun List<EditableInline>.normalized(): List<EditableInline> {
     val result = mutableListOf<EditableInline>()
-    for (node in this) {
+    for (given in this) {
+        val node = given.withoutMarksOnCode()
         val last = result.lastOrNull()
         when {
             node is EditableInline.Text && node.text.isEmpty() -> continue
-            node is EditableInline.Text && last is EditableInline.Text && last.marks == node.marks ->
+            node is EditableInline.Text && last is EditableInline.Text && last.marks == node.marks && last.link == node.link ->
                 result[result.lastIndex] = last.copy(text = last.text + node.text)
             else -> result += node
         }
     }
     return result
+}
+
+private fun EditableInline.withoutMarksOnCode(): EditableInline {
+    if (EditableMark.CODE !in marks || marks.size == 1 && link == null) return this
+    val code = setOf(EditableMark.CODE)
+    return when (this) {
+        is EditableInline.Text -> EditableInline.Text(text, code)
+        is EditableInline.HardBreak -> EditableInline.HardBreak(code)
+    }
 }
 
 /**

@@ -8,6 +8,7 @@ import android.widget.EditText
 import android.widget.ScrollView
 import com.yidhan.core.editor.EditorBlock
 import com.yidhan.core.editor.EditorSave
+import com.yidhan.core.editor.MarkBits
 import com.yidhan.core.editor.NoteOpening
 import com.yidhan.core.editor.openNote
 import com.yidhan.core.notehtml.ListKind
@@ -43,6 +44,9 @@ internal fun task(text: String, checked: Boolean = false, lists: String = "") =
 
 internal fun done(text: String, lists: String = "") = task(text, true, lists)
 internal fun tl(vararg items: String) = "<ul data-type=\"taskList\">${items.joinToString("")}</ul>"
+
+/** A link, as the web stores it. */
+internal fun a(text: String, href: String = "https://a.example") = "<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"$href\">$text</a>"
 
 /** What a save would store now. Taking it makes it the saved version. */
 internal fun NoteEditText.saved(): String = when (val save = takeSave()) {
@@ -80,7 +84,14 @@ internal fun assertSpansAreClean(view: NoteEditText) {
     val paragraphs = (listOf(0) + ends).zip(ends + text.length)
     val spans = text.getSpans(0, text.length, BlockSpan::class.java).sortedBy(text::getSpanStart)
     assertEquals(paragraphs, spans.map { text.getSpanStart(it) to text.getSpanEnd(it) })
-    text.getSpans(0, text.length, MarkSpan::class.java).forEach { assertTrue(text.getSpanEnd(it) > text.getSpanStart(it)) }
+    val marks = text.getSpans(0, text.length, MarkSpan::class.java)
+    marks.forEach { assertTrue(text.getSpanEnd(it) > text.getSpanStart(it)) }
+    // No two of a kind overlap, so a letter is in one link. A delete can leave two that touch.
+    for (same in marks.groupBy { if (it.bit and MarkBits.LINK != 0) MarkBits.LINK else it.bit }.values) {
+        same.sortedBy(text::getSpanStart).zipWithNext().forEach { (a, b) ->
+            assertTrue(text.getSpanEnd(a) <= text.getSpanStart(b))
+        }
+    }
     val paths = spans.map { (it.block as? EditorBlock.Item)?.path }
     spans.forEachIndexed { i, span ->
         val path = paths[i] ?: return@forEachIndexed
