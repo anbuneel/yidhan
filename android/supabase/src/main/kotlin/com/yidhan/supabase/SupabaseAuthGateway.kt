@@ -1,6 +1,7 @@
 package com.yidhan.supabase
 
 import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.session.AccountDeletionGateway
 import com.yidhan.core.session.AuthGateway
 import com.yidhan.core.session.AuthGatewayException
 import com.yidhan.core.session.SignedInUser
@@ -15,7 +16,7 @@ import kotlinx.coroutines.withContext
 /**
  * [AuthGateway] over the Supabase auth server: email and password sign-in, sign-out, session
  * restore and a fresh read of the account. [metadataStore] and [accountSetupStore] are the
- * only ways to write; [AuthGateway] does not have the second.
+ * only ways to write to its metadata, and [deletion] asks for its deletion.
  */
 class SupabaseAuthGateway internal constructor(
     configuration: SupabaseConfiguration,
@@ -33,6 +34,8 @@ class SupabaseAuthGateway internal constructor(
     private val clock = nowSeconds
 
     override val metadataReader: AccountMetadataReader = SupabaseMetadataReader(api, sessions)
+
+    override val deletion: AccountDeletionGateway = SupabaseAccountDeletion(api, sessions)
 
     override suspend fun restoreSession(): SignedInUser? {
         val stored = sessions.current() ?: return null
@@ -72,11 +75,7 @@ class SupabaseAuthGateway internal constructor(
     override fun metadataStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean): AccountMetadataStore =
         SupabaseMetadataStore(api, sessions, metadataReader, userId, SupabaseMetadataStore.Purpose.VAULT, mayWrite)
 
-    /**
-     * A store for one new-account setup. It may also write `encryption_salt` and
-     * `encryption_version`, which no other store writes.
-     */
-    fun accountSetupStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean): AccountMetadataStore =
+    override fun accountSetupStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean): AccountMetadataStore =
         SupabaseMetadataStore(api, sessions, metadataReader, userId, SupabaseMetadataStore.Purpose.SETUP, mayWrite)
 }
 

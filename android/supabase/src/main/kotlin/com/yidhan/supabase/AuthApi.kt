@@ -17,6 +17,7 @@ import io.ktor.http.content.TextContent
 import java.io.IOException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -46,6 +47,31 @@ internal class AuthReply(val status: Int, private val body: String) {
     /** Error replies since API version 2024-01-01 are `{"code": "<error code>", "message": "..."}`. */
     val errorCode get() = json?.get("code").text ?: json?.get("error_code").text
     val errorMessage get() = json?.get("message").text ?: json?.get("msg").text.orEmpty()
+
+    /** The first row in a table's reply, or null when it has none. */
+    fun firstRow(): JsonObject? {
+        val rows = parsed() as? JsonArray ?: throw serverError()
+        return rows.firstOrNull()?.let { it as? JsonObject ?: throw serverError() }
+    }
+
+    /** What a database function that returns one row sent. Nothing is `null` or a row of nulls. */
+    fun returnedRow(): JsonObject? = when (val row = parsed()) {
+        JsonNull -> null
+        is JsonObject -> row.takeUnless { it.values.all { value -> value is JsonNull } }
+        else -> throw serverError()
+    }
+
+    private fun parsed(): JsonElement {
+        if (!isSuccess) throw serverError()
+        return try {
+            Json.parseToJsonElement(body)
+        } catch (_: SerializationException) {
+            throw serverError()
+        }
+    }
+
+    /** A field of an object reply. */
+    operator fun get(field: String): JsonElement? = json?.get(field)
 
     /** The session in a token reply. [userId] stands in when the reply names no user. */
     fun session(nowSeconds: Long, userId: LowercaseUuid? = null): AuthSession {
@@ -102,10 +128,27 @@ internal class AuthApi(private val configuration: SupabaseConfiguration, engine:
     suspend fun updateMetadata(accessToken: String, patch: JsonObject): AuthReply =
         send(HttpMethod.Put, "user", accessToken, JsonObject(mapOf("data" to patch)))
 
+    /** One of the project's Edge Functions. */
+    suspend fun function(accessToken: String, name: String, vararg fields: Pair<String, String>): AuthReply =
+        send(HttpMethod.Post, name, accessToken, jsonOf(*fields), service = "functions/v1")
+
+    /** One of the database's functions, through PostgREST. */
+    suspend fun rpc(accessToken: String, name: String, vararg fields: Pair<String, String>): AuthReply =
+        send(HttpMethod.Post, "rpc/$name", accessToken, jsonOf(*fields), service = "rest/v1")
+
+    /** A `GET` of one table through PostgREST. [query] is the path and parameters, already encoded. */
+    suspend fun table(accessToken: String, query: String): AuthReply = send(HttpMethod.Get, query, accessToken, service = "rest/v1")
+
     private fun jsonOf(vararg fields: Pair<String, String>) = JsonObject(fields.associate { (name, value) -> name to JsonPrimitive(value) })
 
-    private suspend fun send(method: HttpMethod, path: String, accessToken: String? = null, body: JsonObject? = null): AuthReply = try {
-        val response = client.request("https://${configuration.host}/auth/v1/$path") {
+    private suspend fun send(
+        method: HttpMethod,
+        path: String,
+        accessToken: String? = null,
+        body: JsonObject? = null,
+        service: String = "auth/v1",
+    ): AuthReply = try {
+        val response = client.request("https://${configuration.host}/$service/$path") {
             this.method = method
             header("apikey", configuration.anonKey)
             header(HttpHeaders.Authorization, "Bearer ${accessToken ?: configuration.anonKey}")

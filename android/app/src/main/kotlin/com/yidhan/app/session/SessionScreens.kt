@@ -15,6 +15,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.yidhan.app.LogoMark
+import com.yidhan.core.session.DeletionCopy
 import com.yidhan.core.session.SignInCopy
 import com.yidhan.core.session.UnlockCopy
 
@@ -86,7 +87,7 @@ fun UnlockScreen(
     }
 }
 
-/** The account has never set a passphrase. Setup is on the web until K6-4. */
+/** The account has a vault and no passphrase of its own, which this app cannot set up. */
 @Composable
 fun NeedsWebSetupScreen(onSignOut: () -> Unit) = SessionSheet {
     SessionTitle(UnlockCopy.NOT_SET_UP_TITLE, Modifier.padding(bottom = 8.dp))
@@ -96,9 +97,10 @@ fun NeedsWebSetupScreen(onSignOut: () -> Unit) = SessionSheet {
 
 /** Stands where the library goes (K3-2), so lock and sign-out can be tried. */
 @Composable
-fun UnlockedScreen(onLock: () -> Unit, onSignOut: () -> Unit) = SessionSheet {
+fun UnlockedScreen(onLock: () -> Unit, onSignOut: () -> Unit, onLetGo: () -> Unit) = SessionSheet {
     SessionTitle("Your notes are unlocked", Modifier.padding(bottom = 8.dp))
     SessionBody("This build does not show them yet.", Modifier.padding(bottom = 24.dp))
     SessionPrimaryButton("Lock now", onLock, Modifier.padding(bottom = 8.dp))
     SessionQuietButton(SignInCopy.SIGN_OUT, onSignOut)
+    SessionQuietButton(DeletionCopy.LET_GO_LINK, onLetGo)
 }
