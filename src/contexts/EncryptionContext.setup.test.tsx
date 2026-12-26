@@ -465,7 +465,9 @@ describe('three-step setup (item 27)', () => {
 
     // A refresh restores from sessionStorage: still no setup.
     const restored = await openApp();
-    await waitFor(() => expect(h.ctx.isUnlocked).toBe(true));
+    // The first unlock started a migration. jsdom has no Worker, so its Argon2id run holds
+    // the main thread for about as long as waitFor's default.
+    await waitFor(() => expect(h.ctx.isUnlocked).toBe(true), { timeout: 20_000 });
     expect(h.ctx.setupScreen).toBe(false);
     restored.unmount();
   }, 60_000);
