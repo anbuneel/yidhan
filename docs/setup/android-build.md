@@ -153,6 +153,18 @@ the iPhone's exporter changes, rewrite that file first (`docs/setup/ios-build.md
 `node scripts/markdown-export-fixture.mjs`. The converter is a list of regular expressions, and
 Android's are not the JVM's, so `MarkdownDeviceTest` checks the same file on an emulator.
 
+`BackupWriterTest` makes the backups of `swift-backup-files.json` again, whose payloads must have
+the same bytes, and writes them to `kotlin-backup-files.json`. The web
+(`src/utils/swiftBackupImport.test.ts`) and Swift (`KotlinBackupFilesTests.swift`) restore those.
+`BackupRestorePlanTest` reads `web-backup-restore.json`, what the web's importer makes of a set of
+files. After either of the two source files changes, rewrite the Kotlin one:
+
+```bash
+YIDHAN_WRITE_KOTLIN_VECTORS=1 ./gradlew :core:test --tests '*BackupWriterTest'
+```
+
+`BackupRestorerTest` in `app` runs a restore over a real store file and a server in memory.
+
 Robolectric has no PDF writer, so the JVM tests use a stand-in (`FakePdfDocument.kt`).
 `NotePdfTest` checks the real one. It is one of the device tests under **Argon2id**, which CI
 runs on emulators.
@@ -271,6 +283,9 @@ last step says nothing of starter notes. It does not get them later either.
     and hold its name there to rename or delete it. Delete a note right after typing in it, then restore it
     from **Faded notes** in the library's menu: the last words are there. The web has all of it.
 11. In the note's share menu choose **Copy as text** and paste it in another app.
+12. In Settings, make an **Encrypted backup** and save it. Restore it on the web, and a web backup here.
+    Restore the same file again: no note is added. Try a wrong passphrase, and lock the app while the
+    file screen is open.
 
 ### Try a letter on an emulator
 

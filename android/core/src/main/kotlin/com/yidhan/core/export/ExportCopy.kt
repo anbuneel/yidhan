@@ -12,15 +12,21 @@ object ExportCopy {
     const val CANCEL = "Cancel"
     const val SAVE_FAILED = "Could not save the export"
     const val NOTHING_TO_EXPORT = "There are no notes to export."
+    private const val ENCRYPTED = "Encrypted with your backup passphrase. Keep it somewhere safe: without it the backup cannot be opened."
     private const val NO_NOTES = "No notes, in 1 file. It holds your email and tags."
 
     fun action(format: ExportFormat) = when (format) {
         ExportFormat.JSON -> "Export (JSON)"
         ExportFormat.MARKDOWN -> "Export (Markdown)"
         ExportFormat.FULL_BACKUP -> "Full backup (JSON)"
+        ExportFormat.ENCRYPTED_BACKUP -> "Encrypted backup (.yidhan)"
     }
 
-    fun preparing(format: ExportFormat) = if (format == ExportFormat.FULL_BACKUP) "Preparing your full backup" else "Preparing your export"
+    fun preparing(format: ExportFormat) = when (format) {
+        ExportFormat.JSON, ExportFormat.MARKDOWN -> "Preparing your export"
+        ExportFormat.FULL_BACKUP -> "Preparing your full backup"
+        ExportFormat.ENCRYPTED_BACKUP -> "Encrypting…"
+    }
 
     fun failure(failed: ExportState.Failed) = when (failed.format) {
         ExportFormat.JSON -> SAVE_FAILED
@@ -30,6 +36,7 @@ object ExportCopy {
         } else {
             "The full backup could not be made. Try again in a moment."
         }
+        ExportFormat.ENCRYPTED_BACKUP -> "Failed to create the encrypted backup. Please try again."
     }
 
     /** Why there is more than one file. The web's importer has no limit on the notes in a Markdown file. */
@@ -37,6 +44,7 @@ object ExportCopy {
         ExportFormat.JSON -> "The web imports up to 1,000 notes or 10 MB per file, so the export is split. Import each file."
         ExportFormat.MARKDOWN -> "The web imports up to 10 MB per file, so the export is split. Import each file."
         ExportFormat.FULL_BACKUP -> "The web imports up to 1,000 notes or 10 MB per file, so the backup is split. Each file carries your email, tags and letters."
+        ExportFormat.ENCRYPTED_BACKUP -> "The web restores up to 1,000 notes or 10 MB per file, so the backup is split. Restore each file, with the same passphrase."
     }
 
     fun savePart(part: Int, parts: Int) = "Save file $part of $parts"
@@ -53,7 +61,7 @@ object ExportCopy {
         split(format).takeIf { export.files.size > 1 },
         omitted(export.lockedCount).takeIf { export.lockedCount > 0 },
         oversized(export.oversizedCount).takeIf { export.oversizedCount > 0 },
-        NOT_ENCRYPTED.takeIf { export.files.isNotEmpty() },
+        (if (format == ExportFormat.ENCRYPTED_BACKUP) ENCRYPTED else NOT_ENCRYPTED).takeIf { export.files.isNotEmpty() },
     )
 
     /** `describeOmittedNotes`, word for word. */

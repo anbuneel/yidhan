@@ -3,6 +3,7 @@ package com.yidhan.app.session
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -33,6 +34,7 @@ fun SessionRoot(session: AppSession, library: Library, tools: LibraryTools) {
     val state by session.state.collectAsState()
     // Here and not in settings: a lock while the file screen is open must still get its answer, to take the empty file back.
     val files = rememberLauncherForActivityResult(CreateExportFile()) { tools.saver.picked(it) }
+    val backups = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { tools.restorer.picked(it) }
     // Above the cover, so Cancel in "Letting go" comes back to settings. A lock closes it.
     var isSettingsOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state.screen) { if (state.screen != SessionState.Screen.UNLOCKED) isSettingsOpen = false }
@@ -47,6 +49,15 @@ fun SessionRoot(session: AppSession, library: Library, tools: LibraryTools) {
                     files.launch(file)
                 } catch (_: ActivityNotFoundException) {
                     tools.saver.notAsked()
+                }
+            },
+            onPickBackup = {
+                tools.restorer.asking()
+                try {
+                    // Android knows no type for a .yidhan file. Any file can be picked, and one that is no backup is refused.
+                    backups.launch(arrayOf("*/*"))
+                } catch (_: ActivityNotFoundException) {
+                    tools.restorer.notAsked()
                 }
             },
         )
@@ -64,6 +75,7 @@ private fun SessionScreen(
     isSettingsOpen: Boolean,
     onSettings: (isOpen: Boolean) -> Unit,
     onSaveFile: (ExportFile) -> Unit,
+    onPickBackup: () -> Unit,
 ) {
     when (state.screen) {
         SessionState.Screen.NOT_CONFIGURED -> NotConfiguredScreen()
@@ -108,7 +120,7 @@ private fun SessionScreen(
         SessionState.Screen.UNLOCKED -> {
             val setting = state.biometricSetting
             LibraryRoot(
-                library, checkNotNull(state.user).id, tools, isSettingsOpen, onSettings, onSaveFile,
+                library, checkNotNull(state.user).id, tools, isSettingsOpen, onSettings, onSaveFile, onPickBackup,
                 onLock = { session.lock() }, onSignOut = { session.requestSignOut() }, onLetGo = { session.deletion.begin() },
                 setting, onBiometrics = { session.setBiometrics(it) },
             )

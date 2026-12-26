@@ -13,7 +13,6 @@ import com.yidhan.core.library.LibraryNote
 import com.yidhan.core.library.LibraryTag
 import com.yidhan.core.library.noteId
 import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.MessageDigest
 import java.time.Instant
@@ -31,7 +30,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-fun ExportFile.bytes(): ByteArray = ByteArrayOutputStream().also(::writeTo).toByteArray()
 
 class LibraryExportTest {
     private val time = Instant.parse("2026-12-26T09:30:00.123456Z")

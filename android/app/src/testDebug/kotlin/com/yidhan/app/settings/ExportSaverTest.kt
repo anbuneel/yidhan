@@ -10,6 +10,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.yidhan.app.session.fakeAccountDetails
 import com.yidhan.app.session.signInAndUnlock
 import com.yidhan.app.session.testSession
+import com.yidhan.core.backup.BackupWriter
 import com.yidhan.core.export.ExportController
 import com.yidhan.core.export.ExportFormat
 import com.yidhan.core.export.ExportState
@@ -84,7 +85,7 @@ class ExportSaverTest {
     private val account = webAccount("migrated")
     private val session = testSession(account, scope) { 0.seconds }
     private val library = Library(session, { LibraryRows(account).two() }, scope, Dispatchers.Unconfined)
-    private val exports = ExportController(library, scope, { fakeAccountDetails }, Dispatchers.Unconfined)
+    private val exports = ExportController(library, scope, { fakeAccountDetails }, { BackupWriter { _, _, _, length -> ByteArray(length) } }, Dispatchers.Unconfined)
     private val saver = ExportSaver(context.contentResolver, exports, scope, Dispatchers.Unconfined)
 
     @Before
@@ -183,7 +184,7 @@ class ExportSaverTest {
 
     @Test
     fun `every kind of export is written whole there, over a longer file too, and nowhere in the app`() {
-        for (format in ExportFormat.entries) {
+        for (format in ExportFormat.PLAIN) {
             val file = prepare(format)
             saver.asking(file)
             pick(place("x".repeat(100_000)))
@@ -195,6 +196,20 @@ class ExportSaverTest {
         }
         session.lock()
         assertEquals(ExportState.Idle, exports.state.value)
+        assertNoCopy()
+    }
+
+    @Test
+    fun `an encrypted backup is written whole there, and holds no word of a note`() {
+        prepare()
+        runBlocking { exports.backUp("fake Backup words 12".toCharArray())?.join() }
+        val file = ready.export.files.single()
+        assertEquals("application/octet-stream", file.mimeType)
+        saver.asking(file)
+        pick(place())
+        assertEquals(file.size.toLong(), written.length())
+        assertFalse("fake note" in written.readText())
+        assertEquals(setOf(file), ready.saved)
         assertNoCopy()
     }
 }

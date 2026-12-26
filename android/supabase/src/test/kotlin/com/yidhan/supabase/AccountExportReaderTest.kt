@@ -97,13 +97,13 @@ class AccountExportReaderTest {
         assertNotNull(gateway.noteWriteServer(account.userId, TestAccountSetting(account.userId)))
         val session = appSession(gateway)
         val library = Library(session, gateway.notePuller, this)
-        val exports = ExportController(library, this, gateway.accountExportReader)
+        val exports = ExportController(library, this, gateway.accountExportReader, { error("no backup here") })
         session.start().join()
         session.signIn(account.name, PASSWORD).join()
         session.unlock(account.passphrase.toCharArray()).join()
         library.load().join()
         val before = server.requests.size
-        for (format in ExportFormat.entries) {
+        for (format in ExportFormat.PLAIN) {
             exports.prepare(format)?.join()
             assertEquals(2, assertIs<ExportState.Ready>(exports.state.value, "$format").export.noteCount)
         }
