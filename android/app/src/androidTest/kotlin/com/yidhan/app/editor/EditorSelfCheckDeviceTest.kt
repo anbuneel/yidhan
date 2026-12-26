@@ -30,6 +30,7 @@ class EditorSelfCheckDeviceTest {
             }
         }
         instrumentation.runOnMainSync(activity::finish)
-        assertEquals(0, failed, lines.joinToString("\n"))
+        // The failures first: CI's log shows only the start of this.
+        assertEquals(0, failed, lines.sortedBy { " FAIL " !in it }.joinToString("\n"))
     }
 }

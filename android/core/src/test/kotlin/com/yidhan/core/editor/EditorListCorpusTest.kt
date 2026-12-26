@@ -3,6 +3,7 @@ package com.yidhan.core.editor
 import com.yidhan.core.crypto.Fixtures
 import com.yidhan.core.crypto.list
 import com.yidhan.core.crypto.text
+import com.yidhan.core.notehtml.EditableMark
 import com.yidhan.core.notehtml.HeadingLevel
 import com.yidhan.core.notehtml.ListKind
 import com.yidhan.core.notehtml.NoteHtmlSerializer
@@ -25,7 +26,6 @@ import kotlinx.serialization.json.jsonPrimitive
 class EditorListCorpusTest {
     /** The web's result is one the editor can hold, but Android gives another. */
     private val different = mapOf(
-        "linkPaste/markdownJavascriptLink" to "Android has no links yet, so a Markdown link stays as typed instead of losing its address.",
         "typing/dashesAcrossExistingText" to SMART_TYPOGRAPHY,
         "quoteEdit/inputRuleUndoneByBackspace" to INPUT_RULES,
         "codeEdit/inputRuleUndoneByBackspace" to INPUT_RULES,
@@ -56,14 +56,14 @@ class EditorListCorpusTest {
             assertEquals(case.text("stored"), typist.html, "$name undone")
         }
         assertEquals("", failures.joinToString("\n"))
-        assertTrue(run > 470, "only $run cases ran")
+        assertTrue(run > 730, "only $run cases ran")
     }
 
-    /** Smart typography, links and the marks of K8 are not in the Android editor. */
+    /** Smart typography, quotes, code blocks, rules and alignment are not in the Android editor. */
     private fun isHere(step: JsonObject): Boolean {
         val (what, value) = step.entries.single()
         return when (what) {
-            "at", "select", "type", "check", "pasteHTML", "pasteText" -> true
+            "at", "select", "type", "check", "pasteHTML", "pasteText", "mark", "link", "unlink" -> true
             "key" -> value.string in KEYS
             "command" -> value.string in COMMANDS
             "typeKeys" -> !Regex("[\"']|--|\\.\\.\\.").containsMatchIn(value.string)
@@ -80,6 +80,9 @@ class EditorListCorpusTest {
             "check" -> run { toggleTask(offset(listOf(value.jsonPrimitive.int, 0)), selection) }
             "pasteHTML" -> paste(html = value.string)
             "pasteText" -> paste(text = value.string)
+            "mark" -> run { toggleMark(EditableMark.valueOf(value.string.uppercase()), selection) }
+            "link" -> link(LinkAddress.parse(value.string)!!)
+            "unlink" -> link(null)
             "key" -> KEYS.getValue(value.string)()
             "command" -> COMMANDS.getValue(value.string)()
         }
@@ -106,9 +109,17 @@ class EditorListCorpusTest {
             "Delete" to { deleteForward() },
             "Shift-Enter" to { hardBreak() },
             "Tab" to { run { sinkItems(selection) } },
+            "ArrowRight" to { engine.exitMark(selection)?.let(::at) ?: at(minOf(selection.start + 1, buffer.text.length)) },
+            "Mod-b" to mark(EditableMark.BOLD),
+            "Mod-e" to mark(EditableMark.CODE),
+            "Mod-i" to mark(EditableMark.ITALIC),
+            "Mod-u" to mark(EditableMark.UNDERLINE),
+            "Mod-Shift-s" to mark(EditableMark.STRIKE),
+            "Mod-Shift-h" to mark(EditableMark.HIGHLIGHT),
             "Shift-Tab" to { run { liftItems(selection) } },
         )
 
+        fun mark(mark: EditableMark): Typist.() -> Unit = { run { toggleMark(mark, selection) } }
         fun block(block: EditorBlock): Typist.() -> Unit = { run { setBlock(block, selection) } }
         val COMMANDS = mapOf<String, Typist.() -> Unit>(
             "bulletList" to { run { toggleList(ListKind.BULLET, selection) } },

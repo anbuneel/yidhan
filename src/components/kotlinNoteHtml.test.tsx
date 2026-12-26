@@ -23,8 +23,9 @@ const { cases } = JSON.parse(
 describe('kotlin-note-html.json: what Android saves loads unchanged in the web editor', () => {
   it('has cases, with their byte check right', () => {
     // A floor, so a file that lost its cases fails instead of passing on nothing.
-    expect(cases.length).toBeGreaterThan(200);
+    expect(cases.length).toBeGreaterThan(400);
     expect(cases.filter((entry) => entry.html.includes('data-type="taskList"')).length).toBeGreaterThan(90);
+    for (const tag of ['<a ', '<u>', '<s>', '<code>', '<mark>']) expect(cases.filter((entry) => entry.html.includes(tag)).length, tag).toBeGreaterThan(10);
     for (const entry of cases) expect(Buffer.from(entry.html, 'utf8').toString('hex'), entry.name).toBe(entry.htmlUtf8Hex);
   });
 

@@ -11,6 +11,7 @@ import android.view.View
 import com.yidhan.core.editor.EditorSave
 import com.yidhan.core.editor.NoteOpening
 import com.yidhan.core.editor.openNote
+import com.yidhan.core.notehtml.EditableMark
 import com.yidhan.core.notehtml.HeadingLevel
 import com.yidhan.core.notehtml.ListKind
 import com.yidhan.core.notehtml.ListKind.BULLET
@@ -328,7 +329,7 @@ class EditorListViewTest {
 
     @Test
     fun `random keys, commands and pastes keep the spans, the layout and the undo steps whole`() {
-        val html = "<h1>t</h1>${ul("one", "<strong>two</strong>", "")}${ol("three<br>four", "five")}<ol><li><p>six</p>${ul("seven", "")}</li></ol>${tl(done("eight", tl(done("nine"), task(""))), task("ten"))}<p>end</p>"
+        val html = "<h1>t</h1>${ul("one", "<strong>two</strong>", "")}${ol("three<br>four", "five")}<ol><li><p>six</p>${ul("seven", "")}</li></ol>${tl(done("eight", tl(done("nine"), task(""))), task("ten"))}<p>${a("e<s>n</s>d")} <code>code</code></p>"
         for (seed in 1..25) {
             val random = Random(seed)
             val view = editorWith(html)
@@ -337,7 +338,7 @@ class EditorListViewTest {
                 val b = if (random.nextInt(3) > 0) a else random.nextInt(view.length() + 1)
                 view.setSelection(minOf(a, b), maxOf(a, b))
                 val keyboard = Keyboard(view)
-                when (random.nextInt(17)) {
+                when (random.nextInt(21)) {
                     0 -> keyboard.key(KeyEvent.KEYCODE_DEL)
                     1 -> if (a == b) keyboard.backspace() else keyboard.connection.commitText("", 1)
                     2 -> keyboard.key(KeyEvent.KEYCODE_FORWARD_DEL)
@@ -351,6 +352,10 @@ class EditorListViewTest {
                     10 -> view.undo()
                     11, 12 -> keyboard.key(KeyEvent.KEYCODE_TAB)
                     13 -> if (a != b) { keyboard.cut(); view.setSelection(random.nextInt(view.length() + 1)); keyboard.paste() }
+                    16 -> view.toggleMark(EditableMark.entries.random(random))
+                    17 -> view.linkTarget().let { view.setLink(listOf(null, "https://b.example/").random(random), it) }
+                    18 -> keyboard.commit("a.com ")
+                    19 -> keyboard.key(KeyEvent.KEYCODE_DPAD_RIGHT)
                     14, 15 -> view.toggleTask(random.nextInt(view.length() + 1))
                     else -> keyboard.paste("p", "<p>p</p><ul><li>q<ol><li>s</li></ol></li><li>r</li></ul>")
                 }

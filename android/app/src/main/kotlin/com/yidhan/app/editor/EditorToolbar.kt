@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.yidhan.app.R
 import com.yidhan.app.library.Icon
@@ -41,6 +42,7 @@ import com.yidhan.app.library.serif
 import com.yidhan.app.theme.Theme
 import com.yidhan.core.editor.EditorBlock
 import com.yidhan.core.editor.EditorCommandCopy
+import com.yidhan.core.editor.EditorLinkTarget
 import com.yidhan.core.editor.TypingState
 import com.yidhan.core.notehtml.EditableMark
 import com.yidhan.core.notehtml.HeadingLevel
@@ -64,6 +66,13 @@ fun EditorToolbar(editor: NoteEditText, modifier: Modifier = Modifier) {
         editor.onStateChange = { state = ToolbarState(editor) }
         onDispose { editor.onStateChange = {} }
     }
+    // The dialog is here, so that every screen with the toolbar has it.
+    var link by remember(editor) { mutableStateOf<EditorLinkTarget?>(null) }
+    DisposableEffect(editor) {
+        editor.onLinkKey = { link = editor.linkTarget() }
+        onDispose { editor.onLinkKey = {} }
+    }
+    link?.let { target -> LinkDialog(target, onSave = { editor.setLink(it, target) }, onClose = { link = null }) }
     val block = state.typing.block
     Column(modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Theme.colors.glassBorder))
@@ -83,6 +92,11 @@ fun EditorToolbar(editor: NoteEditText, modifier: Modifier = Modifier) {
             Choice(EditorCommandCopy.ITALIC, EditableMark.ITALIC in state.typing.marks, { editor.toggleMark(EditableMark.ITALIC) }) {
                 BasicText("I", style = serif(18, 22, it).copy(fontStyle = FontStyle.Italic))
             }
+            Choice(EditorCommandCopy.UNDERLINE, EditableMark.UNDERLINE in state.typing.marks, { editor.toggleMark(EditableMark.UNDERLINE) }) { Letters("U", it, TextDecoration.Underline) }
+            Choice(EditorCommandCopy.STRIKE, EditableMark.STRIKE in state.typing.marks, { editor.toggleMark(EditableMark.STRIKE) }) { Letters("S", it, TextDecoration.LineThrough) }
+            Choice(EditorCommandCopy.CODE, EditableMark.CODE in state.typing.marks, { editor.toggleMark(EditableMark.CODE) }) { Symbol(R.drawable.ic_code, it) }
+            Choice(EditorCommandCopy.HIGHLIGHT, EditableMark.HIGHLIGHT in state.typing.marks, { editor.toggleMark(EditableMark.HIGHLIGHT) }) { Symbol(R.drawable.ic_highlight, it) }
+            Choice(EditorCommandCopy.LINK, state.typing.link != null, { link = editor.linkTarget() }) { Symbol(R.drawable.ic_link, it) }
             Command(EditorCommandCopy.LINE_BREAK, R.drawable.ic_line_break, true, editor::insertHardBreak)
             Divider()
             Command(EditorCommandCopy.UNDO, R.drawable.ic_undo, state.canUndo, editor::undo)
@@ -97,7 +111,8 @@ private val chip = RoundedCornerShape(8.dp)
 private fun Divider() = Box(Modifier.padding(horizontal = 4.dp).width(1.dp).height(22.dp).background(Theme.colors.glassBorder))
 
 @Composable
-private fun Letters(text: String, color: Color) = BasicText(text, style = sans(16, 20, color, semibold = true))
+private fun Letters(text: String, color: Color, line: TextDecoration = TextDecoration.None) =
+    BasicText(text, style = sans(16, 20, color, semibold = true).copy(textDecoration = line))
 
 @Composable
 private fun Symbol(@DrawableRes icon: Int, color: Color) = Icon(icon, null, color, Modifier.size(22.dp))

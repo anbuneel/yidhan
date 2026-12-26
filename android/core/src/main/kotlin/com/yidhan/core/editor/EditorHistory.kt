@@ -122,7 +122,7 @@ internal class EditorHistory(private val buffer: EditorBuffer) {
         }
         unchanged(done, until, null)
         regions -= touched.toSet()
-        return Region(at, until - at, EditorText(text.toString(), marks.toIntArray(), blocks)).also { regions += it }
+        return Region(at, until - at, EditorText(text.toString(), marks.toIntArray(), blocks, buffer.links)).also { regions += it }
     }
 
     /** The text of [region], from the last step, got [delta] characters longer. */

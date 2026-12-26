@@ -15,7 +15,7 @@ class CopiedText private constructor(val text: String, val html: String) {
             val item = blocks.singleOrNull() as? Item
             // Words from inside one item are no list to another app. An editor reads the item from the context.
             val body = if (item == null) blocks else listOf(EditorBlock.Paragraph)
-            val html = NoteHtmlSerializer.serialize(EditorText(content.text, content.marks, body).document())
+            val html = NoteHtmlSerializer.serialize(EditorText(content.text, content.marks, body, content.links).document())
             return CopiedText(content.text, EditorHtml.withContext(html, depth(body.first()), depth(body.last()), item))
         }
 

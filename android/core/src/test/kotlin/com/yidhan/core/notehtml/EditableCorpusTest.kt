@@ -36,8 +36,10 @@ class EditableCorpusTest {
         for (case in refused) {
             val result = FidelityGate.check(stored(case))
             val reason = (result as? FidelityResult.ReadOnly ?: error("${case.text("name")} opened")).reason
-            // The same reason, unless something Android does not edit yet comes first.
-            if (reason !in notYet) assertEquals(case.text("expect"), camelCase(reason), case.text("name"))
+            // The same reason, unless something Android does not edit yet comes first. Any link the web would
+            // not write is LINK here, so that the reader hears about the link; the iPhone tells some apart.
+            if (reason == ReadOnlyReason.LINK) assertTrue(case.text("expect") in setOf("link", "attribute"), case.text("name"))
+            else if (reason !in notYet) assertEquals(case.text("expect"), camelCase(reason), case.text("name"))
         }
     }
 
@@ -47,7 +49,10 @@ class EditableCorpusTest {
         for (case in cases.filter { it.text("expect") == "editable" }) {
             // An edit case holds a second stored form: what the web saves after the edit.
             for (html in listOfNotNull(stored(case), case["storedAfterEdit"]?.let { case.text("storedAfterEdit") })) {
-                val reason = if (firstSubset.matches(html)) {
+                val reason = if (html != stored(case) && case.text("name") in refusedEdits) {
+                    assertEquals(FidelityResult.ReadOnly(refusedEdits.getValue(case.text("name"))), FidelityGate.check(html))
+                    continue
+                } else if (firstSubset.matches(html)) {
                     assertRoundTrips(html, case.text("name"))
                     null
                 } else {
@@ -59,7 +64,7 @@ class EditableCorpusTest {
             }
         }
         println("Editable or refused, by reason: $counts")
-        assertTrue(counts.getValue(null) > 1000, "$counts")
+        assertTrue(counts.getValue(null) > 1500, "$counts")
         // Two edits leave a raw tab or line feed in a paragraph, which the web itself collapses on the next load.
         assertEquals(notYet + ReadOnlyReason.WHITESPACE, counts.keys.filterNotNull().toSet(), "a reason no case reaches")
         assertEquals(2, counts[ReadOnlyReason.WHITESPACE])
@@ -80,13 +85,22 @@ class EditableCorpusTest {
         reason.name.lowercase().replace(Regex("_(.)")) { it.groupValues[1].uppercase() }
 
     companion object {
+        /**
+         * Web edits whose result neither the iPhone nor Android opens: two neighbouring links with one
+         * address, which the web joins on its next load, an address with `<`, which browsers write in two ways,
+         * and a pasted `target`, which they do not keep.
+         */
+        private val refusedEdits = mapOf(
+            "linkEdit/linkOverPartOfALink" to ReadOnlyReason.NOT_STORED_FORM, "linkEdit/linkFromInsideALinkOut" to ReadOnlyReason.NOT_STORED_FORM,
+            "linkPaste/htmlHrefAngleBrackets" to ReadOnlyReason.LINK, "linkPaste/htmlTargetSelf" to ReadOnlyReason.LINK,
+        )
+
         /** A checklist up to its first item's text. The box is ticked where the item is. */
         private const val TASK_LIST = "<ul data-type=\"taskList\">(?:<li data-checked=\"(?:true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\"|" +
             "false\" data-type=\"taskItem\"><label><input type=\"checkbox\") disabled=\"\"><span></span></label><div>"
 
         /** Reasons for what the web writes and Android does not edit yet (K8). */
         private val notYet = setOf(
-            ReadOnlyReason.MARK, ReadOnlyReason.LINK,
             ReadOnlyReason.BLOCKQUOTE, ReadOnlyReason.CODE_BLOCK, ReadOnlyReason.HORIZONTAL_RULE,
             ReadOnlyReason.TEXT_ALIGN, ReadOnlyReason.LIST_ITEM_CONTENT,
         )
@@ -96,7 +110,7 @@ class EditableCorpusTest {
          * gate. True only of HTML already in the stored form.
          */
         val firstSubset: Regex = run {
-            val inline = "(?:[^<\\t\\n\\r\\f\\u2028\\u2029]|</?strong>|</?em>|<br>)*+"
+            val inline = "(?:[^<\\t\\n\\r\\f\\u2028\\u2029]|</?(?:strong|em|s|u|mark|code)>|<br>|</a>|<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"[^\"<>]+\">)*+"
             // Lists nested up to 12 levels, which is more than any case here. Stored HTML always closes the tag it opened.
             val list = (1..12).fold("(?!)") { nested, _ -> "(?:<[uo]l>(?:<li><p>$inline</p>(?:$nested)*+</li>)++</[uo]l>|$TASK_LIST<p>$inline</p>(?:$nested)*+</div></li>)++</ul>)" }
             Regex("(?:<p>$inline</p>|<h([123])>$inline</h\\1>|$list)*+")

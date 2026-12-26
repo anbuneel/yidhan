@@ -27,6 +27,10 @@ internal data class EditorColors(
     /** An empty task box, and the check in a ticked one. */
     @field:ColorInt val box: Int,
     @field:ColorInt val onAccent: Int,
+    @field:ColorInt val link: Int,
+    /** Behind highlighted words, and behind inline code. */
+    @field:ColorInt val highlight: Int,
+    @field:ColorInt val code: Int,
 )
 
 /**
@@ -190,6 +194,14 @@ internal class EditorStyle(
         paint.typeface = faces[now or (if (bold) 1 else 0) or (if (italic) 2 else 0)]
     }
 
+    private val codeFaces = listOf(R.font.courier_prime_regular, R.font.courier_prime_bold).map(context.resources::getFont)
+
+    /** Inline code, as the reader shows it: a little smaller than the text around it, and bold in a heading. */
+    fun makeCode(paint: Paint) {
+        paint.typeface = codeFaces[faces.indexOf(paint.typeface).coerceAtLeast(0) and 1]
+        paint.textSize *= CODE_SIZE
+    }
+
     fun size(block: EditorBlock): Float = when (block) {
         EditorBlock.Paragraph, is EditorBlock.Item -> em
         is EditorBlock.Heading -> sizes.getValue(block.level)
@@ -209,6 +221,7 @@ internal class EditorStyle(
 
     private companion object {
         const val BODY_LINE = 1.65f
+        const val CODE_SIZE = 0.9f
         const val BULLET = 0.248f * 19 / 17
         const val BULLET_CENTRE = 0.218f * 19 / 17
         const val BOX_CENTRE = 0.3f

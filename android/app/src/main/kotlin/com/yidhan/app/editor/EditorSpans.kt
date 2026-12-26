@@ -15,14 +15,51 @@ import com.yidhan.core.notehtml.EditableMark
 import kotlin.math.roundToInt
 
 /**
- * One mark. Its own class, so a span the keyboard added (the composing underline, a
- * suggestion, pasted bold) is never read as something the writer chose.
+ * One mark or one link, as [MarkBits] has it. Its own class, so a span the keyboard added (the
+ * composing underline, a suggestion, pasted bold) is never read as something the writer chose. A
+ * link is no `ClickableSpan`, so a tap on it only moves the caret.
+ *
+ * Android runs the paragraph's [BlockSpan] first ([BlockSpan.PRIORITY]). A mark adds to what that
+ * set: a ticked item's line and faded colour stay under a link, and a heading's size under code.
+ * The marks can come in any order.
  */
 internal class MarkSpan(val bit: Int, private val style: EditorStyle) : MetricAffectingSpan() {
-    override fun updateDrawState(paint: TextPaint) = updateMeasureState(paint)
+    private val mark = MarkBits.marks(bit).singleOrNull()
 
-    override fun updateMeasureState(paint: TextPaint) =
-        style.add(paint, bold = bit == MarkBits.of(EditableMark.BOLD), italic = bit == MarkBits.of(EditableMark.ITALIC))
+    /** What is painted behind the letters. [NoteEditText] does it: Android's own fills the gap below the line too. */
+    val background: Int?
+        get() = when (mark) {
+            EditableMark.HIGHLIGHT -> style.colors.highlight
+            EditableMark.CODE -> style.colors.code
+            else -> null
+        }
+
+    override fun updateDrawState(paint: TextPaint) {
+        updateMeasureState(paint)
+        when {
+            mark == EditableMark.UNDERLINE -> paint.isUnderlineText = true
+            mark == EditableMark.STRIKE -> {
+                paint.isStrikeThruText = true
+                paint.alpha = (paint.alpha * STRUCK).roundToInt()
+            }
+            bit and MarkBits.LINK != 0 -> {
+                paint.isUnderlineText = true
+                val alpha = paint.alpha
+                paint.color = style.colors.link
+                paint.alpha = paint.alpha * alpha / 255
+            }
+        }
+    }
+
+    override fun updateMeasureState(paint: TextPaint) {
+        if (mark == EditableMark.CODE) style.makeCode(paint)
+        else style.add(paint, bold = mark == EditableMark.BOLD, italic = mark == EditableMark.ITALIC)
+    }
+
+    private companion object {
+        /** The web's opacity for struck text. */
+        const val STRUCK = 0.7f
+    }
 }
 
 /** The block a paragraph is. Exactly one covers each paragraph, its `\n` included. */
@@ -58,12 +95,14 @@ internal class BlockSpan(val block: EditorBlock, private val style: EditorStyle)
         updateMeasureState(paint)
         if (block is EditorBlock.Heading) paint.color = style.colors.heading
         // The words of a ticked item, and all that is nested in it, as in the reader.
-        val ticked = place.tickedAround + if (block is EditorBlock.Item && block.checked) 1 else 0
         if (ticked > 0) {
             paint.isStrikeThruText = true
             paint.color = style.faded(paint.color, ticked)
         }
     }
+
+    /** How many ticked items its words are in. Each fades them once more. */
+    val ticked: Int get() = place.tickedAround + if (block is EditorBlock.Item && block.checked) 1 else 0
 
     override fun updateMeasureState(paint: TextPaint) {
         if (block !is EditorBlock.Heading) return
@@ -89,6 +128,11 @@ internal class BlockSpan(val block: EditorBlock, private val style: EditorStyle)
         }
         metrics.top = metrics.ascent
         metrics.bottom = metrics.descent
+    }
+
+    companion object {
+        /** In a span's flags: Android runs it before the spans with none. */
+        const val PRIORITY = 1 shl Spanned.SPAN_PRIORITY_SHIFT
     }
 }
 
