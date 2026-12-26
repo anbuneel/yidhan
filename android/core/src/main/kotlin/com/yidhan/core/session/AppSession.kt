@@ -11,6 +11,7 @@ import com.yidhan.core.vault.PassphraseUnlockException
 import com.yidhan.core.vault.PendingRecovery
 import com.yidhan.core.vault.RecoveryKey
 import com.yidhan.core.vault.RecoveryUnlock
+import com.yidhan.core.vault.VaultMetadata
 import com.yidhan.core.vault.VaultMigration
 import com.yidhan.core.vault.VaultProcedureException
 import com.yidhan.core.vault.isTruthy
@@ -65,7 +66,10 @@ data class SessionState(
         STARTING,
         SIGN_IN,
 
-        /** The account has no `encryption_salt`. Setup happens on the web. */
+        /** A new account, with no `encryption_salt` and no vault. [AppSession.setup] has the step. */
+        SET_UP,
+
+        /** A vault and no `encryption_salt`: setup never writes over a vault, so not here. */
         NEEDS_WEB_SETUP,
         LOCKED,
 
@@ -87,8 +91,9 @@ fun interface Unlocker {
  * The app's sign-in and vault state (`AppSession.swift`): sign in, unlock with a passphrase or
  * a recovery key, lock, auto-lock, sign out.
  *
- * It writes to the account in two places: the follow-ups of a passphrase unlock (the key-check
- * upgrade and the migration), and the new passphrase after a recovery-key unlock. An account
+ * It writes to the account in three places: the follow-ups of a passphrase unlock (the key-check
+ * upgrade and the migration), the new passphrase after a recovery-key unlock, and the setup of a
+ * new account ([setup]). [deletion] asks for the account's deletion or cancels it. An account
  * with a vault and a current key check is never written to by a passphrase unlock.
  *
  * Every change of user or vault state moves [epoch], and every move wipes the held keys, the
@@ -152,6 +157,20 @@ class AppSession(
 
     private val screen get() = state.value.screen
 
+    /** Setting up a new account, while the screen is [SessionState.Screen.SET_UP]. */
+    val setup = SetupFlow(
+        gateway, { state.value.user.takeIf { screen == SessionState.Screen.SET_UP } }, derivation, ::run,
+        onOpen = { keys -> state.value.user?.let { opened(keys, it, hasRecoveryKey = true) } },
+        onSetUpElsewhere = {
+            showLocked()
+            showNotice(UnlockNotice.Message(SetupCopy.SET_UP_ELSEWHERE))
+        },
+        onSessionRefused = ::showSignIn,
+    )
+
+    /** Asking for the account's deletion, and "Welcome back". */
+    val deletion = DeletionFlow(gateway?.deletion, { state.value.user }, ::run, onSignOut = { signOut() }, onSessionRefused = ::showSignIn)
+
     private fun nextEpoch(): Int {
         keyHolder.clear()
         followUp?.wipe()
@@ -159,6 +178,8 @@ class AppSession(
         followUpRun?.cancel()
         recovery?.keys?.discard()
         recovery = null
+        setup.drop()
+        deletion.vaultClosed()
         return ++epoch
     }
 
@@ -244,7 +265,7 @@ class AppSession(
             unlocker.unlock(passphrase, ExpectedUserReader(gateway.metadataReader, user.id))
         } catch (error: Exception) {
             rethrowCancellation(error)
-            if (epoch == started) handleUnlockFailure(error)
+            if (epoch == started) handleUnlockFailure(gateway, user, error)
             return
         }
         // Locked or signed out while it ran: nobody gets the keys, and they are wiped.
@@ -258,21 +279,31 @@ class AppSession(
         }
     }
 
-    /** Hands [keys] to the app. Both ways to unlock end here. */
-    private fun opened(keys: MasterKey, user: SignedInUser) {
+    /** Hands [keys] to the app. Both ways to unlock end here, and so does setup. */
+    private fun opened(keys: MasterKey, user: SignedInUser, hasRecoveryKey: Boolean = state.value.hasRecoveryKey) {
         lockouts.remove(user.id)
         keyHolder.hold(keys, user.id)
-        mutableState.value = SessionState(SessionState.Screen.UNLOCKED, user, hasRecoveryKey = state.value.hasRecoveryKey)
+        mutableState.value = SessionState(SessionState.Screen.UNLOCKED, user, hasRecoveryKey = hasRecoveryKey)
     }
 
     /**
      * "Lock now". The user stays signed in. Also drops an unlock that is still running, and a
-     * recovery that has not saved its new passphrase.
+     * recovery that has not saved its new passphrase. A setup starts again at step 1, unless
+     * the server may hold it: then the reader unlocks.
      */
     fun lock() {
-        if (screen !in listOf(SessionState.Screen.UNLOCKED, SessionState.Screen.LOCKED, SessionState.Screen.NEW_PASSPHRASE)) return
+        when (screen) {
+            SessionState.Screen.UNLOCKED, SessionState.Screen.LOCKED, SessionState.Screen.NEW_PASSPHRASE -> showLocked()
+            SessionState.Screen.SET_UP -> if (setup.mayBeSaved) showLocked() else nextEpoch()
+            else -> Unit
+        }
+    }
+
+    private fun showLocked() {
+        // Every setup saves a recovery key with it.
+        val hasRecoveryKey = state.value.hasRecoveryKey || setup.mayBeSaved
         nextEpoch()
-        mutableState.value = SessionState(SessionState.Screen.LOCKED, state.value.user, hasRecoveryKey = state.value.hasRecoveryKey)
+        mutableState.value = SessionState(SessionState.Screen.LOCKED, state.value.user, hasRecoveryKey = hasRecoveryKey)
     }
 
     // Follow-ups
@@ -446,7 +477,7 @@ class AppSession(
         val since = backgroundedAt ?: return
         backgroundedAt = null
         val isOpenOrOpening = screen == SessionState.Screen.UNLOCKED || screen == SessionState.Screen.NEW_PASSPHRASE ||
-            (screen == SessionState.Screen.LOCKED && state.value.isWorking)
+            screen == SessionState.Screen.SET_UP || (screen == SessionState.Screen.LOCKED && state.value.isWorking)
         if (isOpenOrOpening && now() - since >= autoLockAfter) lock()
     }
 
@@ -473,13 +504,13 @@ class AppSession(
 
     private suspend fun enterLocked(gateway: AuthGateway, user: SignedInUser) {
         mutableState.value = SessionState(SessionState.Screen.LOCKED, user)
+        deletion.accountChanged(isSignedIn = true)
         checkSetUp(gateway, user)
     }
 
     /**
-     * One fresh read on reaching the unlock screen: an account with no passphrase sees "Finish
-     * setup on the web" before it types anything, and a session the server refuses goes back
-     * to sign-in.
+     * One fresh read on reaching the unlock screen: an account with no passphrase sees setup
+     * before it types anything, and a session the server refuses goes back to sign-in.
      */
     private suspend fun checkSetUp(gateway: AuthGateway, user: SignedInUser) {
         val started = epoch
@@ -492,17 +523,27 @@ class AppSession(
             return
         }
         if (epoch != started) return
-        if (!account.metadata["encryption_salt"].isTruthy) return showNeedsWebSetup()
+        if (!account.metadata["encryption_salt"].isTruthy) {
+            val isNew = VaultMetadata.read(account.metadata["vault"]) is VaultMetadata.Read.Absent
+            mutableState.value = SessionState(if (isNew) SessionState.Screen.SET_UP else SessionState.Screen.NEEDS_WEB_SETUP, user)
+            return
+        }
         // The web's test: `vault.recoveryWrap != null`.
         val wrap = (account.metadata["vault"] as? JsonObject)?.get("recoveryWrap")
         if (wrap != null && wrap !is JsonNull) mutableState.update { it.copy(hasRecoveryKey = true) }
     }
 
-    private fun handleUnlockFailure(error: Exception) {
+    private suspend fun handleUnlockFailure(gateway: AuthGateway, user: SignedInUser, error: Exception) {
         if (error.isSessionRejected) return showSignIn()
         val text = when {
             error is PassphraseUnlockException -> when (error.reason) {
-                PassphraseUnlockException.Reason.NOT_SET_UP -> return showNeedsWebSetup()
+                PassphraseUnlockException.Reason.NOT_SET_UP -> {
+                    val started = epoch
+                    // Shows setup, unless the account cannot be read a second time.
+                    checkSetUp(gateway, user)
+                    if (epoch != started || screen != SessionState.Screen.LOCKED) return
+                    UnlockCopy.GENERIC
+                }
                 PassphraseUnlockException.Reason.INVALID_SALT -> UnlockCopy.INVALID_SALT
                 PassphraseUnlockException.Reason.INCOMPLETE_KEY_CHECK -> UnlockCopy.INCOMPLETE_KEY_CHECK
                 PassphraseUnlockException.Reason.UNSUPPORTED_KEY_CHECK_FORMAT -> UnlockCopy.UNSUPPORTED_KEY_CHECK_FORMAT
@@ -515,15 +556,12 @@ class AppSession(
 
     private fun showNotice(notice: UnlockNotice) = mutableState.update { it.copy(unlockNotice = notice, isWorking = false) }
 
-    private fun showNeedsWebSetup() {
-        mutableState.value = SessionState(SessionState.Screen.NEEDS_WEB_SETUP, state.value.user)
-    }
-
     /** Back to sign-in with nothing of the last user left on screen or in memory. */
     private fun showSignIn() {
         nextEpoch()
         backgroundedAt = null
         mutableState.value = SessionState(SessionState.Screen.SIGN_IN)
+        deletion.accountChanged(isSignedIn = false)
     }
 
     private val Exception.isSessionRejected: Boolean
