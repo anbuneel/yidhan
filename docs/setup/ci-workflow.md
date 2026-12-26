@@ -4,8 +4,8 @@
 
 Yidhan uses GitHub Actions for continuous integration. `fast-checks`, `full-tests`,
 `database`, `service-worker`, `perf` and `e2e` all start at once: no job waits for
-another. A newer push to a PR cancels that PR's older run. On a PR, `full-tests` is three
-shards and `e2e` is four; a push to `main` runs `coverage` in place of `full-tests`. The
+another. A newer push to a PR cancels that PR's older run. `full-tests` is three shards,
+`coverage` joins their coverage, and `ci-passed` reports whether every job passed. The
 table and diagram below predate this and still show `fast-checks` in front.
 The diagram below leaves out `perf` and `database`; they run on everything, like
 `service-worker`.
@@ -79,21 +79,32 @@ Runs on every qualifying push/PR. Quick validation that catches most issues.
 
 ### full-tests and coverage
 
-- **A PR** runs `full-tests`: `npm run test:run` in three shards, each on its own runner,
-  with no coverage. Vitest shards by file, so a file that runs for minutes caps what
-  sharding can do. The note HTML contract is eight files for that reason: its tests are in
-  `src/test/noteHtmlContractSuite.tsx`, and each `src/components/noteHtmlContract.<n>.test.tsx`
-  runs one eighth of the cases.
-- **A push to `main`** runs `coverage`: `npm run test:coverage`, the whole suite on one
-  runner. The coverage thresholds in `vite.config.ts` are enforced here, not on the PR
-  and not in `npm run check`, so a PR that drops coverage below the floor turns `main`
-  red after it merges. It is skipped when every changed file is one no test reads:
-  `docs/`, `ios/`, and Markdown at the repo root. `README.md` and `PRODUCT.md` are read
-  by tests, so they count, and so do the shared fixtures in `tests/contract-fixtures/`.
-  If a new test reads another file from the skipped set, add that file to the step.
+`full-tests` is three shards, each on its own runner, on every PR and every push to
+`main`. Vitest shards by file, so a file that runs for minutes caps what sharding can do.
+The note HTML contract is eight files for that reason: its tests are in
+`src/test/noteHtmlContractSuite.tsx`, and each `src/components/noteHtmlContract.<n>.test.tsx`
+runs one eighth of the cases.
 
-The `Decide whether this push needs the tests` step in `coverage` makes the choice. It
-compares the push with the commit before it, and runs the tests if it cannot.
+Each shard runs `npm run test:coverage` with the thresholds set to zero and writes its
+results as a blob (`.vitest-reports/`). `coverage` downloads the three blobs and runs
+`vitest run --merge-reports --coverage`, which holds the thresholds in `vite.config.ts`
+against the whole suite. So a PR that drops coverage below the floor is red before it
+merges. `npm run check` does not hold the thresholds.
+
+On a push to `main` the shards skip the tests when every changed file is one no test
+reads: `docs/`, `ios/`, and Markdown at the repo root. `README.md` and `PRODUCT.md` are
+read by tests, so they count, and so do the shared fixtures in `tests/contract-fixtures/`.
+If a new test reads another file from the skipped set, add that file to the step. The
+`Decide whether this push needs the tests` step in each shard makes the choice. It
+compares the push with the commit before it, and runs the tests if it cannot. A shard
+that skips leaves a marker, and `coverage` passes on three markers.
+
+### ci-passed
+
+One job that needs every other job and fails unless each succeeded. It is the check for
+branch protection to require: a red suite then blocks the merge, and adding or sharding a
+job needs no settings change. Until the setting is changed, `fast-checks` is still the
+only required check.
 
 ### database
 
@@ -262,10 +273,9 @@ Branch protection on `main` (classic, not a ruleset):
 ### Conditional Test Execution
 
 ```yaml
-coverage:
-  if: github.event_name == 'push'
+full-tests:
   steps:
-    - name: Run tests with coverage
+    - name: Run tests
       if: steps.scope.outputs.full_tests != 'false'
 ```
 
@@ -284,7 +294,7 @@ npm run typecheck && npm run lint && npm run lint:exports && npm run build
 # Full check (includes tests)
 npm run check
 
-# Coverage thresholds — enforced by coverage on main, not by npm run check
+# Coverage thresholds — enforced by the coverage job, not by npm run check
 npm run test:coverage
 ```
 
@@ -319,10 +329,12 @@ directly.
 ## History
 
 - **2026-12-25**: CI made fast. No job waits for `fast-checks`; a newer push cancels a PR's
-  older run; `full-tests` is three shards with no coverage and `coverage` runs on `main`;
-  the note HTML contract is eight test files, not one; `e2e` is four shards; `ios.yml`
-  runs `swift test` and the app build on two runners. `vercel.json` turns off Vercel's
-  automatic deployments for every branch but `main`.
+  older run; `full-tests` is three shards and `coverage` joins their coverage on the PR;
+  `ci-passed` is one check for every job; the note HTML contract is eight test files, not
+  one; `ios.yml` runs `swift test` and the app build on two runners. `e2e` stays on one
+  runner: its shards would share one test account. `globalTeardown` signs out its own
+  session only. `vercel.json` turns off Vercel's automatic deployments for every branch
+  but `main`.
 - **2026-12-25**: `ci.yml` loads Kotlin-written notes in headless Tiptap. (Android session K4-2)
 - **2026-12-25**: `android.yml` checks the golden vectors and runs when the shared fixtures
   or the web's crypto, sync or migration code changes. (Android session K2-1)
