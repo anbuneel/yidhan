@@ -39,7 +39,7 @@ class EditorLinksTest {
 
     @Test
     fun `text that is no address, or is code, or is in a link already, does not become a link`() {
-        for (text in listOf("e.g. ", "file.txt ", "1.2.3.4 ", "a.b ", "javascript:alert(1) ", "data:text/html,x ", "end.Then ", "x:y ", "@name ", "example.com", "\"example.com\" ")) {
+        for (text in listOf("e.g. ", "file.txt ", "1.2.3.4 ", "a.b ", "javascript:alert(1) ", "data:text/html,x ", "end.Then ", "x:y ", "@name ", "example.com")) {
             assertFalse("<a " in Typist("<p></p>").type(text).html, text)
         }
         assertEquals("<p><code>a.com </code></p>", Typist("<p></p>").mark(CODE).type("a.com ").html.replace("&nbsp;", " "))

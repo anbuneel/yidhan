@@ -302,9 +302,9 @@ class EditorListViewTest {
         val keyboard = Keyboard(view)
         keyboard.compose("b")
         keyboard.paste("x\r\ny")
-        assertEquals("${ul("abx", "y")}<p></p>", view.saved())
+        assertEquals("<ul><li><p>abx</p><p>y</p></li></ul><p></p>", view.saved())
         Keyboard(view).ctrl(KeyEvent.KEYCODE_V)
-        assertEquals("${ul("abx", "yx", "y")}<p></p>", view.saved())
+        assertEquals("<ul><li><p>abx</p><p>yx</p><p>y</p></li></ul><p></p>", view.saved())
     }
 
     @Test

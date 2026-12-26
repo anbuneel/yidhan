@@ -29,16 +29,16 @@ class PasteSliceTest {
     @Test
     fun `nothing outside the subset is stored, and its words are kept`() {
         assertEquals("<p>a link, x, red</p>", html("<p>a <a href=\"javascript:alert(1)\">link</a>, <a href=\"file:///x\">x</a>, <font color=\"red\">red</font></p>"))
-        assertEquals("<blockquote><p>said</p></blockquote><hr><p>after</p>", html("<blockquote class=\"x\"><p>said</p></blockquote><hr><p style=\"text-align:center\">after</p>"))
+        assertEquals("<blockquote><p>said</p></blockquote><hr><p style=\"text-align: center;\">after</p>", html("<blockquote class=\"x\"><p>said</p></blockquote><hr><p style=\"text-align:center\">after</p>"))
         assertEquals("<p>&lt;b&gt; &amp;amp; x</p>", html("&lt;b&gt; &amp;amp; <custom-tag onload=\"x\">x</custom-tag>"))
-        assertEquals("<ol><li><p>a</p></li></ol><p>more</p><ol><li><p>b</p></li></ol><p></p>", html("<ol><li><p>a</p><p>more</p></li><li>b</li></ol>"))
+        assertEquals("<ol><li><p>a</p><p>more</p></li><li><p>b</p></li></ol><p></p>", html("<ol><li><p>a</p><p>more</p></li><li>b</li></ol>"))
     }
 
     @Test
     fun `a pasted code block keeps its lines`() {
         assertEquals("<pre><code>if x:\n  y\n\nz\n</code></pre><p>after</p>", html("<pre><code>if x:\n  y\n\nz\n</code></pre><p>after</p>"))
         assertEquals("<pre><code>a\nb</code></pre><p></p>", html("<pre>a<br>b</pre>"))
-        assertEquals("<ul><li><p>a<br>b</p></li></ul><p></p>", html("<ul><li><pre>a\nb</pre></li></ul>"), "in an item it is text (K8-5)")
+        assertEquals("<ul><li><p></p><pre><code>a\nb</code></pre></li></ul><p></p>", html("<ul><li><pre>a\nb</pre></li></ul>"), "an item starts with a paragraph")
         assertEquals("<p>a:</p><pre><code>x = 1\ny *= 2</code></pre><p></p>", text("a:\n\n```py\nx = 1\ny *= 2\n```"))
     }
 
@@ -78,9 +78,8 @@ class PasteSliceTest {
             "<ul><li><p>xa</p><ul><li><p>by</p></li></ul><ul><li><p>k</p></li></ul></li></ul><p></p>",
             into("<ul><li><p>xy</p><ul><li><p>k</p></li></ul></li></ul><p></p>", 1, "<ul><li>a<ul><li>b</li></ul></li></ul>"),
         )
-        // The web puts the last paragraph inside the outer item, which holds one paragraph here.
         assertEquals(
-            "<ul><li><p>o</p><ul><li><p>xa</p></li></ul></li><li><p>ty</p></li></ul><p></p>",
+            "<ul><li><p>o</p><ul><li><p>xa</p></li></ul><p>ty</p></li></ul><p></p>",
             into("<ul><li><p>o</p><ul><li><p>xy</p></li></ul></li></ul><p></p>", 3, "<ul><li>a</li></ul><p>t</p>"),
         )
     }

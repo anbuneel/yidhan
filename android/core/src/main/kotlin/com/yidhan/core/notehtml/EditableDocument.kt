@@ -2,8 +2,8 @@ package com.yidhan.core.notehtml
 
 // The part of the note schema the Android editor edits, as the plan's milestone K4 sets it:
 // paragraphs (empty ones too), hard breaks, headings 1 to 3, bullet and numbered lists and
-// checklists with one paragraph per item and lists nested in it, quotes, code blocks, rules, the
-// six marks, and links. K8 widens it.
+// checklists, quotes, code blocks, rules, alignment, the six marks, and links. K8 widened it to
+// all that the web's editor writes.
 //
 // This is a second model beside `NoteDocument`, not a change to it. `NoteDocument` keeps
 // whatever stored HTML holds, so the reader can draw any note. This one holds only what the
@@ -19,10 +19,10 @@ data class EditableDocument(val blocks: List<EditableBlock>)
 
 sealed interface EditableBlock {
     /** `<p>`. Empty content is an empty paragraph. */
-    data class Paragraph(val content: List<EditableInline>) : EditableBlock
+    data class Paragraph(val content: List<EditableInline>, val align: NoteTextAlign? = null) : EditableBlock
 
     /** `<h1>` to `<h3>`. */
-    data class Heading(val level: HeadingLevel, val content: List<EditableInline>) : EditableBlock
+    data class Heading(val level: HeadingLevel, val content: List<EditableInline>, val align: NoteTextAlign? = null) : EditableBlock
 
     /** `<ul>`, `<ol>` or `<ul data-type="taskList">`. A numbered list always counts from 1: the web sanitizer drops `start`. */
     data class ItemList(val kind: ListKind, val items: List<EditableListItem>) : EditableBlock
@@ -50,13 +50,15 @@ enum class HeadingLevel(val number: Int) {
 enum class ListKind { BULLET, ORDERED, TASK }
 
 /**
- * `<li><p>…</p></li>`: Tiptap wraps every item's text in a paragraph. The [lists] nested in the item
- * come after it. [checked] is the tick of a checklist's item, and false in any other list.
+ * `<li><p>…</p>…</li>`: every item starts with a paragraph, whose text is [content] and whose alignment is
+ * [align]. Any other [blocks] come after it: lists nested in the item, more paragraphs, quotes, code or
+ * rules. [checked] is the tick of a checklist's item, and false in any other list.
  */
 data class EditableListItem(
     val content: List<EditableInline>,
-    val lists: List<EditableBlock.ItemList> = emptyList(),
+    val blocks: List<EditableBlock> = emptyList(),
     val checked: Boolean = false,
+    val align: NoteTextAlign? = null,
 )
 
 /** Lists nested deeper than this are not edited. The walks over them are recursive, and no one writes so deep. */
