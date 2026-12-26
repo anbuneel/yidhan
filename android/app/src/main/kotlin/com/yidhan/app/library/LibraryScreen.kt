@@ -27,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -61,6 +62,8 @@ import com.yidhan.core.library.LibraryChapter
 import com.yidhan.core.library.LibraryCopy
 import com.yidhan.core.library.LibraryNote
 import com.yidhan.core.library.LibraryState
+import com.yidhan.core.library.LibraryTag
+import com.yidhan.core.library.NoteActionCopy
 import com.yidhan.core.search.SearchMatch
 import com.yidhan.core.search.SearchOutcome
 import com.yidhan.core.search.SearchState
@@ -92,8 +95,10 @@ fun LibraryRoot(
     val search by library.search.state.collectAsState()
     LaunchedEffect(library) { library.start() }
     var view by remember(user) { mutableStateOf(tools.settings.libraryView(user)) }
-    // Keeps the list where it was while settings is open.
+    // Keeps the list where it was while settings or the trash is open.
     val kept = rememberSaveableStateHolder()
+    val notes = tools.notes?.takeIf { it.holds(user) }
+    var isFadedOpen by rememberSaveable { mutableStateOf(false) }
     if (isSettingsOpen) {
         return SettingsRoot(
             user, tools.settings, biometrics, onBiometrics, tools.exports, onSaveFile, onLetGo,
@@ -110,18 +115,29 @@ fun LibraryRoot(
             delay(1.minutes)
         }
     }
-    val notes = tools.notes?.takeIf { it.holds(user) }
     val scope = rememberCoroutineScope()
     val isLoaded = state is LibraryState.Loaded
     // Words that were not stored when the vault locked, or a note in conflict: the app opens there.
     if (notes != null) LaunchedEffect(notes, isLoaded) {
         val id = (if (isLoaded) notes.noteToOpen() else null) ?: return@LaunchedEffect
-        val shown = library.state.value as? LibraryState.Loaded ?: return@LaunchedEffect
-        if (shown.open == null) if (shown.notes.any { it.id == id }) library.open(id) else library.openNew(id)
+        if ((library.state.value as? LibraryState.Loaded)?.open == null) library.openAny(id)
     }
     if (notes?.hasLostWords == true) Dialog(notes::dismissLostWords) {
         SessionCard(LibraryCopy.LOST_TITLE, LibraryCopy.LOST_BODY) { SessionPrimaryButton(LibraryCopy.LOST_DISMISS, notes::dismissLostWords) }
     }
+    val actions = notes?.actions
+    if (actions != null && isFadedOpen) {
+        DisposableEffect(actions) {
+            actions.openFaded()
+            onDispose(actions::closeFaded)
+        }
+        return FadedNotesScreen(
+            actions.faded, now, onRestore = { actions.restore(it) }, onDelete = { actions.deletePermanently(it) },
+            onDeleteAll = { actions.deletePermanently(it) }, onRefresh = { scope.launch { notes.refresh() } }, onDone = { isFadedOpen = false },
+        ) { ActionNotice(actions) }
+    }
+    var editing by remember { mutableStateOf<EditedTag?>(null) }
+    if (actions != null) editing?.let { TagEditor(it.tag, note = null, actions) { editing = null } }
     kept.SaveableStateProvider("library") {
         LibraryScreen(
             state, now, onOpen = library::open, onClose = library::close, onLoad = {
@@ -139,12 +155,27 @@ fun LibraryRoot(
             editor = notes?.let {
                 { note, share ->
                     // The version not chosen is a note of its own now, so the whole list is read again.
-                    SyncedNote(note, it, library::close, onSettled = { it.conflictSettled(); library.load() }, share)
+                    SyncedNote(note, (state as? LibraryState.Loaded)?.tags.orEmpty(), it, library::close, onSettled = { it.conflictSettled(); library.load() }, share)
                 }
             },
+            onTag = { library.toggleFilter(it.id) },
+            onAllTags = library::clearFilter,
+            actions = actions?.let {
+                LibraryActions(
+                    onPin = { note -> it.setPinned(note.id, !note.pinned) },
+                    onDelete = { note -> it.moveToTrash(note.id) },
+                    onNewTag = { editing = EditedTag(null) },
+                    onEditTag = { tag -> editing = EditedTag(tag) },
+                    onFaded = { isFadedOpen = true },
+                )
+            },
+            notice = { if (actions != null) ActionNotice(actions) },
         )
     }
 }
+
+/** The tag whose name is being written. Null for a new one. */
+private class EditedTag(val tag: LibraryTag?)
 
 /** Takes plain values and functions, so the debug gallery can show any state without a server. */
 @Composable
@@ -167,6 +198,12 @@ fun LibraryScreen(
     onNew: (() -> Unit)? = null,
     /** The open note, for an account that may edit. Every other one gets the reader. */
     editor: (@Composable (note: LibraryNote, share: @Composable (words: () -> SharedWords) -> Unit) -> Unit)? = null,
+    onTag: (LibraryTag) -> Unit = {},
+    onAllTags: () -> Unit = {},
+    /** Null when the account may not edit here. It then gets the tag filter, and nothing that writes. */
+    actions: LibraryActions? = null,
+    /** The line after an action, over the tags. */
+    notice: @Composable () -> Unit = {},
 ) {
     // Above the reader, so the list is where it was when the note closes.
     val scroll = rememberLazyListState()
@@ -183,7 +220,7 @@ fun LibraryScreen(
             end = {
                 Row {
                     if (onNew != null && state is LibraryState.Loaded) IconButton(R.drawable.ic_add, LibraryCopy.NEW_NOTE, onNew)
-                    LibraryMenu(onLoad, onSettings, onLock, onSignOut)
+                    LibraryMenu(onLoad, actions?.onFaded, onSettings, onLock, onSignOut)
                 }
             },
         )
@@ -198,8 +235,14 @@ fun LibraryScreen(
                             // Not a list item: a list keeps its place when one is added above it, so the words would be out of sight.
                             val status = if (state.isRefreshing) LibraryCopy.REFRESHING else failure?.let(LibraryCopy::refreshFailed)
                             if (status != null) Hint(status, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
-                            SearchableNotes(state.notes, search, onQuery, onLoad) { notes, matches ->
-                                NoteList(notes, matches, view, now, if (search.outcome == SearchOutcome.All) scroll else resultScroll, onOpen, onLoad)
+                            SearchableNotes(
+                                state, search, onQuery, onAllTags, onLoad,
+                                above = {
+                                    notice()
+                                    if (state.tags.isNotEmpty() || actions != null) TagFilterRow(state.tags, state.filter, onAllTags, onTag, actions?.onNewTag, actions?.onEditTag)
+                                },
+                            ) { notes, matches ->
+                                NoteList(notes, matches, view, now, if (search.outcome == SearchOutcome.All) scroll else resultScroll, onOpen, onLoad, actions)
                             }
                         }
                         // Not "Your notes await": the reader may have notes by now.
@@ -213,6 +256,10 @@ fun LibraryScreen(
                         }
                     }
                 }
+            }
+            // Undo is there too when the last note has gone.
+            if ((state as? LibraryState.Loaded)?.notes.isNullOrEmpty()) {
+                Box(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))) { notice() }
             }
         }
     }
@@ -228,6 +275,7 @@ private fun NoteList(
     scroll: LazyListState,
     onOpen: (LowercaseUuid) -> Unit,
     onLoad: () -> Unit,
+    actions: LibraryActions?,
 ) {
     val chapters = remember(notes, now, matches) { if (matches == null) LibraryChapter.group(notes, now) else mapOf(null to notes) }
     LazyColumn(
@@ -248,8 +296,11 @@ private fun NoteList(
             items(inside, key = { it.id.value }) { note ->
                 Box(Modifier.widthIn(max = 640.dp)) {
                     val match = matches?.get(note.id)
-                    if (view == LibraryViewChoice.LIST) NoteRow(note, now, isLast = note === inside.last(), onOpen = { onOpen(note.id) }, onRetry = onLoad, match)
-                    else NoteCard(note, now, onOpen = { onOpen(note.id) }, onRetry = onLoad, match)
+                    var isMenuOpen by remember { mutableStateOf(false) }
+                    val onMenu = if (actions == null) null else ({ isMenuOpen = true })
+                    if (view == LibraryViewChoice.LIST) NoteRow(note, now, isLast = note === inside.last(), onOpen = { onOpen(note.id) }, onRetry = onLoad, match, onMenu)
+                    else NoteCard(note, now, onOpen = { onOpen(note.id) }, onRetry = onLoad, match, onMenu)
+                    if (actions != null && isMenuOpen) Menu(noteMenu(note.pinned, { actions.onPin(note) }, { actions.onDelete(note) })) { isMenuOpen = false }
                 }
             }
         }
@@ -266,11 +317,12 @@ private fun ViewMenu(view: LibraryViewChoice, onView: (LibraryViewChoice) -> Uni
 )
 
 @Composable
-private fun LibraryMenu(onLoad: () -> Unit, onSettings: () -> Unit, onLock: () -> Unit, onSignOut: () -> Unit) = MenuButton(
+private fun LibraryMenu(onLoad: () -> Unit, onFaded: (() -> Unit)?, onSettings: () -> Unit, onLock: () -> Unit, onSignOut: () -> Unit) = MenuButton(
     R.drawable.ic_more,
     LibraryCopy.MENU,
-    listOf(
+    listOfNotNull(
         MenuItem(LibraryCopy.REFRESH, action = onLoad),
+        onFaded?.let { MenuItem(NoteActionCopy.FADED, action = it) },
         MenuItem(SettingsCopy.TITLE, action = onSettings),
         MenuItem(LibraryCopy.LOCK_NOW, action = onLock),
         MenuItem(SignInCopy.SIGN_OUT, action = onSignOut),

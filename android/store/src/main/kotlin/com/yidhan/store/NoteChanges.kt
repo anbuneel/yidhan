@@ -90,6 +90,11 @@ fun LocalNoteDatabase.deletePermanently(id: LowercaseUuid, now: Long): Boolean =
     true
 }
 
+/** Deletes those of [ids] that are in the trash for good, in one transaction, and returns how many. One restored since then stays. */
+fun LocalNoteDatabase.deletePermanently(ids: List<LowercaseUuid>, now: Long): Int = change {
+    ids.count { note(it)?.deletedAt != null && deletePermanently(it, now) }
+}
+
 // A note's tags. They do not move the note's date: the server's does not move, so the next pull
 // would put it back.
 

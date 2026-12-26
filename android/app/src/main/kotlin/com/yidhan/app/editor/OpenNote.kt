@@ -142,10 +142,11 @@ class OpenNote internal constructor(
         return true
     }
 
-    /** The words on screen, for a PDF or a printed page. */
+    /** The words on screen, for a PDF, a printed page or the clipboard. */
     fun words(): SharedWords {
         draft.settle()
-        return SharedWords(title.title, NoteHtmlParser.parse(editor.html()))
+        val text = editor.copyText(title.title)
+        return SharedWords(title.title, NoteHtmlParser.parse(editor.html())) { text }
     }
 
     /** Takes the words off the screen when the vault locks. Close [saver] first. */

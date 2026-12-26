@@ -3,7 +3,6 @@ package com.yidhan.app.library
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
@@ -37,13 +36,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
@@ -60,7 +57,9 @@ import com.yidhan.app.R
 import com.yidhan.app.theme.Theme
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.library.LibraryNote
+import com.yidhan.core.library.LibraryState
 import com.yidhan.core.library.NotePreview
+import com.yidhan.core.library.TagCopy
 import com.yidhan.core.search.SearchCopy
 import com.yidhan.core.search.SearchMatch
 import com.yidhan.core.search.SearchOutcome
@@ -72,14 +71,18 @@ import kotlinx.coroutines.delay
 /**
  * The notes with the search field below them (`SearchableLibrary.swift`; the contract puts search
  * at the bottom). [list] draws the notes a search leaves, with a match for each when they are
- * ranked. "No matching notes" is only for a search: a library with no notes never gets here.
+ * ranked. "No matching notes" is for a search and for the tag filter: a library with no notes never
+ * gets here.
  */
 @Composable
 internal fun SearchableNotes(
-    notes: List<LibraryNote>,
+    library: LibraryState.Loaded,
     search: SearchState,
     onQuery: (String) -> Unit,
+    onAllTags: () -> Unit,
     onLoad: () -> Unit,
+    /** What stands between the list and the field. */
+    above: @Composable () -> Unit = {},
     list: @Composable (List<LibraryNote>, Map<LowercaseUuid, SearchMatch>?) -> Unit,
 ) {
     // Not rememberTextFieldState: that puts what is typed in the activity's saved state, which
@@ -107,16 +110,20 @@ internal fun SearchableNotes(
                     outcome == SearchOutcome.Pending -> Message { Hint(SearchCopy.SEARCHING) }
                     found?.isEmpty() == true -> Message {
                         MessageTitle(SearchCopy.NO_MATCHES)
-                        Box(
-                            Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = clear).heightIn(min = 48.dp).padding(horizontal = 20.dp),
-                            contentAlignment = Alignment.Center,
-                        ) { BasicText(SearchCopy.CLEAR, style = sans(16, 24, Theme.colors.accentText, semibold = true)) }
+                        if (library.filter.isNotEmpty()) Hint(TagCopy.nothingIn(library.filter, search.query), Modifier.padding(bottom = 8.dp))
+                        TextButton(SearchCopy.CLEAR, clear)
+                        if (library.filter.isNotEmpty()) TextButton(TagCopy.SEARCH_ALL, onAllTags)
                     }
-                    else -> list(found ?: notes, (outcome as? SearchOutcome.Ranked)?.matches)
+                    found == null && library.visible.isEmpty() -> Message {
+                        MessageTitle(SearchCopy.NO_MATCHES)
+                        TextButton(TagCopy.ALL_NOTES, onAllTags)
+                    }
+                    else -> list(found ?: library.visible, (outcome as? SearchOutcome.Ranked)?.matches)
                 }
             }
             Announcement(found?.size)
         }
+        above()
         SearchField(field, focus, clear)
     }
 }

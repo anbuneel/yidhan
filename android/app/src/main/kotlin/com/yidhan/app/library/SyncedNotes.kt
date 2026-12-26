@@ -17,6 +17,7 @@ import com.yidhan.core.library.Library
 import com.yidhan.core.library.LibraryFailure
 import com.yidhan.core.library.LibraryState
 import com.yidhan.core.library.PulledRows
+import com.yidhan.core.library.ServerTagRow
 import com.yidhan.core.notehtml.ReadOnlyReason
 import com.yidhan.core.session.AccountData
 import com.yidhan.core.session.AuthGatewayException
@@ -53,6 +54,7 @@ import com.yidhan.store.sync.hasWholeLibrary
 import com.yidhan.store.sync.offerConflicts
 import com.yidhan.store.sync.openConflicts
 import com.yidhan.store.sync.queueCounts
+import com.yidhan.store.tagRows
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -92,13 +94,13 @@ sealed interface NoteView {
 /** What the open note saves to (`EditorNoteStore`). It knows which version the words on screen were written over. */
 class OpenNoteFile internal constructor(
     private val store: LocalNoteDatabase,
-    /** That version's content hash. Null for a note that is not stored yet. */
+    /** That version's content hash. Null for a note that is not stored yet, which has nothing to pin or tag. */
     basedOn: String?,
     private val onSaved: () -> Unit,
 ) : NoteWriteStore {
     override val userId get() = store.userId
 
-    var basedOn = basedOn
+    var basedOn by mutableStateOf(basedOn)
         internal set
 
     override fun apply(write: NoteWrite) {
@@ -127,6 +129,8 @@ interface BackgroundSends {
  *   all of it every minute and on each return to that state ([LiveUpdates]).
  * - In the background and while locked, only what waits, which needs no key ([sendInBackground]).
  *
+ * [actions] changes the notes for the reader, and [change] is its one way in.
+ *
  * It also knows the note that is open in the editor. That note is saved before a lock wipes the
  * keys, and taken off the screen after.
  *
@@ -154,6 +158,9 @@ class SyncedNotes(
     /** Shows these notes. It hears of every change that it did not ask for. */
     var library: Library? = null
 
+    /** What the reader does to a note besides writing in it: pin, tags and trash. */
+    val actions = NoteActions(this, scope, work)
+
     init {
         // Never closed: this lives as long as the session.
         keys.observeBeforeClear(::flush)
@@ -169,6 +176,8 @@ class SyncedNotes(
     override suspend fun hasAll(userId: LowercaseUuid): Boolean = withContext(work) { stores.open(userId).store.hasWholeLibrary() }
 
     override fun note(id: LowercaseUuid): PulledRows = checkNotNull(stores.current).store.libraryRows(id)
+
+    override fun tags(): List<ServerTagRow> = checkNotNull(stores.current).store.tagRows()
 
     override suspend fun sync(userId: LowercaseUuid): LibraryFailure? {
         val opened = stores.open(userId)
@@ -369,7 +378,7 @@ class SyncedNotes(
         } catch (_: Exception) {
             null
         }
-        if (conflict != null) library.open(conflict)
+        if (conflict != null) library.openAny(conflict)
     }
 
     // Sign-out
@@ -389,6 +398,40 @@ class SyncedNotes(
         } catch (_: Exception) {
             // The next launch goes on with it.
         }
+    }
+
+    // What the reader changes
+
+    /**
+     * The one way a pin, a tag or a trash is stored: [body] changes the store and queues the change. The
+     * library has it at once, and then it is sent. Whatever [body] throws comes out, with nothing changed.
+     * [note] is the note it changes, or null when it changes only tags.
+     */
+    internal fun <R> change(note: LowercaseUuid?, body: (LocalNoteDatabase) -> R): R {
+        val store = stores.current?.store
+        // Behind a lock nothing is written, whoever's store is still open.
+        if (store == null || store.userId != keys.userId) throw LocalStoreException(LocalStoreException.Reason.WRONG_USER)
+        val result = body(store)
+        storeChanged()
+        library?.changedHere(note)
+        send()
+        return result
+    }
+
+    /** The store of the account whose vault is open, for reading. */
+    internal val openStore get() = stores.current?.store?.takeIf { it.userId == keys.userId }
+
+    /**
+     * Saves the note [id] if it is open in the editor. False when that failed, and then its screen
+     * holds words that are nowhere else and says so.
+     */
+    internal fun saveOpen(id: LowercaseUuid): Boolean = shown?.open?.saver?.takeIf { it.note.noteId == id }?.flush() ?: true
+
+    /** The reader has put the note [id] in the trash, so its screen goes. */
+    internal fun closeTrashed(id: LowercaseUuid) {
+        shown?.open?.takeIf { it.saver.note.noteId == id }?.let(::left)
+        val library = library ?: return
+        if ((library.state.value as? LibraryState.Loaded)?.open?.id == id) library.close()
     }
 
     // Sending
@@ -657,6 +700,7 @@ class SyncedNotes(
 
     /** After a sync or a send: the open note may have a newer version, be in conflict, or be gone. */
     private fun storeChanged() {
+        actions.storeChanged()
         val (store, held) = (stores.current?.store ?: return) to (keys.held ?: return)
         val shown = shown
         // A note in the reader is read again: it may be one the editor can open now, or be gone.
@@ -697,6 +741,7 @@ class SyncedNotes(
 
     override fun cleared() {
         closeLetter()
+        actions.cleared()
         stopSyncs()
         sendLater()
         hasSynced = false
