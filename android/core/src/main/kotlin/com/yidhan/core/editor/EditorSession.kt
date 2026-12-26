@@ -44,6 +44,9 @@ class EditorSession internal constructor(
         return tracker.takeSave(engine.document)?.let(EditorSave::Html) ?: EditorSave.Unchanged
     }
 
+    /** The words on screen, as [takeSave] would give them. They do not count as saved. */
+    fun html(): String = serializeForSave(engine.document)
+
     /** The words on screen as plain text, under [title], for the Copy button of a failed save. */
     fun copyText(title: String): String = NoteCopyText.text(title, engine.document)
 

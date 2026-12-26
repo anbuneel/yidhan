@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -48,6 +50,7 @@ import com.yidhan.app.R
 import com.yidhan.app.session.SessionPrimaryButton
 import com.yidhan.app.settings.SettingsRoot
 import com.yidhan.app.share.NoteShareMenu
+import com.yidhan.app.share.SharedWords
 import com.yidhan.app.theme.Theme
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.export.ExportFile
@@ -56,7 +59,6 @@ import com.yidhan.core.library.LibraryChapter
 import com.yidhan.core.library.LibraryCopy
 import com.yidhan.core.library.LibraryNote
 import com.yidhan.core.library.LibraryState
-import com.yidhan.core.notehtml.NoteDocument
 import com.yidhan.core.search.SearchMatch
 import com.yidhan.core.search.SearchOutcome
 import com.yidhan.core.search.SearchState
@@ -67,6 +69,7 @@ import com.yidhan.core.settings.SettingsCopy
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** The library, its reader and the settings, bound to [library]. */
 @Composable
@@ -105,17 +108,38 @@ fun LibraryRoot(
             delay(1.minutes)
         }
     }
+    val notes = tools.notes?.takeIf { it.holds(user) }
+    val scope = rememberCoroutineScope()
+    val isLoaded = state is LibraryState.Loaded
+    // Words that were not stored when the vault locked: the app opens where they are.
+    if (notes != null) LaunchedEffect(notes, isLoaded) {
+        val id = (if (isLoaded) notes.keptNote() else null) ?: return@LaunchedEffect
+        val shown = library.state.value as? LibraryState.Loaded ?: return@LaunchedEffect
+        if (shown.open == null) if (shown.notes.any { it.id == id }) library.open(id) else library.openNew(id)
+    }
     kept.SaveableStateProvider("library") {
         LibraryScreen(
-            state, now, onOpen = library::open, onClose = library::close, onLoad = { library.load() }, onLock, onSignOut,
-            search, library.search::setQuery,
+            state, now, onOpen = library::open, onClose = library::close, onLoad = {
+                if (notes == null) library.load() else scope.launch {
+                    val conflict = notes.refresh { library.load().join() }
+                    if (conflict != null && (library.state.value as? LibraryState.Loaded)?.open == null) library.open(conflict)
+                }
+            },
+            onLock, onSignOut, search, library.search::setQuery,
             onSettings = { onSettings(true) },
             view = view,
             onView = {
                 view = it
                 tools.settings.setLibraryView(it, user)
             },
-            share = { title, document -> NoteShareMenu(title, document, tools.sharer) },
+            share = { words -> NoteShareMenu(words, tools.sharer) },
+            onNew = notes?.let { { it.newNote()?.let(library::openNew) } },
+            editor = notes?.let {
+                { note, share ->
+                    // The version not chosen is a note of its own now, so the whole list is read again.
+                    SyncedNote(note, it, library::close, onSettled = { it.conflictSettled(); library.load() }, share)
+                }
+            },
         )
     }
 }
@@ -136,7 +160,11 @@ fun LibraryScreen(
     view: LibraryViewChoice = LibraryViewChoice.CARDS,
     onView: (LibraryViewChoice) -> Unit = {},
     /** The open note's share menu. */
-    share: @Composable (title: String, document: NoteDocument) -> Unit = { _, _ -> },
+    share: @Composable (words: () -> SharedWords) -> Unit = {},
+    /** Null when the account may not edit here. */
+    onNew: (() -> Unit)? = null,
+    /** The open note, for an account that may edit. Every other one gets the reader. */
+    editor: (@Composable (note: LibraryNote, share: @Composable (words: () -> SharedWords) -> Unit) -> Unit)? = null,
 ) {
     // Above the reader, so the list is where it was when the note closes.
     val scroll = rememberLazyListState()
@@ -144,10 +172,19 @@ fun LibraryScreen(
     val resultScroll = rememberSaveable(search.answered, saver = LazyListState.Saver) { LazyListState() }
     val open = (state as? LibraryState.Loaded)?.open
     BackHandler(enabled = open != null, onBack = onClose)
-    if (open != null) return ReaderScreen(open, onClose, share)
+    if (open != null) return if (editor != null) editor(open, share) else ReaderScreen(open, onClose, share)
 
     Column(Modifier.fillMaxSize().background(Theme.colors.bgPrimary)) {
-        TopBar(LibraryCopy.TITLE, start = { ViewMenu(view, onView) }, end = { LibraryMenu(onLoad, onSettings, onLock, onSignOut) })
+        TopBar(
+            LibraryCopy.TITLE,
+            start = { ViewMenu(view, onView) },
+            end = {
+                Row {
+                    if (onNew != null && state is LibraryState.Loaded) IconButton(R.drawable.ic_add, LibraryCopy.NEW_NOTE, onNew)
+                    LibraryMenu(onLoad, onSettings, onLock, onSignOut)
+                }
+            },
+        )
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
             when (state) {
                 LibraryState.Idle, LibraryState.Loading -> Message { Hint(LibraryCopy.LOADING) }
@@ -169,7 +206,7 @@ fun LibraryScreen(
                             Message {
                                 LogoMark(Modifier.padding(bottom = 24.dp).size(56.dp))
                                 MessageTitle(LibraryCopy.EMPTY_TITLE)
-                                Hint(if (state.isRefreshing) LibraryCopy.REFRESHING else LibraryCopy.EMPTY_BODY)
+                                Hint(if (state.isRefreshing) LibraryCopy.REFRESHING else if (onNew != null) LibraryCopy.EMPTY_BODY_EDITING else LibraryCopy.EMPTY_BODY)
                             }
                         }
                     }

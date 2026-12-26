@@ -15,7 +15,12 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
 /** One read a pull could not finish. */
-data class PullError(val read: Read, val message: String) {
+data class PullError(
+    val read: Read,
+    val message: String,
+    /** The server was not reached. */
+    val noAnswer: Boolean = false,
+) {
     enum class Read { NOTES, NOTE_IDS, TAGS, TAG_IDS, TAG_LINKS }
 }
 
@@ -126,7 +131,7 @@ internal class SyncPuller(
         suspend fun <R> read(name: PullError.Read, body: suspend () -> R): R? = try {
             body()
         } catch (error: SyncFailureException) {
-            errors += PullError(name, error.failure.lastError)
+            errors += PullError(name, error.failure.lastError, error.failure.noAnswer)
             null
         }
 

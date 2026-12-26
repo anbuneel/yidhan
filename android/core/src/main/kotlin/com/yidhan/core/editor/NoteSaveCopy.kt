@@ -6,6 +6,7 @@ import com.yidhan.core.notehtml.EditableBlock
 import com.yidhan.core.notehtml.EditableDocument
 import com.yidhan.core.notehtml.EditableInline
 import com.yidhan.core.notehtml.ListKind
+import com.yidhan.core.store.AutosaveState
 import com.yidhan.core.store.SaveFailure
 
 /** The words of the failed-save banner: the web's (`Editor.tsx`), and the iPhone's (`NoteScreenOpening.swift`). */
@@ -14,6 +15,27 @@ object NoteSaveCopy {
     const val RETRY = "Retry"
     const val COPY = "Copy"
     const val COPY_FAILED = "Could not copy — select the text and copy it by hand."
+    const val SAVED_HERE = "Saved here"
+    const val SYNCED = "Synced"
+
+    /** The question when the reader leaves while a save fails. The iPhone's: the web's tab keeps the words. */
+    const val LEAVE_TITLE = "This note is not saved"
+    const val LEAVE_BODY = "Your latest words are only on this screen. Copy them before you leave, or stay and retry."
+    const val LEAVE_COPY = "Copy and leave"
+    const val LEAVE_ANYWAY = "Leave without saving"
+    const val STAY = "Stay"
+
+    /**
+     * The line that says where the words on screen are (`getSaveLabel` in `saveStatus.ts`), or null
+     * while an edit waits for its save. [isSynced] is only for these exact words, once the server has
+     * confirmed them.
+     */
+    fun status(state: AutosaveState, isSaved: Boolean, isSynced: Boolean): String? = when {
+        state is AutosaveState.Failed -> NOT_SAVED
+        !isSaved -> null
+        isSynced -> SYNCED
+        else -> SAVED_HERE
+    }
 
     /** The line under "Not saved", when there is something the reader can do besides Retry. */
     fun detail(failure: SaveFailure): String? = when (failure) {

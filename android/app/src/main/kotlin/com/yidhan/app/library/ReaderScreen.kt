@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.yidhan.app.R
 import com.yidhan.app.renderer.NoteDocumentView
 import com.yidhan.app.renderer.scaledForReading
+import com.yidhan.app.share.SharedWords
 import com.yidhan.app.theme.Theme
 import com.yidhan.core.library.LibraryCopy
 import com.yidhan.core.library.LibraryNote
@@ -32,9 +33,12 @@ import com.yidhan.core.notehtml.NoteHtmlParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** One note, read-only. A locked note never gets here (`Library.open`) and would show an empty page. */
+/**
+ * One note, read-only. A locked note never gets here (`Library.open`) and would show an empty page.
+ * [notice] says why an account that may edit cannot edit this one.
+ */
 @Composable
-internal fun ReaderScreen(note: LibraryNote, onClose: () -> Unit, share: @Composable (title: String, document: NoteDocument) -> Unit) {
+internal fun ReaderScreen(note: LibraryNote, onClose: () -> Unit, share: @Composable (words: () -> SharedWords) -> Unit, notice: String? = null) {
     val text = note.opened?.text
     // Null until parsed, off the main thread: a note can be 500,000 characters.
     val document by produceState<NoteDocument?>(null, text) {
@@ -44,8 +48,9 @@ internal fun ReaderScreen(note: LibraryNote, onClose: () -> Unit, share: @Compos
         TopBar(
             title = null,
             start = { IconButton(R.drawable.ic_back, LibraryCopy.BACK, onClose) },
-            end = { document?.let { share(text?.title.orEmpty(), it) } },
+            end = { document?.let { share { SharedWords(text?.title.orEmpty(), it) } } },
         )
+        if (notice != null) NoteNotice(notice)
         Box(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
             contentAlignment = Alignment.TopCenter,

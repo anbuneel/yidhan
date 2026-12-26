@@ -51,9 +51,15 @@ class NoteSharer(private val context: Context, library: Library) {
         NotePrintAdapter(context, title, document).also { printing = it }
 }
 
+/** A note as it leaves the app: the words on screen when the reader asks. */
+class SharedWords(val title: String, val document: NoteDocument) {
+    /** Never prints the note. */
+    override fun toString() = "SharedWords"
+}
+
 /** A note's readable copies: a PDF for another app, and paper. The menu says they are not encrypted. */
 @Composable
-internal fun NoteShareMenu(title: String, document: NoteDocument, sharer: NoteSharer) {
+internal fun NoteShareMenu(words: () -> SharedWords, sharer: NoteSharer) {
     val context = LocalContext.current
     // Leaving the note stops the work.
     val scope = rememberCoroutineScope()
@@ -63,7 +69,7 @@ internal fun NoteShareMenu(title: String, document: NoteDocument, sharer: NoteSh
         isWorking = true
         scope.launch {
             try {
-                sharer.pdf(title, document)?.let(context::startActivity)
+                words().run { sharer.pdf(title, document) }?.let(context::startActivity)
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -79,7 +85,7 @@ internal fun NoteShareMenu(title: String, document: NoteDocument, sharer: NoteSh
         listOf(
             MenuItem(NoteShareCopy.PDF, action = ::sharePdf),
             MenuItem(NoteShareCopy.PRINT) {
-                context.getSystemService(PrintManager::class.java)?.print(NoteShareCopy.PRINT_JOB, sharer.printAdapter(title, document), null)
+                context.getSystemService(PrintManager::class.java)?.print(NoteShareCopy.PRINT_JOB, words().run { sharer.printAdapter(title, document) }, null)
             },
         ),
         heading = NoteShareCopy.COPIES_HEADING,

@@ -29,7 +29,7 @@ import kotlin.math.roundToInt
  * web's field keeps it. A title over the limit is not cut: the save fails and says so.
  */
 @SuppressLint("AppCompatCustomView", "ViewConstructor")
-class NoteTitleEditText internal constructor(context: Context, title: String, colors: EditorColors) : EditText(context) {
+class NoteTitleEditText internal constructor(context: Context, title: String, colors: EditorColors, scale: Float = 1f) : EditText(context) {
     /** The title changed, or its last word stopped composing. */
     var onEdit: () -> Unit = {}
 
@@ -55,8 +55,8 @@ class NoteTitleEditText internal constructor(context: Context, title: String, co
         includeFontPadding = false
         typeface = EditorStyle(context, colors).face
         // The reader's title (`ReaderScreen`).
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 32f)
-        setLineSpacing(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 39f, resources.displayMetrics) - paint.getFontMetricsInt(null), 1f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 32f * scale)
+        setLineSpacing(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 39f * scale, resources.displayMetrics) - paint.getFontMetricsInt(null), 1f)
         hint = NotePreview.UNTITLED
         // As in `NoteEditText`: the note's words stay in the app.
         isSaveEnabled = false
@@ -100,6 +100,12 @@ class NoteTitleEditText internal constructor(context: Context, title: String, co
             for (handle in listOf(textSelectHandle, textSelectHandleLeft, textSelectHandleRight)) handle?.mutate()?.setTint(colors.accent)
             textCursorDrawable = textCursorDrawable?.mutate()?.apply { setTint(colors.accent) }
         }
+    }
+
+    /** Shows another title. Undo cannot bring the old one back: Android forgets its steps when a text is set. */
+    internal fun replace(title: String) {
+        settle()
+        setText(title)
     }
 
     /** Ends the word being composed, keeping its letters. */

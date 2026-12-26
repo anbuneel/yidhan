@@ -239,7 +239,7 @@ class SyncPullShouldNotFireTest {
     }
 
     private fun TwoDevices.failure(read: Read, trouble: Trouble) =
-        listOf(PullError(read, if (trouble === DOWN) "[XX000] fake refusal" else "No answer from the server"))
+        listOf(PullError(read, if (trouble === DOWN) "[XX000] fake refusal" else "No answer from the server", noAnswer = trouble !== DOWN))
 
     @Test
     fun `should return errors when notes pull fails but still process tags`() = runTest {

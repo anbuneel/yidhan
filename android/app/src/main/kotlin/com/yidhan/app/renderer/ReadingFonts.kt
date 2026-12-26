@@ -45,7 +45,7 @@ object ReadingFonts {
         Font(R.font.courier_prime_bold_italic, FontWeight.SemiBold, FontStyle.Italic),
     )
 
-    /** Note text in sp, before the reading text size. The editor uses it as it is. */
+    /** Note text in sp, before the reading text size. */
     const val BODY_SP = 17f
 
     /** Note text, and 1em for the margins between blocks. */

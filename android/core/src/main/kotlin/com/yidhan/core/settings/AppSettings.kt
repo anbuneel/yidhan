@@ -20,7 +20,7 @@ enum class ThemeChoice(override val stored: String, override val label: String) 
     DARK("dark", "Dark"),
 }
 
-/** Text size for reading, on top of the phone's (`src/editor/textSize.ts`; `--reading-scale` in `src/index.css`). */
+/** Text size of notes, read and edited, on top of the phone's (`src/editor/textSize.ts`; `--reading-scale` in `src/index.css`). */
 enum class TextSizeChoice(override val stored: String, override val label: String, val scale: Float) : SettingChoice {
     SMALL("small", "Small", 0.9f),
     DEFAULT("default", "Default", 1f),
@@ -98,7 +98,7 @@ object SettingsCopy {
     const val APPEARANCE = "Appearance"
     const val THEME = "Theme"
     const val TEXT_SIZE = "Text size"
-    const val TEXT_SIZE_HINT = "For reading notes. It adds to the text size set for your phone."
+    const val TEXT_SIZE_HINT = "For the text of your notes. It adds to the text size set for your phone."
     const val DEVICE_HINT = "These settings apply on this device."
     const val ON_THIS_DEVICE = "On this device"
     const val AUTO_LOCK = "Lock after idle"
