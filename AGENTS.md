@@ -271,8 +271,9 @@ another device's words, and the time alone hides them from the pull and the push
   detection only; `verifyKeyCheck()` is the security gate. **Fails closed:** if
   localStorage is unavailable, the preference is not enabled.
 - **Lock reason changes behaviour:** `auto-lock` preserves localStorage for silent
-  re-unlock; `manual` and `sign-out` clear all storage. On iOS, Lock now keeps the
-  Face ID item and sign-out deletes it (`DECISIONS.md`, 2026-12-15).
+  re-unlock; `manual` and `sign-out` clear all storage. On iOS and Android, Lock now keeps
+  the key behind the fingerprint or face, and sign-out deletes it (`DECISIONS.md`,
+  2026-12-15).
 - **Re-auth for deletion:** email/password users verify by password; Google/GitHub users
   need a server-checked email OTP. Typed-email confirmation is not proof.
 - **Share as Letter:** per-share random AES-256-GCM key lives in the URL fragment (`#k=…`),
