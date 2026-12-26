@@ -7,6 +7,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import com.yidhan.app.LogoScreen
+import com.yidhan.app.biometric.BiometricQuestion
+import com.yidhan.app.biometric.StartBiometricsIfDue
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.SessionState
 import com.yidhan.core.session.UnlockCopy
@@ -36,9 +38,11 @@ fun SessionRoot(session: AppSession) {
                 // Gone when the minute is over.
                 UnlockNotice.LockedOut -> lockout?.let(UnlockCopy::lockedOut)
             }
+            StartBiometricsIfDue(session)
             UnlockScreen(
                 notice, lockout, state.isWorking, state.hasRecoveryKey, onUnlock = { session.unlock(it) },
                 onUseRecoveryKey = { session.useRecoveryKey() }, onSignOut = { session.signOut() },
+                biometrics = state.biometricOffer, onBiometrics = { session.unlockWithBiometrics() },
             )
         }
         SessionState.Screen.NEW_PASSPHRASE -> {
@@ -49,7 +53,14 @@ fun SessionRoot(session: AppSession) {
                 onCancel = { session.cancelRecovery() },
             )
         }
-        SessionState.Screen.UNLOCKED -> UnlockedScreen(onLock = { session.lock() }, onSignOut = { session.signOut() })
+        SessionState.Screen.UNLOCKED -> {
+            val setting = state.biometricSetting
+            UnlockedScreen(onLock = { session.lock() }, onSignOut = { session.signOut() }, setting, onBiometrics = { session.setBiometrics(it) })
+            if (setting != null) BiometricQuestion(
+                setting, onTurnOn = { session.setBiometrics(true) }, onNotNow = { session.declineBiometrics() },
+                onDismissNote = { session.dismissBiometricNote() },
+            )
+        }
     }
 }
 

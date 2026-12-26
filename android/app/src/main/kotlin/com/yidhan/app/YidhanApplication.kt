@@ -5,6 +5,8 @@ import android.os.SystemClock
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.yidhan.app.biometric.BiometricPrompter
+import com.yidhan.app.biometric.KeystoreBiometricStore
 import com.yidhan.app.crypto.NativeArgon2
 import com.yidhan.core.crypto.KeyDerivation
 import com.yidhan.core.session.AppSession
@@ -28,6 +30,8 @@ class YidhanApplication : Application() {
 
     private suspend fun derivation() = withContext(Dispatchers.Default) { argon2 }
 
+    val biometricPrompter = BiometricPrompter()
+
     val session: AppSession by lazy {
         AppSession(
             gateway = SupabaseConfiguration.of(BuildConfig.SUPABASE_HOST, BuildConfig.SUPABASE_ANON_KEY)
@@ -37,6 +41,7 @@ class YidhanApplication : Application() {
             // Counts while the phone sleeps, and does not move when the clock is set.
             now = { SystemClock.elapsedRealtime().milliseconds },
             derivation = ::derivation,
+            biometrics = KeystoreBiometricStore(this, biometricPrompter),
         )
     }
 

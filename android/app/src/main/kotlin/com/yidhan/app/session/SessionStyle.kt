@@ -55,7 +55,7 @@ import com.yidhan.app.theme.Theme
 
 private val corner = RoundedCornerShape(8.dp)
 
-private fun sans(size: Int, line: Int, color: Color, semibold: Boolean = false, align: TextAlign = TextAlign.Unspecified) = TextStyle(
+internal fun sans(size: Int, line: Int, color: Color, semibold: Boolean = false, align: TextAlign = TextAlign.Unspecified) = TextStyle(
     color = color,
     fontFamily = AppFonts.sans,
     fontSize = size.sp,

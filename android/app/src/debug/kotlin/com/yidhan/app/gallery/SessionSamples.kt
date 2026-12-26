@@ -1,6 +1,8 @@
 package com.yidhan.app.gallery
 
 import androidx.compose.runtime.Composable
+import com.yidhan.app.biometric.BiometricNoteCard
+import com.yidhan.app.biometric.BiometricQuestionCard
 import com.yidhan.app.session.NeedsWebSetupScreen
 import com.yidhan.app.session.NewPassphraseScreen
 import com.yidhan.app.session.NotConfiguredScreen
@@ -8,6 +10,9 @@ import com.yidhan.app.session.RecoveryKeyScreen
 import com.yidhan.app.session.SignInScreen
 import com.yidhan.app.session.UnlockScreen
 import com.yidhan.app.session.UnlockedScreen
+import com.yidhan.core.biometric.BiometricCopy
+import com.yidhan.core.biometric.BiometricKind
+import com.yidhan.core.session.BiometricOffer
 import com.yidhan.core.session.RecoveryCopy
 import com.yidhan.core.session.SignInErrorText
 import com.yidhan.core.session.UnlockCopy
@@ -22,6 +27,10 @@ val sessionSamples: List<Pair<String, @Composable () -> Unit>> = listOf(
     "unlock, wrong passphrase" to { UnlockSample(UnlockCopy.wrongPassphrase(4)) },
     "unlock, working" to { UnlockSample(isWorking = true) },
     "unlock, locked out" to { UnlockSample(UnlockCopy.lockedOut(42), lockoutSeconds = 42) },
+    "unlock, with a fingerprint" to { UnlockSample(biometrics = BiometricOffer(BiometricKind.FINGERPRINT, startsItself = false)) },
+    "unlock, fingerprints changed" to { UnlockSample(BiometricCopy.changed(BiometricKind.FINGERPRINT)) },
+    "fingerprint question" to { BiometricQuestionCard(BiometricKind.FINGERPRINT, onTurnOn = {}, onNotNow = {}) },
+    "fingerprint not turned on" to { BiometricNoteCard(BiometricCopy.NOT_CONFIRMED, onDismiss = {}) },
     "recovery key" to { RecoveryKeyScreen(notice = null, isWorking = false, onSubmit = {}, onUsePassphrase = {}) },
     "recovery key, wrong key" to { RecoveryKeyScreen(RecoveryCopy.WRONG_KEY, isWorking = false, onSubmit = {}, onUsePassphrase = {}) },
     "recovery key, working" to { RecoveryKeyScreen(notice = null, isWorking = true, onSubmit = {}, onUsePassphrase = {}) },
@@ -34,5 +43,10 @@ val sessionSamples: List<Pair<String, @Composable () -> Unit>> = listOf(
 )
 
 @Composable
-private fun UnlockSample(notice: String? = null, lockoutSeconds: Int? = null, isWorking: Boolean = false, hasRecoveryKey: Boolean = false) =
-    UnlockScreen(notice, lockoutSeconds, isWorking, hasRecoveryKey, onUnlock = {}, onUseRecoveryKey = {}, onSignOut = {})
+private fun UnlockSample(
+    notice: String? = null,
+    lockoutSeconds: Int? = null,
+    isWorking: Boolean = false,
+    hasRecoveryKey: Boolean = false,
+    biometrics: BiometricOffer? = null,
+) = UnlockScreen(notice, lockoutSeconds, isWorking, hasRecoveryKey, onUnlock = {}, onUseRecoveryKey = {}, onSignOut = {}, biometrics)

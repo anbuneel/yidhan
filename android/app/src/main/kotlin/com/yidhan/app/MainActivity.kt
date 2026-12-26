@@ -11,7 +11,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val session = (application as YidhanApplication).session
+        val app = application as YidhanApplication
+        app.biometricPrompter.attach(this)
+        val session = app.session
         setContent {
             YidhanTheme { SessionRoot(session) }
         }

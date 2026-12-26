@@ -15,6 +15,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.yidhan.app.LogoMark
+import com.yidhan.app.biometric.BiometricButton
+import com.yidhan.core.biometric.BiometricCopy
+import com.yidhan.core.session.BiometricOffer
+import com.yidhan.core.session.BiometricSetting
 import com.yidhan.core.session.SignInCopy
 import com.yidhan.core.session.UnlockCopy
 
@@ -48,7 +52,7 @@ fun SignInScreen(error: String?, isWorking: Boolean, onSignIn: (email: String, p
     SessionPrimaryButton(if (isWorking) SignInCopy.BUTTON_BUSY else SignInCopy.BUTTON, submit, isEnabled = canSubmit, isBusy = isWorking)
 }
 
-/** "Unlock your notes", with a passphrase. Biometrics come with K10-1. */
+/** "Unlock your notes", with a passphrase, or a fingerprint when [biometrics] offers one. */
 @Composable
 fun UnlockScreen(
     notice: String?,
@@ -58,11 +62,15 @@ fun UnlockScreen(
     onUnlock: (passphrase: CharArray) -> Unit,
     onUseRecoveryKey: () -> Unit,
     onSignOut: () -> Unit,
+    biometrics: BiometricOffer? = null,
+    onBiometrics: () -> Unit = {},
 ) = SessionSheet {
     // Never in the activity's saved state, which Android can write to disk.
     val passphrase = remember { TextFieldState() }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    // Not while the prompt is due or open: the keyboard would come up behind it.
+    val takesFocus = biometrics == null || !(biometrics.startsItself || isWorking)
+    LaunchedEffect(takesFocus) { if (takesFocus) focus.requestFocus() }
     val canSubmit = passphrase.text.isNotEmpty() && lockoutSeconds == null && !isWorking
     // The field is empty before the unlock starts, so the text is not on screen while it runs.
     val submit = { if (canSubmit) onUnlock(passphrase.take()) }
@@ -81,6 +89,7 @@ fun UnlockScreen(
             else -> UnlockCopy.BUTTON
         }
         SessionPrimaryButton(title, submit, Modifier.padding(bottom = 8.dp), isEnabled = canSubmit, isBusy = isWorking)
+        if (biometrics != null) BiometricButton(biometrics.kind, onBiometrics, Modifier.padding(bottom = 8.dp), isEnabled = !isWorking)
         SessionQuietButton(UnlockCopy.USE_RECOVERY_KEY, onUseRecoveryKey, isEnabled = !isWorking)
         SessionQuietButton(SignInCopy.SIGN_OUT, onSignOut)
     }
@@ -96,9 +105,13 @@ fun NeedsWebSetupScreen(onSignOut: () -> Unit) = SessionSheet {
 
 /** Stands where the library goes (K3-2), so lock and sign-out can be tried. */
 @Composable
-fun UnlockedScreen(onLock: () -> Unit, onSignOut: () -> Unit) = SessionSheet {
+fun UnlockedScreen(onLock: () -> Unit, onSignOut: () -> Unit, biometrics: BiometricSetting? = null, onBiometrics: (Boolean) -> Unit = {}) = SessionSheet {
     SessionTitle("Your notes are unlocked", Modifier.padding(bottom = 8.dp))
     SessionBody("This build does not show them yet.", Modifier.padding(bottom = 24.dp))
     SessionPrimaryButton("Lock now", onLock, Modifier.padding(bottom = 8.dp))
+    if (biometrics != null) SessionQuietButton(
+        if (biometrics.isOn) BiometricCopy.turnOff(biometrics.kind) else BiometricCopy.turnOn(biometrics.kind),
+        onClick = { onBiometrics(!biometrics.isOn) }, isEnabled = !biometrics.isWorking,
+    )
     SessionQuietButton(SignInCopy.SIGN_OUT, onSignOut)
 }
