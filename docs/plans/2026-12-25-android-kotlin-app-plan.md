@@ -259,12 +259,12 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K4-3 | Text view: paragraphs, headings, bold, italic | Opus, medium | PR | SDK | K4-2 | done, #437 |
 | K4-4 | Flat lists, paste, title, failed saves | Opus, medium | PR | SDK | K4-3 | done, #443 |
 | K4-5 | Notes and queue tables, encrypted autosave, test-account switch | Opus, high | PR | cloud | K2-3, K3-2 | done, #434 |
-| K4-6 | The editor in the note screen, over the local store; kept drafts | Opus, high | PR | SDK | K5-3, K4-4 | running |
+| K4-6 | The editor in the note screen, over the local store; kept drafts | Opus, high | PR | SDK | K5-3, K4-4 | done, #448 |
 | K5-1 | Schema guard, queue, batches, retries | Opus, high | PR | cloud | K4-5 | done, #436 |
 | K5-2 | Note and tag writes | Opus, high | PR | cloud | K5-1 | done, #443 |
 | K5-3 | Pulls, cursors, membership scans | Opus, high | PR | cloud | K5-2 | done, #445 |
-| K5-4 | Realtime, conflicts, startup hydration | Opus, high | PR | cloud | K5-3 | running |
-| K5-5 | Background flush, sign-out, the two-device test | Opus, high | PR | SDK | K5-4, K4-6 | todo |
+| K5-4 | Realtime, conflicts, startup hydration | Opus, high | PR | cloud | K5-3 | done, #447 |
+| K5-5 | Background flush, sign-out, the two-device test | Opus, high | PR | SDK | K5-4, K4-6 | running |
 | K6-1 | Recovery-key unlock, migration, key-check upgrade | Opus, high | PR | SDK | K3-1 | done, #425 |
 | K6-2 | Google and GitHub sign-in | Opus, medium | PR | SDK | K3-1 | done, #437 |
 | K6-3 | Sign in with Apple through the web flow | Opus, medium | PR | SDK | K6-2 | todo |
@@ -274,7 +274,7 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K7-3 | Letters | Opus, high | PR | SDK | K5-5 | todo |
 | K7-4 | JSON export, share as PDF, print, settings, the List view | Opus, medium | Direct after review | SDK | K3-2 | done, #437 |
 | K8-1 | Nested bullet and numbered lists | Opus, medium | PR | SDK | K4-4 | done, #446 |
-| K8-2 | Checklists | Opus, medium | PR | SDK | K8-1 | todo |
+| K8-2 | Checklists | Opus, medium | PR | SDK | K8-1 | running |
 | K8-3 | Underline, strikethrough, inline code, highlight, links | Opus, medium | PR | SDK | K8-2 | todo |
 | K8-4 | Quotes, code blocks, rules | Opus, medium | PR | SDK | K8-3 | todo |
 | K8-5 | Alignment and long list items | Opus, medium | PR | SDK | K8-4 | todo |
