@@ -22,10 +22,15 @@ object NoteHtmlSerializer {
             when (block) {
                 is EditableBlock.Paragraph -> element("p") { inline(block.content) }
                 is EditableBlock.Heading -> element("h${block.level.number}") { inline(block.content) }
-                is EditableBlock.ItemList -> element(if (block.kind == ListKind.BULLET) "ul" else "ol") {
-                    for (item in block.items) element("li") { element("p") { inline(item.content) } }
-                }
+                is EditableBlock.ItemList -> list(block)
             }
+        }
+    }
+
+    private fun StringBuilder.list(list: EditableBlock.ItemList): Unit = element(if (list.kind == ListKind.BULLET) "ul" else "ol") {
+        for (item in list.items) element("li") {
+            element("p") { inline(item.content) }
+            item.lists.forEach { list(it) }
         }
     }
 
@@ -116,12 +121,15 @@ fun EditableDocument.applyingSaveRules(): EditableDocument {
         when (block) {
             is EditableBlock.Paragraph -> EditableBlock.Paragraph(settlingSpaces(block.content))
             is EditableBlock.Heading -> block.copy(content = settlingSpaces(block.content))
-            is EditableBlock.ItemList ->
-                block.copy(items = block.items.map { EditableListItem(settlingSpaces(it.content)) }).takeIf { it.items.isNotEmpty() }
+            is EditableBlock.ItemList -> settlingList(block)
         }
     }
     return EditableDocument(if (settled.lastOrNull() is EditableBlock.Paragraph) settled else settled + EditableBlock.Paragraph(emptyList()))
 }
+
+private fun settlingList(list: EditableBlock.ItemList): EditableBlock.ItemList? =
+    list.copy(items = list.items.map { EditableListItem(settlingSpaces(it.content), it.lists.mapNotNull(::settlingList)) })
+        .takeIf { it.items.isNotEmpty() }
 
 private fun settlingSpaces(content: List<EditableInline>): List<EditableInline> {
     val nodes = content.normalized()

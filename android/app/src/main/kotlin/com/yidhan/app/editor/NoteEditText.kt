@@ -1,12 +1,14 @@
 package com.yidhan.app.editor
 
 import android.annotation.SuppressLint
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.text.Editable
@@ -17,8 +19,11 @@ import android.text.style.CharacterStyle
 import android.text.style.ParagraphStyle
 import android.text.style.SuggestionSpan
 import android.util.TypedValue
+import android.view.ActionMode
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.CorrectionInfo
@@ -28,6 +33,7 @@ import android.view.inputmethod.InputConnectionWrapper
 import android.view.inputmethod.InputMethodManager
 import android.view.inputmethod.TextAttribute
 import android.widget.EditText
+import android.widget.Toast
 import com.yidhan.core.editor.EditableNote
 import com.yidhan.core.editor.EditorBlock
 import com.yidhan.core.editor.EditorEngine
@@ -54,7 +60,7 @@ import kotlin.math.roundToInt
  */
 @SuppressLint("AppCompatCustomView", "ViewConstructor") // The app has no AppCompat, and no XML layouts.
 class NoteEditText internal constructor(context: Context, note: EditableNote, colors: EditorColors) : EditText(context), NoteDraft {
-    private val style = EditorStyle(context, colors)
+    internal val style = EditorStyle(context, colors)
     private val buffer = SpanBuffer(Host(), style)
 
     /** More than zero while the editor changes the text itself. */
@@ -142,8 +148,14 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
     /** Makes the selected paragraphs items of this list, or plain again if they all are. */
     fun toggleList(kind: ListKind) = command { engine.toggleList(kind, selection); true }
 
-    /** Shift+Tab. Tab itself does nothing: there are no nested lists yet, and a tab would be saved as a space. */
-    private fun liftItems() = command { engine.liftItems(selection) }
+    /** Nests the selected items one level deeper. Tab does it too, and types nothing anywhere: a tab would be saved as a space. */
+    fun indent() = command { engine.sinkItems(selection) }
+
+    /** Takes the selected items one level out, the outermost ones out of their list. Shift+Tab does it too. */
+    fun outdent() = command { engine.liftItems(selection) }
+
+    /** Whether [indent] would do anything here. A list's first item has nothing to go under. */
+    val canIndent: Boolean get() = engine.canSinkItems(selection)
 
     fun insertHardBreak() {
         settle()
@@ -179,6 +191,48 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
             }
         }
         return true
+    }
+
+    /**
+     * Copies the selection with its marks and lists. Android's own copy keeps the words only. A cut
+     * takes the words out only once the clipboard has them, and is one undo step.
+     */
+    private fun copy(cut: Boolean) {
+        val from = selection.start.let { if (text.cutsPair(it)) it - 1 else it }
+        val to = selection.end.let { if (text.cutsPair(it)) it + 1 else it }
+        val copied = engine.copy(TextSelection(from, to)) ?: return
+        // Both together can be too long for the clipboard when the words alone are not.
+        val isCopied = toClipboard(ClipData.newHtmlText(null, copied.text, copied.html)) || toClipboard(ClipData.newPlainText(null, copied.text))
+        if (!isCopied) Toast.makeText(context, TOO_LONG_TO_COPY, Toast.LENGTH_SHORT).show()
+        else if (cut) text.delete(from, to)
+        else selectionMenu?.finish()
+    }
+
+    private fun toClipboard(clip: ClipData): Boolean = try {
+        context.getSystemService(ClipboardManager::class.java)!!.setPrimaryClip(clip)
+        true
+    } catch (_: RuntimeException) {
+        false
+    }
+
+    /** The menu over the selection while it is open. Android closes it after a copy of its own. */
+    private var selectionMenu: ActionMode? = null
+
+    override fun startActionMode(callback: ActionMode.Callback, type: Int): ActionMode? =
+        super.startActionMode(SelectionMenu(callback), type).also { selectionMenu = it }
+
+    private inner class SelectionMenu(private val target: ActionMode.Callback) : ActionMode.Callback2() {
+        override fun onCreateActionMode(mode: ActionMode, menu: Menu) = target.onCreateActionMode(mode, menu)
+        override fun onPrepareActionMode(mode: ActionMode, menu: Menu) = target.onPrepareActionMode(mode, menu)
+        override fun onActionItemClicked(mode: ActionMode, item: MenuItem) = target.onActionItemClicked(mode, item)
+
+        override fun onDestroyActionMode(mode: ActionMode) {
+            selectionMenu = null
+            target.onDestroyActionMode(mode)
+        }
+
+        override fun onGetContentRect(mode: ActionMode, view: View, rect: Rect) =
+            if (target is ActionMode.Callback2) target.onGetContentRect(mode, view, rect) else super.onGetContentRect(mode, view, rect)
     }
 
     /** One paste is one undo step. */
@@ -270,6 +324,11 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
         if (changing == 0) onStateChange()
     }
 
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        style.fitIndents(MeasureSpec.getSize(widthMeasureSpec) - compoundPaddingLeft - compoundPaddingRight)
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? =
         super.onCreateInputConnection(outAttrs)?.let(::Connection)
 
@@ -356,7 +415,7 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         when (keyCode) {
             KeyEvent.KEYCODE_ENTER -> if (event.isShiftPressed) return true.also { insertHardBreak() }
-            KeyEvent.KEYCODE_TAB -> if (event.hasNoModifiers()) return true else if (event.hasModifiers(KeyEvent.META_SHIFT_ON)) return true.also { liftItems() }
+            KeyEvent.KEYCODE_TAB -> if (event.hasNoModifiers()) return true.also { indent() } else if (event.hasModifiers(KeyEvent.META_SHIFT_ON)) return true.also { outdent() }
             KeyEvent.KEYCODE_DEL -> if (atListEdge(EditorEngine::backspace)) return true
             KeyEvent.KEYCODE_FORWARD_DEL -> if (atListEdge(EditorEngine::deleteForward)) return true
         }
@@ -375,12 +434,14 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
 
     /**
      * Keyboards with an undo button send this, and so does the selection menu. Android's own undo
-     * keeps no marks, and its paste brings the other app's fonts and links.
+     * keeps no marks, its copy keeps none either, and its paste brings the other app's fonts and links.
      */
     override fun onTextContextMenuItem(id: Int): Boolean {
         when (id) {
             android.R.id.undo -> undo()
             android.R.id.redo -> redo()
+            android.R.id.copy -> copy(cut = false)
+            android.R.id.cut -> copy(cut = true)
             android.R.id.paste -> paste(plainText = false)
             android.R.id.pasteAsPlainText -> paste(plainText = true)
             else -> return super.onTextContextMenuItem(id)
@@ -415,5 +476,9 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
 
         @Deprecated("Deprecated in Java")
         override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    private companion object {
+        const val TOO_LONG_TO_COPY = "Could not copy. Select less and try again."
     }
 }

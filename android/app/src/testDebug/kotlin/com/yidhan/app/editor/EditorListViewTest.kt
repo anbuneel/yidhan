@@ -1,8 +1,13 @@
 package com.yidhan.app.editor
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.text.Spanned
 import android.view.KeyEvent
+import android.view.View
 import com.yidhan.core.editor.EditorSave
 import com.yidhan.core.editor.NoteOpening
 import com.yidhan.core.editor.openNote
@@ -33,7 +38,10 @@ class EditorListViewTest {
 
     @Test
     fun `tab, an empty paste and a key at a list's far edge change nothing`() {
-        val view = editor("<p>x</p>${ul("a", "")}<p>z</p>", 1)
+        val view = editor("<p>x</p>${ul("a", "")}<p>z</p>", 2)
+        Keyboard(view).key(KeyEvent.KEYCODE_TAB)
+        assertFalse(view.canIndent)
+        view.setSelection(1)
         var edits = 0
         view.onEdit = { edits++ }
         val keyboard = Keyboard(view)
@@ -123,7 +131,120 @@ class EditorListViewTest {
         }
     }
 
+    @Test
+    fun `tab and shift+tab, and the same from a toolbar`() {
+        val view = editor("${ol("a", "b", "c")}<p></p>", 2)
+        assertTrue(view.canIndent)
+        Keyboard(view).key(KeyEvent.KEYCODE_TAB)
+        assertEquals("<ol><li><p>a</p>${ol("b")}</li><li><p>c</p></li></ol><p></p>", view.saved())
+        assertEquals(2, view.selectionStart)
+        assertSpansAreClean(view)
+        view.setSelection(4)
+        view.indent()
+        assertEquals("<ol><li><p>a</p>${ol("b", "c")}</li></ol><p></p>", view.saved())
+        assertSpansAreClean(view)
+        Keyboard(view).key(KeyEvent.KEYCODE_TAB, KeyEvent.META_SHIFT_ON)
+        view.outdent()
+        assertEquals("<ol><li><p>a</p>${ol("b")}</li></ol><p>c</p><p></p>", view.saved())
+        assertSpansAreClean(view)
+        repeat(4) { view.undo() }
+        assertEquals("${ol("a", "b", "c")}<p></p>", view.saved())
+        assertSpansAreClean(view)
+    }
+
+    // Copy
+
+    private fun clip(view: NoteEditText) = view.context.getSystemService(ClipboardManager::class.java).primaryClip!!.getItemAt(0)
+
+    @Test
+    fun `a copy or cut with nothing selected leaves the clipboard and the note alone`() {
+        val view = editor("<p>ab</p>", 1)
+        view.context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("test", "before"))
+        Keyboard(view).run { copy(); cut(); ctrl(KeyEvent.KEYCODE_C); ctrl(KeyEvent.KEYCODE_X) }
+        assertEquals("before", clip(view).text)
+        assertEquals(EditorSave.Unchanged, view.takeSave())
+        assertFalse(view.canUndo)
+    }
+
+    @Test
+    fun `a copy gives other apps the selected words and no more, and no spans`() {
+        val view = editor("<h1>secret</h1><ul><li><p>one <strong>two</strong></p></li></ul><p>three</p>", 0)
+        view.setSelection(9, 13)
+        Keyboard(view).copy()
+        assertEquals("e tw", clip(view).text)
+        assertTrue(clip(view).text !is Spanned)
+        assertEquals("e tw", clip(view).htmlText!!.replace(Regex("<[^>]*>"), ""))
+        assertEquals(EditorSave.Unchanged, view.takeSave())
+    }
+
+    @Test
+    fun `cut and paste move a nested list with its marks, one undo step each`() {
+        val html = "<p>x</p><ul><li><p>a</p>${ol("<strong>b</strong>  *c*".replace("  ", " &nbsp;"), "d")}</li></ul><p></p>"
+        for (byKey in listOf(true, false)) {
+            val view = editor(html, 0)
+            view.setSelection(2, 12)
+            Keyboard(view).run { if (byKey) ctrl(KeyEvent.KEYCODE_X) else cut() }
+            assertEquals("<p>x</p><p></p>", view.saved())
+            assertSpansAreClean(view)
+            assertEquals(2, view.selectionStart)
+            Keyboard(view).run { if (byKey) ctrl(KeyEvent.KEYCODE_V) else paste() }
+            assertEquals(html, view.saved())
+            assertSpansAreClean(view)
+            assertLayoutIsFresh(view)
+            view.undo()
+            assertEquals("<p>x</p><p></p>", view.saved())
+            view.undo()
+            assertEquals(html, view.saved())
+            assertFalse(view.canUndo)
+        }
+    }
+
+    @Test
+    fun `a cut the clipboard refuses keeps the words`() {
+        val note = (openNote("<p>keep me</p>") as NoteOpening.Editable).note
+        val view = showEditor { context ->
+            EditorSelfCheck.newEditor(object : ContextWrapper(context) {
+                override fun getSystemService(name: String): Any? =
+                    if (name == CLIPBOARD_SERVICE) throw IllegalStateException("too large") else super.getSystemService(name)
+            }, note)
+        }
+        view.setSelection(0, 4)
+        Keyboard(view).cut()
+        assertEquals("keep me", "${view.text}")
+        assertFalse(view.canUndo)
+    }
+
     // Look
+
+    @Test
+    fun `each level is set in by its own list's markers, and the gaps are the reader's`() {
+        val html = "<ul><li><p>a</p>${ol(*Array(100) { "i" })}</li><li><p>b</p></li></ul>${ul("c")}<p>d</p>"
+        val view = editor(html, 0)
+        assertSpansAreClean(view)
+        fun left(at: Int) = view.layout.getPrimaryHorizontal(at)
+        val one = left(0)
+        assertTrue(left(2) > 2 * one, "a column for three digits")
+        assertEquals(one, left(202))
+        fun gap(line: Int) = view.layout.run { getLineBottom(line) - getLineTop(line) } - 1.65f * 17
+        assertEquals(17 * 12 / 19.2f, gap(0), 1.5f)
+        assertEquals(17 * 4 / 19.2f, gap(1), 1.5f)
+        assertEquals(17 * 12 / 19.2f, gap(100), 1.5f)
+        assertEquals(17f, gap(101), 1.5f)
+    }
+
+    @Test
+    fun `the deepest item keeps room for its words, at another width too`() {
+        val depth = 40
+        val view = editor("${"<ul><li><p>some words</p>".repeat(depth)}${"</li></ul>".repeat(depth)}<p></p>", 0)
+        val last = 11 * (depth - 1)
+        assertEquals(view.layout.width - 96f, view.layout.getPrimaryHorizontal(last), 1f)
+        val scroll = view.parent as View
+        scroll.layoutParams = scroll.layoutParams.apply { width = 250 }
+        settleLooper()
+        assertTrue(view.layout.width <= 250)
+        assertEquals(view.layout.width - 96f, view.layout.getPrimaryHorizontal(last), 1f)
+        assertLayoutIsFresh(view)
+    }
 
     @Test
     fun `items are numbered and spaced as in the reader, and again after an edit`() {
@@ -196,7 +317,7 @@ class EditorListViewTest {
 
     @Test
     fun `random keys, commands and pastes keep the spans, the layout and the undo steps whole`() {
-        val html = "<h1>t</h1>${ul("one", "<strong>two</strong>", "")}${ol("three<br>four", "five")}${ol("six")}<p>end</p>"
+        val html = "<h1>t</h1>${ul("one", "<strong>two</strong>", "")}${ol("three<br>four", "five")}<ol><li><p>six</p>${ul("seven", "")}</li></ol><p>end</p>"
         for (seed in 1..25) {
             val random = Random(seed)
             val view = editorWith(html)
@@ -205,7 +326,7 @@ class EditorListViewTest {
                 val b = if (random.nextInt(3) > 0) a else random.nextInt(view.length() + 1)
                 view.setSelection(minOf(a, b), maxOf(a, b))
                 val keyboard = Keyboard(view)
-                when (random.nextInt(12)) {
+                when (random.nextInt(15)) {
                     0 -> keyboard.key(KeyEvent.KEYCODE_DEL)
                     1 -> if (a == b) keyboard.backspace() else keyboard.connection.commitText("", 1)
                     2 -> keyboard.key(KeyEvent.KEYCODE_FORWARD_DEL)
@@ -217,7 +338,9 @@ class EditorListViewTest {
                     8 -> view.toggleHeading(HeadingLevel.TWO)
                     9 -> view.insertHardBreak()
                     10 -> view.undo()
-                    else -> keyboard.paste("p", "<p>p</p><ul><li>q</li><li>r</li></ul>")
+                    11, 12 -> keyboard.key(KeyEvent.KEYCODE_TAB)
+                    13 -> if (a != b) { keyboard.cut(); view.setSelection(random.nextInt(view.length() + 1)); keyboard.paste() }
+                    else -> keyboard.paste("p", "<p>p</p><ul><li>q<ol><li>s</li></ol></li><li>r</li></ul>")
                 }
                 assertSpansAreClean(view)
                 view.settle()

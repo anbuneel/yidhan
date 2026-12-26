@@ -56,7 +56,7 @@ class EditorListCorpusTest {
             assertEquals(case.text("stored"), typist.html, "$name undone")
         }
         assertEquals("", failures.joinToString("\n"))
-        assertTrue(run > 230, "only $run cases ran")
+        assertTrue(run > 330, "only $run cases ran")
     }
 
     /** Smart typography, links and the marks of K8 are not in the Android editor. */
@@ -104,6 +104,7 @@ class EditorListCorpusTest {
             "Backspace" to { backspace() },
             "Delete" to { deleteForward() },
             "Shift-Enter" to { hardBreak() },
+            "Tab" to { run { sinkItems(selection) } },
             "Shift-Tab" to { run { liftItems(selection) } },
         )
 

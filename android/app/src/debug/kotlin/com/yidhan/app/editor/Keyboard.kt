@@ -88,6 +88,16 @@ internal class Keyboard(private val view: EditText) {
         word = ""
     }
 
+    /** Copies or cuts the selection, as the selection menu does. */
+    fun copy() = view.onTextContextMenuItem(android.R.id.copy)
+    fun cut() = view.onTextContextMenuItem(android.R.id.cut)
+
+    /** Pastes what is on the clipboard. */
+    fun paste() {
+        view.onTextContextMenuItem(android.R.id.paste)
+        word = ""
+    }
+
     fun key(code: Int, meta: Int = 0) {
         val now = 0L
         view.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0, meta))

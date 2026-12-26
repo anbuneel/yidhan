@@ -74,14 +74,19 @@ internal fun assertSpansAreClean(view: NoteEditText) {
     val spans = text.getSpans(0, text.length, BlockSpan::class.java).sortedBy(text::getSpanStart)
     assertEquals(paragraphs, spans.map { text.getSpanStart(it) to text.getSpanEnd(it) })
     text.getSpans(0, text.length, MarkSpan::class.java).forEach { assertTrue(text.getSpanEnd(it) > text.getSpanStart(it)) }
-    var number = 0
+    val paths = spans.map { (it.block as? EditorBlock.Item)?.path }
     spans.forEachIndexed { i, span ->
-        number = if (spans.getOrNull(i - 1)?.block == span.block) number + 1 else 1
-        val item = span.block as? EditorBlock.Item ?: return@forEachIndexed
-        val endsList = spans.getOrNull(i + 1)?.block != item
-        val digits = "${number + spans.drop(i + 1).takeWhile { it.block == item }.size}".length
-        val isOrdered = item.kind == ListKind.ORDERED
-        assertEquals(BlockSpan.Place(if (isOrdered) number else 0, if (isOrdered) digits else 0, endsList), span.place, "item $i")
+        val path = paths[i] ?: return@forEachIndexed
+        val indent = path.indices.sumOf { depth ->
+            val items = paths.count { it == path.take(depth + 1) }
+            view.style.itemIndent(if (path[depth].kind == ListKind.ORDERED) "$items".length else 0)
+        }
+        val gap = when (paths.getOrNull(i + 1)?.first()) {
+            path.first() -> if (paths[i + 1] == path) BlockSpan.Gap.ITEM else BlockSpan.Gap.NESTED
+            else -> BlockSpan.Gap.BLOCK
+        }
+        val number = if (path.last().kind == ListKind.ORDERED) paths.take(i + 1).count { it == path } else 0
+        assertEquals(BlockSpan.Place(number, indent, gap), span.place, "item $i")
     }
 }
 

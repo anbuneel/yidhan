@@ -7,6 +7,7 @@ import android.view.inputmethod.BaseInputConnection
 import com.yidhan.core.editor.EditorBlock
 import com.yidhan.core.editor.EditorBuffer
 import com.yidhan.core.editor.EditorText
+import com.yidhan.core.editor.ListLevel
 import com.yidhan.core.editor.MarkBits
 import com.yidhan.core.notehtml.EditableMark
 import com.yidhan.core.notehtml.ListKind
@@ -62,7 +63,7 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
     /** Paragraphs came, went or became something else since [placeItems] ran. */
     private var itemsMoved = false
 
-    /** Tells each item its number and whether it ends its list, after an edit. Draws again only those that changed. */
+    /** Tells each item its number, its indent and what follows it, after an edit. Draws again only those that changed. */
     fun placeItems() {
         if (itemsMoved) text.placeItems()
     }
@@ -70,32 +71,35 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
     private fun Editable.placeItems() {
         itemsMoved = false
         val spans = getSpans(0, length, BlockSpan::class.java).sortedBy(::getSpanStart)
+        val paths = spans.map { (it.block as? EditorBlock.Item)?.path }
+        val counts = paths.groupingBy { it }.eachCount()
+        val indents = mutableMapOf<List<ListLevel>, Int>()
+        fun indent(path: List<ListLevel>): Int = if (path.isEmpty()) 0 else indents.getOrPut(path) {
+            // A list with no items of its own cannot be: an item is nested in one.
+            val digits = if (path.last().kind == ListKind.ORDERED) "${counts.getValue(path)}".length else 0
+            indent(path.dropLast(1)) + style.itemIndent(digits)
+        }
+        val numbers = mutableMapOf<List<ListLevel>, Int>()
         var renumbered = length..0
-        var first = 0
-        while (first < spans.size) {
-            val item = spans[first].block as? EditorBlock.Item
-            var end = first + 1
-            if (item != null) while (end < spans.size && spans[end].block == item) end++
-            if (item != null) for (i in first until end) {
-                val isOrdered = item.kind == ListKind.ORDERED
-                val place = BlockSpan.Place(
-                    number = if (isOrdered) i - first + 1 else 0,
-                    digits = if (isOrdered) "${end - first}".length else 0,
-                    endsList = i == end - 1,
-                )
-                val span = spans[i]
-                val old = span.place
-                if (old == place) continue
-                span.place = place
-                if (old.copy(number = place.number) == place) {
-                    // Only another number of the same width. Laying out every later item for it is slow in a long list.
-                    renumbered = minOf(renumbered.first, getSpanStart(span))..maxOf(renumbered.last, getSpanEnd(span))
-                } else {
-                    // Set again where it is: Android then lays the paragraph out and draws it again.
-                    setSpan(span, getSpanStart(span), getSpanEnd(span), getSpanFlags(span))
-                }
+        spans.forEachIndexed { i, span ->
+            val path = paths[i] ?: return@forEachIndexed
+            val number = numbers.merge(path, 1, Int::plus)!!
+            val next = paths.getOrNull(i + 1)
+            val place = BlockSpan.Place(
+                number = if (path.last().kind == ListKind.ORDERED) number else 0,
+                indent = indent(path),
+                gap = if (next == path) BlockSpan.Gap.ITEM else if (next?.first() == path.first()) BlockSpan.Gap.NESTED else BlockSpan.Gap.BLOCK,
+            )
+            val old = span.place
+            if (old == place) return@forEachIndexed
+            span.place = place
+            if (old.copy(number = place.number) == place) {
+                // Only another number of the same width. Laying out every later item for it is slow in a long list.
+                renumbered = minOf(renumbered.first, getSpanStart(span))..maxOf(renumbered.last, getSpanEnd(span))
+            } else {
+                // Set again where it is: Android then lays the paragraph out and draws it again.
+                setSpan(span, getSpanStart(span), getSpanEnd(span), getSpanFlags(span))
             }
-            first = end
         }
         if (renumbered.first < renumbered.last) {
             setSpan(Redraw, renumbered.first, renumbered.last, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)

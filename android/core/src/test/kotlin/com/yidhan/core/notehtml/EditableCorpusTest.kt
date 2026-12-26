@@ -82,7 +82,7 @@ class EditableCorpusTest {
     companion object {
         /** Reasons for what the web writes and Android does not edit yet (K8). */
         private val notYet = setOf(
-            ReadOnlyReason.NESTED_LIST, ReadOnlyReason.TASK_LIST, ReadOnlyReason.MARK, ReadOnlyReason.LINK,
+            ReadOnlyReason.TASK_LIST, ReadOnlyReason.MARK, ReadOnlyReason.LINK,
             ReadOnlyReason.BLOCKQUOTE, ReadOnlyReason.CODE_BLOCK, ReadOnlyReason.HORIZONTAL_RULE,
             ReadOnlyReason.TEXT_ALIGN, ReadOnlyReason.LIST_ITEM_CONTENT,
         )
@@ -93,7 +93,9 @@ class EditableCorpusTest {
          */
         val firstSubset: Regex = run {
             val inline = "(?:[^<\\t\\n\\r\\f\\u2028\\u2029]|</?strong>|</?em>|<br>)*+"
-            Regex("(?:<p>$inline</p>|<h([123])>$inline</h\\1>|<(ul|ol)>(?:<li><p>$inline</p></li>)++</\\2>)*+")
+            // Lists nested up to 12 levels, which is more than any case here.
+            val list = (1..12).fold("(?!)") { nested, _ -> "(?:<ul>(?:<li><p>$inline</p>(?:$nested)*+</li>)++</ul>|<ol>(?:<li><p>$inline</p>(?:$nested)*+</li>)++</ol>)" }
+            Regex("(?:<p>$inline</p>|<h([123])>$inline</h\\1>|$list)*+")
         }
     }
 }

@@ -1,8 +1,8 @@
 package com.yidhan.core.notehtml
 
 // The part of the note schema the Android editor edits, as the plan's milestone K4 sets it:
-// paragraphs (empty ones too), hard breaks, headings 1 to 3, flat bullet and numbered lists
-// with one paragraph per item, bold and italic. K8 widens it.
+// paragraphs (empty ones too), hard breaks, headings 1 to 3, bullet and numbered lists with
+// one paragraph per item and lists nested in it, bold and italic. K8 widens it.
 //
 // This is a second model beside `NoteDocument`, not a change to it. `NoteDocument` keeps
 // whatever stored HTML holds, so the reader can draw any note. This one holds only what the
@@ -38,8 +38,11 @@ enum class HeadingLevel(val number: Int) {
 
 enum class ListKind { BULLET, ORDERED }
 
-/** `<li><p>…</p></li>`: Tiptap wraps every item's text in a paragraph. */
-data class EditableListItem(val content: List<EditableInline>)
+/** `<li><p>…</p></li>`: Tiptap wraps every item's text in a paragraph. The [lists] nested in the item come after it. */
+data class EditableListItem(val content: List<EditableInline>, val lists: List<EditableBlock.ItemList> = emptyList())
+
+/** Lists nested deeper than this are not edited. The walks over them are recursive, and no one writes so deep. */
+const val MAX_LIST_DEPTH = 50
 
 /**
  * Text or a hard break, with its marks. Two neighbours with the same marks are one run to

@@ -80,7 +80,7 @@ class EditorShouldNotFireTest {
 
     @Test
     fun `a note the gate refuses does not open`() {
-        assertEquals(NoteOpening.ReadOnly(ReadOnlyReason.NESTED_LIST), openNote("<ul><li><p>a</p><ul><li><p>b</p></li></ul></li></ul><p></p>"))
+        assertEquals(NoteOpening.ReadOnly(ReadOnlyReason.LIST_ITEM_CONTENT), openNote("<ul><li><p>a</p><ul><li><p>b</p></li></ul><p>c</p></li></ul><p></p>"))
         assertEquals(NoteOpening.ReadOnly(ReadOnlyReason.LINK), openNote("<p><a href=\"https://a.example\">a</a></p>"))
         assertEquals(NoteOpening.ReadOnly(ReadOnlyReason.NOT_STORED_FORM), openNote("<p>a<br /></p>"))
     }

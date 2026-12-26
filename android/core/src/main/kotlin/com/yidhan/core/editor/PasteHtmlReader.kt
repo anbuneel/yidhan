@@ -17,17 +17,18 @@ import org.jsoup.nodes.TextNode
  * loses itself:
  * - A link, a span, colours, sizes and alignment leave plain text.
  * - A `div`, a quote, a table or an `h4` ends the paragraph before it.
- * - A checklist is a bullet list. A list inside a list joins the outer one. A second paragraph in
- *   an item is a paragraph after it.
+ * - A checklist is a bullet list. A second paragraph in an item is a paragraph after it.
  * - A code block is one paragraph with a hard break for each line end.
  * - Scripts, styles, images, inputs and rules leave nothing.
  *
  * With `keepSpaces` (the web's Markdown paste) only line ends become spaces. Without it, white
  * space collapses as a browser collapses it.
+ *
+ * With [list], what is read comes from inside an item of a list of that kind.
  */
 internal object PasteHtmlReader {
-    fun read(html: String, keepSpaces: Boolean): List<PasteSlice.Block> =
-        Reader(keepSpaces).run {
+    fun read(html: String, keepSpaces: Boolean, list: ListKind? = null): List<PasteSlice.Block> =
+        Reader(keepSpaces, list).run {
             visit(Jsoup.parseBodyFragment(html).body().childNodes(), 0)
             close()
             blocks
@@ -60,7 +61,7 @@ internal object PasteHtmlReader {
 
     private fun Char.isSpace() = this == ' ' || this == '\t' || this == '\n' || this == '\r' || this == '\u000C'
 
-    private class Reader(private val keepSpaces: Boolean) {
+    private class Reader(private val keepSpaces: Boolean, around: ListKind?) {
         val blocks = mutableListOf<PasteSlice.Block>()
 
         /** The paragraph being filled, or null between two. */
@@ -68,12 +69,13 @@ internal object PasteHtmlReader {
         private val text = StringBuilder()
         private val marks = mutableListOf<Int>()
 
-        /** The item an `li` opened and nothing has filled yet. */
-        private var pendingItem: EditorBlock.Item? = null
-
-        /** The outermost list the walk is in. */
-        private var list: EditorBlock.Item? = null
         private var lists = 0
+
+        /** An item of the list the walk is in, or null outside any. Its path is the lists around it. */
+        private var list = around?.let { EditorBlock.Item(listOf(ListLevel(it, ++lists))) }
+
+        /** The item an `li` opened and nothing has filled yet. */
+        private var pendingItem = list
         private var depth = 0
 
         fun visit(children: List<Node>, inherited: Int) {
@@ -106,7 +108,7 @@ internal object PasteHtmlReader {
                     close()
                     pendingItem = null
                     val outer = list
-                    list = outer ?: EditorBlock.Item(if (tag == "ol") ListKind.ORDERED else ListKind.BULLET, ++lists)
+                    list = newList(if (tag == "ol") ListKind.ORDERED else ListKind.BULLET, outer)
                     visit(element.childNodes(), styled(element, inherited))
                     close()
                     pendingItem = null
@@ -116,8 +118,9 @@ internal object PasteHtmlReader {
                     close()
                     val outer = list
                     // One with no list around it: ProseMirror puts a run of them in one `ul`.
-                    val item = outer ?: (blocks.lastOrNull()?.block as? EditorBlock.Item)?.takeIf { it == bare }
-                        ?: EditorBlock.Item(ListKind.BULLET, ++lists).also { bare = it }
+                    val item = outer
+                        ?: bare?.takeIf { bare -> (blocks.lastOrNull()?.block as? EditorBlock.Item)?.path?.isIn(bare.path) == true }
+                        ?: newList(ListKind.BULLET, null).also { bare = it }
                     list = item
                     pendingItem = item
                     val before = blocks.size
@@ -140,6 +143,9 @@ internal object PasteHtmlReader {
                 else -> visit(element.childNodes(), styled(element, inherited))
             }
         }
+
+        private fun newList(kind: ListKind, outer: EditorBlock.Item?) =
+            EditorBlock.Item(outer?.path.orEmpty() + ListLevel(kind, ++lists))
 
         /** The list of the `li`s with no list around them. */
         private var bare: EditorBlock.Item? = null

@@ -62,13 +62,16 @@ class KotlinNoteHtmlTest {
             val marks = EditableMark.entries.filter { random.nextBoolean() }.toSet()
             if (random.nextInt(4) == 0) HardBreak(marks) else Text(List(random.nextInt(4)) { pieces.random(random) }.joinToString(""), marks)
         }
+        fun list(depth: Int): ItemList = ItemList(ListKind.entries.random(random), List(random.nextInt(3)) {
+            EditableListItem(content(), List(if (depth < 4) random.nextInt(3) else 0) { list(depth + 1) })
+        })
         repeat(20_000) {
             val document = EditableDocument(
                 List(random.nextInt(4)) {
                     when (random.nextInt(3)) {
                         0 -> Paragraph(content())
                         1 -> Heading(HeadingLevel.entries.random(random), content())
-                        else -> ItemList(ListKind.entries.random(random), List(random.nextInt(3)) { EditableListItem(content()) })
+                        else -> list(depth = 1)
                     }
                 },
             )
@@ -107,6 +110,7 @@ class KotlinNoteHtmlTest {
         private fun p(text: String) = p(t(text))
         private fun h(level: Int, vararg content: EditableInline) = Heading(HeadingLevel.of(level)!!, content.toList())
         private fun item(vararg content: EditableInline) = EditableListItem(content.toList())
+        private fun EditableListItem.with(vararg lists: ItemList) = copy(lists = lists.toList())
         private fun ul(vararg items: EditableListItem) = ItemList(ListKind.BULLET, items.toList())
         private fun ol(vararg items: EditableListItem) = ItemList(ListKind.ORDERED, items.toList())
 
@@ -124,6 +128,10 @@ class KotlinNoteHtmlTest {
             "lists/adjacentSameKind" to listOf(ul(item(t("a"))), ul(item(t("b"))), ol(item(t("c"))), ol(item(t("d")))),
             "lists/emptyItems" to listOf(ol(item(), item(t("b")), item()), p()),
             "lists/marksAndBreaks" to listOf(ul(item(t("a", b), br, t("b", i)), item(t("both", b + i)), item(HardBreak(b), t("c", b)), item(br)), p()),
+            "lists/nested" to listOf(ol(item(t("a")).with(ul(item(t("b", b)).with(ol(item(t("c")), item(br)))), ol(item(t(" d")))), item(t("e"))), p()),
+            "lists/nestedEmptyItems" to listOf(ul(item().with(ul(item().with(ul(item())), item())), item())),
+            "lists/nestedListWithNoItems" to listOf(ul(item(t("a")).with(ol()))),
+            "lists/twelveLevels" to listOf((1..12).fold(item(t("end"))) { nested, level -> item(t("$level")).with(ul(nested)) }.let { ul(it) }),
             "lists/hundredItems" to listOf(ol(*Array(100) { item(t("Item ${it + 1}")) }), p()),
             "breaks/leading" to listOf(p(br, t("a"))),
             "breaks/trailing" to listOf(p(t("a"), br)),
@@ -179,6 +187,15 @@ class KotlinNoteHtmlTest {
                     mark(it, BOLD).type("\n\nThen\n").run { toggleList(ListKind.ORDERED, it.selection) }.type("bake\neat  it")
                 }),
                 save("splitList", Typist("<ol><li><p>a</p></li><li><p></p></li><li><p>c</p></li></ol><p></p>").also { it.at(2).type("\n").backspace() }),
+                save("nestedLists", Typist("<p></p>").also {
+                    fun tab() = it.run { sinkItems(it.selection) }
+                    it.run { toggleList(ListKind.BULLET, it.selection) }.type("fruit\n")
+                    tab().type("apples\npears\n")
+                    tab().run { toggleList(ListKind.ORDERED, it.selection) }.type("ripe\nhard\n\n\nbread")
+                }),
+                save("copiedAndPasted", Typist("<ul><li><p>a</p><ol><li><p><strong>b</strong>  c</p></li></ol></li><li><p>d</p></li></ul><p>e</p>".replace("  ", " &nbsp;")).also {
+                    it.select(0, 8).copyTo(it, it.buffer.text.length)
+                }),
                 save("pastedHtml", Typist("<p>ab</p>").also {
                     it.at(1).paste(html = "<h2>One</h2><ul><li><b>x</b><ol><li>y</li></ol></li></ul><blockquote>quote</blockquote><pre>a\n  b</pre><table><td>1<td>2</table>")
                 }),

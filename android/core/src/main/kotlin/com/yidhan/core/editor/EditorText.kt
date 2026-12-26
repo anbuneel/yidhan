@@ -22,12 +22,24 @@ sealed interface EditorBlock {
     data class Heading(val level: HeadingLevel) : EditorBlock
 
     /**
-     * An item of a flat list. [list] is a number no other list of the note has: two lists of one
-     * kind can touch, and stay two (`<ul>…</ul><ul>…</ul>`). The items of a list are always next
-     * to each other.
+     * A list item. [path] is the lists it is in, outermost first and its own last. Items with the
+     * same path are items of one list. An item whose path is one level longer than the item before
+     * it starts a list nested in that item. [ListTree] keeps the paths a tree.
      */
-    data class Item(val kind: ListKind, val list: Int) : EditorBlock
+    data class Item(val path: List<ListLevel>) : EditorBlock {
+        val kind: ListKind get() = path.last().kind
+    }
 }
+
+/**
+ * One list. [list] is a number no other list of the note has: two lists of one kind can touch, and
+ * stay two (`<ul>…</ul><ul>…</ul>`). A list is always in one piece, with nothing but what is
+ * nested in it between its items.
+ */
+data class ListLevel(val kind: ListKind, val list: Int)
+
+/** Whether an item with this path is in the list [list] ends with: an item of it, or nested in one. */
+fun List<ListLevel>.isIn(list: List<ListLevel>): Boolean = size >= list.size && list.indices.all { this[it] == list[it] }
 
 /** A character's marks as bits: one for each [EditableMark], and one for a hard break. */
 object MarkBits {
@@ -51,25 +63,44 @@ class EditorText(val text: String, val marks: IntArray, val blocks: List<EditorB
     fun document(): EditableDocument {
         var start = 0
         val out = mutableListOf<EditableBlock>()
-        var items = mutableListOf<EditableListItem>()
-        blocks.forEachIndexed { index, block ->
+        val open = mutableListOf<OpenList>()
+        for (block in blocks) {
             var end = start
             while (end < text.length && !endsParagraph(end)) end++
             val content = inline(start, end)
             start = end + 1
+            if (block !is EditorBlock.Item) open.clear()
             when (block) {
                 EditorBlock.Paragraph -> out += EditableBlock.Paragraph(content)
                 is EditorBlock.Heading -> out += EditableBlock.Heading(block.level, content)
                 is EditorBlock.Item -> {
-                    if (blocks.getOrNull(index - 1) != block) {
-                        items = mutableListOf()
-                        out += EditableBlock.ItemList(block.kind, items)
+                    val shared = open.zip(block.path).takeWhile { (list, level) -> list.level == level }.size
+                    while (open.size > shared) open.removeAt(open.lastIndex)
+                    if (block.path.size > shared) {
+                        check(block.path.size == shared + 1) { "an item with no item around it" }
+                        val list = OpenList(block.path.last())
+                        val model = EditableBlock.ItemList(list.level.kind, list.items)
+                        if (open.isEmpty()) out += model else open.last().nested += model
+                        open += list
                     }
-                    items += EditableListItem(content)
+                    open.last().add(content)
                 }
             }
         }
         return EditableDocument(out)
+    }
+
+    /** A list [document] is still filling. */
+    private class OpenList(val level: ListLevel) {
+        val items = mutableListOf<EditableListItem>()
+
+        /** The lists nested in the last item. */
+        var nested = mutableListOf<EditableBlock.ItemList>()
+
+        fun add(content: List<EditableInline>) {
+            nested = mutableListOf()
+            items += EditableListItem(content, nested)
+        }
     }
 
     private fun inline(from: Int, to: Int): List<EditableInline> = buildList {
@@ -113,11 +144,19 @@ class EditorText(val text: String, val marks: IntArray, val blocks: List<EditorB
                 blocks += block
                 addAll(content)
             }
-            document.blocks.forEachIndexed { index, block ->
+            var lists = 0
+            fun list(list: EditableBlock.ItemList, around: List<ListLevel>) {
+                val item = EditorBlock.Item(around + ListLevel(list.kind, ++lists))
+                for ((content, nested) in list.items) {
+                    paragraph(item, content)
+                    nested.forEach { list(it, item.path) }
+                }
+            }
+            for (block in document.blocks) {
                 when (block) {
                     is EditableBlock.Paragraph -> paragraph(EditorBlock.Paragraph, block.content)
                     is EditableBlock.Heading -> paragraph(EditorBlock.Heading(block.level), block.content)
-                    is EditableBlock.ItemList -> for (item in block.items) paragraph(EditorBlock.Item(block.kind, index), item.content)
+                    is EditableBlock.ItemList -> list(block, emptyList())
                 }
             }
             return EditorText(text.toString(), marks.toIntArray(), blocks.ifEmpty { listOf(EditorBlock.Paragraph) })
