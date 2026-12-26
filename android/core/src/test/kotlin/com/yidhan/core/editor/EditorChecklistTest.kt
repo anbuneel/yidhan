@@ -212,7 +212,7 @@ class EditorChecklistTest {
                     5 -> typist.type("x")
                     6 -> typist.run { if (!toggleList(listOf(BULLET, ORDERED, TASK).random(random), selection)) assertEquals(before, typist.html) }
                     7 -> typist.run { liftItems(selection) }
-                    8 -> typist.run { setBlock(EditorBlock.Paragraph, selection) }
+                    8 -> typist.run { setBlock(EditorBlock.Paragraph(), selection) }
                     9, 10 -> typist.run { sinkItems(selection) }
                     11, 12 -> typist.run { toggleTask(random.nextInt(length + 1), selection) }
                     13 -> if (!selection.isCaret) typist.copyTo(typist, random.nextInt(length + 1))

@@ -18,7 +18,7 @@ class EditorEngineTest {
         fun enter(html: String, at: Int) = Typist(html).at(at).type("\n").html
         assertEquals("<p>ab</p><p>cd</p>", enter("<p>abcd</p>", 2))
         assertEquals("<h1>a</h1><h1>bc</h1><p>x</p>", enter("<h1>abc</h1><p>x</p>", 1))
-        assertEquals("<h1></h1><h1>abc</h1><p>x</p>", enter("<h1>abc</h1><p>x</p>", 0))
+        assertEquals("<p></p><h1>abc</h1><p>x</p>", enter("<h1>abc</h1><p>x</p>", 0))
         assertEquals("<h1>abc</h1><p></p><p>x</p>", enter("<h1>abc</h1><p>x</p>", 3))
         assertEquals("<h1></h1><p></p><p>x</p>", enter("<h1></h1><p>x</p>", 0))
         assertEquals("<h1>a</h1><h1>yz</h1><p></p>", Typist("<h1>abc</h1><p>xyz</p>").select(1, 5).type("\n").html)
@@ -199,7 +199,7 @@ class EditorEngineTest {
     @Test
     fun `random edits undo to the first note and redo to the last`() {
         val pieces = listOf("a", "the", "\n", " ", "\uD83D\uDC4D", "x\ny", "", "a.com ", "b.org\nc")
-        val headings = HeadingLevel.entries.map(EditorBlock::Heading) + EditorBlock.Paragraph
+        val headings = HeadingLevel.entries.map { EditorBlock.Heading(it) } + EditorBlock.Paragraph()
         for (seed in 1..400) {
             val random = Random(seed)
             val first = "<h1>on<em>e</em></h1><p><strong>two</strong> th<br>ree <code>c</code> " +

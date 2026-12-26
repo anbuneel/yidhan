@@ -12,9 +12,6 @@ import java.util.regex.Matcher
  * `PasteMarkdown.swift`). Step by step in the web's order, because each step works on what the
  * last one wrote.
  *
- * What the editor cannot hold yet is not converted: a pasted `---` stays as text until K8-4 puts its
- * step back.
- *
  * The patterns spell out their classes. `\s`, `\d`, `\w`, `.`, `^` and `$` mean one thing to
  * JavaScript, another to the JVM and another to Android.
  */
@@ -70,12 +67,13 @@ internal object PasteMarkdown {
     private val ITALIC = Regex("\\*([^*]+)\\*")
     private val STRIKE = Regex("~~([^~]+)~~")
     private val LINK = Regex("\\[([^\\]]+)\\]\\(([^)]+)\\)")
+    private val RULE = Regex("$START---$END")
     private val QUOTE = Regex("$START&gt; ($ANY*)$END")
     private val TASK = Regex("$START- \\[([ xX])\\] ($ANY*)$END\\n?")
     private val BULLET = Regex("$START- (?!\\[[ xX]\\])($ANY*)$END\\n?")
     private val NUMBER = Regex("$START[0-9]+\\. ($ANY*)$END\\n?")
     private val HELD = Regex("\\uE000FENCE([0-9]+)\\uE000")
-    private val LINES_BETWEEN_BLOCKS = Regex("\\n+(?=</?(?:li|ul|ol|blockquote|pre|h[1-6]|p)(?![A-Za-z0-9_]))")
+    private val LINES_BETWEEN_BLOCKS = Regex("\\n+(?=</?(?:li|ul|ol|blockquote|pre|h[1-6]|hr|p)(?![A-Za-z0-9_]))")
     private val BLOCK_STARTS = listOf("\uE000FENCE", "<h", "<ul", "<ol", "<li", "<blockquote", "<pre")
 
     private fun body(markdown: String): String {
@@ -92,6 +90,7 @@ internal object PasteMarkdown {
         html = html.replacingEach(BOLD) { "<strong>${it[1]}</strong>" }
         html = html.replacingEach(ITALIC) { "<em>${it[1]}</em>" }
         html = html.replacingEach(STRIKE) { "<s>${it[1]}</s>" }
+        html = html.replacingEach(RULE) { "<hr>" }
         html = html.replacingEach(QUOTE) { "<blockquote>${it[1]}</blockquote>" }
         html = lists(html, TASK, "<ul data-type=\"taskList\">", "</ul>") { "<li data-type=\"taskItem\" data-checked=\"${it[1] != " "}\"><p>${it[2]}</p></li>" }
         html = lists(html, BULLET, "<ul>", "</ul>") { "<li>${it[1]}</li>" }

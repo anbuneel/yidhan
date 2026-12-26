@@ -41,8 +41,9 @@ internal class EditorLinks(private val buffer: EditorBuffer) {
         return counted.firstOrNull { marks[it] and MarkBits.LINK != 0 }?.let { buffer.links.href(marks[it]) }
     }
 
-    /** What Tiptap's two plugins do after an edit put the text from [from] until [to] there. It changes marks only. */
+    /** What Tiptap's two plugins do after an edit put the text from [from] until [to] there. It changes marks only, and none in a code block. */
     fun afterInsert(from: Int, to: Int) {
+        if (!buffer.block(buffer.paragraphStart(from)).holdsMarks) return
         endBeforeSpace(from, to)
         linkLastWord(from, to)
     }

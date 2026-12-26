@@ -307,9 +307,9 @@ class NoteActionScreensTest {
 
     @Test
     fun `a note the editor cannot open can still be pinned, tagged and deleted, and is copied whole`() {
-        show(app.rows.note(1, "Quoted", "<p>see this</p><blockquote><p>q</p></blockquote>"))
+        show(app.rows.note(1, "Quoted", "<p>see <a href=\"file:///a\">this</a></p><blockquote><p>q</p></blockquote>"))
         tap("Quoted")
-        waitFor { isShown(LibraryCopy.editOnWeb(ReadOnlyReason.BLOCKQUOTE)) }
+        waitFor { isShown(LibraryCopy.editOnWeb(ReadOnlyReason.LINK)) }
         waitFor { compose.onAllNodesWithContentDescription(NoteShareCopy.MENU).fetchSemanticsNodes().isNotEmpty() }
         press(NoteShareCopy.MENU)
         tap(NoteShareCopy.COPY)

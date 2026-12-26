@@ -157,10 +157,26 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
 
     /** Makes the selected paragraphs this heading, or plain again if they all are. */
     fun toggleHeading(level: HeadingLevel) = command { engine.toggleHeading(level, selection) }
-    fun setParagraph() = command { engine.setBlock(EditorBlock.Paragraph, selection) }
+    fun setParagraph() = command { engine.setBlock(EditorBlock.Paragraph(), selection) }
 
     /** Makes the selected paragraphs items of this list, or plain again if they all are. */
     fun toggleList(kind: ListKind) = command { engine.toggleList(kind, selection) }
+
+    /** Puts the selected paragraphs in a quote, or takes them out of the one they are in. */
+    fun toggleQuote() = command { engine.toggleQuote(selection) }
+
+    /** Makes each selected paragraph a code block, or plain again if they all are. */
+    fun toggleCodeBlock() = command { engine.toggleCode(selection) }
+
+    /** Whether [insertRule] would do anything here. It does not in a list's item. */
+    val canInsertRule: Boolean get() = engine.canInsertRule(selection)
+
+    /** Puts a rule at the caret, or in place of the selection. */
+    fun insertRule() {
+        settle()
+        setSelection(engine.insertRule(selection) ?: return)
+        changed()
+    }
 
     /**
      * Ticks or unticks the box of the checklist item [at] is in. It is an edit like any other, saved and
@@ -234,8 +250,8 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
     }
 
     /**
-     * What Backspace and Delete do at the edge of a list, where they are not a plain delete. True
-     * when that was all there was to do.
+     * What Backspace and Delete do at the edge of a list, a quote, code or a rule, where they are not a
+     * plain delete. True when that was all there was to do.
      */
     private fun atListEdge(press: EditorEngine.(TextSelection) -> KeyResult): Boolean {
         when (engine.press(selection)) {
@@ -245,6 +261,7 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
                 settle()
                 changed()
             }
+            KeyResult.UNDO -> undo()
         }
         return true
     }
@@ -361,7 +378,7 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
     private fun Editable.dropForeignStyles(from: Int, to: Int) {
         for (span in getSpans(from, to, Any::class.java)) {
             if (span !is CharacterStyle && span !is ParagraphStyle) continue
-            if (span is MarkSpan || span is BlockSpan || span is SuggestionSpan) continue
+            if (span is MarkSpan || span is BlockSpan || span is TabSpan || span is SuggestionSpan) continue
             if (getSpanFlags(span) and Spanned.SPAN_COMPOSING != 0) continue
             if (getSpanStart(span) >= from && getSpanEnd(span) <= to) removeSpan(span)
         }
@@ -399,10 +416,28 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
                 markedAt = buffer.changes
             }
             canvas.withTranslation(totalPaddingLeft.toFloat(), totalPaddingTop.toFloat()) {
+                for (span in buffer.framed) drawFrame(layout, span)
                 for (piece in marked) drawRect(piece.area, paint.apply { color = piece.color })
             }
         }
         super.onDraw(canvas)
+    }
+
+    /** What is around a paragraph, from the top of its first line to the end of its last, without the gaps between blocks. */
+    private fun Canvas.drawFrame(layout: Layout, span: BlockSpan) {
+        val start = text.getSpanStart(span)
+        val first = layout.getLineForOffset(start)
+        // The span ends after the paragraph's own `\n`, which is on its last line.
+        val last = layout.getLineForOffset(maxOf(start, text.getSpanEnd(span) - 1))
+        val letters = style.line(span.block)
+        val padding = style.boxPadding(span.block)
+        style.drawFrame(
+            this, span.block, span.place, layout.width, layout.getParagraphDirection(first),
+            above = layout.getLineTop(first).toFloat(),
+            top = (layout.getLineBaseline(first) + letters.ascent - padding).toFloat(),
+            bottom = layout.getLineBaseline(last) + letters.descent + padding + style.viewSpacing,
+            below = layout.getLineBottom(last).toFloat(),
+        )
     }
 
     /** All of them, on screen or not: Android keeps what a view drew when it only scrolls. Each is as tall as the letters. */
@@ -461,13 +496,19 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val isDown = event.actionMasked == MotionEvent.ACTION_DOWN
         if (isDown) touchedBox = if (event.isButtonPressed(MotionEvent.BUTTON_SECONDARY)) null else boxAt(event.x, event.y)
-        val box = touchedBox ?: return super.onTouchEvent(event)
+        val box = touchedBox ?: return super.onTouchEvent(event).also { if (event.actionMasked == MotionEvent.ACTION_UP) leaveRule() }
         if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) touchedBox = null
         if (event.actionMasked == MotionEvent.ACTION_UP && boxAt(event.x, event.y) == box) {
             playSoundEffect(SoundEffectConstants.CLICK)
             toggleTask(box)
         }
         return true
+    }
+
+    /** After a tap on a rule the caret goes past it: the next letter would take the rule's place. */
+    private fun leaveRule() {
+        val at = selection.takeIf { it.isCaret }?.start ?: return
+        if (at < length() && typingState.block is EditorBlock.Rule) setSelection(at + 1)
     }
 
     /** A screen reader cannot reach a box, so the note offers Check or Uncheck while the caret is in a checklist's item. */
@@ -589,7 +630,7 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
         if (event.isCtrlPressed && !event.isAltPressed) when (keyCode) {
             KeyEvent.KEYCODE_Z -> return true.also { if (event.isShiftPressed) redo() else undo() }
             KeyEvent.KEYCODE_Y -> return true.also { redo() }
-            KeyEvent.KEYCODE_B -> return true.also { toggleMark(EditableMark.BOLD) }
+            KeyEvent.KEYCODE_B -> return true.also { if (event.isShiftPressed) toggleQuote() else toggleMark(EditableMark.BOLD) }
             KeyEvent.KEYCODE_I -> return true.also { toggleMark(EditableMark.ITALIC) }
             KeyEvent.KEYCODE_U -> return true.also { toggleMark(EditableMark.UNDERLINE) }
             KeyEvent.KEYCODE_E -> if (!event.isShiftPressed) return true.also { toggleMark(EditableMark.CODE) }
@@ -597,6 +638,7 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
             KeyEvent.KEYCODE_H -> if (event.isShiftPressed) return true.also { toggleMark(EditableMark.HIGHLIGHT) }
             KeyEvent.KEYCODE_K -> return true.also { onLinkKey() }
         }
+        if (event.isCtrlPressed && event.isAltPressed && keyCode == KeyEvent.KEYCODE_C) return true.also { toggleCodeBlock() }
         return super.onKeyShortcut(keyCode, event)
     }
 
@@ -632,7 +674,7 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
             val layout = layout ?: return
             val at = selectionStart.takeIf { it >= 0 } ?: return
             letters.typeface = style.face
-            letters.textSize = style.size(engine.typingState(TextSelection(at)).block)
+            style.setLetters(letters, engine.typingState(TextSelection(at)).block)
             val baseline = layout.getLineBaseline(layout.getLineForOffset(at))
             val metrics = letters.fontMetrics
             paint.color = style.colors.accent

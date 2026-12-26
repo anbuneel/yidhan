@@ -39,10 +39,11 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
     override fun setMarks(from: Int, marks: IntArray) {
         changes++
         text.setMarks(from, marks)
+        text.setTabs(from, from + marks.size)
     }
 
     override fun block(start: Int): EditorBlock =
-        text.getSpans(start, start, BlockSpan::class.java).lastOrNull { text.getSpanStart(it) == start }?.block ?: EditorBlock.Paragraph
+        text.getSpans(start, start, BlockSpan::class.java).lastOrNull { text.getSpanStart(it) == start }?.block ?: EditorBlock.Paragraph()
 
     override fun setBlock(start: Int, end: Int, block: EditorBlock) {
         changes++
@@ -63,6 +64,7 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
         changes++
         val new = QuietEditable(content.text)
         new.setMarks(0, content.marks)
+        new.setTabs(0, new.length)
         var start = 0
         for (block in content.blocks) {
             var end = start
@@ -78,7 +80,11 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
     /** Paragraphs came, went or became something else since [placeItems] ran. */
     private var itemsMoved = false
 
-    /** Tells each item its number, its indent and what follows it, after an edit. Draws again only those that changed. */
+    /** The paragraphs something is drawn around, in order. */
+    var framed = emptyList<BlockSpan>()
+        private set
+
+    /** Tells each paragraph its number, its indent and what is around it, after an edit. Draws again only those that changed. */
     fun placeItems() {
         if (!itemsMoved) return
         changes++
@@ -88,6 +94,7 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
     private fun Editable.placeItems() {
         itemsMoved = false
         val spans = getSpans(0, length, BlockSpan::class.java).sortedBy(::getSpanStart)
+        framed = spans.filter(BlockSpan::isFramed)
         val paths = spans.map { (it.block as? EditorBlock.Item)?.path }
         val counts = paths.groupingBy { it }.eachCount()
         val indents = mutableMapOf<List<ListLevel>, Int>()
@@ -100,17 +107,27 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
         val ticked = IntArray(MAX_LIST_DEPTH + 1)
         var renumbered = length..0
         spans.forEachIndexed { i, span ->
-            val path = paths[i] ?: return@forEachIndexed
-            val number = numbers.merge(path, 1, Int::plus)!!
-            val next = paths.getOrNull(i + 1)
-            val tickedAround = ticked[path.size - 1]
-            ticked[path.size] = tickedAround + if ((span.block as EditorBlock.Item).checked) 1 else 0
-            val place = BlockSpan.Place(
-                number = if (path.last().kind == ListKind.ORDERED) number else 0,
-                indent = indent(path),
-                gap = if (next?.first() == path.first()) style.gapBetween(path, next) else null,
-                tickedAround = tickedAround,
+            val block = span.block
+            val next = spans.getOrNull(i + 1)?.block
+            var place = BlockSpan.Place(
+                indent = style.indentAround(block),
+                gap = next?.let { style.gapBetween(block, it) }?.takeIf { it != style.blockGap },
+                quotesAbove = if (i == 0) 0 else sharedQuotes(spans[i - 1].block, block),
+                quotesBelow = if (next == null) 0 else sharedQuotes(block, next),
             )
+            val path = paths[i]
+            if (path != null) {
+                val number = numbers.merge(path, 1, Int::plus)!!
+                val tickedAround = ticked[path.size - 1]
+                ticked[path.size] = tickedAround + if ((block as EditorBlock.Item).checked) 1 else 0
+                val nextPath = paths.getOrNull(i + 1)
+                place = place.copy(
+                    number = if (path.last().kind == ListKind.ORDERED) number else 0,
+                    indent = place.indent + indent(path),
+                    gap = if (nextPath?.first() == path.first()) style.gapBetween(path, nextPath) else place.gap,
+                    tickedAround = tickedAround,
+                )
+            }
             val old = span.place
             if (old == place) return@forEachIndexed
             span.place = place
@@ -125,6 +142,19 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
         if (renumbered.first < renumbered.last) {
             setSpan(Redraw, renumbered.first, renumbered.last, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             removeSpan(Redraw)
+        }
+    }
+
+    private fun sharedQuotes(a: EditorBlock, b: EditorBlock) = a.quotes.zip(b.quotes).takeWhile { (one, other) -> one == other }.size
+
+    /** Gives each tab its [TabSpan], and takes one off a letter typed over a tab. */
+    private fun Editable.setTabs(from: Int, to: Int) {
+        for (span in getSpans(from, to, TabSpan::class.java)) {
+            val start = getSpanStart(span)
+            if (getSpanEnd(span) != start + 1 || this[start] != '\t') removeSpan(span)
+        }
+        for (i in from until to) {
+            if (this[i] == '\t' && getSpans(i, i + 1, TabSpan::class.java).isEmpty()) setSpan(TabSpan(), i, i + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
     }
 
