@@ -1,0 +1,152 @@
+package com.yidhan.core.notehtml
+
+import com.yidhan.core.notehtml.EditableInline.HardBreak
+import com.yidhan.core.notehtml.EditableInline.Text
+import com.yidhan.core.notehtml.EditableMark.BOLD
+import com.yidhan.core.notehtml.EditableMark.ITALIC
+import com.yidhan.core.notehtml.ReadOnlyReason.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+
+// Where the gate must NOT open a note for editing comes first. Every input is synthetic.
+class FidelityGateTest {
+    private fun assertReadOnly(vararg cases: Pair<String, ReadOnlyReason>) {
+        for ((html, reason) in cases) assertEquals(FidelityResult.ReadOnly(reason), FidelityGate.check(html), html)
+    }
+
+    private fun open(html: String): EditableDocument {
+        val document = (FidelityGate.check(html) as? FidelityResult.Editable ?: error("read-only: $html")).document
+        assertEquals(html, NoteHtmlSerializer.serialize(document))
+        return document
+    }
+
+    @Test
+    fun `what the web edits and Android does not yet is read-only`() {
+        val link = "<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a>"
+        val task = "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>a</p></div></li></ul>"
+        assertReadOnly(
+            "<ul><li><p>a</p><ul><li><p>b</p></li></ul></li></ul><p></p>" to NESTED_LIST,
+            "<ol><li><p>a</p></li><li><p>b</p><ul><li><p>c</p></li></ul></li></ol><p></p>" to NESTED_LIST,
+            "$task<p></p>" to TASK_LIST,
+            "<ul><li><p>a</p>$task</li></ul><p></p>" to TASK_LIST,
+            "<p><u>x</u></p>" to MARK,
+            "<p><s>x</s></p>" to MARK,
+            "<p><code>x</code></p>" to MARK,
+            "<p><mark>x</mark></p>" to MARK,
+            "<h1><strong>a<em>b<u>c</u></em></strong></h1><p></p>" to MARK,
+            "<ul><li><p><s>x</s></p></li></ul><p></p>" to MARK,
+            "<p>$link</p>" to LINK,
+            "<p><strong>$link</strong></p>" to LINK,
+            "<blockquote><p>q</p></blockquote><p></p>" to BLOCKQUOTE,
+            "<pre><code>x</code></pre><p></p>" to CODE_BLOCK,
+            "<p>a</p><hr><p>b</p>" to HORIZONTAL_RULE,
+            "<p style=\"text-align: center;\">a</p>" to TEXT_ALIGN,
+            "<h2 style=\"TEXT-ALIGN:right\">a</h2><p></p>" to TEXT_ALIGN,
+            "<ul><li><p style=\"text-align: right;\">a</p></li></ul><p></p>" to TEXT_ALIGN,
+            "<ul><li><p>a</p><p>b</p></li></ul><p></p>" to LIST_ITEM_CONTENT,
+            "<ul><li><p>a</p><h2>b</h2></li></ul><p></p>" to LIST_ITEM_CONTENT,
+        )
+    }
+
+    @Test
+    fun `one such element anywhere refuses the whole note`() {
+        val plain = "<h1>T</h1><p>a <strong>b</strong></p><ul><li><p>c</p></li></ul>"
+        open("$plain<p>d</p>")
+        assertReadOnly("$plain<p>d <u>e</u></p>" to MARK, "<hr>$plain<p>d</p>" to HORIZONTAL_RULE)
+    }
+
+    @Test
+    fun `unknown tags, attributes and script links are read-only`() = assertReadOnly(
+        "<p><a href=\"javascript:alert(1)\">x</a></p>" to LINK,
+        "<p><a>x</a></p>" to LINK,
+        "<p><span>x</span></p>" to OTHER_ELEMENT,
+        "<p><kbd>x</kbd></p>" to OTHER_ELEMENT,
+        "<div><p>x</p></div>" to OTHER_ELEMENT,
+        "<h4>four</h4>" to HEADING_LEVEL,
+        "<p style=\"color: red;\">x</p>" to ATTRIBUTE,
+        "<p data-type=\"x\">x</p>" to ATTRIBUTE,
+        "<p><strong style=\"color: red;\">x</strong></p>" to ATTRIBUTE,
+        "<p>a<br data-type=\"x\">b</p>" to ATTRIBUTE,
+        "<ul data-type=\"x\"><li><p>a</p></li></ul><p></p>" to ATTRIBUTE,
+        "<ul><li data-type=\"x\"><p>a</p></li></ul><p></p>" to ATTRIBUTE,
+        // Attributes and elements the parser drops: the compare finds them.
+        "<p class=\"x\">x</p>" to NOT_STORED_FORM,
+        "<p>x<script>alert(1)</script></p>" to NOT_STORED_FORM,
+        "<p>x<img src=\"https://example.com/a.png\"></p>" to NOT_STORED_FORM,
+        "<ol start=\"3\"><li><p>three</p></li></ol><p></p>" to NOT_STORED_FORM,
+    )
+
+    @Test
+    fun `HTML the web would rewrite is refused, never repaired`() = assertReadOnly(
+        "<p>a<br />b</p>" to NOT_STORED_FORM,
+        "<p>&quot;x&quot;</p>" to NOT_STORED_FORM,
+        "<p>a & b</p>" to NOT_STORED_FORM,
+        "<p>a\u00A0b</p>" to NOT_STORED_FORM,
+        "<p><em><strong>x</strong></em></p>" to NOT_STORED_FORM,
+        "<p><strong>a</strong><strong>b</strong></p>" to NOT_STORED_FORM,
+        "<p><strong></strong></p>" to NOT_STORED_FORM,
+        "<p><b>x</b></p>" to NOT_STORED_FORM,
+        "<p><i>x</i></p>" to NOT_STORED_FORM,
+        "<P>a</P>" to NOT_STORED_FORM,
+        "<p>a" to NOT_STORED_FORM,
+        "<p>a</p>\n<p>b</p>" to NOT_STORED_FORM,
+        "<p>a<!-- c -->b</p>" to NOT_STORED_FORM,
+        "<p>a\u0000b</p>" to NOT_STORED_FORM,
+        "loose text" to LOOSE_CONTENT,
+        "<p>a</p>tail" to LOOSE_CONTENT,
+        "<p>a\nb</p>" to WHITESPACE,
+        "<p>a\tb</p>" to WHITESPACE,
+        "<p>a\u2028b</p>" to WHITESPACE,
+        "<ul></ul>" to EMPTY_LIST,
+        "<ul><li></li></ul><p></p>" to LIST_ITEM_CONTENT,
+        "<ul><li>bare</li></ul><p></p>" to LIST_ITEM_CONTENT,
+        "<ul><li><ul><li><p>a</p></li></ul></li></ul><p></p>" to LIST_ITEM_CONTENT,
+    )
+
+    /** jsoup stops nesting at 512 levels, so the model cannot match: the note must stay closed, and not crash. */
+    @Test
+    fun `absurdly deep markup is refused`() = assertReadOnly(
+        "<p>${"<strong><em>".repeat(5000)}x${"</em></strong>".repeat(5000)}</p>" to NOT_STORED_FORM,
+        "${"<ul><li><p>a</p>".repeat(5000)}${"</li></ul>".repeat(5000)}" to NESTED_LIST,
+    )
+
+    @Test
+    fun `opening adds no paragraph and drops no empty block`() {
+        for (html in listOf(
+            "<h1>alone</h1>", "<h2></h2>", "<p>a</p><h3>end</h3>", "<ol><li><p>end</p></li></ol>",
+            "<ul><li><p>a</p></li><li><p></p></li></ul>", "<p></p><p></p>",
+        )) open(html)
+        assertEquals(EditableDocument(emptyList()), open(""))
+        assertEquals(EditableDocument(listOf(EditableBlock.Paragraph(emptyList()))), open("<p></p>"))
+    }
+
+    @Test
+    fun `composed and decomposed letters stay apart`() {
+        val composed = open("<p>caf\u00E9</p>")
+        val decomposed = open("<p>cafe\u0301</p>")
+        assertNotEquals(composed, decomposed)
+        assertEquals("<p>cafe\u0301</p>", NoteHtmlSerializer.serializeForSave(decomposed))
+    }
+
+    @Test
+    fun `builds the model`() {
+        val html = "<h2>Title</h2><p><strong>bold <em>both</em></strong><em> it</em><br>next</p>" +
+            "<ol><li><p>one</p></li><li><p></p></li></ol><ul><li><p>&amp;lt; &lt;&nbsp;\"'</p></li></ul><p><strong>a<br>b</strong></p>"
+        assertEquals(
+            listOf(
+                EditableBlock.Heading(HeadingLevel.TWO, listOf(Text("Title"))),
+                EditableBlock.Paragraph(
+                    listOf(
+                        Text("bold ", setOf(BOLD)), Text("both", setOf(BOLD, ITALIC)), Text(" it", setOf(ITALIC)),
+                        HardBreak(), Text("next"),
+                    ),
+                ),
+                EditableBlock.ItemList(ListKind.ORDERED, listOf(EditableListItem(listOf(Text("one"))), EditableListItem(emptyList()))),
+                EditableBlock.ItemList(ListKind.BULLET, listOf(EditableListItem(listOf(Text("&lt; <\u00A0\"'"))))),
+                EditableBlock.Paragraph(listOf(Text("a", setOf(BOLD)), HardBreak(setOf(BOLD)), Text("b", setOf(BOLD)))),
+            ),
+            open(html).blocks,
+        )
+    }
+}

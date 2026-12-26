@@ -1,0 +1,175 @@
+package com.yidhan.core.notehtml
+
+import com.yidhan.core.crypto.Fixtures
+import com.yidhan.core.crypto.list
+import com.yidhan.core.crypto.text
+import com.yidhan.core.notehtml.EditableBlock.Heading
+import com.yidhan.core.notehtml.EditableBlock.ItemList
+import com.yidhan.core.notehtml.EditableBlock.Paragraph
+import com.yidhan.core.notehtml.EditableInline.HardBreak
+import com.yidhan.core.notehtml.EditableInline.Text
+import com.yidhan.core.notehtml.EditableMark.BOLD
+import com.yidhan.core.notehtml.EditableMark.ITALIC
+import java.io.File
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * Writes `tests/contract-fixtures/kotlin-note-html.json`: notes saved with
+ * [NoteHtmlSerializer.serializeForSave], for the web to load.
+ * `src/components/kotlinNoteHtml.test.tsx` opens each one in the real editor and fails if
+ * Tiptap changes a byte or reports an update.
+ *
+ * The file is committed, and the first test fails when it is stale. To rewrite it, in
+ * `android/`:
+ *
+ *     YIDHAN_WRITE_KOTLIN_VECTORS=1 ./gradlew :core:test --tests '*KotlinNoteHtmlTest'
+ *
+ * Every document is synthetic.
+ */
+class KotlinNoteHtmlTest {
+    private val file = File("../../tests/contract-fixtures/kotlin-note-html.json")
+
+    @Test
+    fun `the committed file is what this code writes`() {
+        val fresh = json(cases)
+        if (System.getenv("YIDHAN_WRITE_KOTLIN_VECTORS") == "1") {
+            file.writeText(fresh)
+            println("Wrote $file")
+            return
+        }
+        assertTrue(file.exists() && file.readText() == fresh, STALE)
+    }
+
+    @Test
+    fun `what Android saves opens again, unchanged`() {
+        for ((name, html) in cases) assertReopens(html, name)
+    }
+
+    /** Untidy documents no one would think to write by hand. The seed is fixed, so a failure repeats. */
+    @Test
+    fun `any document, once saved, opens again unchanged`() {
+        val random = Random(42)
+        val pieces = listOf(
+            " ", "  ", "\u00A0", "\t", "\n", "\r", "\u000C", "\u2028", "\u2029", "\u0000", "\u0001", "\u007F", "\u0085", "\u200B",
+            "\uFEFF", "\uFFFE", "a", "&", "&amp;", "&nbsp", "<", ">", "<p>", "</p>", "<!--", "\"", "'", "e\u0301", "\uD83D\uDC4D",
+        )
+        fun content() = List(random.nextInt(5)) {
+            val marks = EditableMark.entries.filter { random.nextBoolean() }.toSet()
+            if (random.nextInt(4) == 0) HardBreak(marks) else Text(List(random.nextInt(4)) { pieces.random(random) }.joinToString(""), marks)
+        }
+        repeat(20_000) {
+            val document = EditableDocument(
+                List(random.nextInt(4)) {
+                    when (random.nextInt(3)) {
+                        0 -> Paragraph(content())
+                        1 -> Heading(HeadingLevel.entries.random(random), content())
+                        else -> ItemList(ListKind.entries.random(random), List(random.nextInt(3)) { EditableListItem(content()) })
+                    }
+                },
+            )
+            val settled = document.applyingSaveRules()
+            assertEquals(settled, assertReopens(NoteHtmlSerializer.serializeForSave(document), "$document"))
+        }
+    }
+
+    private fun assertReopens(html: String, name: String): EditableDocument {
+        val document = (FidelityGate.check(html) as? FidelityResult.Editable ?: error("$name does not open: $html")).document
+        assertEquals(html, NoteHtmlSerializer.serializeForSave(document), name)
+        return document
+    }
+
+    private val cases: List<Pair<String, String>> by lazy {
+        val written = built.map { (name, blocks) -> name to NoteHtmlSerializer.serializeForSave(EditableDocument(blocks)) }
+        val web = Fixtures.read(File("../../tests/contract-fixtures/web-note-html.json")).list("cases")
+            .map { it.text("name") to FidelityGate.check(it.text("stored")) }
+            .mapNotNull { (name, result) -> (result as? FidelityResult.Editable)?.let { "corpus/$name" to NoteHtmlSerializer.serializeForSave(it.document) } }
+        // The web corpus starts many edits from the same note. The web loads each HTML once.
+        val all = (written + web).distinctBy { it.second }
+        check(all.map { it.first }.toSet().size == all.size) { "two cases share a name" }
+        all
+    }
+
+    private companion object {
+        const val STALE = "kotlin-note-html.json is stale. In android/, run: " +
+            "YIDHAN_WRITE_KOTLIN_VECTORS=1 ./gradlew :core:test --tests '*KotlinNoteHtmlTest'"
+
+        private val b = setOf(BOLD)
+        private val i = setOf(ITALIC)
+        private val br = HardBreak()
+
+        private fun t(text: String, marks: Set<EditableMark> = emptySet()) = Text(text, marks)
+        private fun p(vararg content: EditableInline) = Paragraph(content.toList())
+        private fun p(text: String) = p(t(text))
+        private fun h(level: Int, vararg content: EditableInline) = Heading(HeadingLevel.of(level)!!, content.toList())
+        private fun item(vararg content: EditableInline) = EditableListItem(content.toList())
+        private fun ul(vararg items: EditableListItem) = ItemList(ListKind.BULLET, items.toList())
+        private fun ol(vararg items: EditableListItem) = ItemList(ListKind.ORDERED, items.toList())
+
+        /** Documents as the editor could build them, untidy ones included. */
+        val built: List<Pair<String, List<EditableBlock>>> = listOf(
+            "blocks/paragraph" to listOf(p("A paragraph.")),
+            "blocks/emptyDocument" to emptyList(),
+            "blocks/emptyParagraphs" to listOf(p("a"), p(), p(), p("b")),
+            "blocks/headings" to listOf(h(1, t("One")), h(2, t("Two")), h(3, t("Three")), p("body")),
+            "trailing/endsInHeading" to listOf(p("a"), h(2, t("end"))),
+            "trailing/endsInEmptyHeading" to listOf(p("a"), h(1)),
+            "trailing/endsInBulletList" to listOf(ul(item(t("one")), item(t("two")))),
+            "trailing/endsInEmptyItem" to listOf(ol(item(t("a")), item())),
+            "trailing/endsInListWithNoItems" to listOf(h(3, t("a")), ul()),
+            "lists/adjacentSameKind" to listOf(ul(item(t("a"))), ul(item(t("b"))), ol(item(t("c"))), ol(item(t("d")))),
+            "lists/emptyItems" to listOf(ol(item(), item(t("b")), item()), p()),
+            "lists/marksAndBreaks" to listOf(ul(item(t("a", b), br, t("b", i)), item(t("both", b + i)), item(HardBreak(b), t("c", b)), item(br)), p()),
+            "lists/hundredItems" to listOf(ol(*Array(100) { item(t("Item ${it + 1}")) }), p()),
+            "breaks/leading" to listOf(p(br, t("a"))),
+            "breaks/trailing" to listOf(p(t("a"), br)),
+            "breaks/double" to listOf(p(t("a"), br, br, t("b"))),
+            "breaks/inHeading" to listOf(h(1, t("a"), br, t("b"))),
+            "marks/overlapping" to listOf(p(t("a", b), t("b", b + i), t("c", i), t("d"))),
+            "marks/italicAroundBold" to listOf(p(t("a", i), t("b", b + i), t("c", i))),
+            "marks/breakWithDifferentMarks" to listOf(p(t("a", b), HardBreak(i), t("b"))),
+            "marks/markedBreakOnly" to listOf(p(HardBreak(b + i))),
+            "marks/splitRunsJoined" to listOf(p(t("a", b), t("b", b), t("", i), t("c"))),
+            "marks/inHeadingAndItem" to listOf(h(2, t("a", b), t(" "), t("b", i)), ul(item(t("c", b + i)))),
+            "text/entities" to listOf(p("Fish & chips <3 > 2 \"quotes\" 'single'")),
+            "text/markupAsText" to listOf(p("<script>alert(1)</script> &amp; &nbsp; <!-- c -->")),
+            "text/controlCharacters" to listOf(p("a\u0001b\u001Fc\u007Fd\u0085e")),
+            "text/nul" to listOf(p("a\u0000b")),
+            "unicode/composedAndDecomposed" to listOf(p("caf\u00E9 cafe\u0301")),
+            "unicode/emoji" to listOf(p("\uD83D\uDC4D\uD83C\uDFFD \uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 \uD83C\uDDEE\uD83C\uDDF3")),
+            "unicode/rightToLeft" to listOf(p(t("\u05E9\u05DC\u05D5\u05DD \u0645\u0631\u062D\u0628\u0627", b))),
+            "unicode/tamilAndCjk" to listOf(p("\u0BAE\u0BBF\u0BA4\u0BCD\u0BA4\u0BBF\u0BB1\u0BA9\u0BCD \u65E5\u672C\u8A9E")),
+            "unicode/zeroWidth" to listOf(p("a\u200Bb\u200Dc\uFEFFd")),
+            "spaces/double" to listOf(p("a  b")),
+            "spaces/triple" to listOf(p("a   b")),
+            "spaces/edges" to listOf(p(" a  ")),
+            "spaces/only" to listOf(p("   ")),
+            "spaces/aroundBreak" to listOf(p(t("a  "), br, t("  b"))),
+            "spaces/afterMarkedBreak" to listOf(p(t("a", b), HardBreak(b), t(" b"))),
+            "spaces/beforeTrailingBreak" to listOf(p(t("a "), br)),
+            "spaces/acrossMarks" to listOf(p(t("a ", b), t(" b"), t(" ", i))),
+            "spaces/tabsAndNewlines" to listOf(p("a\tb\nc\r\nd\u000Ce")),
+            "spaces/lineSeparators" to listOf(p("a\u2028b\u2029c")),
+            "spaces/noBreakThenSpace" to listOf(p("a\u00A0 b \u00A0c")),
+            "spaces/inHeadingAndItem" to listOf(h(1, t(" h  ")), ul(item(t("  x  ")))),
+        )
+
+        /** Plain JSON with every character outside printable ASCII escaped, so no tool re-encodes or recomposes the file. */
+        fun json(cases: List<Pair<String, String>>): String = buildString {
+            append("{\n  \"about\": [\n")
+            append("    \"Note HTML saved by the Kotlin code, for the web editor to load. Do not edit.\",\n")
+            append("    \"Rewrite in android/ with: YIDHAN_WRITE_KOTLIN_VECTORS=1 ./gradlew :core:test --tests '*KotlinNoteHtmlTest'\",\n")
+            append("    \"Every document is synthetic. No real note content.\"\n  ],\n  \"cases\": [\n")
+            cases.joinTo(this, ",\n") { (name, html) ->
+                "    {\n      \"name\": ${quoted(name)},\n      \"html\": ${quoted(html)},\n      \"htmlUtf8Hex\": \"${html.toByteArray().toHexString()}\"\n    }"
+            }
+            append("\n  ]\n}\n")
+        }
+
+        private fun quoted(text: String) = text.map {
+            if (it == '"' || it == '\\') "\\$it" else if (it in ' '..'~') "$it" else "\\u%04x".format(it.code)
+        }.joinToString("", "\"", "\"")
+    }
+}
