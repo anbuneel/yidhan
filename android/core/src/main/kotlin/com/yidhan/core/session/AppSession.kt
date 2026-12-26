@@ -250,6 +250,14 @@ class AppSession(
         }.also { pendingSignOut = it }
     }
 
+    /**
+     * A read made with [keys] found that the server has ended the session. Does nothing when
+     * the vault has closed since, so a late refusal cannot sign out the next user.
+     */
+    internal fun sessionRefused(keys: MasterKey) {
+        if (keyHolder.keys === keys) showSignIn()
+    }
+
     // Unlock and lock
 
     /** Unlocks with a passphrase. Takes [passphrase] over and zeroes it, whatever happens. */

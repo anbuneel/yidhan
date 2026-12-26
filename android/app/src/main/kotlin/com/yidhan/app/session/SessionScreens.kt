@@ -16,9 +16,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.yidhan.app.LogoMark
 import com.yidhan.app.biometric.BiometricButton
-import com.yidhan.core.biometric.BiometricCopy
 import com.yidhan.core.session.BiometricOffer
-import com.yidhan.core.session.BiometricSetting
 import com.yidhan.core.session.SignInCopy
 import com.yidhan.core.session.UnlockCopy
 
@@ -100,18 +98,5 @@ fun UnlockScreen(
 fun NeedsWebSetupScreen(onSignOut: () -> Unit) = SessionSheet {
     SessionTitle(UnlockCopy.NOT_SET_UP_TITLE, Modifier.padding(bottom = 8.dp))
     SessionBody(UnlockCopy.NOT_SET_UP_BODY, Modifier.padding(bottom = 24.dp))
-    SessionQuietButton(SignInCopy.SIGN_OUT, onSignOut)
-}
-
-/** Stands where the library goes (K3-2), so lock and sign-out can be tried. */
-@Composable
-fun UnlockedScreen(onLock: () -> Unit, onSignOut: () -> Unit, biometrics: BiometricSetting? = null, onBiometrics: (Boolean) -> Unit = {}) = SessionSheet {
-    SessionTitle("Your notes are unlocked", Modifier.padding(bottom = 8.dp))
-    SessionBody("This build does not show them yet.", Modifier.padding(bottom = 24.dp))
-    SessionPrimaryButton("Lock now", onLock, Modifier.padding(bottom = 8.dp))
-    if (biometrics != null) SessionQuietButton(
-        if (biometrics.isOn) BiometricCopy.turnOff(biometrics.kind) else BiometricCopy.turnOn(biometrics.kind),
-        onClick = { onBiometrics(!biometrics.isOn) }, isEnabled = !biometrics.isWorking,
-    )
     SessionQuietButton(SignInCopy.SIGN_OUT, onSignOut)
 }

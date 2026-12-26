@@ -9,6 +9,8 @@ import androidx.compose.runtime.produceState
 import com.yidhan.app.LogoScreen
 import com.yidhan.app.biometric.BiometricQuestion
 import com.yidhan.app.biometric.StartBiometricsIfDue
+import com.yidhan.app.library.LibraryRoot
+import com.yidhan.core.library.Library
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.SessionState
 import com.yidhan.core.session.UnlockCopy
@@ -18,7 +20,7 @@ import kotlinx.coroutines.delay
 
 /** Shows the screen [session] is on. */
 @Composable
-fun SessionRoot(session: AppSession) {
+fun SessionRoot(session: AppSession, library: Library) {
     val state by session.state.collectAsState()
     LaunchedEffect(session) { session.start() }
     when (state.screen) {
@@ -55,7 +57,7 @@ fun SessionRoot(session: AppSession) {
         }
         SessionState.Screen.UNLOCKED -> {
             val setting = state.biometricSetting
-            UnlockedScreen(onLock = { session.lock() }, onSignOut = { session.signOut() }, setting, onBiometrics = { session.setBiometrics(it) })
+            LibraryRoot(library, onLock = { session.lock() }, onSignOut = { session.signOut() }, setting, onBiometrics = { session.setBiometrics(it) })
             if (setting != null) BiometricQuestion(
                 setting, onTurnOn = { session.setBiometrics(true) }, onNotNow = { session.declineBiometrics() },
                 onDismissNote = { session.dismissBiometricNote() },

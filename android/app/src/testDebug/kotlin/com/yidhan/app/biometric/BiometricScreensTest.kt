@@ -23,6 +23,8 @@ import com.yidhan.core.biometric.BiometricKind
 import com.yidhan.core.biometric.BiometricStop
 import com.yidhan.core.biometric.FakeBiometricStore
 import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.library.Library
+import com.yidhan.core.library.LibraryCopy
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.AuthGateway
 import com.yidhan.core.session.RecoveryCopy
@@ -34,7 +36,6 @@ import com.yidhan.core.vault.RecoveryVector
 import com.yidhan.core.vault.vaultDerivation
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -81,12 +82,14 @@ class BiometricScreensTest {
             override suspend fun signIn(email: String, password: String) = SignedInUser(account.userId)
             override suspend fun signOut() = Unit
         }
+        val scope = CoroutineScope(Dispatchers.Main.immediate)
         val session = AppSession(
-            gateway, CoroutineScope(Dispatchers.Main.immediate), PassphraseUnlock(vaultDerivation)::unlock, { 5.seconds }, { vaultDerivation },
+            gateway, scope, PassphraseUnlock(vaultDerivation)::unlock, { 5.seconds }, { vaultDerivation },
             biometrics = biometrics,
         )
+        val library = Library(session, null, scope)
         compose.setContent {
-            CompositionLocalProvider(LocalLifecycleOwner provides owner) { YidhanTheme(false) { SessionRoot(session) } }
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) { YidhanTheme(false) { SessionRoot(session, library) } }
         }
         return session
     }
@@ -108,7 +111,7 @@ class BiometricScreensTest {
         passphraseField.assertIsNotFocused()
         assertNull(session.keyHolder.keys)
         matched.complete(Unit)
-        waitFor("Lock now")
+        waitFor(LibraryCopy.TITLE)
         assertNotNull(session.keyHolder.keys)
         compose.onAllNodesWithText(BiometricCopy.TURN_ON).assertCountEquals(0)
     }
@@ -179,8 +182,15 @@ class BiometricScreensTest {
         unlock()
         biometrics.stop = null
         compose.onNodeWithText(BiometricCopy.TURN_ON).performClick()
-        waitFor(BiometricCopy.turnOff(BiometricKind.FINGERPRINT))
-        assertFalse(biometrics.isEmpty)
+        compose.waitUntil(5_000) { !biometrics.isEmpty }
+        // The library's menu turns it off and on again.
+        compose.onNodeWithContentDescription(LibraryCopy.MENU).performClick()
+        compose.onNodeWithText(BiometricCopy.turnOff(BiometricKind.FINGERPRINT)).performClick()
+        compose.waitForIdle()
+        assertTrue(biometrics.isEmpty)
+        compose.onNodeWithContentDescription(LibraryCopy.MENU).performClick()
+        compose.onNodeWithText(BiometricCopy.turnOn(BiometricKind.FINGERPRINT)).performClick()
+        compose.waitUntil(5_000) { !biometrics.isEmpty }
 
         compose.runOnUiThread { session.signOut() }
         assertTrue(biometrics.isEmpty)
@@ -189,7 +199,7 @@ class BiometricScreensTest {
         unlock()
         compose.onNodeWithText(BiometricCopy.NOT_NOW).performClick()
         compose.onAllNodesWithText(BiometricCopy.TURN_ON).assertCountEquals(0)
-        compose.onNodeWithText("Lock now").assertIsDisplayed()
+        compose.onNodeWithText(LibraryCopy.TITLE).assertIsDisplayed()
         assertTrue(biometrics.isEmpty && biometrics.hasDeclined(account.userId))
     }
 }

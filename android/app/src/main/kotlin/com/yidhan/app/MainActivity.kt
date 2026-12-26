@@ -13,9 +13,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val app = application as YidhanApplication
         app.biometricPrompter.attach(this)
-        val session = app.session
         setContent {
-            YidhanTheme { SessionRoot(session) }
+            YidhanTheme { SessionRoot(app.session, app.library) }
         }
     }
 }

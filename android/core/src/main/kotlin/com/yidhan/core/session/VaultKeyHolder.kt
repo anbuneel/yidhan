@@ -16,6 +16,9 @@ class VaultKeyHolder internal constructor() {
     var userId: LowercaseUuid? = null
         private set
 
+    /** What was read with the keys goes with them, in the same call (`Library`). */
+    internal var onCleared: () -> Unit = {}
+
     /** Takes [keys] over. */
     internal fun hold(keys: MasterKey, userId: LowercaseUuid) {
         clear()
@@ -27,5 +30,6 @@ class VaultKeyHolder internal constructor() {
         keys?.wipe()
         keys = null
         userId = null
+        onCleared()
     }
 }
