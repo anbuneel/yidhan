@@ -54,7 +54,19 @@ internal class TestBuffer : EditorBuffer {
         check(blocks.keys.toList() == paragraphStarts(0, text.length)) { "blocks at ${blocks.keys} in \"$text\"" }
         var open = emptyList<ListLevel>()
         val closed = mutableSetOf<Int>()
-        for (block in blocks.values) {
+        var quotes = emptyList<Int>()
+        val ends = blocks.keys.drop(1).map { it - 1 } + text.length
+        for ((block, start, end) in blocks.entries.zip(ends) { (start, block), end -> Triple(block, start, end) }) {
+            val kept = quotes.shared(block.quotes)
+            closed += quotes.drop(kept)
+            check(block.quotes.drop(kept).none { it in closed }) { "a quote in two parts: ${blocks.values}" }
+            if (quotes != block.quotes) {
+                closed += open.map { it.list }
+                open = emptyList()
+            }
+            quotes = block.quotes
+            if (block is EditorBlock.Rule) check(start == end) { "a rule with text: \"$text\"" }
+            if (block is EditorBlock.Code) check(marks.subList(start, end).all { it and MarkBits.BREAK.inv() == 0 }) { "code with marks" }
             val path = (block as? EditorBlock.Item)?.path.orEmpty()
             val shared = open.zip(path).takeWhile { (a, b) -> a == b }.size
             closed += open.drop(shared).map { it.list }
@@ -105,6 +117,7 @@ internal class Typist(html: String, serializeForSave: (EditableDocument) -> Stri
         when (engine.backspace(selection)) {
             KeyResult.ORDINARY -> if (!selection.isCaret) change(selection.start, selection.end, "")
             else if (selection.start > 0) change(selection.start - lengthBefore(selection.start), selection.start, "")
+            KeyResult.UNDO -> undo()
             else -> at(buffer.caret)
         }
         buffer.checkBlocks()
@@ -115,7 +128,7 @@ internal class Typist(html: String, serializeForSave: (EditableDocument) -> Stri
         when (engine.deleteForward(selection)) {
             KeyResult.ORDINARY -> if (!selection.isCaret) change(at, selection.end, "")
             else if (at < buffer.text.length) change(at, at + if (buffer.text[at].isHighSurrogate()) 2 else 1, "").at(at)
-            KeyResult.EDITED -> at(at)
+            KeyResult.EDITED, KeyResult.UNDO -> at(at)
             KeyResult.NEXT_PARAGRAPH -> at(at + 1)
         }
         buffer.checkBlocks()
@@ -143,7 +156,7 @@ internal class Typist(html: String, serializeForSave: (EditableDocument) -> Stri
         buffer.checkBlocks()
     }
 
-    fun hardBreak() = apply { at(engine.insertHardBreak(selection)) }
+    fun hardBreak() = apply { at(engine.insertHardBreak(selection)); buffer.checkBlocks() }
     fun undo() = apply { engine.undo(selection)?.let { select(it.start, it.end) }; buffer.checkBlocks() }
     fun redo() = apply { engine.redo(selection)?.let { select(it.start, it.end) }; buffer.checkBlocks() }
 

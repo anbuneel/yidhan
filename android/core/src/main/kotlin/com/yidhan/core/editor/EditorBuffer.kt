@@ -43,17 +43,41 @@ data class TextSelection(val start: Int, val end: Int = start) {
 
 fun EditorBuffer.endsParagraph(i: Int): Boolean = text[i] == '\n' && marks(i, i + 1)[0] and MarkBits.BREAK == 0
 
+/** Where paragraphs end from [from] until [to]. The marks are read once: asking for each line end is slow in a long code block. */
+private fun EditorBuffer.paragraphEnds(from: Int, to: Int): List<Int> {
+    val text = text
+    val lines = (from until to).filter { text[it] == '\n' }
+    if (lines.isEmpty()) return lines
+    val marks = marks(lines.first(), lines.last() + 1)
+    return lines.filter { marks[it - lines.first()] and MarkBits.BREAK == 0 }
+}
+
+/** How much text is looked at first for a paragraph's edge. Each further look is twice as long. */
+private const val NEAR = 200
+
 fun EditorBuffer.paragraphStart(at: Int): Int {
-    var i = at
-    while (i > 0 && !endsParagraph(i - 1)) i--
-    return i
+    var to = at
+    var length = NEAR
+    while (to > 0) {
+        val from = maxOf(0, to - length)
+        paragraphEnds(from, to).lastOrNull()?.let { return it + 1 }
+        to = from
+        length *= 2
+    }
+    return 0
 }
 
 /** The end of the text of the paragraph holding [at]: its `\n`, or the end of the note. */
 fun EditorBuffer.contentEnd(at: Int): Int {
-    var i = at
-    while (i < text.length && !endsParagraph(i)) i++
-    return i
+    var from = at
+    var length = NEAR
+    while (from < text.length) {
+        val to = minOf(text.length, from + length)
+        paragraphEnds(from, to).firstOrNull()?.let { return it }
+        from = to
+        length *= 2
+    }
+    return text.length
 }
 
 /** The end of the paragraph holding [at], past its `\n`. */
@@ -67,7 +91,7 @@ internal fun EditorBuffer.previousParagraph(start: Int): Int? = if (start == 0) 
 
 /** The starts of the paragraphs that [from] until [to] touches. [from] must be one. */
 internal fun EditorBuffer.paragraphStarts(from: Int, to: Int): List<Int> =
-    listOf(from) + (from until to).filter(::endsParagraph).map { it + 1 }
+    listOf(from) + paragraphEnds(from, to).map { it + 1 }
 
 /** The text, marks and blocks from [from] until [to], which must be a paragraph's start and a paragraph's [contentEnd]. */
 internal fun EditorBuffer.slice(from: Int, to: Int) =

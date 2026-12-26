@@ -8,21 +8,12 @@ enum class ReadOnlyReason {
     // The web editor writes these and Android does not edit them yet. Each goes, or gets
     // narrower, in the K8 session named.
 
-    /** `<blockquote>` (K8-4). */
-    BLOCKQUOTE,
-
-    /** `<pre>` (K8-4). */
-    CODE_BLOCK,
-
-    /** `<hr>` (K8-4). */
-    HORIZONTAL_RULE,
-
     /** A `text-align` on a paragraph or heading, in any form (K8-5). */
     TEXT_ALIGN,
 
     /**
-     * An item with more than its one paragraph (K8-5), or one that does not start with a
-     * paragraph, which the web editor never writes.
+     * An item with more than its one paragraph, such as a quote, a code block or a rule in it (K8-5), or
+     * one that does not start with a paragraph, which the web editor never writes.
      */
     LIST_ITEM_CONTENT,
 
@@ -43,6 +34,9 @@ enum class ReadOnlyReason {
     /** A list more than [MAX_LIST_DEPTH] levels deep. */
     LIST_DEPTH,
 
+    /** A quote more than [MAX_QUOTE_DEPTH] levels deep. */
+    QUOTE_DEPTH,
+
     /** An element outside the schema: `div`, `span`, an unknown tag. */
     OTHER_ELEMENT,
 
@@ -52,7 +46,7 @@ enum class ReadOnlyReason {
     /** Text or inline content outside any block. */
     LOOSE_CONTENT,
 
-    /** A tab or line break in text, which ProseMirror would collapse, or U+2028 or U+2029. */
+    /** A tab or line break in text, which ProseMirror would collapse, or U+2028 or U+2029. Code may hold tabs and line feeds. */
     WHITESPACE,
 
     /**
@@ -104,18 +98,33 @@ object FidelityGate {
         if (attributes.isNotEmpty()) refuse(ReadOnlyReason.ATTRIBUTE)
     }
 
-    private fun editable(parsed: NoteDocument) = EditableDocument(parsed.blocks.map(::block))
+    private fun editable(parsed: NoteDocument) = EditableDocument(parsed.blocks.map { block(it, quotes = 0) })
 
-    private fun block(block: NoteBlock): EditableBlock = when (block) {
+    private fun block(block: NoteBlock, quotes: Int): EditableBlock = when (block) {
         is Paragraph -> EditableBlock.Paragraph(textBlock(block.attributes, block.content))
         is Heading -> {
             val level = HeadingLevel.of(block.level) ?: refuse(ReadOnlyReason.HEADING_LEVEL)
             EditableBlock.Heading(level, textBlock(block.attributes, block.content))
         }
         is BulletList, is OrderedList, is TaskList -> list(block, depth = 1)!!
-        is Blockquote -> refuse(ReadOnlyReason.BLOCKQUOTE)
-        is CodeBlock -> refuse(ReadOnlyReason.CODE_BLOCK)
-        is HorizontalRule -> refuse(ReadOnlyReason.HORIZONTAL_RULE)
+        is Blockquote -> {
+            // The web's editor drops a quote's `text-align`, so one with it is an import's.
+            refuseAny(block.attributes)
+            if (quotes == MAX_QUOTE_DEPTH) refuse(ReadOnlyReason.QUOTE_DEPTH)
+            // It fills an empty quote in, too.
+            if (block.blocks.isEmpty()) refuse(ReadOnlyReason.NOT_STORED_FORM)
+            EditableBlock.Quote(block.blocks.map { block(it, quotes + 1) })
+        }
+        is CodeBlock -> {
+            refuseAny(block.preAttributes)
+            refuseAny(block.codeAttributes ?: refuse(ReadOnlyReason.NOT_STORED_FORM))
+            if (block.text.any { it != '\n' && it != '\t' && it.isLineStructure() }) refuse(ReadOnlyReason.WHITESPACE)
+            EditableBlock.Code(block.text)
+        }
+        is HorizontalRule -> {
+            refuseAny(block.attributes)
+            EditableBlock.Rule
+        }
         is Container -> refuse(ReadOnlyReason.OTHER_ELEMENT)
         is LooseInline -> refuse(ReadOnlyReason.LOOSE_CONTENT)
     }

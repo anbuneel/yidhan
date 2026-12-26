@@ -2,8 +2,8 @@ package com.yidhan.core.notehtml
 
 // The part of the note schema the Android editor edits, as the plan's milestone K4 sets it:
 // paragraphs (empty ones too), hard breaks, headings 1 to 3, bullet and numbered lists and
-// checklists with one paragraph per item and lists nested in it, the six marks, and links. K8
-// widens it.
+// checklists with one paragraph per item and lists nested in it, quotes, code blocks, rules, the
+// six marks, and links. K8 widens it.
 //
 // This is a second model beside `NoteDocument`, not a change to it. `NoteDocument` keeps
 // whatever stored HTML holds, so the reader can draw any note. This one holds only what the
@@ -26,6 +26,15 @@ sealed interface EditableBlock {
 
     /** `<ul>`, `<ol>` or `<ul data-type="taskList">`. A numbered list always counts from 1: the web sanitizer drops `start`. */
     data class ItemList(val kind: ListKind, val items: List<EditableListItem>) : EditableBlock
+
+    /** `<blockquote>`, holding any of these blocks, other quotes too. Never empty in stored HTML. */
+    data class Quote(val blocks: List<EditableBlock>) : EditableBlock
+
+    /** `<pre><code>`. A `\n` in [text] starts a new line. It has no marks and no links. */
+    data class Code(val text: String) : EditableBlock
+
+    /** `<hr>`. */
+    data object Rule : EditableBlock
 }
 
 /** The heading levels the web editor is configured for (`RichTextEditor.tsx`). */
@@ -52,6 +61,9 @@ data class EditableListItem(
 
 /** Lists nested deeper than this are not edited. The walks over them are recursive, and no one writes so deep. */
 const val MAX_LIST_DEPTH = 50
+
+/** The same for quotes in quotes. */
+const val MAX_QUOTE_DEPTH = 50
 
 /**
  * Text or a hard break, with its marks. Two neighbours with the same marks are one run to

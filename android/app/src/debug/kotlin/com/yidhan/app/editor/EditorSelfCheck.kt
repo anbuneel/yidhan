@@ -108,6 +108,46 @@ internal class EditorSelfCheck(
             Keyboard(view).paste()
             expect(EditorSave.Html(html), view.takeSave())
         }
+        check("typed quotes, code and rules: the markers, return, and backspace right after a marker") {
+            val view = editor("<p></p>")
+            typeBlocks(view)
+            expect(EditorSave.Html(TYPED_BLOCKS), view.takeSave())
+            while (view.canUndo) view.undo()
+            expect(EditorSave.Html("<p></p>"), view.takeSave())
+            Keyboard(view).run { type("> "); backspace() }
+            view.settle()
+            expect(EditorSave.Html("<p>&gt;&nbsp;</p>"), view.takeSave())
+        }
+        check("a tap on a rule puts the caret after it, and backspace there deletes the rule") {
+            val view = editor("<p>a</p><hr><p>b</p>")
+            view.tap(view.width / 2f, view.totalPaddingTop + view.layout.getLineBaseline(1).toFloat())
+            settle(view)
+            expect(3, view.selectionStart)
+            Keyboard(view).backspace()
+            expect(EditorSave.Html("<p>a</p><p>b</p>"), view.takeSave())
+        }
+        check("quotes and code are set in, and a tab reaches the next column of eight") {
+            val view = editor("<p>a</p><blockquote><p>b</p></blockquote><pre><code>c\n\td\n1234567\te</code></pre>")
+            fun x(at: Int) = view.layout.getPrimaryHorizontal(at)
+            expect(0f, x(0))
+            expect(true, x(2) > 0f && x(4) > 0f)
+            expect(true, x(7) > x(6) + 7 * (x(10) - x(9)))
+            expect(x(7), x(17))
+        }
+        check("a paste into code is the clipboard's plain text") {
+            val view = editor("<pre><code>ab</code></pre><p></p>", caret = 1)
+            Keyboard(view).paste("x\r\n\t**y**", "<ul><li><b>z</b></li></ul>")
+            expect(EditorSave.Html("<pre><code>ax\n\t**y**b</code></pre><p></p>"), view.takeSave())
+        }
+        check("cut and paste keep quotes, code and rules, through the device's clipboard") {
+            val html = "<blockquote><p>a</p><pre><code>b\n\tc</code></pre></blockquote><hr><p>d</p>"
+            val view = editor(html)
+            view.setSelection(0, view.length())
+            Keyboard(view).cut()
+            expect(EditorSave.Html("<p></p>"), view.takeSave())
+            Keyboard(view).paste()
+            expect(EditorSave.Html(html), view.takeSave())
+        }
         check("a paste from a web page keeps bold, lists and links, and nothing else") {
             val view = editor("<p>ab</p>", caret = 1)
             Keyboard(view).paste("x", "<meta charset='utf-8'><h2 style=\"color:red\">One <a href=\"https://a.example\">link</a></h2><ul><li><b>two</b></li></ul><img src=x><p>three</p>")
@@ -122,7 +162,7 @@ internal class EditorSelfCheck(
         check("a paste of Markdown, and of marks in plain text") {
             val view = editor("<p></p>")
             Keyboard(view).paste("## T\r\n\r\n- [ ] a\r\n- [x] b\r\n\r\n1. a\r\n2. **b**\r\n\r\n> q ***r***\n\n```\nx\n  *y*\n```")
-            expect(EditorSave.Html("<h2>T</h2>${checklist(false, true).removeSuffix("<p></p>")}<ol><li><p>a</p></li><li><p><strong>b</strong></p></li></ol><p>q <strong><em>r</em></strong></p><p>x<br>&nbsp; *y*</p>"), view.takeSave())
+            expect(EditorSave.Html("<h2>T</h2>${checklist(false, true).removeSuffix("<p></p>")}<ol><li><p>a</p></li><li><p><strong>b</strong></p></li></ol><blockquote><p>q <strong><em>r</em></strong></p></blockquote><pre><code>x\n  *y*</code></pre><p></p>"), view.takeSave())
             val plain = editor("<p></p>")
             Keyboard(plain).paste("an *em*, __strong__ and ==marked== word, https://a.example")
             expect(EditorSave.Html("<p>an <em>em</em>, <strong>strong</strong> and <mark>marked</mark> word, ${link("https://a.example", "https://a.example")}</p>"), plain.takeSave())
@@ -280,7 +320,7 @@ internal class EditorSelfCheck(
         fun newEditor(context: Context, note: EditableNote) =
             NoteEditText(context, note, COLORS)
 
-        val COLORS = EditorColors(Color.BLACK, Color.BLACK, Color.BLACK, Color.LTGRAY, Color.GRAY, Color.DKGRAY, Color.WHITE, Color.BLUE, Color.YELLOW, Color.LTGRAY)
+        val COLORS = EditorColors(Color.BLACK, Color.BLACK, Color.BLACK, Color.LTGRAY, Color.GRAY, Color.DKGRAY, Color.WHITE, Color.BLUE, Color.YELLOW, Color.LTGRAY, Color.DKGRAY, Color.MAGENTA, Color.GREEN)
 
         /** What [typeList] must save. It is `typed/lists` in kotlin-note-html.json. */
         const val TYPED_LIST = "<p>To do</p><ul><li><p>milk</p></li><li><p><strong>bread</strong><br><strong>brown</strong></p></li></ul>" +
@@ -300,6 +340,28 @@ internal class EditorSelfCheck(
             Keyboard(view).run { type("Then"); enter() }
             view.toggleList(ListKind.ORDERED)
             Keyboard(view).run { type("bake"); enter(); type("eat  it"); finish() }
+        }
+
+        /** What [typeBlocks] must save. It is `typed/blocks` in kotlin-note-html.json. */
+        const val TYPED_BLOCKS = "<blockquote><p>quoted</p><ul><li><p>in it</p></li></ul></blockquote><hr><pre><code>a &lt;b&gt;\nb</code></pre><p>after</p><p></p>"
+
+        fun typeBlocks(view: NoteEditText) {
+            // The view restarts its input each time a marker goes or a block ends.
+            fun put(text: String) = Keyboard(view).run { type(text); finish() }
+            fun enter() = Keyboard(view).enter()
+            put("> ")
+            put("quoted")
+            enter()
+            view.toggleList(ListKind.BULLET)
+            put("in it")
+            repeat(3) { enter() }
+            put("---")
+            put("```kt ")
+            put("a <b>")
+            enter()
+            put("b")
+            repeat(3) { enter() }
+            put("after")
         }
 
         /** Types [TYPED_NOTE] into an empty note, as a keyboard and the toolbar would. */
@@ -338,6 +400,8 @@ internal class EditorSelfCheck(
         }
 
         private val NOTES = listOf(
+            "<blockquote><p>a</p><ul><li><p>b</p></li></ul><blockquote><h2>c</h2></blockquote></blockquote><pre><code>d\n\n\te</code></pre><hr>",
+            "<blockquote><p></p></blockquote>", "<pre><code>a\n</code></pre>", "<hr>",
             checklist(true, false),
             "", "<p></p>", "<h2>Ends in a heading</h2>", NESTED,
             "<ol><li><p>a</p></li><li><p></p></li></ol><ol><li><p>b</p></li></ol><ul><li><p>c<br>d</p></li></ul>",

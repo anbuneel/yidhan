@@ -17,12 +17,17 @@ object NoteHtmlSerializer {
      * The model exactly as it is, with no save rules. The fidelity gate compares this with
      * the stored HTML, so opening a note never changes a byte.
      */
-    fun serialize(document: EditableDocument): String = buildString {
-        for (block in document.blocks) {
+    fun serialize(document: EditableDocument): String = buildString { blocks(document.blocks) }
+
+    private fun StringBuilder.blocks(blocks: List<EditableBlock>) {
+        for (block in blocks) {
             when (block) {
                 is EditableBlock.Paragraph -> element("p") { inline(block.content) }
                 is EditableBlock.Heading -> element("h${block.level.number}") { inline(block.content) }
                 is EditableBlock.ItemList -> list(block)
+                is EditableBlock.Quote -> element("blockquote") { blocks(block.blocks) }
+                is EditableBlock.Code -> element("pre") { element("code") { appendHtmlText(block.text) } }
+                EditableBlock.Rule -> append("<hr>")
             }
         }
     }
@@ -46,7 +51,7 @@ object NoteHtmlSerializer {
     /** What Android saves: the save rules applied, then serialized. Every save goes through here. */
     fun serializeForSave(document: EditableDocument): String = serialize(document.applyingSaveRules())
 
-    private inline fun StringBuilder.element(tag: String, content: () -> Unit) {
+    private fun StringBuilder.element(tag: String, content: () -> Unit) {
         append('<').append(tag).append('>')
         content()
         append("</").append(tag).append('>')
@@ -145,17 +150,27 @@ private fun EditableInline.withoutMarksOnCode(): EditableInline {
  *    of a block. Each space it would drop is written as U+00A0 instead, as a browser does.
  *    Line breaks and tabs become spaces first.
  * 3. Empty text is dropped and neighbours with the same marks are joined. So is a list with
- *    no items, which holds no words and which the web would not keep.
+ *    no items or a quote with nothing in it, which holds no words and which the web would not keep.
+ * 4. Code keeps its spaces and tabs. Any other line break in it becomes a line feed.
  */
 fun EditableDocument.applyingSaveRules(): EditableDocument {
-    val settled = blocks.mapNotNull { block ->
-        when (block) {
-            is EditableBlock.Paragraph -> EditableBlock.Paragraph(settlingSpaces(block.content))
-            is EditableBlock.Heading -> block.copy(content = settlingSpaces(block.content))
-            is EditableBlock.ItemList -> settlingList(block)
-        }
-    }
+    val settled = blocks.mapNotNull(::settling)
     return EditableDocument(if (settled.lastOrNull() is EditableBlock.Paragraph) settled else settled + EditableBlock.Paragraph(emptyList()))
+}
+
+private fun settling(block: EditableBlock): EditableBlock? = when (block) {
+    is EditableBlock.Paragraph -> EditableBlock.Paragraph(settlingSpaces(block.content))
+    is EditableBlock.Heading -> block.copy(content = settlingSpaces(block.content))
+    is EditableBlock.ItemList -> settlingList(block)
+    is EditableBlock.Quote -> block.blocks.mapNotNull(::settling).takeIf { it.isNotEmpty() }?.let(EditableBlock::Quote)
+    is EditableBlock.Code -> EditableBlock.Code(block.text.replace("\r\n", "\n").map(::settlingCode).joinToString(""))
+    EditableBlock.Rule -> block
+}
+
+private fun settlingCode(char: Char): Char = when {
+    char == '\u0000' || char == '\u000C' -> ' '
+    char != '\t' && char.isLineStructure() -> '\n'
+    else -> char
 }
 
 private fun settlingList(list: EditableBlock.ItemList): EditableBlock.ItemList? =

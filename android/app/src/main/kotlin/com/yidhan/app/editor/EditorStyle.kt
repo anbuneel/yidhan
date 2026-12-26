@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.util.TypedValue
 import androidx.annotation.ColorInt
@@ -30,7 +31,13 @@ internal data class EditorColors(
     @field:ColorInt val link: Int,
     /** Behind highlighted words, and behind inline code. */
     @field:ColorInt val highlight: Int,
+    /** Behind a code block, too. */
     @field:ColorInt val code: Int,
+    /** The words of a quote, and the bar beside it. */
+    @field:ColorInt val quote: Int,
+    @field:ColorInt val quoteBar: Int,
+    /** Around a code block, and a rule. */
+    @field:ColorInt val line: Int,
 )
 
 /**
@@ -62,18 +69,39 @@ internal class EditorStyle(
     /** How far a line reaches above and below its baseline, without [viewSpacing]. */
     class Line(val ascent: Int, val descent: Int)
 
-    private val lines: Map<HeadingLevel?, Line>
+    /** How the letters of a block are set. A list's items are set as a paragraph is, there or in a quote. */
+    private enum class Letters { BODY, QUOTE, CODE, H1, H2, H3 }
+
+    private fun letters(block: EditorBlock): Letters = when (block) {
+        is EditorBlock.Heading -> when (block.level) {
+            HeadingLevel.ONE -> Letters.H1
+            HeadingLevel.TWO -> Letters.H2
+            HeadingLevel.THREE -> Letters.H3
+        }
+        is EditorBlock.Code -> Letters.CODE
+        is EditorBlock.Rule -> Letters.BODY
+        is EditorBlock.Paragraph, is EditorBlock.Item -> if (block.quotes.isEmpty()) Letters.BODY else Letters.QUOTE
+    }
+
+    private val codeFaces = listOf(R.font.courier_prime_regular, R.font.courier_prime_bold).map(context.resources::getFont)
+    private val quoteSize = context.px(QUOTE_SP) * scale
+    private val codeSize = context.px(CODE_SP) * scale
+    private val lines: Map<Letters, Line>
 
     init {
         val plain = Paint().apply { typeface = face; textSize = em }.fontMetricsInt
         viewSpacing = BODY_LINE * em - (plain.descent - plain.ascent)
-        lines = mapOf<HeadingLevel?, Line>(null to Line(plain.ascent, plain.descent)) + HeadingLevel.entries.associateWith {
-            val size = sizes.getValue(it)
-            val letters = Paint().apply { typeface = faces[1]; textSize = size }.fontMetrics
+        fun line(face: Typeface, size: Float, height: Float): Line {
+            val letters = Paint().apply { typeface = face; textSize = size }.fontMetrics
             // A heading's line is shorter than its face, so the same is cut above and below.
-            val change = size * HEADINGS.getValue(it).line - viewSpacing - (letters.descent - letters.ascent)
-            Line((letters.ascent - change / 2).roundToInt(), (letters.descent + change / 2).roundToInt())
+            val change = size * height - viewSpacing - (letters.descent - letters.ascent)
+            return Line((letters.ascent - change / 2).roundToInt(), (letters.descent + change / 2).roundToInt())
         }
+        lines = mapOf(
+            Letters.BODY to Line(plain.ascent, plain.descent),
+            Letters.QUOTE to line(faces[2], quoteSize, QUOTE_LINE),
+            Letters.CODE to line(codeFaces[0], codeSize, CODE_LINE),
+        ) + HeadingLevel.entries.associate { letters(EditorBlock.Heading(it)) to line(faces[1], sizes.getValue(it), HEADINGS.getValue(it).line) }
     }
 
     /**
@@ -81,7 +109,7 @@ internal class EditorStyle(
      * height would grow by two pixels where a bold word ends a paragraph: it measures the
      * `\n` after it in another font.
      */
-    fun line(block: EditorBlock): Line = lines.getValue((block as? EditorBlock.Heading)?.level)
+    fun line(block: EditorBlock): Line = lines.getValue(letters(block))
 
     // Lists: the reader's column, gap, disc and box (ListViews.kt), with its caps for large text sizes.
 
@@ -194,25 +222,117 @@ internal class EditorStyle(
         paint.typeface = faces[now or (if (bold) 1 else 0) or (if (italic) 2 else 0)]
     }
 
-    private val codeFaces = listOf(R.font.courier_prime_regular, R.font.courier_prime_bold).map(context.resources::getFont)
-
     /** Inline code, as the reader shows it: a little smaller than the text around it, and bold in a heading. */
     fun makeCode(paint: Paint) {
         paint.typeface = codeFaces[faces.indexOf(paint.typeface).coerceAtLeast(0) and 1]
         paint.textSize *= CODE_SIZE
     }
 
-    fun size(block: EditorBlock): Float = when (block) {
-        EditorBlock.Paragraph, is EditorBlock.Item -> em
-        is EditorBlock.Heading -> sizes.getValue(block.level)
+    /** The size and face of a block's own letters, before its marks. */
+    fun setLetters(paint: Paint, block: EditorBlock) {
+        paint.textSize = size(block)
+        when (letters(block)) {
+            Letters.BODY -> Unit
+            Letters.QUOTE -> add(paint, italic = true)
+            Letters.CODE -> paint.typeface = codeFaces[0]
+            Letters.H1, Letters.H2, Letters.H3 -> add(paint, bold = true)
+        }
+    }
+
+    /** The colour of a block's words, or null for the note's own. */
+    fun color(block: EditorBlock): Int? = when (letters(block)) {
+        Letters.BODY, Letters.CODE -> null
+        Letters.QUOTE -> colors.quote
+        Letters.H1, Letters.H2, Letters.H3 -> colors.heading
+    }
+
+    fun size(block: EditorBlock): Float = when (letters(block)) {
+        Letters.BODY -> em
+        Letters.QUOTE -> quoteSize
+        Letters.CODE -> codeSize
+        Letters.H1, Letters.H2, Letters.H3 -> sizes.getValue((block as EditorBlock.Heading).level)
+    }
+
+    // Quotes, code blocks and rules: the reader's bar, box and hairline (NoteDocumentView.kt).
+
+    /** How far a quote sets in what it holds. */
+    private val quoteIndent = (24 * density).roundToInt()
+
+    /** Between a code block's box and its text. */
+    private val codeSide = (20 * density).roundToInt()
+    private val codeTop = (16 * density).roundToInt()
+
+    /** Above the first line of [block] and below its last one, inside its box. */
+    fun boxPadding(block: EditorBlock): Int = if (block is EditorBlock.Code) codeTop else 0
+
+    /** How far the block's quotes and its own box set its text in. */
+    fun indentAround(block: EditorBlock): Int = quoteIndent * block.quotes.size + if (block is EditorBlock.Code) codeSide else 0
+
+    private val framePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /**
+     * Draws what is around [block]: a bar for each quote it is in, a code block's box, a rule's line. Its
+     * lines reach from [top] to [bottom]. Each bar goes on to [above] or [below] when the block
+     * there is in the same quote. [dir] is -1 where the text runs from the right.
+     */
+    fun drawFrame(canvas: Canvas, block: EditorBlock, place: BlockSpan.Place, width: Int, dir: Int, above: Float, top: Float, bottom: Float, below: Float) {
+        fun x(fromEdge: Float) = if (dir > 0) fromEdge else width - fromEdge
+        fun box(from: Float, to: Float, top: Float, bottom: Float) = RectF(minOf(x(from), x(to)), top, maxOf(x(from), x(to)), bottom)
+        framePaint.style = Paint.Style.FILL
+        framePaint.color = colors.quoteBar
+        for (level in block.quotes.indices) {
+            val left = (level * quoteIndent).toFloat()
+            canvas.drawRect(box(left, left + 2 * density, if (level < place.quotesAbove) above else top, if (level < place.quotesBelow) below else bottom), framePaint)
+        }
+        val left = (block.quotes.size * quoteIndent).toFloat()
+        when (block) {
+            is EditorBlock.Code -> {
+                val area = box(left, width.toFloat(), top, bottom)
+                framePaint.color = colors.code
+                canvas.drawRoundRect(area, 8 * density, 8 * density, framePaint)
+                framePaint.style = Paint.Style.STROKE
+                framePaint.strokeWidth = density
+                framePaint.color = colors.line
+                area.inset(density / 2, density / 2)
+                canvas.drawRoundRect(area, 7.5f * density, 7.5f * density, framePaint)
+            }
+            is EditorBlock.Rule -> {
+                val half = minOf(96 * density, width - left) / 2
+                val middle = (left + width) / 2
+                val line = ((top + bottom) / 2).roundToInt().toFloat()
+                framePaint.color = colors.line
+                canvas.drawRect(box(middle - half, middle + half, line, line + density), framePaint)
+            }
+            else -> Unit
+        }
     }
 
     /** The space below a block that is in no list with the next one. */
     val blockGap = em.roundToInt()
 
+    /** The space below [block] when [next] comes after it and no list holds both: the larger of their two margins, as in CSS, and at least 1em outside a quote. */
+    fun gapBetween(block: EditorBlock, next: EditorBlock): Int {
+        val shared = block.quotes.zip(next.quotes).takeWhile { (a, b) -> a == b }.size
+        val margin = maxOf(
+            if (shared == 0) 1f else 0f,
+            if (block.quotes.size > shared) QUOTE_GAP else if (block is EditorBlock.Heading) HEADING_GAP_BELOW else margin(block),
+            if (next.quotes.size > shared) QUOTE_GAP else if (next is EditorBlock.Heading) HEADINGS.getValue(next.level).gap else margin(next),
+        )
+        // A rule has a line of its own here, and its hairline is in the middle of that.
+        val inLines = listOf(block, next).count { it is EditorBlock.Rule } * BODY_LINE / 2
+        return (maxOf(0f, margin - inLines) * em - gapAbove(next)).roundToInt()
+    }
+
+    private fun margin(block: EditorBlock): Float = when (block) {
+        is EditorBlock.Paragraph, is EditorBlock.Heading -> 0f
+        is EditorBlock.Item -> 12 / 19.2f
+        is EditorBlock.Code -> 20 / 19.2f
+        is EditorBlock.Rule -> 40 / 19.2f
+    }
+
     /** Space above a block, on top of the 1em after every block. The first block of a note has none. */
     fun gapAbove(block: EditorBlock): Float = when (block) {
-        EditorBlock.Paragraph, is EditorBlock.Item -> 0f
+        is EditorBlock.Paragraph, is EditorBlock.Item, is EditorBlock.Code, is EditorBlock.Rule -> 0f
         is EditorBlock.Heading -> (HEADINGS.getValue(block.level).gap - 1) * em
     }
 
@@ -221,6 +341,12 @@ internal class EditorStyle(
 
     private companion object {
         const val BODY_LINE = 1.65f
+        const val QUOTE_SP = 19f
+        const val QUOTE_LINE = 1.54f
+        const val QUOTE_GAP = 28 / 19.2f
+        const val CODE_SP = 15f
+        const val CODE_LINE = 1.66f
+        const val HEADING_GAP_BELOW = 8 / 19.2f
         const val CODE_SIZE = 0.9f
         const val BULLET = 0.248f * 19 / 17
         const val BULLET_CENTRE = 0.218f * 19 / 17

@@ -147,7 +147,7 @@ class EditorListTest {
     @Test
     fun `a paragraph taken out from between a nested item and what followed it stays out`() {
         val html = "<ul><li><p>a</p>${ol("b", "", "d")}</li><li><p>c</p></li></ul><p></p>"
-        val typist = Typist(html).at(4).run { setBlock(EditorBlock.Paragraph, TextSelection(4)) }
+        val typist = Typist(html).at(4).run { setBlock(EditorBlock.Paragraph(), TextSelection(4)) }
         val split = "<ul><li><p>a</p>${ol("b")}</li></ul><p></p>${ol("d")}${ul("c")}<p></p>"
         assertEquals(split, typist.html)
         // The halves stay apart when it goes. Its text would have joined the nested item.
@@ -238,7 +238,7 @@ class EditorListTest {
                     6 -> typist.run { toggleList(if (random.nextBoolean()) BULLET else ORDERED, selection) }
                     7 -> typist.run { liftItems(selection) }
                     8 -> typist.run { toggleHeading(HeadingLevel.TWO, selection) }
-                    9 -> typist.run { setBlock(EditorBlock.Paragraph, selection) }
+                    9 -> typist.run { setBlock(EditorBlock.Paragraph(), selection) }
                     10 -> typist.hardBreak()
                     11, 12, 13 -> typist.run { sinkItems(selection) }
                     14 -> if (!selection.isCaret) typist.copyTo(typist, random.nextInt(length + 1))

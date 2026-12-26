@@ -64,7 +64,7 @@ class EditableCorpusTest {
             }
         }
         println("Editable or refused, by reason: $counts")
-        assertTrue(counts.getValue(null) > 1500, "$counts")
+        assertTrue(counts.getValue(null) > 2300, "$counts")
         // Two edits leave a raw tab or line feed in a paragraph, which the web itself collapses on the next load.
         assertEquals(notYet + ReadOnlyReason.WHITESPACE, counts.keys.filterNotNull().toSet(), "a reason no case reaches")
         assertEquals(2, counts[ReadOnlyReason.WHITESPACE])
@@ -101,7 +101,6 @@ class EditableCorpusTest {
 
         /** Reasons for what the web writes and Android does not edit yet (K8). */
         private val notYet = setOf(
-            ReadOnlyReason.BLOCKQUOTE, ReadOnlyReason.CODE_BLOCK, ReadOnlyReason.HORIZONTAL_RULE,
             ReadOnlyReason.TEXT_ALIGN, ReadOnlyReason.LIST_ITEM_CONTENT,
         )
 
@@ -113,7 +112,10 @@ class EditableCorpusTest {
             val inline = "(?:[^<\\t\\n\\r\\f\\u2028\\u2029]|</?(?:strong|em|s|u|mark|code)>|<br>|</a>|<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"[^\"<>]+\">)*+"
             // Lists nested up to 12 levels, which is more than any case here. Stored HTML always closes the tag it opened.
             val list = (1..12).fold("(?!)") { nested, _ -> "(?:<[uo]l>(?:<li><p>$inline</p>(?:$nested)*+</li>)++</[uo]l>|$TASK_LIST<p>$inline</p>(?:$nested)*+</div></li>)++</ul>)" }
-            Regex("(?:<p>$inline</p>|<h([123])>$inline</h\\1>|$list)*+")
+            val leaf = "<p>$inline</p>|<h1>$inline</h1>|<h2>$inline</h2>|<h3>$inline</h3>|<hr>|<pre><code>[^<\\r\\f\\u2028\\u2029]*+</code></pre>|$list"
+            // Quotes nested up to 3 levels.
+            val quote = (1..3).fold("(?!)") { nested, _ -> "(?:<blockquote>(?:$leaf|$nested)++</blockquote>)" }
+            Regex("(?:$leaf|$quote)*+")
         }
     }
 }

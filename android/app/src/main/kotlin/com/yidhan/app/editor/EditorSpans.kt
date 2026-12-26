@@ -8,6 +8,7 @@ import android.text.TextPaint
 import android.text.style.LeadingMarginSpan
 import android.text.style.LineHeightSpan
 import android.text.style.MetricAffectingSpan
+import android.text.style.ReplacementSpan
 import android.text.style.UpdateAppearance
 import com.yidhan.core.editor.EditorBlock
 import com.yidhan.core.editor.MarkBits
@@ -62,6 +63,23 @@ internal class MarkSpan(val bit: Int, private val style: EditorStyle) : MetricAf
     }
 }
 
+/** A tab, as wide as it takes to the next column of 8, as on the web and in the reader. Android's own is about one letter wide. */
+internal class TabSpan : ReplacementSpan() {
+    override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, metrics: Paint.FontMetricsInt?): Int {
+        var from = start
+        while (from > 0 && text[from - 1] != '\n') from--
+        var column = 0
+        for (i in from until start) column += if (text[i] == '\t') COLUMNS - column % COLUMNS else 1
+        return ((COLUMNS - column % COLUMNS) * paint.measureText("0")).roundToInt()
+    }
+
+    override fun draw(canvas: Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) = Unit
+
+    private companion object {
+        const val COLUMNS = 8
+    }
+}
+
 /** The block a paragraph is. Exactly one covers each paragraph, its `\n` included. */
 internal class BlockSpan(val block: EditorBlock, private val style: EditorStyle) : MetricAffectingSpan(), LineHeightSpan, LeadingMarginSpan {
     /** Where an item is in its list. [SpanBuffer.placeItems] sets it. */
@@ -75,12 +93,16 @@ internal class BlockSpan(val block: EditorBlock, private val style: EditorStyle)
 
     /**
      * [number] is 0 in a list with no numbers. [indent] is how far the text is from the edge, all the
-     * lists around it counted. [gap] is the space below, or null when what follows is in no list
-     * with this item. [tickedAround] counts the ticked items this one is nested in.
+     * lists and quotes around it counted. [gap] is the space below, or null for the usual one.
+     * [tickedAround] counts the ticked items this one is nested in, and [quotesAbove] and
+     * [quotesBelow] the quotes it shares with the paragraphs before and after it.
      */
-    data class Place(val number: Int = 0, val indent: Int = 0, val gap: Int? = null, val tickedAround: Int = 0)
+    data class Place(val number: Int = 0, val indent: Int = 0, val gap: Int? = null, val tickedAround: Int = 0, val quotesAbove: Int = 0, val quotesBelow: Int = 0)
 
-    override fun getLeadingMargin(first: Boolean): Int = if (block is EditorBlock.Item && !isEmpty) minOf(place.indent, style.maxIndent) else 0
+    /** Something is drawn around it. */
+    val isFramed: Boolean get() = !isEmpty && (block.quotes.isNotEmpty() || block is EditorBlock.Code || block is EditorBlock.Rule)
+
+    override fun getLeadingMargin(first: Boolean): Int = if (isEmpty) 0 else minOf(place.indent, style.maxIndent)
 
     /** The marker, beside the item's first line. Android calls a line after a hard break a first line too. */
     override fun drawLeadingMargin(
@@ -93,7 +115,7 @@ internal class BlockSpan(val block: EditorBlock, private val style: EditorStyle)
 
     override fun updateDrawState(paint: TextPaint) {
         updateMeasureState(paint)
-        if (block is EditorBlock.Heading) paint.color = style.colors.heading
+        style.color(block)?.let { paint.color = it }
         // The words of a ticked item, and all that is nested in it, as in the reader.
         if (ticked > 0) {
             paint.isStrikeThruText = true
@@ -105,9 +127,7 @@ internal class BlockSpan(val block: EditorBlock, private val style: EditorStyle)
     val ticked: Int get() = place.tickedAround + if (block is EditorBlock.Item && block.checked) 1 else 0
 
     override fun updateMeasureState(paint: TextPaint) {
-        if (block !is EditorBlock.Heading) return
-        paint.textSize = style.size(block)
-        style.add(paint, bold = true)
+        style.setLetters(paint, block)
     }
 
     /**
@@ -122,9 +142,13 @@ internal class BlockSpan(val block: EditorBlock, private val style: EditorStyle)
         metrics.ascent = line.ascent
         metrics.descent = line.descent
         val from = text.getSpanStart(this)
-        if (start == from && from > 0) metrics.ascent -= style.gapAbove(block).roundToInt()
-        if (end == text.getSpanEnd(this) && text.endsParagraph(end - 1)) {
-            metrics.descent += place.gap ?: style.blockGap
+        if (start == from) {
+            if (from > 0) metrics.ascent -= style.gapAbove(block).roundToInt()
+            metrics.ascent -= style.boxPadding(block)
+        }
+        if (end == text.getSpanEnd(this)) {
+            metrics.descent += style.boxPadding(block)
+            if (text.endsParagraph(end - 1)) metrics.descent += place.gap ?: style.blockGap
         }
         metrics.top = metrics.ascent
         metrics.bottom = metrics.descent

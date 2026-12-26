@@ -46,7 +46,7 @@ class NoteForEditingTest {
 
     @Test
     fun `a note the gate refuses is read-only`() {
-        for (html in listOf("<p style=\"text-align:center;\">x</p>", "<p><a href=\"https://a.example\">x</a></p>", "<p>a<br />b</p>", "<hr>")) {
+        for (html in listOf("<p style=\"text-align:center;\">x</p>", "<p><a href=\"https://a.example\">x</a></p>", "<p>a<br />b</p>", "<ul><li><p>a</p><hr></li></ul>")) {
             assertIs<Opening.ReadOnly>(NoteForEditing.open(storedFields("", html), noteOne, held), html)
         }
     }
