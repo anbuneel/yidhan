@@ -1058,7 +1058,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
       if (await performSave()) onBack();
     }
     // Cmd/Ctrl+Shift+C: copy note to clipboard
-    if (e.key === 'c' && (e.metaKey || e.ctrlKey) && e.shiftKey) {
+    if (e.key.toLowerCase() === 'c' && (e.metaKey || e.ctrlKey) && e.shiftKey) {
       e.preventDefault();
       const currentNote = { ...note, title, content };
       void copyNoteToClipboard(currentNote).then(() => {

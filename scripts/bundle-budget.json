@@ -19,6 +19,7 @@
     "Type plan step 1 (docs/plans/2026-12-19-notes-serif-and-ui-sans-plan.md): Piazzolla replaced the previous serif, with no display cut, and Literata's Cyrillic and Greek files went. The landing page preloads one font (29.1 KB) where it preloaded two (61.9 KB). landingPageTotal in the browser fell 190.7 -> 157.9 KB locally (CI measured 190.1 KB on main the same day, so the 309 limit had not followed its measurement down); limit lowered to 159. The static part fell 162.6 -> 129.7 KB. Precache fell 1092.4 -> 1068.8 KB, limit lowered to 1070. Both targets are unchanged: they were raised for a display cut that no longer ships, so lowering them is the owner's call. This saving is not room for step 3 (the interface sans) to take without a decision.",
     "Type plan step 3: Commissioner, the interface sans, roman only, six subsets (132.4 KB of woff2). The landing page preloads its latin file (32.8 KB) beside Piazzolla's, because the first screen's labels and button use it. landingPageTotal in the browser rose 157.9 -> 191.0 KB, limit raised to 192; the static part 129.8 -> 162.9 KB. Precache rose 1069.2 -> 1203.8 KB, limit raised to 1205, and its target moved 1108 -> 1205 with it, because a limit may not sit above its target (DECISIONS.md, 2026-12-20: raised under the owner's instruction to complete the plan, by the rule of measurement plus 1 KB; the owner confirmed the numbers on 2026-12-20, all six Commissioner subsets kept). The landingPageTotal target is unchanged.",
     "The Compare page (PR #401) left main at 284.6 KB app shell and 1204.7 KB precache. The offline sign-out fix (PR #402) measures 285.2 and 1205.4 KB on top of it, and together with the web part of the vault table (PR #400) 285.7 and 1209.0 KB. Raised once for both: appShellJs limit and target 285 -> 287, precache limit and target 1205 -> 1210. Both targets move because a limit may not sit above its target (DECISIONS.md, 2026-12-22, owner approved). Lower both limits to the measurement plus 1 KB if PR #400 lands smaller.",
+    "The fourteen web fixes (PR #419) raised precache 1209.8 -> 1210.1 KB, limit and target 1210 -> 1212 (DECISIONS.md, 2026-12-26, owner approved). main had 0.2 KB left before them. The vault table (PR #400), about 4 KB, is not in this number.",
     "precache.forbidden also keeps every HTML file but index.html out: the JavaScript-off documents for the public pages (item 60) serve only visitors who cannot run the worker.",
     "precache.forbidden also keeps the Compare page's chunk out: nobody needs it offline (DECISIONS.md, 2026-12-22)."
   ],
@@ -47,8 +48,8 @@
     "reachesTargetWith": "step 5 (reached: 136.4 KB); shell-size PR 1 measured 116.1 KB; PR #320 measured 137.7 KB"
   },
   "precache": {
-    "limitKB": 1210,
-    "targetKB": 1210,
+    "limitKB": 1212,
+    "targetKB": 1212,
     "measures": "Precache transfer: every URL in dist/sw.js, counted once",
     "maxPngKB": 100,
     "forbidden": [
