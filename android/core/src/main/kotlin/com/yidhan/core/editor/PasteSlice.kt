@@ -30,12 +30,12 @@ class PasteSlice internal constructor(internal val blocks: List<Block>) {
          * What the clipboard holds: its HTML when there is something in it, else its text. Text
          * that looks like Markdown is read as Markdown, as on the web. [marks] is what
          * [EditorEngine.pasteMarks] gives. HTML from this editor or the web's is read exactly: its
-         * spaces stay, and `*x*` in it is text.
+         * spaces and breaks stay, and `*x*` in it is text.
          */
         fun of(html: String?, text: String?, marks: Int): PasteSlice {
             if (html != null && html.any { !NoteValidation.isEcmaScriptWhitespace(it) }) {
                 val copy = EditorHtml.contextOf(html)
-                val blocks = if (copy != null) PasteHtmlReader.read(html, keepSpaces = true, copy.list)
+                val blocks = if (copy != null) PasteHtmlReader.read(html, keepSpaces = true, copy)
                 else PasteMarkRules.apply(PasteHtmlReader.read(html, keepSpaces = false))
                 // An image alone brings nothing, unless the clipboard has words for it.
                 if (blocks.isNotEmpty() || text.orEmpty().all(NoteValidation::isEcmaScriptWhitespace)) return slice(blocks)

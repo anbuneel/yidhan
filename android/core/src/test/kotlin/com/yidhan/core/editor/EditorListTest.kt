@@ -193,6 +193,23 @@ class EditorListTest {
         assertEquals("<p>\uD83D\uDC4D</p>", typist.after("& ").let { it.select(it.selection.start, it.selection.start + 1) }.copyTo(Typist("<p></p>"), 0).html, "half an emoji")
     }
 
+    @Test
+    fun `whatever is copied, a paste gives it back whole`() {
+        fun copy(typist: Typist, from: Int, to: Int) = typist.engine.copy(TextSelection(from, to))!!
+        // A break at the end, and a break alone.
+        assertEquals("<p>a<br></p>", Typist("<p>a<br>b</p>").select(0, 2).copyTo(Typist("<p></p>"), 0).html)
+        assertEquals("<p>x<br>y</p>", Typist("<p>a<br>b</p>").select(1, 2).copyTo(Typist("<p>xy</p>"), 1).html)
+
+        val typist = Typist("<h2>a <br></h2>$nested<p><strong>b<br></strong></p><ol><li><p><br>&nbsp;c</p>${ul("", "d<br><br>", "e")}</li><li><p>f</p></li></ol><p><br></p>")
+        val length = typist.buffer.text.length
+        for (from in 0 until length) for (to in from + 1..length) {
+            val copied = copy(typist, from, to)
+            val pasted = Typist("<p></p>").paste(copied.html, copied.text)
+            assertEquals(copied.text, pasted.buffer.text.substring(0, to - from), "$from to $to")
+            assertEquals(copied.html, copy(pasted, 0, to - from).html, "$from to $to")
+        }
+    }
+
     /** Every key, command and paste in any order: the note stays one the web can store, and undo returns every step. */
     @Test
     fun `anything at all keeps lists whole, saves what opens again, and undoes`() {

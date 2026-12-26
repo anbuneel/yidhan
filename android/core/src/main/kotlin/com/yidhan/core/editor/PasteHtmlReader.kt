@@ -24,11 +24,12 @@ import org.jsoup.nodes.TextNode
  * With `keepSpaces` (the web's Markdown paste) only line ends become spaces. Without it, white
  * space collapses as a browser collapses it.
  *
- * With [list], what is read comes from inside an item of a list of that kind.
+ * With [copy], an editor wrote the HTML: every `br` is a hard break the writer made, and the text
+ * comes from inside an item when the copy says so.
  */
 internal object PasteHtmlReader {
-    fun read(html: String, keepSpaces: Boolean, list: ListKind? = null): List<PasteSlice.Block> =
-        Reader(keepSpaces, list).run {
+    fun read(html: String, keepSpaces: Boolean, copy: EditorHtml.Context? = null): List<PasteSlice.Block> =
+        Reader(keepSpaces, copy).run {
             visit(Jsoup.parseBodyFragment(html).body().childNodes(), 0)
             close()
             blocks
@@ -61,7 +62,7 @@ internal object PasteHtmlReader {
 
     private fun Char.isSpace() = this == ' ' || this == '\t' || this == '\n' || this == '\r' || this == '\u000C'
 
-    private class Reader(private val keepSpaces: Boolean, around: ListKind?) {
+    private class Reader(private val keepSpaces: Boolean, private val copy: EditorHtml.Context?) {
         val blocks = mutableListOf<PasteSlice.Block>()
 
         /** The paragraph being filled, or null between two. */
@@ -72,7 +73,7 @@ internal object PasteHtmlReader {
         private var lists = 0
 
         /** An item of the list the walk is in, or null outside any. Its path is the lists around it. */
-        private var list = around?.let { EditorBlock.Item(listOf(ListLevel(it, ++lists))) }
+        private var list = copy?.list?.let { EditorBlock.Item(listOf(ListLevel(it, ++lists))) }
 
         /** The item an `li` opened and nothing has filled yet. */
         private var pendingItem = list
@@ -98,7 +99,7 @@ internal object PasteHtmlReader {
         private fun visit(element: Element, inherited: Int, isLast: Boolean) {
             when (val tag = element.normalName()) {
                 in IGNORED -> return
-                "br" -> if (!isLast || element.parent()?.normalName() in INLINE_PARENTS) {
+                "br" -> if (!isLast || copy != null || element.parent()?.normalName() in INLINE_PARENTS) {
                     ensureOpen()
                     add('\n', inherited and PasteMarkRules.CODE.inv() or MarkBits.BREAK)
                 }
