@@ -2,6 +2,7 @@ package com.yidhan.core.export
 
 import com.yidhan.core.crypto.NoteValidation.ecmaScriptTrim
 import com.yidhan.core.notehtml.HtmlSanitizer
+import java.util.regex.Matcher
 
 /**
  * The web's Markdown conversion, replacement by replacement (`WebMarkdown.swift`):
@@ -17,8 +18,8 @@ internal object WebMarkdown {
     fun htmlToMarkdown(html: String): String {
         val original = HtmlSanitizer.sanitize(html)
         var md = html
-        fun replace(pattern: Regex, with: (List<String>) -> String) {
-            md = pattern.replace(md) { with(it.groupValues) }
+        fun replace(pattern: Regex, with: (Matcher) -> String) {
+            md = md.replacingEach(pattern, with)
         }
 
         replace(Html.h1) { "# ${it[1]}\n\n" }
@@ -56,10 +57,34 @@ internal object WebMarkdown {
         return if (comesBack) md else withoutBlankLines(original)
     }
 
-    private inline fun list(item: Regex, html: String, line: (Int, String) -> String): String =
-        item.findAll(html).map { it.value }.toList().mapIndexed { index, text -> line(index, text) }.joinToString("\n") + "\n\n"
+    private inline fun list(item: Regex, html: String, line: (Int, String) -> String): String {
+        val items = mutableListOf<String>()
+        val matcher = item.toPattern().matcher(html)
+        while (matcher.find()) items += line(items.size, matcher.group())
+        return items.joinToString("\n") + "\n\n"
+    }
 
-    private fun itemText(item: String) = ecmaScriptTrim(Html.item.replace(item) { it.groupValues[1] })
+    private fun itemText(item: String) = ecmaScriptTrim(item.replacingEach(Html.item) { it[1] })
+
+    private operator fun Matcher.get(group: Int): String = group(group).orEmpty()
+
+    /**
+     * One matcher for the whole text. Kotlin's own `replace` and `findAll` make one for each match,
+     * and on Android each copies the text: a list of 20,000 items took gigabytes of copying.
+     */
+    private inline fun String.replacingEach(pattern: Regex, with: (Matcher) -> String): String {
+        val matcher = pattern.toPattern().matcher(this)
+        if (!matcher.find()) return this
+        val text = this
+        return buildString(length) {
+            var done = 0
+            do {
+                append(text, done, matcher.start()).append(with(matcher))
+                done = matcher.end()
+            } while (matcher.find())
+            append(text, done, text.length)
+        }
+    }
 
     /**
      * A blank line ends a block of HTML in Markdown, so one inside a kept code block would cut it
@@ -89,8 +114,8 @@ internal object WebMarkdown {
 
     private fun bodyToHtml(md: String): String {
         var html = md.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        fun replace(pattern: Regex, with: (List<String>) -> String) {
-            html = pattern.replace(html) { with(it.groupValues) }
+        fun replace(pattern: Regex, with: (Matcher) -> String) {
+            html = html.replacingEach(pattern, with)
         }
 
         replace(Markdown.fence) { "<pre><code>${it[2].removeSuffix("\n")}</code></pre>" }
@@ -131,20 +156,23 @@ internal object WebMarkdown {
      * `html.replace(/(?:line)+/g, run => open + run.replace(/\n+$/, '') + close)`. In a loop,
      * because the JVM's `(?:…)+` calls itself for each line and overflows on a long list.
      */
-    private fun wrapRuns(html: String, line: Regex, open: String, close: String): String = buildString(html.length) {
-        var done = 0
-        var match = line.find(html)
-        while (match != null) {
-            val start = match.range.first
-            append(html, done, start)
-            done = start
-            while (match != null && match.range.first == done) {
-                done = match.range.last + 1
-                match = line.find(html, done)
+    private fun wrapRuns(html: String, line: Regex, open: String, close: String): String {
+        val matcher = line.toPattern().matcher(html)
+        var found = matcher.find()
+        return buildString(html.length) {
+            var done = 0
+            while (found) {
+                val start = matcher.start()
+                append(html, done, start)
+                done = start
+                while (found && matcher.start() == done) {
+                    done = matcher.end()
+                    found = matcher.find()
+                }
+                append(open).append(html.substring(start, done).trimEnd('\n')).append(close)
             }
-            append(open).append(html.substring(start, done).trimEnd('\n')).append(close)
+            append(html, done, html.length)
         }
-        append(html, done, html.length)
     }
 
     // The patterns, each named for what the web's own matches.
