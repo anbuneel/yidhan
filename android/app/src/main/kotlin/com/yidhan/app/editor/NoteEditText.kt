@@ -1,0 +1,317 @@
+package com.yidhan.app.editor
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.drawable.Drawable
+import android.os.Build
+import android.text.Editable
+import android.text.InputType
+import android.text.Spanned
+import android.text.TextWatcher
+import android.text.style.CharacterStyle
+import android.text.style.ParagraphStyle
+import android.text.style.SuggestionSpan
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.view.inputmethod.BaseInputConnection
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputConnectionWrapper
+import android.view.inputmethod.InputMethodManager
+import android.view.inputmethod.TextAttribute
+import android.widget.EditText
+import com.yidhan.core.editor.EditableNote
+import com.yidhan.core.editor.EditorBlock
+import com.yidhan.core.editor.EditorSave
+import com.yidhan.core.editor.EditorSession
+import com.yidhan.core.editor.TextSelection
+import com.yidhan.core.editor.TypingState
+import com.yidhan.core.notehtml.EditableMark
+import com.yidhan.core.notehtml.HeadingLevel
+import kotlin.math.roundToInt
+
+/**
+ * The note editor: Android's own text field, whose marks and blocks the rules in
+ * `core/editor` own. Why it is built this way is in the K4-1 spike's RESULTS.md (PR #414).
+ *
+ * It takes an [EditableNote], and only a note that can be saved back unchanged gives one. So a
+ * locked or unreadable note cannot be opened here.
+ *
+ * Put it in a ScrollView, as `NoteEditor` does: it grows with its text and does not scroll.
+ */
+@SuppressLint("AppCompatCustomView", "ViewConstructor") // The app has no AppCompat, and no XML layouts.
+class NoteEditText internal constructor(context: Context, note: EditableNote, colors: EditorColors) : EditText(context) {
+    private val style = EditorStyle(context, colors)
+
+    /** More than zero while the editor changes the text itself. */
+    private var changing = 0
+
+    /** Null while the superclass's constructor runs, which already calls some of the methods below. */
+    private val session: EditorSession?
+
+    /** The note may have something to save: its text changed, or a word stopped composing. Ask [takeSave]. */
+    var onEdit: () -> Unit = {}
+
+    /** The caret, or what the next letter takes, may have changed. For a toolbar. */
+    var onStateChange: () -> Unit = {}
+
+    init {
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+            InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
+        imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
+        background = null
+        gravity = Gravity.TOP or Gravity.START
+        includeFontPadding = false
+        typeface = style.face
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, style.em)
+        setLineSpacing(style.viewSpacing, 1f)
+        // The note's words must not reach Android's saved state, which leaves the app, or an
+        // autofill service. Saved state would also bring the text back without its marks.
+        isSaveEnabled = false
+        importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        if (Build.VERSION.SDK_INT >= 29) textCursorDrawable = Caret()
+        setEditableFactory(QuietEditable.Factory)
+        setColors(colors)
+        session = EditorSession(note, SpanBuffer(Host(), style))
+        addTextChangedListener(Watcher())
+    }
+
+    private val engine get() = session!!.engine
+    private val selection get() = TextSelection(minOf(selectionStart, selectionEnd), maxOf(selectionStart, selectionEnd))
+
+    internal fun setColors(colors: EditorColors) {
+        style.colors = colors
+        setTextColor(colors.text)
+        highlightColor = colors.selection
+        if (Build.VERSION.SDK_INT >= 29) {
+            for (handle in listOf(textSelectHandle, textSelectHandleLeft, textSelectHandleRight)) handle?.mutate()?.setTint(colors.accent)
+        }
+        invalidate()
+    }
+
+    // Saving
+
+    /**
+     * The HTML to store, if the note changed. It gives nothing while a word is composing. Most
+     * keyboards keep the last word composing until a space, so call [settle] first when the
+     * save cannot wait: the note is closing, or the app is leaving the screen.
+     */
+    fun takeSave(): EditorSave = session!!.takeSave()
+
+    /** Ends the word being composed, keeping its letters. */
+    fun settle() {
+        clearComposingText()
+        // Without this the keyboard goes on replacing a word it no longer owns.
+        context.getSystemService(InputMethodManager::class.java)?.restartInput(this)
+    }
+
+    /** Shows another stored version of the note. It is not saved back, and undo cannot bring the old one back. */
+    fun replaceNote(note: EditableNote) {
+        settle()
+        session!!.replaceNote(note)
+        onStateChange()
+    }
+
+    // Commands
+
+    val typingState: TypingState get() = engine.typingState(selection)
+    val canUndo: Boolean get() = engine.canUndo
+    val canRedo: Boolean get() = engine.canRedo
+
+    fun toggleMark(mark: EditableMark) = command { engine.toggleMark(mark, selection) }
+
+    /** Makes the selected paragraphs this heading, or plain again if they all are. */
+    fun toggleHeading(level: HeadingLevel) = command { engine.toggleHeading(level, selection) }
+    fun setParagraph() = command { engine.setBlock(EditorBlock.Paragraph, selection) }
+
+    fun insertHardBreak() {
+        settle()
+        setSelection(engine.insertHardBreak(selection))
+        changed()
+    }
+
+    fun undo() = step { engine.undo(selection) }
+    fun redo() = step { engine.redo(selection) }
+
+    private inline fun command(run: () -> Boolean) {
+        if (run()) onEdit()
+        onStateChange()
+    }
+
+    private inline fun step(move: () -> TextSelection?) {
+        val to = move() ?: return
+        setSelection(to.start, to.end)
+        settle()
+        changed()
+    }
+
+    private fun changed() {
+        onEdit()
+        onStateChange()
+    }
+
+    private inner class Host : SpanBuffer.Host {
+        override val editable: Editable get() = text
+
+        override fun changing(change: () -> Unit) {
+            changing++
+            try { change() } finally { changing-- }
+        }
+
+        override fun show(content: Editable) = changing {
+            setText(content)
+            setSelection(0)
+        }
+    }
+
+    // Typing. Everything a keyboard, a paste or a spelling suggestion changes comes through here.
+
+    private inner class Watcher : TextWatcher {
+        private var count = 0
+
+        override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) {
+            if (changing == 0) engine.willChange(start, count, inputSelection ?: selection)
+        }
+
+        override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {
+            if (changing > 0) return
+            this.count = count
+            (s as Editable).dropForeignStyles(start, start + count)
+        }
+
+        override fun afterTextChanged(s: Editable) {
+            if (changing == 0 && engine.didChange(count)) changed()
+        }
+    }
+
+    /** A keyboard or a paste can bring its own bold. The note would show it and never save it. */
+    private fun Editable.dropForeignStyles(from: Int, to: Int) {
+        for (span in getSpans(from, to, Any::class.java)) {
+            if (span !is CharacterStyle && span !is ParagraphStyle) continue
+            if (span is MarkSpan || span is BlockSpan || span is SuggestionSpan) continue
+            if (getSpanFlags(span) and Spanned.SPAN_COMPOSING != 0) continue
+            if (getSpanStart(span) >= from && getSpanEnd(span) <= to) removeSpan(span)
+        }
+    }
+
+    /** Whether [i] lies between the two halves of one character. */
+    private fun CharSequence.cutsPair(i: Int) = i in 1 until length && this[i - 1].isHighSurrogate() && this[i].isLowSurrogate()
+
+    private fun isComposing() = BaseInputConnection.getComposingSpanStart(text) >= 0
+
+    override fun onSelectionChanged(from: Int, to: Int) {
+        super.onSelectionChanged(from, to)
+        if (session == null) return
+        engine.caretMoved(minOf(from, to))
+        if (changing == 0) onStateChange()
+    }
+
+    override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? =
+        super.onCreateInputConnection(outAttrs)?.let(::Connection)
+
+    /**
+     * The selection as it was when the keyboard's call came in. Android moves the caret to the
+     * end of the selection before it replaces the text, so by then the selection is gone.
+     */
+    private var inputSelection: TextSelection? = null
+
+    private inner class Connection(target: InputConnection) : InputConnectionWrapper(target, true) {
+        /** Also tells the host when a word stops composing. Its letters often do not change then, so the watcher says nothing. */
+        private inline fun input(run: () -> Boolean): Boolean {
+            val composing = isComposing()
+            inputSelection = selection
+            try {
+                return run().also { if (composing && !isComposing()) onEdit() }
+            } finally {
+                inputSelection = null
+            }
+        }
+
+        override fun finishComposingText() = input { super.finishComposingText() }
+        override fun commitText(text: CharSequence, cursor: Int) = input { super.commitText(text, cursor) }
+        override fun setComposingText(text: CharSequence, cursor: Int) = input { super.setComposingText(text, cursor) }
+
+        // Android 13 and later call these forms.
+        override fun setComposingText(text: CharSequence, cursor: Int, attribute: TextAttribute?) = input {
+            if (Build.VERSION.SDK_INT >= 33) super.setComposingText(text, cursor, attribute) else super.setComposingText(text, cursor)
+        }
+
+        override fun commitText(text: CharSequence, cursor: Int, attribute: TextAttribute?) = input {
+            if (Build.VERSION.SDK_INT >= 33) super.commitText(text, cursor, attribute) else super.commitText(text, cursor)
+        }
+
+        /** Some keyboards delete one half of an emoji. A note holding half of one cannot be encrypted, so the other half goes too. */
+        override fun deleteSurroundingText(before: Int, after: Int): Boolean {
+            val composing = BaseInputConnection.getComposingSpanStart(text)
+            val from = minOf(selection.start, if (composing < 0) Int.MAX_VALUE else composing) - before
+            val to = maxOf(selection.end, BaseInputConnection.getComposingSpanEnd(text)) + after
+            return super.deleteSurroundingText(
+                if (before > 0 && text.cutsPair(from)) before + 1 else before,
+                if (after > 0 && text.cutsPair(to)) after + 1 else after,
+            )
+        }
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_ENTER && event.isShiftPressed) {
+            insertHardBreak()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
+        if (event.isCtrlPressed && !event.isAltPressed) when (keyCode) {
+            KeyEvent.KEYCODE_Z -> return true.also { if (event.isShiftPressed) redo() else undo() }
+            KeyEvent.KEYCODE_Y -> return true.also { redo() }
+            KeyEvent.KEYCODE_B -> return true.also { toggleMark(EditableMark.BOLD) }
+            KeyEvent.KEYCODE_I -> return true.also { toggleMark(EditableMark.ITALIC) }
+        }
+        return super.onKeyShortcut(keyCode, event)
+    }
+
+    /** Keyboards with an undo button send this, and so does the selection menu. Android's own undo keeps no marks. */
+    override fun onTextContextMenuItem(id: Int): Boolean {
+        when (id) {
+            android.R.id.undo -> undo()
+            android.R.id.redo -> redo()
+            else -> return super.onTextContextMenuItem(id)
+        }
+        return true
+    }
+
+    /**
+     * The caret, as tall as the letters beside it. Android's is as tall as the line, and a
+     * paragraph's last line holds the gap below it. Android 9 has no way to set it.
+     */
+    private inner class Caret : Drawable() {
+        private val width = 2 * resources.displayMetrics.density
+        private val paint = Paint()
+        private val letters = Paint()
+
+        override fun getIntrinsicWidth() = width.roundToInt()
+
+        override fun draw(canvas: Canvas) {
+            val layout = layout ?: return
+            val at = selectionStart.takeIf { it >= 0 } ?: return
+            letters.typeface = style.face
+            letters.textSize = style.size(engine.typingState(TextSelection(at)).block)
+            val baseline = layout.getLineBaseline(layout.getLineForOffset(at))
+            val metrics = letters.fontMetrics
+            paint.color = style.colors.accent
+            canvas.drawRect(bounds.left.toFloat(), baseline + metrics.ascent, bounds.left + width, baseline + metrics.descent, paint)
+        }
+
+        override fun setAlpha(alpha: Int) = Unit
+        override fun setColorFilter(filter: ColorFilter?) = Unit
+
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+}

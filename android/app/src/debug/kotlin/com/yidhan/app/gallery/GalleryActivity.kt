@@ -30,17 +30,22 @@ class GalleryActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { YidhanTheme { Gallery() } }
+        // `adb shell am start` with `--ez EditorSelfCheck true` opens the self-check straight away.
+        val selfCheck = intent.getBooleanExtra("EditorSelfCheck", false)
+        setContent { YidhanTheme { Gallery(if (selfCheck) ({ EditorSelfCheckScreen() }) else null) } }
     }
 }
 
-private val entries: List<Pair<String, @Composable () -> Unit>> = rendererSamples.map { sample ->
+private val entries: List<Pair<String, @Composable () -> Unit>> = listOf<Pair<String, @Composable () -> Unit>>(
+    "Editor" to { EditorScreen() },
+    "Editor self-check" to { EditorSelfCheckScreen() },
+) + rendererSamples.map { sample ->
     "Renderer: ${sample.name}" to { RendererSampleScreen(sample) }
 }
 
 @Composable
-private fun Gallery() {
-    var open by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
+private fun Gallery(first: (@Composable () -> Unit)?) {
+    var open by remember { mutableStateOf(first) }
     BackHandler(enabled = open != null) { open = null }
     // safeDrawing includes the keyboard, so a screen ends where the keyboard starts.
     Column(Modifier.fillMaxSize().background(Theme.colors.bgPrimary).safeDrawingPadding()) {

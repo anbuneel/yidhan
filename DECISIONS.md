@@ -19,6 +19,31 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — Android's note editor is `EditText`, with our own rules over it
+
+**Status:** Active
+
+**Why:** The Android plan left the editor to a spike (session K4-1, PR #414). Keyboards edit
+text while a word is still being composed, and Android's own handling of styled text is wrong
+for an editor: replacing a half-bold word drops the bold, its undo keeps plain strings, and
+keyboards add spans of their own.
+
+**Decision:** The editor is an `EditText`. It lets the keyboard change the text as it likes.
+After each change, rules in `core/editor` compare the letters with what was there and write
+the marks and blocks back. Undo is ours. The rules know nothing of Android, so they are
+tested on a plain JVM.
+
+**Cost accepted:** No real keyboard had typed into it when this was decided: the owner has no
+Android phone. The keyboard tests send the calls Android documents. A run with Gboard and
+Samsung Keyboard on a phone is due before the public release. `QuietEditable` finds a private
+Android class by name; if that changes, typing in a long note gets slower.
+
+**Rejected:** Taking each key from the keyboard and editing the text ourselves, as the
+iPhone's editor does for Return and deletes. Android keyboards replace whole words and expect
+to find the text they sent.
+
+---
+
 ## 2026-12-25 — Argon2id on Android is native code, through argon2kt
 
 **Status:** Active
