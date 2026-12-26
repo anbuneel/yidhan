@@ -88,4 +88,4 @@ internal fun CoroutineScope.drainOf(
     delay: RetryDelay = RetryDelay(firstMillis = 0),
     now: () -> Long = { SAVED_AT },
     pullServer: PullServer = FakeNoteServer(transport.userId),
-) = SyncEngine(SyncPuller(store, pullServer, now), SyncDrain(store, transport, isOnline, now, delay), this, pause, isOnline)
+) = SyncEngine(store, SyncPuller(store, pullServer, now), SyncDrain(store, transport, isOnline, now, delay), this, pause, isOnline, now)

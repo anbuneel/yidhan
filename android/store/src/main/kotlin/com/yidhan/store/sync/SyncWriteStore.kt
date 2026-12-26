@@ -8,6 +8,7 @@ import com.yidhan.store.QueueEntityType
 import com.yidhan.store.QueueEntry
 import com.yidhan.store.QueueOperation
 import com.yidhan.store.QueueStatus
+import com.yidhan.store.StoredConflict
 import com.yidhan.store.StoredNoteRow
 import com.yidhan.store.SyncStatus
 import com.yidhan.store.sync.ServerVersion.Metadata
@@ -25,6 +26,10 @@ internal fun <R> LocalNoteDatabase.write(body: () -> R): R {
 
 private fun LocalNoteDatabase.otherOperations(entry: QueueEntry): List<QueueOperation> =
     tables.syncQueueQueries.otherOperations(entry.entityType, entry.entityId, entry.id).executeAsList()
+
+/** Every change of the note that waits, blocked ones too. */
+internal fun LocalNoteDatabase.queuedOperations(noteId: LowercaseUuid): List<QueueOperation> =
+    tables.syncQueueQueries.otherOperations(QueueEntityType.NOTE, noteId.value, exceptId = 0).executeAsList()
 
 /** Before the request: its answer can be lost after the write has landed. */
 internal fun LocalNoteDatabase.markSent(noteId: LowercaseUuid, words: String): Unit = write {
@@ -76,9 +81,16 @@ internal fun StoredNoteRow.hasUnsentWords(waiting: List<QueueOperation>) = isInC
  */
 internal fun LocalNoteDatabase.takeServerRow(noteId: LowercaseUuid, entry: QueueEntry, server: ServerVersion, now: Long): Unit = write {
     val local = note(noteId) ?: return@write
-    if (local.isInConflict) return@write markInConflict(noteId, server, now)
+    if (local.isInConflict) {
+        markInConflict(noteId, server, now)
+        return@write
+    }
     val waiting = otherOperations(entry)
-    if (local.hasUnsentWords(waiting)) return@write
+    if (!local.hasUnsentWords(waiting)) storeRow(local, server, waiting)
+}
+
+/** The server's row over the note, but for the pin, trash or restore that is [waiting] here. */
+internal fun LocalNoteDatabase.storeRow(local: StoredNoteRow, server: ServerVersion, waiting: List<QueueOperation>) {
     tables.notesQueries.setServerWords(
         encryptedPayload = server.words.ciphertext,
         encryptionIv = server.words.iv,
@@ -87,26 +99,41 @@ internal fun LocalNoteDatabase.takeServerRow(noteId: LowercaseUuid, entry: Queue
         serverTime = server.serverTime,
         serverTimeRaw = server.updatedAt,
         syncStatus = if (waiting.isEmpty()) SyncStatus.SYNCED else SyncStatus.PENDING,
-        id = noteId.value,
+        id = local.id,
     )
-    if (waiting.isEmpty()) tables.notesQueries.setMetadata(server.pinned, server.deletedAt, server.displayUpdatedAt, noteId.value)
+    tables.notesQueries.setMetadata(
+        pinned = if (QueueOperation.PIN in waiting) local.pinned else server.pinned,
+        deletedAt = if (waiting.any { it in TRASH_OPERATIONS }) local.deletedAt else server.deletedAt,
+        updatedAt = if (waiting.isEmpty()) server.displayUpdatedAt else local.updatedAt,
+        id = local.id,
+    )
 }
+
+internal val TRASH_OPERATIONS = setOf(QueueOperation.SOFT_DELETE, QueueOperation.RESTORE)
 
 /**
  * Puts the note in conflict and keeps the server's version beside it, or that another device
  * deleted it when [server] is null (`markNoteInConflict`). This device's words stay as they are.
+ *
+ * One that is in conflict already keeps its date and the reader's "Not now", and its kept version
+ * only ever becomes a newer one. False when nothing changed.
  */
-internal fun LocalNoteDatabase.markInConflict(noteId: LowercaseUuid, server: ServerVersion?, now: Long): Unit = write {
-    val local = note(noteId) ?: return@write
+internal fun LocalNoteDatabase.markInConflict(noteId: LowercaseUuid, server: ServerVersion?, now: Long): Boolean = write {
+    val local = note(noteId) ?: return@write false
     // A version left by a conflict that has ended says nothing about this one.
-    val since = if (local.isInConflict) conflict(noteId)?.detectedAt else null
+    val kept = if (local.isInConflict) conflict(noteId) else null
+    if (kept != null && server.isNothingNew(kept)) return@write false
     tables.notesQueries.setInConflict(noteId.value)
-    putConflict(noteId, server, since ?: now)
+    putConflict(noteId, server, kept?.detectedAt ?: now, kept?.dismissed ?: false)
+    true
 }
 
-private fun LocalNoteDatabase.putConflict(noteId: LowercaseUuid, server: ServerVersion?, detectedAt: Long) {
+private fun ServerVersion?.isNothingNew(kept: StoredConflict) =
+    if (this == null) kept.serverDeleted else updatedAt == kept.serverUpdatedAtRaw || isOlderThan(kept.serverUpdatedAtRaw)
+
+private fun LocalNoteDatabase.putConflict(noteId: LowercaseUuid, server: ServerVersion?, detectedAt: Long, dismissed: Boolean) {
     if (server == null) {
-        tables.syncQueries.putDeletedOnServer(noteId.value, detectedAt)
+        tables.syncQueries.putDeletedOnServer(noteId.value, detectedAt, dismissed)
         return
     }
     tables.syncQueries.putServerVersion(
@@ -120,6 +147,7 @@ private fun LocalNoteDatabase.putConflict(noteId: LowercaseUuid, server: ServerV
         serverEncryptionVersion = server.words.version.toLong(),
         serverContentHash = server.words.contentHash,
         detectedAt = detectedAt,
+        dismissed = dismissed,
     )
 }
 

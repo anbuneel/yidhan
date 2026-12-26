@@ -13,10 +13,15 @@ android {
     }
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.toVersion(libs.versions.jvmTarget.get())
         targetCompatibility = JavaVersion.toVersion(libs.versions.jvmTarget.get())
+    }
+    sourceSets {
+        // The fake server and the checks that the JVM and a phone both run.
+        for (tests in listOf("test", "androidTest")) getByName(tests).kotlin.directories.add("src/sharedTest/kotlin")
     }
 }
 
@@ -40,6 +45,10 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.sqldelight.jvm.driver)
+
+    androidTestImplementation(testFixtures(project(":core")))
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.kotlin.test.junit)
 }
 
 tasks.withType<Test>().configureEach {

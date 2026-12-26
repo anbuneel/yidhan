@@ -7,7 +7,7 @@ import com.yidhan.core.library.ServerTagRow
 import java.time.Instant
 
 /**
- * The reads a pull makes of one user's rows. Each reads every page or throws, so a partial list
+ * The reads a pull makes of one user's rows, and those a live change needs. Each reads every page or throws, so a partial list
  * is never taken for a whole one. It cannot write: `SyncPuller` in `store` holds the rules.
  *
  * Every function can throw [SyncFailureException], [SessionEndedException], and
@@ -32,4 +32,11 @@ interface PullServer {
 
     /** Every link. The table has no time to ask by. */
     suspend fun tagLinks(): List<ServerNoteTagRow>
+
+    // For a change that arrives live.
+
+    suspend fun note(id: LowercaseUuid): ServerNoteRow?
+
+    /** Every link of one note. */
+    suspend fun tagLinks(noteId: LowercaseUuid): List<ServerNoteTagRow>
 }

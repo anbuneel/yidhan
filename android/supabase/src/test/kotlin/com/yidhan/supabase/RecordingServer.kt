@@ -139,7 +139,7 @@ class RecordingServer(vararg accounts: AccountVector) {
         if (!accessOnly) refreshTokens.values.removeAll { it === account(name) }
     }
 
-    private val engine = MockEngine { request ->
+    internal val engine = MockEngine { request ->
         val seen = record(request)
         before(seen)
         val (status, body) = answer(seen)
@@ -241,6 +241,8 @@ class RecordingServer(vararg accounts: AccountVector) {
             // Rows here are the account's own unless a test puts in others, to see them refused.
             "user_id" -> check(values.single().startsWith("eq."))
             "revoked_at" -> check(values.single() == "is.null")
+            "note_id" -> check(values.single().startsWith("eq."))
+            "tag_id" -> after = values.single().removePrefix("gt.")
             "id" -> after = values.single().removePrefix("gt.")
             "updated_at" -> since = checkNotNull(LibraryTime.parse(values.single().removePrefix("gt.")))
             // The rows after a pair of columns. A time is in quotes, as PostgREST needs for its dots and colons.
@@ -253,7 +255,8 @@ class RecordingServer(vararg accounts: AccountVector) {
         }
         // As the project is set up, never more than 1000 at once.
         val limit = minOf(checkNotNull(query["limit"]).toInt(), 1000)
-        return stored.filter { "revoked_at" !in query || (it["revoked_at"] ?: JsonNull) is JsonNull }
+        val note = query["note_id"]?.removePrefix("eq.")
+        return stored.filter { note == null || it.getValue("note_id").jsonPrimitive.content == note }.filter { "revoked_at" !in query || (it["revoked_at"] ?: JsonNull) is JsonNull }
             .filter { since == null || LibraryTime.parse(it.getValue("updated_at").jsonPrimitive.content)!! > since }
             .sortedBy { it.key() }.filter { it.key() > after }.take(limit)
     }
