@@ -179,7 +179,12 @@ an hour.
 ### Order
 
 1. Count the accounts. It should match "no users yet": the owner's and the test accounts.
-   If it does not, stop and bring back a window for old clients.
+   If it does not, stop and bring back a window for old clients. `wrapped` must equal
+   `set_up`. If it is lower, open each account once with its **passphrase** on the web as it
+   is before the move, leave it open for a minute, and count again. A page that opens
+   without asking for the passphrase does not count. A phone does this wrapping by itself at
+   a passphrase unlock, in `user_metadata`, and after migration A that would stop
+   migration B.
 2. Run migration A by hand, then `verify_migration_state.sql`.
 3. Merge the web change. Vercel deploys on merge, so the database must be ready first.
    If it is not, the existing "database update pending" screen shows.
@@ -203,8 +208,17 @@ not run. A new key is never made in any of these, and no note becomes unreadable
 | A new passphrase is saved | Still opens with the **old** passphrase, and calls the new one incorrect. Same `K`, so notes read and sync |
 | A recovery key is made or replaced | Does not know the new key. A replaced one still opens the phone |
 
-Two things to avoid until then:
+Things to avoid until then:
 
+- **Do not open an account with no `vault` on a phone after migration A.** Both apps then
+  write one to `user_metadata` by themselves, and first update a key check in the old format.
+  It wraps the same `K`, so no note is at risk, but migration B stops on that account. Step
+  1 of the order prevents it: once an account has a vault that opens, no phone unlock with the
+  passphrase writes.
+- **Do not count on a new passphrase to shut out a phone.** The phone still opens with the
+  old one, offline and online. Its check for a change made elsewhere reads
+  `user_metadata`, where nothing changed. If the old passphrase is known to someone else,
+  sign out on the phone.
 - **Do not save a new passphrase on a phone.** It would go to `user_metadata` only, so the
   web would keep the other one. Migration B stops on it.
 - **Do not open a new account on a phone just after setting it up on the web while the
