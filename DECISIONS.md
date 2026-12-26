@@ -33,9 +33,11 @@ After each change, rules in `core/editor` compare the letters with what was ther
 the marks and blocks back. Undo is ours. The rules know nothing of Android, so they are
 tested on a plain JVM.
 
-**Cost accepted:** No real keyboard had typed into it when this was decided: the owner has no
-Android phone. The keyboard tests send the calls Android documents. A run with Gboard and
-Samsung Keyboard on a phone is due before the public release. `QuietEditable` finds a private
+**Cost accepted:** No phone has run it: the owner has no Android phone. Gboard typed into it
+on an Android 15 emulator, where it composes nothing: it commits each letter, and corrects a
+word by deleting it and committing another. The rules treat that pair as one replacement. The
+other keyboard tests send the calls Android documents. A run with Gboard and Samsung Keyboard
+on a phone is due before the public release. `QuietEditable` finds a private
 Android class by name; if that changes, typing in a long note gets slower.
 
 **Rejected:** Taking each key from the keyboard and editing the text ourselves, as the
