@@ -200,7 +200,7 @@ sentence against the build you submit.
 | Field | Value |
 |---|---|
 | Category | Productivity |
-| Contact email | `[contact address]`, chosen by the owner |
+| Contact email | `anbs.dev@gmail.com`, the owner's choice for now (2026-12-26). `/support` and `/privacy` show the same one |
 | Website | `https://yidhan.vercel.app`, or the custom domain if it is live |
 | Privacy policy | `https://yidhan.vercel.app/privacy` |
 | Contains ads | No |
@@ -245,8 +245,8 @@ Owner's choices, all **unchecked**:
 
 ## The owner's steps, in order
 
-1. **Contact address and audience.** Choose the address for the listing and the privacy pages, and
-   the age groups.
+1. **Audience.** Choose the age groups. The contact address is chosen for now (**Store listing**). If
+   it changes, change the listing, `/support`, `/privacy` and `/security` together.
 2. **Play Console account.** $25 once (unchecked). A personal account made after 13 November 2023
    must run a closed test with at least 12 testers, opted in for 14 days in a row, before it can
    apply for production (search result:

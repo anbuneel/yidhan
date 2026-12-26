@@ -28,13 +28,13 @@ describe('PrivacyPage', () => {
     expect(document.body).not.toHaveTextContent(/stored data are permanently removed/);
   });
 
-  it('sends readers to the support page, with or without JavaScript, and shows no address', async () => {
+  it('sends readers to the support page, with or without JavaScript, and shows the contact address', async () => {
     const onSupportClick = vi.fn();
     const { rerender } = render(<PrivacyPage {...nav} onSupportClick={onSupportClick} />);
     await userEvent.click(screen.getByRole('button', { name: 'support page' }));
     expect(onSupportClick).toHaveBeenCalledOnce();
     rerender(<PrivacyPage {...nav} />);
     expect(screen.getByRole('link', { name: 'support page' })).toHaveAttribute('href', '/support');
-    expect(document.body).not.toHaveTextContent('@');
+    expect(screen.getByRole('link', { name: 'anbs.dev@gmail.com' })).toHaveAttribute('href', 'mailto:anbs.dev@gmail.com');
   });
 });

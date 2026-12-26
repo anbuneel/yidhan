@@ -259,7 +259,14 @@ export function PrivacyPage({
                       support page
                     </a>
                   )}
-                  {' '}has the steps, what else is kept, and how to reach us.
+                  {' '}has the steps and what else is kept.
+                </p>
+                <p>
+                  For privacy questions, write to{' '}
+                  <a href="mailto:anbs.dev@gmail.com" className="focus-ring underline underline-offset-4" style={{ color: 'var(--color-accent-text)' }}>
+                    anbs.dev@gmail.com
+                  </a>
+                  .
                 </p>
               </div>
             </section>
