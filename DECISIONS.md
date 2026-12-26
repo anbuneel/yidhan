@@ -19,6 +19,23 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — A pull request of only unit-test files skips the browser jobs
+
+**Status:** Active
+
+**Why:** After the app-only rule, 10 of 14 Android pull requests still waited 13 to 15
+minutes. Seven of them changed a contract fixture or a unit test beside their Android files,
+and that ran `e2e`, which reads neither. Everything else in those runs ended within 4 minutes.
+
+**Decision:** A pull request whose files are all unit-test files, app files or unread docs
+skips `service-worker`, `perf` and `e2e`, and runs the unit tests and the database job. The
+unit-test files are `tests/contract-fixtures/**`, `src/test/**` and `src/**/*.test.ts(x)`.
+`scripts/ci-scope.mjs` prints `browser_tests` for this, beside `full_tests`. A test fails if a
+browser suite or the app starts to read one of those files.
+
+**Trade-off:** A change to a unit-test file cannot break a browser suite, so nothing is
+skipped that could fail. `main` still runs the browser jobs on every merge.
+
 ## 2026-12-26 — Where the three apps differ, and which ones change
 
 **Status:** Active
