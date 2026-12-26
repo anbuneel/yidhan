@@ -9,6 +9,7 @@ import com.yidhan.core.vault.AccountMetadata
 import com.yidhan.core.vault.AccountMetadataReader
 import com.yidhan.core.vault.AccountMetadataStore
 import com.yidhan.core.vault.AccountVector
+import com.yidhan.core.vault.FakeKeyRecordStorage
 import com.yidhan.core.vault.PassphraseUnlock
 import com.yidhan.core.vault.VaultProcedureException
 import com.yidhan.core.vault.passphraseUnlock
@@ -18,11 +19,13 @@ import com.yidhan.core.vault.webAccount
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
 
 // Every email, password, passphrase and id here is fake.
@@ -37,7 +40,8 @@ class Gate {
         opened.await()
     }
 
-    suspend fun untilArrived() = arrived.await()
+    /** Fails, and does not hang, when nobody comes. */
+    suspend fun untilArrived() = withTimeout(30.seconds) { arrived.await() }
     fun open() = opened.complete(Unit)
 }
 
@@ -47,12 +51,23 @@ class FakeAuthGateway(vararg accounts: AccountVector) : AuthGateway {
     private val stores = accounts.associate { it.name to it.store() }
     private var signedIn: String? = null
 
+    override var beforeRequests: suspend () -> Unit = {}
+
+    /** Any request that is not a read of the account: a pull, a send, a letter. */
+    suspend fun request(name: String = "request") {
+        beforeRequests()
+        calls += name
+    }
+
     var restore: suspend () -> SignedInUser? = { null }
     var signInError: Exception? = null
     var beforeSignOut: suspend () -> Unit = {}
 
     /** Runs before each account read is answered, with the read's number from 1. */
     var beforeRead: suspend (Int) -> Unit = {}
+
+    /** Runs once the server has read the account, while its answer is on the way. */
+    var afterRead: suspend (Int) -> Unit = {}
 
     /** Every call, in order. */
     val calls = mutableListOf<String>()
@@ -74,8 +89,9 @@ class FakeAuthGateway(vararg accounts: AccountVector) : AuthGateway {
     override val metadataReader = object : AccountMetadataReader {
         override suspend fun readAccount(): AccountMetadata {
             calls += "read"
-            beforeRead(++reads)
-            return store(checkNotNull(signedIn)).readAccount()
+            val read = ++reads
+            beforeRead(read)
+            return store(checkNotNull(signedIn)).readAccount().also { afterRead(read) }
         }
     }
 
@@ -130,7 +146,12 @@ class FakeAuthGateway(vararg accounts: AccountVector) : AuthGateway {
 }
 
 /** An [AppSession] over the real unlock, on one thread, with a clock the test moves. */
-class SessionHarness(val scope: CoroutineScope, val gateway: FakeAuthGateway, val biometrics: FakeBiometricStore = FakeBiometricStore()) {
+class SessionHarness(
+    val scope: CoroutineScope,
+    val gateway: FakeAuthGateway,
+    val biometrics: FakeBiometricStore = FakeBiometricStore(),
+    val copy: FakeKeyRecordStorage = FakeKeyRecordStorage(),
+) {
     var time: Duration = 5.minutes
 
     /** Keys and tickets every unlock returned, whether or not the session kept them. */
@@ -153,7 +174,7 @@ class SessionHarness(val scope: CoroutineScope, val gateway: FakeAuthGateway, va
     val session = AppSession(gateway, scope, ::unlock, { time }, {
         beforeDerivation()
         vaultDerivation
-    }, { autoLockAfter(it) }, oauthRequest, biometrics, { accountData })
+    }, { autoLockAfter(it) }, oauthRequest, biometrics, copy, { accountData })
     val state get() = session.state.value
     val screen get() = state.screen
     val heldKeys: MasterKey? get() = session.keyHolder.keys

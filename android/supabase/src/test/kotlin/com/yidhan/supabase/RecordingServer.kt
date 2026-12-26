@@ -6,6 +6,7 @@ import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.MemoryOAuthRequestStore
 import com.yidhan.core.session.OAuthRequestStore
 import com.yidhan.core.vault.AccountVector
+import com.yidhan.core.vault.KeyRecordStorage
 import com.yidhan.core.vault.PassphraseUnlock
 import com.yidhan.core.vault.vaultDerivation
 import io.ktor.client.engine.mock.MockEngine
@@ -373,4 +374,7 @@ fun CoroutineScope.appSession(
     now: () -> Duration = { 0.seconds },
     oauthRequest: OAuthRequestStore = MemoryOAuthRequestStore(),
     accountData: () -> AccountData? = { null },
-) = AppSession(gateway, this, unlock::unlock, now, { vaultDerivation }, oauthRequest = oauthRequest, accountData = accountData)
+    keyRecords: KeyRecordStorage? = null,
+) = AppSession(
+    gateway, this, unlock::unlock, now, { vaultDerivation }, oauthRequest = oauthRequest, keyRecords = keyRecords, accountData = accountData,
+)

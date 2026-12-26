@@ -23,6 +23,7 @@ import com.yidhan.core.session.AppSession
 import com.yidhan.core.settings.AppSettings
 import com.yidhan.core.store.TestAccountSetting
 import com.yidhan.core.vault.PassphraseUnlock
+import com.yidhan.supabase.PreferencesKeyRecordStorage
 import com.yidhan.supabase.PreferencesOAuthRequestStore
 import com.yidhan.supabase.PreferencesSessionStorage
 import com.yidhan.supabase.SupabaseAuthGateway
@@ -55,7 +56,7 @@ open class YidhanApplication : Application(), Configuration.Provider {
     /** Open, so a test can put its own in. */
     open val session: AppSession by lazy {
         AppSession(
-            gateway = gateway,
+            server = gateway,
             scope = scope,
             unlocker = { passphrase, reader -> PassphraseUnlock(derivation()).unlock(passphrase, reader) },
             // Counts while the phone sleeps, and does not move when the clock is set.
@@ -64,6 +65,7 @@ open class YidhanApplication : Application(), Configuration.Provider {
             autoLockAfter = { settings.autoLock(it).after },
             oauthRequest = PreferencesOAuthRequestStore(this),
             biometrics = KeystoreBiometricStore(this, biometricPrompter),
+            keyRecords = PreferencesKeyRecordStorage(this),
             accountData = { notes },
         )
     }
@@ -85,7 +87,12 @@ open class YidhanApplication : Application(), Configuration.Provider {
             SyncedNotes(
                 this, session.keyHolder, testAccount, scope, ::servers, gateway.schemaVersionReader, ::isOnline,
                 isSignedIn = { session.state.value.user?.id == it }, WorkManagerSends(this),
-            ).also { watchNetwork(it::connectionChanged) }
+            ).also { notes ->
+                watchNetwork { isOnline ->
+                    if (isOnline) session.connectionReturned()
+                    notes.connectionChanged(isOnline)
+                }
+            }
         }
     }
 

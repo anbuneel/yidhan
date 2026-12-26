@@ -20,6 +20,7 @@ import com.yidhan.core.library.noteId
 import com.yidhan.core.library.toJson
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.AuthGateway
+import com.yidhan.core.session.AuthGatewayException
 import com.yidhan.core.store.TestAccountSetting
 import com.yidhan.core.store.writeOf
 import com.yidhan.core.sync.LiveEvent
@@ -32,6 +33,7 @@ import com.yidhan.core.sync.SessionEndedException
 import com.yidhan.core.sync.SyncFailure
 import com.yidhan.core.sync.SyncFailureException
 import com.yidhan.core.vault.AccountVector
+import com.yidhan.core.vault.KeyRecordStorage
 import com.yidhan.core.vault.webAccount
 import com.yidhan.store.LocalNoteDatabase
 import com.yidhan.store.sync.queueCounts
@@ -102,7 +104,19 @@ class MemoryServer(override val userId: LowercaseUuid) : PullServer, NoteWriteSe
     var opened = 0
         private set
 
+    /** What the session has every request wait for (`AuthGateway.beforeRequests`). */
+    @Volatile
+    var beforeRequests: suspend () -> Unit = {}
+
+    /** As the real client says it to sync (`SyncRequests`). */
+    private suspend fun askFirst() = try {
+        beforeRequests()
+    } catch (error: AuthGatewayException) {
+        throw if (error.reason == AuthGatewayException.Reason.SESSION_REJECTED) SessionEndedException() else SyncFailureException(SyncFailure.noAnswer())
+    }
+
     override fun events(): Flow<LiveEvent> = channelFlow {
+        askFirst()
         if (hasEnded) throw SessionEndedException()
         if (isDown) throw SyncFailureException(SyncFailure.noAnswer())
         opened++
@@ -152,6 +166,7 @@ class MemoryServer(override val userId: LowercaseUuid) : PullServer, NoteWriteSe
     }
 
     private suspend fun <R> answer(body: () -> R): R {
+        askFirst()
         requests.incrementAndGet()
         holding?.await()
         if (hasEnded) throw SessionEndedException()
@@ -224,6 +239,8 @@ class EditingApp(
     /** Signed in from before. */
     isRemembered: Boolean = false,
     gateway: AuthGateway = AccountGateway(account, isRemembered),
+    /** The copy of the key records on this phone. */
+    keyRecords: KeyRecordStorage? = null,
 ) {
     val rows by lazy { LibraryRows(account) }
     val letters = FakeLetterServer()
@@ -241,7 +258,12 @@ class EditingApp(
 
     /** What that way reads. */
     var readOnly: () -> PulledRows = { rows.two() }
-    val session: AppSession = testSession(account, scope, gateway, accountData = { notes }) { 5.seconds }
+    val session: AppSession = testSession(account, scope, gateway, accountData = { notes }, keyRecords = keyRecords) { 5.seconds }
+
+    init {
+        server.beforeRequests = { gateway.beforeRequests() }
+    }
+
     val notes: SyncedNotes = SyncedNotes(
         context, session.keyHolder, TestAccountSetting(account.userId.takeIf { mayEdit }), scope,
         { SyncServers(server, server, server, letters) }, { schema.also { schemaReads++ } }, ::isOnline,
@@ -268,6 +290,7 @@ class EditingApp(
 
     fun goOnline(isOnline: Boolean) {
         this.isOnline = isOnline
+        if (isOnline) session.connectionReturned()
         notes.connectionChanged(isOnline)
     }
 
