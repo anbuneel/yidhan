@@ -148,9 +148,21 @@ service worker guard red. It gets no E2E secrets, so the signed-in cases skip.
 
 ### e2e
 
-The full browser suite — `npm run e2e`, 97 tests across 10 specs, run on Desktop Chrome
-and Pixel 5 for 194 runs. It runs on every push to `main` and on every PR that the scope rule does
-not skip (**Workflow Behavior**), and a red spec fails the build.
+The full browser suite, `npm run e2e`, on Desktop Chrome and Pixel 5: 650 runs on
+2026-12-26. It runs on every push to `main` and on every PR that the scope rule does not
+skip (**Workflow Behavior**), and a red spec fails the build.
+
+**Four shards, each on its own runner** (`e2e (1/4)` to `e2e (4/4)`). Playwright splits the
+tests between them by count, about 163 each, so the suite takes about 4 minutes of wall
+time where one runner took 12. The total is written three times in the job (the matrix, the
+name, `--shard`); `src/test/ciScope.test.ts` fails if they differ. `ci-passed` needs all four.
+
+**Each shard has its own test account, or none.** Shard N reads `E2E_TEST_EMAIL_N`,
+`E2E_TEST_PASSWORD_N` and `E2E_TEST_PASSPHRASE_N`. Two shards on one account would delete
+each other's notes: `globalTeardown` removes what the account created since its shard
+began. With some accounts set and not its own, a shard fails. The unnumbered secrets are
+never passed to a test. As of 2026-12-26 no account is set, so CI runs no authenticated
+test. See `docs/setup/e2e-testing-setup.md`.
 
 **It is not gated on any secret.** `src/lib/supabase.ts` throws without a URL and anon
 key, so the app cannot boot without them, but the unauthenticated half of the suite makes
@@ -162,12 +174,12 @@ first-time contributor's PR therefore get the same gating suite as the maintaine
 (`DECISIONS.md`, 2026-09-08).
 
 Real secrets, when set, override the placeholders. The tests using the `authenticatedPage`
-fixture additionally need `E2E_TEST_EMAIL`, `E2E_TEST_PASSWORD` and `E2E_TEST_PASSPHRASE`;
-without all three they skip cleanly. The passphrase is what carries the fixture past the
+fixture additionally need the shard's `E2E_TEST_EMAIL_N`, `E2E_TEST_PASSWORD_N` and
+`E2E_TEST_PASSPHRASE_N`; without all three they skip cleanly. The passphrase is what carries the fixture past the
 vault gate — every account is end-to-end encrypted, so sign-in alone reaches
 `PassphraseUnlock`, not the library.
 
-The test account has to be provisioned by hand once, including creating its vault. The
+Each test account has to be provisioned by hand once, including creating its vault. The
 fixture unlocks a vault; it will not create one. See `docs/setup/e2e-testing-setup.md`.
 
 **The failure report is not uploaded from a credentialed run.** A Playwright report
@@ -376,6 +388,8 @@ only app files, docs, unit-test files and `.github/` deploys nothing. Any doubt 
 
 ## History
 
+- **2026-12-26**: `e2e` runs in four shards, each with its own test account or none. It was
+  the whole wait of a web PR: 12 minutes on one runner, while every other job ended within 4.
 - **2026-12-26**: A PR that changes `android.yml` or `ios.yml` beside app files skips the web
   jobs. No web job reads them, and each workflow runs itself when it changes.
 - **2026-12-26**: `deploy-web.yml` deploys the web, and only when a push to `main` changes a

@@ -217,6 +217,40 @@ describe('a push to main that deploys the web', () => {
   });
 });
 
+describe('the sharded jobs in ci.yml', () => {
+  const workflow = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8');
+  const job = (name: string) => {
+    const start = workflow.indexOf(`\n  ${name}:\n`);
+    expect(start, name).toBeGreaterThan(-1);
+    const next = workflow.slice(start + 1).search(/\n {2}[a-z][a-z-]*:\n/);
+    return workflow.slice(start, next === -1 ? undefined : start + 1 + next);
+  };
+
+  // A wrong total skips tests or runs them twice, and the suite stays green.
+  it.each([
+    ['full-tests', 3],
+    ['e2e', 4],
+  ])('%s names its shard total the same way three times', (name, total) => {
+    const text = job(name as string);
+    const shards = Array.from({ length: total as number }, (_, i) => i + 1).join(', ');
+    expect(text).toContain(`shard: [${shards}]`);
+    expect(text).toContain(`name: ${name} (\${{ matrix.shard }}/${total})`);
+    expect(text).toContain(`--shard=\${{ matrix.shard }}/${total}`);
+    expect(text.match(/--shard=/g)).toHaveLength(1);
+  });
+
+  // Two shards on one account delete each other's notes in globalTeardown.
+  it('gives each e2e shard its own account and never the unnumbered one', () => {
+    const text = job('e2e');
+    for (const key of ['EMAIL', 'PASSWORD', 'PASSPHRASE']) {
+      expect(text).toContain(`E2E_TEST_${key}: \${{ secrets[format('E2E_TEST_${key}_{0}', matrix.shard)] }}`);
+      expect(text).not.toMatch(new RegExp(`E2E_TEST_${key}: \\$\\{\\{ secrets\\.E2E_TEST_${key} \\}\\}`));
+    }
+    for (const shard of [1, 2, 3, 4]) expect(text).toContain(`secrets.E2E_TEST_PASSWORD_${shard} != ''`);
+    expect(text).not.toContain("secrets.E2E_TEST_PASSWORD_5");
+  });
+});
+
 describe('the changed files git reports', () => {
   let cwd: string;
   const git = (...args: string[]) =>
