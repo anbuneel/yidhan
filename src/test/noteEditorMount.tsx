@@ -1,6 +1,6 @@
 /**
  * The real `RichTextEditor`, mounted for the note HTML contract tests
- * (`noteHtmlContract.test.tsx` for iOS, `kotlinNoteHtml.test.tsx` for Android).
+ * (`noteHtmlContractSuite.tsx` for iOS, `kotlinNoteHtml.test.tsx` for Android).
  */
 
 import { render, waitFor } from '@testing-library/react';

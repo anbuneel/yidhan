@@ -1,0 +1,129 @@
+#!/usr/bin/env node
+/**
+ * Decides whether ci.yml's longer jobs run, and prints `full_tests=true` or `false`.
+ * Every doubt answers true: an unknown file, no file list, or a git error.
+ *
+ * - On a push to main, false skips `full-tests` and `coverage` only. Docs and iOS files
+ *   no test reads give false.
+ * - On a pull request, false skips every job but `fast-checks`. Android files, iOS files
+ *   and docs no test reads give false. A merge to main still runs the web tests for
+ *   Android files.
+ *
+ * With `--gate` it is the `ci-passed` job: it reads the other jobs' results and fails
+ * unless each one succeeded or was skipped by this rule.
+ *
+ * docs/setup/ci-workflow.md has the table. src/test/ciScope.test.ts tests the rule.
+ */
+import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
+/**
+ * Android and iOS files made from, or copied from, the web's sources. A change to one of
+ * these runs everything. src/test/ciScope.test.ts fails if a theme script writes one that
+ * is missing here.
+ */
+const COPIED_FROM_WEB = [
+  /(^|\/)[^/]*[._]generated\.[^/]+$/,
+  /^android\/app\/src\/main\/res\/drawable[^/]*\/logo_[^/]+$/,
+  /^android\/app\/src\/main\/res\/mipmap[^/]*\//,
+  /^android\/core\/src\/main\/resources\/com\/yidhan\/core\/vault\/passphrase-words\.txt$/,
+  /^ios\/Yidhan\/Assets\.xcassets\/AppIcon\.appiconset\//,
+  /^ios\/Yidhan\/Assets\.xcassets\/Logo[^/]*\.imageset\//,
+  /^ios\/YidhanCore\/Sources\/YidhanCore\/Resources\/passphrase-words\.txt$/,
+];
+
+/** Docs no test reads. Tests read README.md and PRODUCT.md. */
+function isUnreadDoc(file) {
+  if (file === 'README.md' || file === 'PRODUCT.md') return false;
+  return file.startsWith('docs/') || /^[^/]+\.md$/.test(file);
+}
+
+/** A file of a native app that the web neither writes nor reads. */
+function isUnreadAppFile(file) {
+  return (file.startsWith('android/') || file.startsWith('ios/')) && !COPIED_FROM_WEB.some((pattern) => pattern.test(file));
+}
+
+/** `files` is null when git could not list them. A rename must be listed as both paths. */
+export function needsFullTests(eventName, files) {
+  if (!files) return true;
+  if (eventName === 'push') {
+    return !files.every((file) => isUnreadDoc(file) || file.startsWith('ios/'));
+  }
+  if (eventName !== 'pull_request' || files.length === 0) return true;
+  return !files.every((file) => isUnreadDoc(file) || isUnreadAppFile(file));
+}
+
+/** The jobs `full_tests=false` skips on every event, and the ones it skips on a pull request only. */
+const SKIPPED_BY_RULE = ['full-tests', 'coverage'];
+const SKIPPED_ON_A_PR = ['database', 'service-worker', 'perf', 'e2e'];
+
+/**
+ * The jobs that keep `ci-passed` from passing. `needs` is the workflow's `needs` context:
+ * job name to `{ result }`. A job passes if it succeeded, or if it was skipped and this
+ * rule is what skipped it. A failed, cancelled or otherwise skipped job is named.
+ */
+export function gateFailures({ eventName, fullTests, needs }) {
+  const jobs = Object.entries(needs ?? {});
+  if (jobs.length === 0) return ['no jobs'];
+  const skipped = fullTests === 'false';
+  const maySkip = (job) =>
+    skipped && (SKIPPED_BY_RULE.includes(job) || (eventName === 'pull_request' && SKIPPED_ON_A_PR.includes(job)));
+  return jobs
+    .filter(([job, { result }]) => result !== 'success' && !(result === 'skipped' && maySkip(job)))
+    .map(([job]) => job);
+}
+
+function git(cwd, ...args) {
+  const run = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  return run.status === 0 ? run.stdout : null;
+}
+
+/**
+ * The files a run changes, or null. Asks git, not the event: GitHub leaves the per-commit
+ * file lists out of the push event it gives Actions.
+ *
+ * A pull request run checks out GitHub's merge of the branch into main, so the first
+ * parent is main and the difference is what the merge would change. The second parent
+ * must be the pull request's head, or this is not that merge. ci.yml checks out two
+ * commits deep so that both parents are there.
+ */
+export function changedFiles({ eventName, before, prHead, cwd }) {
+  let base;
+  if (eventName === 'push') {
+    if (!before || git(cwd, 'fetch', '--quiet', '--depth=1', 'origin', before) === null) return null;
+    base = before;
+  } else {
+    if (!prHead || git(cwd, 'rev-parse', '--verify', '--quiet', 'HEAD^2')?.trim() !== prHead) return null;
+    base = 'HEAD^1';
+  }
+  const out = git(cwd, 'diff', '--name-only', '--no-renames', '-z', base, 'HEAD');
+  return out === null ? null : out.split('\0').filter(Boolean);
+}
+
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (isMain && process.argv.includes('--gate')) {
+  let needs = null;
+  try {
+    needs = JSON.parse(process.env.NEEDS ?? '');
+  } catch {
+    // Reported below as "no jobs".
+  }
+  for (const [job, { result }] of Object.entries(needs ?? {})) console.log(`${job}: ${result}`);
+  const failed = gateFailures({ eventName: process.env.GITHUB_EVENT_NAME, fullTests: process.env.FULL_TESTS, needs });
+  if (failed.length > 0) {
+    console.log(`::error::Not passed: ${failed.join(', ')}`);
+    process.exit(1);
+  }
+  console.log('Every job passed, or was skipped by scripts/ci-scope.mjs.');
+} else if (isMain) {
+  const eventName = process.env.GITHUB_EVENT_NAME;
+  const files = changedFiles({
+    eventName,
+    before: process.env.BEFORE,
+    prHead: process.env.PR_HEAD,
+    cwd: process.cwd(),
+  });
+  console.error(files ? `${files.length} changed files` : 'Could not list the changed files.');
+  console.log(`full_tests=${needsFullTests(eventName, files)}`);
+}

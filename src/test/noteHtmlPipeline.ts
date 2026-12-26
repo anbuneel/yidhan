@@ -4,7 +4,7 @@
  * as `createEncryptedNote` and `updateEncryptedNote` run them before encrypting.
  *
  * Used by `scripts/note-html-corpus.mjs` to write the iOS corpus, and by
- * `src/components/noteHtmlContract.test.tsx`, which checks that these extensions give the
+ * `src/test/noteHtmlContractSuite.tsx`, which checks that these extensions give the
  * same schema and the same HTML as the real `RichTextEditor`. If the editor's extension
  * list changes, that test fails until this list matches it.
  *
@@ -120,7 +120,7 @@ export type EditStep =
 /**
  * A copy of `isMarkdownClipboardText` and `handlePaste` in `RichTextEditor.tsx`, which are
  * not exported. The headless editor needs them to paste as the app does. The contract
- * test (`noteHtmlContract.test.tsx`) runs every paste case in the real `RichTextEditor`
+ * test (`noteHtmlContractSuite.tsx`) runs every paste case in the real `RichTextEditor`
  * too and fails if the two disagree.
  */
 function isMarkdownClipboardText(text: string): boolean {
