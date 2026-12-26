@@ -1,12 +1,14 @@
 package com.yidhan.core.session
 
 import com.yidhan.core.session.SessionState.Screen
+import com.yidhan.core.vault.RecoveryVector
 import com.yidhan.core.vault.webAccount
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonObject
 
@@ -139,6 +141,24 @@ class OAuthSignInTest {
         assertEquals(Screen.LOCKED, screen)
     }
 
+    @Test
+    fun `a callback on the recovery-key screens is ignored, and the held-back keys stay`() = sessionTest(RecoveryVector.account) {
+        gateway.codes[CODE] = RecoveryVector.account.name
+        signedIn(RecoveryVector.account)
+        session.useRecoveryKey()
+        assertIgnored { session.handleSignInCallback(callback()).join() }
+        session.unlockWithRecoveryKey(RecoveryVector.recoveryKeyText).join()
+        assertEquals(Screen.NEW_PASSPHRASE, screen)
+        val recovery = session.recovery
+        assertIgnored {
+            session.handleSignInCallback(callback(OTHER_CODE)).join()
+            session.returnedToApp()
+        }
+        assertSame(recovery, session.recovery)
+        assertEquals(false, recovery?.keys?.master?.isWiped)
+        session.cancelRecovery()
+    }
+
     // Starting one
 
     @Test
@@ -158,7 +178,7 @@ class OAuthSignInTest {
         assertEquals(1, opened.size)
         assertEquals(Screen.UNLOCKED, screen)
 
-        val none = AppSession(null, scope, { _, _ -> error("not used") }, { time })
+        val none = AppSession(null, scope, { _, _ -> error("not used") }, { time }, { error("not used") })
         none.signIn(OAuthProvider.GOOGLE) { opened.add(it) }.join()
         none.handleSignInCallback(callback()).join()
         none.returnedToApp()
@@ -226,6 +246,24 @@ class OAuthSignInTest {
             session.handleSignInCallback(callback()).join()
             assertEquals(Screen.NEEDS_WEB_SETUP, screen)
         }
+    }
+
+    @Test
+    fun `a recovery key works after a browser sign-in, and holds the keys back`() = sessionTest(RecoveryVector.account) {
+        session.start().join()
+        tap().join()
+        gateway.codes[CODE] = RecoveryVector.account.name
+        session.handleSignInCallback(callback()).join()
+        session.returnedToApp()
+        assertEquals(SessionState(Screen.LOCKED, SignedInUser(RecoveryVector.account.userId), hasRecoveryKey = true), state)
+        session.useRecoveryKey()
+        session.unlockWithRecoveryKey(RecoveryVector.recoveryKeyText).join()
+        assertEquals(Screen.NEW_PASSPHRASE, screen)
+        assertNull(heldKeys)
+        val passphrase = RecoveryVector.newPassphrase
+        session.saveNewPassphrase(passphrase.toCharArray(), passphrase.toCharArray()).join()
+        assertEquals(Screen.UNLOCKED, screen)
+        session.lock()
     }
 
     @Test

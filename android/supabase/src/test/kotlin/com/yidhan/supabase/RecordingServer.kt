@@ -21,6 +21,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -34,6 +35,9 @@ const val PASSWORD = "fake-password"
 
 /** One request as it went out. */
 class Recorded(val line: String, val authorization: String?, val headers: String, val body: String) {
+    /** The table a `GET` reads, or null for any other request. */
+    val table get() = Regex("GET /rest/v1/(\\w+)\\?.*").matchEntire(line)?.groupValues?.get(1)
+
     override fun toString() = line
 }
 
@@ -50,13 +54,16 @@ sealed interface Scripted {
 }
 
 /**
- * A Supabase auth server in memory, behind the real gateway. Every request the gateway sends
+ * A Supabase project in memory, its auth server and its tables, behind the real gateway. Every request the gateway sends
  * is recorded here and none reaches a network. What a client that only reads may send is a
  * list: a request that is not on it is a violation, is refused, and shows in [violations].
  * A test that means to write sets [writesAllowed].
  */
 class RecordingServer(vararg accounts: AccountVector) {
-    class Account(val userId: String, var metadata: JsonObject)
+    class Account(val userId: String, var metadata: JsonObject) {
+        /** Rows by table, in any order. */
+        val tables = mutableMapOf<String, List<JsonObject>>()
+    }
 
     /** By email, which is the test account's name. */
     private val accounts = accounts.associate { it.name to Account(it.userId.value, it.metadata) }
@@ -82,7 +89,7 @@ class RecordingServer(vararg accounts: AccountVector) {
 
     fun account(name: String) = accounts.getValue(name)
 
-    /** How the next requests that start with [line] are answered, in order. */
+    /** How the next requests with this [line], or for this table, are answered, in order. */
     @Synchronized
     fun script(line: String, vararg replies: Scripted) {
         scripts.getOrPut(line, ::ArrayDeque).addAll(replies)
@@ -132,14 +139,14 @@ class RecordingServer(vararg accounts: AccountVector) {
             (content as? TextContent)?.text.orEmpty(),
         ).also {
             recorded += it
-            if (it.line !in READ_ONLY && !(writesAllowed && it.line == PUT_USER)) violations += it.line
+            if (it.line !in READ_ONLY && it.table !in TABLES && !(writesAllowed && it.line == PUT_USER)) violations += it.line
         }
     }
 
     @Synchronized
     private fun answer(request: Recorded): Pair<Int, JsonElement> {
         if (request.line in violations) return error(403, "violation", "refused by the recorder")
-        return when (val script = scripts[request.line]?.removeFirstOrNull()) {
+        return when (val script = scripts[request.table ?: request.line]?.removeFirstOrNull()) {
             is Scripted.Reply -> error(script.status, script.code, script.message)
             Scripted.NoConnection -> throw IOException("no connection to $HOST")
             Scripted.LoseTheAnswer -> {
@@ -185,8 +192,27 @@ class RecordingServer(vararg accounts: AccountVector) {
                 refreshTokens.values.removeAll { it === account }
                 204 to JsonObject(emptyMap())
             } ?: error(403, "bad_jwt", "invalid JWT")
-            else -> error(404, "not_found", "no route")
+            else -> bearer?.let { 200 to JsonArray(rows(it.tables[request.table].orEmpty(), request.line)) }
+                ?: error(401, "PGRST301", "JWT expired")
         }
+    }
+
+    /** PostgREST for the pull's queries. An unknown parameter fails the test. */
+    private fun rows(stored: List<JsonObject>, line: String): List<JsonObject> {
+        val query = Url("https://$HOST${line.removePrefix("GET ")}").parameters
+        val order = query["order"].orEmpty().split(",").map { it.removeSuffix(".asc") }
+        fun JsonObject.key() = order.joinToString("|") { getValue(it).jsonPrimitive.content }
+        var after = ""
+        for ((name, values) in query.entries()) when (name) {
+            "select", "order", "limit" -> Unit
+            "id" -> after = values.single().removePrefix("gt.")
+            "or" -> after = checkNotNull(Regex("""\(note_id\.gt\.(.+),and\(note_id\.eq\.\1,tag_id\.gt\.(.+)\)\)""").matchEntire(values.single()))
+                .destructured.let { (note, tag) -> "$note|$tag" }
+            else -> error("unknown parameter $name")
+        }
+        // As the project is set up, never more than 1000 at once.
+        val limit = minOf(checkNotNull(query["limit"]).toInt(), 1000)
+        return stored.sortedBy { it.key() }.filter { it.key() > after }.take(limit)
     }
 
     private fun issue(account: Account): Pair<Int, JsonElement> {
@@ -222,6 +248,7 @@ class RecordingServer(vararg accounts: AccountVector) {
         const val GET_USER = "GET /auth/v1/user"
         const val PUT_USER = "PUT /auth/v1/user"
         const val LOGOUT = "POST /auth/v1/logout?scope=global"
+        private val TABLES = setOf("notes", "tags", "note_tags")
         private val READ_ONLY = setOf(SIGN_IN, EXCHANGE, REFRESH, GET_USER, LOGOUT)
     }
 }
@@ -243,4 +270,4 @@ fun CoroutineScope.appSession(
     gateway: SupabaseAuthGateway,
     now: () -> Duration = { 0.seconds },
     oauthRequest: OAuthRequestStore = MemoryOAuthRequestStore(),
-) = AppSession(gateway, this, unlock::unlock, now, oauthRequest = oauthRequest)
+) = AppSession(gateway, this, unlock::unlock, now, { vaultDerivation }, oauthRequest = oauthRequest)

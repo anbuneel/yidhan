@@ -11,9 +11,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val session = (application as YidhanApplication).session
+        val app = application as YidhanApplication
         setContent {
-            YidhanTheme { SessionRoot(session) }
+            YidhanTheme { SessionRoot(app.session, app.library) }
         }
     }
 

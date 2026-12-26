@@ -55,14 +55,14 @@ is `testDebugUnitTest`.
 
 ## Golden vectors
 
-`core/crypto` must produce the same bytes as `src/lib/`. The files are in
+`core` must produce the same bytes as `src/lib/`. The files are in
 `tests/contract-fixtures/`; `docs/setup/ios-build.md` describes the web and Swift ones.
 
 | File | Written by | Read by |
 |---|---|---|
-| `web-vectors.json` | `npm run vectors:generate` | `ContractVectorTest.kt`, `CryptoRefusalTest.kt`, the tests in `core/vault`, and the Swift tests |
-| `swift-vectors.json` | the Swift tests | `ContractVectorTest.kt`, `VaultVectorTest.kt` and the web |
-| `kotlin-vectors.json` | `KotlinVectorTest.kt`, with the vault accounts from `VaultKotlinVectors.kt` | `src/lib/__tests__/kotlinVectors.test.ts` |
+| `web-vectors.json` | `npm run vectors:generate` | `ContractVectorTest.kt`, `CryptoRefusalTest.kt`, the tests in `core/vault`, `core/letters` and `core/backup`, and the Swift tests |
+| `swift-vectors.json` | the Swift tests | `ContractVectorTest.kt`, `VaultVectorTest.kt`, `LetterTest.kt`, `EncryptedBackupTest.kt` and the web |
+| `kotlin-vectors.json` | `KotlinVectorTest.kt`, with the vault accounts from `VaultKotlinVectors.kt` and the letters and backups from `LetterBackupKotlinVectors.kt` | `src/lib/__tests__/kotlinVectors.test.ts` and `KotlinVectorTests.swift` |
 
 `KotlinVectorTest` fails when its file is stale. The file takes its note text and titles from
 the web's, so rewrite the web file first, then this one:
@@ -126,9 +126,11 @@ They are in the Supabase dashboard, under Project Settings > API. The host has n
 The environment variables `YIDHAN_SUPABASE_HOST` and `YIDHAN_SUPABASE_ANON_KEY` win over the
 file. Use a test account, not your real one.
 
-The tests in `supabase/` never reach a network. `RecordingServer` is an auth server in memory
-behind the real gateway. It records every request and refuses any that is not on its list of
-reads, so a test fails when signing in or unlocking writes something.
+The tests in `supabase/` never reach a network. `RecordingServer` is a Supabase project in
+memory, its auth server and tables, behind the real gateway. It records every request and
+refuses any that is not on its list of reads, so a test fails when signing in, unlocking or
+loading the library writes something. `VaultWriteTest` allows writes, for the migration, the
+key-check upgrade and a recovery's new passphrase.
 
 ## Run on the emulator
 
@@ -155,14 +157,18 @@ times, then Developer options > USB debugging. Connect it and press Run.
 Debug builds install a second icon, **Yidhan gallery**, for screens checked by eye. They
 live in `android/app/src/debug/`, so release builds do not have them. Add one to `entries`
 in `GalleryActivity.kt`; the note renderer's are in `RendererSamples.kt`, the sign-in and
-unlock screens in `SessionSamples.kt`. Tests of debug
+unlock screens in `SessionSamples.kt`, the library in `LibrarySamples.kt`. Tests of debug
 code go in `src/testDebug/kotlin`.
 
 Tests that need Android itself, such as Compose layout, use Robolectric. Its first run
 downloads one Android jar per version tested (100 to 200 MB each) to `~/.m2`. `RendererTest`
 also draws every renderer sample, in light and dark, to PNGs in
 `android/app/build/outputs/renderer-gallery/`, so a cloud session can look at them.
-`SessionScreensTest` does the same in `session-gallery/`.
+`SessionScreensTest` does the same in `session-gallery/`, and `LibraryScreenTest` in
+`library-gallery/`.
+
+Every window has `FLAG_SECURE`, the gallery's too, so a screenshot of the emulator or a phone
+is blank. Use the PNGs above.
 
 ## Fonts
 

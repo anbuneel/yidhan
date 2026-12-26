@@ -15,6 +15,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import com.yidhan.app.MainActivity
 import com.yidhan.app.YidhanApplication
+import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.AuthGateway
 import com.yidhan.core.session.OAuthCallback
@@ -52,14 +53,16 @@ class OAuthTestApplication : YidhanApplication() {
     override val session by lazy {
         val account = webAccount("migrated")
         val gateway = object : AuthGateway {
-            override val metadataReader = FakeAccountStore(account.userId, account.metadata)
+            private val store = FakeAccountStore(account.userId, account.metadata)
+            override val metadataReader = store
+            override fun metadataStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean) = store
             override suspend fun restoreSession(): SignedInUser? = null
             override suspend fun signIn(email: String, password: String) = error("not used")
             override fun authorizeUrl(request: OAuthRequest) = "https://auth.example.test/${request.provider.id}"
             override suspend fun signIn(code: String, request: OAuthRequest) = SignedInUser(account.userId).also { codes += code }
             override suspend fun signOut() = Unit
         }
-        AppSession(gateway, CoroutineScope(Dispatchers.Main.immediate), { _, _ -> error("not used") }, { 5.seconds })
+        AppSession(gateway, CoroutineScope(Dispatchers.Main.immediate), { _, _ -> error("not used") }, { 5.seconds }, { error("not used") })
     }
 }
 

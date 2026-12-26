@@ -117,6 +117,28 @@ internal class AuthSessions(
         }
     }
 
+    /**
+     * Sends [request] with the session's token. If the server refuses the token, refreshes once
+     * and sends it again: the phone's clock may run slow, or the token ran out on the way. A
+     * token made a moment ago and refused too ends the session: the user is gone or banned.
+     */
+    suspend fun send(
+        /** Whose session it must be. Null for whoever is signed in. */
+        userId: LowercaseUuid? = null,
+        isRefused: (AuthReply) -> Boolean = AuthReply::isRefused,
+        request: suspend (accessToken: String) -> AuthReply,
+    ): AuthReply {
+        val session = live()
+        if (userId != null && session.userId != userId) throw accountChanged()
+        val first = request(session.accessToken)
+        if (!isRefused(first)) return first
+        val renewed = refresh(session)
+        val second = request(renewed.accessToken)
+        if (!isRefused(second)) return second
+        end(renewed)
+        throw sessionRejected()
+    }
+
     private fun accountChanged() = VaultProcedureException(VaultProcedureException.Reason.ACCOUNT_CHANGED)
 
     private companion object {

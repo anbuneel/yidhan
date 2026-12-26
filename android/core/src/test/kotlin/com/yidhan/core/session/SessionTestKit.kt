@@ -3,17 +3,26 @@ package com.yidhan.core.session
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.crypto.MasterKey
 import com.yidhan.core.crypto.uuid
+import com.yidhan.core.session.SessionState.Screen
 import com.yidhan.core.vault.AccountMetadata
 import com.yidhan.core.vault.AccountMetadataReader
+import com.yidhan.core.vault.AccountMetadataStore
 import com.yidhan.core.vault.AccountVector
 import com.yidhan.core.vault.PassphraseUnlock
+import com.yidhan.core.vault.VaultProcedureException
 import com.yidhan.core.vault.passphraseUnlock
+import com.yidhan.core.vault.readAccountOf
+import com.yidhan.core.vault.vaultDerivation
 import com.yidhan.core.vault.webAccount
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
 
 // Every email, password, passphrase and id here is fake.
 
@@ -49,6 +58,10 @@ class FakeAuthGateway(vararg accounts: AccountVector) : AuthGateway {
     private var reads = 0
 
     fun store(name: String) = stores.getValue(name)
+    /** Runs before each write is sent, before the session is asked whether it may. */
+    var beforeWrite: suspend () -> Unit = {}
+
+    /** Every patch sent, landed or not. */
     val writes get() = stores.values.flatMap { it.writes }
 
     /** The stored session a relaunch finds. */
@@ -62,6 +75,17 @@ class FakeAuthGateway(vararg accounts: AccountVector) : AuthGateway {
             calls += "read"
             beforeRead(++reads)
             return store(checkNotNull(signedIn)).readAccount()
+        }
+    }
+
+    override fun metadataStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean) = object : AccountMetadataStore {
+        override suspend fun readAccount() = metadataReader.readAccountOf(userId)
+
+        override suspend fun writeMetadata(patch: JsonObject) {
+            calls += "write"
+            beforeWrite()
+            if (!mayWrite()) throw VaultProcedureException(VaultProcedureException.Reason.DISCARDED)
+            store(checkNotNull(signedIn)).writeMetadata(patch)
         }
     }
 
@@ -111,7 +135,14 @@ class SessionHarness(val scope: CoroutineScope, val gateway: FakeAuthGateway) {
     var beforeResult: suspend () -> Unit = {}
 
     val oauthRequest = MemoryOAuthRequestStore()
-    val session = AppSession(gateway, scope, ::unlock, { time }, oauthRequest = oauthRequest)
+
+    /** The follow-ups and the recovery wait here before Argon2id. */
+    var beforeDerivation: suspend () -> Unit = {}
+
+    val session = AppSession(gateway, scope, ::unlock, { time }, {
+        beforeDerivation()
+        vaultDerivation
+    }, oauthRequest = oauthRequest)
     val state get() = session.state.value
     val screen get() = state.screen
     val heldKeys: MasterKey? get() = session.keyHolder.keys
@@ -122,6 +153,9 @@ class SessionHarness(val scope: CoroutineScope, val gateway: FakeAuthGateway) {
         beforeResult()
         return outcome
     }
+
+    /** Waits for everything the session started, the follow-ups included. */
+    suspend fun settled() = scope.coroutineContext.job.children.toList().joinAll()
 
     suspend fun signedIn(account: AccountVector) = apply {
         session.start().join()
@@ -145,5 +179,16 @@ val otherUser get() = webAccount("migrated-other-user")
 fun sessionTest(vararg accounts: AccountVector = arrayOf(migrated), body: suspend SessionHarness.() -> Unit) = runBlocking {
     SessionHarness(this, FakeAuthGateway(*accounts)).body()
 }
+
+/** Every way the keys go away, by the screen it ends on. */
+val waysOut: List<Triple<String, Screen, SessionHarness.() -> Unit>> = listOf(
+    Triple("lock", Screen.LOCKED) { session.lock() },
+    Triple("sign-out", Screen.SIGN_IN) { session.signOut() },
+    Triple("auto-lock", Screen.LOCKED) {
+        session.didEnterBackground()
+        time += 1.hours
+        session.didBecomeActive()
+    },
+)
 
 val someoneElse: LowercaseUuid = uuid("0a0b0c0d-1111-4222-8333-44445555ffff")

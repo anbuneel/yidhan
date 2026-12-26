@@ -170,7 +170,9 @@ jobs:
       # The same for note HTML: every web-note-html.json case round-trips with its
       # verdict, and swift-note-html.json is checked against what the serializer writes.
       # The web side of swift-vectors.json is src/lib/__tests__/swiftVectors.test.ts, in
-      # ci.yml's test run.
+      # ci.yml's test run; the Kotlin side is :core:test in android.yml. This step also
+      # opens every vector in kotlin-vectors.json (KotlinVectorTests), so a change to what
+      # the Android app writes fails here if the iPhone could not read it.
       #
       # SearchScaleTests is skipped here and runs alone in the next step. It measures a
       # keystroke against a wall-clock limit on the main thread (50 ms), and in this
