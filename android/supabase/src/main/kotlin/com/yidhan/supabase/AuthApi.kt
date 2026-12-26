@@ -2,6 +2,8 @@ package com.yidhan.supabase
 
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.session.AuthGatewayException
+import com.yidhan.core.session.OAuthCallback
+import com.yidhan.core.session.OAuthRequest
 import com.yidhan.core.vault.AccountMetadata
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
@@ -16,6 +18,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
+import io.ktor.http.URLBuilder
 import io.ktor.http.content.TextContent
 import java.io.IOException
 import kotlinx.serialization.SerializationException
@@ -105,6 +108,17 @@ internal class AuthApi(private val configuration: SupabaseConfiguration, engine:
 
     suspend fun signIn(email: String, password: String): AuthReply =
         send(HttpMethod.Post, "token?grant_type=password", body = jsonOf("email" to email, "password" to password))
+
+    /** The page the browser opens to sign in with a provider. The app itself never requests it. */
+    fun authorizeUrl(request: OAuthRequest): String = URLBuilder("https://${configuration.host}/auth/v1/authorize").apply {
+        parameters.append("provider", request.provider.id)
+        parameters.append("redirect_to", OAuthCallback.URL)
+        parameters.append("code_challenge", request.challenge)
+        parameters.append("code_challenge_method", "s256")
+    }.buildString()
+
+    suspend fun exchange(code: String, request: OAuthRequest): AuthReply =
+        send(HttpMethod.Post, "token?grant_type=pkce", body = jsonOf("auth_code" to code, "code_verifier" to request.verifier))
 
     suspend fun refresh(refreshToken: String): AuthReply =
         send(HttpMethod.Post, "token?grant_type=refresh_token", body = jsonOf("refresh_token" to refreshToken))

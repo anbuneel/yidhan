@@ -54,9 +54,9 @@ import com.yidhan.app.theme.Theme
 // The shared look of the sign-in and vault screens (`SessionScreenStyle.swift`): the page
 // colour with no panel, and one filled button a screen. Sizes are the iPhone's, in sp.
 
-private val corner = RoundedCornerShape(8.dp)
+internal val corner = RoundedCornerShape(8.dp)
 
-private fun sans(size: Int, line: Int, color: Color, semibold: Boolean = false, align: TextAlign = TextAlign.Unspecified) = TextStyle(
+internal fun sans(size: Int, line: Int, color: Color, semibold: Boolean = false, align: TextAlign = TextAlign.Unspecified) = TextStyle(
     color = color,
     fontFamily = AppFonts.sans,
     fontSize = size.sp,

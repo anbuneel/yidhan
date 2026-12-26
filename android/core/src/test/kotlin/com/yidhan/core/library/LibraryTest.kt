@@ -12,6 +12,7 @@ import com.yidhan.core.session.waysOut
 import com.yidhan.core.vault.AccountVector
 import com.yidhan.core.vault.RecoveryVector
 import com.yidhan.core.vault.VaultProcedureException
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -100,9 +101,13 @@ class LibraryTest {
 
     @Test
     fun `a lock between the pull and the decryption shows nothing`() = sessionTest {
-        answer({ rows.two().also { session.lock() } })
+        // The answer comes on another thread, so the loop below can miss what it sees first.
+        val seen = CopyOnWriteArrayList<LibraryState>()
         val library = library()
-        val seen = mutableListOf<LibraryState>()
+        answer({
+            seen += library.state.value
+            rows.two().also { session.lock() }
+        })
         unlocked(migrated)
         val load = library.load()
         while (load.isActive) {

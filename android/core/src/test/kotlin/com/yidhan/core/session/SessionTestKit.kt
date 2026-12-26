@@ -101,6 +101,21 @@ class FakeAuthGateway(vararg accounts: AccountVector) : AuthGateway {
         return SignedInUser(store(email).userId)
     }
 
+    /** The account each code signs in. */
+    val codes = mutableMapOf<String, String>()
+    var beforeExchange: suspend () -> Unit = {}
+
+    override fun authorizeUrl(request: OAuthRequest) = "https://auth.example.test/${request.provider.id}?${request.challenge}"
+
+    override suspend fun signIn(code: String, request: OAuthRequest): SignedInUser {
+        calls += "exchange $code"
+        beforeExchange()
+        signInError?.let { throw it }
+        val name = codes[code] ?: throw AuthGatewayException(AuthGatewayException.Reason.SERVER, "bad code")
+        signedIn = name
+        return SignedInUser(store(name).userId)
+    }
+
     override suspend fun signOut() {
         calls += "signOut"
         beforeSignOut()
@@ -110,7 +125,7 @@ class FakeAuthGateway(vararg accounts: AccountVector) : AuthGateway {
 }
 
 /** An [AppSession] over the real unlock, on one thread, with a clock the test moves. */
-class SessionHarness(private val scope: CoroutineScope, val gateway: FakeAuthGateway) {
+class SessionHarness(val scope: CoroutineScope, val gateway: FakeAuthGateway) {
     var time: Duration = 5.minutes
 
     /** Keys and tickets every unlock returned, whether or not the session kept them. */
@@ -119,13 +134,15 @@ class SessionHarness(private val scope: CoroutineScope, val gateway: FakeAuthGat
     /** Runs once the keys exist and before the session gets them. */
     var beforeResult: suspend () -> Unit = {}
 
+    val oauthRequest = MemoryOAuthRequestStore()
+
     /** The follow-ups and the recovery wait here before Argon2id. */
     var beforeDerivation: suspend () -> Unit = {}
 
     val session = AppSession(gateway, scope, ::unlock, { time }, {
         beforeDerivation()
         vaultDerivation
-    })
+    }, oauthRequest = oauthRequest)
     val state get() = session.state.value
     val screen get() = state.screen
     val heldKeys: MasterKey? get() = session.keyHolder.keys

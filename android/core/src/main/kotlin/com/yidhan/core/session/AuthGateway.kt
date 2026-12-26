@@ -57,6 +57,12 @@ interface AuthGateway {
     /** Email and password sign-in (`signInWithPassword` on the web). */
     suspend fun signIn(email: String, password: String): SignedInUser
 
+    /** Where the browser starts the sign-in [request] is for. Sends nothing. */
+    fun authorizeUrl(request: OAuthRequest): String
+
+    /** Swaps a callback's [code] for a session, with the verifier of the sign-in it belongs to. */
+    suspend fun signIn(code: String, request: OAuthRequest): SignedInUser
+
     /**
      * Clears the stored session, then asks the server to end every session of the account, as
      * the web does. Never throws: a failed request still leaves this device signed out.

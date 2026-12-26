@@ -28,5 +28,21 @@
         <receiver
             android:name=".AutoLockAlarm"
             android:exported="false" />
+
+        <!-- Where the browser goes after a Google or GitHub sign-in: OAuthCallback.URL. Any
+             app or page can open it, so AppSession decides what counts. -->
+        <activity
+            android:name=".session.SignInCallbackActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="auth-callback"
+                    android:scheme="com.yidhan.app" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

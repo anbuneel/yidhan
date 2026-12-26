@@ -4,6 +4,7 @@ import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.library.NotePuller
 import com.yidhan.core.session.AuthGateway
 import com.yidhan.core.session.AuthGatewayException
+import com.yidhan.core.session.OAuthRequest
 import com.yidhan.core.session.SignedInUser
 import com.yidhan.core.vault.AccountMetadata
 import com.yidhan.core.vault.AccountMetadataReader
@@ -14,7 +15,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /**
- * [AuthGateway] over the Supabase auth server: email and password sign-in, sign-out, session
+ * [AuthGateway] over the Supabase auth server: email, Google and GitHub sign-in, sign-out, session
  * restore and a fresh read of the account. [metadataStore] and [accountSetupStore] are the
  * only ways to write; [AuthGateway] does not have the second.
  */
@@ -49,8 +50,13 @@ class SupabaseAuthGateway internal constructor(
         }
     }
 
-    override suspend fun signIn(email: String, password: String): SignedInUser {
-        val reply = api.signIn(email, password)
+    override suspend fun signIn(email: String, password: String) = signedIn(api.signIn(email, password))
+
+    override fun authorizeUrl(request: OAuthRequest) = api.authorizeUrl(request)
+
+    override suspend fun signIn(code: String, request: OAuthRequest) = signedIn(api.exchange(code, request))
+
+    private suspend fun signedIn(reply: AuthReply): SignedInUser {
         if (!reply.isSuccess) throw serverError(reply.errorMessage)
         val session = reply.session(clock())
         sessions.signedIn(session)

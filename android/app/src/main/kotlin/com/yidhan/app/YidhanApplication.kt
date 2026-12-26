@@ -12,6 +12,7 @@ import com.yidhan.core.library.Library
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.store.TestAccountSetting
 import com.yidhan.core.vault.PassphraseUnlock
+import com.yidhan.supabase.PreferencesOAuthRequestStore
 import com.yidhan.supabase.PreferencesSessionStorage
 import com.yidhan.supabase.SupabaseAuthGateway
 import com.yidhan.supabase.SupabaseConfiguration
@@ -45,6 +46,7 @@ open class YidhanApplication : Application() {
             // Counts while the phone sleeps, and does not move when the clock is set.
             now = { SystemClock.elapsedRealtime().milliseconds },
             derivation = ::derivation,
+            oauthRequest = PreferencesOAuthRequestStore(this),
         )
     }
 

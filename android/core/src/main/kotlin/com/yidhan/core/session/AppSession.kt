@@ -48,6 +48,8 @@ data class SessionState(
     val unlockNotice: UnlockNotice? = null,
     /** A sign-in, an unlock or the save of a new passphrase is running. */
     val isWorking: Boolean = false,
+    /** The provider whose browser sign-in is running. [isWorking] is true with it. */
+    val oauthProvider: OAuthProvider? = null,
     /** The unlock screen shows the recovery-key form in place of the passphrase form. */
     val usesRecoveryKey: Boolean = false,
     /**
@@ -111,6 +113,8 @@ class AppSession(
     /** Argon2id for the recovery key and the migration. Loading it may take time. */
     private val derivation: suspend () -> KeyDerivation,
     private val autoLockAfter: Duration = DEFAULT_AUTO_LOCK,
+    /** The browser sign-in the app is waiting for. Empty means every callback is ignored. */
+    private val oauthRequest: OAuthRequestStore = MemoryOAuthRequestStore(),
 ) {
     private val mutableState = MutableStateFlow(
         SessionState(if (gateway == null) SessionState.Screen.NOT_CONFIGURED else SessionState.Screen.STARTING),
@@ -125,7 +129,7 @@ class AppSession(
     /** By user, so a lockout outlasts a sign-out and never falls on another account. */
     private val lockouts = mutableMapOf<LowercaseUuid, Lockout>()
     private var epoch = 0
-    private var hasStarted = false
+    private var launch: Job? = null
     private var backgroundedAt: Duration? = null
 
     /**
@@ -134,6 +138,8 @@ class AppSession(
      */
     private var pendingSignOut: Job? = null
 
+    /** Codes that have already come back. None is looked at twice, whatever became of it. */
+    private val seenCodes = mutableSetOf<String>()
     /** The tickets of the follow-ups running now, and the run itself. */
     private var followUp: PassphraseUnlock.FollowUp? = null
     private var followUpRun: Job? = null
@@ -154,6 +160,7 @@ class AppSession(
 
     private fun nextEpoch(): Int {
         keyHolder.clear()
+        oauthRequest.clear()
         followUp?.wipe()
         followUp = null
         followUpRun?.cancel()
@@ -168,9 +175,8 @@ class AppSession(
     // Launch
 
     /** Restores a stored session. Runs once, however often it is called. */
-    fun start(): Job = run {
-        if (gateway == null || hasStarted) return@run
-        hasStarted = true
+    fun start(): Job = launch ?: run {
+        if (gateway == null) return@run
         val started = nextEpoch()
         val restored = try {
             gateway.restoreSession()
@@ -182,7 +188,7 @@ class AppSession(
         }
         if (epoch != started) return@run
         if (restored == null) showSignIn() else enterLocked(gateway, restored)
-    }
+    }.also { launch = it }
 
     // Sign-in and sign-out
 
@@ -193,16 +199,75 @@ class AppSession(
         val started = nextEpoch()
         mutableState.update { it.copy(signInError = null, isWorking = true) }
         pendingSignOut?.join()
+        if (epoch == started) finishSignIn(gateway, started) { gateway.signIn(address, password) }
+    }
+
+    /**
+     * Starts a Google or GitHub sign-in. [openBrowser] shows the address and returns false when
+     * no browser could open. The sign-in then waits for [handleSignInCallback] or, when the
+     * reader comes back without one, [returnedToApp].
+     */
+    fun signIn(provider: OAuthProvider, openBrowser: (url: String) -> Boolean): Job = run {
+        if (gateway == null || screen != SessionState.Screen.SIGN_IN || state.value.isWorking) return@run
+        val started = nextEpoch()
+        mutableState.update { it.copy(signInError = null, isWorking = true, oauthProvider = provider) }
+        pendingSignOut?.join()
         if (epoch != started) return@run
+        val request = OAuthRequest.new(provider)
+        oauthRequest.save(request)
+        if (!openBrowser(gateway.authorizeUrl(request))) {
+            oauthRequest.clear()
+            showSignInError(SignInErrorText.GENERIC)
+        }
+    }
+
+    /**
+     * The app was opened with [url], which any app or web page can do. It counts only when it is
+     * the exact callback and a browser sign-in is waiting, and that sign-in is used up by it.
+     * Anything else is ignored: nothing is sent and nothing on screen changes. A code from
+     * another sign-in fails at the server, which wants the verifier that made it.
+     */
+    fun handleSignInCallback(url: String): Job = run {
+        val callback = OAuthCallback.parse(url)
+        if (gateway == null || callback == OAuthCallback.Parsed.NotTheCallback) return@run
+        if (callback is OAuthCallback.Parsed.Code && !seenCodes.add(callback.value)) return@run
+        // Taken before the first wait, so `returnedToApp` does not cancel it.
+        val request = oauthRequest.load() ?: return@run
+        oauthRequest.clear()
+        // Android can end the process behind the browser; the callback then starts the app.
+        start().join()
+        if (screen != SessionState.Screen.SIGN_IN) return@run
+        val started = nextEpoch()
+        mutableState.update { it.copy(signInError = null, isWorking = true, oauthProvider = request.provider) }
+        when (callback) {
+            is OAuthCallback.Parsed.Code -> finishSignIn(gateway, started) { gateway.signIn(callback.value, request) }
+            else -> showSignInError(SignInErrorText.GENERIC)
+        }
+    }
+
+    /**
+     * The app's own screen is in front again. A browser sign-in still waiting for its callback
+     * was closed by the reader: it is over, nothing is said, and a late callback is ignored.
+     */
+    fun returnedToApp() {
+        if (oauthRequest.load() == null) return
+        oauthRequest.clear()
+        if (state.value.oauthProvider != null) mutableState.update { it.copy(isWorking = false, oauthProvider = null) }
+    }
+
+    private suspend fun finishSignIn(gateway: AuthGateway, started: Int, signIn: suspend () -> SignedInUser) {
         val user = try {
-            gateway.signIn(address, password)
+            signIn()
         } catch (error: Exception) {
             rethrowCancellation(error)
-            if (epoch == started) mutableState.update { it.copy(signInError = SignInErrorText.of(error), isWorking = false) }
-            return@run
+            if (epoch == started) showSignInError(SignInErrorText.of(error))
+            return
         }
         if (epoch == started) enterLocked(gateway, user)
     }
+
+    private fun showSignInError(text: String) =
+        mutableState.update { it.copy(signInError = text, isWorking = false, oauthProvider = null) }
 
     /**
      * Clears the keys and the screen first, then ends the session on the server. The returned
