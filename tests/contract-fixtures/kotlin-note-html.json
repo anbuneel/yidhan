@@ -246,6 +246,31 @@
       "htmlUtf8Hex": "3c703e613c2f703e3c68333e3c2f68333e3c703e3c2f703e"
     },
     {
+      "name": "typed/lists",
+      "html": "<p>To do</p><ul><li><p>milk</p></li><li><p><strong>bread</strong><br><strong>brown</strong></p></li></ul><p>Then</p><ol><li><p>bake</p></li><li><p>eat &nbsp;it</p></li></ol><p></p>",
+      "htmlUtf8Hex": "3c703e546f20646f3c2f703e3c756c3e3c6c693e3c703e6d696c6b3c2f703e3c2f6c693e3c6c693e3c703e3c7374726f6e673e62726561643c2f7374726f6e673e3c62723e3c7374726f6e673e62726f776e3c2f7374726f6e673e3c2f703e3c2f6c693e3c2f756c3e3c703e5468656e3c2f703e3c6f6c3e3c6c693e3c703e62616b653c2f703e3c2f6c693e3c6c693e3c703e65617420266e6273703b69743c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "typed/splitList",
+      "html": "<ol><li><p>a</p></li></ol><ol><li><p>c</p></li></ol><p></p>",
+      "htmlUtf8Hex": "3c6f6c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f6f6c3e3c6f6c3e3c6c693e3c703e633c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "typed/pastedHtml",
+      "html": "<p>aOne</p><ul><li><p><strong>x</strong></p></li><li><p>y</p></li></ul><p>quote</p><p>a<br>&nbsp; b</p><p>12b</p>",
+      "htmlUtf8Hex": "3c703e614f6e653c2f703e3c756c3e3c6c693e3c703e3c7374726f6e673e783c2f7374726f6e673e3c2f703e3c2f6c693e3c6c693e3c703e793c2f703e3c2f6c693e3c2f756c3e3c703e71756f74653c2f703e3c703e613c62723e266e6273703b20623c2f703e3c703e3132623c2f703e"
+    },
+    {
+      "name": "typed/pastedMarkdown",
+      "html": "<h1>T</h1><ol><li><p>a</p></li><li><p><strong>b</strong></p></li></ol><p>[x](y) &amp; &lt;z&gt;</p>",
+      "htmlUtf8Hex": "3c68313e543c2f68313e3c6f6c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e3c7374726f6e673e623c2f7374726f6e673e3c2f703e3c2f6c693e3c2f6f6c3e3c703e5b785d2879292026616d703b20266c743b7a2667743b3c2f703e"
+    },
+    {
+      "name": "typed/pastedText",
+      "html": "<ul><li><p>aone</p></li><li><p>&nbsp;two &nbsp;<em>three</em></p></li><li><p>b</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e616f6e653c2f703e3c2f6c693e3c6c693e3c703e266e6273703b74776f20266e6273703b3c656d3e74687265653c2f656d3e3c2f703e3c2f6c693e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
       "name": "corpus/spike/paragraph",
       "html": "<p>A plain paragraph.</p>",
       "htmlUtf8Hex": "3c703e4120706c61696e207061726167726170682e3c2f703e"

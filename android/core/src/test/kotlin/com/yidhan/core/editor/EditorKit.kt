@@ -11,6 +11,9 @@ import kotlin.random.Random
 internal class TestBuffer : EditorBuffer {
     override val text = StringBuilder()
     override var isComposing = false
+
+    /** Where Android would have the caret after the engine changed text around it. */
+    var caret = 0
     private val marks = mutableListOf<Int>()
     private val blocks = sortedMapOf<Int, EditorBlock>()
     private val noise = Random(7)
@@ -26,6 +29,7 @@ internal class TestBuffer : EditorBuffer {
     }
 
     override fun replace(from: Int, to: Int, with: String) {
+        if (caret > from) caret = if (caret >= to) caret + with.length - (to - from) else from
         text.replace(from, to, with)
         repeat(to - from) { marks.removeAt(from) }
         // No break bit: a new "\n" must read as a paragraph's end until the engine says otherwise.
@@ -43,8 +47,12 @@ internal class TestBuffer : EditorBuffer {
         paragraphStarts(0, text.length).forEachIndexed { i, start -> blocks[start] = content.blocks[i] }
     }
 
-    /** The starts that hold a block must be the paragraphs' starts, no more and no fewer. */
-    fun checkBlocks() = check(blocks.keys.toList() == paragraphStarts(0, text.length)) { "blocks at ${blocks.keys} in \"$text\"" }
+    /** The starts that hold a block must be the paragraphs' starts, no more and no fewer, and a list in one piece. */
+    fun checkBlocks() {
+        check(blocks.keys.toList() == paragraphStarts(0, text.length)) { "blocks at ${blocks.keys} in \"$text\"" }
+        val runs = blocks.values.filterIndexed { i, block -> block is EditorBlock.Item && blocks.values.elementAtOrNull(i - 1) != block }
+        check(runs.distinct() == runs) { "a list in two parts: ${blocks.values}" }
+    }
 }
 
 /** A keyboard and a caret over the engine. */
@@ -72,17 +80,41 @@ internal class Typist(html: String, serializeForSave: (EditableDocument) -> Stri
     fun change(from: Int, to: Int, with: String) = apply {
         engine.willChange(from, to - from, selection)
         buffer.replace(from, to, with)
+        buffer.caret = from + with.length
         engine.didChange(with.length)
-        at(from + with.length)
+        at(buffer.caret)
         buffer.checkBlocks()
     }
 
     /** Letter by letter. The first one replaces the selection. */
     fun type(text: String) = apply { for (c in text) change(selection.start, selection.end, "$c") }
 
+    /** The key as the app sends it: to the engine first, then as an ordinary delete. */
     fun backspace() = apply {
-        if (!selection.isCaret) change(selection.start, selection.end, "")
-        else if (selection.start > 0) change(selection.start - 1, selection.start, "")
+        when (engine.backspace(selection)) {
+            KeyResult.ORDINARY -> if (!selection.isCaret) change(selection.start, selection.end, "")
+            else if (selection.start > 0) change(selection.start - lengthBefore(selection.start), selection.start, "")
+            else -> at(selection.start)
+        }
+        buffer.checkBlocks()
+    }
+
+    fun deleteForward() = apply {
+        val at = selection.start
+        when (engine.deleteForward(selection)) {
+            KeyResult.ORDINARY -> if (!selection.isCaret) change(at, selection.end, "")
+            else if (at < buffer.text.length) change(at, at + if (buffer.text[at].isHighSurrogate()) 2 else 1, "").at(at)
+            KeyResult.EDITED -> at(at)
+            KeyResult.NEXT_PARAGRAPH -> at(at + 1)
+        }
+        buffer.checkBlocks()
+    }
+
+    private fun lengthBefore(at: Int) = if (buffer.text[at - 1].isLowSurrogate()) 2 else 1
+
+    fun paste(html: String? = null, text: String? = null) = apply {
+        at(engine.paste(PasteSlice.of(html, text, engine.pasteMarks(selection)), selection))
+        buffer.checkBlocks()
     }
 
     fun run(command: EditorEngine.() -> Unit) = apply {

@@ -9,6 +9,7 @@ import com.yidhan.core.editor.EditorBuffer
 import com.yidhan.core.editor.EditorText
 import com.yidhan.core.editor.MarkBits
 import com.yidhan.core.notehtml.EditableMark
+import com.yidhan.core.notehtml.ListKind
 
 /**
  * The text view's text, as the rules see it: marks are [MarkSpan]s and blocks are [BlockSpan]s.
@@ -54,7 +55,52 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
             new.setBlock(start, end, block)
             start = end
         }
+        new.placeItems()
         host.show(new)
+    }
+
+    /** Paragraphs came, went or became something else since [placeItems] ran. */
+    private var itemsMoved = false
+
+    /** Tells each item its number and whether it ends its list, after an edit. Draws again only those that changed. */
+    fun placeItems() {
+        if (itemsMoved) text.placeItems()
+    }
+
+    private fun Editable.placeItems() {
+        itemsMoved = false
+        val spans = getSpans(0, length, BlockSpan::class.java).sortedBy(::getSpanStart)
+        var renumbered = length..0
+        var first = 0
+        while (first < spans.size) {
+            val item = spans[first].block as? EditorBlock.Item
+            var end = first + 1
+            if (item != null) while (end < spans.size && spans[end].block == item) end++
+            if (item != null) for (i in first until end) {
+                val isOrdered = item.kind == ListKind.ORDERED
+                val place = BlockSpan.Place(
+                    number = if (isOrdered) i - first + 1 else 0,
+                    digits = if (isOrdered) "${end - first}".length else 0,
+                    endsList = i == end - 1,
+                )
+                val span = spans[i]
+                val old = span.place
+                if (old == place) continue
+                span.place = place
+                if (old.copy(number = place.number) == place) {
+                    // Only another number of the same width. Laying out every later item for it is slow in a long list.
+                    renumbered = minOf(renumbered.first, getSpanStart(span))..maxOf(renumbered.last, getSpanEnd(span))
+                } else {
+                    // Set again where it is: Android then lays the paragraph out and draws it again.
+                    setSpan(span, getSpanStart(span), getSpanEnd(span), getSpanFlags(span))
+                }
+            }
+            first = end
+        }
+        if (renumbered.first < renumbered.last) {
+            setSpan(Redraw, renumbered.first, renumbered.last, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            removeSpan(Redraw)
+        }
     }
 
     private fun Spanned.marks(from: Int, to: Int): IntArray {
@@ -96,9 +142,13 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
         val spans = getSpans(start, end, BlockSpan::class.java).filter { getSpanStart(it) in start..last }
         val keep = spans.firstOrNull { it.block == block }
         spans.forEach { if (it !== keep) removeSpan(it) }
-        if (keep != null && getSpanStart(keep) == start && getSpanEnd(keep) == end) return
+        if (keep == null || spans.size > 1) itemsMoved = true
+        val isEmpty = start == end
+        if (keep != null && getSpanStart(keep) == start && getSpanEnd(keep) == end && keep.isEmpty == isEmpty) return
         // Fixed at both ends, and allowed to be empty: an EXCLUSIVE_EXCLUSIVE span is not.
-        setSpan(keep ?: BlockSpan(block, style), start, end, Spanned.SPAN_INCLUSIVE_EXCLUSIVE)
+        val span = keep ?: BlockSpan(block, style)
+        span.isEmpty = isEmpty
+        setSpan(span, start, end, Spanned.SPAN_INCLUSIVE_EXCLUSIVE)
     }
 
     private companion object {

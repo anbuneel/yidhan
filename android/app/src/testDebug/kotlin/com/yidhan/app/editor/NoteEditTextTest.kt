@@ -483,31 +483,4 @@ class NoteEditTextTest {
             assertSpansAreClean(view)
         }
     }
-
-    /** Every paragraph has one block span, exactly over it, and no mark span is empty. */
-    private fun assertSpansAreClean(view: NoteEditText) {
-        val text = view.text
-        val ends = text.indices.filter(text::endsParagraph).map { it + 1 }
-        val paragraphs = (listOf(0) + ends).zip(ends + text.length)
-        val spans = text.getSpans(0, text.length, BlockSpan::class.java).map { text.getSpanStart(it) to text.getSpanEnd(it) }
-        assertEquals(paragraphs, spans.sortedBy { it.first })
-        text.getSpans(0, text.length, MarkSpan::class.java).forEach { assertTrue(text.getSpanEnd(it) > text.getSpanStart(it)) }
-    }
-
-    /** The layout that followed every edit must equal one built from the final text. */
-    private fun assertLayoutIsFresh(view: NoteEditText) {
-        fun lines() = (0 until view.lineCount).map {
-            view.layout.run { listOf(getLineStart(it), getLineTop(it), getLineBottom(it), getLineWidth(it).toInt()) }
-        }
-        settleLooper()
-        val followed = lines()
-        val layout = view.layout
-        // Android drops its layout when this changes, and builds a new one.
-        view.includeFontPadding = true
-        view.includeFontPadding = false
-        settleLooper()
-        assertTrue(layout !== view.layout)
-        lines().zip(followed).forEachIndexed { i, (want, got) -> assertEquals(want, got, "line $i") }
-        assertEquals(view.lineCount, followed.size)
-    }
 }

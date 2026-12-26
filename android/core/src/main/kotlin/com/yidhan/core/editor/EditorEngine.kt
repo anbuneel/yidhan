@@ -3,9 +3,22 @@ package com.yidhan.core.editor
 import com.yidhan.core.notehtml.EditableDocument
 import com.yidhan.core.notehtml.EditableMark
 import com.yidhan.core.notehtml.HeadingLevel
+import com.yidhan.core.notehtml.ListKind
 
 /** What the next typed letter takes, for the toolbar. */
 data class TypingState(val block: EditorBlock, val marks: Set<EditableMark>)
+
+/** What a key did, for the host. */
+enum class KeyResult {
+    /** An ordinary edit. The host makes it, as typing. */
+    ORDINARY,
+
+    /** The engine changed the note. The caret stays. */
+    EDITED,
+
+    /** The note did not change, and the caret goes to the start of the next paragraph. */
+    NEXT_PARAGRAPH,
+}
 
 /**
  * The editor's rules, without Android. The rules are the web's (Tiptap and ProseMirror), as
@@ -17,10 +30,12 @@ data class TypingState(val block: EditorBlock, val marks: Set<EditableMark>)
  * editor (K4-1, RESULTS.md), so the engine keeps what was there, compares the letters, and
  * writes the marks and blocks back. What Android did to them in between does not matter.
  *
- * Commands (a mark, a block, a hard break) go through a method here.
+ * Commands (a mark, a block, a list, a hard break) and a paste go through a method here. So do
+ * Backspace and Delete with a caret, first: at the edge of a list they are not a plain delete.
  */
 class EditorEngine internal constructor(private val buffer: EditorBuffer) {
     private val history = EditorHistory(buffer)
+    private val lists = EditorLists(buffer, history)
 
     /** The marks the next letter typed at [Pending.at] takes: ProseMirror's stored marks. */
     private var pending: Pending? = null
@@ -72,6 +87,7 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         pending = null
         deleted = null
         emptyIsNoBlocks = document.blocks.isEmpty()
+        lists.load(document.blocks.size)
         buffer.show(EditorText.of(document))
     }
 
@@ -123,6 +139,10 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         val change = change ?: return false
         this.change = null
         val new = buffer.text.substring(change.start, change.start + count)
+        if (new == "\n" && change.firstBlock is EditorBlock.Item && change.selection.isCaret && change.region.before.text.isEmpty()) {
+            leaveList(change)
+            return true
+        }
         val (prefix, suffix) = unchanged(change, new)
         val marks = newMarks(change, new, prefix, suffix)
         buffer.setMarks(change.start, marks)
@@ -143,8 +163,47 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         if (change.corrects) history.corrected(change.selection, change.region, change.start, new)
         else history.typed(change.selection, change.region, change.start, change.old, new, change.charBefore)
         if (new.isEmpty() && change.selection.isCaret && change.blockAfter.isEmpty()) deleted = change
+        if (change.blockAfter.isNotEmpty()) settleLists(change, new)
         addTrailingParagraph()
         return true
+    }
+
+    /** Return in an empty item: the `\n` goes again, and the item becomes a paragraph after the list. */
+    private fun leaveList(change: Change) {
+        buffer.replace(change.start, change.start + 1, "")
+        buffer.setBlock(change.start, buffer.paragraphEnd(change.start), change.firstBlock)
+        history.begin(change.selection, change.region)
+        lists.lift(listOf(change.start))
+        pending = null
+    }
+
+    /** What a delete across paragraphs does to lists, once the text it joined has its block. */
+    private fun settleLists(change: Change, new: String) {
+        val end = buffer.paragraphStart(change.start + new.length)
+        val lastBlock = change.blockAfter.maxBy { it.key }.value
+        val block = buffer.block(end)
+        // From one list into another: the rest of the second joins the first.
+        if (block is EditorBlock.Item && lastBlock is EditorBlock.Item) lists.changeRun(buffer.nextParagraph(end), lastBlock, block)
+
+        // A whole list of several items, selected and deleted, leaves no empty item behind.
+        val start = change.start
+        val wholeList = new.isEmpty() && !change.selection.isCaret && block is EditorBlock.Item && start == end &&
+            buffer.contentEnd(start) == start && change.blockAfter.values.all { it == block } &&
+            lists.startsList(start) && lists.endsList(start)
+        if (wholeList) removeEmptyParagraph(start)
+    }
+
+    /** Removes the empty paragraph at [start] with one `\n`: the one after it, or the one before the last paragraph. */
+    private fun removeEmptyParagraph(start: Int) {
+        val next = buffer.nextParagraph(start)
+        val kept = next ?: buffer.previousParagraph(start) ?: return
+        val block = buffer.block(kept)
+        val first = minOf(start, kept)
+        val at = maxOf(start, kept) - 1
+        val region = history.cover(first, maxOf(start, kept))
+        buffer.replace(at, at + 1, "")
+        history.resize(region, -1)
+        buffer.setBlock(first, buffer.paragraphEnd(first), block)
     }
 
     /**
@@ -231,20 +290,74 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
      *
      * - The whole note: one plain paragraph.
      * - A paragraph deleted whole, into a later one that keeps some text: the later one's block.
-     *   So Backspace after an empty paragraph keeps a heading a heading.
+     *   So Backspace after an empty paragraph keeps a heading a heading. A list counts as one
+     *   block here: only its first item starts it, and only its last item ends it.
+     * - An empty item is not deleted by a caret: what is joined to it goes into it.
      */
     private fun blockLeftByDelete(change: Change, new: String): EditorBlock? {
         val last = change.blockAfter.maxByOrNull { it.key }?.value ?: return null
         val keepsNothing = new.isEmpty() && change.marksBefore == null
+        val first = change.firstBlock
+        val next = buffer.nextParagraph(change.start)
         return when {
             !keepsNothing -> null
-            change.old == "\n" -> last
+            first is EditorBlock.Item && change.selection.isCaret -> null
+            first !is EditorBlock.Item && change.old == "\n" -> last
             buffer.text.isEmpty() -> EditorBlock.Paragraph
-            else -> last.takeIf { buffer.contentEnd(change.start) > change.start }
+            first is EditorBlock.Item && buffer.previousParagraph(change.start)?.let(buffer::block) == first -> null
+            buffer.contentEnd(change.start) > change.start -> last
+            else -> last.takeIf { it is EditorBlock.Item && next != null && buffer.block(next) == it }
+        }
+    }
+
+    /**
+     * Backspace, before the host deletes anything. At the start of an item the item leaves its
+     * list, at the start of the note too, where a keyboard has nothing to delete.
+     */
+    fun backspace(selection: TextSelection): KeyResult {
+        val at = selection.start
+        if (!selection.isCaret || buffer.paragraphStart(at) != at || buffer.block(at) !is EditorBlock.Item) return KeyResult.ORDINARY
+        command(selection, at..at) { lists.lift(listOf(at)) }
+        return KeyResult.EDITED
+    }
+
+    /** Delete, the key that takes what is after the caret, before the host deletes anything. */
+    fun deleteForward(selection: TextSelection): KeyResult {
+        val at = selection.start
+        if (!selection.isCaret || buffer.contentEnd(at) != at) return KeyResult.ORDINARY
+        val next = buffer.nextParagraph(at) ?: return KeyResult.ORDINARY
+        val start = buffer.paragraphStart(at)
+        val block = buffer.block(start)
+        val after = buffer.block(next)
+        return when {
+            // The paragraph after a list joins it as an item. An empty item only lets the caret out.
+            block is EditorBlock.Item && after == EditorBlock.Paragraph -> {
+                if (start == at) return KeyResult.NEXT_PARAGRAPH
+                command(selection, next..next) {
+                    lists.set(next, block)
+                    lists.merge(next, next)
+                }
+                KeyResult.EDITED
+            }
+            // The first item after a paragraph leaves its list. The second Delete joins the two.
+            block !is EditorBlock.Item && after is EditorBlock.Item && start < at -> {
+                command(selection, next..next) { lists.lift(listOf(next)) }
+                KeyResult.EDITED
+            }
+            else -> KeyResult.ORDINARY
         }
     }
 
     // Commands
+
+    /** Runs a command that changes whole paragraphs of [range] and what touches them, as one undo step. */
+    private inline fun command(selection: TextSelection, range: IntRange, change: () -> Unit) {
+        deleted = null
+        pending = null
+        history.begin(selection, history.capture(range.first, range.last))
+        change()
+        addTrailingParagraph()
+    }
 
     /** What the next letter typed at this selection takes. */
     fun typingState(selection: TextSelection): TypingState {
@@ -311,9 +424,19 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         )
     }
 
-    /** Makes every paragraph the selection touches this block. Returns whether anything changed. */
+    /**
+     * Makes every paragraph the selection touches this block, a paragraph or a heading. One item
+     * alone leaves its list. Over several paragraphs the items stay as they are, as in Tiptap's
+     * `setNode`. Returns whether anything changed.
+     */
     fun setBlock(block: EditorBlock, selection: TextSelection): Boolean {
-        val starts = selectedParagraphs(selection)
+        require(block !is EditorBlock.Item) { "a list is toggleList" }
+        val selected = selectedParagraphs(selection)
+        if (selected.size == 1 && buffer.block(selected[0]) is EditorBlock.Item) {
+            command(selection, selected[0]..selected[0]) { lists.lift(selected, block) }
+            return true
+        }
+        val starts = selected.filter { buffer.block(it) !is EditorBlock.Item }
         if (starts.all { buffer.block(it) == block }) return false
         deleted = null
         history.begin(selection, history.capture(starts.first(), starts.last()))
@@ -327,6 +450,20 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         val heading = EditorBlock.Heading(level)
         val on = selectedParagraphs(selection).all { buffer.block(it) == heading }
         return setBlock(if (on) EditorBlock.Paragraph else heading, selection)
+    }
+
+    /** The bullet and number buttons. Always changes something. */
+    fun toggleList(kind: ListKind, selection: TextSelection) {
+        val starts = selectedParagraphs(selection)
+        command(selection, starts.first()..starts.last()) { lists.toggle(kind, starts) }
+    }
+
+    /** Shift+Tab: the selected items leave their lists. Returns whether there were any. */
+    fun liftItems(selection: TextSelection): Boolean {
+        val items = selectedParagraphs(selection).filter { buffer.block(it) is EditorBlock.Item }
+        if (items.isEmpty()) return false
+        command(selection, items.first()..items.last()) { lists.lift(items) }
+        return true
     }
 
     /** A selection that ends just after a `\n` does not touch the paragraph that starts there. */
@@ -348,18 +485,96 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         val keepsMarks = pending?.at == at || buffer.paragraphStart(range.end) < range.end
         val marks = typingMarks(at)
         val region = history.capture(at, range.end)
+        val lastBlock = buffer.block(buffer.paragraphStart(range.end))
         history.begin(selection, region)
         region.length += 1 - (range.end - at)
         buffer.replace(at, range.end, "\n")
         buffer.setMarks(at, intArrayOf(MarkBits.BREAK))
         buffer.setBlock(start, buffer.paragraphEnd(start), block)
+        if (block is EditorBlock.Item && lastBlock is EditorBlock.Item) lists.changeRun(buffer.nextParagraph(start), lastBlock, block)
         addTrailingParagraph()
         pending = if (keepsMarks) Pending(at + 1, marks) else null
         return at + 1
     }
 
     /**
-     * An empty paragraph after a heading at the end of the note, as Tiptap's TrailingNode adds.
+     * Pastes [slice] over the selection, as ProseMirror's `replaceSelection` does inside what the
+     * editor holds. Returns the caret, after the pasted text.
+     *
+     * - The first block's text joins the paragraph at the caret, which keeps its block. At the
+     *   start of a plain paragraph it takes the first block's instead.
+     * - What was after the caret ends up after the last block's text.
+     * - In a list item, pasted items join the list, and so do pasted paragraphs and headings: an
+     *   item holds one paragraph here. What follows a pasted list goes after the list.
+     */
+    fun paste(slice: PasteSlice, selection: TextSelection): Int {
+        val range = wholeCharacters(selection)
+        if (slice.blocks.isEmpty()) return range.end
+        val at = range.start
+        val start = buffer.paragraphStart(at)
+        val target = buffer.block(start)
+        val replaced = buffer.block(buffer.paragraphStart(range.end))
+        val blocks = pastedBlocks(slice, target, atStart = at == start && target == EditorBlock.Paragraph)
+        val text = slice.blocks.joinToString("\n") { it.text }
+        val marks = slice.blocks.flatMapIndexed { i, block -> (if (i > 0) listOf(0) else emptyList()) + block.marks.toList() }
+
+        deleted = null
+        pending = null
+        val region = history.capture(at, range.end)
+        history.begin(selection, region)
+        region.length += text.length - (range.end - at)
+        buffer.replace(at, range.end, text)
+        buffer.setMarks(at, marks.toIntArray())
+        var paragraph = start
+        var last = start
+        for (block in blocks) {
+            last = paragraph
+            paragraph = buffer.paragraphEnd(paragraph)
+            buffer.setBlock(last, paragraph, block)
+        }
+        val next = buffer.nextParagraph(last)
+        if (replaced is EditorBlock.Item && target is EditorBlock.Item && blocks.last() == target) lists.changeRun(next, replaced, target)
+        lists.separate(next)
+        addTrailingParagraph()
+        return at + text.length
+    }
+
+    private fun pastedBlocks(slice: PasteSlice, target: EditorBlock, atStart: Boolean): List<EditorBlock> {
+        val startsWithList = slice.blocks[0].block is EditorBlock.Item
+        var inTarget = target is EditorBlock.Item
+        var before: EditorBlock? = null
+        var list = 0
+        return slice.blocks.mapIndexed { i, pasted ->
+            val block = pasted.block
+            if (startsWithList && block !is EditorBlock.Item) inTarget = false
+            // Each run of items in the slice is a list of its own in the note.
+            if (block is EditorBlock.Item && block != before) list = lists.newList()
+            before = block
+            when {
+                i == 0 && !atStart -> target
+                inTarget -> target
+                block is EditorBlock.Item -> block.copy(list = list)
+                else -> block
+            }
+        }
+    }
+
+    /**
+     * The marks plain text takes when it is pasted here (ProseMirror's `$from.marks()`): of the
+     * letter before, or at the start of a paragraph of the letter after. A mark switched on with
+     * nothing typed does not count.
+     */
+    fun pasteMarks(selection: TextSelection): Int {
+        val at = selection.start
+        return when {
+            buffer.paragraphStart(at) < at -> buffer.marks(at - 1, at)[0].letters
+            buffer.contentEnd(at) > at -> buffer.marks(at, at + 1)[0].letters
+            else -> 0
+        }
+    }
+
+    /**
+     * An empty paragraph after a heading or a list at the end of the note, as Tiptap's TrailingNode adds.
      * Every save adds it too. Android draws an empty last line in the plain style, whatever its
      * block. Only after an edit, never when a note opens.
      */
@@ -368,7 +583,7 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         val last = buffer.paragraphStart(end)
         val block = buffer.block(last)
         if (block == EditorBlock.Paragraph) return
-        history.extendAtEnd(1)
+        history.resize(history.cover(end, end), 1)
         buffer.replace(end, end, "\n")
         buffer.setMarks(end, intArrayOf(0))
         buffer.setBlock(last, end + 1, block)

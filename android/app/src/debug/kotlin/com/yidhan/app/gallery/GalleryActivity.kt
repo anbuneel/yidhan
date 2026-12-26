@@ -40,7 +40,7 @@ class GalleryActivity : ComponentActivity() {
 }
 
 private val entries: List<Pair<String, @Composable () -> Unit>> =
-    listOf<Pair<String, @Composable () -> Unit>>("Editor" to { EditorScreen() }, "Editor self-check" to { EditorSelfCheckScreen() }) +
+    listOf<Pair<String, @Composable () -> Unit>>("Editor" to { EditorScreen() }, "Editor, title and a failed save" to { FailedSaveScreen() }, "Editor self-check" to { EditorSelfCheckScreen() }) +
         sessionSamples.map { (name, screen) -> "Session: $name" to screen } +
         librarySamples.map { (name, screen) -> "Library: $name" to screen } +
         settingsSamples.map { (name, screen) -> "Settings: $name" to screen } +

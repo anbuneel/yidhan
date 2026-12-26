@@ -103,7 +103,15 @@ YIDHAN_WRITE_KOTLIN_VECTORS=1 ./gradlew :core:test --tests '*KotlinNoteHtmlTest'
 
 `core/editor` holds the editor's rules, with no Android in them. `app/editor` holds the text
 field and its spans. The gallery's **Editor** entry opens it on a sample note and shows what a
-save would store.
+save would store. **Editor, title and a failed save** opens an empty note whose saves all fail.
+
+`EditorListCorpusTest` replays the web's recorded edits (the `edit` cases of
+`web-note-html.json`): the same keys, commands and pastes must store the web's bytes and leave
+the caret in the same place. It skips a case only when its note, its result or one of its steps
+is something Android's editor does not have, so it grows by itself as the editor does.
+
+`EditorScreensTest` draws the editor, the title and the banner of a failed save to PNGs in
+`android/app/build/outputs/editor-gallery/`.
 
 The checks that need a real text field run in the app, as the iPhone's `-EditorSelfCheck`
 does. With an emulator or a phone connected and the debug build installed:

@@ -56,6 +56,12 @@ fun EditorBuffer.contentEnd(at: Int): Int {
 /** The end of the paragraph holding [at], past its `\n`. */
 fun EditorBuffer.paragraphEnd(at: Int): Int = minOf(contentEnd(at) + 1, text.length)
 
+/** The start of the paragraph after the one holding [at], or null for the last one. */
+internal fun EditorBuffer.nextParagraph(at: Int): Int? = contentEnd(at).let { if (it < text.length) it + 1 else null }
+
+/** The start of the paragraph before the one that starts at [start], or null for the first one. */
+internal fun EditorBuffer.previousParagraph(start: Int): Int? = if (start == 0) null else paragraphStart(start - 1)
+
 /** The starts of the paragraphs that [from] until [to] touches. [from] must be one. */
 internal fun EditorBuffer.paragraphStarts(from: Int, to: Int): List<Int> =
     listOf(from) + (from until to).filter(::endsParagraph).map { it + 1 }
