@@ -11,6 +11,7 @@ import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.library.Library
 import com.yidhan.core.library.LibraryRows
 import com.yidhan.core.library.LibraryState
+import com.yidhan.core.library.PulledRows
 import com.yidhan.core.library.ServerNoteRow
 import com.yidhan.core.library.ServerNoteTagRow
 import com.yidhan.core.library.ServerTagRow
@@ -53,11 +54,26 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonPrimitive
 import org.robolectric.Shadows.shadowOf
 
-/** One user's notes on a server in memory, with no tags. */
+/** One user's notes and tags on a server in memory. */
 class MemoryServer(override val userId: LowercaseUuid) : PullServer, NoteWriteServer, LiveServer {
     val notes = ConcurrentHashMap<LowercaseUuid, ServerNoteRow>()
+    val tags = ConcurrentHashMap<LowercaseUuid, ServerTagRow>()
+    val links: MutableSet<ServerNoteTagRow> = ConcurrentHashMap.newKeySet()
+
+    /** Puts a tag there as another device would, on these [notes]. */
+    fun putTag(id: LowercaseUuid, name: String, vararg notes: LowercaseUuid) {
+        tags[id] = ServerTagRow(id.value, name, "stone", createdAt = now(), updatedAt = now())
+        links += notes.map { ServerNoteTagRow(it.value, id.value) }
+    }
+
+    /** Deletes it as another device would. */
+    fun dropTag(id: LowercaseUuid) {
+        tags.remove(id)
+        links.removeIf { it.tagId == id.value }
+    }
 
     /** Every write, as `insert` or `update` and the note's id. */
     val writes = mutableListOf<String>()
@@ -148,10 +164,10 @@ class MemoryServer(override val userId: LowercaseUuid) : PullServer, NoteWriteSe
     }
 
     override suspend fun noteIds() = answer { notes.keys.toSet() }
-    override suspend fun tags(changedAfter: Instant?) = answer { emptyList<ServerTagRow>() }
-    override suspend fun tagIds() = answer { emptySet<LowercaseUuid>() }
-    override suspend fun tagLinks() = answer { emptyList<ServerNoteTagRow>() }
-    override suspend fun tagLinks(noteId: LowercaseUuid) = tagLinks()
+    override suspend fun tags(changedAfter: Instant?) = answer { tags.values.toList() }
+    override suspend fun tagIds() = answer { tags.keys.toSet() }
+    override suspend fun tagLinks() = answer { links.toList() }
+    override suspend fun tagLinks(noteId: LowercaseUuid) = answer { links.filter { it.noteId == noteId.value } }
     override suspend fun note(id: LowercaseUuid) = answer { notes[id] }
 
     override suspend fun insertNote(row: JsonObject) = write {
@@ -167,13 +183,19 @@ class MemoryServer(override val userId: LowercaseUuid) : PullServer, NoteWriteSe
     }
 
     override suspend fun deleteNote(id: LowercaseUuid) = answer { notes.remove(id); Unit }
-    override suspend fun tag(id: LowercaseUuid): ServerTagRow? = null
-    override suspend fun tagNamed(name: String): ServerTagRow? = null
-    override suspend fun insertTag(row: JsonObject): ServerTagRow? = null
-    override suspend fun updateTag(id: LowercaseUuid, changes: JsonObject): ServerTagRow? = null
-    override suspend fun deleteTag(id: LowercaseUuid) = Unit
-    override suspend fun addTagLink(noteId: LowercaseUuid, tagId: LowercaseUuid) = Unit
-    override suspend fun removeTagLink(noteId: LowercaseUuid, tagId: LowercaseUuid) = Unit
+    override suspend fun tag(id: LowercaseUuid) = answer { tags[id] }
+    override suspend fun tagNamed(name: String) = answer { tags.values.find { it.name == name } }
+    override suspend fun insertTag(row: JsonObject) = write {
+        ServerTagRow.read(JsonObject(mapOf("created_at" to JsonPrimitive(now()), "updated_at" to JsonPrimitive(now())) + row)).also { tags[LowercaseUuid.parse(it.id)!!] = it }
+    }
+
+    override suspend fun updateTag(id: LowercaseUuid, changes: JsonObject) = write {
+        tags.computeIfPresent(id) { _, old -> old.copy(name = changes["name"]?.jsonPrimitive?.content ?: old.name, updatedAt = now()) }
+    }
+
+    override suspend fun deleteTag(id: LowercaseUuid) = answer { dropTag(id) }
+    override suspend fun addTagLink(noteId: LowercaseUuid, tagId: LowercaseUuid) = answer { links += ServerNoteTagRow(noteId.value, tagId.value) }
+    override suspend fun removeTagLink(noteId: LowercaseUuid, tagId: LowercaseUuid) = answer { links -= ServerNoteTagRow(noteId.value, tagId.value) }
 }
 
 /** What was asked of Android. */
@@ -214,13 +236,16 @@ class EditingApp(
 
     /** Reads of the server's notes the old way, for an account that may not edit. */
     var serverReads = 0
+
+    /** What that way reads. */
+    var readOnly: () -> PulledRows = { rows.two() }
     val session: AppSession = testSession(account, scope, gateway, accountData = { notes }) { 5.seconds }
     val notes: SyncedNotes = SyncedNotes(
         context, session.keyHolder, TestAccountSetting(account.userId.takeIf { mayEdit }), scope,
         { SyncServers(server, server, server) }, { schema.also { schemaReads++ } }, ::isOnline,
         isSignedIn = { session.state.value.user?.id == it }, sends,
     )
-    val library = Library(session, { serverReads++; rows.two() }, scope, device = notes).also { notes.library = it }
+    val library = Library(session, { serverReads++; readOnly() }, scope, device = notes).also { notes.library = it }
     val shown get() = library.state.value as LibraryState.Loaded
     val titles get() = shown.notes.map { it.opened?.text?.title }
 

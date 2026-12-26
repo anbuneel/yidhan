@@ -44,14 +44,14 @@ private val leaf = AbsoluteRoundedCornerShape(topLeft = 2.dp, topRight = 24.dp, 
  * the text around it for a preview.
  */
 @Composable
-internal fun NoteCard(note: LibraryNote, now: Instant, onOpen: () -> Unit, onRetry: () -> Unit, match: SearchMatch? = null) {
+internal fun NoteCard(note: LibraryNote, now: Instant, onOpen: () -> Unit, onRetry: () -> Unit, match: SearchMatch? = null, onMenu: (() -> Unit)? = null) {
     val opened = note.opened
-    if (opened == null) LockedCard(note, now, onRetry) else OpenCard(note, opened, now, match, onOpen)
+    if (opened == null) LockedCard(note, now, onRetry) else OpenCard(note, opened, now, match, onOpen, onMenu)
 }
 
 @Composable
-private fun OpenCard(note: LibraryNote, opened: LibraryNote.Opened, now: Instant, match: SearchMatch?, onOpen: () -> Unit) =
-    CardSheet(Modifier.clickable(role = Role.Button, onClick = onOpen)) {
+private fun OpenCard(note: LibraryNote, opened: LibraryNote.Opened, now: Instant, match: SearchMatch?, onOpen: () -> Unit, onMenu: (() -> Unit)?) =
+    CardSheet(Modifier.opens(onOpen, onMenu)) {
         val colors = Theme.colors
         val (title, text) = searched(opened.preview, match)
         Row(Modifier.padding(bottom = if (text.isEmpty()) 14.dp else 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

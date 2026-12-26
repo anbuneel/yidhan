@@ -43,7 +43,7 @@ data class LibraryNote(
  * - A row whose ciphertext does not open is a locked note.
  * - A row for another user is never decrypted. Row-level security should make it impossible;
  *   one that arrives is checked for plaintext and then shown locked.
- * - A note in the trash is checked, left out and never decrypted.
+ * - A note in the trash is checked, left out and never decrypted. Only [faded] opens it.
  */
 object LibraryBuilder {
     /**
@@ -55,10 +55,29 @@ object LibraryBuilder {
         // All of them first, so a plaintext row stops the read before anything is decrypted.
         for (row in rows.notes) NoteCipher.requireEncrypted(row.fields, row.id)
 
-        val tags = rows.tags.associateBy({ it.id }, { LibraryTag(it.id, it.name, it.color) })
-        val tagsByNote = rows.noteTags.groupBy({ it.noteId.lowercase() }, { tags[it.tagId] })
-        val byName = Collator.getInstance().let { names -> Comparator<LibraryTag> { a, b -> names.compare(a.name, b.name) } }
-        return rows.notes.filter { it.deletedAt.isNullOrEmpty() }.associateBy { it.id }.values.map { row ->
+        return rows.notes.filter { it.deletedAt.isNullOrEmpty() }.associateBy { it.id }.values.map(reader(rows, keys, userId))
+            .sortedWith(LibraryNote.newestEditFirst)
+    }
+
+    /** The notes in the trash, the last one deleted first, by the rules of [build]. */
+    fun faded(rows: PulledRows, keys: MasterKey, userId: LowercaseUuid): List<FadedNote> {
+        for (row in rows.notes) NoteCipher.requireEncrypted(row.fields, row.id)
+        val read = reader(rows, keys, userId)
+        return rows.notes.mapNotNull { row -> LibraryTime.parse(row.deletedAt)?.let { FadedNote(read(row), it) } }
+            .sortedWith(compareByDescending<FadedNote> { it.deletedAt }.thenBy { it.note.id.value })
+    }
+
+    /** Every tag, by name. */
+    fun tags(rows: List<ServerTagRow>): List<LibraryTag> = byName(rows.map { LibraryTag(it.id, it.name, it.color) })
+
+    /** By name, as the web's `localeCompare`. */
+    fun byName(tags: Collection<LibraryTag>): List<LibraryTag> =
+        Collator.getInstance().let { names -> tags.distinctBy { it.id }.sortedWith { a, b -> names.compare(a.name, b.name) } }
+
+    private fun reader(rows: PulledRows, keys: MasterKey, userId: LowercaseUuid): (ServerNoteRow) -> LibraryNote {
+        val tags = tags(rows.tags)
+        val tagsByNote = rows.noteTags.groupBy({ it.noteId.lowercase() }, { it.tagId })
+        return { row ->
             val isOwn = row.userId?.let(LowercaseUuid::parse) == userId
             val read = if (isOwn) NoteCipher.read(row.fields, row.id, userId, keys) else ReadNote.Locked
             LibraryNote(
@@ -66,9 +85,9 @@ object LibraryBuilder {
                 opened = (read as? ReadNote.Opened)?.let { LibraryNote.Opened(it.text) },
                 pinned = row.pinned,
                 editedAt = LibraryTime.parse(row.displayUpdatedAt) ?: LibraryTime.parse(row.updatedAt) ?: LibraryTime.parse(row.createdAt),
-                tags = tagsByNote[row.id.value].orEmpty().filterNotNull().distinct().sortedWith(byName),
+                tags = tagsByNote[row.id.value]?.let { ids -> tags.filter { it.id in ids } }.orEmpty(),
                 createdAt = LibraryTime.parse(row.createdAt),
             )
-        }.sortedWith(LibraryNote.newestEditFirst)
+        }
     }
 }

@@ -48,6 +48,10 @@ SELECT * FROM notes WHERE id = ?;
 inLibrary:
 SELECT * FROM notes WHERE deletedAt IS NULL;
 
+-- The trash, without the notes deleted before :since.
+faded:
+SELECT * FROM notes WHERE deletedAt >= :since ORDER BY deletedAt DESC, id;
+
 -- A note this device made: no server has seen it.
 insertNew:
 INSERT INTO notes (

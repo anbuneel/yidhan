@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -35,10 +36,11 @@ import kotlinx.coroutines.withContext
 
 /**
  * One note, read-only. A locked note never gets here (`Library.open`) and would show an empty page.
- * [notice] says why an account that may edit cannot edit this one.
+ * [notice] says why an account that may edit cannot edit this one, and [menu] and [tags] are what it can
+ * still change.
  */
 @Composable
-internal fun ReaderScreen(note: LibraryNote, onClose: () -> Unit, share: @Composable (words: () -> SharedWords) -> Unit, notice: String? = null) {
+internal fun ReaderScreen(note: LibraryNote, onClose: () -> Unit, share: @Composable (words: () -> SharedWords) -> Unit, notice: String? = null, menu: @Composable () -> Unit = {}, tags: @Composable () -> Unit = {}) {
     val text = note.opened?.text
     // Null until parsed, off the main thread: a note can be 500,000 characters.
     val document by produceState<NoteDocument?>(null, text) {
@@ -48,9 +50,15 @@ internal fun ReaderScreen(note: LibraryNote, onClose: () -> Unit, share: @Compos
         TopBar(
             title = null,
             start = { IconButton(R.drawable.ic_back, LibraryCopy.BACK, onClose) },
-            end = { document?.let { share { SharedWords(text?.title.orEmpty(), it) } } },
+            end = {
+                Row {
+                    document?.let { share { SharedWords(text?.title.orEmpty(), it) } }
+                    menu()
+                }
+            },
         )
         if (notice != null) NoteNotice(notice)
+        tags()
         Box(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
             contentAlignment = Alignment.TopCenter,

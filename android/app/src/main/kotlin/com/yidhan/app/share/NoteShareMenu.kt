@@ -1,7 +1,10 @@
 package com.yidhan.app.share
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.print.PrintDocumentAdapter
 import android.print.PrintManager
 import android.widget.Toast
@@ -18,6 +21,7 @@ import com.yidhan.app.library.MenuItem
 import com.yidhan.core.library.Library
 import com.yidhan.core.notehtml.NoteDocument
 import com.yidhan.core.share.NoteShareCopy
+import com.yidhan.core.share.SharedText
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -51,13 +55,24 @@ class NoteSharer(private val context: Context, library: Library) {
         NotePrintAdapter(context, title, document).also { printing = it }
 }
 
-/** A note as it leaves the app: the words on screen when the reader asks. */
-class SharedWords(val title: String, val document: NoteDocument) {
+/** A note as it leaves the app: the words on screen when the reader asks. [text] is what "Copy as text" copies. */
+class SharedWords(val title: String, val document: NoteDocument, val text: () -> String = { SharedText.of(title, document) }) {
     /** Never prints the note. */
     override fun toString() = "SharedWords"
 }
 
-/** A note's readable copies: a PDF for another app, and paper. The menu says they are not encrypted. */
+/**
+ * Puts the whole note on the clipboard, for the reader to paste elsewhere. Not marked as a secret, as a
+ * copy in the editor and on the iPhone is not. False when it is longer than the clipboard takes.
+ */
+private fun Context.copyText(text: String): Boolean = try {
+    getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Yidhan", text))
+    true
+} catch (_: RuntimeException) {
+    false
+}
+
+/** A note's readable copies: a PDF for another app, paper, and its text. The menu says they are not encrypted. */
 @Composable
 internal fun NoteShareMenu(words: () -> SharedWords, sharer: NoteSharer) {
     val context = LocalContext.current
@@ -86,6 +101,12 @@ internal fun NoteShareMenu(words: () -> SharedWords, sharer: NoteSharer) {
             MenuItem(NoteShareCopy.PDF, action = ::sharePdf),
             MenuItem(NoteShareCopy.PRINT) {
                 context.getSystemService(PrintManager::class.java)?.print(NoteShareCopy.PRINT_JOB, words().run { sharer.printAdapter(title, document) }, null)
+            },
+            MenuItem(NoteShareCopy.COPY) {
+                val isCopied = context.copyText(words().text())
+                // Android 13 and later say so themselves.
+                if (!isCopied) Toast.makeText(context, NoteShareCopy.COPY_FAILED, Toast.LENGTH_LONG).show()
+                else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(context, NoteShareCopy.COPIED, Toast.LENGTH_SHORT).show()
             },
         ),
         heading = NoteShareCopy.COPIES_HEADING,
