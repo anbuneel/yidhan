@@ -119,15 +119,10 @@ object NoteCipher {
      *   field, a format this build does not know, a wrong or wiped key and changed bytes.
      */
     fun read(fields: StoredNoteFields, noteId: LowercaseUuid, userId: LowercaseUuid, keys: MasterKey): ReadNote {
+        requireEncrypted(fields, noteId)
         val payload = fields.encryptedPayload.orEmpty()
         val iv = fields.encryptionIv.orEmpty()
-        val hasHash = !fields.contentHash.isNullOrEmpty()
-        val hasNothing = payload.isEmpty() && iv.isEmpty() && fields.encryptionVersion == null && !hasHash
-
-        if (hasNothing || !fields.title.isNullOrEmpty() || !fields.content.isNullOrEmpty()) {
-            throw PlaintextNoteException(noteId)
-        }
-        if (payload.isEmpty() || iv.isEmpty() || !hasHash || fields.encryptionVersion != ENCRYPTION_VERSION) {
+        if (payload.isEmpty() || iv.isEmpty() || fields.contentHash.isNullOrEmpty() || fields.encryptionVersion != ENCRYPTION_VERSION) {
             return ReadNote.Locked
         }
         return try {
@@ -135,6 +130,13 @@ object NoteCipher {
         } catch (_: NoteDecryptException) {
             ReadNote.Locked
         }
+    }
+
+    /** The first rule of [read] alone, for a row that must not be decrypted: one in the trash. */
+    fun requireEncrypted(fields: StoredNoteFields, noteId: LowercaseUuid) {
+        val hasNothing = fields.encryptedPayload.isNullOrEmpty() && fields.encryptionIv.isNullOrEmpty() &&
+            fields.encryptionVersion == null && fields.contentHash.isNullOrEmpty()
+        if (hasNothing || !fields.title.isNullOrEmpty() || !fields.content.isNullOrEmpty()) throw PlaintextNoteException(noteId)
     }
 
     /**

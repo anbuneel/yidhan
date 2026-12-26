@@ -35,6 +35,7 @@ import com.yidhan.core.editor.TextSelection
 import com.yidhan.core.editor.TypingState
 import com.yidhan.core.notehtml.EditableMark
 import com.yidhan.core.notehtml.HeadingLevel
+import com.yidhan.core.store.NoteDraft
 import kotlin.math.roundToInt
 
 /**
@@ -47,7 +48,7 @@ import kotlin.math.roundToInt
  * Put it in a ScrollView, as `NoteEditor` does: it grows with its text and does not scroll.
  */
 @SuppressLint("AppCompatCustomView", "ViewConstructor") // The app has no AppCompat, and no XML layouts.
-class NoteEditText internal constructor(context: Context, note: EditableNote, colors: EditorColors) : EditText(context) {
+class NoteEditText internal constructor(context: Context, note: EditableNote, colors: EditorColors) : EditText(context), NoteDraft {
     private val style = EditorStyle(context, colors)
 
     /** More than zero while the editor changes the text itself. */
@@ -103,10 +104,10 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
      * keyboards keep the last word composing until a space, so call [settle] first when the
      * save cannot wait: the note is closing, or the app is leaving the screen.
      */
-    fun takeSave(): EditorSave = session!!.takeSave()
+    override fun takeSave(): EditorSave = session!!.takeSave()
 
     /** Ends the word being composed, keeping its letters. */
-    fun settle() {
+    override fun settle() {
         clearComposingText()
         // Without this the keyboard goes on replacing a word it no longer owns.
         context.getSystemService(InputMethodManager::class.java)?.restartInput(this)

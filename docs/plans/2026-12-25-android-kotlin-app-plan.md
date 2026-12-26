@@ -249,28 +249,30 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K2-1 | Wire format, keys, key checks, note cipher and hash, Argon2id spike | Opus, high | PR | cloud | K0-1, K1-1 | done, #416 |
 | K2-2 | Vault procedures, recovery key text, passphrase policy | Opus, high | PR | cloud | K2-1 | done, #420 |
 | K2-3 | Letters, backup envelope, key memory, three-way CI | Opus, high | PR | cloud | K2-2 | done, #423 |
+| K2-4 | Fixes from review gate R1 | Opus, high | PR | SDK | K2-3 | review, #430 |
 | K3-1 | Sign-in, unlock, lock, auto-lock | Opus, medium | PR | SDK | K2-2 | done, #422 |
-| K3-2 | Pull, library, locked cards, `FLAG_SECURE` | Opus, medium | PR | SDK | K3-1 | review, #426 |
+| K3-2 | Pull, library, locked cards, `FLAG_SECURE` | Opus, medium | PR | SDK | K3-1 | done, #426 |
 | K3-3 | Renderer: parser and blocks | Opus, medium | Direct after review | SDK | K1-1 | done, #415 |
 | K3-4 | Renderer: marks, lists, task lists, links | Opus, medium | Direct after review | SDK | K3-3 | done, #418 |
 | K4-1 | The editor spike | Opus, high | Draft PR | device | K1-1 | review, draft #414, phone run deferred |
 | K4-2 | Schema model, serializer, fidelity gate, headless Tiptap gate | Opus, high | PR | cloud | K3-4 | done, #421 |
-| K4-3 | Text view: paragraphs, headings, bold, italic | Opus, medium | PR | SDK | K4-2 | running |
+| K4-3 | Text view: paragraphs, headings, bold, italic | Opus, medium | PR | SDK | K4-2 | review, #427 |
 | K4-4 | Flat lists, paste, title, failed saves | Opus, medium | PR | SDK | K4-3 | todo |
-| K4-5 | Notes and queue tables, encrypted autosave, test-account switch | Opus, high | PR | cloud | K2-3, K3-2 | todo |
-| K5-1 | Schema guard, queue, batches, retries | Opus, high | PR | cloud | K4-5 | todo |
+| K4-5 | Notes and queue tables, encrypted autosave, test-account switch | Opus, high | PR | cloud | K2-3, K3-2 | done, #434 |
+| K4-6 | The editor in the note screen, over the local store; kept drafts | Opus, high | PR | SDK | K5-3, K4-4 | todo |
+| K5-1 | Schema guard, queue, batches, retries | Opus, high | PR | cloud | K4-5 | running |
 | K5-2 | Note and tag writes | Opus, high | PR | cloud | K5-1 | todo |
 | K5-3 | Pulls, cursors, membership scans | Opus, high | PR | cloud | K5-2 | todo |
 | K5-4 | Realtime, conflicts, startup hydration | Opus, high | PR | cloud | K5-3 | todo |
-| K5-5 | Background flush, sign-out, the two-device test | Opus, high | PR | SDK | K5-4, K4-4 | todo |
+| K5-5 | Background flush, sign-out, the two-device test | Opus, high | PR | SDK | K5-4, K4-6 | todo |
 | K6-1 | Recovery-key unlock, migration, key-check upgrade | Opus, high | PR | SDK | K3-1 | done, #425 |
 | K6-2 | Google and GitHub sign-in | Opus, medium | PR | SDK | K3-1 | review, #424 |
 | K6-3 | Sign in with Apple through the web flow | Opus, medium | PR | SDK | K6-2 | todo |
-| K6-4 | Account setup on the phone; deletion request and cancel | Opus, high | PR | SDK | K6-1 | running |
+| K6-4 | Account setup on the phone; deletion request and cancel | Opus, high | PR | SDK | K6-1 | review, #431 |
 | K7-1 | Tags, pin, delete, trash | Opus, medium | Direct after review | SDK | K5-5 | todo |
-| K7-2 | Search | Opus, medium | Direct after review | SDK | K3-2 | todo |
+| K7-2 | Search | Opus, medium | Direct after review | SDK | K3-2 | review, #433 |
 | K7-3 | Letters | Opus, high | PR | SDK | K5-5 | todo |
-| K7-4 | JSON export, share as PDF, print, settings | Opus, medium | Direct after review | SDK | K3-2 | todo |
+| K7-4 | JSON export, share as PDF, print, settings, the List view | Opus, medium | Direct after review | SDK | K3-2 | review, #435 |
 | K8-1 | Nested bullet and numbered lists | Opus, medium | PR | SDK | K4-4 | todo |
 | K8-2 | Checklists | Opus, medium | PR | SDK | K8-1 | todo |
 | K8-3 | Underline, strikethrough, inline code, highlight, links | Opus, medium | PR | SDK | K8-2 | todo |
@@ -278,10 +280,10 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K8-5 | Alignment and long list items | Opus, medium | PR | SDK | K8-4 | todo |
 | K9-1 | Encrypted `.yidhan` backups | Opus, high | PR | SDK | K5-5, K2-3 | todo |
 | K9-2 | Markdown export and the full account backup | Opus, medium | PR | SDK | K7-4 | todo |
-| K10-1 | Biometric unlock | Opus, high | PR | device | K3-1 | running |
+| K10-1 | Biometric unlock | Opus, high | PR | device | K3-1 | review, #432 |
 | K11-1 | Data safety answers, device checklist, listing | Sonnet, medium | Direct | cloud | K5-5, K6-4, K7-1, K7-3, K10-1 | todo |
 
-36 sessions. A session that runs long splits in two (K4-3 becomes K4-3a and K4-3b), and
+38 sessions. A session that runs long splits in two (K4-3 becomes K4-3a and K4-3b), and
 the table and the tracker gain a row.
 
 **Builds** says where the session can compile and test its work: `cloud` needs only
@@ -486,7 +488,8 @@ one more safety net than iOS had: two reference clients and three-way vectors.
 | The orchestrator | Opus | medium | It reads short reports and diffs; it builds nothing |
 | Review gates R1 and R2 | Fable | high | One read by a model that wrote none of it, at the two points where a mistake costs most |
 
-- **R1** (started 2026-12-26) runs after K2-3: a review of the whole `core` crypto against the contract and
+- **R1** ran after K2-3 (2026-12-26: pass with fixes, built as K2-4): a review of the
+  whole `core` crypto against the contract and
   the vectors, before any screen holds a key.
 - **R2** runs after K5-5: a review of the store and sync engine against the sync
   invariants in `CLAUDE.md`, before editing turns on for real accounts.
@@ -770,6 +773,17 @@ first (`CLAUDE.md`, Working rules).
 - Evidence: the store vectors pass on the JVM driver.
 - Not: no plaintext title or content in any table; a locked note is never saved over;
   a real account cannot edit yet.
+#### K4-6 · The editor in the app
+Split from K4-5: an existing note has no local row until K5-3 stores what it pulls, and
+the store refuses an update to a note with no row.
+
+- Read: Swift `YidhanCore/Store/KeptDraft.swift`; `app/editor/`, `core/store/` and
+  `app/library/` on Android.
+- Build: the editor in place of `ReaderScreen` for notes the gate accepts, autosaving to
+  the local store; the library shows the local version of an unsent note; kept drafts,
+  for words a save at lock time could not store.
+- Not: editing opens only for the test-account switch; opening and leaving a note writes
+  nothing; a refused or locked note stays in the reader; a failed save keeps the words.
 
 #### K5-1 · Queue
 - Read: contract "Before any write", "Queue and batches". Web
@@ -789,6 +803,9 @@ first (`CLAUDE.md`, Working rules).
   filter, zero-row rebuild, no rebuild for a note in conflict.
 - Evidence: the web tests' twins pass over a recording server.
 - Not: a zero-row update on a conflicted note rebuilds nothing.
+- Also: starter notes for a new account (Swift `Store/StarterNotes.swift`). K6-4 left
+  them out because the queue did not exist.
+- Also: local pin, trash and tag writes (Swift `YidhanStore/NoteMutations.swift`).
 
 #### K5-3 · Pulls
 - Read: contract "Pulls". Web `syncEngine.pull.test.ts`, `src/utils/syncCursor.ts`.
@@ -862,6 +879,8 @@ first (`CLAUDE.md`, Working rules).
 - Read: Swift `Export/LibraryExport.swift`, `WebJSON.swift`, `Share/PrintedNote.swift`,
   `Settings/AppSettings.swift`.
 - Not: a locked note is left out and counted.
+- Also: the List view and its View menu, which the contract asks for. K3-2 built cards
+  only.
 
 #### K8-1 to K8-5 · The rest of the editor
 - Read, in order: Swift `Editor/EditorLists.swift`; the task-item code in the same

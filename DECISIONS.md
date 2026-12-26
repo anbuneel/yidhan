@@ -46,6 +46,54 @@ to find the text they sent.
 
 ---
 
+## 2026-12-26 — Android's local store uses the phone's own SQLite
+
+**Status:** Active
+
+**Why:** The iPhone's tables are `STRICT` and check a queued payload with SQLite's JSON
+functions. `STRICT` needs SQLite 3.37, and Android has the JSON functions only from version
+14. The oldest supported phone, Android 9, has SQLite 3.22.
+
+**Decision:** Keep the platform's SQLite, through SQLDelight, with the iPhone's columns.
+SQLDelight's typed queries stand in for `STRICT`. The check that a queued note carries no
+plaintext compares text instead of reading JSON, so the payload must be written without
+spaces; a payload written another way is refused, not stored. If a file is damaged, opening it
+fails and the file stays. Android's default deletes it, with the unsent changes in it.
+
+**Cost accepted:** The tests' SQLite is newer than an old phone's, so a function that phone
+lacks would pass them.
+
+**Rejected:** Shipping our own SQLite in the app. It allows the iPhone's SQL as it is, for a
+native library in every download that we would then have to keep patched.
+
+---
+
+## 2026-12-26 — Android reads the notes with its own three requests, by key
+
+**Status:** Active
+
+**Why:** The entry below left PostgREST open: `supabase-kt`'s client could still be used, with an
+`accessToken` function. That function does not say which token a refused request carried. The
+session rule needs to know: refresh once, only if that token is still the session's, and end
+only that session. The library's pull (K3-2) is three `GET`s.
+
+**Decision:** `SupabaseNotePuller.kt` sends them with the Ktor client the auth requests use.
+Two things differ from the web and the iPhone's first library:
+
+- Pages follow a key (`id=gt.…`), not an offset. A row deleted on another device between two
+  pages would shift a later row out of an offset read.
+- Only 401 counts as a refused token. PostgREST answers 403 for a missing grant, which no
+  refresh mends, so a server mistake does not sign readers out.
+
+**Cost accepted:** Filters are written by hand. Only UUIDs go into them. The sync engine
+(K5-1 to K5-3) needs more queries and a set of writes, and can look again; Realtime (K5-4) is
+not decided here.
+
+**Rejected:** `postgrest-kt` for three reads: a second HTTP setup, with the session rule built
+around it from outside.
+
+---
+
 ## 2026-12-26 — Android talks to the auth server itself, not through supabase-kt's auth plugin
 
 **Status:** Active
