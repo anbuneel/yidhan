@@ -4,10 +4,14 @@ import app.cash.sqldelight.ColumnAdapter
 import com.yidhan.core.crypto.StoredNoteFields
 import com.yidhan.store.db.Notes
 import com.yidhan.store.db.SyncQueue
+import com.yidhan.store.db.Waiting
 
 typealias StoredNoteRow = Notes
 
 typealias QueueEntry = SyncQueue
+
+/** A queued change without its payload, as a send run plans with it. */
+typealias WaitingEntry = Waiting
 
 /** A value kept in a column as the web spells it. */
 internal interface Stored {

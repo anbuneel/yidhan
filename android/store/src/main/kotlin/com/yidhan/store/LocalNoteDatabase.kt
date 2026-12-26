@@ -10,10 +10,12 @@ import com.yidhan.core.store.EditingPermission
 import com.yidhan.core.store.NoteWrite
 import com.yidhan.core.store.NoteWriteStore
 import com.yidhan.core.store.TestAccountSetting
+import com.yidhan.core.sync.SchemaGate
 import com.yidhan.store.db.NoteTables
 import com.yidhan.store.db.Notes
 import com.yidhan.store.db.SyncQueue
-import java.util.UUID
+import com.yidhan.store.sync.QueuedEntity
+import com.yidhan.store.sync.enqueue
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -28,6 +30,9 @@ class LocalStoreException(val reason: Reason) : Exception(reason.name) {
 
         /** An update to a note that has no row here. The web refuses it too. */
         NOTE_MISSING,
+
+        /** The server's database is known to lack a migration this build needs (`SchemaGuard`). */
+        DATABASE_BEHIND,
 
         /** A newer build wrote the file. It is left as it is. */
         NEWER_SCHEMA,
@@ -46,6 +51,7 @@ class LocalNoteDatabase internal constructor(
     override val userId: LowercaseUuid,
     private val driver: SqlDriver,
     private val testAccount: TestAccountSetting,
+    private val schemaGate: SchemaGate,
 ) : NoteWriteStore, AutoCloseable {
     internal val tables = NoteTables(
         driver,
@@ -89,13 +95,10 @@ class LocalNoteDatabase internal constructor(
                 )
             }
             betweenRowAndQueue()
-            if (updated) tables.syncQueueQueries.deleteNoteUpdates(id)
-            tables.syncQueueQueries.add(
-                clientMutationId = UUID.randomUUID().toString(),
-                operation = if (updated) QueueOperation.UPDATE else QueueOperation.CREATE,
-                entityType = QueueEntityType.NOTE,
-                entityId = id,
-                payload = payload(note, isCreate = !updated),
+            enqueue(
+                if (updated) QueueOperation.UPDATE else QueueOperation.CREATE,
+                QueuedEntity.Note(write.noteId),
+                payload(note, isCreate = !updated),
                 now = write.savedAt,
             )
         }
@@ -105,6 +108,7 @@ class LocalNoteDatabase internal constructor(
     internal fun checkWritable(writer: LowercaseUuid) {
         requireEditing(userId, testAccount)
         if (writer != userId) throw LocalStoreException(LocalStoreException.Reason.WRONG_USER)
+        if (schemaGate.blocksWrites) throw LocalStoreException(LocalStoreException.Reason.DATABASE_BEHIND)
     }
 
     fun note(id: LowercaseUuid): StoredNoteRow? = tables.notesQueries.byId(id.value).executeAsOneOrNull()
@@ -118,12 +122,15 @@ class LocalNoteDatabase internal constructor(
         /**
          * Opens the file for [userId], making it the first time. Refused before anything touches
          * the disk when this user may not edit. Reads the disk: call it off the main thread.
+         *
+         * [schemaGate] is the app's one gate. While it says the server's database is behind, the
+         * file still opens and reads, and every write is refused.
          */
-        fun open(context: Context, userId: LowercaseUuid, testAccount: TestAccountSetting): LocalNoteDatabase {
+        fun open(context: Context, userId: LowercaseUuid, testAccount: TestAccountSetting, schemaGate: SchemaGate): LocalNoteDatabase {
             requireEditing(userId, testAccount)
             val driver = AndroidSqliteDriver(NoteTables.Schema, context, fileName(userId), callback = Callback)
             try {
-                val database = LocalNoteDatabase(userId, driver, testAccount)
+                val database = LocalNoteDatabase(userId, driver, testAccount, schemaGate)
                 // The driver opens the file on first use. A file this build cannot use must fail here.
                 database.note(userId)
                 return database
@@ -142,7 +149,7 @@ class LocalNoteDatabase internal constructor(
         }
 
         /** What `createEncryptedNote` and `updateEncryptedNote` queue, in the server's column names. */
-        private fun payload(note: EncryptedNote, isCreate: Boolean): String = buildJsonObject {
+        private fun payload(note: EncryptedNote, isCreate: Boolean) = buildJsonObject {
             put("title", "")
             put("content", "")
             put("encrypted_payload", note.ciphertext)
@@ -150,7 +157,7 @@ class LocalNoteDatabase internal constructor(
             put("encryption_version", note.version)
             put("content_hash", note.contentHash)
             if (isCreate) put("pinned", false)
-        }.toString()
+        }
     }
 
     private object Callback : AndroidSqliteDriver.Callback(NoteTables.Schema) {

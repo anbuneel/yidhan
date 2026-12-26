@@ -8,6 +8,7 @@ import com.yidhan.core.store.TestAccountSetting
 import com.yidhan.core.store.fakeWrite
 import com.yidhan.core.store.noteOne
 import com.yidhan.core.store.ownUser
+import com.yidhan.core.sync.SchemaGate
 import com.yidhan.store.db.NoteTables
 import java.io.File
 
@@ -17,8 +18,12 @@ val testAccount = TestAccountSetting(ownUser)
 fun jvmDriver(file: File? = null): SqlDriver =
     JdbcSqliteDriver(file?.let { "jdbc:sqlite:$it" } ?: JdbcSqliteDriver.IN_MEMORY).also { NoteTables.Schema.create(it).value }
 
-fun database(driver: SqlDriver = jvmDriver(), userId: LowercaseUuid = ownUser, setting: TestAccountSetting = testAccount) =
-    LocalNoteDatabase(userId, driver, setting)
+fun database(
+    driver: SqlDriver = jvmDriver(),
+    userId: LowercaseUuid = ownUser,
+    setting: TestAccountSetting = testAccount,
+    gate: SchemaGate = SchemaGate(),
+) = LocalNoteDatabase(userId, driver, setting, gate)
 
 fun SqlDriver.run(sql: String) = execute(null, sql, 0).value
 
