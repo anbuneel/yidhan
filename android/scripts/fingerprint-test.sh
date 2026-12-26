@@ -25,10 +25,12 @@ tap() {
 # Adds fingerprint number $1, by pressing whatever Settings shows until the count goes up.
 enrol() {
   local action=android.settings.FINGERPRINT_ENROLL before now shown
-  [ "$sdk" -ge 30 ] && action=android.settings.BIOMETRIC_ENROLL
   before=$(enrolled); before=${before:-0}
-  # BIOMETRIC_ENROLL closes at once when one is already there.
-  [ "$before" -gt 0 ] && action=android.settings.FINGERPRINT_SETTINGS
+  if [ "$sdk" -ge 30 ]; then
+    action=android.settings.BIOMETRIC_ENROLL
+    # It closes at once when a fingerprint is already there.
+    if [ "$before" -gt 0 ]; then action=android.settings.FINGERPRINT_SETTINGS; fi
+  fi
   adb shell am start -W -a "$action" >/dev/null
   for _ in $(seq 60); do
     now=$(enrolled)
