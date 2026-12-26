@@ -36,7 +36,7 @@ class PasteSliceTest {
 
     @Test
     fun `a pasted code block keeps its lines`() {
-        assertEquals("<pre><code>if x:\n  y\n\nz</code></pre><p>after</p>", html("<pre><code>if x:\n  y\n\nz\n</code></pre><p>after</p>"))
+        assertEquals("<pre><code>if x:\n  y\n\nz\n</code></pre><p>after</p>", html("<pre><code>if x:\n  y\n\nz\n</code></pre><p>after</p>"))
         assertEquals("<pre><code>a\nb</code></pre><p></p>", html("<pre>a<br>b</pre>"))
         assertEquals("<ul><li><p>a<br>b</p></li></ul><p></p>", html("<ul><li><pre>a\nb</pre></li></ul>"), "in an item it is text (K8-5)")
         assertEquals("<p>a:</p><pre><code>x = 1\ny *= 2</code></pre><p></p>", text("a:\n\n```py\nx = 1\ny *= 2\n```"))

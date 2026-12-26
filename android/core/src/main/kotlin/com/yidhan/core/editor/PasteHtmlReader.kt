@@ -192,7 +192,8 @@ internal object PasteHtmlReader {
         private fun code(element: Element) {
             element.select("br").forEach { it.replaceWith(TextNode("\n")) }
             element.select("script, style, template").remove()
-            val code = element.wholeText().withPlainLineEnds().removeSuffix("\n")
+            // The line end pages put after the last line stays, as on the web, but not in an item's text.
+            val code = element.wholeText().withPlainLineEnds().let { if (pendingItem == null) it else it.removeSuffix("\n") }
             open = pendingItem ?: EditorBlock.Code(quotes)
             pendingItem = null
             for (char in code) add(char, if (char == '\n') MarkBits.BREAK else PasteMarkRules.CODE_BLOCK)

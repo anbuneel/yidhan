@@ -187,6 +187,19 @@ class EditorBlocksTest {
     }
 
     @Test
+    fun `code keeps the line end it ends in, copied here or from a page`() {
+        for (code in listOf("a\n", "a\n\n", "\n")) {
+            val note = "<pre><code>$code</code></pre>"
+            val into = Typist("<p></p>")
+            Typist(note).select(0, code.length).copyTo(into, 0)
+            assertEquals("$note<p></p>", into.html)
+            assertEquals("$note<p></p>", Typist("<p></p>").paste(html = note).html, "web")
+        }
+        // In an item it is text, where a last line end is only how pages write code.
+        assertEquals("<ul><li><p>a</p></li></ul><p></p>", Typist("<p></p>").paste(html = "<ul><li><pre>a\n</pre></li></ul>").html)
+    }
+
+    @Test
     fun `a paste into code is its plain text`() {
         val typist = Typist("<pre><code>ab</code></pre><p></p>").at(1)
         assertEquals("<pre><code>a# T\n\n\t- x &lt;b&gt;\nb</code></pre><p></p>", typist.paste(html = "<h1>T</h1><ul><li>x</li></ul>", text = "# T\r\n\r\n\t- x <b>\n").html)
