@@ -13,6 +13,7 @@ agp = "9.5.3"
 kotlin = "2.5.0"
 
 activity = "1.13.1"
+androidxCore = "1.20.0"
 androidxTestRunner = "1.7.0"
 # Argon2id on the phone. After a change, run NativeArgon2Test on an emulator.
 argon2kt = "1.6.0"
@@ -22,10 +23,14 @@ bouncycastle = "1.87"
 coroutines = "1.11.0"
 jsoup = "1.24.1"
 kotlinxSerialization = "1.13.0"
+ktor = "3.6.3"
+lifecycle = "2.11.1"
 robolectric = "4.18.1"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
+androidx-core = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
+androidx-lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "lifecycle" }
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidxTestRunner" }
 argon2kt = { module = "com.lambdapioneer.argon2kt:argon2kt", version.ref = "argon2kt" }
 bouncycastle-provider = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
@@ -37,8 +42,11 @@ compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 kotlin-test-junit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
+kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
+ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
+ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 
 [plugins]

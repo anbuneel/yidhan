@@ -1,0 +1,57 @@
+package com.yidhan.core.session
+
+import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.vault.AccountMetadataReader
+
+/** The signed-in account, as far as the session needs it. */
+data class SignedInUser(val id: LowercaseUuid)
+
+/**
+ * Why an auth call failed. [serverMessage] is the server's own text. It is there only so
+ * [SignInErrorText] can map it to the web's wording: it is never shown or logged as is, and
+ * is not in the exception's message.
+ */
+class AuthGatewayException(val reason: Reason, val serverMessage: String = "") : Exception(reason.name) {
+    enum class Reason {
+        /**
+         * The server refused the session: a refresh token it no longer accepts, or a read
+         * refused even after a fresh refresh. That session is already cleared. A rate limit or
+         * a timeout is never this.
+         */
+        SESSION_REJECTED,
+
+        /** No connection, a timeout, or a response that never arrived. */
+        NETWORK,
+
+        /** The server answered with an error. */
+        SERVER,
+    }
+}
+
+/**
+ * What [AppSession] needs from the auth backend. It has no way to write to the account, so
+ * the session cannot either. The `supabase` module implements it; tests use a fake.
+ */
+interface AuthGateway {
+    /** Reads the signed-in account fresh from the server on every call. */
+    val metadataReader: AccountMetadataReader
+
+    /**
+     * The stored session's user, or null when none is stored.
+     *
+     * Refreshes the session when it has expired. A refresh the server refuses clears the
+     * session and throws [AuthGatewayException.Reason.SESSION_REJECTED]. Passing trouble (no
+     * connection, a timeout, a rate limit, a server error) keeps the session and returns its
+     * user, so the app can show the unlock screen; unlocking reads the server anyway.
+     */
+    suspend fun restoreSession(): SignedInUser?
+
+    /** Email and password sign-in (`signInWithPassword` on the web). */
+    suspend fun signIn(email: String, password: String): SignedInUser
+
+    /**
+     * Clears the stored session, then asks the server to end every session of the account, as
+     * the web does. Never throws: a failed request still leaves this device signed out.
+     */
+    suspend fun signOut()
+}
