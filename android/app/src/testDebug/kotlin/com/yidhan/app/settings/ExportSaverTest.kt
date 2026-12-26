@@ -7,9 +7,11 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ApplicationProvider
+import com.yidhan.app.session.fakeAccountDetails
 import com.yidhan.app.session.signInAndUnlock
 import com.yidhan.app.session.testSession
 import com.yidhan.core.export.ExportController
+import com.yidhan.core.export.ExportFormat
 import com.yidhan.core.export.ExportState
 import com.yidhan.core.library.Library
 import com.yidhan.core.library.LibraryRows
@@ -82,7 +84,7 @@ class ExportSaverTest {
     private val account = webAccount("migrated")
     private val session = testSession(account, scope) { 0.seconds }
     private val library = Library(session, { LibraryRows(account).two() }, scope, Dispatchers.Unconfined)
-    private val exports = ExportController(library, scope, Dispatchers.Unconfined)
+    private val exports = ExportController(library, scope, { fakeAccountDetails }, Dispatchers.Unconfined)
     private val saver = ExportSaver(context.contentResolver, exports, scope, Dispatchers.Unconfined)
 
     @Before
@@ -95,11 +97,11 @@ class ExportSaverTest {
 
     private val ready get() = assertIs<ExportState.Ready>(exports.state.value)
 
-    private fun prepare() = runBlocking {
-        session.signInAndUnlock(account)
+    private fun prepare(format: ExportFormat = ExportFormat.JSON) = runBlocking {
+        if (session.keyHolder.keys == null) session.signInAndUnlock(account)
         library.load().join()
         assertIs<LibraryState.Loaded>(library.state.value)
-        exports.prepare()?.join()
+        exports.prepare(format)?.join()
         ready.export.files.single()
     }
 
@@ -118,7 +120,10 @@ class ExportSaverTest {
         .flatMap { it.walkTopDown() }.filter(File::isFile)
 
     private fun assertNoCopy() {
-        for (file in appFiles()) assertFalse("fake note" in file.readBytes().decodeToString(), file.path)
+        for (file in appFiles()) {
+            val text = file.readBytes().decodeToString()
+            for (words in listOf("fake note", "a@example.test", "fake-letter-token")) assertFalse(words in text, file.path)
+        }
     }
 
     // Where it should not fire
@@ -127,7 +132,7 @@ class ExportSaverTest {
     fun `going back from the file screen writes nothing and keeps the export`() {
         saver.asking(prepare())
         pick(null)
-        assertEquals(ExportState.Ready(ready.export), exports.state.value)
+        assertEquals(ExportState.Ready(ExportFormat.JSON, ready.export), exports.state.value)
         // A second answer has nothing to save either.
         pick(place())
         assertFalse(written.exists())
@@ -177,13 +182,19 @@ class ExportSaverTest {
     // What it does
 
     @Test
-    fun `the whole export is written there, over a longer file too, and nowhere in the app`() {
-        val file = prepare()
-        saver.asking(file)
-        pick(place("x".repeat(100_000)))
-        assertEquals(file.size.toLong(), written.length())
-        assertTrue("First fake note" in written.readText())
-        assertEquals(setOf(file), ready.saved)
+    fun `every kind of export is written whole there, over a longer file too, and nowhere in the app`() {
+        for (format in ExportFormat.entries) {
+            val file = prepare(format)
+            saver.asking(file)
+            pick(place("x".repeat(100_000)))
+            assertEquals(file.size.toLong(), written.length())
+            assertTrue("First fake note" in written.readText())
+            assertEquals(format == ExportFormat.FULL_BACKUP, "fake-letter-token" in written.readText())
+            assertEquals(setOf(file), ready.saved)
+            assertNoCopy()
+        }
+        session.lock()
+        assertEquals(ExportState.Idle, exports.state.value)
         assertNoCopy()
     }
 }

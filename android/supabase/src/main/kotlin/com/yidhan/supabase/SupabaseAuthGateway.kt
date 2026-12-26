@@ -1,6 +1,7 @@
 package com.yidhan.supabase
 
 import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.export.AccountExportReader
 import com.yidhan.core.library.NotePuller
 import com.yidhan.core.session.AccountDeletionGateway
 import com.yidhan.core.session.AuthGateway
@@ -41,7 +42,10 @@ class SupabaseAuthGateway internal constructor(
     override val deletion: AccountDeletionGateway = SupabaseAccountDeletion(api, sessions)
 
     /** Reads the notes with the same session. */
-    val notePuller: NotePuller = SupabaseNotePuller(api, sessions)
+    val notePuller: NotePuller = SupabaseNotePuller(TableReader(api, sessions))
+
+    /** Reads what a full backup needs, with the same session. */
+    val accountExportReader: AccountExportReader = SupabaseAccountExportReader(api, sessions, TableReader(api, sessions))
 
     /** Reads the database's migration level with the same session. The answer goes to the app's `SchemaGate`. */
     val schemaVersionReader: SchemaVersionReader = SupabaseSchemaVersionReader(api, sessions)

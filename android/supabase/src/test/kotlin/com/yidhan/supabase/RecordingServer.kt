@@ -222,6 +222,9 @@ class RecordingServer(vararg accounts: AccountVector) {
         var after = ""
         for ((name, values) in query.entries()) when (name) {
             "select", "order", "limit" -> Unit
+            // Rows here are the account's own unless a test puts in others, to see them refused.
+            "user_id" -> check(values.single().startsWith("eq."))
+            "revoked_at" -> check(values.single() == "is.null")
             "id" -> after = values.single().removePrefix("gt.")
             "or" -> after = checkNotNull(Regex("""\(note_id\.gt\.(.+),and\(note_id\.eq\.\1,tag_id\.gt\.(.+)\)\)""").matchEntire(values.single()))
                 .destructured.let { (note, tag) -> "$note|$tag" }
@@ -229,7 +232,7 @@ class RecordingServer(vararg accounts: AccountVector) {
         }
         // As the project is set up, never more than 1000 at once.
         val limit = minOf(checkNotNull(query["limit"]).toInt(), 1000)
-        return stored.sortedBy { it.key() }.filter { it.key() > after }.take(limit)
+        return stored.filter { "revoked_at" !in query || (it["revoked_at"] ?: JsonNull) is JsonNull }.sortedBy { it.key() }.filter { it.key() > after }.take(limit)
     }
 
     /** `confirm-sensitive-action`, and the two database functions of `add_account_deletion_workflow.sql`. */
@@ -320,7 +323,7 @@ class RecordingServer(vararg accounts: AccountVector) {
         /** With the user's id after it. */
         const val DELETION_STATUS = "GET /rest/v1/account_deletion_requests?select=*&user_id=eq."
         private val DELETION = setOf(CONFIRM, REQUEST_DELETION, CANCEL_DELETION)
-        private val TABLES = setOf("notes", "tags", "note_tags", "schema_version")
+        private val TABLES = setOf("notes", "tags", "note_tags", "schema_version", "note_shares")
         private val READ_ONLY = setOf(SIGN_IN, EXCHANGE, REFRESH, GET_USER, LOGOUT)
     }
 }

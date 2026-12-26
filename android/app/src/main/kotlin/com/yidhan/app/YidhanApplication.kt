@@ -63,7 +63,7 @@ open class YidhanApplication : Application() {
     val library: Library by lazy { Library(session, gateway?.notePuller, scope) }
 
     val settings by lazy { AppSettings(PreferencesSettings(this)) }
-    val tools by lazy { LibraryTools(this, library, settings, scope) }
+    val tools by lazy { LibraryTools(this, library, settings, scope, gateway?.accountExportReader) }
 
     /** The one account that may edit, for `EditingPermission` and the local store. */
     val testAccount = TestAccountSetting.of(BuildConfig.TEST_ACCOUNT_USER_ID)

@@ -1,10 +1,13 @@
 package com.yidhan.core.export
 
+import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.library.Library
 import com.yidhan.core.library.LibraryRows
 import com.yidhan.core.library.LibraryState
 import com.yidhan.core.library.PulledRows
+import com.yidhan.core.session.AuthGatewayException
 import com.yidhan.core.session.SessionHarness
+import com.yidhan.core.session.SessionState.Screen
 import com.yidhan.core.session.migrated
 import com.yidhan.core.session.sessionTest
 import com.yidhan.core.session.waysOut
@@ -16,8 +19,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 
@@ -32,26 +37,35 @@ class ExportControllerTest {
             it.load().join()
         }
 
-    private suspend fun controller(library: Library, build: ((LibraryExport) -> LibraryExport)? = null): ExportController {
+    private val details = AccountExportDetails("Fake Name", "a@example.test", emptyList(), listOf(AccountLetter("n", "t", null, "2026-12-01T00:00:00+00:00")))
+    private val reads = mutableListOf<LowercaseUuid>()
+    private var read: suspend () -> AccountExportDetails = { details }
+
+    private suspend fun controller(library: Library, build: ExportBuilder? = null): ExportController {
         val scope = CoroutineScope(currentCoroutineContext())
-        return if (build == null) ExportController(library, scope) else ExportController(library, scope, build = { notes, time, check ->
-            build(LibraryExporter.export(notes, time, checkCancelled = check))
-        })
+        val reader = AccountExportReader { user ->
+            reads += user
+            read()
+        }
+        return if (build == null) ExportController(library, scope, reader) else ExportController(library, scope, reader, build = build)
     }
+
+    private fun jsonOnly(change: (LibraryExport) -> LibraryExport): ExportBuilder =
+        { _, notes, _, time, check -> change(LibraryExporter.export(notes, time, checkCancelled = check)) }
 
     private val ExportController.ready get() = assertIs<ExportState.Ready>(state.value)
 
     @Test
     fun `every way out drops the files in the same call`() {
-        for ((name, _, leave) in waysOut) sessionTest {
+        for (format in ExportFormat.entries) for ((name, _, leave) in waysOut) sessionTest {
             val exports = controller(library())
-            exports.prepare()?.join()
+            exports.prepare(format)?.join()
             val file = exports.ready.export.files.single()
             leave()
             assertEquals(ExportState.Idle, exports.state.value, name)
             // A save that ends after the lock brings nothing back, and nothing can be exported.
             exports.saveEnded(file, true)
-            assertNull(exports.prepare())
+            assertNull(exports.prepare(format))
             assertEquals(ExportState.Idle, exports.state.value, name)
         }
     }
@@ -62,14 +76,14 @@ class ExportControllerTest {
             val library = library()
             val started = CountDownLatch(1)
             val finish = CountDownLatch(1)
-            val exports = controller(library) {
+            val exports = controller(library, jsonOnly {
                 started.countDown()
                 finish.await()
                 it
-            }
-            val run = exports.prepare()
+            })
+            val run = exports.prepare(ExportFormat.JSON)
             withContext(Dispatchers.IO) { started.await() }
-            assertEquals(ExportState.Preparing, exports.state.value)
+            assertEquals(ExportState.Preparing(ExportFormat.JSON), exports.state.value)
             leave()
             finish.countDown()
             run?.join()
@@ -81,7 +95,7 @@ class ExportControllerTest {
     fun `a read that fails closed drops the files, and a refresh keeps them`() = sessionTest {
         val library = library()
         val exports = controller(library)
-        exports.prepare()?.join()
+        exports.prepare(ExportFormat.JSON)?.join()
         library.load().join()
         assertEquals(2, exports.ready.export.noteCount)
         answer = { PulledRows(listOf(rows.plaintext(3))) }
@@ -89,28 +103,102 @@ class ExportControllerTest {
         assertIs<LibraryState.Failed>(library.state.value)
         assertEquals(ExportState.Idle, exports.state.value)
         // Asked again with no notes to show, it says so rather than nothing.
-        assertNull(exports.prepare())
-        assertEquals(ExportState.Failed, exports.state.value)
+        assertNull(exports.prepare(ExportFormat.JSON))
+        assertEquals(ExportState.Failed(ExportFormat.JSON), exports.state.value)
+    }
+
+    @Test
+    fun `a full backup still reading the server at any way out is cancelled there`() {
+        for ((name, _, leave) in waysOut) sessionTest {
+            val library = library()
+            val started = CompletableDeferred<Unit>()
+            var wasCancelled = false
+            read = {
+                started.complete(Unit)
+                try {
+                    awaitCancellation()
+                } finally {
+                    wasCancelled = true
+                }
+            }
+            val exports = controller(library)
+            val run = exports.prepare(ExportFormat.FULL_BACKUP)
+            started.await()
+            leave()
+            run?.join()
+            assertTrue(wasCancelled, name)
+            assertEquals(ExportState.Idle, exports.state.value, name)
+        }
+    }
+
+    @Test
+    fun `a full backup whose read fails makes no file`() = sessionTest {
+        val exports = controller(library())
+        for ((error, isOffline) in listOf(
+            AuthGatewayException(AuthGatewayException.Reason.NETWORK) to true,
+            AuthGatewayException(AuthGatewayException.Reason.SERVER) to false,
+            IllegalStateException() to false,
+        )) {
+            read = { throw error }
+            exports.prepare(ExportFormat.FULL_BACKUP)?.join()
+            assertEquals(ExportState.Failed(ExportFormat.FULL_BACKUP, isOffline), exports.state.value)
+        }
+    }
+
+    @Test
+    fun `a full backup that finds the sign-in over makes no file, and the reader is signed out`() = sessionTest {
+        val library = library()
+        val exports = controller(library)
+        val over = AuthGatewayException(AuthGatewayException.Reason.SESSION_REJECTED)
+        read = { throw over }
+        answer = { throw over }
+        exports.prepare(ExportFormat.FULL_BACKUP)?.join()
+        library.load().join()
+        assertEquals(ExportState.Idle, exports.state.value)
+        assertEquals(Screen.SIGN_IN, screen)
+    }
+
+    @Test
+    fun `only a full backup reads the server, for the user whose notes are open`() = sessionTest {
+        val exports = controller(library())
+        exports.prepare(ExportFormat.JSON)?.join()
+        exports.prepare(ExportFormat.MARKDOWN)?.join()
+        assertEquals("text/markdown", exports.ready.export.files.single().mimeType)
+        assertEquals(emptyList(), reads)
+        exports.prepare(ExportFormat.FULL_BACKUP)?.join()
+        assertEquals(listOf(migrated.userId), reads)
+        assertEquals(ExportFormat.FULL_BACKUP, exports.ready.format)
+        assertTrue("a@example.test" in exports.ready.export.files.single().bytes().decodeToString())
+    }
+
+    @Test
+    fun `a new export takes the place of one that is running`() = sessionTest {
+        read = { awaitCancellation() }
+        val exports = controller(library())
+        val backup = exports.prepare(ExportFormat.FULL_BACKUP)
+        exports.prepare(ExportFormat.MARKDOWN)?.join()
+        backup?.join()
+        assertEquals(ExportFormat.MARKDOWN, exports.ready.format)
     }
 
     @Test
     fun `a failed build says so, and holds nothing`() = sessionTest {
-        val exports = controller(library()) { error("no") }
-        exports.prepare()?.join()
-        assertEquals(ExportState.Failed, exports.state.value)
+        val exports = controller(library(), jsonOnly { error("no") })
+        exports.prepare(ExportFormat.JSON)?.join()
+        assertEquals(ExportState.Failed(ExportFormat.JSON), exports.state.value)
     }
 
     @Test
     fun `saves are counted for this export's own files only`() = sessionTest {
         val exports = controller(library())
-        exports.prepare()?.join()
+        exports.prepare(ExportFormat.JSON)?.join()
         val old = exports.ready.export.files.single()
         exports.saveEnded(old, false)
         assertTrue(exports.ready.saveFailed)
         exports.saveEnded(old, true)
         assertEquals(setOf(old), exports.ready.saved)
         assertFalse(exports.ready.saveFailed)
-        exports.prepare()?.join()
+        exports.prepare(ExportFormat.JSON)?.join()
         exports.saveEnded(old, true)
         assertEquals(emptySet(), exports.ready.saved)
     }
@@ -118,7 +206,7 @@ class ExportControllerTest {
     @Test
     fun `the library's dates and tag colours reach the file`() = sessionTest {
         val exports = controller(library())
-        exports.prepare()?.join()
+        exports.prepare(ExportFormat.JSON)?.join()
         val text = exports.ready.export.files.single().bytes().decodeToString()
         assertTrue("\"createdAt\": \"2026-12-01T09:00:00.000Z\"" in text, text)
         assertTrue("\"updatedAt\": \"${Instant.parse("2026-12-13T09:00:00.123Z")}\"" in text, text)

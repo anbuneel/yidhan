@@ -1,8 +1,13 @@
 package com.yidhan.app.settings
 
+import android.app.Activity
 import android.content.ContentResolver
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.activity.result.contract.ActivityResultContracts
 import com.yidhan.core.export.ExportController
 import com.yidhan.core.export.ExportFile
 import com.yidhan.core.export.ExportState
@@ -12,6 +17,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** The system's file screen, asked for a new file with an export file's own name and type. */
+internal class CreateExportFile : ActivityResultContract<ExportFile, Uri?>() {
+    override fun createIntent(context: Context, input: ExportFile): Intent =
+        ActivityResultContracts.CreateDocument(input.mimeType).createIntent(context, input.name)
+
+    override fun parseResult(resultCode: Int, intent: Intent?): Uri? = intent?.data.takeIf { resultCode == Activity.RESULT_OK }
+}
 
 /**
  * Writes an export's files where the reader picks in the system's file screen, from memory

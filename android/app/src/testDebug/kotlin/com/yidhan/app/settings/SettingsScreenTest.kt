@@ -20,8 +20,10 @@ import com.yidhan.core.biometric.BiometricCopy
 import com.yidhan.core.biometric.BiometricKind
 import com.yidhan.core.crypto.NoteText
 import com.yidhan.core.export.ExportCopy
+import com.yidhan.core.export.ExportFormat
 import com.yidhan.core.export.ExportState
 import com.yidhan.core.export.LibraryExporter
+import com.yidhan.core.library.LibraryCopy
 import com.yidhan.core.library.LibraryNote
 import com.yidhan.core.library.noteId
 import com.yidhan.core.session.BiometricSetting
@@ -46,6 +48,7 @@ class SettingsScreenTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private val json = ExportFormat.JSON
     private val finger = BiometricKind.FINGERPRINT
     private val calls = mutableListOf<String>()
     private var export by mutableStateOf<ExportState>(ExportState.Idle)
@@ -57,7 +60,7 @@ class SettingsScreenTest {
             SettingsScreen(
                 theme, { theme = it }, TextSizeChoice.DEFAULT, { calls += it.stored }, AutoLockChoice.ONE_HOUR, { calls += it.stored },
                 biometrics, { calls += "fingerprint $it" },
-                export, { calls += "export" }, { calls += it.name.substringAfter("0000-") }, { calls += "stop" },
+                export, { calls += "export $it" }, { calls += it.name.substringAfter("0000-") }, { calls += "stop" },
                 { calls += "let go" }, { calls += "done" },
             )
         }
@@ -71,7 +74,7 @@ class SettingsScreenTest {
     @Test
     fun `nothing offers a file before there is one, or when there is nothing to export`() {
         show()
-        for (state in listOf(ExportState.Idle, ExportState.Preparing, ExportState.Failed, ExportState.Ready(export(0)))) {
+        for (state in listOf(ExportState.Idle, ExportState.Preparing(json), ExportState.Failed(json), ExportState.Ready(json, export(0)))) {
             export = state
             compose.waitForIdle()
             compose.onAllNodesWithText(ExportCopy.SAVE).assertCountEquals(0)
@@ -101,22 +104,33 @@ class SettingsScreenTest {
     @Test
     fun `the row says the file is not encrypted before the export and after it`() {
         show()
-        compose.onNodeWithText(ExportCopy.NOT_ENCRYPTED).assertExists()
-        export = ExportState.Ready(export(2))
+        compose.onNodeWithText(ExportCopy.NOT_ENCRYPTED, substring = true).assertExists()
+        export = ExportState.Ready(json, export(2))
         compose.onNodeWithText(ExportCopy.NOT_ENCRYPTED).assertExists()
         compose.onNodeWithText("2 notes, in 1 file.").assertExists()
     }
 
     @Test
+    fun `each row starts its own export, and Try again starts the one that failed`() {
+        show()
+        for (format in ExportFormat.entries) compose.onNodeWithText(ExportCopy.action(format)).performScrollTo().performClick()
+        export = ExportState.Failed(ExportFormat.FULL_BACKUP, isOffline = true)
+        compose.onNodeWithText("The full backup needs a connection", substring = true).assertExists()
+        for (format in ExportFormat.entries) compose.onAllNodesWithText(ExportCopy.action(format)).assertCountEquals(0)
+        compose.onNodeWithText(LibraryCopy.RETRY).performScrollTo().performClick()
+        assertEquals(listOf("export JSON", "export MARKDOWN", "export FULL_BACKUP", "export FULL_BACKUP"), calls)
+    }
+
+    @Test
     fun `each part is saved on its own, and a saved one is not offered again`() {
         val parts = export(3, perFile = 1)
-        export = ExportState.Ready(parts, saved = setOf(parts.files[1]))
+        export = ExportState.Ready(json, parts, saved = setOf(parts.files[1]))
         show()
         compose.onAllNodesWithText(ExportCopy.savePart(2, 3)).assertCountEquals(0)
         compose.onNodeWithText(ExportCopy.savedPart(2, 3)).assertExists()
         compose.onNodeWithText(ExportCopy.savePart(3, 3)).performScrollTo().performClick()
         compose.onNodeWithText(ExportCopy.CANCEL).performScrollTo().performClick()
-        export = ExportState.Ready(parts, saved = parts.files.toSet())
+        export = ExportState.Ready(json, parts, saved = parts.files.toSet())
         compose.onNodeWithText(ExportCopy.DONE).assertExists()
         assertEquals(listOf("part-3-of-3.json", "stop"), calls)
     }
