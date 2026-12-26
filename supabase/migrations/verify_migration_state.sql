@@ -11,6 +11,10 @@
 --
 -- Every row should read 'applied'. Anything 'MISSING' means the client is
 -- running ahead of the database.
+--
+-- Two rows can say 'waiting for ...' instead. That is a step that comes later by hand,
+-- and nothing is wrong until then: no client needs it. They are in `later` below, apart
+-- from the checks, so that MISSING always means a fault.
 
 WITH checks(check_name, ok) AS (
   VALUES
@@ -126,9 +130,24 @@ WITH checks(check_name, ok) AS (
     ('note_tags in the supabase_realtime publication', EXISTS (
       SELECT 1 FROM pg_publication_tables
       WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'note_tags'))
+), later(check_name, ok, until_then) AS (
+  VALUES
+    -- remove_old_vault_copies.sql, migration B
+    -- True when no account has a key left in user_metadata. A new sign-up has none, and
+    -- 'moved' is the marker, not a key. It turns back to waiting if a sign-in that ran at
+    -- the same moment wrote an old copy back; running migration B again settles that.
+    ('old vault copies removed from user_metadata', NOT EXISTS (
+      SELECT 1 FROM auth.users
+      WHERE COALESCE(raw_user_meta_data ->> 'encryption_salt', '') <> 'moved'
+        AND (raw_user_meta_data ->> 'encryption_salt' IS NOT NULL
+             OR raw_user_meta_data ->> 'vault' IS NOT NULL)),
+      'waiting for migration B'),
+    ('snapshot of the old vault copies dropped', to_regclass('public.account_vaults_snapshot') IS NULL,
+      'waiting for a week after migration B')
 )
-SELECT
-  check_name,
-  CASE WHEN ok THEN 'applied' ELSE 'MISSING' END AS status
-FROM checks
-ORDER BY ok, check_name;
+SELECT check_name, status FROM (
+  SELECT check_name, CASE WHEN ok THEN 'applied' ELSE 'MISSING' END AS status FROM checks
+  UNION ALL
+  SELECT check_name, CASE WHEN ok THEN 'applied' ELSE until_then END FROM later
+) AS result
+ORDER BY status = 'applied', status <> 'MISSING', check_name;
