@@ -45,6 +45,10 @@ tasks.test {
     inputs.file("../../src/data/passphraseWords.ts")
         .withPropertyName("passphraseWords")
         .withPathSensitivity(PathSensitivity.RELATIVE)
+    // The starter notes too (StarterNotesTest).
+    inputs.file("../../src/components/PassphraseSetup.tsx")
+        .withPropertyName("starterNotes")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
     // So must a request to rewrite kotlin-vectors.json (KotlinVectorTest).
     inputs.property("writeKotlinVectors", providers.environmentVariable("YIDHAN_WRITE_KOTLIN_VECTORS").orElse(""))
 }

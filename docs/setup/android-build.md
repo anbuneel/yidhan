@@ -8,7 +8,7 @@ How to build, test and run the native Android app under `android/`. The plan is
 | Path | What it is |
 |---|---|
 | `android/core/` | Plain Kotlin/JVM module: crypto, models, note schema, the rules sync decides by. No Android imports, so its tests need no device and no Android SDK |
-| `android/store/` | Android library: the notes on the device, the sync queue and what sends it |
+| `android/store/` | Android library: the notes on the device, the sync queue, and the engine that pulls and sends |
 | `android/supabase/` | Android library: every call to Supabase |
 | `android/app/` | The app: Kotlin and Jetpack Compose, application id `com.yidhan.app` |
 | `android/gradle/libs.versions.toml` | Every version, including the minimum and target Android |
@@ -77,6 +77,7 @@ with `testImplementation(testFixtures(project(":core")))`.
 
 `passphrase-words.txt` in `core`'s resources is a copy of `src/data/passphraseWords.ts`.
 `PassphraseSuggestionTest` fails when the two differ; copy the new words in.
+`StarterNotes.kt` holds the web's starter notes the same way, checked by `StarterNotesTest`.
 
 A diff in a vector file is a change to what users' data looks like. If it was not meant, the
 code is wrong, not the file.
@@ -102,7 +103,15 @@ YIDHAN_WRITE_KOTLIN_VECTORS=1 ./gradlew :core:test --tests '*KotlinNoteHtmlTest'
 
 `core/editor` holds the editor's rules, with no Android in them. `app/editor` holds the text
 field and its spans. The gallery's **Editor** entry opens it on a sample note and shows what a
-save would store.
+save would store. **Editor, title and a failed save** opens an empty note whose saves all fail.
+
+`EditorListCorpusTest` replays the web's recorded edits (the `edit` cases of
+`web-note-html.json`): the same keys, commands and pastes must store the web's bytes and leave
+the caret in the same place. It skips a case only when its note, its result or one of its steps
+is something Android's editor does not have, so it grows by itself as the editor does.
+
+`EditorScreensTest` draws the editor, the title and the banner of a failed save to PNGs in
+`android/app/build/outputs/editor-gallery/`.
 
 The checks that need a real text field run in the app, as the iPhone's `-EditorSelfCheck`
 does. With an emulator or a phone connected and the debug build installed:
@@ -124,6 +133,11 @@ input connection, not with a real keyboard, so try the **Editor** entry by hand 
 `LibraryExportTest` reads `swift-export-files.json`, which the web's importer checks
 (`src/utils/swiftExportImport.test.ts`): the same notes must give the same bytes here. After
 the iPhone's exporter changes, rewrite that file first (`docs/setup/ios-build.md`).
+`AccountExportTest` does the same with `swift-markdown-account-exports.json`.
+
+`MarkdownExportTest` checks the web's own output, `web-markdown-export.json`, written by
+`node scripts/markdown-export-fixture.mjs`. The converter is a list of regular expressions, and
+Android's are not the JVM's, so `MarkdownDeviceTest` checks the same file on an emulator.
 
 Robolectric has no PDF writer, so the JVM tests use a stand-in (`FakePdfDocument.kt`).
 `NotePdfTest` checks the real one. It is one of the device tests under **Argon2id**, which CI

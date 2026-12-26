@@ -6,10 +6,14 @@ import android.os.Looper
 import android.view.View
 import android.widget.EditText
 import android.widget.ScrollView
+import com.yidhan.core.editor.EditorBlock
 import com.yidhan.core.editor.EditorSave
 import com.yidhan.core.editor.NoteOpening
 import com.yidhan.core.editor.openNote
+import com.yidhan.core.notehtml.ListKind
 import java.time.Duration
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 
@@ -60,4 +64,40 @@ internal fun View.drawFrames() {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
         (parent as View).computeScroll()
     }
+}
+
+/** Every paragraph has one block span, exactly over it, no mark span is empty, and every item knows its place. */
+internal fun assertSpansAreClean(view: NoteEditText) {
+    val text = view.text
+    val ends = text.indices.filter(text::endsParagraph).map { it + 1 }
+    val paragraphs = (listOf(0) + ends).zip(ends + text.length)
+    val spans = text.getSpans(0, text.length, BlockSpan::class.java).sortedBy(text::getSpanStart)
+    assertEquals(paragraphs, spans.map { text.getSpanStart(it) to text.getSpanEnd(it) })
+    text.getSpans(0, text.length, MarkSpan::class.java).forEach { assertTrue(text.getSpanEnd(it) > text.getSpanStart(it)) }
+    var number = 0
+    spans.forEachIndexed { i, span ->
+        number = if (spans.getOrNull(i - 1)?.block == span.block) number + 1 else 1
+        val item = span.block as? EditorBlock.Item ?: return@forEachIndexed
+        val endsList = spans.getOrNull(i + 1)?.block != item
+        val digits = "${number + spans.drop(i + 1).takeWhile { it.block == item }.size}".length
+        val isOrdered = item.kind == ListKind.ORDERED
+        assertEquals(BlockSpan.Place(if (isOrdered) number else 0, if (isOrdered) digits else 0, endsList), span.place, "item $i")
+    }
+}
+
+/** The layout that followed every edit must equal one built from the final text. */
+internal fun assertLayoutIsFresh(view: NoteEditText) {
+    fun lines() = (0 until view.lineCount).map {
+        view.layout.run { listOf(getLineStart(it), getLineTop(it), getLineBottom(it), getLineLeft(it).toInt(), getLineWidth(it).toInt()) }
+    }
+    settleLooper()
+    val followed = lines()
+    val layout = view.layout
+    // Android drops its layout when this changes, and builds a new one.
+    view.includeFontPadding = true
+    view.includeFontPadding = false
+    settleLooper()
+    assertTrue(layout !== view.layout)
+    lines().zip(followed).forEachIndexed { i, (want, got) -> assertEquals(want, got, "line $i") }
+    assertEquals(view.lineCount, followed.size)
 }

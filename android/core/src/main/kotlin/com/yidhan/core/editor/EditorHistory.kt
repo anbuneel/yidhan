@@ -81,21 +81,54 @@ internal class EditorHistory(private val buffer: EditorBuffer) {
 
     /** Lets the last step cover a change of [delta] characters in [region]. False when it does not reach there. */
     private fun extend(region: Region, delta: Int): Boolean {
-        val step = done.lastOrNull() ?: return false
-        val open = step.regions.firstOrNull { it.holds(region.at, region.at + region.length) } ?: return false
+        val open = done.lastOrNull()?.regions?.firstOrNull { it.holds(region.at, region.at + region.length) } ?: return false
         undone.clear()
-        open.length += delta
-        step.regions.forEach { if (it.at > open.at) it.at += delta }
+        resize(open, delta)
         return true
     }
 
-    /** Adds [added] characters after the last paragraph to the step in progress. Call it before they are added. */
-    fun extendAtEnd(added: Int) {
-        val step = done.last()
-        val end = buffer.text.length
-        val last = buffer.paragraphStart(end)
-        val region = step.regions.firstOrNull { it.holds(last, end) } ?: capture(end, end).also { step.regions += it }
-        region.length += added
+    /**
+     * Makes the last step hold the paragraphs that [from] until [to] touches, in one region. Call
+     * it before they change, then [resize] if their text gets longer or shorter.
+     */
+    fun cover(from: Int, to: Int): Region {
+        val regions = done.last().regions
+        val start = buffer.paragraphStart(from)
+        val end = buffer.contentEnd(to)
+        regions.firstOrNull { it.holds(start, end) }?.let { return it }
+        val touched = regions.filter { it.at <= end && it.at + it.length >= start }.sortedBy { it.at }
+        if (touched.isEmpty()) return capture(start, end).also { regions += it }
+
+        // Between the regions the text is still as it was before the step.
+        val at = minOf(start, touched.first().at)
+        val until = maxOf(end, touched.last().run { this.at + length })
+        val text = StringBuilder()
+        val marks = mutableListOf<Int>()
+        val blocks = mutableListOf<EditorBlock>()
+        fun unchanged(pieceStart: Int, pieceEnd: Int, next: Region?) {
+            if (pieceStart == pieceEnd && (next != null || blocks.isNotEmpty())) return
+            text.append(buffer.text, pieceStart, pieceEnd)
+            marks += buffer.marks(pieceStart, pieceEnd).toList()
+            if (blocks.isEmpty()) blocks += buffer.block(pieceStart)
+            for (i in pieceStart until pieceEnd) if (buffer.endsParagraph(i) && i + 1 != next?.at) blocks += buffer.block(i + 1)
+        }
+        var done = at
+        for (region in touched) {
+            unchanged(done, region.at, region)
+            text.append(region.before.text)
+            marks += region.before.marks.toList()
+            blocks += region.before.blocks
+            done = region.at + region.length
+        }
+        unchanged(done, until, null)
+        regions -= touched.toSet()
+        return Region(at, until - at, EditorText(text.toString(), marks.toIntArray(), blocks)).also { regions += it }
+    }
+
+    /** The text of [region], from the last step, got [delta] characters longer. */
+    fun resize(region: Region, delta: Int) {
+        region.length += delta
+        done.last().regions.forEach { if (it.at > region.at) it.at += delta }
     }
 
     fun undo(selection: TextSelection): TextSelection? = move(done, undone, selection)

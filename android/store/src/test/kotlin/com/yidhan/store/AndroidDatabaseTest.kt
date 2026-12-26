@@ -9,17 +9,26 @@ import com.yidhan.core.crypto.uuid
 import com.yidhan.core.store.TestAccountSetting
 import com.yidhan.core.store.fakeWrite
 import com.yidhan.core.store.noteOne
+import com.yidhan.core.store.noteTwo
 import com.yidhan.core.store.opened
 import com.yidhan.core.store.ownUser
 import com.yidhan.core.store.stranger
 import com.yidhan.core.sync.SchemaGate
+import com.yidhan.store.sync.BASE
+import com.yidhan.store.sync.FakeNoteServer
 import com.yidhan.store.sync.FakeTransport
+import com.yidhan.store.sync.HERE
+import com.yidhan.store.sync.PullResult
 import com.yidhan.store.sync.QueueCounts
 import com.yidhan.store.sync.SendOutcome
-import com.yidhan.store.sync.SyncDrain
+import com.yidhan.store.sync.SyncEngine
 import com.yidhan.store.sync.SyncPause
+import com.yidhan.store.sync.TwoDevices
+import com.yidhan.store.sync.drainOf
 import com.yidhan.store.sync.queueCounts
 import com.yidhan.store.sync.tagCreate
+import com.yidhan.store.sync.tagId
+import com.yidhan.store.sync.value
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -28,11 +37,14 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -96,6 +108,66 @@ class AndroidDatabaseTest {
         }
     }
 
+    /** The queries of the changes and the sends, through Android's own SQLite calls. */
+    @Test
+    fun `changes are stored, sent and settled`() = open().use { store ->
+        val server = FakeNoteServer()
+        fun sync() = runBlocking {
+            SyncEngine(store, server, server, CoroutineScope(Dispatchers.IO), SyncPause(), isOnline = { true }).fullSync().push!!
+        }
+        store.apply(fakeWrite("T", "<p>1</p>", isNew = true))
+        val tag = store.createTag("Work", 1)
+        assertTrue(store.addTag(tag, noteOne, 1))
+        assertFalse(store.addTag(tag, noteOne, 2))
+        assertTrue(store.setPinned(noteOne, true, 3))
+        assertEquals(4, sync().processed)
+        assertEquals(SyncStatus.SYNCED, store.note(noteOne)!!.syncStatus)
+        assertTrue(store.renameTag(tag, "Job", 4))
+        server.remove(noteOne)
+        assertTrue(store.moveToTrash(noteOne, 5))
+        assertEquals(2, sync().processed)
+        assertEquals(1, sync().processed)
+        assertEquals(setOf("$noteOne:$tag"), server.links)
+        assertTrue(store.restoreFromTrash(noteOne, 6))
+        store.apply(fakeWrite("T", "<p>2</p>"))
+        server.update(noteOne, JsonObject(mapOf("content_hash" to JsonPrimitive("other words"))))
+        assertEquals(1, sync().conflicts)
+        assertEquals("other words", store.conflict(noteOne)!!.serverContentHash)
+        assertFalse(store.addStarterNotes(emptyList()))
+        store.moveToTrash(noteOne, 7)
+        assertTrue(store.deletePermanently(noteOne, 8))
+        assertTrue(store.deleteTag(tag, 9))
+        assertFalse(store.deleteTag(tag, 10))
+        assertEquals(2, sync().processed)
+        assertEquals(emptyMap(), server.notes + server.tags)
+        assertTrue(store.addStarterNotes(emptyList()))
+    }
+
+    /** The queries of a pull, the same way. */
+    @Test
+    fun `a pull stores, removes and leaves alone`() = open().use { store ->
+        val devices = TwoDevices(store)
+        for (note in listOf(noteOne, noteTwo)) devices.otherDeviceMakes(id = note)
+        devices.otherDeviceSetsTag(tagId(1), "Work")
+        for (note in listOf(noteOne, noteTwo)) devices.otherDeviceLinks(note, tagId(1))
+        runBlocking {
+            assertEquals(PullResult(pulledNotes = 2, pulledTags = 1, addedLinks = 2), devices.pull())
+            assertEquals(PullResult(), devices.pull())
+            devices.edit()
+            devices.otherDeviceWrites("<p>2</p>")
+            devices.server.remove(noteTwo)
+            assertEquals(PullResult(deletedNotes = 1), devices.pull())
+            assertEquals(HERE, devices.localText)
+            assertEquals(1, devices.fullSync().push?.conflicts)
+            devices.otherDeviceWrites(BASE)
+            devices.pull()
+            assertEquals(devices.row.value("content_hash"), store.conflict(noteOne)!!.serverContentHash)
+            devices.server.tags.clear()
+            assertEquals(PullResult(deletedTags = 1), devices.pull())
+            assertEquals(emptyList(), store.tagLinks(noteOne))
+        }
+    }
+
     /** The editor saves on one thread while a run sends on others. The tables are one file. */
     @Test
     fun `saves during a run lose nothing, and nothing goes twice`() = open().use { store ->
@@ -103,7 +175,7 @@ class AndroidDatabaseTest {
         repeat(40) { store.tagCreate(uuid("f0e1d2c3-bbbb-4bbb-8ccc-%012d".format(it))) }
         val transport = FakeTransport { _, _ -> delay(1).let { SendOutcome.Processed } }
         runBlocking {
-            val drain = SyncDrain(store, transport, CoroutineScope(Dispatchers.IO), SyncPause(), isOnline = { true })
+            val drain = CoroutineScope(Dispatchers.IO).drainOf(store, transport)
             val run = async(Dispatchers.IO) { drain.drain() }
             for (words in 1..40) {
                 store.apply(fakeWrite("T", "<p>$words</p>"))

@@ -1,6 +1,7 @@
 package com.yidhan.app.editor
 
 import android.annotation.SuppressLint
+import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.ColorFilter
@@ -29,12 +30,16 @@ import android.view.inputmethod.TextAttribute
 import android.widget.EditText
 import com.yidhan.core.editor.EditableNote
 import com.yidhan.core.editor.EditorBlock
+import com.yidhan.core.editor.EditorEngine
 import com.yidhan.core.editor.EditorSave
 import com.yidhan.core.editor.EditorSession
+import com.yidhan.core.editor.KeyResult
+import com.yidhan.core.editor.PasteSlice
 import com.yidhan.core.editor.TextSelection
 import com.yidhan.core.editor.TypingState
 import com.yidhan.core.notehtml.EditableMark
 import com.yidhan.core.notehtml.HeadingLevel
+import com.yidhan.core.notehtml.ListKind
 import com.yidhan.core.store.NoteDraft
 import kotlin.math.roundToInt
 
@@ -50,6 +55,7 @@ import kotlin.math.roundToInt
 @SuppressLint("AppCompatCustomView", "ViewConstructor") // The app has no AppCompat, and no XML layouts.
 class NoteEditText internal constructor(context: Context, note: EditableNote, colors: EditorColors) : EditText(context), NoteDraft {
     private val style = EditorStyle(context, colors)
+    private val buffer = SpanBuffer(Host(), style)
 
     /** More than zero while the editor changes the text itself. */
     private var changing = 0
@@ -79,8 +85,9 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
         importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         if (Build.VERSION.SDK_INT >= 29) textCursorDrawable = Caret()
         setEditableFactory(QuietEditable.Factory)
+        filters = arrayOf(PlainLineEnds)
         setColors(colors)
-        session = EditorSession(note, SpanBuffer(Host(), style))
+        session = EditorSession(note, buffer)
         addTextChangedListener(Watcher())
     }
 
@@ -132,6 +139,12 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
     fun toggleHeading(level: HeadingLevel) = command { engine.toggleHeading(level, selection) }
     fun setParagraph() = command { engine.setBlock(EditorBlock.Paragraph, selection) }
 
+    /** Makes the selected paragraphs items of this list, or plain again if they all are. */
+    fun toggleList(kind: ListKind) = command { engine.toggleList(kind, selection); true }
+
+    /** Shift+Tab. Tab itself does nothing: there are no nested lists yet, and a tab would be saved as a space. */
+    private fun liftItems() = command { engine.liftItems(selection) }
+
     fun insertHardBreak() {
         settle()
         setSelection(engine.insertHardBreak(selection))
@@ -141,9 +154,47 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
     fun undo() = step { engine.undo(selection) }
     fun redo() = step { engine.redo(selection) }
 
+    /** The words on screen as plain text, for the Copy button of a failed save. */
+    fun copyText(title: String): String = session!!.copyText(title)
+
     private inline fun command(run: () -> Boolean) {
-        if (run()) onEdit()
+        if (run()) {
+            buffer.placeItems()
+            onEdit()
+        }
         onStateChange()
+    }
+
+    /**
+     * What Backspace and Delete do at the edge of a list, where they are not a plain delete. True
+     * when that was all there was to do.
+     */
+    private fun atListEdge(press: EditorEngine.(TextSelection) -> KeyResult): Boolean {
+        when (engine.press(selection)) {
+            KeyResult.ORDINARY -> return false
+            KeyResult.NEXT_PARAGRAPH -> setSelection(selection.start + 1)
+            KeyResult.EDITED -> {
+                settle()
+                changed()
+            }
+        }
+        return true
+    }
+
+    /** One paste is one undo step. */
+    private fun paste(plainText: Boolean) {
+        val clip = context.getSystemService(ClipboardManager::class.java)?.primaryClip ?: return
+        val items = (0 until clip.itemCount).map(clip::getItemAt)
+        val html = items.mapNotNull { it.htmlText }.joinToString("").takeUnless { plainText || it.isEmpty() }
+        // Asked only when it is needed: for a file's address Android opens the file.
+        val text by lazy { items.mapNotNull { it.coerceToText(context) }.joinToString("\n") }
+        settle()
+        val marks = engine.pasteMarks(selection)
+        val slice = if (plainText) PasteSlice.ofPlainText(text, marks) else PasteSlice.of(html, text, marks)
+        if (slice.isEmpty) return
+        setSelection(engine.paste(slice, selection))
+        settle()
+        changed()
     }
 
     private inline fun step(move: () -> TextSelection?) {
@@ -154,6 +205,7 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
     }
 
     private fun changed() {
+        buffer.placeItems()
         onEdit()
         onStateChange()
     }
@@ -188,7 +240,11 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
         }
 
         override fun afterTextChanged(s: Editable) {
-            if (changing == 0 && engine.didChange(count)) changed()
+            if (changing > 0) return
+            val length = s.length
+            if (engine.didChange(count)) changed() else buffer.placeItems()
+            // Return in an empty item took back the `\n`. The keyboard still counts it.
+            if (s.length < length) settle()
         }
     }
 
@@ -276,6 +332,7 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
 
         /** Some keyboards delete one half of an emoji. A note holding half of one cannot be encrypted, so the other half goes too. */
         override fun deleteSurroundingText(before: Int, after: Int): Boolean {
+            if (deletedAtListEdge(before, after)) return true
             deletedInBatch = batches > 0
             val composing = BaseInputConnection.getComposingSpanStart(text)
             val from = minOf(selection.start, if (composing < 0) Int.MAX_VALUE else composing) - before
@@ -286,16 +343,22 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
             )
         }
 
+        private fun deletedAtListEdge(before: Int, after: Int) =
+            after == 0 && before > 0 && atListEdge(EditorEngine::backspace) || before == 0 && after > 0 && atListEdge(EditorEngine::deleteForward)
+
         override fun deleteSurroundingTextInCodePoints(before: Int, after: Int): Boolean {
+            if (deletedAtListEdge(before, after)) return true
             deletedInBatch = batches > 0
             return super.deleteSurroundingTextInCodePoints(before, after)
         }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_ENTER && event.isShiftPressed) {
-            insertHardBreak()
-            return true
+        when (keyCode) {
+            KeyEvent.KEYCODE_ENTER -> if (event.isShiftPressed) return true.also { insertHardBreak() }
+            KeyEvent.KEYCODE_TAB -> if (event.hasNoModifiers()) return true else if (event.hasModifiers(KeyEvent.META_SHIFT_ON)) return true.also { liftItems() }
+            KeyEvent.KEYCODE_DEL -> if (atListEdge(EditorEngine::backspace)) return true
+            KeyEvent.KEYCODE_FORWARD_DEL -> if (atListEdge(EditorEngine::deleteForward)) return true
         }
         return super.onKeyDown(keyCode, event)
     }
@@ -310,11 +373,16 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
         return super.onKeyShortcut(keyCode, event)
     }
 
-    /** Keyboards with an undo button send this, and so does the selection menu. Android's own undo keeps no marks. */
+    /**
+     * Keyboards with an undo button send this, and so does the selection menu. Android's own undo
+     * keeps no marks, and its paste brings the other app's fonts and links.
+     */
     override fun onTextContextMenuItem(id: Int): Boolean {
         when (id) {
             android.R.id.undo -> undo()
             android.R.id.redo -> redo()
+            android.R.id.paste -> paste(plainText = false)
+            android.R.id.pasteAsPlainText -> paste(plainText = true)
             else -> return super.onTextContextMenuItem(id)
         }
         return true

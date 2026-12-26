@@ -1,6 +1,7 @@
 package com.yidhan.store.sync
 
 import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.sync.SessionEndedException
 import com.yidhan.core.sync.SyncFailure
 import com.yidhan.store.LocalNoteDatabase
 import com.yidhan.store.LocalStoreException
@@ -9,20 +10,9 @@ import com.yidhan.store.WaitingEntry
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /** `SYNC_BATCH_CONCURRENCY_LIMIT`: how many entries of a batch go at once. */
 internal const val SYNC_BATCH_CONCURRENCY_LIMIT = 6
@@ -38,9 +28,6 @@ sealed interface SendOutcome {
     data class Failed(val failure: SyncFailure) : SendOutcome
 }
 
-/** The server refused the session, or there is none. Thrown by a [SyncTransport]: nothing more can be sent. */
-class SessionEndedException : Exception()
-
 /**
  * Sends one queued change. The drain takes an entry off the queue only after its send returns, so
  * the app can be killed in between and the same entry is sent again. A send must be safe to repeat.
@@ -55,26 +42,6 @@ interface SyncTransport {
     suspend fun send(entry: QueueEntry): SendOutcome
 }
 
-/**
- * Holds sync while the vault's keys change (`pauseSync`, `resumeSync`). A run that has started
- * finishes; a new one waits. One for the whole app: pulls must wait on it too.
- */
-class SyncPause {
-    private val isPaused = MutableStateFlow(false)
-
-    fun pause() {
-        isPaused.value = true
-    }
-
-    fun resume() {
-        isPaused.value = false
-    }
-
-    suspend fun awaitResumed() {
-        isPaused.first { !it }
-    }
-}
-
 /** What one run did. */
 data class DrainResult(
     val processed: Int = 0,
@@ -86,7 +53,7 @@ data class DrainResult(
     val held: Int = 0,
     /** Exactly as it was: the run ended first, a newer change replaced it, or its outcome could not be written. */
     val untouched: Int = 0,
-    /** [SyncDrain.stop], or a store that no longer takes writes, ended the run early. */
+    /** [SyncEngine.stop], or a store that no longer takes writes, ended the run early. */
     val stopped: Boolean = false,
     /** The reader must sign in again. */
     val sessionEnded: Boolean = false,
@@ -101,99 +68,20 @@ data class DrainResult(
 
 /**
  * Sends the queue (`processQueue` in `src/services/syncEngine.ts`, `SyncDrain.swift`). It reads
- * ciphertext only and needs no key.
+ * ciphertext only and needs no key. [SyncEngine] runs it, one run at a time.
  *
  * A run plans from one reading of the queue. A change queued while it runs waits for the next one,
  * so look at [queueCounts] after a run.
  */
-class SyncDrain internal constructor(
+internal class SyncDrain(
     private val store: LocalNoteDatabase,
     private val transport: SyncTransport,
-    /** Runs belong to this scope and not to who asked for them. It must not be the main thread: a run reads the disk. */
-    private val scope: CoroutineScope,
-    private val pause: SyncPause,
     private val isOnline: () -> Boolean,
-    private val now: () -> Long,
-    private val delay: RetryDelay,
+    private val now: () -> Long = System::currentTimeMillis,
+    private val delay: RetryDelay = RetryDelay(),
 ) {
-    constructor(store: LocalNoteDatabase, transport: SyncTransport, scope: CoroutineScope, pause: SyncPause, isOnline: () -> Boolean) :
-        this(store, transport, scope, pause, isOnline, System::currentTimeMillis, RetryDelay())
-
-    private class Run {
-        lateinit var result: Deferred<Result<DrainResult>>
-
-        @Volatile
-        var isStopped = false
-            private set
-
-        @Volatile
-        var sessionEnded = false
-        private var work: Job? = null
-
-        @Synchronized
-        fun stop() {
-            isStopped = true
-            work?.cancel()
-        }
-
-        @Synchronized
-        private fun begin(job: Job) {
-            work = job
-            if (isStopped) job.cancel()
-        }
-
-        /** Runs [body] until it ends or the run is stopped. */
-        suspend fun untilStopped(body: suspend CoroutineScope.() -> Unit) {
-            try {
-                coroutineScope {
-                    begin(coroutineContext.job)
-                    body()
-                }
-            } catch (stop: CancellationException) {
-                // The scope around it may have ended instead.
-                currentCoroutineContext().ensureActive()
-                if (!isStopped) throw stop
-            }
-        }
-    }
-
-    private var current: Run? = null
-
-    /** A run that was stopped may still be writing down an answer when the next one starts. */
-    private val oneAtATime = Mutex()
-
-    /**
-     * Sends what waits, or joins the run that is on its way, so no change goes twice.
-     *
-     * Throws [LocalStoreException] when the store takes no writes. If the caller is cancelled the
-     * run goes on: [stop] ends it.
-     */
-    suspend fun drain(): DrainResult {
-        val run = synchronized(this) {
-            current?.takeUnless { it.isStopped } ?: Run().also { next ->
-                next.result = scope.async(start = CoroutineStart.LAZY) { runCatching { perform(next) } }
-                current = next
-            }
-        }
-        run.result.invokeOnCompletion { synchronized(this) { if (current === run) current = null } }
-        return run.result.await().getOrThrow()
-    }
-
-    /**
-     * Ends the run: on lock, sign-out, or when the system wants the app to stop. Requests on their
-     * way are cancelled and their entries stay as they were. An answer that is already here is
-     * still written down.
-     */
-    fun stop() {
-        synchronized(this) { current }?.stop()
-    }
-
-    private suspend fun perform(run: Run): DrainResult {
-        run.untilStopped { pause.awaitResumed() }
-        return oneAtATime.withLock { sendQueue(run) }
-    }
-
-    private suspend fun sendQueue(run: Run): DrainResult {
+    /** Throws [LocalStoreException] when the store takes no writes. */
+    suspend fun send(run: SyncRun): DrainResult {
         store.checkWritable(transport.userId)
         if (run.isStopped) return DrainResult(stopped = true)
         if (!isOnline()) return DrainResult()
@@ -221,7 +109,7 @@ class SyncDrain internal constructor(
     private class Sent(val recorded: Recorded?, val error: String? = null)
 
     /** Sends one batch and returns when every entry of it has an answer. */
-    private suspend fun send(batch: List<WaitingEntry>, run: Run): List<Sent> {
+    private suspend fun send(batch: List<WaitingEntry>, run: SyncRun): List<Sent> {
         val sent = arrayOfNulls<Sent>(batch.size)
         val next = AtomicInteger()
         run.untilStopped {
@@ -238,7 +126,7 @@ class SyncDrain internal constructor(
         return sent.map { it ?: Sent(null) }
     }
 
-    private suspend fun send(waiting: WaitingEntry, run: Run): Sent {
+    private suspend fun send(waiting: WaitingEntry, run: SyncRun): Sent {
         var entry: QueueEntry? = null
         return try {
             // Asked again before each send: the account or the schema answer may have changed.
@@ -278,7 +166,7 @@ class SyncDrain internal constructor(
     }
 
     /** The disk failed around a send. Counts a try, and leaves the entry alone if that fails as well. */
-    private fun recordTrouble(entry: QueueEntry?, error: Exception, run: Run): Sent {
+    private fun recordTrouble(entry: QueueEntry?, error: Exception, run: SyncRun): Sent {
         val failure = SyncFailure(describe(error), askedToRetry = true)
         return try {
             Sent(entry?.let { store.recordFailure(failure, it, now()) }, failure.lastError)

@@ -56,7 +56,7 @@ object NoteHtmlSerializer {
                 open.addLast(mark)
             }
             when (node) {
-                is EditableInline.Text -> escaped(node.text)
+                is EditableInline.Text -> appendHtmlText(node.text)
                 is EditableInline.HardBreak -> append("<br>")
             }
         }
@@ -67,16 +67,17 @@ object NoteHtmlSerializer {
         EditableMark.BOLD -> "strong"
         EditableMark.ITALIC -> "em"
     }
+}
 
-    private fun StringBuilder.escaped(text: String) {
-        for (char in text) {
-            when (char) {
-                '&' -> append("&amp;")
-                '<' -> append("&lt;")
-                '>' -> append("&gt;")
-                '\u00A0' -> append("&nbsp;")
-                else -> append(char)
-            }
+/** Text as `innerHTML` writes it. */
+internal fun StringBuilder.appendHtmlText(text: String) {
+    for (char in text) {
+        when (char) {
+            '&' -> append("&amp;")
+            '<' -> append("&lt;")
+            '>' -> append("&gt;")
+            '\u00A0' -> append("&nbsp;")
+            else -> append(char)
         }
     }
 }

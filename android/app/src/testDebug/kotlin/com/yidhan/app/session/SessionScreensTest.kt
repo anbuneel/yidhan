@@ -37,6 +37,7 @@ import com.yidhan.app.drawSamples
 import com.yidhan.app.gallery.sessionSamples
 import com.yidhan.app.theme.YidhanTheme
 import com.yidhan.core.export.ExportCopy
+import com.yidhan.core.export.ExportFormat
 import com.yidhan.core.export.ExportState
 import com.yidhan.core.library.Library
 import com.yidhan.core.library.LibraryCopy
@@ -384,12 +385,13 @@ class SessionScreensTest {
 
         compose.onNodeWithContentDescription(LibraryCopy.MENU).performClick()
         compose.onNodeWithText(SettingsCopy.TITLE).performClick()
-        compose.onNodeWithText(ExportCopy.ACTION).performScrollTo().performClick()
+        compose.onNodeWithText(ExportCopy.action(ExportFormat.JSON)).performScrollTo().performClick()
         waitFor(ExportCopy.SAVE)
         compose.onNodeWithText(ExportCopy.SAVE).performScrollTo().performClick()
         val asked = shadowOf(activity).nextStartedActivityForResult.intent
         assertEquals(Intent.ACTION_CREATE_DOCUMENT, asked.action)
         assertTrue(checkNotNull(asked.getStringExtra(Intent.EXTRA_TITLE)).startsWith("yidhan-backup-"))
+        assertEquals("application/json", asked.type)
         assertIs<ExportState.Ready>(tools.exports.state.value)
 
         compose.runOnIdle { session.lock() }
@@ -402,8 +404,12 @@ class SessionScreensTest {
         // Back closes settings, and lets a finished export go.
         compose.onNodeWithContentDescription(LibraryCopy.MENU).performClick()
         compose.onNodeWithText(SettingsCopy.TITLE).performClick()
-        compose.onNodeWithText(ExportCopy.ACTION).performScrollTo().performClick()
+        compose.onNodeWithText(ExportCopy.action(ExportFormat.MARKDOWN)).performScrollTo().performClick()
         waitFor(ExportCopy.SAVE)
+        compose.onNodeWithText(ExportCopy.SAVE).performScrollTo().performClick()
+        val markdown = shadowOf(activity).nextStartedActivityForResult.intent
+        assertEquals("text/markdown", markdown.type)
+        assertTrue(checkNotNull(markdown.getStringExtra(Intent.EXTRA_TITLE)).endsWith(".md"))
         compose.runOnIdle { activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithText("First fake note").assertIsDisplayed()
         assertEquals(ExportState.Idle, tools.exports.state.value)

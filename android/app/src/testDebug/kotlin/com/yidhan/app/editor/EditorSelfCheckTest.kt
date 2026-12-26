@@ -33,10 +33,12 @@ class EditorSelfCheckTest {
 
     /** `kotlinNoteHtml.test.tsx` opens that case in the web's editor and fails on any change. */
     @Test
-    fun `the note the self-check types is one the web opens unchanged`() {
+    fun `the notes the self-check types are ones the web opens unchanged`() {
         val file = File("../../tests/contract-fixtures/kotlin-note-html.json")
         val cases = Json.parseToJsonElement(file.readText()).jsonObject.getValue("cases").jsonArray.map { it.jsonObject }
-        val case = cases.single { it.getValue("name").jsonPrimitive.content == "typed/note" }
-        assertEquals(EditorSelfCheck.TYPED_NOTE, case.getValue("html").jsonPrimitive.content)
+        for ((name, html) in listOf("typed/note" to EditorSelfCheck.TYPED_NOTE, "typed/lists" to EditorSelfCheck.TYPED_LIST)) {
+            val case = cases.single { it.getValue("name").jsonPrimitive.content == name }
+            assertEquals(html, case.getValue("html").jsonPrimitive.content)
+        }
     }
 }

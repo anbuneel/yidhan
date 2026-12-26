@@ -28,12 +28,33 @@ CREATE TABLE noteConflicts (
   ))
 );
 
+conflict:
+SELECT * FROM noteConflicts WHERE noteId = ?;
+
+putServerVersion:
+INSERT OR REPLACE INTO noteConflicts (
+  noteId, serverUpdatedAtRaw, serverPinned, serverDeletedAt, serverDisplayUpdatedAt,
+  serverEncryptedPayload, serverEncryptionIv, serverEncryptionVersion, serverContentHash, detectedAt
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+putDeletedOnServer:
+INSERT OR REPLACE INTO noteConflicts (noteId, serverDeleted, detectedAt) VALUES (:noteId, 1, :detectedAt);
+
+removeConflict:
+DELETE FROM noteConflicts WHERE noteId = ?;
+
 -- How far each table has been pulled. Moved only when a pull has read its table whole, never
 -- by a push: another device's write between the two would then be missed.
 CREATE TABLE pullCursors (
   entity TEXT NOT NULL PRIMARY KEY CHECK (entity IN ('notes', 'tags')),
   cursor INTEGER NOT NULL
 );
+
+pullCursor:
+SELECT cursor FROM pullCursors WHERE entity = ?;
+
+setPullCursor:
+INSERT OR REPLACE INTO pullCursors (entity, cursor) VALUES (:entity, :cursor);
 
 -- One row: whether this device has the whole library (HYDRATION_META_KEY in offlineNotes.ts).
 CREATE TABLE hydration (

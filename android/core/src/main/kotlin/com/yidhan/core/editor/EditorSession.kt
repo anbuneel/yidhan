@@ -44,6 +44,9 @@ class EditorSession internal constructor(
         return tracker.takeSave(engine.document)?.let(EditorSave::Html) ?: EditorSave.Unchanged
     }
 
+    /** The words on screen as plain text, under [title], for the Copy button of a failed save. */
+    fun copyText(title: String): String = NoteCopyText.text(title, engine.document)
+
     /**
      * Shows another stored version of the note, from outside the editor. It is the new
      * baseline, so it is not saved back, and undo cannot bring the replaced text back.

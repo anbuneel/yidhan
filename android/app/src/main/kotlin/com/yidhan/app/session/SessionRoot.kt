@@ -3,7 +3,6 @@ package com.yidhan.app.session
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -18,6 +17,7 @@ import com.yidhan.app.biometric.BiometricQuestion
 import com.yidhan.app.biometric.StartBiometricsIfDue
 import com.yidhan.app.library.LibraryRoot
 import com.yidhan.app.library.LibraryTools
+import com.yidhan.app.settings.CreateExportFile
 import com.yidhan.core.export.ExportFile
 import com.yidhan.core.library.Library
 import com.yidhan.core.session.AppSession
@@ -32,7 +32,7 @@ import kotlinx.coroutines.delay
 fun SessionRoot(session: AppSession, library: Library, tools: LibraryTools) {
     val state by session.state.collectAsState()
     // Here and not in settings: a lock while the file screen is open must still get its answer, to take the empty file back.
-    val files = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { tools.saver.picked(it) }
+    val files = rememberLauncherForActivityResult(CreateExportFile()) { tools.saver.picked(it) }
     // Above the cover, so Cancel in "Letting go" comes back to settings. A lock closes it.
     var isSettingsOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state.screen) { if (state.screen != SessionState.Screen.UNLOCKED) isSettingsOpen = false }
@@ -44,7 +44,7 @@ fun SessionRoot(session: AppSession, library: Library, tools: LibraryTools) {
             onSaveFile = { file ->
                 tools.saver.asking(file)
                 try {
-                    files.launch(file.name)
+                    files.launch(file)
                 } catch (_: ActivityNotFoundException) {
                     tools.saver.notAsked()
                 }

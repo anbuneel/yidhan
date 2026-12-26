@@ -127,7 +127,7 @@ class LocalNoteDatabaseTest {
 
     /** The iPhone's tables, read from its migrations, so the two cannot drift apart unseen. */
     @Test
-    fun `the tables have the iPhone's columns`() {
+    fun `the tables have the iPhone's columns, and the web's sentContentHash`() {
         val swift = File("../../ios/YidhanCore/Sources/YidhanStore/StoreSchema.swift").readText()
         val create = Regex("""CREATE TABLE (\w+) \(\n(.*?)\n\s*\) STRICT;""", RegexOption.DOT_MATCHES_ALL)
         val added = Regex("""ALTER TABLE (\w+) ADD COLUMN (\w+)""")
@@ -139,6 +139,8 @@ class LocalNoteDatabaseTest {
         }
         for (match in added.findAll(swift)) expected.getValue(match.groupValues[1]) += match.groupValues[2]
         assertEquals(7, expected.size)
+        // The web's, which the iPhone does not have yet.
+        expected.getValue("notes") += "sentContentHash"
         for ((table, columns) in expected) {
             assertEquals(columns, driver.column("PRAGMA table_info($table)", index = 1).mapTo(mutableSetOf()) { it!! }, table)
         }
@@ -186,7 +188,7 @@ class LocalNoteDatabaseTest {
                 createdAt = SAVED_AT, updatedAt = SAVED_AT, syncStatus = SyncStatus.PENDING,
                 lastSyncedAt = null, serverUpdatedAt = null, localUpdatedAt = SAVED_AT,
                 encryptedPayload = write.encrypted.ciphertext, encryptionIv = write.encrypted.iv, encryptionVersion = 1,
-                contentHash = write.encrypted.contentHash, confirmedContentHash = null, serverUpdatedAtRaw = null,
+                contentHash = write.encrypted.contentHash, confirmedContentHash = null, serverUpdatedAtRaw = null, sentContentHash = null,
             ),
             row,
         )

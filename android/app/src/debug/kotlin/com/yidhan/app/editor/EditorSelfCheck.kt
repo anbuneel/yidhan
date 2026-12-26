@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
 import android.widget.ScrollView
 import com.yidhan.core.editor.EditableNote
@@ -14,6 +15,7 @@ import com.yidhan.core.editor.openNote
 import com.yidhan.core.notehtml.EditableMark.BOLD
 import com.yidhan.core.notehtml.EditableMark.ITALIC
 import com.yidhan.core.notehtml.HeadingLevel
+import com.yidhan.core.notehtml.ListKind
 
 /**
  * The editor checks that need a real `EditText` in a window, run on an emulator or a phone. The
@@ -46,8 +48,61 @@ internal class EditorSelfCheck(
                 expect(EditorSave.Unchanged, view.takeSave())
             }
         }
-        check("a note with a list does not open here") {
-            expect(true, openNote("<ul><li><p>a</p></li></ul><p></p>") is NoteOpening.ReadOnly)
+        check("a note with a checklist does not open here") {
+            expect(true, openNote("<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><p>a</p></li></ul><p></p>") is NoteOpening.ReadOnly)
+        }
+        check("a typed list: return makes an item, and return in an empty one ends the list") {
+            val view = editor("<p></p>")
+            typeList(view)
+            expect(EditorSave.Html(TYPED_LIST), view.takeSave())
+            while (view.canUndo) view.undo()
+            expect(EditorSave.Html("<p></p>"), view.takeSave())
+        }
+        check("backspace at the start of an item takes it out of its list, at the start of the note too") {
+            val view = editor("<ol><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ol><p></p>", caret = 2)
+            Keyboard(view).backspace()
+            expect(EditorSave.Html("<ol><li><p>a</p></li></ol><p>b</p><ol><li><p>c</p></li></ol><p></p>"), view.takeSave())
+            view.setSelection(0)
+            Keyboard(view).backspace()
+            expect(EditorSave.Html("<p>a</p><p>b</p><ol><li><p>c</p></li></ol><p></p>"), view.takeSave())
+        }
+        check("items are indented, and the text after them is not") {
+            val view = editor("<ul><li><p>a<br>b</p></li></ul><p>c</p>")
+            expect(true, view.layout.getPrimaryHorizontal(0) > 0f)
+            expect(view.layout.getPrimaryHorizontal(0), view.layout.getPrimaryHorizontal(2))
+            expect(0f, view.layout.getPrimaryHorizontal(4))
+        }
+        check("a paste from a web page keeps bold and lists, and nothing else") {
+            val view = editor("<p>ab</p>", caret = 1)
+            Keyboard(view).paste("x", "<meta charset='utf-8'><h2 style=\"color:red\">One <a href=\"https://a.example\">link</a></h2><ul><li><b>two</b></li></ul><img src=x><p>three</p>")
+            expect(EditorSave.Html("<p>aOne link</p><ul><li><p><strong>two</strong></p></li></ul><p>threeb</p>"), view.takeSave())
+        }
+        check("a paste of plain text with Windows line ends") {
+            val view = editor("<p></p>")
+            Keyboard(view).paste("one\r\ntwo\r\n\r\nthree")
+            expect(EditorSave.Html("<p>one</p><p>two</p><p>three</p>"), view.takeSave())
+        }
+        // Android's regular expressions are not the JVM's, so the patterns for Markdown and marks run here too.
+        check("a paste of Markdown, and of marks in plain text") {
+            val view = editor("<p></p>")
+            Keyboard(view).paste("## T\r\n\r\n1. a\r\n2. **b**\r\n\r\n> q ***r***\n\n```\nx\n  *y*\n```")
+            expect(EditorSave.Html("<h2>T</h2><ol><li><p>a</p></li><li><p><strong>b</strong></p></li></ol><p>q <strong><em>r</em></strong></p><p>x<br>&nbsp; *y*</p>"), view.takeSave())
+            val plain = editor("<p></p>")
+            Keyboard(plain).paste("an *em* and __strong__ word")
+            expect(EditorSave.Html("<p>an <em>em</em> and <strong>strong</strong> word</p>"), plain.takeSave())
+        }
+        check("the title: return goes to the body and types nothing") {
+            val title = NoteTitleEditText(context, "Title", COLORS)
+            var returns = 0
+            title.onReturn = { returns++ }
+            window.removeAllViews()
+            window.addView(title)
+            title.requestFocus()
+            title.setSelection(5)
+            Keyboard(title).run { compose("s"); connection.performEditorAction(EditorInfo.IME_ACTION_NEXT) }
+            expect("Titles", title.title)
+            expect(1, returns)
+            expect(false, title.isComposing)
         }
         check("a composing word is not saved until it ends") {
             val view = editor("<p>one x</p>", caret = 4)
@@ -161,7 +216,29 @@ internal class EditorSelfCheck(
         const val TYPED_NOTE = "<h1>Groceries</h1><p>Milk and <strong>oat</strong> milk<br><em>today</em></p><p>café 👍 &amp; tea &lt;3 &nbsp;two</p><p></p>"
 
         fun newEditor(context: Context, note: EditableNote) =
-            NoteEditText(context, note, EditorColors(Color.BLACK, Color.BLACK, Color.BLACK, Color.LTGRAY))
+            NoteEditText(context, note, COLORS)
+
+        val COLORS = EditorColors(Color.BLACK, Color.BLACK, Color.BLACK, Color.LTGRAY, Color.GRAY)
+
+        /** What [typeList] must save. It is `typed/lists` in kotlin-note-html.json. */
+        const val TYPED_LIST = "<p>To do</p><ul><li><p>milk</p></li><li><p><strong>bread</strong><br><strong>brown</strong></p></li></ul>" +
+            "<p>Then</p><ol><li><p>bake</p></li><li><p>eat &nbsp;it</p></li></ol><p></p>"
+
+        fun typeList(view: NoteEditText) {
+            Keyboard(view).run { type("To do"); enter() }
+            view.toggleList(ListKind.BULLET)
+            Keyboard(view).run { type("milk"); enter() }
+            view.toggleMark(BOLD)
+            Keyboard(view).run { type("bread"); finish() }
+            view.insertHardBreak()
+            Keyboard(view).run { type("brown"); finish() }
+            view.toggleMark(BOLD)
+            Keyboard(view).run { enter(); enter() }
+            // The view restarted its input when the list ended.
+            Keyboard(view).run { type("Then"); enter() }
+            view.toggleList(ListKind.ORDERED)
+            Keyboard(view).run { type("bake"); enter(); type("eat  it"); finish() }
+        }
 
         /** Types [TYPED_NOTE] into an empty note, as a keyboard and the toolbar would. */
         fun typeNote(view: NoteEditText) {
@@ -190,6 +267,7 @@ internal class EditorSelfCheck(
 
         private val NOTES = listOf(
             "", "<p></p>", "<h2>Ends in a heading</h2>",
+            "<ol><li><p>a</p></li><li><p></p></li></ol><ol><li><p>b</p></li></ol><ul><li><p>c<br>d</p></li></ul>",
             "<h1>Title</h1><p>one<br>two</p><p></p><h3>Three</h3><p>a <strong>b <em>c</em></strong><em>d</em> 👍🏽 cafe\u0301</p>",
         )
     }

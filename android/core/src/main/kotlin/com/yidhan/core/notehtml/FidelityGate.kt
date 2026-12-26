@@ -5,9 +5,6 @@ package com.yidhan.core.notehtml
  * A note inside the subset that still fails the byte compare is [NOT_STORED_FORM].
  */
 enum class ReadOnlyReason {
-    /** Any list. The gate can hold a flat one, but the editor cannot yet: `openNote` gives this until K4-4. */
-    LIST,
-
     // The web editor writes these and Android does not edit them yet. Each goes, or gets
     // narrower, in the K8 session named.
 

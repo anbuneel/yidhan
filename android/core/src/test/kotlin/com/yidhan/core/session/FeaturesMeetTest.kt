@@ -3,6 +3,7 @@ package com.yidhan.core.session
 import com.yidhan.core.biometric.BiometricItemInfo
 import com.yidhan.core.crypto.MasterKey
 import com.yidhan.core.export.ExportController
+import com.yidhan.core.export.ExportFormat
 import com.yidhan.core.export.ExportState
 import com.yidhan.core.library.Library
 import com.yidhan.core.library.LibraryFailure
@@ -40,7 +41,7 @@ class FeaturesMeetTest {
     private inner class Readers(private val harness: SessionHarness, var rows: () -> PulledRows) {
         var pulls = 0
         val library = Library(harness.session, { rows().also { pulls++ } }, harness.scope)
-        val exports = ExportController(library, harness.scope)
+        val exports = ExportController(library, harness.scope, account = null)
 
         fun assertEmpty(message: String? = null) {
             assertEquals(LibraryState.Idle, library.state.value, message)
@@ -55,7 +56,7 @@ class FeaturesMeetTest {
             library.start()
             library.load().join()
             library.search.setQuery("fake")
-            assertNull(exports.prepare(), message)
+            assertNull(exports.prepare(ExportFormat.JSON), message)
             assertEmpty(message)
             assertEquals(0, pulls, message)
         }
@@ -66,7 +67,7 @@ class FeaturesMeetTest {
             library.search.setQuery("fake")
             harness.quiet()
             assertIs<SearchOutcome.Ranked>(library.search.state.value.outcome)
-            exports.prepare()?.join()
+            exports.prepare(ExportFormat.JSON)?.join()
             assertIs<ExportState.Ready>(exports.state.value)
         }
     }
@@ -119,7 +120,7 @@ class FeaturesMeetTest {
             readers.library.load().join()
             // The first load's index is not waited for.
             readers.library.search.setQuery("fake")
-            readers.exports.prepare()
+            readers.exports.prepare(ExportFormat.JSON)
             readers.library.load()
             leave()
             readers.assertEmpty(name)

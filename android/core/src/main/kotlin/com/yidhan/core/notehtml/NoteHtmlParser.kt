@@ -27,7 +27,7 @@ object NoteHtmlParser {
     )
 
     /** Dropped with everything inside: DOMPurify's `DEFAULT_FORBID_CONTENTS` (3.5). */
-    private val droppedWithContent = setOf(
+    internal val droppedWithContent = setOf(
         "annotation-xml", "audio", "colgroup", "desc", "foreignobject", "head", "iframe", "math", "mi",
         "mn", "mo", "ms", "mtext", "noembed", "noframes", "noscript", "plaintext", "script",
         "selectedcontent", "style", "svg", "template", "thead", "title", "video", "xmp",

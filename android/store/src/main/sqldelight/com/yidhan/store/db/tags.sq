@@ -28,3 +28,57 @@ CREATE INDEX noteTags_tagId ON noteTags (tagId);
 
 markLinkSynced:
 UPDATE noteTags SET syncStatus = 'synced', lastSyncedAt = :now WHERE noteId = :noteId AND tagId = :tagId;
+
+tagById:
+SELECT * FROM tags WHERE id = ?;
+
+allTags:
+SELECT * FROM tags ORDER BY id;
+
+insertNewTag:
+INSERT INTO tags (id, userId, name, color, createdAt, syncStatus, localUpdatedAt) VALUES (:id, :userId, :name, :color, :now, 'pending', :now);
+
+insertServerTag:
+INSERT OR IGNORE INTO tags (id, userId, name, color, createdAt, syncStatus, lastSyncedAt, serverUpdatedAt, localUpdatedAt)
+VALUES (:id, :userId, :name, :color, :createdAt, 'synced', :serverTime, :serverTime, :now);
+
+-- A pulled tag, in place of the one here.
+putServerTag:
+INSERT OR REPLACE INTO tags (id, userId, name, color, createdAt, syncStatus, lastSyncedAt, serverUpdatedAt, localUpdatedAt)
+VALUES (:id, :userId, :name, :color, :createdAt, 'synced', :serverTime, :serverTime, :serverTime);
+
+renameTag:
+UPDATE tags SET name = :name, localUpdatedAt = :now, syncStatus = 'pending' WHERE id = :id;
+
+setTagSynced:
+UPDATE tags SET syncStatus = :syncStatus, lastSyncedAt = :serverTime, serverUpdatedAt = :serverTime WHERE id = :id;
+
+deleteTag:
+DELETE FROM tags WHERE id = ?;
+
+allLinks:
+SELECT * FROM noteTags ORDER BY noteId, tagId;
+
+putServerLink:
+INSERT INTO noteTags (noteId, tagId, syncStatus, lastSyncedAt) VALUES (:noteId, :tagId, 'synced', :now);
+
+linksOfNote:
+SELECT * FROM noteTags WHERE noteId = ? ORDER BY tagId;
+
+linksOfTag:
+SELECT * FROM noteTags WHERE tagId = ? ORDER BY noteId;
+
+addLink:
+INSERT OR IGNORE INTO noteTags (noteId, tagId, syncStatus) VALUES (:noteId, :tagId, 'pending');
+
+setLinksPending:
+UPDATE noteTags SET syncStatus = 'pending', lastSyncedAt = NULL WHERE noteId = ?;
+
+removeLink:
+DELETE FROM noteTags WHERE noteId = :noteId AND tagId = :tagId;
+
+removeLinksOfNote:
+DELETE FROM noteTags WHERE noteId = ?;
+
+removeLinksOfTag:
+DELETE FROM noteTags WHERE tagId = ?;

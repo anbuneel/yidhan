@@ -29,6 +29,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
@@ -44,7 +45,10 @@ class AccountDeletionTest {
     private val account: AccountVector = webAccount("migrated")
     private val statusLine = DELETION_STATUS + account.userId
 
-    private class Setup(val server: RecordingServer, val gateway: SupabaseAuthGateway, val session: AppSession) {
+    private class Setup(val server: RecordingServer, val gateway: SupabaseAuthGateway, val session: AppSession, private val job: Job) {
+        /** Waits for the jobs the app started by itself, such as the sign-out after a request. */
+        suspend fun settled() = job.children.toList().joinAll()
+
         val step get() = session.deletion.state.value.step
         val error get() = session.deletion.state.value.error
 
@@ -67,7 +71,7 @@ class AccountDeletionTest {
         session.start().join()
         session.signIn(account.name, PASSWORD).join()
         session.unlock(account.passphrase.toCharArray()).join()
-        Setup(server, gateway, session).body()
+        Setup(server, gateway, session, coroutineContext.job).body()
         coroutineContext.job.children.toList().joinAll()
         assertEquals(emptyList(), server.violations)
         assertEquals(account.metadata, server.account(account.name).metadata)
@@ -230,6 +234,7 @@ class AccountDeletionTest {
         assertEquals(2, sent.size)
         for (sent in sent) assertEquals("Bearer access-1", sent.authorization)
         assertEquals(Screen.SIGN_IN, session.state.value.screen)
+        settled()
         assertNull(gateway.restoreSession())
         assertTrue(server.account(account.name).confirmations.isEmpty())
     }
