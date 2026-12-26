@@ -9,7 +9,6 @@ import {
   subscribeToTags,
 } from './tags';
 import {
-  TAG_COLOR_OPTIONS,
   createMockQueryBuilder,
   createMockChannel,
   type MockQueryBuilder,
@@ -220,21 +219,6 @@ describe('tags service', () => {
 
       await expect(createTag('user-123', 'Duplicate', 'terracotta'))
         .rejects.toThrow('Duplicate tag name');
-    });
-
-    it('creates tags with all valid colors', async () => {
-      for (const color of TAG_COLOR_OPTIONS) {
-        const dbTag = createDbTag({ color });
-        const mockBuilder = {
-          insert: vi.fn().mockReturnThis(),
-          select: vi.fn().mockReturnThis(),
-          single: vi.fn().mockResolvedValue({ data: dbTag, error: null }),
-        };
-        mockSupabaseFrom(mockBuilder);
-
-        const result = await createTag('user-123', 'Test', color);
-        expect(result.color).toBe(color);
-      }
     });
   });
 

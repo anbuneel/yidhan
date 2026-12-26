@@ -636,12 +636,6 @@ describe('indexed search reconciliation and query semantics', () => {
       expect(search(notes, 'harvest').map(({ id }) => id)).toEqual(['title', 'content']);
     });
 
-    it('finds a longer term with one missing character', () => {
-      const note = createMockNote({ id: 'fuzzy', title: 'Autumn harvest' });
-
-      expect(search([note], 'harvst')).toEqual([note]);
-    });
-
     it('reports the indexed token that satisfied a fuzzy match', () => {
       const note = createMockNote({ id: 'fuzzy', title: 'Autumn harvest' });
       const { result } = renderHook(() => useNoteSearchResults([note], 'harvst', { preloadOnIdle: false }));

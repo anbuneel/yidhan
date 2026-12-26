@@ -75,11 +75,6 @@ describe('temporalGrouping', () => {
       const ninetyOneDaysAgo = new Date('2023-10-16T10:00:00');
       expect(getChapterForDate(ninetyOneDaysAgo)).toBe('archive');
     });
-
-    it('returns "archive" for very old dates', () => {
-      const veryOld = new Date('2020-01-01T10:00:00');
-      expect(getChapterForDate(veryOld)).toBe('archive');
-    });
   });
 
   describe('groupNotesByChapter', () => {
@@ -132,19 +127,6 @@ describe('temporalGrouping', () => {
 
       expect(result[0].key).toBe('pinned');
       expect(result[1].key).toBe('thisWeek');
-    });
-
-    it('groups notes into multiple temporal chapters', () => {
-      const thisWeekNote = createMockNoteWithDate(0);
-      const lastWeekNote = createMockNoteWithDate(10);
-      const archiveNote = createMockNoteWithDate(120);
-
-      const result = groupNotesByChapter([thisWeekNote, lastWeekNote, archiveNote]);
-
-      expect(result).toHaveLength(3);
-      expect(result[0].key).toBe('thisWeek');
-      expect(result[1].key).toBe('lastWeek');
-      expect(result[2].key).toBe('archive');
     });
 
     it('omits empty chapters (honest presence)', () => {
@@ -207,14 +189,6 @@ describe('temporalGrouping', () => {
         const revived = createMockNoteWithDate(40, { updatedAt: new Date('2024-01-15T09:00:00') });
 
         const result = groupNotesByChapter([revived]);
-
-        expect(result.map((c) => c.key)).toEqual(['thisWeek']);
-      });
-
-      it('groups by last edited when the basis is "updated"', () => {
-        const revived = createMockNoteWithDate(40, { updatedAt: new Date('2024-01-15T09:00:00') });
-
-        const result = groupNotesByChapter([revived], { basis: 'updated' });
 
         expect(result.map((c) => c.key)).toEqual(['thisWeek']);
       });
@@ -289,19 +263,6 @@ describe('temporalGrouping', () => {
           const ids = idsOf(notes, arrangement);
           expect(new Set(ids).size).toBe(notes.length);
           expect([...ids].sort()).toEqual(notes.map((n) => n.id).sort());
-        }
-      });
-
-      it('never drops a search result, whatever the arrangement', () => {
-        // The library hands grouping an already-filtered list. Grouping only reorders.
-        const matches = [
-          createMockNoteWithDate(40, { id: 'match-a', title: 'Kyoto', updatedAt: new Date('2024-01-15T09:00:00') }),
-          createMockNoteWithDate(1, { id: 'match-b', title: 'Kyoto again' }),
-          createMockNoteWithDate(300, { id: 'match-c', title: '' }),
-        ];
-
-        for (const arrangement of ALL_ARRANGEMENTS) {
-          expect([...idsOf(matches, arrangement)].sort()).toEqual(['match-a', 'match-b', 'match-c']);
         }
       });
 

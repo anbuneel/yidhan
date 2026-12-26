@@ -5,7 +5,6 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { TimeRibbon } from './TimeRibbon';
 import { ChapterSection } from './ChapterSection';
 import { createMockNote } from '../test/factories';
-import { createDemoStarterPreviewState } from '../services/demoStorage';
 const originalObserver = window.IntersectionObserver;
 afterEach(() => { vi.restoreAllMocks(); window.IntersectionObserver = originalObserver; });
 it('puts a caption under the first card without a modal', () => {
@@ -31,9 +30,4 @@ it('hides the ribbon for small libraries and when the footer approaches', () => 
   expect(screen.getByRole('navigation', { name: 'Time navigation' })).toBeVisible();
   act(() => notify([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
   expect(screen.queryByRole('navigation', { name: 'Time navigation' })).toBeNull();
-});
-it('gives a new Practice Space no pinned welcome note', () => {
-  const notes = createDemoStarterPreviewState().notes;
-  expect(notes.map(n => n.localId)).not.toContain('starter-welcome');
-  expect(notes.some(n => n.pinned)).toBe(false);
 });

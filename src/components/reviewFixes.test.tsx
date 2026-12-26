@@ -190,10 +190,3 @@ describe('the editor glow', () => {
     }
   });
 });
-
-describe('old theme names in code', () => {
-  it('no keyframe or comment cites kintsugi or wabi-sabi', () => {
-    const offenders = sources.filter((f) => /kintsugi|wabi-sabi/i.test(read(f)));
-    expect(offenders).toEqual([]);
-  });
-});

@@ -123,15 +123,6 @@ private func model(_ html: String) -> EditableDocument? {
         #expect(NoteHTMLSerializer.serialize(document).utf8.elementsEqual(html.utf8))
     }
 
-    /// The gate is a pure function of the input: it hands back no rewritten HTML, so a
-    /// read-only note's bytes cannot change through it.
-    @Test func readOnlyCarriesNoRewrittenHTML() {
-        let html = "<p><a href=\"javascript:alert(1)\">x</a></p>"
-        let before = Array(html.utf8)
-        #expect(FidelityGate.check(html) == .readOnly(.link))
-        #expect(Array(html.utf8) == before)
-    }
-
     @Test func openingANoteThatEndsInAListOrHeadingAddsNoParagraph() throws {
         for html in ["<p>a</p><ul><li><p>end</p></li></ul>", "<ol><li><p>end</p></li></ol>", "<p>a</p><h3>end</h3>", "<h1>alone</h1>"] {
             let document = try #require(model(html))

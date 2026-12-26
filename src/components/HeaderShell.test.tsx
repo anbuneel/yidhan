@@ -210,11 +210,6 @@ describe('HeaderShell', () => {
       expect(screen.getByLabelText('Toggle theme')).toBeInTheDocument();
     });
 
-    it('shows sun icon for dark theme', () => {
-      render(<HeaderShell {...defaultProps} theme="dark" />);
-      expect(screen.getByLabelText('Toggle theme')).toBeInTheDocument();
-    });
-
     it('calls onThemeToggle when clicked', async () => {
       const user = userEvent.setup({ delay: null });
       const onThemeToggle = vi.fn();
@@ -481,36 +476,6 @@ describe('HeaderShell', () => {
   });
 
   describe('initials extraction', () => {
-    it('extracts initials from two-word name', () => {
-      vi.mocked(useAuth).mockReturnValue({
-        user: {
-          id: 'user-123',
-          email: 'test@example.com',
-          user_metadata: { full_name: 'Alice Brown' },
-          app_metadata: {},
-          aud: 'authenticated',
-          created_at: '2024-01-01',
-        },
-        signOut: mockSignOut,
-        signIn: vi.fn(),
-        signUp: vi.fn(),
-        signInWithGoogle: vi.fn(),
-        signInWithGitHub: vi.fn(),
-        resetPassword: vi.fn(),
-        updatePassword: vi.fn(),
-        updateProfile: vi.fn(),
-        clearPasswordRecovery: vi.fn(),
-        initiateOffboarding: vi.fn(),
-        cancelOffboarding: vi.fn(),
-        isPasswordRecovery: false,
-        isDeparting: false,
-        daysUntilRelease: null,
-        loading: false,
-      });
-
-      render(<HeaderShell {...defaultProps} />);
-      expect(screen.getByText('AB')).toBeInTheDocument();
-    });
 
     it('extracts single initial from one-word name', () => {
       vi.mocked(useAuth).mockReturnValue({

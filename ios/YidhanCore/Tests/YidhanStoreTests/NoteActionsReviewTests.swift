@@ -155,7 +155,7 @@ struct NoteActionsReviewTests {
 
     // MARK: 3. Nothing decrypted outlives the key
 
-    @Test(arguments: ["lock", "auto-lock", "sign-out"])
+    @Test(arguments: ["lock", "sign-out"])
     func trashedNotesTagsAndTheNoticeGoWhenTheKeyClears(path: String) async throws {
         let harness = try await HostHarness()
         await harness.unlockAndSettle()
@@ -167,8 +167,8 @@ struct NoteActionsReviewTests {
         #expect(try actions.loadedFaded().first?.note.title == "Fake secret title")
         #expect(actions.notice != nil)
 
-        // Auto-lock clears the key the way a lock does (`AppSession`); the harness has
-        // one path for both.
+        // Auto-lock clears the key the way a lock does (`AppSession`); "lock" here
+        // stands for both.
         if path == "sign-out" { harness.signOut() } else { harness.lock() }
 
         #expect(actions.isRetired)

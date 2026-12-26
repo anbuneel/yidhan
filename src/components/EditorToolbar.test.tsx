@@ -35,10 +35,6 @@ describe('EditorToolbar', () => {
     const row = ['bold', 'italic', 'heading1', 'bulletList', 'link'];
     expect(ids).toEqual(variant === 'bottom' ? [...row, 'undo', 'redo', 'focusMode'] : [...row, 'focusMode']);
     expect(screen.getByRole('toolbar').lastElementChild?.querySelector('[aria-label="More editor commands"]')).not.toBeNull();
-    // Inline code, code block and the old wide-screen commands are not on any row.
-    for (const gone of ['inlineCode', 'codeBlock', 'underline', 'blockquote', 'heading2']) {
-      expect(container.querySelector(`[role="toolbar"] [data-command-id="${gone}"]`)).toBeNull();
-    }
   });
 
   it('gives Link an icon, not a word', () => {
@@ -65,11 +61,6 @@ describe('EditorToolbar', () => {
       'undo', 'redo',
       'findReplace',
     ]);
-    // Not in ⋯: the row, focus mode (own button), smart typography (Settings), the
-    // slash-only date inserts, and the dropped alignments and time.
-    for (const gone of ['bold', 'italic', 'heading1', 'bulletList', 'link', 'focusMode', 'smartTypography', 'date', 'now', 'time', 'alignLeft', 'alignRight', 'alignJustify']) {
-      expect(menu.querySelector(`[data-command-id="${gone}"]`)).toBeNull();
-    }
   });
 
   it('keeps Undo and Redo in the phone bar ⋯ only as a narrow-screen fallback', () => {

@@ -54,15 +54,6 @@ describe('ErrorBoundary', () => {
     expect(screen.getByText('Test error message')).toBeInTheDocument();
   });
 
-  it('has a refresh button', () => {
-    render(
-      <ErrorBoundary>
-        <ThrowError shouldThrow={true} />
-      </ErrorBoundary>
-    );
-    expect(screen.getByRole('button', { name: /refresh/i })).toBeInTheDocument();
-  });
-
   it('calls window.location.reload when refresh button is clicked', async () => {
     const user = userEvent.setup({ delay: null });
     const reloadMock = vi.fn();

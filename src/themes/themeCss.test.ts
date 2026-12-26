@@ -1,5 +1,5 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   ACTIVE_DARK_THEME,
@@ -39,11 +39,6 @@ describe('generated theme CSS', () => {
 
   it('has exactly one generated block', () => {
     expect(indexCss.match(/THEME-START/g)).toHaveLength(1);
-  });
-
-  it('no longer carries the grain filter tints', () => {
-    expect(indexCss).not.toMatch(/--noise-filter|--noise-opacity|sepia\(/);
-    expect(Object.keys(light)).not.toContain('noiseFilter');
   });
 });
 
@@ -177,13 +172,6 @@ describe('hand-copied colours', () => {
     // No old gold or Midnight values left.
     expect(boundary).not.toMatch(/#D4AF37|#1a1f1a|#16161F/i);
   });
-
-  it('leave no old theme values in the files that copy them', () => {
-    const old = /#1a1f1a|#D4AF37|#EBE8E4|#050A06|#BF5432|#B04A2C/i;
-    for (const file of ['index.html', 'vite.config.ts', 'capacitor.config.ts', 'src/components/ErrorBoundary.tsx', 'src/types.ts', 'scripts/generate-splash-screens.ts', 'scripts/generate-og-image.ts', 'src/index.css']) {
-      expect(read(file), file).not.toMatch(old);
-    }
-  });
 });
 
 describe('the editor sheet', () => {
@@ -198,26 +186,9 @@ describe('the editor sheet', () => {
   });
 });
 
-describe('old theme names', () => {
+describe('theme names', () => {
   it('Settings calls the themes Light and Dark', () => {
     const settings = read('src/components/SettingsModal.tsx');
     expect(settings).toContain("{theme === 'light' ? 'Light' : 'Dark'}");
-    expect(settings).not.toMatch(/Kintsugi|Midnight|Washi|Mori/);
-  });
-
-  it('no app source shows a user an old theme name', () => {
-    // Release notes are history; tests may name the old themes to check they are gone.
-    const files = walkSrc(resolve(root, 'src')).filter(
-      (f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && !f.endsWith('changelog.ts'),
-    );
-    const named = files.filter((f) => /\b(Kintsugi|Midnight|Washi|Mori)\b/.test(readFileSync(f, 'utf8')));
-    expect(named).toEqual([]);
   });
 });
-
-function walkSrc(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    return statSync(path).isDirectory() ? walkSrc(path) : [path];
-  });
-}

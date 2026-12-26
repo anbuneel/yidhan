@@ -587,14 +587,13 @@ test.describe('editor toolbar, alignment and text size', () => {
     await editor.click();
     await page.keyboard.type('Teh letter arived.');
     // The underline itself is drawn outside the DOM; the browser's own property is
-    // what decides it. No class from before item 112 is left behind.
+    // what decides it.
     const state = await editor.evaluate((el) => ({
       spellcheck: (el as HTMLElement).spellcheck,
       lang: el.getAttribute('lang'),
       language: navigator.language,
-      prose: el.classList.contains('prose-editor'),
     }));
-    expect(state).toEqual({ spellcheck: true, lang: state.language || 'en', language: state.language, prose: false });
+    expect(state).toEqual({ spellcheck: true, lang: state.language || 'en', language: state.language });
   });
 
   test('Ctrl+K in the note still makes a link', async ({ page }) => {

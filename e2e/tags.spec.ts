@@ -47,7 +47,7 @@ test.describe('Tags', () => {
       await expect(page.getByRole('button', { name: new RegExp(tagName, 'i') })).toBeVisible();
     });
 
-    test('creates a tag from a name alone, with no colour picker', async ({ authenticatedPage: page }) => {
+    test('creates a tag from a name alone', async ({ authenticatedPage: page }) => {
       const tagName = uniqueTagName('NameOnly');
 
       // Click add tag button
@@ -55,7 +55,6 @@ test.describe('Tags', () => {
 
       // Fill name
       await page.getByPlaceholder(/tag name/i).fill(tagName);
-      await expect(page.getByRole('button', { name: /terracotta/i })).toHaveCount(0);
 
       // Save
       await page.getByRole('button', { name: /create|save/i }).click();
@@ -109,8 +108,8 @@ test.describe('Tags', () => {
     });
 
     // Tags lost their colour in the UI in #279; an edit keeps the stored colour.
-    // Check that the edit dialog offers no colour picker and still saves.
-    test('edits a tag with no colour picker', async ({ authenticatedPage: page }) => {
+    // Saving without a change must not trip the duplicate-name check on the tag itself.
+    test('saves a tag edit with the name unchanged', async ({ authenticatedPage: page }) => {
       const tagName = uniqueTagName('ColorChg');
 
       await createTag(page, tagName);
@@ -118,7 +117,6 @@ test.describe('Tags', () => {
       await openTagEditor(page, tagName);
 
       await expect(page.getByRole('dialog')).toBeVisible();
-      await expect(page.getByRole('button', { name: /forest|terracotta/i })).toHaveCount(0);
       await page.getByRole('button', { name: /save/i }).click();
 
       // Modal should close

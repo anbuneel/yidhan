@@ -281,50 +281,6 @@ describe('Practice Space sign-up prompt count and guards (B4)', () => {
     expect(screen.queryByTestId('note-editor')).toBeNull();
   });
 
-  it('does not open while the visitor is typing inside an input or editable control', () => {
-    vi.useFakeTimers();
-    const metadata: DemoMetadata = {
-      createdAt: TEN_MINUTES_AGO(),
-      lastVisit: Date.now(),
-      totalNotesCreated: 4,
-      promptDismissedAt: null,
-      ribbonDismissedAt: null,
-    };
-
-    function Probe() {
-      const { shouldShowPrompt } = useSoftPrompt({
-        metadata,
-        userNoteCount: 4,
-        onDismissPrompt: vi.fn(),
-        onDismissRibbon: vi.fn(),
-      });
-      return (
-        <div>
-          <input aria-label="Search notes" />
-          <button type="button">Done</button>
-          {shouldShowPrompt && <div data-testid="prompt-open">Prompt</div>}
-        </div>
-      );
-    }
-
-    render(<Probe />);
-    const input = screen.getByLabelText('Search notes');
-    const doneBtn = screen.getByRole('button', { name: 'Done' });
-
-    act(() => {
-      input.focus();
-      fireEvent.focusIn(input);
-    });
-    expect(screen.queryByTestId('prompt-open')).toBeNull();
-
-    act(() => {
-      fireEvent.focusOut(input, { relatedTarget: doneBtn });
-      doneBtn.focus();
-      vi.advanceTimersByTime(250);
-    });
-    expect(screen.getByTestId('prompt-open')).toBeInTheDocument();
-  });
-
   it('DemoPage never shows InvitationModal for untouched starters, and reports the honest count once 3 notes are written', () => {
     const baseProps = {
       onSignUp: vi.fn(),

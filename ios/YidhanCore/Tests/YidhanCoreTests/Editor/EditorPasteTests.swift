@@ -314,7 +314,7 @@ extension EditorPasteTests {
         #expect(PasteSlice.attributed(NSAttributedString(string: "\u{FFFC}\u{FFFC}")).isEmpty)
         let session = try EditorKit.session("<p>abcd</p>")
         let slice = PasteSlice.attributed(NSAttributedString(string: "\u{FFFC}"))
-        if !slice.isEmpty { session.engine.paste(slice, replacing: NSRange(location: 1, length: 2)) }
+        session.engine.paste(slice, replacing: NSRange(location: 1, length: 2))
         #expect(session.engine.string as String == "abcd")
         // A line break beside the attachment is still a paste of an empty paragraph.
         #expect(!PasteSlice.attributed(NSAttributedString(string: "\u{FFFC}\nx")).isEmpty)

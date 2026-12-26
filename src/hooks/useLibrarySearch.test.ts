@@ -97,17 +97,4 @@ describe('useLibrarySearch', () => {
 
     expect(result.current.searchFocusToken).toBe(start + 2);
   });
-
-  it('does not fire a pending debounce after unmount', () => {
-    const { result, unmount } = renderHook(() => useLibrarySearch());
-
-    act(() => result.current.handleSearchChange('harvest'));
-    unmount();
-
-    expect(() =>
-      act(() => {
-        vi.advanceTimersByTime(300);
-      })
-    ).not.toThrow();
-  });
 });

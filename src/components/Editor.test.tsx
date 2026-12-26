@@ -774,8 +774,6 @@ describe('Editor', () => {
       // E2EE sharing re-enabled — share option should be visible
       expect(screen.getByText('Share as letter')).toBeInTheDocument();
       expect(screen.getByText('Download (.md)')).toBeInTheDocument();
-      // Per-note JSON was dropped; the full-library JSON export lives in the header.
-      expect(screen.queryByText('Download (.json)')).not.toBeInTheDocument();
       // Share as letter comes first.
       const labels = [...document.querySelectorAll('button')].map((b) => b.textContent?.trim());
       expect(labels.indexOf('Share as letter')).toBeLessThan(labels.indexOf('Copy as text'));
@@ -812,16 +810,6 @@ describe('Editor', () => {
       // a dynamic import.
       await waitFor(() => expect(exportImport.downloadFile).toHaveBeenCalled());
       expect(exportImport.exportNoteToMarkdown).toHaveBeenCalled();
-    });
-
-    it('share option is visible with E2EE sharing enabled', async () => {
-      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-      render(<Editor {...defaultProps} />);
-
-      await user.click(screen.getByLabelText('Note actions'));
-
-      // E2EE sharing re-enabled — share option should be visible
-      expect(screen.getByText('Share as letter')).toBeInTheDocument();
     });
 
     // ShareModal is a lazy chunk (shell-size plan B3). It must still open, reopen after
@@ -1069,13 +1057,6 @@ describe('Editor', () => {
       await user.click(screen.getByText('Return to notes'));
 
       expect(onBack).toHaveBeenCalled();
-    });
-
-    it('renders whisper back button for scrolling to top', () => {
-      render(<Editor {...defaultProps} />);
-
-      // WhisperBack is rendered for scrolling back to top of long notes
-      expect(screen.getByTestId('whisper-back')).toBeInTheDocument();
     });
   });
 

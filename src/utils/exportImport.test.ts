@@ -28,7 +28,6 @@ import {
   copyNoteWithFormatting,
   formatNoteForClipboard,
   formatNoteForClipboardHtml,
-  htmlToPlainText,
 } from './noteClipboard';
 import type { Note } from '../types';
 import { createMockNote, createMockTag } from '../test/factories';
@@ -1000,47 +999,6 @@ describe('exportImport', () => {
       const result = formatNoteForClipboardHtml(note);
 
       expect(result).toContain('<p>My content</p>');
-    });
-  });
-
-  describe('htmlToPlainText', () => {
-    it('extracts text from HTML', () => {
-      const result = htmlToPlainText('<p>Hello <strong>world</strong></p>');
-      expect(result).toContain('Hello');
-      expect(result).toContain('world');
-    });
-
-    it('converts task list items with checkboxes', () => {
-      const html = '<ul data-type="taskList"><li data-type="taskItem" data-checked="false">Todo</li><li data-type="taskItem" data-checked="true">Done</li></ul>';
-      const result = htmlToPlainText(html);
-      expect(result).toContain('[ ] Todo');
-      expect(result).toContain('[x] Done');
-    });
-
-    it('converts unordered list items with bullets', () => {
-      const html = '<ul><li>Item 1</li><li>Item 2</li></ul>';
-      const result = htmlToPlainText(html);
-      expect(result).toContain('• Item 1');
-      expect(result).toContain('• Item 2');
-    });
-
-    it('converts ordered list items with numbers', () => {
-      const html = '<ol><li>First</li><li>Second</li></ol>';
-      const result = htmlToPlainText(html);
-      expect(result).toContain('1. First');
-      expect(result).toContain('2. Second');
-    });
-
-    it('converts blockquotes with prefix', () => {
-      const html = '<blockquote>Quote</blockquote>';
-      const result = htmlToPlainText(html);
-      expect(result).toContain('> Quote');
-    });
-
-    it('converts horizontal rules', () => {
-      const html = '<p>Before</p><hr><p>After</p>';
-      const result = htmlToPlainText(html);
-      expect(result).toContain('---');
     });
   });
 

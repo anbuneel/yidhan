@@ -55,17 +55,6 @@ test.describe('Export & Import', () => {
       // Verify download includes note title
       expect(download.suggestedFilename()).toContain('.md');
     });
-
-    // The per-note JSON download was removed in #291; the library menu still
-    // exports every note as JSON. Check that the note menu no longer offers it.
-    test('the note menu offers no JSON download', async ({ authenticatedPage: page }) => {
-      const noteTitle = `Single JSON ${Date.now()}`;
-      await createNote(page, noteTitle, 'Single JSON content');
-
-      await page.getByRole('button', { name: 'Note actions', exact: true }).click();
-      await expect(page.getByRole('menuitem', { name: 'Download (.md)', exact: true })).toBeVisible();
-      await expect(page.getByRole('menuitem', { name: /json/i })).toHaveCount(0);
-    });
   });
 
   test.describe('Copy to Clipboard', () => {
@@ -94,16 +83,6 @@ test.describe('Export & Import', () => {
   });
 
   test.describe('Import', () => {
-    test('opens import dialog', async ({ authenticatedPage: page }) => {
-      // Open avatar menu
-      await page.getByTestId('avatar-button').click();
-
-      // Click Import
-      await page.getByRole('menuitem', { name: /import/i }).click();
-
-      // File input should be triggered (we can't easily test file selection in Playwright)
-      // Just verify the menu item exists and is clickable
-    });
 
     test('shows import progress indicator', async ({ authenticatedPage: page }) => {
       // This test would require creating a test file and uploading

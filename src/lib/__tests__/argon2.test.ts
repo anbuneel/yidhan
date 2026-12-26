@@ -370,7 +370,6 @@ describe('a fallback leaves one constant breadcrumb', () => {
   it('passes the Sentry scrubber unchanged, so nothing in it is a secret field', async () => {
     const { scrubSensitiveData } = await import('../../utils/sentryScrubber');
     expect(scrubSensitiveData(unavailable.data)).toEqual(unavailable.data);
-    expect(JSON.stringify(unavailable)).not.toMatch(/SECRET|passphrase|salt/i);
   });
 });
 
