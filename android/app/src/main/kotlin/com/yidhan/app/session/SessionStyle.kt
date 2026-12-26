@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -93,24 +94,28 @@ internal fun SessionBody(text: String, modifier: Modifier = Modifier) =
 internal fun SessionNotice(text: String, modifier: Modifier = Modifier) =
     BasicText(text, modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = sans(14, 20, Theme.colors.destructive))
 
-/** A labelled one-line input. A [isSecret] one hides its text and offers no copy. */
+/**
+ * A labelled one-line input. A [isSecret] one hides its text and offers no copy. A
+ * [isRecoveryKey] one shows it, in a fixed-width font.
+ */
 @Composable
 internal fun SessionField(
     label: String,
     state: TextFieldState,
-    contentType: ContentType,
+    contentType: ContentType?,
     modifier: Modifier = Modifier,
     placeholder: String = "",
     isSecret: Boolean = false,
+    isRecoveryKey: Boolean = false,
     imeAction: ImeAction = ImeAction.Go,
     onImeAction: () -> Unit,
 ) {
     val colors = Theme.colors
     val input = modifier.fillMaxWidth().semantics {
         contentDescription = label
-        this.contentType = contentType
+        if (contentType != null) this.contentType = contentType
     }
-    val style = sans(17, 22, colors.textPrimary)
+    val style = sans(17, 22, colors.textPrimary).let { if (isRecoveryKey) it.copy(fontFamily = FontFamily.Monospace) else it }
     val cursor = SolidColor(colors.accent)
     val frame = TextFieldDecorator { field ->
         Box(
@@ -138,9 +143,11 @@ internal fun SessionField(
                 onKeyboardAction = { onImeAction() },
             )
         } else {
+            // A password keyboard neither suggests nor learns what is typed. It does not hide it.
+            val keyboard = if (isRecoveryKey) KeyboardType.Password else KeyboardType.Email
             BasicTextField(
                 state, input, textStyle = style, cursorBrush = cursor, decorator = frame, lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Email, imeAction = imeAction),
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = keyboard, imeAction = imeAction),
                 onKeyboardAction = { onImeAction() },
             )
         }
@@ -164,11 +171,12 @@ internal fun SessionPrimaryButton(title: String, onClick: () -> Unit, modifier: 
 
 /** A plain text action under the main one, such as Sign out. */
 @Composable
-internal fun SessionQuietButton(title: String, onClick: () -> Unit, modifier: Modifier = Modifier) = Box(
-    modifier.fillMaxWidth().clip(corner).clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(vertical = 11.dp),
+internal fun SessionQuietButton(title: String, onClick: () -> Unit, modifier: Modifier = Modifier, isEnabled: Boolean = true) = Box(
+    modifier.fillMaxWidth().clip(corner).clickable(enabled = isEnabled, role = Role.Button, onClick = onClick)
+        .heightIn(min = 48.dp).padding(vertical = 11.dp),
     contentAlignment = Alignment.Center,
 ) {
-    BasicText(title, style = sans(14, 18, Theme.colors.textSecondary, semibold = true, align = TextAlign.Center))
+    BasicText(title, style = sans(14, 18, if (isEnabled) Theme.colors.textSecondary else Theme.colors.textTertiary, semibold = true, align = TextAlign.Center))
 }
 
 /**

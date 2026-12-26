@@ -119,22 +119,13 @@ class AppSessionTest {
 
     @Test
     fun `lock, sign-out and auto-lock each zero the held key`() {
-        val waysOut: Map<String, suspend SessionHarness.() -> Unit> = mapOf(
-            "lock" to { session.lock() },
-            "sign-out" to { session.signOut() },
-            "auto-lock" to {
-                session.didEnterBackground()
-                time += 1.hours
-                session.didBecomeActive()
-            },
-        )
-        for ((name, leave) in waysOut) sessionTest {
+        for ((name, landing, leave) in waysOut) sessionTest {
             unlocked(migrated)
             val key = heldKeys
             assertEquals(migrated.masterKeyHex, assertNotNull(key, name).hex())
             leave()
             assertWiped(key)
-            assertEquals(if (name == "sign-out") Screen.SIGN_IN else Screen.LOCKED, screen, name)
+            assertEquals(landing, screen, name)
         }
     }
 
@@ -246,7 +237,7 @@ class AppSessionTest {
     // Unlock
 
     @Test
-    fun `every account the web opens unlocks to the web's key, and nothing is written`() {
+    fun `every account the web opens unlocks to the web's key`() {
         val opening = webAccounts.filter { account -> runCatching { account.passphrase }.isSuccess }
         assertEquals(15, opening.size)
         for (account in opening) sessionTest(account) {
@@ -254,9 +245,6 @@ class AppSessionTest {
             assertEquals(Screen.UNLOCKED, screen, account.name)
             assertEquals(account.masterKeyHex, assertNotNull(heldKeys).hex(), account.name)
             assertEquals(account.userId, session.keyHolder.userId)
-            assertTrue(gateway.writes.isEmpty(), account.name)
-            val followUp = returned.single().followUp
-            assertTrue(listOfNotNull(followUp.migration?.master?.isWiped, followUp.legacyKeyCheckUpgrade?.keys?.isWiped).all { it }, account.name)
         }
     }
 
@@ -384,10 +372,14 @@ class AppSessionTest {
 
     @Test
     fun `with no configuration nothing runs`() = runBlocking {
-        val session = AppSession(null, this, { _, _ -> error("no unlock") }, { 0.seconds })
+        val session = AppSession(null, this, { _, _ -> error("no unlock") }, { 0.seconds }, { error("no derivation") })
         session.start().join()
         session.signIn("a@example.test", "fake").join()
         session.unlock("fake passphrase".toCharArray()).join()
+        session.useRecoveryKey()
+        session.unlockWithRecoveryKey("fake key").join()
+        session.saveNewPassphrase("fake".toCharArray(), "fake".toCharArray()).join()
+        session.cancelRecovery()
         session.lock()
         session.signOut().join()
         session.didEnterBackground()

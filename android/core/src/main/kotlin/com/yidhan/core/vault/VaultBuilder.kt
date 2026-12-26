@@ -14,6 +14,7 @@ import com.yidhan.core.crypto.VaultUnwrapException
 import com.yidhan.core.crypto.VaultWrap
 import java.security.SecureRandom
 import java.time.Clock
+import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -237,8 +238,10 @@ internal fun interface VaultRandom {
 
 private val ISO_MILLISECONDS = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT).withZone(ZoneOffset.UTC)
 
-/** Now, as `Date.prototype.toISOString` prints it. `Instant.toString` drops zero milliseconds. */
-internal fun Clock.isoNow(): String = ISO_MILLISECONDS.format(instant())
+/** As `Date.prototype.toISOString` prints it. `Instant.toString` drops zero milliseconds. */
+internal fun Instant.isoMilliseconds(): String = ISO_MILLISECONDS.format(this)
+
+internal fun Clock.isoNow(): String = instant().isoMilliseconds()
 
 /**
  * Runs [block], which derives a key, off the calling thread: Argon2id takes long enough to

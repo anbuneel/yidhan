@@ -1,5 +1,7 @@
 package com.yidhan.core.session
 
+import com.yidhan.core.vault.PassphrasePolicy
+
 /**
  * Sign-in error text, from `sanitizeErrorMessage` in `src/components/Auth.tsx`.
  *
@@ -44,16 +46,19 @@ object SignInCopy {
 
 /**
  * The unlock screen's words, from `src/components/PassphraseUnlock.tsx` and
- * `src/services/vaultUnlock.ts`. Unlocking with a recovery key comes with K6-1, so nothing
- * here offers it.
+ * `src/services/vaultUnlock.ts`.
  */
 object UnlockCopy {
     const val TITLE = "Unlock your notes"
+    const val BODY_WITH_RECOVERY_KEY = "Enter your passphrase, or your recovery key if you’ve forgotten it."
+
+    /** The account holds no recovery key, or has not been read yet. */
     const val BODY = "Enter your passphrase to decrypt and access your notes. Without a recovery key, a forgotten passphrase cannot be recovered."
     const val FIELD_LABEL = "Passphrase"
     const val PLACEHOLDER = "Enter your passphrase"
     const val BUTTON = "Unlock"
     const val BUTTON_BUSY = "Unlocking..."
+    const val USE_RECOVERY_KEY = "Use your recovery key"
     const val EMPTY_PASSPHRASE = "Please enter your passphrase"
 
     /** Five wrong passphrases in a row lock the form for a minute, as on the web. */
@@ -78,4 +83,42 @@ object UnlockCopy {
     /** No `encryption_salt`: the account never set a passphrase. Setup here comes with K6-4. */
     const val NOT_SET_UP_TITLE = "Finish setup on the web"
     const val NOT_SET_UP_BODY = "This account has no passphrase yet. Set one in Yidhan on the web, then unlock here."
+}
+
+/**
+ * The recovery-key form and the new-passphrase screen, from
+ * `src/components/RecoveryKeyUnlockForm.tsx` and `RecoveryPassphraseReset.tsx`. No line here
+ * ever holds the recovery key, the passphrase or a server message.
+ */
+object RecoveryCopy {
+    const val BODY = "Enter your recovery key. You’ll choose a new passphrase next."
+    const val FIELD_LABEL = "Recovery key"
+    const val PLACEHOLDER = "XXXX-XXXX-XXXX-…"
+    const val BUTTON = "Continue"
+    const val BUTTON_BUSY = "Opening…"
+    const val USE_PASSPHRASE = "Use your passphrase instead"
+
+    const val INVALID_KEY = "That doesn’t look like a recovery key. It has 52 letters and digits, in groups of four."
+    const val WRONG_KEY = "That recovery key doesn’t open these notes. Check it and try again."
+    const val NO_RECOVERY_KEY = "This account doesn’t have a recovery key yet."
+
+    /** Anything else. */
+    const val UNLOCK_FAILED = "Unlocking didn’t work just now. Try again."
+
+    const val RESET_TITLE = "Choose a new passphrase"
+    const val RESET_BODY = "Your recovery key opened your notes. Choose a new passphrase to finish. " +
+        "Your old passphrase stops working, and your recovery key keeps working. " +
+        "Devices already open keep working; the next time one asks for your passphrase, enter the new one."
+    const val NEW_PASSPHRASE = "New passphrase"
+    const val NEW_PASSPHRASE_PLACEHOLDER = "At least ${PassphrasePolicy.MINIMUM_LENGTH} characters"
+    const val CONFIRM = "Confirm new passphrase"
+    const val SAVE = "Save passphrase"
+    const val SAVE_BUSY = "Saving…"
+    const val CANCEL = "Cancel"
+
+    const val MISMATCH = "The two passphrases don’t match."
+    const val OFFLINE = "You’re offline. Setting a new passphrase needs a connection. Nothing has changed yet."
+    const val CHANGED_ELSEWHERE =
+        "Your passphrase was changed on another device. Choose Cancel, then unlock with it or use your recovery key again."
+    const val MAY_NOT_HAVE_SAVED = "The new passphrase may not have saved. Try again. Your recovery key still works either way."
 }

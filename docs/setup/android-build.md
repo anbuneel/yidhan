@@ -55,14 +55,14 @@ is `testDebugUnitTest`.
 
 ## Golden vectors
 
-`core/crypto` must produce the same bytes as `src/lib/`. The files are in
+`core` must produce the same bytes as `src/lib/`. The files are in
 `tests/contract-fixtures/`; `docs/setup/ios-build.md` describes the web and Swift ones.
 
 | File | Written by | Read by |
 |---|---|---|
-| `web-vectors.json` | `npm run vectors:generate` | `ContractVectorTest.kt`, `CryptoRefusalTest.kt`, the tests in `core/vault`, and the Swift tests |
-| `swift-vectors.json` | the Swift tests | `ContractVectorTest.kt`, `VaultVectorTest.kt` and the web |
-| `kotlin-vectors.json` | `KotlinVectorTest.kt`, with the vault accounts from `VaultKotlinVectors.kt` | `src/lib/__tests__/kotlinVectors.test.ts` |
+| `web-vectors.json` | `npm run vectors:generate` | `ContractVectorTest.kt`, `CryptoRefusalTest.kt`, the tests in `core/vault`, `core/letters` and `core/backup`, and the Swift tests |
+| `swift-vectors.json` | the Swift tests | `ContractVectorTest.kt`, `VaultVectorTest.kt`, `LetterTest.kt`, `EncryptedBackupTest.kt` and the web |
+| `kotlin-vectors.json` | `KotlinVectorTest.kt`, with the vault accounts from `VaultKotlinVectors.kt` and the letters and backups from `LetterBackupKotlinVectors.kt` | `src/lib/__tests__/kotlinVectors.test.ts` and `KotlinVectorTests.swift` |
 
 `KotlinVectorTest` fails when its file is stale. The file takes its note text and titles from
 the web's, so rewrite the web file first, then this one:
@@ -148,7 +148,8 @@ file. Use a test account, not your real one.
 
 The tests in `supabase/` never reach a network. `RecordingServer` is an auth server in memory
 behind the real gateway. It records every request and refuses any that is not on its list of
-reads, so a test fails when signing in or unlocking writes something.
+reads, so a test fails when signing in or unlocking writes something. `VaultWriteTest` allows
+writes, for the migration, the key-check upgrade and a recovery's new passphrase.
 
 ## Run on the emulator
 

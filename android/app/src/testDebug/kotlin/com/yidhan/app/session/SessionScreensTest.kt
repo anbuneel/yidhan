@@ -1,6 +1,9 @@
 package com.yidhan.app.session
 
 import android.graphics.Bitmap
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -19,19 +22,26 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.yidhan.app.AutoLockObserver
 import com.yidhan.app.gallery.sessionSamples
 import com.yidhan.app.theme.YidhanTheme
 import com.yidhan.core.session.AppSession
+import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.session.AuthGateway
+import com.yidhan.core.session.RecoveryCopy
 import com.yidhan.core.session.SignInCopy
 import com.yidhan.core.session.SignedInUser
 import com.yidhan.core.session.UnlockCopy
+import com.yidhan.core.vault.AccountVector
 import com.yidhan.core.vault.FakeAccountStore
 import com.yidhan.core.vault.PassphraseUnlock
+import com.yidhan.core.vault.RecoveryVector
 import com.yidhan.core.vault.vaultDerivation
 import com.yidhan.core.vault.webAccount
 import java.io.File
@@ -61,19 +71,26 @@ class SessionScreensTest {
 
     private val passphraseField get() = compose.onNodeWithContentDescription(UnlockCopy.FIELD_LABEL)
 
+    private val recoveryKeyField get() = compose.onNodeWithContentDescription(RecoveryCopy.FIELD_LABEL)
+
+    private fun waitFor(text: String) =
+        compose.waitUntil(30_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+
     private var time: Duration = 5.seconds
-    private val account = webAccount("migrated")
 
     /** The app's session with the real unlock, over an account in memory. */
-    private fun appSession(): AppSession {
+    private fun appSession(account: AccountVector): AppSession {
         val store = FakeAccountStore(account.userId, account.metadata)
         val gateway = object : AuthGateway {
             override val metadataReader = store
+            override fun metadataStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean) = store
             override suspend fun restoreSession(): SignedInUser? = null
             override suspend fun signIn(email: String, password: String) = SignedInUser(account.userId)
             override suspend fun signOut() = Unit
         }
-        return AppSession(gateway, CoroutineScope(Dispatchers.Main.immediate), PassphraseUnlock(vaultDerivation)::unlock, { time })
+        return AppSession(
+            gateway, CoroutineScope(Dispatchers.Main.immediate), PassphraseUnlock(vaultDerivation)::unlock, { time }, { vaultDerivation },
+        )
     }
 
     // Where it should not fire
@@ -84,7 +101,7 @@ class SessionScreensTest {
         var lockout by mutableStateOf<Int?>(null)
         var isWorking by mutableStateOf(false)
         compose.setContent {
-            YidhanTheme(false) { UnlockScreen(null, lockout, isWorking, onUnlock = { sent += String(it) }, onSignOut = {}) }
+            YidhanTheme(false) { UnlockScreen(null, lockout, isWorking, false, onUnlock = { sent += String(it) }, onUseRecoveryKey = {}, onSignOut = {}) }
         }
         passphraseField.assertIsFocused().performImeAction()
         compose.onNodeWithText(UnlockCopy.BUTTON).assertIsNotEnabled()
@@ -107,7 +124,7 @@ class SessionScreensTest {
     @Test
     fun `a typed passphrase is not in the saved state`() {
         val restoration = StateRestorationTester(compose)
-        restoration.setContent { YidhanTheme(false) { UnlockScreen(null, null, false, {}, {}) } }
+        restoration.setContent { YidhanTheme(false) { UnlockScreen(null, null, false, false, {}, {}, {}) } }
         passphraseField.performTextInput("fake secret")
         compose.onNodeWithText(UnlockCopy.BUTTON).assertIsEnabled()
         restoration.emulateSavedInstanceStateRestore()
@@ -126,11 +143,120 @@ class SessionScreensTest {
         compose.onNodeWithText("a@example.test").assertIsDisplayed()
     }
 
+    @Test
+    fun `a recovery key and a new passphrase are not in the saved state`() {
+        val restoration = StateRestorationTester(compose)
+        var resetting by mutableStateOf(false)
+        restoration.setContent {
+            YidhanTheme(false) { if (resetting) NewPassphraseScreen(null, false, { _, _ -> }, {}) else RecoveryKeyScreen(null, false, {}, {}) }
+        }
+        recoveryKeyField.performTextInput("FAKE-KEYS")
+        compose.onNodeWithText(RecoveryCopy.BUTTON).assertIsEnabled()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText(RecoveryCopy.BUTTON).assertIsNotEnabled()
+        resetting = true
+        for (field in listOf(RecoveryCopy.NEW_PASSPHRASE, RecoveryCopy.CONFIRM)) compose.onNodeWithContentDescription(field).performTextInput("fake secret")
+        compose.onNodeWithText(RecoveryCopy.SAVE).assertIsEnabled()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText(RecoveryCopy.SAVE).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `a recovery key is sent once, and is gone when the app leaves the front`() {
+        val sent = mutableListOf<String>()
+        val owner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry(this)
+        }
+        compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        compose.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                YidhanTheme(false) { RecoveryKeyScreen(null, false, { sent += it }, {}) }
+            }
+        }
+        recoveryKeyField.assertIsFocused().performTextInput("FAKE-KEYS")
+        compose.runOnIdle { owner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP) }
+        compose.onNodeWithText(RecoveryCopy.BUTTON).assertIsNotEnabled()
+        recoveryKeyField.performImeAction()
+        assertEquals(emptyList(), sent)
+        recoveryKeyField.performTextInput("FAKE-KEYS")
+        recoveryKeyField.performImeAction()
+        recoveryKeyField.performImeAction()
+        assertEquals(listOf("FAKE-KEYS"), sent)
+    }
+
+    @Test
+    fun `nothing works twice while a key is checked or a passphrase saved`() {
+        var resetting by mutableStateOf(false)
+        compose.setContent {
+            YidhanTheme(false) {
+                if (resetting) {
+                    NewPassphraseScreen(null, true, { _, _ -> error("saved twice") }, { error("cancelled during a save") })
+                } else {
+                    RecoveryKeyScreen(null, true, { error("sent twice") }, { error("left during a check") })
+                }
+            }
+        }
+        recoveryKeyField.performTextInput("FAKE-KEYS")
+        recoveryKeyField.performImeAction()
+        for (button in listOf(RecoveryCopy.BUTTON_BUSY, RecoveryCopy.USE_PASSPHRASE)) compose.onNodeWithText(button).assertIsNotEnabled()
+        resetting = true
+        for (field in listOf(RecoveryCopy.NEW_PASSPHRASE, RecoveryCopy.CONFIRM)) compose.onNodeWithContentDescription(field).performTextInput("fake secret")
+        compose.onNodeWithContentDescription(RecoveryCopy.CONFIRM).performImeAction()
+        for (button in listOf(RecoveryCopy.SAVE_BUSY, RecoveryCopy.CANCEL)) compose.onNodeWithText(button).assertIsNotEnabled()
+    }
+
     // The whole way through
 
     @Test
+    fun `recovery key, back, wrong key, new passphrase, and only then the notes`() {
+        val session = appSession(RecoveryVector.account)
+        lateinit var back: OnBackPressedDispatcher
+        compose.setContent {
+            back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+            YidhanTheme(false) { SessionRoot(session) }
+        }
+        compose.onNodeWithContentDescription(SignInCopy.EMAIL).performTextInput("a@example.test")
+        compose.onNodeWithContentDescription(SignInCopy.PASSWORD).performTextInput("fake-password")
+        compose.onNodeWithText(SignInCopy.BUTTON).performClick()
+        waitFor(UnlockCopy.BODY_WITH_RECOVERY_KEY)
+
+        fun enter(recoveryKey: String, then: String) {
+            recoveryKeyField.performTextInput(recoveryKey)
+            recoveryKeyField.performImeAction()
+            waitFor(then)
+        }
+        compose.onNodeWithText(UnlockCopy.USE_RECOVERY_KEY).performClick()
+        compose.runOnIdle { back.onBackPressed() }
+        passphraseField.assertIsDisplayed()
+        compose.onNodeWithText(UnlockCopy.USE_RECOVERY_KEY).performClick()
+        enter(RecoveryVector.replacedKeyText, RecoveryCopy.WRONG_KEY)
+        enter(RecoveryVector.recoveryKeyText, RecoveryCopy.RESET_TITLE)
+        compose.onAllNodesWithText("Lock now").assertCountEquals(0)
+        assertNull(session.keyHolder.keys)
+
+        // Back is Cancel: the keys are dropped and nothing opens.
+        compose.runOnIdle { back.onBackPressed() }
+        passphraseField.assertIsDisplayed()
+        assertNull(session.keyHolder.keys)
+        compose.onNodeWithText(UnlockCopy.USE_RECOVERY_KEY).performClick()
+        enter(RecoveryVector.recoveryKeyText, RecoveryCopy.RESET_TITLE)
+
+        fun save(confirmation: String, then: String) {
+            compose.onNodeWithContentDescription(RecoveryCopy.NEW_PASSPHRASE).performTextInput(RecoveryVector.newPassphrase)
+            compose.onNodeWithContentDescription(RecoveryCopy.CONFIRM).performTextInput(confirmation)
+            compose.onNodeWithText(RecoveryCopy.SAVE).performScrollTo().performClick()
+            waitFor(then)
+        }
+        save("Fake new passphrase 99", RecoveryCopy.MISMATCH)
+        assertNull(session.keyHolder.keys)
+        save(RecoveryVector.newPassphrase, "Lock now")
+        assertNotNull(session.keyHolder.keys)
+    }
+
+    @Test
     fun `sign in, wrong passphrase, unlock, auto-lock, lockout and sign out`() {
-        val session = appSession()
+        val account = webAccount("migrated")
+        val session = appSession(account)
         compose.setContent { YidhanTheme(false) { SessionRoot(session) } }
         compose.onNodeWithText(SignInCopy.BUTTON).assertIsNotEnabled()
         compose.onNodeWithContentDescription(SignInCopy.EMAIL).performTextInput("a@example.test")
@@ -140,7 +266,7 @@ class SessionScreensTest {
         fun enter(passphrase: String, then: String) {
             passphraseField.performTextInput(passphrase)
             passphraseField.performImeAction()
-            compose.waitUntil(30_000) { compose.onAllNodesWithText(then).fetchSemanticsNodes().isNotEmpty() }
+            waitFor(then)
         }
         enter("not the passphrase 1", UnlockCopy.wrongPassphrase(4))
         assertNull(session.keyHolder.keys)

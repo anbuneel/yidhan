@@ -201,4 +201,4 @@ private val unlock = PassphraseUnlock(vaultDerivation)
 
 /** The app's own session over [gateway], with the real unlock. */
 fun CoroutineScope.appSession(gateway: SupabaseAuthGateway, now: () -> Duration = { 0.seconds }) =
-    AppSession(gateway, this, unlock::unlock, now)
+    AppSession(gateway, this, unlock::unlock, now, { vaultDerivation })
