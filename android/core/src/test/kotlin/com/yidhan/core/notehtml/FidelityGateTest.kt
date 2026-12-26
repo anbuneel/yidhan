@@ -24,9 +24,16 @@ class FidelityGateTest {
     @Test
     fun `what the web edits and Android does not yet is read-only`() {
         assertReadOnly(
-            "<blockquote><p>q</p></blockquote><p></p>" to BLOCKQUOTE,
-            "<pre><code>x</code></pre><p></p>" to CODE_BLOCK,
-            "<p>a</p><hr><p>b</p>" to HORIZONTAL_RULE,
+            "<blockquote><p style=\"text-align: center;\">a</p></blockquote><p></p>" to TEXT_ALIGN,
+            // Anything but its one paragraph and lists in an item, in a quote too.
+            "<ul><li><p>a</p><blockquote><p>q</p></blockquote></li></ul><p></p>" to LIST_ITEM_CONTENT,
+            "<ul><li><p>a</p><pre><code>x</code></pre></li></ul><p></p>" to LIST_ITEM_CONTENT,
+            "<ol><li><p>a</p><hr></li></ol><p></p>" to LIST_ITEM_CONTENT,
+            "<ul><li><blockquote><p>q</p></blockquote></li></ul><p></p>" to LIST_ITEM_CONTENT,
+            "${checklist(task("a", true, "<blockquote><p>q</p></blockquote>"))}<p></p>" to LIST_ITEM_CONTENT,
+            "<ul><li><p>a</p><ul><li><p>b</p><hr></li></ul></li></ul><p></p>" to LIST_ITEM_CONTENT,
+            "<blockquote><ul><li><p>a</p><p>b</p></li></ul></blockquote><p></p>" to LIST_ITEM_CONTENT,
+            "<blockquote><ul><li><p>a</p><blockquote><p>b</p></blockquote></li></ul></blockquote><p></p>" to LIST_ITEM_CONTENT,
             "<p style=\"text-align: center;\">a</p>" to TEXT_ALIGN,
             "<h2 style=\"TEXT-ALIGN:right\">a</h2><p></p>" to TEXT_ALIGN,
             "<ul><li><p style=\"text-align: right;\">a</p></li></ul><p></p>" to TEXT_ALIGN,
@@ -41,7 +48,42 @@ class FidelityGateTest {
     fun `one such element anywhere refuses the whole note`() {
         val plain = "<h1>T</h1><p>a <strong>b</strong></p><ul><li><p>c</p></li></ul>"
         open("$plain<p>d</p>")
-        assertReadOnly("$plain<p>d <kbd>e</kbd></p>" to OTHER_ELEMENT, "<hr>$plain<p>d</p>" to HORIZONTAL_RULE)
+        assertReadOnly("$plain<p>d <kbd>e</kbd></p>" to OTHER_ELEMENT, "<blockquote>$plain<p>d <kbd>e</kbd></p></blockquote><p></p>" to OTHER_ELEMENT)
+    }
+
+    @Test
+    fun `a quote, code block or rule the web's editor would not write is read-only`() = assertReadOnly(
+        "<blockquote></blockquote><p></p>" to NOT_STORED_FORM,
+        "<blockquote>bare</blockquote><p></p>" to LOOSE_CONTENT,
+        "<blockquote style=\"text-align: center;\"><p>q</p></blockquote><p></p>" to ATTRIBUTE,
+        "<blockquote class=\"x\"><p>q</p></blockquote><p></p>" to NOT_STORED_FORM,
+        "<blockquote><p>q</p> </blockquote><p></p>" to NOT_STORED_FORM,
+        "<blockquote><h4>q</h4></blockquote><p></p>" to HEADING_LEVEL,
+        "<pre>x</pre><p></p>" to NOT_STORED_FORM,
+        "<pre><code>x</code>y</pre><p></p>" to NOT_STORED_FORM,
+        "<pre style=\"x\"><code>x</code></pre><p></p>" to ATTRIBUTE,
+        "<pre><code style=\"x\">x</code></pre><p></p>" to ATTRIBUTE,
+        "<pre><code class=\"language-js\">x</code></pre><p></p>" to NOT_STORED_FORM,
+        "<pre><code>a<br>b</code></pre><p></p>" to NOT_STORED_FORM,
+        "<pre><code><strong>a</strong></code></pre><p></p>" to NOT_STORED_FORM,
+        "<pre><code>a\u2028b</code></pre><p></p>" to WHITESPACE,
+        "<pre><code>a&#13;b</code></pre><p></p>" to WHITESPACE,
+        "<p>a</p><hr/><p>b</p>" to NOT_STORED_FORM,
+        "<p>a</p><hr style=\"x\"><p>b</p>" to ATTRIBUTE,
+        "${"<blockquote>".repeat(51)}<p>a</p>${"</blockquote>".repeat(51)}<p></p>" to QUOTE_DEPTH,
+    )
+
+    @Test
+    fun `quotes, code blocks and rules open`() {
+        for (html in listOf(
+            "<blockquote><p>a</p><p></p><h2>b</h2></blockquote><blockquote><blockquote><p>c</p></blockquote><p>d</p></blockquote><p></p>",
+            "<blockquote><ul><li><p>a</p><ol><li><p>b</p></li></ol></li></ul><ul><li><p>c</p></li></ul>${checklist(task("d", true))}</blockquote><ul><li><p>e</p></li></ul>",
+            "<blockquote><pre><code>x</code></pre><hr></blockquote>",
+            "<pre><code></code></pre><pre><code>\n  a &lt;b&gt; &amp;&nbsp;\"c\"\n\n\td \n</code></pre>",
+            "<hr><hr><p>a</p><hr>",
+            "${"<blockquote>".repeat(50)}<p>a</p>${"</blockquote>".repeat(50)}<p></p>",
+        )) open(html)
+        assertEquals(listOf(EditableBlock.Code("a\n<b>"), EditableBlock.Rule), open("<pre><code>a\n&lt;b&gt;</code></pre><hr>").blocks)
     }
 
     private fun link(href: String, text: String = "x") = "<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"$href\">$text</a>"

@@ -51,18 +51,21 @@ object NoteSaveCopy {
  * What Copy puts on the clipboard after a failed save (`NoteCopyText.swift`, the web's
  * `noteClipboard.ts`): the title or "Untitled", an empty line, then one line for each paragraph,
  * heading and list item. A checklist's item starts with "[x] " or "[ ] ". A nested list is two
- * spaces further in. A hard break starts a new line. The marks are dropped.
+ * spaces further in. A hard break starts a new line. Each line of a quote starts with "> ", a rule
+ * is "---", and code is as it is. The marks are dropped.
  */
 internal object NoteCopyText {
     fun text(title: String, document: EditableDocument): String {
-        val lines = document.blocks.flatMap { block ->
-            when (block) {
-                is EditableBlock.Paragraph -> listOf(line(block.content))
-                is EditableBlock.Heading -> listOf(line(block.content))
-                is EditableBlock.ItemList -> list(block, "")
-            }
-        }
-        return title.ifEmpty { NotePreview.UNTITLED } + "\n\n" + NoteValidation.ecmaScriptTrim(lines.joinToString("\n"))
+        return title.ifEmpty { NotePreview.UNTITLED } + "\n\n" + NoteValidation.ecmaScriptTrim(document.blocks.flatMap(::block).joinToString("\n"))
+    }
+
+    private fun block(block: EditableBlock): List<String> = when (block) {
+        is EditableBlock.Paragraph -> listOf(line(block.content))
+        is EditableBlock.Heading -> listOf(line(block.content))
+        is EditableBlock.ItemList -> list(block, "")
+        is EditableBlock.Quote -> block.blocks.flatMap(::block).joinToString("\n").split('\n').map { "> $it" }
+        is EditableBlock.Code -> listOf(block.text)
+        EditableBlock.Rule -> listOf("---")
     }
 
     private fun list(list: EditableBlock.ItemList, indent: String): List<String> = list.items.flatMapIndexed { i, item ->

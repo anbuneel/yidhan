@@ -14,15 +14,16 @@ import org.jsoup.nodes.TextNode
  * Reads pasted HTML as ProseMirror's `parseSlice` reads it with the web editor's schema, kept to
  * what the editor holds (`PasteHTMLReader.swift`).
  *
- * It keeps `p`, `h1` to `h3`, `ul`, `ol`, checklists, `li` and `br`; bold from `strong`, `b` and
+ * It keeps `p`, `h1` to `h3`, `ul`, `ol`, checklists, `li`, `br`, `blockquote`, `pre` and `hr`; bold from `strong`, `b` and
  * `font-weight`; italic from `em`, `i` and `font-style`; underline from `u` and strikethrough from
  * `s`, `del` and `strike`, both from `text-decoration` too; `code`; `mark`, without its colour; and a
  * link whose address [LinkHref] allows. Everything else keeps its words and loses itself:
  * - Any other link, a span, colours, sizes and alignment leave plain text.
- * - A `div`, a quote, a table or an `h4` ends the paragraph before it.
- * - A second paragraph in an item is a paragraph after it.
- * - A code block is one paragraph with a hard break for each line end.
- * - Scripts, styles, images, inputs and rules leave nothing.
+ * - A `div`, a table or an `h4` ends the paragraph before it.
+ * - An item holds one paragraph here (K8-5). A second one, or a code block, is a paragraph or a code
+ *   block after it. Code that starts an item is its text, with hard breaks. A quote in an item leaves
+ *   its words, and a rule nothing.
+ * - Scripts, styles, images and inputs leave nothing.
  *
  * With `keepSpaces` (the web's Markdown paste) only line ends become spaces. Without it, white
  * space collapses as a browser collapses it.
@@ -40,8 +41,8 @@ internal object PasteHtmlReader {
 
     /** ProseMirror's `blockTags`, less those read by name below. */
     private val BLOCKS = setOf(
-        "address", "article", "aside", "blockquote", "canvas", "dd", "div", "dl", "fieldset", "figcaption", "figure",
-        "footer", "form", "h4", "h5", "h6", "header", "hgroup", "hr", "output", "section", "table", "tfoot",
+        "address", "article", "aside", "canvas", "dd", "div", "dl", "fieldset", "figcaption", "figure",
+        "footer", "form", "h4", "h5", "h6", "header", "hgroup", "output", "section", "table", "tfoot",
     )
 
     /** Gone with their content. */
@@ -75,10 +76,14 @@ internal object PasteHtmlReader {
         private val text = StringBuilder()
         private val marks = mutableListOf<Int>()
 
+        /** The number of the last list or quote. */
         private var lists = 0
 
+        /** The quotes the walk is in. */
+        private var quotes = List(copy?.quotes ?: 0) { ++lists }
+
         /** An item of the list the walk is in, or null outside any. Its path is the lists around it. */
-        private var list = copy?.list?.let { EditorBlock.Item(listOf(ListLevel(it, ++lists))) }
+        private var list = copy?.list?.let { EditorBlock.Item(listOf(ListLevel(it, ++lists)), quotes = quotes) }
 
         /** The item an `li` opened and nothing has filled yet. */
         private var pendingItem = list?.copy(checked = copy?.checked == true)
@@ -108,8 +113,8 @@ internal object PasteHtmlReader {
                     ensureOpen()
                     add('\n', inherited or MarkBits.BREAK)
                 }
-                "p" -> block(element, inherited, EditorBlock.Paragraph)
-                "h1", "h2", "h3" -> block(element, inherited, EditorBlock.Heading(HeadingLevel.of(tag[1].digitToInt())!!))
+                "p" -> block(element, inherited, EditorBlock.Paragraph(quotes))
+                "h1", "h2", "h3" -> block(element, inherited, EditorBlock.Heading(HeadingLevel.of(tag[1].digitToInt())!!, quotes))
                 "ul", "ol" -> {
                     close()
                     pendingItem = null
@@ -143,6 +148,18 @@ internal object PasteHtmlReader {
                     close()
                     code(element)
                 }
+                "blockquote" -> {
+                    close()
+                    val outer = quotes
+                    if (list == null) quotes = outer + ++lists
+                    visit(element.childNodes(), styled(element, inherited))
+                    close()
+                    quotes = outer
+                }
+                "hr" -> {
+                    close()
+                    if (list == null) blocks += PasteSlice.Block(EditorBlock.Rule(quotes), "", IntArray(0))
+                }
                 in BLOCKS -> {
                     close()
                     visit(element.childNodes(), styled(element, inherited))
@@ -159,7 +176,7 @@ internal object PasteHtmlReader {
         }
 
         private fun newList(kind: ListKind, outer: EditorBlock.Item?) =
-            EditorBlock.Item(outer?.path.orEmpty() + ListLevel(kind, ++lists))
+            EditorBlock.Item(outer?.path.orEmpty() + ListLevel(kind, ++lists), quotes = quotes)
 
         /** The list of the `li`s with no list around them. */
         private var bare: EditorBlock.Item? = null
@@ -176,15 +193,15 @@ internal object PasteHtmlReader {
             element.select("br").forEach { it.replaceWith(TextNode("\n")) }
             element.select("script, style, template").remove()
             val code = element.wholeText().withPlainLineEnds().removeSuffix("\n")
-            if (code.isEmpty()) return
-            ensureOpen()
+            open = pendingItem ?: EditorBlock.Code(quotes)
+            pendingItem = null
             for (char in code) add(char, if (char == '\n') MarkBits.BREAK else PasteMarkRules.CODE_BLOCK)
             finish()
         }
 
         private fun ensureOpen() {
             if (open != null) return
-            open = pendingItem ?: EditorBlock.Paragraph
+            open = pendingItem ?: EditorBlock.Paragraph(quotes)
             pendingItem = null
         }
 

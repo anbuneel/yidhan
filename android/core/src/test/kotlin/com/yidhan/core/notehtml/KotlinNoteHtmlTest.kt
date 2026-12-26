@@ -74,14 +74,18 @@ class KotlinNoteHtmlTest {
                 EditableListItem(content(), List(if (depth < 4) random.nextInt(3) else 0) { list(depth + 1) }, checked = kind == ListKind.TASK && random.nextBoolean())
             })
         }
+        fun block(depth: Int): EditableBlock = when (random.nextInt(if (depth < 3) 6 else 5)) {
+            0 -> Paragraph(content())
+            1 -> Heading(HeadingLevel.entries.random(random), content())
+            2 -> EditableBlock.Code(List(random.nextInt(4)) { pieces.random(random) }.joinToString(""))
+            3 -> EditableBlock.Rule
+            4 -> list(depth = 1)
+            else -> EditableBlock.Quote(List(random.nextInt(4)) { block(depth + 1) })
+        }
         repeat(20_000) {
             val document = EditableDocument(
                 List(random.nextInt(4)) {
-                    when (random.nextInt(3)) {
-                        0 -> Paragraph(content())
-                        1 -> Heading(HeadingLevel.entries.random(random), content())
-                        else -> list(depth = 1)
-                    }
+                    block(depth = 0)
                 },
             )
             val settled = document.applyingSaveRules()
@@ -125,6 +129,8 @@ class KotlinNoteHtmlTest {
         private fun ul(vararg items: EditableListItem) = ItemList(ListKind.BULLET, items.toList())
         private fun ol(vararg items: EditableListItem) = ItemList(ListKind.ORDERED, items.toList())
         private fun tasks(vararg items: EditableListItem) = ItemList(ListKind.TASK, items.toList())
+        private fun quote(vararg blocks: EditableBlock) = EditableBlock.Quote(blocks.toList())
+        private fun code(text: String) = EditableBlock.Code(text)
         private val EditableListItem.done get() = copy(checked = true)
 
         /** Documents as the editor could build them, untidy ones included. */
@@ -153,6 +159,13 @@ class KotlinNoteHtmlTest {
                 ol(item(t("g")).with(tasks(item(t("h")).done))),
             ),
             "checklists/withNoItems" to listOf(ul(item(t("a")).with(tasks())), tasks()),
+            "quotes/everyBlock" to listOf(quote(p("a"), h(2, t("b")), ul(item(t("c")).with(ol(item(t("d"))))), tasks(item(t("e")).done), code("f\n\tg"), EditableBlock.Rule, quote(p("h")), p()), p("i")),
+            "quotes/adjacent" to listOf(quote(p("a")), quote(p("b"))),
+            "quotes/withNothing" to listOf(p("a"), quote(), quote(quote(ul()))),
+            "quotes/spaces" to listOf(quote(p(" a  b "), h(1, br, t(" c")))),
+            "code/text" to listOf(code("<p>a & b</p>\n\n  \"c\"\u00A0 \n"), code(""), code("\n\n"), code("\na")),
+            "code/lineEnds" to listOf(code("a\r\nb\rc\u2028d\u2029e\u000Cf\u0000g\th")),
+            "rules/firstLastAndTwo" to listOf(EditableBlock.Rule, EditableBlock.Rule, p("a"), EditableBlock.Rule),
             "breaks/leading" to listOf(p(br, t("a"))),
             "breaks/trailing" to listOf(p(t("a"), br)),
             "breaks/double" to listOf(p(t("a"), br, br, t("b"))),
@@ -244,6 +257,17 @@ class KotlinNoteHtmlTest {
                 }),
                 save("pastedMarks", Typist("<p></p>").also { it.paste(html = "<p><a href=\"https://a.example/?a&amp;b\">a <b>b</b></a> ==c== ~~d~~ `e` <code>__f__</code> https://b.example/x_y_z</p>") }),
                 save("pastedMarkdownMarks", Typist("<p></p>").also { it.paste(text = "- [a](https://a.example?x=1&y) ~~b~~ `c *d*`\n- [e](javascript:x)") }),
+                save("blocks", Typist("<p></p>").also {
+                    it.type("> quoted\n").run { toggleList(ListKind.BULLET, it.selection) }.type("in it\n\n\n---```kt a <b>\n\tb\n\n\nafter")
+                }),
+                save("quotedAndCode", Typist("<h2>a</h2><p>b <strong>c</strong><br>d</p><ul><li><p>e</p></li></ul><p>f</p>").also {
+                    it.select(0, 7).run { toggleQuote(it.selection) }.at(5).run { toggleCode(it.selection) }.at(4).run { insertRule(it.selection) }
+                }),
+                save("copiedBlocks", Typist("<blockquote><p>a</p><pre><code>b\n\tc</code></pre></blockquote><hr><p>d</p>").also {
+                    it.select(0, 6).copyTo(it, it.buffer.text.length)
+                }),
+                save("pastedBlocks", Typist("<p>ab</p>").also { it.at(1).paste(html = "<p>c</p><hr><blockquote><p>d</p><pre>e\n\tf</pre></blockquote><p>g</p>") }),
+                save("pastedMarkdownBlocks", Typist("<p></p>").also { it.paste(text = "> a\n> b\n\n---\n\n```\n# c\n\n- d\n```") }),
                 save("pastedText", Typist("<ul><li><p>ab</p></li></ul><p></p>").also { it.at(1).paste(text = "one\n\ttwo  _three_\n") }),
             )
         }

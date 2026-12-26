@@ -27,8 +27,7 @@ class EditorListCorpusTest {
     /** The web's result is one the editor can hold, but Android gives another. */
     private val different = mapOf(
         "typing/dashesAcrossExistingText" to SMART_TYPOGRAPHY,
-        "quoteEdit/inputRuleUndoneByBackspace" to INPUT_RULES,
-        "codeEdit/inputRuleUndoneByBackspace" to INPUT_RULES,
+        "ruleEdit/inputRuleUndoneByBackspace" to SMART_TYPOGRAPHY,
     )
 
     @Test
@@ -59,14 +58,15 @@ class EditorListCorpusTest {
         assertTrue(run > 730, "only $run cases ran")
     }
 
-    /** Smart typography, quotes, code blocks, rules and alignment are not in the Android editor. */
+    /** Smart typography and alignment are not in the Android editor. */
     private fun isHere(step: JsonObject): Boolean {
         val (what, value) = step.entries.single()
         return when (what) {
             "at", "select", "type", "check", "pasteHTML", "pasteText", "mark", "link", "unlink" -> true
             "key" -> value.string in KEYS
             "command" -> value.string in COMMANDS
-            "typeKeys" -> !Regex("[\"']|--|\\.\\.\\.").containsMatchIn(value.string)
+            // Three dashes at the start of a paragraph are a rule. Anywhere else smart typography would change them.
+            "typeKeys" -> !Regex("[\"']|(?!^---)--|\\.\\.\\.").containsMatchIn(value.string)
             else -> false
         }
     }
@@ -92,16 +92,18 @@ class EditorListCorpusTest {
 
     private val JsonElement.string get() = jsonPrimitive.content
 
-    private fun Typist.offset(point: List<Int>) = buffer.paragraphStarts(0, buffer.text.length)[point[0]] + point[1]
+    /** The web's points count text blocks only, and a rule is none. */
+    private fun Typist.textBlocks() = buffer.paragraphStarts(0, buffer.text.length).filter { buffer.block(it) !is EditorBlock.Rule }
+
+    private fun Typist.offset(point: List<Int>) = textBlocks()[point[0]] + point[1]
 
     private fun Typist.point(at: Int): List<Int> {
-        val starts = buffer.paragraphStarts(0, buffer.text.length).filter { it <= at }
+        val starts = textBlocks().filter { it <= at }
         return listOf(starts.lastIndex, at - starts.last())
     }
 
     private companion object {
         const val SMART_TYPOGRAPHY = "Smart typography is not in the Android editor."
-        const val INPUT_RULES = "The web undoes a rule that made a quote or code. Android has neither, so Backspace deletes."
 
         val KEYS = mapOf<String, Typist.() -> Unit>(
             "Enter" to { type("\n") },
@@ -116,6 +118,8 @@ class EditorListCorpusTest {
             "Mod-u" to mark(EditableMark.UNDERLINE),
             "Mod-Shift-s" to mark(EditableMark.STRIKE),
             "Mod-Shift-h" to mark(EditableMark.HIGHLIGHT),
+            "Mod-Shift-b" to { run { toggleQuote(selection) } },
+            "Mod-Alt-c" to { run { toggleCode(selection) } },
             "Shift-Tab" to { run { liftItems(selection) } },
         )
 
@@ -125,10 +129,13 @@ class EditorListCorpusTest {
             "bulletList" to { run { toggleList(ListKind.BULLET, selection) } },
             "orderedList" to { run { toggleList(ListKind.ORDERED, selection) } },
             "taskList" to { run { toggleList(ListKind.TASK, selection) } },
-            "paragraph" to block(EditorBlock.Paragraph),
-            "heading1" to block(EditorBlock.Heading(HeadingLevel.ONE)),
-            "heading2" to block(EditorBlock.Heading(HeadingLevel.TWO)),
-            "heading3" to block(EditorBlock.Heading(HeadingLevel.THREE)),
+            "blockquote" to { run { toggleQuote(selection) } },
+            "codeBlock" to { run { toggleCode(selection) } },
+            "horizontalRule" to { engine.insertRule(selection)?.let(::at); buffer.checkBlocks() },
+            "paragraph" to block(EditorBlock.Paragraph()),
+            "heading1" to { run { toggleHeading(HeadingLevel.ONE, selection) } },
+            "heading2" to { run { toggleHeading(HeadingLevel.TWO, selection) } },
+            "heading3" to { run { toggleHeading(HeadingLevel.THREE, selection) } },
         )
     }
 }
