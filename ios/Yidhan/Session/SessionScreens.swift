@@ -187,21 +187,6 @@ struct UnlockScreen: View {
     }
 }
 
-/// The account has never set a passphrase. Setup is on the web.
-struct NeedsWebSetupScreen: View {
-    let onSignOut: () -> Void
-
-    var body: some View {
-        SessionSheet {
-            SessionTitle(text: UnlockCopy.notSetUpTitle)
-                .padding(.bottom, 8)
-            SessionBody(text: UnlockCopy.notSetUpBody)
-                .padding(.bottom, 24)
-            SessionQuietButton(title: "Sign out", action: onSignOut)
-        }
-    }
-}
-
 #Preview("Sign in, light") {
     SignInScreen(error: SignInErrorText.invalidCredentials, isWorking: false, onSignIn: { _, _ in })
         .preferredColorScheme(.light)

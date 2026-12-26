@@ -11,7 +11,7 @@ import YidhanCore
 /// sign-in-oauth-error, check-web-session (the sheet's completion handler driven from
 /// background threads, no sheet; writes `Documents/web-session-self-check.txt`), unlock, unlock-with-recovery-key,
 /// wrong-passphrase, lockout, unlock-sign-out-unknown (the sign-out confirmation with
-/// no count), needs-web-setup, recovery-key, recovery-key-invalid,
+/// no count), key-not-in-table, recovery-key, recovery-key-invalid,
 /// recovery-key-wrong, recovery-key-none, recovery-key-failed, new-passphrase,
 /// new-passphrase-too-short, new-passphrase-few-classes, new-passphrase-mismatch,
 /// new-passphrase-offline, new-passphrase-changed, new-passphrase-not-saved,
@@ -104,8 +104,8 @@ struct SessionGallery: View {
             UnlockScreen(notice: UnlockCopy.wrongPassphrase(attemptsRemaining: 4), lockoutSeconds: nil, isWorking: false, onUnlock: { _ in }, onSignOut: {})
         case "lockout":
             UnlockScreen(notice: UnlockCopy.lockedOut(seconds: 60), lockoutSeconds: 60, isWorking: false, onUnlock: { _ in }, onSignOut: {})
-        case "needs-web-setup":
-            NeedsWebSetupScreen(onSignOut: {})
+        case "key-not-in-table":
+            UnlockScreen(notice: UnlockCopy.keyNotInTable, lockoutSeconds: nil, isWorking: false, onUnlock: { _ in }, onSignOut: {})
         case "setup-passphrase":
             setup(.passphrase)
         case "setup-own":

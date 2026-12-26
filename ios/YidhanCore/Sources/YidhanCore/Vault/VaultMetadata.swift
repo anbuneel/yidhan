@@ -1,6 +1,6 @@
 import Foundation
 
-// Reading `user_metadata.vault` (`src/lib/vaultMetadata.ts`).
+// Reading the `vault` of an account's key records (`src/lib/vaultMetadata.ts`).
 //
 // These types are for reading only. A write never encodes one of them back as the
 // whole vault: it merges `jsonFields` into the raw object the server returned, so a
@@ -59,7 +59,7 @@ public struct RecoveryWrapMetadata: Equatable, Sendable {
     }
 }
 
-/// `user_metadata.vault`: `K` wrapped under a KEK from the passphrase.
+/// `vault`: `K` wrapped under a KEK from the passphrase.
 public struct VaultMetadata: Equatable, Sendable {
     public static let schemaVersion = 1
 
@@ -81,7 +81,7 @@ public struct VaultMetadata: Equatable, Sendable {
     /// Present only when a valid recovery wrap is stored.
     public let recoveryWrap: RecoveryWrapMetadata?
 
-    /// What a client finds in `user_metadata.vault`.
+    /// What a client finds in `vault`.
     public enum Read: Equatable, Sendable {
         /// Never migrated. Legacy unlock.
         case absent
@@ -94,7 +94,7 @@ public struct VaultMetadata: Equatable, Sendable {
         case malformed
     }
 
-    /// Classifies `user_metadata.vault` as `readVaultMetadata` does. Never throws.
+    /// Classifies `vault` as `readVaultMetadata` does. Never throws.
     public static func read(_ raw: JSONValue?) -> Read {
         guard let raw, raw != .null else { return .absent }
         guard let candidate = raw.objectValue else { return .malformed }
@@ -160,7 +160,7 @@ public struct VaultMetadata: Equatable, Sendable {
     }
 }
 
-/// The legacy key-check fields of `user_metadata`.
+/// The three legacy key-check fields.
 struct LegacyKeyCheckFields: Equatable, Sendable {
     let keyCheck: String
     let keyCheckIv: String

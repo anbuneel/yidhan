@@ -253,33 +253,60 @@ struct SessionShouldNotFireTests {
         #expect(harness.session.lockoutSecondsRemaining != nil)
     }
 
-    @Test(arguments: ["no-salt", "no-salt-with-vault"])
-    func anAccountWithNoSaltSeesFinishSetupOnTheWebAndNothingIsWritten(name: String) async {
-        let harness = SessionHarness(accounts: [name])
-        await harness.signIn(name)
-
-        #expect(harness.session.screen == .needsWebSetup)
-        #expect(UnlockCopy.notSetUpTitle == "Finish setup on the web")
-        #expect(harness.session.keyHolder.isEmpty)
-        #expect(harness.gateway.allWrites.isEmpty)
-
+    /// Setup would make a second key for an account that has one somewhere.
+    @Test func onlyAnAccountWithNoKeyAnywhereSeesSetup() async {
+        let new = SessionHarness(accounts: ["no-salt"])
+        await new.signIn("no-salt")
+        #expect(new.session.screen == .setUp)
         // The unlock form is gone; an unlock call does nothing.
+        await new.session.unlock(passphrase: "anything at all")
+        #expect(new.session.screen == .setUp)
+
+        let harness = SessionHarness(accounts: ["no-salt-with-vault"])
+        await harness.signIn("no-salt-with-vault")
+        #expect(harness.session.screen == .locked)
         await harness.session.unlock(passphrase: "anything at all")
-        #expect(harness.session.screen == .needsWebSetup)
-        #expect(harness.session.keyHolder.isEmpty)
+        #expect(harness.session.screen == .locked)
+        #expect(harness.session.unlockNoticeText == UnlockCopy.keyNotInTable)
+        harness.session.useRecoveryKey()
+        await harness.session.unlock(recoveryKey: Fixtures.web.vault.procedure("recovery-reset").recoveryKey)
+        #expect(harness.session.screen == .locked)
+        #expect(harness.session.unlockNoticeText == UnlockCopy.keyNotInTable)
+        // It opened nothing, so it used up no try.
+        #expect(harness.session.lockoutSecondsRemaining == nil)
+        for harness in [new, harness] {
+            #expect(harness.session.keyHolder.isEmpty)
+            #expect(harness.gateway.allWrites.isEmpty)
+            #expect(harness.gateway.marked.isEmpty)
+        }
     }
 
-    @Test func aSaltRemovedAfterTheScreenOpenedStillEndsInFinishSetup() async {
+    @Test func anAccountWhoseRowIsGoneAfterTheScreenOpenedEndsInSetup() async {
         let harness = SessionHarness(accounts: ["unmigrated"])
         await harness.signIn("unmigrated")
         #expect(harness.session.screen == .locked)
-        harness.stores["unmigrated"]!.metadata.removeValue(forKey: "encryption_salt")
+        harness.stores["unmigrated"]!.metadata = [:]
 
         await harness.session.unlock(passphrase: harness.account("unmigrated").rightPassphrase)
 
-        #expect(harness.session.screen == .needsWebSetup)
+        #expect(harness.session.screen == .setUp)
         #expect(harness.session.keyHolder.isEmpty)
         #expect(harness.gateway.allWrites.isEmpty)
+    }
+
+    /// A lost marker is left again by the next passphrase unlock.
+    @Test func theMarkerForOlderAppsFollowsEachPassphraseUnlockAndNoWrongOne() async {
+        let harness = SessionHarness(accounts: ["migrated"])
+        await harness.signIn("migrated")
+        await harness.session.unlock(passphrase: harness.account("migrated").wrongPassphrase)
+        await harness.session.followUpsFinished()
+        #expect(harness.gateway.marked.isEmpty)
+        for _ in 0..<2 {
+            await harness.session.unlock(passphrase: harness.account("migrated").rightPassphrase)
+            await harness.session.followUpsFinished()
+            harness.session.lock()
+        }
+        #expect(harness.gateway.marked == Array(repeating: harness.stores["migrated"]!.userId, count: 2))
     }
 
     @Test func anExpiredOrRevokedSessionAtLaunchLandsOnSignIn() async {
@@ -567,7 +594,7 @@ struct SessionRaceTests {
         await unlockRead.open()
         await unlocking.value
 
-        #expect(session.screen == .needsWebSetup)
+        #expect(session.screen == .setUp)
         #expect(!session.isWorking, "the screen is not left busy")
         #expect(session.keyHolder.isEmpty)
     }

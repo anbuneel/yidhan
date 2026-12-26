@@ -6,19 +6,12 @@ import Testing
 
 // Where 169-1 meets 166-2: the follow-up writes and the recovery flow, running beside the
 // library pull in the same session. Both run under one epoch. Neither may drop, double or
-// outlive the other. The recorder allows the one metadata write and the pull's reads.
+// outlive the other. The recorder allows the writes to the row and the pull's reads.
 
-/// One store write: the fresh read, the write, the read-back.
-private let storeWrite = ["GET /auth/v1/user", "PUT /auth/v1/user", "GET /auth/v1/user"]
+/// The migration: a read after Argon2id, the write, the procedure's read-back.
+private let migration = ["GET vault", "PATCH vault", "GET vault"]
 
-/// The migration: a read after Argon2id, the store write, the procedure's read-back.
-private let migration = ["GET /auth/v1/user"] + storeWrite + ["GET /auth/v1/user"]
-
-private let signInAndUnlock = [
-    "POST /auth/v1/token?grant_type=password",
-    "GET /auth/v1/user",
-    "GET /auth/v1/user",
-]
+private let signInAndUnlock = ["POST /auth/v1/token?grant_type=password", "GET vault", "GET vault"]
 
 @MainActor
 @Suite("Follow-ups and recovery beside the library pull")
@@ -29,9 +22,9 @@ struct FollowUpLibraryTests {
         PulledFixtures.seed(recorder.server, account: account, count: 2)
         let session = await WriteSession.signedIn(account, recorder: recorder)
 
-        // Hold the store's fresh read, just before the write, and the pull's first read.
+        // Hold the migration's read, just before the write, and the pull's first read.
         let heldWriteRead = HeldReply()
-        recorder.server.holdUserRead(afterSkipping: 2, heldWriteRead)
+        recorder.server.holdAccountRead(afterSkipping: 1, heldWriteRead)
         let heldPull = HeldReply()
         recorder.server.holdRestRead(table: "notes", offset: 0, heldPull)
 
@@ -60,7 +53,7 @@ struct FollowUpLibraryTests {
         #expect(session.keyHolder.isEmpty)
         #expect(recorder.violations.isEmpty, "\(recorder.violations)")
         #expect(recorder.writes.isEmpty)
-        #expect(sameBytes(recorder.server.metadata(userId: account.userId), account.metadata))
+        #expect(sameBytes(recorder.server.records(userId: account.userId), account.metadata))
     }
 
     @Test func cancellingARecoveryLeavesNoLibraryAndNoKeys() async throws {
@@ -115,7 +108,7 @@ struct FollowUpLibraryTests {
 
         #expect(recorder.violations.isEmpty, "\(recorder.violations)")
         #expect(recorder.writes.isEmpty)
-        #expect(sameBytes(recorder.server.metadata(userId: reset.userId), VectorProcedures.recoveryAccount.metadata))
+        #expect(sameBytes(recorder.server.records(userId: reset.userId), VectorProcedures.recoveryAccount.metadata))
     }
 
     @Test func aFollowUpWriteAndAPullInTheSameUnlockBothCompleteOnceEach() async throws {
@@ -126,7 +119,7 @@ struct FollowUpLibraryTests {
 
         // The migration waits just before its write while a whole pull runs.
         let heldWriteRead = HeldReply()
-        recorder.server.holdUserRead(afterSkipping: 2, heldWriteRead)
+        recorder.server.holdAccountRead(afterSkipping: 1, heldWriteRead)
         await session.unlock(passphrase: account.rightPassphrase)
         #expect(session.screen == .unlocked)
         await heldWriteRead.untilArrived()
@@ -140,12 +133,12 @@ struct FollowUpLibraryTests {
 
         #expect(recorder.violations.isEmpty, "\(recorder.violations)")
         #expect(recorder.writes.count == 1)
-        #expect(recorder.writtenData.map { $0.keys.sorted() } == [["vault"]])
+        #expect(recorder.changedFields(from: account.metadata) == [["vault"]])
         let after = recorder.account(account.userId)
         #expect(unlockPath(account.rightPassphrase, after) == .vault)
         // Each side sent its own requests, once, in its own order.
         let descriptions = recorder.requests.map(\.description)
-        #expect(descriptions.filter { $0.contains("/auth/v1/") } == signInAndUnlock + migration)
+        #expect(descriptions.filter { $0.contains("/auth/v1/token") || $0.contains("vault") } == signInAndUnlock + migration)
         #expect(descriptions.filter { $0.hasPrefix("GET /rest/v1/") } == PulledFixtures.pull())
 
         // A second unlock and pull: the account is migrated, so no second write.
@@ -207,7 +200,7 @@ struct AutoLockSettingWipeTests {
         await session.signIn(email: account.email, password: VectorAccounts.password)
 
         let held = HeldReply()
-        recorder.server.holdUserRead(afterSkipping: 2, held)
+        recorder.server.holdAccountRead(afterSkipping: 1, held)
         await session.unlock(passphrase: account.rightPassphrase)
         let tickets = try #require(session.followUp)
         await held.untilArrived()
@@ -220,7 +213,7 @@ struct AutoLockSettingWipeTests {
         held.open()
         await session.followUpsFinished()
         #expect(recorder.writes.isEmpty)
-        #expect(sameBytes(recorder.server.metadata(userId: account.userId), account.metadata))
+        #expect(sameBytes(recorder.server.records(userId: account.userId), account.metadata))
     }
 }
 

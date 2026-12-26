@@ -18,7 +18,7 @@ public enum SignInErrorText {
         switch error {
         case .network:
             return network
-        case .sessionRejected, .storedSignInUnreadable:
+        case .sessionRejected, .storedSignInUnreadable, .keyNotInTable:
             return generic
         case .server(let message):
             return text(forServerMessage: message)
@@ -109,10 +109,8 @@ public enum UnlockCopy {
     public static let network = "Unlock failed: \(SignInErrorText.network)"
     public static let generic = "Unlock failed: \(SignInErrorText.generic)"
 
-    /// No `encryption_salt`: the account never set a passphrase. The plan names this
-    /// line (milestone 166). Setup happens on the web; this app does not offer it.
-    public static let notSetUpTitle = "Finish setup on the web"
-    public static let notSetUpBody = "This account has no passphrase yet. Set one in Yidhan on the web, then unlock here."
+    /// The account has a key, and it is not where every app now reads it.
+    public static let keyNotInTable = "Could not reach your account. Nothing has changed. If it keeps happening, write to us at yidhan.vercel.app/support."
 }
 
 /// The recovery-key form and the new-passphrase screen, from
@@ -225,7 +223,6 @@ public enum SetupCopy {
     public static let setUpElsewhere = "This account was set up on another device. Unlock it with that passphrase."
     public static let failed = "Setup didn\u{2019}t finish. Try again."
     /// The write went out and was not confirmed. iOS only: the web shows `failed`.
-    public static let changedWhileSaving = "Your account changed while this was saving. Nothing was saved. Try again."
     public static let notSavedYet = "Your setup is not saved yet. Try again. Your recovery key stays the same."
 
     /// The text for a failed save. Never the error's own text.

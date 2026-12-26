@@ -2,7 +2,7 @@ import Foundation
 
 /// Account metadata as untyped JSON.
 ///
-/// `user_metadata` and its `vault` object travel in this type from the read to the
+/// The key records and their `vault` object travel in this type from the read to the
 /// write. A typed struct keeps only the fields it declares, so a read-then-write through
 /// one would delete every field a newer build added. Every write in `Vault/` merges into
 /// the raw object instead (`{ ...fresh.raw, ...next }` on the web).

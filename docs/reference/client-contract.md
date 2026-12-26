@@ -111,8 +111,8 @@ An account's key records are one row in `account_vaults`: `encryption_salt`, the
 `data`, with a `revision` beside it. The reasons are in
 `docs/plans/2026-12-21-vault-table-design.md`, and the database's own rules in
 `supabase/migrations/add_account_vaults.sql`. The web (`vaultStore.ts`, `vaultWrites.ts`,
-`vaultMarker.ts`) and Android (`SupabaseMetadataStore.kt`) use the table. The iPhone still uses
-`user_metadata` until its part ships, and then follows this section too. Each app needs
+`vaultMarker.ts`), Android (`SupabaseMetadataStore.kt`) and the iPhone (`SupabaseMetadataStore.swift`,
+and `SupabaseMetadataReader` in `SupabaseAuthGateway.swift`) use the table. Each app needs
 `schema_version` 2.
 
 *Reading*
@@ -277,8 +277,10 @@ reads the vault from its own table, it keeps a local copy by the rules in
   send, live updates, a letter, a backup, the background send. Requests that wait share that read. The
   read is also made when the connection returns and when the app comes to the front.
 - Only the token calls, the read itself and the server sign-out go around this. No socket opens before it.
-- When that read fails, nothing else is sent, the notes stay open and the next request asks again. A
-  request that waits for it fails when the vault closes. It never hangs.
+- When that read fails, nothing else is sent, the notes stay open and the next request asks again.
+- A request that waits for that read never hangs. When the vault closes meanwhile, the apps differ, because
+  only one of them sends while it is locked. The iPhone sends nothing then, so the request fails at once and
+  its change stays queued. On Android it goes on waiting, and is sent once the server has answered the read.
 - An answer about an earlier unlock says nothing about a later one.
 - The unlock stands when the held `K` opens the fresh key check, and `vault.wrappedKey` and
   `vault.keyCheckVersion` are the copy's. `K` alone is not enough: a new passphrase wraps the same

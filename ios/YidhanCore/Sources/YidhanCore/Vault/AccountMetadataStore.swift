@@ -1,10 +1,11 @@
 import Foundation
 
-/// One read of the signed-in account: who it is and its `user_metadata`, untyped.
+/// One read of the signed-in account: who it is and its key records, untyped. They are the
+/// `data` of its row in `account_vaults`, under the names they had in `user_metadata`
+/// before that.
 public struct AccountMetadata: Sendable, Equatable {
     public let userId: LowercaseUUID
-    /// `user_metadata` as the server returned it. An account with none has an empty
-    /// object.
+    /// As the server returned them. Empty for an account that is not set up, and only then.
     public let metadata: [String: JSONValue]
 
     public init(userId: LowercaseUUID, metadata: [String: JSONValue]) {
@@ -13,23 +14,44 @@ public struct AccountMetadata: Sendable, Equatable {
     }
 }
 
-/// Reads account metadata from the server. It has no way to write.
+/// What `user_metadata` holds for an account whose key records are in `account_vaults`. An
+/// app from before the table reads it, and does not take the account for a new one. It
+/// holds no key material, and is never key records.
+public enum MovedMarker {
+    public static let salt = "moved"
+    public static let fields: [String: JSONValue] = [
+        "encryption_salt": .string(salt),
+        "vault": .object(["version": .integer(2)]),
+    ]
+
+    /// Whether `userMetadata` says that the account has a key: the marker does, and so does
+    /// what an old app wrote. The table's insert trigger asks the same.
+    public static func saysSetUp(_ userMetadata: [String: JSONValue]) -> Bool {
+        fields.keys.contains { (userMetadata[$0] ?? .null) != .null }
+    }
+}
+
+/// Reads the account's key records from the server. It has no way to write.
 ///
 /// A procedure that takes only a reader cannot change the account. Milestone 166
 /// (read-only) hands the vault procedures nothing but this.
 public protocol AccountMetadataReader: Sendable {
-    /// A fresh read (`supabase.auth.getUser()`), never a cached session. A procedure
-    /// calls this immediately before every write and again after it.
+    /// A fresh read, never a cached one. A procedure calls this immediately before every
+    /// write and again after it. It throws when the server did not answer, and when the
+    /// answer is neither the records nor "not set up": a failed read never looks like a new
+    /// account.
     func readAccount() async throws -> AccountMetadata
 }
 
-/// Reads and writes account metadata. The one adapter the vault goes through, so moving
-/// the vault out of `user_metadata` (roadmap 136) changes one file.
+/// Reads and writes the account's key records. The one adapter the vault goes through.
 public protocol AccountMetadataStore: AccountMetadataReader {
-    /// `supabase.auth.updateUser({ data: patch })`. The server merges the patch into
-    /// `user_metadata` one top-level key at a time: a key in the patch replaces that key
-    /// whole, and every other key stays. So a patch that carries `vault` must carry the
-    /// whole vault object, unknown fields included.
+    /// Replaces the records of the last `readAccount` with the same ones and `patch` over
+    /// them, one top-level key at a time: a key in the patch replaces that key whole, and
+    /// every other key stays. So a patch that carries `vault` must carry the whole vault
+    /// object, unknown fields included.
+    ///
+    /// When another device wrote since that read, nothing is written, and it throws
+    /// `changedElsewhere`, or `alreadySetUp` for a setup.
     func writeMetadata(_ patch: [String: JSONValue]) async throws
 }
 
@@ -66,7 +88,7 @@ public enum VaultProcedureError: Error, Equatable, Sendable {
 struct FreshVault: Sendable {
     /// The whole account read.
     let account: AccountMetadata
-    /// `user_metadata.vault` as stored. Writes merge into this.
+    /// `vault` as stored. Writes merge into this.
     let raw: [String: JSONValue]
     let vault: VaultMetadata
 

@@ -37,6 +37,8 @@ struct WriteRequest: Sendable {
 
     var token: String? { header("Authorization")?.replacingOccurrences(of: "Bearer ", with: "") }
     var isRest: Bool { path.hasPrefix("/rest/v1/") }
+    /// The read of the account's key records.
+    var isAccountRead: Bool { method == "GET" && table == "account_vaults" }
     var table: String { String(path.dropFirst("/rest/v1/".count)) }
     var bodyObject: [String: Any]? { (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] }
 
@@ -284,12 +286,13 @@ final class FakeWriteServer: @unchecked Sendable {
     var isDown = false
     /// The read of the account answers with an error, and everything else works.
     var accountFails = false
-    /// `user_metadata`, by user id.
-    var userMetadata: [String: [String: JSONValue]] = [:]
+    /// `account_vaults`, by user id. Read only: the row's own rules are in
+    /// `FakeSupabaseServer`.
+    var vaults: [String: [String: JSONValue]] = [:]
     /// A `gt.` filter on `tags.updated_at` answers `42703`, as before that column existed.
     var tagsHaveNoUpdatedAt = false
     /// `schema_version`'s one row (168-5). Nil: the table is missing (`PGRST205`).
-    var schemaVersion: Int? = 1
+    var schemaVersion: Int? = 2
     /// One-shot replies for the first request each matcher accepts.
     private var scripted: [(matches: (WriteRequest) -> Bool, reply: Reply)] = []
     /// One-shot holds.
@@ -316,7 +319,8 @@ final class FakeWriteServer: @unchecked Sendable {
     }
 
     var requests: [WriteRequest] { lock.withLock { log } }
-    var restRequests: [WriteRequest] { requests.filter(\.isRest) }
+    /// Without the reads of the account.
+    var restRequests: [WriteRequest] { requests.filter { $0.isRest && !$0.isAccountRead } }
     var violations: [String] { lock.withLock { violationLog } }
     var notes: [NoteRow] { lock.withLock { Array(notesById.values) } }
     var tags: [TagRow] { lock.withLock { Array(tagsById.values) } }
@@ -415,12 +419,17 @@ final class FakeWriteServer: @unchecked Sendable {
         beforeHandling?(request)
         return lock.withLock {
             log.append(request)
-            if isDown || (accountFails && request.path == "/auth/v1/user") {
+            if isDown || (accountFails && request.isAccountRead) {
                 return (isDown ? .failure(URLError(.notConnectedToInternet)) : .json(500, ["msg": "fake"]), nil)
             }
-            if request.path == "/auth/v1/user", let token = request.token, let userId = accessTokens[token] {
+            if request.isAccountRead, let token = request.token, let userId = accessTokens[token] {
+                let row = vaults[userId].map { JSONValue.object(["user_id": .string(userId), "data": .object($0), "revision": .integer(1)]) }
+                return (.response(status: 200, data: try! JSONEncoder().encode([row].compactMap(\.self))), nil)
+            }
+            // `user_metadata` has the marker for older apps, so the app writes none.
+            if request.path == "/auth/v1/user", request.method == "GET", let token = request.token, let userId = accessTokens[token] {
                 return (.response(status: 200, data: try! JSONEncoder().encode(JSONValue.object([
-                    "id": .string(userId), "user_metadata": .object(userMetadata[userId] ?? [:]),
+                    "id": .string(userId), "user_metadata": .object(MovedMarker.fields),
                 ]))), nil)
             }
             checkBody(request)

@@ -65,12 +65,14 @@ gets a GitHub issue, linked from the record. "Ran it, all good" is not a record.
 | A8c | As A8b. While offline, set a new passphrase on the web with the recovery key, and type two more words on the phone without leaving the note. Turn airplane mode off | The phone locks and says the passphrase was changed on another device. The old passphrase is refused, also in airplane mode. The new one opens the notes, and the web gets the two words | Sim, Phone |
 | A8d | Restart the phone, turn on airplane mode, open the app | Still signed in, and the passphrase opens the notes | Phone |
 | A8e | Sign out, turn on airplane mode, open the app | The sign-in screen | Sim |
+| A8f | On a phone with the last build, unlocked once and with Face ID on: install this build over it, turn on airplane mode before the first launch, and open it with Face ID, then with the passphrase | Both open the notes. With airplane mode off they stay open, and Face ID still works after Lock now | Phone |
 | A9 | Start an unlock, sign out before it finishes, sign in as another account | None of the first account's notes appear | Sim |
 | A10 | From Safari, open `com.yidhan.app://anything` | The app opens; nothing changes, nobody is signed in or unlocked | Sim |
 | A11 | Unlock with the recovery key | A new passphrase is asked for; no note shows until it is saved. Back out before saving: still locked | Sim |
 | A12 | After A11, unlock on the web with the new passphrase | It works | Sim |
-| A13 | Sign in to an account with no vault | Setup asks for a passphrase and shows a recovery key. After setup, the web unlocks with that passphrase | Sim |
-| A14 | Start setup on the phone, finish setup for the same account on the web first, then finish on the phone | The phone stops and does not write a second vault | Sim |
+| A13 | Sign in to an account with no passphrase | Setup asks for a passphrase and shows a recovery key. After setup, the web unlocks with that passphrase. In the Supabase dashboard, `account_vaults` has one row for this user with `revision` 1, and the user's metadata holds `"encryption_salt": "moved"` | Sim |
+| A13b | Set up another account on the web, then sign in to it on the phone | The unlock screen, never setup. The web's passphrase opens the notes | Sim |
+| A14 | Start setup on the phone, finish setup for the same account on the web first, then finish on the phone | The phone goes to the unlock screen and says that the account was set up on another device. The web's passphrase opens it. `account_vaults` still has one row for it, with `revision` 1 | Sim |
 | A15 | Reset the password on the web (the phone has no reset link yet), then sign in on the phone | The old password is refused; the new one works | Sim |
 
 ## Reading (166)

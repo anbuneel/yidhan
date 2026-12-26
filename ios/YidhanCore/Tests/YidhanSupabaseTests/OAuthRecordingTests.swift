@@ -168,7 +168,7 @@ struct OAuthRecordingTests {
         // Then the one exchange, then the read a sign-in already does.
         #expect(harness.recorder.requests.map(\.description) == [
             "POST /auth/v1/token?grant_type=pkce",
-            "GET /auth/v1/user",
+            "GET vault",
         ])
         let exchange = harness.recorder.requests[0]
         let parsed = try JSONSerialization.jsonObject(with: exchange.body)
@@ -190,7 +190,7 @@ struct OAuthRecordingTests {
         // 169-5: set up on the phone, as a password account is.
         #expect(harness.session.screen == .setUp)
         #expect(harness.recorder.violations.isEmpty, "\(harness.recorder.violations)")
-        #expect(harness.recorder.requests.map(\.description) == ["POST /auth/v1/token?grant_type=pkce", "GET /auth/v1/user"])
+        #expect(harness.recorder.requests.map(\.description) == ["POST /auth/v1/token?grant_type=pkce", "GET vault", "GET /auth/v1/user"])
     }
 
     @Test func signInUnlockLockAndSignOutWriteNothing() async {
@@ -511,7 +511,7 @@ struct OAuthRecordingTests {
             "POST /auth/v1/token?grant_type=pkce",
             "POST /auth/v1/logout?scope=local",
             "POST /auth/v1/token?grant_type=password",
-            "GET /auth/v1/user",
+            "GET vault",
         ])
     }
 
