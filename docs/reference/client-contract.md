@@ -179,13 +179,15 @@ functions alone. Port those procedures and their checks.
 **Golden vectors, both ways.** `scripts/crypto-vectors.mjs` runs the web code with
 fixed salts and IVs and writes `tests/contract-fixtures/web-vectors.json`.
 Swift tests decrypt and re-derive every vector. Swift writes `swift-vectors.json`;
-a Vitest test decrypts those with the web code. The vectors cover every item above,
-including new-account, migration, re-wrap, backup envelope and title outputs.
+a Vitest test decrypts those with the web code. Kotlin does the same with
+`kotlin-vectors.json`, and Swift and Kotlin read each other's file. The vectors cover
+every item above, including new-account, migration, re-wrap, backup envelope and title
+outputs.
 
 **CI scope.** Both vector suites and the HTML corpus run on every PR, and every push to
-`main`, that touches `ios/`, `src/lib/`, `src/utils/` (sanitize, validation, export,
-backup), `src/services/` (sync, notes, vault), `supabase/migrations/` or
-`scripts/crypto-vectors.mjs`. A change on either side can break the other.
+`main`, that touches `ios/` or `android/` (its own suite), `src/lib/`, `src/utils/`
+(sanitize, validation, export, backup), `src/services/` (sync, notes, vault),
+`supabase/migrations/` or `scripts/crypto-vectors.mjs`. A change on either side can break the other.
 
 ## Sync rules
 
