@@ -3,6 +3,7 @@ package com.yidhan.app.gallery
 import androidx.compose.runtime.Composable
 import com.yidhan.app.biometric.BiometricNoteCard
 import com.yidhan.app.biometric.BiometricQuestionCard
+import com.yidhan.app.session.LetGoQuestionCard
 import com.yidhan.app.session.LettingGoOpeningScreen
 import com.yidhan.app.session.LettingGoScreen
 import com.yidhan.app.session.NeedsWebSetupScreen
@@ -66,6 +67,7 @@ val sessionSamples: List<Pair<String, @Composable () -> Unit>> = listOf(
     "letting go, checking" to { LettingGoOpeningScreen(error = null, onRetry = {}, onCancel = {}) },
     "letting go, offline" to { LettingGoOpeningScreen(DeletionCopy.OFFLINE, onRetry = {}, onCancel = {}) },
     "letting go" to { LettingGoScreen("9 January 2027", onLetGo = {}, onCancel = {}) },
+    "letting go with unsent notes" to { LetGoQuestionCard(UnsentWork.Notes(3), "9 January 2027", onLetGo = {}, onCancel = {}) },
     "confirm it's you, password" to { ReauthSample(codeProvider = null, error = DeletionCopy.WRONG_SECRET) },
     "confirm it's you, send a code" to { ReauthSample("Google") },
     "confirm it's you, code" to { ReauthSample("Google", codeSent = true) },

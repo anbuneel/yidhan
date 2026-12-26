@@ -229,6 +229,21 @@ scripts/fingerprint-test.sh
 
 By hand, a running emulator has a touch button under Extended controls > Fingerprint.
 
+## The stored sign-in
+
+The access and refresh tokens are in the app's private preferences (`shared_prefs/auth.xml`), encrypted by
+an AES key in the Android Keystore (`SessionStorage.kt` and `KeystoreSeal.kt` in `supabase`). The key asks for
+no fingerprint and works while the phone is locked, because the background send needs the tokens then.
+
+- An app that still has a plain sign-in from an earlier build encrypts it at the next launch and removes the plain copy.
+- Without its key, the app shows the sign-in screen. The notes on the phone stay, and what was unsent goes
+  out after the next sign-in to the same account.
+- A sign-out deletes the tokens and the key.
+
+The JVM has no Keystore, so the tests in `supabase` use one in memory (`FakeKeystore`).
+`KeystoreSealDeviceTest` uses the real one, also with the phone locked. It sets the PIN 1111 and
+takes it away again, so run the device tests on an emulator that has no PIN.
+
 ## The Supabase project
 
 A build signs in only when it knows a Supabase project. Without one the app says "Not
@@ -279,7 +294,11 @@ that button is at the top of the library and of the open note (`SyncLine` in `co
 
 **Sign out** deletes that account's files from the phone: `notes-<user id>.sqlite` and
 `kept-words-<user id>`. When something in them is not on the server, it asks first. A session the
-server ended, and a request to delete the account, ask nothing, so they keep whatever was not sent.
+server ended asks nothing, so it keeps whatever was not sent.
+
+**Let go of Yidhan** signs out too, so it asks the same before the password or the code. **Let go
+anyway** deletes the files once the server has the request. Signing in again and choosing **Stay** keeps
+the account, not what was unsent.
 
 An account set up on Android gets the two starter notes only if it may edit. Until the switch is on,
 that is the test account alone. Every other account ends its setup with an empty library, and the
@@ -368,6 +387,11 @@ Set up:
 4. Repeat steps 1 and 2 with one edit, and choose **Lock now** before Home. The edit still arrives.
 5. Repeat them with one edit and `adb shell am force-stop com.yidhan.app`. Nothing is sent until you
    open the app. Then the edit arrives, before you unlock.
+6. Set a PIN on the emulator. Turn on airplane mode, edit A, press Home and lock the emulator with its power
+   button. Wait more than an hour, so that the sign-in's token runs out. Turn airplane mode off and leave the
+   emulator locked: from the lock screen's quick settings, or on API 30 and later with
+   `adb shell cmd connectivity airplane-mode disable`. Within a few minutes the web has the edit. Open the
+   app: it is still signed in.
 
 **Part 2. The same note on both**
 
@@ -416,6 +440,13 @@ test project's API settings, take `public` out of the exposed schemas, and put i
    airplane mode off and open the app. It shows the sign-in screen. Set the clock right again.
 4. Sign in as the second account. It shows nothing of the first, and the edit is not on the web.
 5. Sign out and sign in as the first account. The edit is there and arrives on the web.
+6. Make a conflict in B, as in part 2, and choose **Not now**. In Settings choose **Let go of Yidhan**, then
+   **Let go**. It says that one note has changes. **Cancel**, then open B: it still asks which version to keep.
+   Choose **Not now**.
+7. Do the same and choose **Let go anyway**, then give the password. The app signs out, and the `adb` command of
+   step 1 shows nothing of the account. Sign in again, choose **Stay** and unlock: B is as the web has it. Do not
+   leave this step out half way: without **Stay** the test account is deleted after 14 days.
+8. With nothing unsent, **Let go** goes straight to the password. Choose **Cancel**.
 
 **Part 5. The screen**
 

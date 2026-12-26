@@ -2,6 +2,7 @@ package com.yidhan.app.session
 
 import android.content.ClipboardManager
 import android.content.Intent
+import androidx.activity.ComponentDialog
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.CompositionLocalProvider
@@ -12,6 +13,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -27,12 +31,14 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.yidhan.app.theme.YidhanTheme
+import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.export.ExportCopy
 import com.yidhan.core.export.ExportFormat
 import com.yidhan.core.library.Library
 import com.yidhan.core.library.LibraryCopy
 import com.yidhan.core.library.NotePuller
 import com.yidhan.core.library.PulledRows
+import com.yidhan.core.session.AccountData
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.DeletionCopy
 import com.yidhan.core.session.DeletionIdentity
@@ -42,6 +48,7 @@ import com.yidhan.core.session.SetupCopy
 import com.yidhan.core.session.SetupState
 import com.yidhan.core.session.SignInCopy
 import com.yidhan.core.session.UnlockCopy
+import com.yidhan.core.session.UnsentWork
 import com.yidhan.core.settings.SettingsCopy
 import com.yidhan.core.vault.AccountVector
 import com.yidhan.core.vault.webAccount
@@ -60,6 +67,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 
 private const val KEY = "AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA"
 
@@ -76,9 +84,9 @@ class SetupAndDeletionScreensTest {
     private val clipboard get() = RuntimeEnvironment.getApplication().getSystemService(ClipboardManager::class.java)
 
     /** The app's session over an account in memory, signed in and on screen. */
-    private fun show(account: AccountVector): AppSession {
+    private fun show(account: AccountVector, notes: AccountData? = null): AppSession {
         val scope = CoroutineScope(Dispatchers.Main.immediate)
-        val session = testSession(account, scope, AccountGateway(account, isRemembered = true, deletion)) { 5.seconds }
+        val session = testSession(account, scope, AccountGateway(account, isRemembered = true, deletion), accountData = { notes }) { 5.seconds }
         val library = Library(session, NotePuller { PulledRows(emptyList(), emptyList(), emptyList()) }, scope)
         compose.setContent {
             back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
@@ -309,6 +317,55 @@ class SetupAndDeletionScreensTest {
         assertNotShown(DeletionCopy.EXPLANATION)
         unlock()
         assertNotShown(SettingsCopy.APPEARANCE)
+    }
+
+    /** One note is not on the server. */
+    private class UnsentNote : AccountData {
+        val deletions = mutableListOf<Boolean>()
+        override fun holds(userId: LowercaseUuid) = false
+        override suspend fun unsentWork(userId: LowercaseUuid) = UnsentWork.Notes(1)
+        override suspend fun delete(userId: LowercaseUuid, evenUnsent: Boolean) {
+            deletions += evenUnsent
+        }
+        override fun accountSetUp() = Unit
+    }
+
+    @Test
+    fun `letting go with an unsent note asks, Cancel and Back return to settings, and anyway goes on`() {
+        val account = webAccount("migrated")
+        val notes = UnsentNote()
+        val session = show(account, notes)
+        waitFor(UnlockCopy.TITLE)
+        type(UnlockCopy.FIELD_LABEL, account.passphrase)
+        tap(UnlockCopy.BUTTON)
+        waitForLibrary()
+        compose.onNodeWithContentDescription(LibraryCopy.MENU).performClick()
+        compose.onNodeWithText(SettingsCopy.TITLE).performClick()
+        fun ask() {
+            tap(DeletionCopy.LET_GO_LINK)
+            waitFor(DeletionCopy.EXPLANATION)
+            tap(DeletionCopy.LET_GO)
+            waitFor(DeletionCopy.UNSENT_TITLE)
+            compose.onNodeWithText("1 note has changes", substring = true).assertIsDisplayed()
+        }
+        ask()
+        compose.onAllNodesWithText(DeletionCopy.CANCEL).filterToOne(hasAnyAncestor(isDialog())).performClick()
+        waitFor(SettingsCopy.APPEARANCE)
+        ask()
+        compose.runOnIdle { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+        waitFor(SettingsCopy.APPEARANCE)
+        assertNotShown(DeletionCopy.UNSENT_TITLE)
+        assertEquals(SessionState.Screen.UNLOCKED, session.state.value.screen)
+        assertNull(deletion.stored)
+
+        ask()
+        tap(DeletionCopy.LET_GO_ANYWAY)
+        assertNotShown(DeletionCopy.UNSENT_TITLE)
+        type(DeletionCopy.PASSWORD, FakeDeletion.PASSWORD)
+        assertEquals(emptyList(), notes.deletions)
+        tap(DeletionCopy.CONFIRM)
+        waitFor(SignInCopy.TITLE)
+        assertEquals(listOf(true), notes.deletions)
     }
 
     @Test

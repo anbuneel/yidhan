@@ -47,6 +47,7 @@ class AccountSetupTest {
     }
 
     private fun setupTest(body: suspend Setup.() -> Unit) = runBlocking {
+        FakeKeystore.reset()
         val server = RecordingServer(account).apply { writesAllowed = true }
         val session = appSession(server.gateway(storage))
         session.start().join()
@@ -77,7 +78,7 @@ class AccountSetupTest {
             assertTrue(secret !in request.body && secret !in request.headers && secret !in request.line, "$request carries a secret")
         }
         val files = RuntimeEnvironment.getApplication().dataDir.walk().filter(File::isFile).associateWith { it.readText(Charsets.ISO_8859_1) }
-        assertTrue(files.values.any { "access-1" in it }, "the scan does not see the stored sign-in")
+        assertTrue(files.values.any { "sealed_session" in it }, "the scan does not see the stored sign-in")
         for ((file, text) in files) for (secret in secrets) assertTrue(secret !in text, "${file.name} holds a secret")
 
         session.lock()
