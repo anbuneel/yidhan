@@ -6,7 +6,6 @@ import com.yidhan.app.biometric.BiometricQuestionCard
 import com.yidhan.app.session.LetGoQuestionCard
 import com.yidhan.app.session.LettingGoOpeningScreen
 import com.yidhan.app.session.LettingGoScreen
-import com.yidhan.app.session.NeedsWebSetupScreen
 import com.yidhan.app.session.NewPassphraseScreen
 import com.yidhan.app.session.NotConfiguredScreen
 import com.yidhan.app.session.ReauthScreen
@@ -54,7 +53,6 @@ val sessionSamples: List<Pair<String, @Composable () -> Unit>> = listOf(
     "new passphrase" to { NewPassphraseScreen(error = null, isWorking = false, onSave = { _, _ -> }, onCancel = {}) },
     "new passphrase, offline" to { NewPassphraseScreen(RecoveryCopy.OFFLINE, isWorking = false, onSave = { _, _ -> }, onCancel = {}) },
     "new passphrase, saving" to { NewPassphraseScreen(error = null, isWorking = true, onSave = { _, _ -> }, onCancel = {}) },
-    "finish setup on the web" to { NeedsWebSetupScreen(onSignOut = {}) },
     "setup, suggestion" to { SetupSample() },
     "setup, preparing" to { SetupSample(isWorking = true) },
     "setup, my own" to { SetupSample(error = SetupCopy.MISMATCH, startsWithOwn = true) },

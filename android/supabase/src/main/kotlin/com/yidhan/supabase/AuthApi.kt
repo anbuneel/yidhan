@@ -139,7 +139,7 @@ internal class AuthApi(private val configuration: SupabaseConfiguration, engine:
 
     suspend fun user(accessToken: String): AuthReply = send(HttpMethod.Get, "user", accessToken)
 
-    /** `supabase.auth.updateUser({ data })`. The body is the patch and nothing else. */
+    /** `supabase.auth.updateUser({ data })`. Only for the marker: no key record is written here. */
     suspend fun updateMetadata(accessToken: String, patch: JsonObject): AuthReply =
         send(HttpMethod.Put, "user", accessToken, JsonObject(mapOf("data" to patch)))
 

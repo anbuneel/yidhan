@@ -8,8 +8,8 @@ class FakeStoreException(reason: String) : Exception(reason)
 
 /**
  * An in-memory account that records every read and every write. [writeMetadata] merges one
- * top-level key at a time, as the auth server does: a key in the patch replaces that key whole,
- * and a null value removes it.
+ * top-level key at a time, as the real store does. As with the real one, a write that lost to
+ * another since the last read changes nothing. The table's own rules are in `RecordingServer`.
  */
 class FakeAccountStore(userId: LowercaseUuid, metadata: JsonObject) : AccountMetadataStore {
     enum class WriteBehaviour {
@@ -31,6 +31,16 @@ class FakeAccountStore(userId: LowercaseUuid, metadata: JsonObject) : AccountMet
     @get:Synchronized
     @set:Synchronized
     var metadata = metadata
+        set(value) {
+            field = value
+            revision++
+        }
+
+    /** Moves with every write, by anyone. */
+    private var revision = 1
+
+    /** The [revision] of the last read, and whether the account was set up then. */
+    private var decidedFrom: Pair<Int, Boolean>? = null
 
     private val recorded = mutableListOf<JsonObject>()
     private val scripted = ArrayDeque<WriteBehaviour>()
@@ -62,6 +72,7 @@ class FakeAccountStore(userId: LowercaseUuid, metadata: JsonObject) : AccountMet
     override suspend fun readAccount(): AccountMetadata = synchronized(this) {
         readCount++
         hook(readCount)
+        decidedFrom = revision to metadata.isNotEmpty()
         AccountMetadata(userId, metadata)
     }
 
@@ -69,7 +80,14 @@ class FakeAccountStore(userId: LowercaseUuid, metadata: JsonObject) : AccountMet
         recorded += patch
         val behaviour = scripted.removeFirstOrNull() ?: WriteBehaviour.APPLY
         if (behaviour == WriteBehaviour.FAIL) throw FakeStoreException("write refused")
+        decidedFrom?.let { (read, wasSetUp) ->
+            if (read != revision) {
+                throw VaultProcedureException(if (wasSetUp) VaultProcedureException.Reason.CHANGED_ELSEWHERE else VaultProcedureException.Reason.ALREADY_SET_UP)
+            }
+        }
         metadata = JsonObject((metadata + patch).filterValues { it !is JsonNull })
+        // The writer knows the row it wrote.
+        decidedFrom = decidedFrom?.copy(first = revision)
         if (behaviour == WriteBehaviour.APPLY_THEN_FAIL) throw FakeStoreException("response lost")
     }
 }

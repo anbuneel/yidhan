@@ -12,7 +12,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-// Reading `user_metadata.vault` (`src/lib/vaultMetadata.ts`).
+// Reading the `vault` of an account's key records (`src/lib/vaultMetadata.ts`).
 //
 // These types are for reading only. A write never encodes one of them back as the whole
 // vault: it merges `jsonFields` into the raw object the server returned, so a field this
@@ -81,7 +81,7 @@ data class RecoveryWrapMetadata(
     }
 }
 
-/** `user_metadata.vault`: `K` wrapped under a KEK from the passphrase. */
+/** `vault`: `K` wrapped under a KEK from the passphrase. */
 data class VaultMetadata(
     /** Bound into the AAD. Starts at 1 and rises with every passphrase change. */
     val wrapVersion: Int,
@@ -99,7 +99,7 @@ data class VaultMetadata(
     /** Never prints what is stored. */
     override fun toString() = "VaultMetadata"
 
-    /** What a client finds in `user_metadata.vault`. */
+    /** What a client finds in `vault`. */
     sealed interface Read {
         /** Never migrated. Legacy unlock. */
         data object Absent : Read
@@ -133,7 +133,7 @@ data class VaultMetadata(
     companion object {
         const val SCHEMA_VERSION = 1
 
-        /** Classifies `user_metadata.vault` as `readVaultMetadata` does. Never throws. */
+        /** Classifies `vault` as `readVaultMetadata` does. Never throws. */
         fun read(raw: JsonElement?): Read {
             if (raw == null || raw is JsonNull) return Read.Absent
             if (raw !is JsonObject) return Read.Malformed
@@ -157,7 +157,7 @@ data class VaultMetadata(
     }
 }
 
-/** The legacy key-check fields of `user_metadata`. */
+/** The three legacy key-check fields. */
 internal data class LegacyKeyCheckFields(val keyCheck: String, val keyCheckIv: String, val format: KeyCheckFormat) {
     constructor(sealed: KeyCheck.Sealed) : this(sealed.keyCheck, sealed.keyCheckIv, sealed.format)
 

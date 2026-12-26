@@ -13,6 +13,8 @@ import com.yidhan.supabase.RecordingServer.Companion.GET_USER
 import com.yidhan.supabase.RecordingServer.Companion.LOGOUT
 import com.yidhan.supabase.RecordingServer.Companion.REFRESH
 import com.yidhan.supabase.RecordingServer.Companion.SIGN_IN
+import com.yidhan.supabase.RecordingServer.Companion.VAULTS
+import com.yidhan.supabase.RecordingServer.Companion.readVault
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -21,6 +23,9 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 
 private const val WRONG = "not the passphrase 1"
@@ -29,6 +34,9 @@ private val other get() = webAccount("migrated-other-user")
 
 /** The app's session over the real gateway, with every request recorded. */
 class RecordingClientTest {
+    /** Waits for what the session does on the side. */
+    private suspend fun CoroutineScope.settled() = coroutineContext.job.children.toList().joinAll()
+
     private suspend fun AppSession.signInAs(account: AccountVector) {
         start().join()
         signIn(account.name, PASSWORD).join()
@@ -59,17 +67,21 @@ class RecordingClientTest {
             session.unlockWith(account.passphrase)
             assertEquals(Screen.UNLOCKED, session.screen, name)
             assertEquals(account.masterKeyHex, session.keyHolder.keys?.hex(), name)
+            settled()
             session.lock()
             assertNull(session.keyHolder.keys)
             session.unlockWith(account.passphrase)
+            settled()
             session.signOut().join()
             assertNull(session.keyHolder.keys)
             assertNull(storage.text)
 
             assertEquals(emptyList(), server.violations)
-            // Sign-in, the setup check, three unlock reads, logout. Nothing else.
-            assertEquals(listOf(SIGN_IN, GET_USER, GET_USER, GET_USER, GET_USER, LOGOUT), server.lines, name)
-            assertEquals(account.metadata, server.account(name).metadata)
+            // Sign-in, the setup check, three unlock reads, logout. And for each unlock, whether older apps
+            // know that this account has a key, which they do. Nothing else.
+            val read = readVault(account)
+            assertEquals(listOf(SIGN_IN, read, read, read, GET_USER, read, GET_USER, LOGOUT), server.lines, name)
+            assertEquals(account.metadata, server.account(name).vault)
         }
     }
 
@@ -81,7 +93,7 @@ class RecordingClientTest {
         val store = gateway.metadataStore(migrated.userId) { true }
         store.readAccount()
         assertFailsWith<AuthGatewayException> { store.writeMetadata(migrated.metadata.pick("encryption_key_check_iv")) }
-        assertEquals(listOf(RecordingServer.PUT_USER), server.violations)
+        assertTrue(server.violations.single().startsWith("PATCH /rest/v1/account_vaults?"))
     }
 
     @Test
@@ -134,7 +146,8 @@ class RecordingClientTest {
         session.start().join()
         session.unlockWith(migrated.passphrase)
         assertEquals(Screen.UNLOCKED, session.screen)
-        assertEquals(listOf(SIGN_IN, REFRESH, GET_USER, GET_USER), server.lines)
+        settled()
+        assertEquals(listOf(SIGN_IN, REFRESH, readVault(migrated), readVault(migrated), GET_USER), server.lines)
         assertNotEquals(before, storage.text)
         assertTrue("refresh-2" in assertNotNull(storage.text))
     }
@@ -184,7 +197,9 @@ class RecordingClientTest {
         server.revoke(migrated.name, accessOnly = true)
         session.unlockWith(migrated.passphrase)
         assertEquals(Screen.UNLOCKED, session.screen)
-        assertEquals(listOf(SIGN_IN, GET_USER, GET_USER, REFRESH, GET_USER), server.lines)
+        settled()
+        val read = readVault(migrated)
+        assertEquals(listOf(SIGN_IN, read, read, REFRESH, read, GET_USER), server.lines)
 
         // Signed out on another device: the refresh is refused too.
         session.lock()
@@ -193,9 +208,9 @@ class RecordingClientTest {
         assertEquals(Screen.SIGN_IN, session.screen)
         assertNull(storage.text)
 
-        // A token made a moment ago is refused: the user is gone.
+        // A token made a moment ago is refused.
         session.signIn(migrated.name, PASSWORD).join()
-        server.script(GET_USER, Scripted.Reply(403), Scripted.Reply(403))
+        server.script(VAULTS, Scripted.Reply(401), Scripted.Reply(401))
         session.unlockWith(migrated.passphrase)
         assertEquals(Screen.SIGN_IN, session.screen)
         assertNull(storage.text)
@@ -210,7 +225,7 @@ class RecordingClientTest {
         val arrived = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         server.before = { request ->
-            if (request.line == GET_USER && !arrived.isCompleted) {
+            if (request.table == VAULTS && !arrived.isCompleted) {
                 arrived.complete(Unit)
                 release.await()
             }

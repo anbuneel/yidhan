@@ -115,8 +115,8 @@ class AppSessionTest {
             val store = gateway.store("migrated")
             store.metadata = store.metadata.with("encryption_salt", null)
             session.unlock(migrated.passphrase.toCharArray()).join()
-            // It has a vault, so setup here would write over it.
-            assertEquals(Screen.NEEDS_WEB_SETUP, screen)
+            // It has a key somewhere, so setup here would make a second one.
+            assertEquals(Screen.LOCKED to UnlockCopy.KEY_NOT_IN_TABLE, screen to noticeText)
         }
     }
 
@@ -339,8 +339,8 @@ class AppSessionTest {
     // Sign-in, launch and sign-out
 
     @Test
-    fun `an account with no salt is set up here, and on the web when it has a vault`() {
-        for ((name, expected) in listOf("no-salt" to Screen.SET_UP, "no-salt-with-vault" to Screen.NEEDS_WEB_SETUP)) sessionTest(webAccount(name)) {
+    fun `an account with no key is set up here, and never one whose key is not in the table`() {
+        for ((name, expected) in listOf("no-salt" to Screen.SET_UP, "no-salt-with-vault" to Screen.LOCKED)) sessionTest(webAccount(name)) {
             signedIn(webAccount(name))
             assertEquals(expected, screen, name)
             assertTrue(gateway.writes.isEmpty())
@@ -377,6 +377,54 @@ class AppSessionTest {
             assertEquals(SessionState(Screen.SIGN_IN), state)
             assertNull(heldKeys)
         }
+    }
+
+    @Test
+    fun `a sign-in that cannot be opened now shows sign-in and deletes nothing`() = sessionTest(migrated, otherUser) {
+        unlocked(migrated)
+        session.setBiometrics(true).join()
+        settled()
+        val (item, records) = assertNotNull(biometrics.stored) to assertNotNull(copy.stored)
+        val launches = List(2) { SessionHarness(scope, gateway, biometrics, copy) }
+        gateway.restore = { throw AuthGatewayException(AuthGatewayException.Reason.SIGN_IN_NOT_READABLE) }
+        for (launch in launches) {
+            launch.session.start().join()
+            settled()
+            assertEquals(SessionState(Screen.SIGN_IN), launch.state)
+            assertEquals(item to records, biometrics.stored to copy.stored)
+        }
+        // The same reader signs in again: the fingerprint still opens the notes.
+        launches[0].session.signIn(migrated.name, "fake-password").join()
+        settled()
+        assertEquals(item, biometrics.stored)
+        assertNotNull(launches[0].state.biometricOffer)
+        // Someone else signs in, and cannot be read about yet. Nothing of the first reader stays.
+        gateway.beforeRead = { throw offline }
+        launches[1].session.signIn(otherUser.name, "fake-password").join()
+        settled()
+        assertTrue(biometrics.isEmpty)
+        assertNull(copy.stored)
+    }
+
+    @Test
+    fun `the marker for older apps follows each passphrase unlock online, and nothing else`() = sessionTest {
+        signedIn(migrated)
+        wrongPassphrase()
+        settled()
+        assertEquals(emptyList(), gateway.marked)
+        session.unlock(migrated.passphrase.toCharArray()).join()
+        session.setBiometrics(true).join()
+        settled()
+        assertEquals(listOf(migrated.userId), gateway.marked)
+        session.lock()
+        session.unlockWithBiometrics().join()
+        assertEquals(Screen.UNLOCKED, screen)
+        session.lock()
+        gateway.beforeRead = { throw offline }
+        session.unlock(migrated.passphrase.toCharArray()).join()
+        assertEquals(Screen.UNLOCKED, screen)
+        settled()
+        assertEquals(1, gateway.marked.size)
     }
 
     @Test

@@ -5,10 +5,11 @@ import com.yidhan.core.session.AuthGatewayException
 import com.yidhan.core.vault.AccountMetadata
 import com.yidhan.core.vault.AccountMetadataReader
 import com.yidhan.core.vault.AccountMetadataStore
+import com.yidhan.core.vault.MovedMarker
 import com.yidhan.core.vault.RecoveryWrapMetadata
 import com.yidhan.core.vault.VaultMetadata
 import com.yidhan.core.vault.VaultProcedureException
-import com.yidhan.core.vault.isTruthy
+import io.ktor.http.HttpMethod
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.JsonArray
@@ -16,6 +17,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.longOrNull
 
 /** Why the store refused a write before sending it. Nothing was written: the caller has a bug. */
 class MetadataStoreRefusal(val reason: Reason) : IllegalStateException(reason.name) {
@@ -43,18 +45,68 @@ class MetadataStoreRefusal(val reason: Reason) : IllegalStateException(reason.na
     }
 }
 
+/** One read of the account's row in `account_vaults`. */
+internal class VaultRead(
+    val account: AccountMetadata,
+    /** Every write names the revision it read. Null when there is no row: the account is not set up. */
+    val revision: Long?,
+)
+
 /**
- * [AccountMetadataStore] over the auth server. The one write is `PUT /auth/v1/user`.
+ * Reads the account's row. The first contact after an unlock without a connection waits for this read,
+ * so both its requests go around the gate ([AuthSessions.sendAtOnce]).
  *
- * The vault procedures in `core` already read fresh, compare and read back. This store checks
- * the same rules again at the wire, so a bug in a procedure cannot reach the server
- * (`client-contract.md`, "Metadata writes"):
+ * "Not set up" is only ever the server's answer: no row, and nothing in `user_metadata` that says the
+ * account has a key. Everything else throws.
+ */
+internal class SupabaseMetadataReader(private val api: AuthApi, private val sessions: AuthSessions) : AccountMetadataReader {
+    override suspend fun readAccount(): AccountMetadata = read().account
+
+    suspend fun read(): VaultRead {
+        val userId = (sessions.current() ?: throw sessionRejected()).userId
+        // PostgREST says 401 for a bad token. Its 403 is about the table.
+        val reply = sessions.sendAtOnce(userId, isRefused = { it.status == 401 }) { api.table(it, "$VAULTS?select=$ROW&user_id=eq.$userId") }
+        reply.vaultRow()?.let { return it }
+        // The table shows no row for a new account, and for one that an app from before the table set up.
+        // Only the auth server can tell them apart.
+        val user = sessions.sendAtOnce(userId) { api.user(it) }.account()
+        if (user.userId != userId) throw VaultProcedureException(VaultProcedureException.Reason.ACCOUNT_CHANGED)
+        if (MovedMarker.saysSetUp(user.metadata)) throw AuthGatewayException(AuthGatewayException.Reason.KEY_NOT_IN_TABLE)
+        return VaultRead(AccountMetadata(userId, JsonObject(emptyMap())), revision = null)
+    }
+}
+
+/** The row in a reply, or null when it holds none. A row without a salt or a revision is an error, and never a new account. */
+private fun AuthReply.vaultRow(): VaultRead? {
+    val row = rows().firstOrNull() ?: return null
+    val userId = row["user_id"].text?.let(LowercaseUuid::parse)
+    val data = row["data"] as? JsonObject
+    val revision = (row["revision"] as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull
+    val salt = data?.get("encryption_salt").text
+    if (userId == null || data == null || revision == null || salt.isNullOrEmpty() || salt == MovedMarker.SALT) throw serverError()
+    return VaultRead(AccountMetadata(userId, data), revision)
+}
+
+private const val VAULTS = "account_vaults"
+private const val ROW = "user_id,data,revision"
+
+/**
+ * [AccountMetadataStore] over the account's row in `account_vaults`
+ * (`supabase/migrations/add_account_vaults.sql`).
  *
- * 1. Read fresh before a write.
- * 2. Compare what is expected.
- * 3. Write only the fields the procedure names.
- * 4. Read back and confirm.
- * 5. Never write over a value this build cannot read, and keep every field it does not know.
+ * An update names the revision it read, so the database changes nothing when another device wrote
+ * first. A setup is an insert, and the table takes one row for each account. **Never an upsert, and never
+ * a blind retry:** either would write over the other device.
+ *
+ * The vault procedures in `core` already read fresh, compare and read back. This store checks their
+ * rules again before it sends, so a bug in a procedure cannot reach the server (`client-contract.md`,
+ * "Metadata writes"):
+ *
+ * 1. One read allows one write.
+ * 2. Write only the fields the procedure names, and send the rest of the row as it was read.
+ * 3. Never write over a value this build cannot read, and keep every field it does not know.
+ * 4. When no row changed, read again: it is this device's own write, which landed and lost its answer,
+ *    or another device's.
  *
  * And two rules every procedure already keeps: a stored recovery wrap stays as it is or gives
  * way to a valid one at the next `recoveryVersion`, and no counter goes down.
@@ -65,77 +117,93 @@ class MetadataStoreRefusal(val reason: Reason) : IllegalStateException(reason.na
 internal class SupabaseMetadataStore(
     private val api: AuthApi,
     private val sessions: AuthSessions,
-    private val reader: AccountMetadataReader,
+    private val reader: SupabaseMetadataReader,
     private val userId: LowercaseUuid,
     private val purpose: Purpose,
     private val mayWrite: suspend () -> Boolean,
 ) : AccountMetadataStore {
     enum class Purpose(val fields: Set<String>) {
-        /** The migration, the key-check upgrade and the re-wrap. */
+        /** The migration, the key-check upgrade, the re-wrap and a recovery key. */
         VAULT(VAULT_FIELDS),
 
-        /** New account setup, into an account with no `encryption_salt` and no vault. */
+        /** New account setup. */
         SETUP(VAULT_FIELDS + setOf("encryption_salt", "encryption_version")),
     }
 
-    /** What the procedure decided from: its last read. One read allows one write. */
+    /** What the procedure decided from: its last read. */
     @Volatile
-    private var decidedFrom: AccountMetadata? = null
+    private var decidedFrom: VaultRead? = null
 
-    override suspend fun readAccount(): AccountMetadata = freshRead().also { decidedFrom = it }
+    override suspend fun readAccount(): AccountMetadata = freshRead().also { decidedFrom = it }.account
 
     override suspend fun writeMetadata(patch: JsonObject) {
-        // Rule 3.
         if (patch.isEmpty() || !purpose.fields.containsAll(patch.keys)) refuse(MetadataStoreRefusal.Reason.FIELD_NOT_WRITABLE)
-        // Rule 1: the procedure decided from a read through this store.
-        val expected = decidedFrom ?: refuse(MetadataStoreRefusal.Reason.NO_READ_BEFORE_WRITE)
+        val base = decidedFrom ?: refuse(MetadataStoreRefusal.Reason.NO_READ_BEFORE_WRITE)
         decidedFrom = null
-
-        // Rule 1 again, at the wire.
-        val stored = freshRead().metadata
-        // Before rule 2, so a salt or a vault from another device always reads as "set up
-        // elsewhere".
-        if (purpose == Purpose.SETUP) {
-            val isNew = !stored["encryption_salt"].isTruthy && VaultMetadata.read(stored["vault"]) is VaultMetadata.Read.Absent
-            if (!isNew) stop(VaultProcedureException.Reason.ALREADY_SET_UP)
-        }
-        // Rule 2: every field the patch replaces is still what the procedure saw.
-        if (patch.keys.any { !storedEqual(stored[it], expected.metadata[it]) }) stop(VaultProcedureException.Reason.CHANGED_ELSEWHERE)
-        checkVault(patch, stored)
+        if (purpose == Purpose.SETUP && base.revision != null) stop(VaultProcedureException.Reason.ALREADY_SET_UP)
+        if (purpose == Purpose.VAULT && base.revision == null) stop(VaultProcedureException.Reason.NOT_READY)
+        checkVault(patch, base.account.metadata)
 
         // The token decides which account the server writes to.
-        val session = sessions.live()
-        if (session.userId != userId) stop(VaultProcedureException.Reason.ACCOUNT_CHANGED)
+        val session = sessions.live(userId)
         // A lock or a sign-out since the procedure started. Nothing waits between this and
         // sending.
         currentCoroutineContext().ensureActive()
         if (!mayWrite()) stop(VaultProcedureException.Reason.DISCARDED)
-        val reply = try {
-            api.updateMetadata(session.accessToken, patch)
-        } catch (_: AuthGatewayException) {
-            // The server may have it and only the answer was lost, so this is not "nothing
-            // changed". A retry reads fresh and recognises a write that landed.
-            stop(VaultProcedureException.Reason.NOT_PERSISTED)
-        }
-        if (!reply.isSuccess) throw serverError()
-
-        // Rule 4. The write may have landed, so a read that fails here is "not confirmed".
-        val after = try {
-            freshRead().metadata
-        } catch (error: AuthGatewayException) {
-            if (error.reason == AuthGatewayException.Reason.SESSION_REJECTED) throw error
-            stop(VaultProcedureException.Reason.NOT_PERSISTED)
-        }
-        if (patch.any { (field, value) -> !storedEqual(after[field], value) }) stop(VaultProcedureException.Reason.NOT_PERSISTED)
+        val stored = confirming { send(session.accessToken, JsonObject(base.account.metadata + patch), base.revision) ?: freshRead() }
+        if (patch.all { (field, value) -> storedEqual(stored.account.metadata[field], value) }) return
+        stop(
+            when {
+                stored.revision == null -> VaultProcedureException.Reason.NOT_PERSISTED
+                // Another device's row, and nothing was written over it.
+                purpose == Purpose.SETUP -> VaultProcedureException.Reason.ALREADY_SET_UP
+                else -> VaultProcedureException.Reason.CHANGED_ELSEWHERE
+            },
+        )
     }
 
-    private suspend fun freshRead(): AccountMetadata {
-        val account = reader.readAccount()
-        if (account.userId != userId) stop(VaultProcedureException.Reason.ACCOUNT_CHANGED)
-        return account
+    /** The row as written, or null when none was. */
+    private suspend fun send(accessToken: String, data: JsonObject, revision: Long?): VaultRead? {
+        val reply = if (revision == null) {
+            // `user_id` is the column's default, the token's account: a client may not send it.
+            api.write(accessToken, HttpMethod.Post, "$VAULTS?select=$ROW", JsonObject(mapOf("data" to data)))
+        } else {
+            val body = JsonObject(mapOf("data" to data, "revision" to JsonPrimitive(revision + 1)))
+            api.write(accessToken, HttpMethod.Patch, "$VAULTS?user_id=eq.$userId&revision=eq.$revision&select=$ROW", body)
+        }
+        if (revision == null && reply.errorCode in HAS_A_KEY) return null
+        if (!reply.isSuccess) throw Refused()
+        return reply.vaultRow()
+    }
+
+    /** The server answered the write with an error. */
+    private class Refused : Exception()
+
+    /**
+     * Runs [body], which sends the write. The server may have it and only the answer was lost, so a
+     * failure after that is not "nothing changed". A retry reads fresh and recognises a write that landed.
+     */
+    private suspend fun confirming(body: suspend () -> VaultRead): VaultRead = try {
+        body()
+    } catch (_: Refused) {
+        throw serverError()
+    } catch (error: AuthGatewayException) {
+        when (error.reason) {
+            AuthGatewayException.Reason.SESSION_REJECTED, AuthGatewayException.Reason.KEY_NOT_IN_TABLE -> throw error
+            else -> stop(VaultProcedureException.Reason.NOT_PERSISTED)
+        }
+    }
+
+    private suspend fun freshRead(): VaultRead {
+        val read = reader.read()
+        if (read.account.userId != userId) stop(VaultProcedureException.Reason.ACCOUNT_CHANGED)
+        return read
     }
 
     companion object {
+        /** A row is there already, or `user_metadata` says that the account has a key. */
+        private val HAS_A_KEY = setOf("23505", "23514")
+
         private val VAULT_FIELDS = setOf("vault", "encryption_key_check", "encryption_key_check_iv", "encryption_key_check_version")
 
         /** The `vault` fields this build reads ([VaultMetadata], [RecoveryWrapMetadata]). */
@@ -149,7 +217,7 @@ internal class SupabaseMetadataStore(
         private fun stop(reason: VaultProcedureException.Reason): Nothing = throw VaultProcedureException(reason)
 
         /**
-         * Rule 5. The server replaces a top-level field whole, so the patch's vault must carry
+         * Rule 3. The write replaces a top-level field whole, so the patch's vault must carry
          * every stored field this build does not know, and must leave alone a vault or
          * recovery wrap it cannot read. Then the recovery wrap and the counters.
          */

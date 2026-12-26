@@ -9,6 +9,7 @@ import com.yidhan.core.vault.KeyRecords
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
 
 /**
  * The copy of the signed-in account's [KeyRecords], kept up to date by every read of the account that
@@ -52,6 +53,11 @@ internal class KeyRecordCopy(
         return storage?.load()?.let { KeyRecords.parse(it, userId) }
     }
 
+    /** Deletes the copy unless it is [userId]'s. */
+    suspend fun keepOnly(userId: LowercaseUuid) {
+        if (load(userId) == null) forget()
+    }
+
     private suspend fun reading(read: suspend () -> AccountMetadata): AccountMetadata {
         val number = ++reads
         val account = read()
@@ -70,10 +76,10 @@ internal class KeyRecordCopy(
         }
 
         override fun metadataStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean) =
-            keeping(gateway.metadataStore(userId) { putAway(); mayWrite() })
+            keeping(mayWrite) { gateway.metadataStore(userId, it) }
 
         override fun accountSetupStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean) =
-            keeping(gateway.accountSetupStore(userId) { putAway(); mayWrite() })
+            keeping(mayWrite) { gateway.accountSetupStore(userId, it) }
     }
 
     /**
@@ -85,7 +91,21 @@ internal class KeyRecordCopy(
         settled()
     }
 
-    private fun keeping(store: AccountMetadataStore) = object : AccountMetadataStore by store {
+    private fun keeping(mayWrite: suspend () -> Boolean, make: (suspend () -> Boolean) -> AccountMetadataStore) = object : AccountMetadataStore {
+        private var isPutAway = false
+        private val store = make {
+            isPutAway = true
+            putAway()
+            mayWrite()
+        }
+
         override suspend fun readAccount() = reading { store.readAccount() }
+
+        override suspend fun writeMetadata(patch: JsonObject) = try {
+            store.writeMetadata(patch)
+        } finally {
+            // A read that began while the write was on its way may hold what was there before it.
+            if (isPutAway) forget()
+        }
     }
 }

@@ -6,6 +6,8 @@ import com.yidhan.core.crypto.hex
 import com.yidhan.core.session.SessionState.Screen
 import com.yidhan.core.vault.AccountVector
 import com.yidhan.core.vault.FakeAccountStore.WriteBehaviour
+import com.yidhan.core.vault.MovedMarker
+import com.yidhan.core.vault.RecoveryKit
 import com.yidhan.core.vault.RecoveryVector
 import com.yidhan.core.vault.VaultMigration
 import com.yidhan.core.vault.passphraseUnlock
@@ -86,6 +88,9 @@ class OfflineUnlockTest {
         val store = gateway.store(account.name)
         store.recover(RecoveryVector.recoveryKeyText).pending.setPassphrase(NEW_PASSPHRASE.toCharArray(), store).wipe()
     }
+
+    /** A copy as every version of the app has written it. */
+    private fun copyOf(records: JsonObject) = """{"version":1,"userId":"${migrated.userId}","records":$records}"""
 
     // The passphrase or the key changed on another device
 
@@ -249,6 +254,17 @@ class OfflineUnlockTest {
             assertNull(heldKeys, reason.name)
             assertFalse("load" in used, reason.name)
         }
+        // It has a key, and not in the table. The copy is not used and not replaced, and setup never shows.
+        offlineLaunch {
+            val records = assertNotNull(copy.stored)
+            val used = mutableListOf<String>()
+            copy.before = { used += it }
+            gateway.beforeRead = { throw failure(AuthGatewayException.Reason.KEY_NOT_IN_TABLE) }
+            enter(migrated.passphrase)
+            assertEquals(Screen.LOCKED to UnlockCopy.KEY_NOT_IN_TABLE, screen to noticeText)
+            assertEquals(emptyList(), used)
+            assertEquals(records, copy.stored)
+        }
         // The account has no vault any more, and says so.
         offlineLaunch {
             goOnline()
@@ -257,6 +273,61 @@ class OfflineUnlockTest {
             assertEquals(Screen.SET_UP, screen)
             assertNull(copy.stored)
         }
+    }
+
+    /** What an app from before the table stored came from `user_metadata`, and the row began as a copy of that. */
+    @Test
+    fun `a copy from before the table opens, holds when the row is the same, and locks when the web has changed it`() {
+        val account = RecoveryVector.account
+        val old = """{"version":1,"userId":"${account.userId}","records":${account.metadata.withVaultField("recoveryWrap", null)}}"""
+        for (isChanged in listOf(false, true)) sessionTest(account) {
+            gateway.remember(account)
+            goOffline()
+            copy.stored = old
+            session.start().join()
+            enter(account.passphrase)
+            assertEquals(Screen.UNLOCKED, screen)
+            if (isChanged) changePassphraseElsewhere()
+            goOnline()
+            gateway.request()
+            settled()
+            assertEquals(if (isChanged) Screen.LOCKED else Screen.UNLOCKED, screen)
+            assertEquals(isChanged, copy.stored == null)
+        }
+    }
+
+    @Test
+    fun `a new recovery key made on another device changes nothing here`() = offlineUnlock(RecoveryVector.account) {
+        val account = RecoveryVector.account
+        val store = gateway.store(account.name)
+        RecoveryKit.prepare(account.master(), account.userId, store, replaceExisting = true).commit(store)
+        goOnline()
+        gateway.request()
+        settled()
+        assertEquals(Screen.UNLOCKED, screen)
+        assertNotNull(copy.stored)
+    }
+
+    @Test
+    fun `a read that began while a write was on its way does not bring the old records back`() = sessionTest(RecoveryVector.account) {
+        val account = RecoveryVector.account
+        signedIn(account)
+        session.useRecoveryKey()
+        session.unlockWithRecoveryKey(RecoveryVector.recoveryKeyText).join()
+        settled()
+        val old = assertNotNull(copy.stored)
+        val gate = Gate()
+        // The app has asked whether it may send, and the server has not answered yet.
+        gateway.afterMayWrite = { gate.pass() }
+        gateway.store(account.name).scriptWrites(WriteBehaviour.APPLY_THEN_FAIL)
+        val save = session.saveNewPassphrase(NEW_PASSPHRASE.toCharArray(), NEW_PASSPHRASE.toCharArray())
+        gate.untilArrived()
+        // What another read of the account stores when it is answered now.
+        copy.stored = old
+        gate.open()
+        save.join()
+        settled()
+        assertNull(copy.stored)
     }
 
     @Test
@@ -311,6 +382,10 @@ class OfflineUnlockTest {
             "empty" to { it.copy.stored = "{}" },
             "a later version" to { it.copy.stored = it.copy.stored!!.replace("\"version\":1,\"userId\"", "\"version\":2,\"userId\"") },
             "no salt" to { it.copy.stored = it.copy.stored!!.replace("encryption_salt", "other") },
+            // An app from before the table could store these: it read them where the marker is.
+            "the marker" to { it.copy.stored = copyOf(MovedMarker.fields) },
+            "the marker beside a key check" to { it.copy.stored = copyOf(JsonObject(migrated.metadata + MovedMarker.fields)) },
+            "the marker beside a vault" to { it.copy.stored = copyOf(migrated.metadata.with("encryption_salt", JsonPrimitive(MovedMarker.SALT))) },
         )
         for ((name, breakIt) in breaks) offlineLaunch {
             breakIt(this)

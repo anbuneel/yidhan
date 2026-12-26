@@ -123,10 +123,3 @@ internal fun UnsentQuestionCard(title: String, body: String, anyway: String, onA
     SessionPrimaryButton(SignOutCopy.CANCEL, onCancel, Modifier.padding(bottom = 8.dp))
     SessionQuietButton(anyway, onAnyway)
 }
-
-@Composable
-fun NeedsWebSetupScreen(onSignOut: () -> Unit) = SessionSheet {
-    SessionTitle(UnlockCopy.NOT_SET_UP_TITLE, Modifier.padding(bottom = 8.dp))
-    SessionBody(UnlockCopy.NOT_SET_UP_BODY, Modifier.padding(bottom = 24.dp))
-    SessionQuietButton(SignInCopy.SIGN_OUT, onSignOut)
-}

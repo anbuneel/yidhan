@@ -62,10 +62,13 @@ class KeyRecords private constructor(
         private const val FORMAT = 1
         private val LEGACY_FIELDS = listOf("encryption_salt", "encryption_key_check", "encryption_key_check_iv", "encryption_key_check_version")
 
-        /** Null for an account that is not set up: there is nothing to unlock. */
+        /**
+         * Null for an account that is not set up: there is nothing to unlock. Null for the marker too. It
+         * says that the records are in the table, and an app from before the table could have stored it here.
+         */
         fun of(account: AccountMetadata): KeyRecords? {
             val stored = account.metadata
-            if (!stored["encryption_salt"].isTruthy) return null
+            if (!stored["encryption_salt"].isTruthy || stored["encryption_salt"].stringValue == MovedMarker.SALT) return null
             val legacy = LEGACY_FIELDS.mapNotNull { field -> (stored[field] as? JsonPrimitive)?.let { field to it } }.toMap()
             // Without the recovery wrap. A vault this build cannot read opens nothing, here or online.
             val vault = (VaultMetadata.read(stored["vault"]) as? VaultMetadata.Read.Valid)?.vault?.let { mapOf("vault" to JsonObject(it.jsonFields)) }

@@ -45,6 +45,11 @@ class AccountSetup private constructor(
     private var committed = false
     private var discarded = false
 
+    /** A read showed exactly this setup on the server, whether or not [commit] then handed out the keys. */
+    @Volatile
+    var isStored = false
+        private set
+
     /**
      * The recovery key, grouped, to show once. Nothing else keeps it. Empty once a [commit] has
      * confirmed its write, and after [discard].
@@ -95,6 +100,7 @@ class AccountSetup private constructor(
             val recoveryWrap = landed ?: send(store, before, master, shownKey, ownKey)
 
             if (!holdsSetup(store.readAccountOf(userId).metadata, recoveryWrap)) throw VaultProcedureException(Reason.NOT_PERSISTED)
+            isStored = true
             synchronized(lock) {
                 // Put away while the write was in flight. The account is set up on the server;
                 // the next sign-in unlocks it.

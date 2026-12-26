@@ -11,7 +11,7 @@ import kotlinx.serialization.json.JsonObject
 
 /**
  * Migrating an account that has no vault: wrap its existing `K` under a KEK from the
- * passphrase and store it as `user_metadata.vault` (`migrateToWrappedKey` in
+ * passphrase and store it as the `vault` of its records (`migrateToWrappedKey` in
  * `src/services/vaultUnlock.ts`, design §3.1).
  *
  * This writes. It is never called from an unlock: the caller chooses to run it, with the
@@ -121,9 +121,8 @@ object LegacyKeyCheckUpgrade {
     /**
      * Writes the three legacy key-check fields and nothing else.
      *
-     * The web writes without reading first. This reads fresh and stops if the stored key check
-     * changed since the unlock: a passphrase change on another device retires the legacy key
-     * check, and writing a working one back over it would let the old passphrase unlock again
+     * Reads fresh and stops if the stored key check changed since the unlock: a passphrase change
+     * on another device retires the legacy key check, and writing a working one back over it would let the old passphrase unlock again
      * through the legacy fallback.
      */
     suspend fun upgrade(ticket: Ticket, store: AccountMetadataStore): Outcome = upgrade(ticket, store, VaultRandom.SYSTEM)

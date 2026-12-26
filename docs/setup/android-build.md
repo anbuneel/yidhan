@@ -278,7 +278,9 @@ memory, its auth server and tables, behind the real gateway. It records every re
 refuses any that is not on its list of reads, so a test fails when signing in, unlocking or
 loading the library writes something. `VaultWriteTest` allows writes, for the migration, the
 key-check upgrade and a recovery's new passphrase.
-`AccountSetupTest` allows the one write of a new account, and `AccountDeletionTest` the
+Its `account_vaults` has the rules of the real table (`add_account_vaults.sql`): the column grants, the
+triggers, `23505`, and no row for a stale revision.
+`AccountSetupTest` allows the one write of a new account and the marker after it, and `AccountDeletionTest` the
 deletion calls.
 
 ## The test account
@@ -382,6 +384,8 @@ on one.
 
 Set up:
 
+0. The database must have had `add_account_vaults.sql`, and the web must be the version that reads it
+   (#400). Otherwise the phone opens no account, and parts 9 and 10 cannot pass.
 1. Make a test account on the web, and a second one for part 4. Put six short notes in the first, A to
    F. Start each with its letter, and put the word `zorvintel` in all of them for part 8.
 2. Do step 2 of **Try editing on an emulator** with the first account's user id.
@@ -507,7 +511,13 @@ adb logcat -d | grep -i zorvintel
 1. Sign up on the web with a third address, and stop before you choose a passphrase. Put its user id in
    `local.properties` in place of the first, and run the app again.
 2. Sign in on the emulator and finish the setup. The last step says that a few starter notes are
-   waiting. Both are in the library, with the welcome pinned, and on the web.
+   waiting. Both are in the library, with the welcome pinned, and on the web, which opens with the same
+   passphrase.
+3. In the Supabase dashboard, `account_vaults` has one row for this user, with `revision` 1. Under
+   Authentication > Users, the user's metadata holds `"encryption_salt": "moved"`.
+4. The other way round: sign up on the web with a fourth address and finish the setup there. Put that user id
+   in `local.properties`, run the app again and sign in. It asks for the passphrase, never for a setup, and
+   that passphrase opens the notes.
 
 **Part 10. Unlock without a connection**
 
@@ -517,7 +527,8 @@ adb logcat -d | grep -i zorvintel
 2. Press Home, run `adb shell am kill com.yidhan.app` and turn airplane mode off. Do not open the app. Within a few
    minutes the web has the edit.
 3. Do step 1 again. Then change the passphrase on another device: in a private browser window sign in, choose
-   **Use your recovery key** (the test account needs one), and set a new one. In the emulator type two more words in A and do not leave the note. Turn
+   **Use your recovery key** (the test account needs one), and set a new one. It goes into `account_vaults`,
+   where the emulator reads it at the next contact. In the emulator type two more words in A and do not leave the note. Turn
    airplane mode off. The app locks and says that the passphrase was changed on another device.
 4. The old passphrase is refused, now and in airplane mode. The new one opens the notes, and the web has the two
    words.

@@ -95,6 +95,8 @@ internal class SupabaseLiveServer(private val connector: LiveConnector, private 
 
     /** Runs one stream and returns why it ended. */
     private suspend fun stream(emit: suspend (LiveEvent) -> Unit): Exception = try {
+        // Asks about the account before a socket opens. The stream takes a token again: this one can run out meanwhile.
+        requests.accessToken()
         connector.connect { socket -> LiveStream(socket, requests).run(emit) }
         ended()
     } catch (known: SyncFailureException) {

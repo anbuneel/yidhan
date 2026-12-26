@@ -15,9 +15,10 @@ import com.yidhan.core.sync.LiveServer
 import com.yidhan.core.sync.NoteWriteServer
 import com.yidhan.core.sync.PullServer
 import com.yidhan.core.sync.SchemaVersionReader
-import com.yidhan.core.vault.AccountMetadata
 import com.yidhan.core.vault.AccountMetadataReader
 import com.yidhan.core.vault.AccountMetadataStore
+import com.yidhan.core.vault.MovedMarker
+import com.yidhan.core.vault.VaultProcedureException
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.NonCancellable
@@ -25,8 +26,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * [AuthGateway] over the Supabase auth server: email, Google and GitHub sign-in, sign-out, session
- * restore and a fresh read of the account. [metadataStore] and [accountSetupStore] are the
- * only ways to write to its metadata, [deletion] asks for its deletion, [noteWriteServer]
+ * restore and a fresh read of the account's key records. [metadataStore] and [accountSetupStore] are
+ * the only ways to write them, [deletion] asks for its deletion, [noteWriteServer]
  * writes the notes, [liveServer] hears of their changes, and [letterServer] shares them.
  */
 class SupabaseAuthGateway internal constructor(
@@ -47,7 +48,8 @@ class SupabaseAuthGateway internal constructor(
 
     override var beforeRequests: suspend () -> Unit by sessions::beforeRequests
 
-    override val metadataReader: AccountMetadataReader = SupabaseMetadataReader(api, sessions)
+    override val metadataReader: AccountMetadataReader get() = vaults
+    private val vaults = SupabaseMetadataReader(api, sessions)
 
     override val deletion: AccountDeletionGateway = SupabaseAccountDeletion(api, sessions)
 
@@ -119,14 +121,22 @@ class SupabaseAuthGateway internal constructor(
         }
     }
 
+    override suspend fun markMetadataMoved(userId: LowercaseUuid) {
+        try {
+            sessions.beforeRequests()
+            val token = sessions.live(userId).accessToken
+            // An app from before the table may have written a key since. That one is never written over.
+            val user = api.user(token).account()
+            // The token that was asked about: it decides whose metadata this writes.
+            if (user.userId == userId && !MovedMarker.saysSetUp(user.metadata)) api.updateMetadata(token, MovedMarker.fields)
+        } catch (_: AuthGatewayException) {
+        } catch (_: VaultProcedureException) {
+        }
+    }
+
     override fun metadataStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean): AccountMetadataStore =
-        SupabaseMetadataStore(api, sessions, metadataReader, userId, SupabaseMetadataStore.Purpose.VAULT, mayWrite)
+        SupabaseMetadataStore(api, sessions, vaults, userId, SupabaseMetadataStore.Purpose.VAULT, mayWrite)
 
     override fun accountSetupStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean): AccountMetadataStore =
-        SupabaseMetadataStore(api, sessions, metadataReader, userId, SupabaseMetadataStore.Purpose.SETUP, mayWrite)
-}
-
-/** A fresh `GET /auth/v1/user` on every call, as `supabase.auth.getUser()` on the web. */
-internal class SupabaseMetadataReader(private val api: AuthApi, private val sessions: AuthSessions) : AccountMetadataReader {
-    override suspend fun readAccount(): AccountMetadata = sessions.sendAtOnce { api.user(it) }.account()
+        SupabaseMetadataStore(api, sessions, vaults, userId, SupabaseMetadataStore.Purpose.SETUP, mayWrite)
 }
