@@ -44,15 +44,15 @@ class EditorBlocksViewTest {
     }
 
     @Test
-    fun `marks, a link and tab do nothing in code, and rule nothing in an item`() {
+    fun `marks, a link, tab and an alignment do nothing in code`() {
         val view = editorWith("<pre><code>ab</code></pre><ul><li><p>c</p></li></ul><p></p>")
         view.setSelection(1)
         for (mark in EditableMark.entries) view.toggleMark(mark)
         view.linkTarget().let { view.setLink("https://a.example", it) }
         Keyboard(view).key(KeyEvent.KEYCODE_TAB)
-        view.setSelection(4)
-        assertFalse(view.canInsertRule)
-        view.insertRule()
+        assertFalse(view.canAlign)
+        view.toggleCenter()
+        Keyboard(view).ctrl(KeyEvent.KEYCODE_R, KeyEvent.META_SHIFT_ON)
         assertEquals(EditorSave.Unchanged, view.takeSave())
         assertFalse(view.canUndo)
     }

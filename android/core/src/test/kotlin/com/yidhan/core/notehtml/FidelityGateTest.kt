@@ -22,26 +22,61 @@ class FidelityGateTest {
     }
 
     @Test
-    fun `what the web edits and Android does not yet is read-only`() {
+    fun `an item of several blocks in any form but the web's is read-only`() {
+        val html = "<ul><li><p>a</p><p>b</p></li></ul><p></p>"
+        open(html)
         assertReadOnly(
-            "<blockquote><p style=\"text-align: center;\">a</p></blockquote><p></p>" to TEXT_ALIGN,
-            // Anything but its one paragraph and lists in an item, in a quote too.
-            "<ul><li><p>a</p><blockquote><p>q</p></blockquote></li></ul><p></p>" to LIST_ITEM_CONTENT,
-            "<ul><li><p>a</p><pre><code>x</code></pre></li></ul><p></p>" to LIST_ITEM_CONTENT,
-            "<ol><li><p>a</p><hr></li></ol><p></p>" to LIST_ITEM_CONTENT,
+            // An item starts with a paragraph. The web's editor puts one there on its next load.
+            "<ul><li><h2>h</h2><p>a</p></li></ul><p></p>" to LIST_ITEM_CONTENT,
+            "<ul><li><hr><p>a</p></li></ul><p></p>" to LIST_ITEM_CONTENT,
             "<ul><li><blockquote><p>q</p></blockquote></li></ul><p></p>" to LIST_ITEM_CONTENT,
-            "${checklist(task("a", true, "<blockquote><p>q</p></blockquote>"))}<p></p>" to LIST_ITEM_CONTENT,
-            "<ul><li><p>a</p><ul><li><p>b</p><hr></li></ul></li></ul><p></p>" to LIST_ITEM_CONTENT,
-            "<blockquote><ul><li><p>a</p><p>b</p></li></ul></blockquote><p></p>" to LIST_ITEM_CONTENT,
-            "<blockquote><ul><li><p>a</p><blockquote><p>b</p></blockquote></li></ul></blockquote><p></p>" to LIST_ITEM_CONTENT,
-            "<p style=\"text-align: center;\">a</p>" to TEXT_ALIGN,
-            "<h2 style=\"TEXT-ALIGN:right\">a</h2><p></p>" to TEXT_ALIGN,
-            "<ul><li><p style=\"text-align: right;\">a</p></li></ul><p></p>" to TEXT_ALIGN,
-            "<ul><li><p>a</p><p>b</p></li></ul><p></p>" to LIST_ITEM_CONTENT,
-            "<ul><li><p>a</p><h2>b</h2></li></ul><p></p>" to LIST_ITEM_CONTENT,
-            "<ul><li><p>a</p><ul><li><p>b</p></li></ul><p>c</p></li></ul><p></p>" to LIST_ITEM_CONTENT,
-            "${checklist(task("a", true, "<p>b</p>"))}<p></p>" to LIST_ITEM_CONTENT,
+            "<ul><li><pre><code>x</code></pre></li></ul><p></p>" to LIST_ITEM_CONTENT,
+            "<ul><li><p>a</p><ul><li></li></ul></li></ul><p></p>" to LIST_ITEM_CONTENT,
+            "<ul><li><p>a</p><blockquote><ul><li><h1>b</h1></li></ul></blockquote></li></ul><p></p>" to LIST_ITEM_CONTENT,
+            "<ul><li><p>a</p>b</li></ul><p></p>" to LOOSE_CONTENT,
+            "<ul><li><p>a</p><p>b</p> </li></ul><p></p>" to NOT_STORED_FORM,
+            "<ul><li><p>a</p>\n<p>b</p></li></ul><p></p>" to NOT_STORED_FORM,
+            "<ul><li><p>a</p><!-- x --><p>b</p></li></ul><p></p>" to NOT_STORED_FORM,
+            "<ul><li><p>a</p><p class=\"x\">b</p></li></ul><p></p>" to NOT_STORED_FORM,
+            "<ul><li><p>a</p><p style=\"color: red\">b</p></li></ul><p></p>" to ATTRIBUTE,
+            "<ul><li><p>a</p><blockquote></blockquote></li></ul><p></p>" to NOT_STORED_FORM,
+            "<ul><li><p>a</p><pre>x</pre></li></ul><p></p>" to NOT_STORED_FORM,
+            "<ul><li><p>a</p><h4>b</h4></li></ul><p></p>" to HEADING_LEVEL,
+            "<ul><li><p>a</p><div><p>b</p></div></li></ul><p></p>" to OTHER_ELEMENT,
+            "${checklist(task("a", true, "<h4>b</h4>"))}<p></p>" to HEADING_LEVEL,
+            // The second paragraph is not in the item's `div`.
+            checklist(task("a", true)).replace("</div>", "</div><p>b</p>") to NOT_STORED_FORM,
         )
+    }
+
+    @Test
+    fun `an alignment the web's editor would not write is read-only`() {
+        for (style in listOf("text-align:center;", "text-align: center", "TEXT-ALIGN: center;", "text-align: CENTER;", " text-align: center;", "text-align:  center;", "text-align: start;", "text-align: center; color: red;")) {
+            assertReadOnly("<p style=\"$style\">a</p>" to TEXT_ALIGN, "<ul><li><p>a</p><h2 style=\"$style\">b</h2></li></ul><p></p>" to TEXT_ALIGN)
+        }
+        assertReadOnly(
+            "<p style=\"\">a</p>" to ATTRIBUTE,
+            "<p style=\"color: red;\">a</p>" to ATTRIBUTE,
+            "<p style='text-align: center;'>a</p>" to NOT_STORED_FORM,
+            "<ul style=\"text-align: center;\"><li><p>a</p></li></ul><p></p>" to ATTRIBUTE,
+            "<ul><li style=\"text-align: center;\"><p>a</p></li></ul><p></p>" to ATTRIBUTE,
+            "<pre style=\"text-align: center;\"><code>a</code></pre><p></p>" to ATTRIBUTE,
+        )
+    }
+
+    @Test
+    fun `an item opens with anything after its first paragraph, and an alignment with a paragraph or heading`() {
+        for (html in listOf(
+            "<ul><li><p>a</p><p>b</p><p></p></li><li><p></p><h3>c</h3></li></ul><p></p>",
+            "<ul><li><p>a</p><blockquote><p>q</p><blockquote><hr></blockquote></blockquote></li></ul><p></p>",
+            "<ol><li><p>a</p><pre><code>x\n\ty</code></pre><hr></li></ol><p></p>",
+            "<ul><li><p>a</p><ul><li><p>b</p><hr></li></ul><p>c</p><ul><li><p>d</p></li></ul></li></ul><p></p>",
+            "<ul><li><p>a</p><blockquote><p>q</p>${checklist(task("b", true, "<p>c</p>"))}</blockquote></li></ul><p></p>",
+            "${checklist(task("a", true, "<p>b</p><blockquote><p>q</p></blockquote>"), task("c"))}<p></p>",
+            "<blockquote><ul><li><p>a</p><blockquote><p>b</p></blockquote></li></ul></blockquote><p></p>",
+            "<p style=\"text-align: left;\">a</p><h1 style=\"text-align: center;\">b</h1><h3 style=\"text-align: justify;\"></h3><p style=\"text-align: right;\"></p>",
+            "<ol><li><p style=\"text-align: right;\">a</p><p style=\"text-align: center;\">b</p></li></ol><p></p>",
+        )) open(html)
     }
 
     @Test
@@ -201,7 +236,7 @@ class FidelityGateTest {
             "<ul><li><p>e</p>${checklist(task("f"))}</li></ul>"
         val items = (open(html).blocks[0] as EditableBlock.ItemList).also { assertEquals(ListKind.TASK, it.kind) }.items
         assertEquals(listOf(false, true, false), items.map { it.checked })
-        assertEquals(listOf(ListKind.TASK, ListKind.ORDERED), items[1].lists.map { it.kind })
+        assertEquals(listOf(ListKind.TASK, ListKind.ORDERED), items[1].blocks.map { (it as EditableBlock.ItemList).kind })
     }
 
     @Test
@@ -240,6 +275,10 @@ class FidelityGateTest {
         fun nested(depth: Int) = "${"<ul><li><p>a</p>".repeat(depth)}${"</li></ul>".repeat(depth)}"
         open(nested(MAX_LIST_DEPTH))
         assertReadOnly(nested(MAX_LIST_DEPTH + 1) to LIST_DEPTH)
+        // A quote in between does not start the count again.
+        val quoted = "${"<ul><li><p>a</p><blockquote><p>q</p>".repeat(MAX_LIST_DEPTH)}${"</blockquote></li></ul>".repeat(MAX_LIST_DEPTH)}"
+        open(quoted)
+        assertReadOnly("<ul><li><p>a</p>$quoted</li></ul>" to LIST_DEPTH, "<blockquote>$quoted</blockquote>" to QUOTE_DEPTH)
         open("<ol><li><p>a</p><ul><li><p>b</p></li></ul><ul><li><p></p></li></ul></li><li><p>c</p></li></ol><p></p>")
     }
 

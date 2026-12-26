@@ -49,10 +49,10 @@ import com.yidhan.core.notehtml.HeadingLevel
 import com.yidhan.core.notehtml.ListKind
 
 /** What the toolbar shows of the editor. It depends on the caret, so it is read again on every move. */
-private data class ToolbarState(val typing: TypingState, val canIndent: Boolean, val canInsertRule: Boolean, val canUndo: Boolean, val canRedo: Boolean) {
-    constructor(editor: NoteEditText) : this(editor.typingState, editor.canIndent, editor.canInsertRule, editor.canUndo, editor.canRedo)
+private data class ToolbarState(val typing: TypingState, val canIndent: Boolean, val canAlign: Boolean, val canUndo: Boolean, val canRedo: Boolean) {
+    constructor(editor: NoteEditText) : this(editor.typingState, editor.canIndent, editor.canAlign, editor.canUndo, editor.canRedo)
 
-    val list get() = (typing.block as? EditorBlock.Item)?.kind
+    val list get() = typing.block.innerList
 }
 
 /**
@@ -99,7 +99,8 @@ fun EditorToolbar(editor: NoteEditText, modifier: Modifier = Modifier) {
             Choice(EditorCommandCopy.LINK, state.typing.link != null, { editor.onLinkKey() }) { Symbol(R.drawable.ic_link, it) }
             Choice(EditorCommandCopy.QUOTE, state.typing.isQuoted, editor::toggleQuote) { Symbol(R.drawable.ic_quote, it) }
             Choice(EditorCommandCopy.CODE_BLOCK, block is EditorBlock.Code, editor::toggleCodeBlock) { Symbol(R.drawable.ic_code_block, it) }
-            Command(EditorCommandCopy.RULE, R.drawable.ic_rule, state.canInsertRule, editor::insertRule)
+            Command(EditorCommandCopy.RULE, R.drawable.ic_rule, true, editor::insertRule)
+            Choice(EditorCommandCopy.ALIGN_CENTER, state.typing.isCentred, editor::toggleCenter, state.canAlign) { Symbol(R.drawable.ic_align_center, it) }
             Command(EditorCommandCopy.LINE_BREAK, R.drawable.ic_line_break, true, editor::insertHardBreak)
             Divider()
             Command(EditorCommandCopy.UNDO, R.drawable.ic_undo, state.canUndo, editor::undo)
@@ -122,13 +123,13 @@ private fun Symbol(@DrawableRes icon: Int, color: Color) = Icon(icon, null, colo
 
 /** A format that is on or off where the caret is. */
 @Composable
-private fun Choice(label: String, isOn: Boolean, onClick: () -> Unit, content: @Composable (color: Color) -> Unit) = Box(
-    Modifier.defaultMinSize(48.dp, 48.dp).clip(chip).toggleable(isOn, role = Role.Button) { onClick() }.semantics { contentDescription = label },
+private fun Choice(label: String, isOn: Boolean, onClick: () -> Unit, isEnabled: Boolean = true, content: @Composable (color: Color) -> Unit) = Box(
+    Modifier.defaultMinSize(48.dp, 48.dp).clip(chip).toggleable(isOn, isEnabled, Role.Button) { onClick() }.semantics { contentDescription = label },
     contentAlignment = Alignment.Center,
 ) {
     // The letters are a picture of the command, not its name.
     Box(
-        Modifier.clearAndSetSemantics {}.defaultMinSize(38.dp, 38.dp).background(if (isOn) Theme.colors.accent else Color.Transparent, chip).padding(horizontal = 6.dp),
+        Modifier.clearAndSetSemantics {}.alpha(if (isEnabled) 1f else 0.4f).defaultMinSize(38.dp, 38.dp).background(if (isOn) Theme.colors.accent else Color.Transparent, chip).padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,
     ) { content(if (isOn) Theme.colors.onAccent else Theme.colors.textSecondary) }
 }

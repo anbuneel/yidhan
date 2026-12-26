@@ -5,19 +5,13 @@ package com.yidhan.core.notehtml
  * A note inside the subset that still fails the byte compare is [NOT_STORED_FORM].
  */
 enum class ReadOnlyReason {
-    // The web editor writes these and Android does not edit them yet. Each goes, or gets
-    // narrower, in the K8 session named.
+    // The web editor does not write these; only an import can store them.
 
-    /** A `text-align` on a paragraph or heading, in any form (K8-5). */
+    /** A `text-align` written in another way than the web's editor writes it. */
     TEXT_ALIGN,
 
-    /**
-     * An item with more than its one paragraph, such as a quote, a code block or a rule in it (K8-5), or
-     * one that does not start with a paragraph, which the web editor never writes.
-     */
+    /** An item that does not start with a paragraph. The web's editor puts an empty one there. */
     LIST_ITEM_CONTENT,
-
-    // The web editor does not write these; only an import can store them.
 
     /**
      * A link the web's editor would not write: no address, one [LinkHref] refuses, such as
@@ -98,22 +92,28 @@ object FidelityGate {
         if (attributes.isNotEmpty()) refuse(ReadOnlyReason.ATTRIBUTE)
     }
 
-    private fun editable(parsed: NoteDocument) = EditableDocument(parsed.blocks.map { block(it, quotes = 0) })
+    private fun editable(parsed: NoteDocument) = EditableDocument(parsed.blocks.map { block(it, quotes = 0, lists = 0) })
 
-    private fun block(block: NoteBlock, quotes: Int): EditableBlock = when (block) {
-        is Paragraph -> EditableBlock.Paragraph(textBlock(block.attributes, block.content))
+    /** [quotes] and [lists] are how many of each it is in. */
+    private fun block(block: NoteBlock, quotes: Int, lists: Int): EditableBlock = when (block) {
+        is Paragraph -> EditableBlock.Paragraph(textBlock(block.attributes, block.content), align(block.attributes, block.textAlign))
         is Heading -> {
             val level = HeadingLevel.of(block.level) ?: refuse(ReadOnlyReason.HEADING_LEVEL)
-            EditableBlock.Heading(level, textBlock(block.attributes, block.content))
+            EditableBlock.Heading(level, textBlock(block.attributes, block.content), align(block.attributes, block.textAlign))
         }
-        is BulletList, is OrderedList, is TaskList -> list(block, depth = 1)!!
+        is BulletList -> list(ListKind.BULLET, block.attributes, block.items, lists) { item(it.attributes, it.blocks, quotes, lists) }
+        is OrderedList -> list(ListKind.ORDERED, block.attributes, block.items, lists) { item(it.attributes, it.blocks, quotes, lists) }
+        // The byte compare checks the values of these attributes, the label, the box and the `div`.
+        is TaskList -> list(ListKind.TASK, block.attributes.without("data-type"), block.items, lists) {
+            item(it.attributes.without("data-type", "data-checked"), it.blocks, quotes, lists, it.isChecked)
+        }
         is Blockquote -> {
             // The web's editor drops a quote's `text-align`, so one with it is an import's.
             refuseAny(block.attributes)
             if (quotes == MAX_QUOTE_DEPTH) refuse(ReadOnlyReason.QUOTE_DEPTH)
             // It fills an empty quote in, too.
             if (block.blocks.isEmpty()) refuse(ReadOnlyReason.NOT_STORED_FORM)
-            EditableBlock.Quote(block.blocks.map { block(it, quotes + 1) })
+            EditableBlock.Quote(block.blocks.map { block(it, quotes + 1, lists) })
         }
         is CodeBlock -> {
             refuseAny(block.preAttributes)
@@ -129,19 +129,8 @@ object FidelityGate {
         is LooseInline -> refuse(ReadOnlyReason.LOOSE_CONTENT)
     }
 
-    /** The list [block] is, or null when it is no list. */
-    private fun list(block: NoteBlock, depth: Int): EditableBlock.ItemList? = when (block) {
-        is BulletList -> list(ListKind.BULLET, block.attributes, block.items, depth) { item(it.attributes, it.blocks, depth) }
-        is OrderedList -> list(ListKind.ORDERED, block.attributes, block.items, depth) { item(it.attributes, it.blocks, depth) }
-        // The byte compare checks the values of these attributes, the label, the box and the `div`.
-        is TaskList -> list(ListKind.TASK, block.attributes.without("data-type"), block.items, depth) {
-            item(it.attributes.without("data-type", "data-checked"), it.blocks, depth, it.isChecked)
-        }
-        else -> null
-    }
-
-    private fun <T> list(kind: ListKind, attributes: List<HtmlAttribute>, items: List<T>, depth: Int, item: (T) -> EditableListItem): EditableBlock.ItemList {
-        if (depth > MAX_LIST_DEPTH) refuse(ReadOnlyReason.LIST_DEPTH)
+    private fun <T> list(kind: ListKind, attributes: List<HtmlAttribute>, items: List<T>, lists: Int, item: (T) -> EditableListItem): EditableBlock.ItemList {
+        if (lists == MAX_LIST_DEPTH) refuse(ReadOnlyReason.LIST_DEPTH)
         refuseAny(attributes)
         if (items.isEmpty()) refuse(ReadOnlyReason.EMPTY_LIST)
         return EditableBlock.ItemList(kind, items.map(item))
@@ -149,17 +138,23 @@ object FidelityGate {
 
     private fun List<HtmlAttribute>.without(vararg names: String) = filter { it.name !in names }
 
-    private fun item(attributes: List<HtmlAttribute>, blocks: List<NoteBlock>, depth: Int, checked: Boolean = false): EditableListItem {
+    private fun item(attributes: List<HtmlAttribute>, blocks: List<NoteBlock>, quotes: Int, lists: Int, checked: Boolean = false): EditableListItem {
         refuseAny(attributes)
-        val paragraph = blocks.firstOrNull() as? Paragraph ?: refuse(ReadOnlyReason.LIST_ITEM_CONTENT)
-        val content = textBlock(paragraph.attributes, paragraph.content)
-        return EditableListItem(content, blocks.drop(1).map { list(it, depth + 1) ?: refuse(ReadOnlyReason.LIST_ITEM_CONTENT) }, checked)
+        val first = blocks.firstOrNull() as? Paragraph ?: refuse(ReadOnlyReason.LIST_ITEM_CONTENT)
+        val content = textBlock(first.attributes, first.content)
+        return EditableListItem(content, blocks.drop(1).map { block(it, quotes, lists + 1) }, checked, align(first.attributes, first.textAlign))
+    }
+
+    /** The alignment of a paragraph or heading, written exactly as the web's editor writes it. */
+    private fun align(attributes: List<HtmlAttribute>, align: NoteTextAlign?): NoteTextAlign? {
+        val style = attributes.valueOf("style") ?: return null
+        if (align == null || style != align.style) refuse(if (style.contains("text-align", ignoreCase = true)) ReadOnlyReason.TEXT_ALIGN else ReadOnlyReason.ATTRIBUTE)
+        return align
     }
 
     /** A paragraph's or heading's content. */
     private fun textBlock(attributes: List<HtmlAttribute>, content: List<NoteInline>): List<EditableInline> {
-        if (attributes.valueOf("style")?.contains("text-align", ignoreCase = true) == true) refuse(ReadOnlyReason.TEXT_ALIGN)
-        refuseAny(attributes)
+        refuseAny(attributes.without("style"))
         return buildList { flatten(content, emptySet(), null) }.normalized()
     }
 

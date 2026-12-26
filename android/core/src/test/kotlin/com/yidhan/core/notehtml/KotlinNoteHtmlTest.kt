@@ -68,19 +68,18 @@ class KotlinNoteHtmlTest {
             val link = links.random(random)
             if (random.nextInt(4) == 0) HardBreak(marks, link) else Text(List(random.nextInt(4)) { pieces.random(random) }.joinToString(""), marks, link)
         }
-        fun list(depth: Int): ItemList {
-            val kind = ListKind.entries.random(random)
-            return ItemList(kind, List(random.nextInt(3)) {
-                EditableListItem(content(), List(if (depth < 4) random.nextInt(3) else 0) { list(depth + 1) }, checked = kind == ListKind.TASK && random.nextBoolean())
-            })
-        }
-        fun block(depth: Int): EditableBlock = when (random.nextInt(if (depth < 3) 6 else 5)) {
-            0 -> Paragraph(content())
-            1 -> Heading(HeadingLevel.entries.random(random), content())
+        fun align() = if (random.nextInt(4) == 0) NoteTextAlign.entries.random(random) else null
+        fun block(depth: Int): EditableBlock = when (random.nextInt(if (depth < 4) 8 else 4)) {
+            0 -> Paragraph(content(), align())
+            1 -> Heading(HeadingLevel.entries.random(random), content(), align())
             2 -> EditableBlock.Code(List(random.nextInt(4)) { pieces.random(random) }.joinToString(""))
             3 -> EditableBlock.Rule
-            4 -> list(depth = 1)
-            else -> EditableBlock.Quote(List(random.nextInt(4)) { block(depth + 1) })
+            4 -> EditableBlock.Quote(List(random.nextInt(4)) { block(depth + 1) })
+            else -> ListKind.entries.random(random).let { kind ->
+                ItemList(kind, List(random.nextInt(3)) {
+                    EditableListItem(content(), List(random.nextInt(3)) { block(depth + 1) }, checked = kind == ListKind.TASK && random.nextBoolean(), align())
+                })
+            }
         }
         repeat(20_000) {
             val document = EditableDocument(
@@ -125,7 +124,8 @@ class KotlinNoteHtmlTest {
         private fun p(text: String) = p(t(text))
         private fun h(level: Int, vararg content: EditableInline) = Heading(HeadingLevel.of(level)!!, content.toList())
         private fun item(vararg content: EditableInline) = EditableListItem(content.toList())
-        private fun EditableListItem.with(vararg lists: ItemList) = copy(lists = lists.toList())
+        private fun EditableListItem.with(vararg blocks: EditableBlock) = copy(blocks = blocks.toList())
+        private fun EditableBlock.aligned(align: NoteTextAlign) = if (this is Heading) copy(align = align) else (this as Paragraph).copy(align = align)
         private fun ul(vararg items: EditableListItem) = ItemList(ListKind.BULLET, items.toList())
         private fun ol(vararg items: EditableListItem) = ItemList(ListKind.ORDERED, items.toList())
         private fun tasks(vararg items: EditableListItem) = ItemList(ListKind.TASK, items.toList())
@@ -159,6 +159,15 @@ class KotlinNoteHtmlTest {
                 ol(item(t("g")).with(tasks(item(t("h")).done))),
             ),
             "checklists/withNoItems" to listOf(ul(item(t("a")).with(tasks())), tasks()),
+            "items/everyBlock" to listOf(
+                ul(item(t("a")).with(p("b"), h(2, t("c")), quote(p("d"), code("e\n f")), EditableBlock.Rule, ol(item(t("g"))), p()), item().with(p(" h  "))),
+                tasks(item(t("i")).done.with(p("j"), tasks(item(t("k")).with(code("")))), item(t("l")).with(EditableBlock.Rule)),
+            ),
+            "items/listInQuote" to listOf(ol(item(t("a")).with(quote(ul(item(t("b")).with(p("c"))), tasks(item(t("d")).done))))),
+            "items/withNothing" to listOf(ul(item(t("a")).with(quote(), ul(), p("b")))),
+            "align/everyOne" to NoteTextAlign.entries.flatMap { listOf(p("a").aligned(it), h(3, t(" b")).aligned(it)) },
+            "align/inItemsAndQuotes" to listOf(ul(item(t("a")).copy(align = NoteTextAlign.RIGHT).with(p("b").aligned(NoteTextAlign.CENTER))), quote(p().aligned(NoteTextAlign.JUSTIFY))),
+            "align/lastEmptyParagraph" to listOf(p("a"), p().aligned(NoteTextAlign.CENTER)),
             "quotes/everyBlock" to listOf(quote(p("a"), h(2, t("b")), ul(item(t("c")).with(ol(item(t("d"))))), tasks(item(t("e")).done), code("f\n\tg"), EditableBlock.Rule, quote(p("h")), p()), p("i")),
             "quotes/adjacent" to listOf(quote(p("a")), quote(p("b"))),
             "quotes/withNothing" to listOf(p("a"), quote(), quote(quote(ul()))),

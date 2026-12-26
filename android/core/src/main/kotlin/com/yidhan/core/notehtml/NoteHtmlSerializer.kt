@@ -6,7 +6,7 @@ package com.yidhan.core.notehtml
  * part of the schema Android edits. Each rule comes from the web code and is pinned by
  * `web-note-html.json`:
  *
- * - No attributes except a checklist's and a link's, `<br>` with no slash, nothing between tags.
+ * - No attributes except a checklist's, a link's and an alignment's, `<br>` with no slash, nothing between tags.
  * - `&`, `<`, `>` and U+00A0 become `&amp;`, `&lt;`, `&gt;` and `&nbsp;`. Quotes stay. This
  *   is the HTML fragment serialization algorithm, which `getHTML()` and DOMPurify both run.
  * - A link opens first and then the marks in the schema's order, so bold is always outside
@@ -22,8 +22,8 @@ object NoteHtmlSerializer {
     private fun StringBuilder.blocks(blocks: List<EditableBlock>) {
         for (block in blocks) {
             when (block) {
-                is EditableBlock.Paragraph -> element("p") { inline(block.content) }
-                is EditableBlock.Heading -> element("h${block.level.number}") { inline(block.content) }
+                is EditableBlock.Paragraph -> textBlock("p", block.content, block.align)
+                is EditableBlock.Heading -> textBlock("h${block.level.number}", block.content, block.align)
                 is EditableBlock.ItemList -> list(block)
                 is EditableBlock.Quote -> element("blockquote") { blocks(block.blocks) }
                 is EditableBlock.Code -> element("pre") { element("code") { appendHtmlText(block.text) } }
@@ -37,8 +37,8 @@ object NoteHtmlSerializer {
         append(if (isTask) "<ul data-type=\"taskList\">" else if (list.kind == ListKind.BULLET) "<ul>" else "<ol>")
         for (item in list.items) {
             append(if (isTask) taskItemOpen(item.checked) else "<li>")
-            element("p") { inline(item.content) }
-            item.lists.forEach { list(it) }
+            textBlock("p", item.content, item.align)
+            blocks(item.blocks)
             append(if (isTask) "</div></li>" else "</li>")
         }
         append(if (list.kind == ListKind.ORDERED) "</ol>" else "</ul>")
@@ -50,6 +50,14 @@ object NoteHtmlSerializer {
 
     /** What Android saves: the save rules applied, then serialized. Every save goes through here. */
     fun serializeForSave(document: EditableDocument): String = serialize(document.applyingSaveRules())
+
+    private fun StringBuilder.textBlock(tag: String, content: List<EditableInline>, align: NoteTextAlign?) {
+        append('<').append(tag)
+        if (align != null) append(" style=\"").append(align.style).append('"')
+        append('>')
+        inline(content)
+        append("</").append(tag).append('>')
+    }
 
     private fun StringBuilder.element(tag: String, content: () -> Unit) {
         append('<').append(tag).append('>')
@@ -159,7 +167,7 @@ fun EditableDocument.applyingSaveRules(): EditableDocument {
 }
 
 private fun settling(block: EditableBlock): EditableBlock? = when (block) {
-    is EditableBlock.Paragraph -> EditableBlock.Paragraph(settlingSpaces(block.content))
+    is EditableBlock.Paragraph -> block.copy(content = settlingSpaces(block.content))
     is EditableBlock.Heading -> block.copy(content = settlingSpaces(block.content))
     is EditableBlock.ItemList -> settlingList(block)
     is EditableBlock.Quote -> block.blocks.mapNotNull(::settling).takeIf { it.isNotEmpty() }?.let(EditableBlock::Quote)
@@ -174,7 +182,7 @@ private fun settlingCode(char: Char): Char = when {
 }
 
 private fun settlingList(list: EditableBlock.ItemList): EditableBlock.ItemList? =
-    list.copy(items = list.items.map { it.copy(content = settlingSpaces(it.content), lists = it.lists.mapNotNull(::settlingList)) })
+    list.copy(items = list.items.map { it.copy(content = settlingSpaces(it.content), blocks = it.blocks.mapNotNull(::settling)) })
         .takeIf { it.items.isNotEmpty() }
 
 private fun settlingSpaces(content: List<EditableInline>): List<EditableInline> {

@@ -8,10 +8,13 @@ import android.widget.EditText
 import android.widget.ScrollView
 import com.yidhan.core.editor.EditorBlock
 import com.yidhan.core.editor.EditorSave
+import com.yidhan.core.editor.ListLevel
 import com.yidhan.core.editor.MarkBits
 import com.yidhan.core.editor.NoteOpening
+import com.yidhan.core.editor.QuoteLevel
 import com.yidhan.core.editor.openNote
 import com.yidhan.core.notehtml.ListKind
+import com.yidhan.core.notehtml.NoteTextAlign
 import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -93,23 +96,25 @@ internal fun assertSpansAreClean(view: NoteEditText) {
         }
     }
     assertEquals(text.indices.filter { text[it] == '\t' }, text.getSpans(0, text.length, TabSpan::class.java).map(text::getSpanStart).sorted())
-    val paths = spans.map { (it.block as? EditorBlock.Item)?.path }
+    val aligned = spans.filter { it.block.align != null && it.block.align != NoteTextAlign.JUSTIFY && !it.isEmpty }.map { text.getSpanStart(it) to text.getSpanEnd(it) }
+    assertEquals(aligned, text.getSpans(0, text.length, AlignSpan::class.java).map { text.getSpanStart(it) to text.getSpanEnd(it) }.sortedBy { it.first })
+    val blocks = spans.map { it.block }
     spans.forEachIndexed { i, span ->
-        val next = spans.getOrNull(i + 1)?.block
-        fun shared(other: EditorBlock?) = other?.quotes.orEmpty().zip(span.block.quotes).takeWhile { (a, b) -> a == b }.size
-        val alone = BlockSpan.Place(
-            indent = view.style.indentAround(span.block),
-            gap = next?.let { view.style.gapBetween(span.block, it) }?.takeIf { it != view.style.blockGap },
-            quotesAbove = shared(spans.getOrNull(i - 1)?.block), quotesBelow = shared(next),
+        val block = span.block
+        fun quotesSharedWith(other: EditorBlock?) = other?.places.orEmpty().zip(block.places).takeWhile { (a, b) -> a == b }.count { it.first is QuoteLevel }
+        val around = block.places.indices.map { block.places.take(it + 1) }
+        val indents = around.map { places -> view.style.indent(places, blocks.count { it is EditorBlock.Item && it.places == places }) }
+        // Of each list around it, the item it is in is the last one that started. Its own item does not count for one that starts it.
+        val items = around.filter { it.last() is ListLevel }.map { places -> blocks.take(i + 1).last { it is EditorBlock.Item && it.places == places } as EditorBlock.Item }
+        val place = BlockSpan.Place(
+            number = if (block is EditorBlock.Item && block.kind == ListKind.ORDERED) blocks.take(i + 1).count { it is EditorBlock.Item && it.places == block.places } else 0,
+            indent = indents.sum() + view.style.boxIndent(block),
+            gap = blocks.getOrNull(i + 1)?.let { view.style.gapBetween(block, it) }?.takeIf { it != view.style.blockGap },
+            tickedAround = items.count { it.checked && it !== block },
+            bars = around.indices.filter { around[it].last() is QuoteLevel }.map { indents.take(it).sum() },
+            quotesAbove = quotesSharedWith(blocks.getOrNull(i - 1)), quotesBelow = quotesSharedWith(blocks.getOrNull(i + 1)),
         )
-        val path = paths[i] ?: return@forEachIndexed assertEquals(alone, span.place, "paragraph $i")
-        val lists = path.indices.map { path.take(it + 1) }
-        val indent = lists.sumOf { list -> view.style.indent(list, paths.count { it == list }) }
-        // The items it is nested in: of each list around it, the last one before it.
-        val around = lists.dropLast(1).map { list -> spans[paths.take(i).lastIndexOf(list)].block as EditorBlock.Item }
-        val gap = paths.getOrNull(i + 1)?.takeIf { it.first() == path.first() }?.let { view.style.gapBetween(path, it) } ?: alone.gap
-        val number = if (path.last().kind == ListKind.ORDERED) paths.take(i + 1).count { it == path } else 0
-        assertEquals(alone.copy(number = number, indent = alone.indent + indent, gap = gap, tickedAround = around.count { it.checked }), span.place, "item $i")
+        assertEquals(place, span.place, "paragraph $i")
     }
 }
 

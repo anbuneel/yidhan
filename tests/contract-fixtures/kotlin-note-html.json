@@ -106,6 +106,36 @@
       "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e613c2f703e3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e623c2f703e3c756c3e3c6c693e3c703e633c2f703e3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e643c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c2f6469763e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e653c2f703e3c2f6c693e3c2f6f6c3e3c2f6469763e3c2f6c693e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e663c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e673c2f703e3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e683c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
     },
     {
+      "name": "items/everyBlock",
+      "html": "<ul><li><p>a</p><p>b</p><h2>c</h2><blockquote><p>d</p><pre><code>e\u000a f</code></pre></blockquote><hr><ol><li><p>g</p></li></ol><p></p></li><li><p></p><p>&nbsp;h &nbsp;</p></li></ul><ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>i</p><p>j</p><ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>k</p><pre><code></code></pre></div></li></ul></div></li><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>l</p><hr></div></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c703e623c2f703e3c68323e633c2f68323e3c626c6f636b71756f74653e3c703e643c2f703e3c7072653e3c636f64653e650a20663c2f636f64653e3c2f7072653e3c2f626c6f636b71756f74653e3c68723e3c6f6c3e3c6c693e3c703e673c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e3c2f6c693e3c6c693e3c703e3c2f703e3c703e266e6273703b6820266e6273703b3c2f703e3c2f6c693e3c2f756c3e3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e693c2f703e3c703e6a3c2f703e3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e6b3c2f703e3c7072653e3c636f64653e3c2f636f64653e3c2f7072653e3c2f6469763e3c2f6c693e3c2f756c3e3c2f6469763e3c2f6c693e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e6c3c2f703e3c68723e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "items/listInQuote",
+      "html": "<ol><li><p>a</p><blockquote><ul><li><p>b</p><p>c</p></li></ul><ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>d</p></div></li></ul></blockquote></li></ol><p></p>",
+      "htmlUtf8Hex": "3c6f6c3e3c6c693e3c703e613c2f703e3c626c6f636b71756f74653e3c756c3e3c6c693e3c703e623c2f703e3c703e633c2f703e3c2f6c693e3c2f756c3e3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e643c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c2f626c6f636b71756f74653e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "items/withNothing",
+      "html": "<ul><li><p>a</p><p>b</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "align/everyOne",
+      "html": "<p style=\"text-align: left;\">a</p><h3 style=\"text-align: left;\">&nbsp;b</h3><p style=\"text-align: right;\">a</p><h3 style=\"text-align: right;\">&nbsp;b</h3><p style=\"text-align: center;\">a</p><h3 style=\"text-align: center;\">&nbsp;b</h3><p style=\"text-align: justify;\">a</p><h3 style=\"text-align: justify;\">&nbsp;b</h3><p></p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a206c6566743b223e613c2f703e3c6833207374796c653d22746578742d616c69676e3a206c6566743b223e266e6273703b623c2f68333e3c70207374796c653d22746578742d616c69676e3a2072696768743b223e613c2f703e3c6833207374796c653d22746578742d616c69676e3a2072696768743b223e266e6273703b623c2f68333e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e3c6833207374796c653d22746578742d616c69676e3a2063656e7465723b223e266e6273703b623c2f68333e3c70207374796c653d22746578742d616c69676e3a206a7573746966793b223e613c2f703e3c6833207374796c653d22746578742d616c69676e3a206a7573746966793b223e266e6273703b623c2f68333e3c703e3c2f703e"
+    },
+    {
+      "name": "align/inItemsAndQuotes",
+      "html": "<ul><li><p style=\"text-align: right;\">a</p><p style=\"text-align: center;\">b</p></li></ul><blockquote><p style=\"text-align: justify;\"></p></blockquote><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c70207374796c653d22746578742d616c69676e3a2072696768743b223e613c2f703e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f703e3c2f6c693e3c2f756c3e3c626c6f636b71756f74653e3c70207374796c653d22746578742d616c69676e3a206a7573746966793b223e3c2f703e3c2f626c6f636b71756f74653e3c703e3c2f703e"
+    },
+    {
+      "name": "align/lastEmptyParagraph",
+      "html": "<p>a</p><p style=\"text-align: center;\"></p>",
+      "htmlUtf8Hex": "3c703e613c2f703e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e3c2f703e"
+    },
+    {
       "name": "quotes/everyBlock",
       "html": "<blockquote><p>a</p><h2>b</h2><ul><li><p>c</p><ol><li><p>d</p></li></ol></li></ul><ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>e</p></div></li></ul><pre><code>f\u000a\u0009g</code></pre><hr><blockquote><p>h</p></blockquote><p></p></blockquote><p>i</p>",
       "htmlUtf8Hex": "3c626c6f636b71756f74653e3c703e613c2f703e3c68323e623c2f68323e3c756c3e3c6c693e3c703e633c2f703e3c6f6c3e3c6c693e3c703e643c2f703e3c2f6c693e3c2f6f6c3e3c2f6c693e3c2f756c3e3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e653c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c7072653e3c636f64653e660a09673c2f636f64653e3c2f7072653e3c68723e3c626c6f636b71756f74653e3c703e683c2f703e3c2f626c6f636b71756f74653e3c703e3c2f703e3c2f626c6f636b71756f74653e3c703e693c2f703e"
@@ -427,8 +457,8 @@
     },
     {
       "name": "typed/pastedText",
-      "html": "<ul><li><p>aone</p></li><li><p>&nbsp;two &nbsp;<em>three</em></p></li><li><p>b</p></li></ul><p></p>",
-      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e616f6e653c2f703e3c2f6c693e3c6c693e3c703e266e6273703b74776f20266e6273703b3c656d3e74687265653c2f656d3e3c2f703e3c2f6c693e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+      "html": "<ul><li><p>aone</p><p>&nbsp;two &nbsp;<em>three</em></p><p>b</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e616f6e653c2f703e3c703e266e6273703b74776f20266e6273703b3c656d3e74687265653c2f656d3e3c2f703e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
       "name": "corpus/spike/paragraph",
@@ -569,6 +599,16 @@
       "name": "corpus/spike/horizontalRule",
       "html": "<p>a</p><hr><p>b</p>",
       "htmlUtf8Hex": "3c703e613c2f703e3c68723e3c703e623c2f703e"
+    },
+    {
+      "name": "corpus/spike/textAlign",
+      "html": "<p style=\"text-align: center;\">centred</p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e63656e747265643c2f703e"
+    },
+    {
+      "name": "corpus/spike/twoParagraphItem",
+      "html": "<ul><li><p>one</p><p>two</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e6f6e653c2f703e3c703e74776f3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
       "name": "corpus/node/paragraph",
@@ -744,6 +784,61 @@
       "name": "corpus/mark/javascriptLinkDroppedByEditor",
       "html": "<p>x</p>",
       "htmlUtf8Hex": "3c703e783c2f703e"
+    },
+    {
+      "name": "corpus/align/p-left",
+      "html": "<p style=\"text-align: left;\">aligned</p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a206c6566743b223e616c69676e65643c2f703e"
+    },
+    {
+      "name": "corpus/align/h1-left",
+      "html": "<h1 style=\"text-align: left;\">aligned</h1><p></p>",
+      "htmlUtf8Hex": "3c6831207374796c653d22746578742d616c69676e3a206c6566743b223e616c69676e65643c2f68313e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/align/p-center",
+      "html": "<p style=\"text-align: center;\">aligned</p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e616c69676e65643c2f703e"
+    },
+    {
+      "name": "corpus/align/h1-center",
+      "html": "<h1 style=\"text-align: center;\">aligned</h1><p></p>",
+      "htmlUtf8Hex": "3c6831207374796c653d22746578742d616c69676e3a2063656e7465723b223e616c69676e65643c2f68313e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/align/p-right",
+      "html": "<p style=\"text-align: right;\">aligned</p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2072696768743b223e616c69676e65643c2f703e"
+    },
+    {
+      "name": "corpus/align/h1-right",
+      "html": "<h1 style=\"text-align: right;\">aligned</h1><p></p>",
+      "htmlUtf8Hex": "3c6831207374796c653d22746578742d616c69676e3a2072696768743b223e616c69676e65643c2f68313e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/align/p-justify",
+      "html": "<p style=\"text-align: justify;\">aligned</p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a206a7573746966793b223e616c69676e65643c2f703e"
+    },
+    {
+      "name": "corpus/align/h1-justify",
+      "html": "<h1 style=\"text-align: justify;\">aligned</h1><p></p>",
+      "htmlUtf8Hex": "3c6831207374796c653d22746578742d616c69676e3a206a7573746966793b223e616c69676e65643c2f68313e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/align/h2-center",
+      "html": "<h2 style=\"text-align: center;\">aligned</h2><p></p>",
+      "htmlUtf8Hex": "3c6832207374796c653d22746578742d616c69676e3a2063656e7465723b223e616c69676e65643c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/align/h3-right",
+      "html": "<h3 style=\"text-align: right;\">aligned</h3><p></p>",
+      "htmlUtf8Hex": "3c6833207374796c653d22746578742d616c69676e3a2072696768743b223e616c69676e65643c2f68333e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/mixed/everything",
+      "html": "<h1>Title</h1><p>Some <strong>bold</strong>, <em>italic</em>, <u>under</u>, <s>struck</s>, <code>code</code>, <mark>marked</mark> and <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">a link</a>.</p><ul><li><p>bullet</p></li></ul><ol><li><p>ordered</p></li></ol><ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>task</p></div></li></ul><blockquote><p>quote</p></blockquote><pre><code>code</code></pre><hr><p style=\"text-align: center;\">centred</p>",
+      "htmlUtf8Hex": "3c68313e5469746c653c2f68313e3c703e536f6d65203c7374726f6e673e626f6c643c2f7374726f6e673e2c203c656d3e6974616c69633c2f656d3e2c203c753e756e6465723c2f753e2c203c733e73747275636b3c2f733e2c203c636f64653e636f64653c2f636f64653e2c203c6d61726b3e6d61726b65643c2f6d61726b3e20616e64203c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e61206c696e6b3c2f613e2e3c2f703e3c756c3e3c6c693e3c703e62756c6c65743c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e6f7264657265643c2f703e3c2f6c693e3c2f6f6c3e3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e7461736b3c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c626c6f636b71756f74653e3c703e71756f74653c2f703e3c2f626c6f636b71756f74653e3c7072653e3c636f64653e636f64653c2f636f64653e3c2f7072653e3c68723e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e63656e747265643c2f703e"
     },
     {
       "name": "corpus/nested/link-bold",
@@ -1171,6 +1266,11 @@
       "htmlUtf8Hex": "3c756c3e3c6c693e3c703e3c2f703e3c2f6c693e3c2f756c3e3c68323e686561643c2f68323e3c703e3c2f703e"
     },
     {
+      "name": "corpus/refuse/blockquoteInListItem",
+      "html": "<ul><li><p>a</p><blockquote><p>b</p></blockquote></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c626c6f636b71756f74653e3c703e623c2f703e3c2f626c6f636b71756f74653e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
       "name": "corpus/mixed/codeMarkWithQuote",
       "html": "<p><code>a</code></p><blockquote><p>q</p></blockquote><p></p>",
       "htmlUtf8Hex": "3c703e3c636f64653e613c2f636f64653e3c2f703e3c626c6f636b71756f74653e3c703e713c2f703e3c2f626c6f636b71756f74653e3c703e3c2f703e"
@@ -1184,6 +1284,16 @@
       "name": "corpus/mixed/strikeWithRule",
       "html": "<p><s>a</s></p><hr><p>b</p>",
       "htmlUtf8Hex": "3c703e3c733e613c2f733e3c2f703e3c68723e3c703e623c2f703e"
+    },
+    {
+      "name": "corpus/refuse/underlineAligned",
+      "html": "<p style=\"text-align: center;\"><u>a</u></p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e3c753e613c2f753e3c2f703e"
+    },
+    {
+      "name": "corpus/refuse/marksInATwoParagraphItem",
+      "html": "<ul><li><p><u>a</u></p><p><code>b</code></p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e3c753e613c2f753e3c2f703e3c703e3c636f64653e623c2f636f64653e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
       "name": "corpus/nested/orderedInBullet",
@@ -1266,6 +1376,31 @@
       "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e613c2f703e3c756c3e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
+      "name": "corpus/nested/paragraphAfterNestedList",
+      "html": "<ul><li><p>a</p><ul><li><p>b</p></li></ul><p>c</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c756c3e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/twoParagraphsThenList",
+      "html": "<ul><li><p>a</p><p>b</p><ul><li><p>c</p></li></ul></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c703e623c2f703e3c756c3e3c6c693e3c703e633c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/twoParagraphsInNestedItem",
+      "html": "<ul><li><p>a</p><ul><li><p>b</p><p>c</p></li></ul></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c756c3e3c6c693e3c703e623c2f703e3c703e633c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/blockquoteInNestedItem",
+      "html": "<ul><li><p>a</p><ul><li><p>b</p><blockquote><p>q</p></blockquote></li></ul></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c756c3e3c6c693e3c703e623c2f703e3c626c6f636b71756f74653e3c703e713c2f703e3c2f626c6f636b71756f74653e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/headingAfterNestedList",
+      "html": "<ul><li><p>a</p><ul><li><p>b</p></li></ul><h2>h</h2></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c756c3e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c68323e683c2f68323e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
       "name": "corpus/nested/linkInNestedItem",
       "html": "<ul><li><p>a</p><ul><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">b</a></p></li></ul></li></ul><p></p>",
       "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c756c3e3c6c693e3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e623c2f613e3c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
@@ -1276,9 +1411,19 @@
       "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c756c3e3c6c693e3c703e3c636f64653e623c2f636f64653e3c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
+      "name": "corpus/nested/codeBlockInNestedItem",
+      "html": "<ul><li><p>a</p><ul><li><p>b</p><pre><code>c</code></pre></li></ul></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c756c3e3c6c693e3c703e623c2f703e3c7072653e3c636f64653e633c2f636f64653e3c2f7072653e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
       "name": "corpus/nested/underlineInNestedItem",
       "html": "<ul><li><p>a</p><ul><li><p><u>b</u></p></li></ul></li></ul><p></p>",
       "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c756c3e3c6c693e3c703e3c753e623c2f753e3c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/nested/alignedNestedItem",
+      "html": "<ul><li><p>a</p><ul><li><p style=\"text-align: center;\">b</p></li></ul></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c756c3e3c6c693e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
       "name": "corpus/list/returnInsideItem",
@@ -1986,6 +2131,16 @@
       "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e613c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c753e753c2f753e3c2f703e"
     },
     {
+      "name": "corpus/checklist/withAlignedParagraph",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>a</p></div></li></ul><p style=\"text-align: center;\">c</p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e613c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e633c2f703e"
+    },
+    {
+      "name": "corpus/checklist/withTwoParagraphItem",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>a</p></div></li></ul><ul><li><p>b</p><p>c</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e613c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c756c3e3c6c693e3c703e623c2f703e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
       "name": "corpus/checklist/linkInTaskItem",
       "html": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">a</a></p></div></li></ul><p></p>",
       "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e613c2f613e3c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
@@ -2004,6 +2159,31 @@
       "name": "corpus/checklist/strikeInTaskItem",
       "html": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p><s>a</s></p></div></li></ul><p></p>",
       "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e3c733e613c2f733e3c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/checklist/alignedTaskItem",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p style=\"text-align: right;\">a</p></div></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c70207374796c653d22746578742d616c69676e3a2072696768743b223e613c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/checklist/twoParagraphsInTaskItem",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>a</p><p>b</p></div></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e613c2f703e3c703e623c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/checklist/paragraphAfterTaskSublist",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>a</p><ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>b</p></div></li></ul><p>c</p></div></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e613c2f703e3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e623c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e633c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/checklist/quoteInTaskItem",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>a</p><blockquote><p>q</p></blockquote></div></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e613c2f703e3c626c6f636b71756f74653e3c703e713c2f703e3c2f626c6f636b71756f74653e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/checklist/codeBlockInNestedTaskItem",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>a</p><ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>b</p><pre><code>c</code></pre></div></li></ul></div></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e613c2f703e3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e623c2f703e3c7072653e3c636f64653e633c2f636f64653e3c2f7072653e3c2f6469763e3c2f6c693e3c2f756c3e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
       "name": "corpus/checklist/linkInTaskItemInBullet",
@@ -2741,6 +2921,16 @@
       "htmlUtf8Hex": "3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e3c68723e3c703e3c2f703e"
     },
     {
+      "name": "corpus/link/aligned",
+      "html": "<p style=\"text-align: center;\"><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e"
+    },
+    {
+      "name": "corpus/link/inATwoParagraphItem",
+      "html": "<ul><li><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p><p>y</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e3c703e793c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
       "name": "corpus/link/inBlockquote",
       "html": "<blockquote><p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a></p></blockquote><p></p>",
       "htmlUtf8Hex": "3c626c6f636b71756f74653e3c703e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e783c2f613e3c2f703e3c2f626c6f636b71756f74653e3c703e3c2f703e"
@@ -2984,6 +3174,16 @@
       "name": "corpus/quote/marksAndLink",
       "html": "<blockquote><p><strong>b</strong> <em>i</em> <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">l</a></p></blockquote><p></p>",
       "htmlUtf8Hex": "3c626c6f636b71756f74653e3c703e3c7374726f6e673e623c2f7374726f6e673e203c656d3e693c2f656d3e203c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e6c3c2f613e3c2f703e3c2f626c6f636b71756f74653e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/quote/alignedParagraphInside",
+      "html": "<blockquote><p style=\"text-align: center;\">c</p></blockquote><p></p>",
+      "htmlUtf8Hex": "3c626c6f636b71756f74653e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e633c2f703e3c2f626c6f636b71756f74653e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/quote/twoParagraphItemInside",
+      "html": "<blockquote><ul><li><p>a</p><p>b</p></li></ul></blockquote><p></p>",
+      "htmlUtf8Hex": "3c626c6f636b71756f74653e3c756c3e3c6c693e3c703e613c2f703e3c703e623c2f703e3c2f6c693e3c2f756c3e3c2f626c6f636b71756f74653e3c703e3c2f703e"
     },
     {
       "name": "corpus/rule/first",
@@ -3456,9 +3656,104 @@
       "htmlUtf8Hex": "3c703e783c2f703e3c703e5f5f5f3c2f703e3c703e7a3c2f703e"
     },
     {
+      "name": "corpus/alignForm/leftIsWritten",
+      "html": "<p style=\"text-align: left;\">a</p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a206c6566743b223e613c2f703e"
+    },
+    {
+      "name": "corpus/alignForm/everyValueInOneNote",
+      "html": "<h1 style=\"text-align: left;\">a</h1><h2 style=\"text-align: center;\">b</h2><h3 style=\"text-align: right;\">c</h3><p style=\"text-align: justify;\">d</p>",
+      "htmlUtf8Hex": "3c6831207374796c653d22746578742d616c69676e3a206c6566743b223e613c2f68313e3c6832207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f68323e3c6833207374796c653d22746578742d616c69676e3a2072696768743b223e633c2f68333e3c70207374796c653d22746578742d616c69676e3a206a7573746966793b223e643c2f703e"
+    },
+    {
+      "name": "corpus/alignForm/emptyHeadingLast",
+      "html": "<h2 style=\"text-align: right;\"></h2><p></p>",
+      "htmlUtf8Hex": "3c6832207374796c653d22746578742d616c69676e3a2072696768743b223e3c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/alignForm/inQuote",
+      "html": "<blockquote><p style=\"text-align: justify;\">a</p><h2 style=\"text-align: center;\">h</h2></blockquote><p></p>",
+      "htmlUtf8Hex": "3c626c6f636b71756f74653e3c70207374796c653d22746578742d616c69676e3a206a7573746966793b223e613c2f703e3c6832207374796c653d22746578742d616c69676e3a2063656e7465723b223e683c2f68323e3c2f626c6f636b71756f74653e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/alignForm/inListItem",
+      "html": "<ol><li><p style=\"text-align: right;\">a</p><ol><li><p style=\"text-align: center;\">b</p></li></ol></li></ol><p></p>",
+      "htmlUtf8Hex": "3c6f6c3e3c6c693e3c70207374796c653d22746578742d616c69676e3a2072696768743b223e613c2f703e3c6f6c3e3c6c693e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f703e3c2f6c693e3c2f6f6c3e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/alignForm/listItemLast",
+      "html": "<ul><li><p style=\"text-align: center;\">a</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/alignForm/withMarksAndBreaks",
+      "html": "<p style=\"text-align: center;\"><strong>a</strong><br><em>b</em></p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e3c7374726f6e673e613c2f7374726f6e673e3c62723e3c656d3e623c2f656d3e3c2f703e"
+    },
+    {
+      "name": "corpus/alignForm/importNoSpace",
+      "html": "<p style=\"text-align: center;\">a</p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e"
+    },
+    {
+      "name": "corpus/alignForm/importUpperCase",
+      "html": "<h2 style=\"text-align: right;\">a</h2><p></p>",
+      "htmlUtf8Hex": "3c6832207374796c653d22746578742d616c69676e3a2072696768743b223e613c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/centerTogglesOff",
+      "html": "<p style=\"text-align: center;\">ab</p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/centerOverRight",
+      "html": "<p style=\"text-align: right;\">ab</p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2072696768743b223e61623c2f703e"
+    },
+    {
       "name": "corpus/alignEdit/centerInQuote",
       "html": "<blockquote><p>a</p></blockquote><p></p>",
       "htmlUtf8Hex": "3c626c6f636b71756f74653e3c703e613c2f703e3c2f626c6f636b71756f74653e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/centerSelectionMixed",
+      "html": "<p>a</p><p style=\"text-align: center;\">b</p><h2>c</h2><p></p>",
+      "htmlUtf8Hex": "3c703e613c2f703e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f703e3c68323e633c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/centerSelectionFirstCentred",
+      "html": "<p style=\"text-align: center;\">a</p><p>b</p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e3c703e623c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/centerSelectionBothCentred",
+      "html": "<p style=\"text-align: center;\">a</p><p style=\"text-align: center;\">b</p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/centerSelectionTwoCentredItems",
+      "html": "<ul><li><p style=\"text-align: center;\">a</p></li><li><p style=\"text-align: center;\">b</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e3c2f6c693e3c6c693e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/centerSelectionIntoCentredQuote",
+      "html": "<p style=\"text-align: center;\">a</p><blockquote><p style=\"text-align: center;\">b</p></blockquote><p></p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e3c626c6f636b71756f74653e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f703e3c2f626c6f636b71756f74653e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/centerSelectionOverCode",
+      "html": "<p style=\"text-align: center;\">abcdef</p><pre><code>x</code></pre><p></p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e6162636465663c2f703e3c7072653e3c636f64653e783c2f636f64653e3c2f7072653e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/centerSelectionOverRule",
+      "html": "<p style=\"text-align: center;\">abcdef</p><hr><p style=\"text-align: center;\">x</p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e6162636465663c2f703e3c68723e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e783c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/centerSelectionInsideOneParagraph",
+      "html": "<p style=\"text-align: center;\">abcdef</p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e6162636465663c2f703e"
     },
     {
       "name": "corpus/alignEdit/shortcutSelectionOverCode",
@@ -3466,9 +3761,344 @@
       "htmlUtf8Hex": "3c703e613c2f703e3c7072653e3c636f64653e783c2f636f64653e3c2f7072653e3c703e623c2f703e"
     },
     {
+      "name": "corpus/alignEdit/returnEndOfHeading",
+      "html": "<h2 style=\"text-align: right;\">ab</h2><p></p>",
+      "htmlUtf8Hex": "3c6832207374796c653d22746578742d616c69676e3a2072696768743b223e61623c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/returnInItem",
+      "html": "<ul><li><p style=\"text-align: center;\">ab</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/returnInTaskItem",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p style=\"text-align: center;\">ab</p></div></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/returnInEmptyItem",
+      "html": "<ul><li><p>a</p></li><li><p style=\"text-align: center;\"></p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/returnInEmptyQuotedParagraph",
+      "html": "<blockquote><p>a</p><p style=\"text-align: center;\"></p></blockquote><p></p>",
+      "htmlUtf8Hex": "3c626c6f636b71756f74653e3c703e613c2f703e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e3c2f703e3c2f626c6f636b71756f74653e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/backspaceJoinsIntoCentred",
+      "html": "<p style=\"text-align: center;\">a</p><p style=\"text-align: right;\">b</p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e3c70207374796c653d22746578742d616c69676e3a2072696768743b223e623c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/backspaceJoinsIntoPlain",
+      "html": "<p>a</p><p style=\"text-align: right;\">b</p>",
+      "htmlUtf8Hex": "3c703e613c2f703e3c70207374796c653d22746578742d616c69676e3a2072696768743b223e623c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/backspaceAfterEmptyParagraph",
+      "html": "<p></p><p style=\"text-align: right;\">b</p>",
+      "htmlUtf8Hex": "3c703e3c2f703e3c70207374796c653d22746578742d616c69676e3a2072696768743b223e623c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/backspaceIntoEmptyCentred",
+      "html": "<p style=\"text-align: center;\"></p><p>b</p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e3c2f703e3c703e623c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/backspaceAfterItem",
+      "html": "<ul><li><p>a</p></li></ul><p style=\"text-align: center;\">b</p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/backspaceAfterQuote",
+      "html": "<blockquote><p>a</p></blockquote><p style=\"text-align: center;\">b</p>",
+      "htmlUtf8Hex": "3c626c6f636b71756f74653e3c703e613c2f703e3c2f626c6f636b71756f74653e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/backspaceCodeAfterCentred",
+      "html": "<p style=\"text-align: center;\">a</p><pre><code>b</code></pre><p></p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e3c7072653e3c636f64653e623c2f636f64653e3c2f7072653e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/backspaceCentredAfterCode",
+      "html": "<pre><code>a</code></pre><p style=\"text-align: center;\">b</p>",
+      "htmlUtf8Hex": "3c7072653e3c636f64653e613c2f636f64653e3c2f7072653e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/selectionAcross",
+      "html": "<p style=\"text-align: center;\">ab</p><p style=\"text-align: right;\">cd</p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f703e3c70207374796c653d22746578742d616c69676e3a2072696768743b223e63643c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/selectionOfEverything",
+      "html": "<p style=\"text-align: center;\">ab</p><p>cd</p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f703e3c703e63643c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/selectionFromStartOfBlock",
+      "html": "<p style=\"text-align: center;\">ab</p><p style=\"text-align: right;\">cd</p><p>e</p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f703e3c70207374796c653d22746578742d616c69676e3a2072696768743b223e63643c2f703e3c703e653c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/paragraphFromHeadingKeepsIt",
+      "html": "<h2 style=\"text-align: center;\">a</h2><p></p>",
+      "htmlUtf8Hex": "3c6832207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/headingInsideOneParagraphKeepsIt",
+      "html": "<p style=\"text-align: center;\">abc</p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e6162633c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/headingOverTwoBlocksDropsIt",
+      "html": "<h1 style=\"text-align: center;\">a</h1><p>b</p>",
+      "htmlUtf8Hex": "3c6831207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f68313e3c703e623c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/paragraphOverTwoBlocksDropsIt",
+      "html": "<h2 style=\"text-align: center;\">a</h2><h2 style=\"text-align: center;\">b</h2><p></p>",
+      "htmlUtf8Hex": "3c6832207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f68323e3c6832207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/tabKeepsIt",
+      "html": "<ul><li><p>a</p></li><li><p style=\"text-align: center;\">b</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/quoteOffKeepsIt",
+      "html": "<blockquote><p style=\"text-align: center;\">a</p></blockquote><p></p>",
+      "htmlUtf8Hex": "3c626c6f636b71756f74653e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e613c2f703e3c2f626c6f636b71756f74653e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/exitCodeAfterCentred",
+      "html": "<p style=\"text-align: center;\">x</p><pre><code>a</code></pre><p></p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e783c2f703e3c7072653e3c636f64653e613c2f636f64653e3c2f7072653e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/quoteRuleKeepsIt",
+      "html": "<p style=\"text-align: center;\"></p>",
+      "htmlUtf8Hex": "3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e3c2f703e"
+    },
+    {
+      "name": "corpus/alignEdit/pasteIntoCentredHeading",
+      "html": "<h2 style=\"text-align: center;\">ab</h2><p></p>",
+      "htmlUtf8Hex": "3c6832207374796c653d22746578742d616c69676e3a2063656e7465723b223e61623c2f68323e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longForm/threeParagraphsInSecondItem",
+      "html": "<ul><li><p>a</p></li><li><p>b</p><p>c</p><p>d</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e623c2f703e3c703e633c2f703e3c703e643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longForm/emptySecondParagraph",
+      "html": "<ul><li><p>a</p><p></p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c703e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longForm/headingAfter",
+      "html": "<ul><li><p>a</p><h2>h</h2></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c68323e683c2f68323e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longForm/codeAfter",
+      "html": "<ul><li><p>a</p><pre><code>c\u000ad</code></pre></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c7072653e3c636f64653e630a643c2f636f64653e3c2f7072653e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longForm/ruleAfter",
+      "html": "<ul><li><p>a</p><hr><p>b</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c68723e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longForm/ruleLast",
+      "html": "<ul><li><p>a</p><hr></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c68723e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longForm/quoteAfter",
+      "html": "<ul><li><p>a</p><blockquote><p>q</p><p>r</p></blockquote></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c626c6f636b71756f74653e3c703e713c2f703e3c703e723c2f703e3c2f626c6f636b71756f74653e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longForm/quoteInQuote",
+      "html": "<ul><li><p>a</p><blockquote><p>q</p><blockquote><p>r</p></blockquote></blockquote></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c626c6f636b71756f74653e3c703e713c2f703e3c626c6f636b71756f74653e3c703e723c2f703e3c2f626c6f636b71756f74653e3c2f626c6f636b71756f74653e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longForm/codeInQuote",
+      "html": "<ul><li><p>a</p><blockquote><pre><code>c</code></pre></blockquote></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c626c6f636b71756f74653e3c7072653e3c636f64653e633c2f636f64653e3c2f7072653e3c2f626c6f636b71756f74653e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longForm/paragraphBetweenLists",
+      "html": "<ul><li><p>a</p><ul><li><p>b</p></li></ul><p>c</p><ul><li><p>d</p></li></ul></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c756c3e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e633c2f703e3c756c3e3c6c693e3c703e643c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longForm/orderedItem",
+      "html": "<ol><li><p>a</p><p>b</p></li></ol><p></p>",
+      "htmlUtf8Hex": "3c6f6c3e3c6c693e3c703e613c2f703e3c703e623c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longForm/taskItem",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>a</p><p>b</p></div></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e613c2f703e3c703e623c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longForm/alignedSecondParagraph",
+      "html": "<ul><li><p>a</p><p style=\"text-align: center;\">b</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c70207374796c653d22746578742d616c69676e3a2063656e7465723b223e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longForm/marksAndLinks",
+      "html": "<ul><li><p>a</p><p><strong>b</strong><br><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">c</a></p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c703e3c7374726f6e673e623c2f7374726f6e673e3c62723e3c61207461726765743d225f626c616e6b222072656c3d226e6f6f70656e6572206e6f72656665727265722220687265663d2268747470733a2f2f6578616d706c652e636f6d223e633c2f613e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longForm/listInQuoteInItem",
+      "html": "<ul><li><p>a</p><blockquote><ul><li><p>b</p></li></ul></blockquote></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c626c6f636b71756f74653e3c756c3e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c2f626c6f636b71756f74653e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longForm/taskListInQuoteInItem",
+      "html": "<ul><li><p>a</p><blockquote><p>q</p><ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>b</p></div></li></ul></blockquote></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c626c6f636b71756f74653e3c703e713c2f703e3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d2266616c73652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f78222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e623c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c2f626c6f636b71756f74653e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/returnMiddleOfSecondParagraph",
+      "html": "<ul><li><p>a</p><p>bc</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c703e62633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/returnMiddleOfFirstParagraph",
+      "html": "<ul><li><p>ab</p><p>c</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/returnInEmptyLastParagraphOfMiddleItem",
+      "html": "<ul><li><p>a</p><p></p></li><li><p>c</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c703e3c2f703e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/returnInEmptyLastParagraphOfNestedItem",
+      "html": "<ul><li><p>a</p><ul><li><p>b</p><p></p></li></ul></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c756c3e3c6c693e3c703e623c2f703e3c703e3c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/returnInEmptyMiddleParagraph",
+      "html": "<ul><li><p>a</p><p></p><p>c</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c703e3c2f703e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/returnInSecondParagraphOfTaskItem",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>a</p><p>bc</p></div></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e613c2f703e3c703e62633c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/returnInEmptyLastParagraphOfTaskItem",
+      "html": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\" disabled=\"\"><span></span></label><div><p>a</p><p></p></div></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c20646174612d747970653d227461736b4c697374223e3c6c6920646174612d636865636b65643d22747275652220646174612d747970653d227461736b4974656d223e3c6c6162656c3e3c696e70757420747970653d22636865636b626f782220636865636b65643d22222064697361626c65643d22223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e613c2f703e3c703e3c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/returnMiddleOfHeading",
+      "html": "<ul><li><p>a</p><h2>hi</h2></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c68323e68693c2f68323e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/returnInCode",
+      "html": "<ul><li><p>a</p><pre><code>c</code></pre></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c7072653e3c636f64653e633c2f636f64653e3c2f7072653e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/returnInQuote",
+      "html": "<ul><li><p>a</p><blockquote><p>bc</p></blockquote></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c626c6f636b71756f74653e3c703e62633c2f703e3c2f626c6f636b71756f74653e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/returnInEmptyLastParagraphOfQuote",
+      "html": "<ul><li><p>a</p><blockquote><p>b</p><p></p></blockquote></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c626c6f636b71756f74653e3c703e623c2f703e3c703e3c2f703e3c2f626c6f636b71756f74653e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/returnInSecondParagraphBeforeNestedList",
+      "html": "<ul><li><p>a</p><p>bc</p><ul><li><p>d</p></li></ul></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c703e62633c2f703e3c756c3e3c6c693e3c703e643c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/returnInParagraphAfterNestedList",
+      "html": "<ul><li><p>a</p><ul><li><p>b</p></li></ul><p>cd</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c756c3e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e63643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/returnOverSelectionAcrossParagraphs",
+      "html": "<ul><li><p>ab</p><p>cd</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c703e63643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/backspaceStartOfItemAfterLongItem",
+      "html": "<ul><li><p>a</p><p>b</p></li><li><p>c</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c703e623c2f703e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/backspaceParagraphAfterLongItem",
+      "html": "<ul><li><p>a</p><p>b</p></li></ul><p>c</p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e633c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/returnOnSelectedRuleAtEndOfNote",
+      "html": "<ul><li><p>a</p><hr><p></p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c68723e3c703e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/backspaceStartOfSecondQuotedParagraph",
+      "html": "<ul><li><p>a</p><blockquote><p>b</p><p>c</p></blockquote></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c626c6f636b71756f74653e3c703e623c2f703e3c703e633c2f703e3c2f626c6f636b71756f74653e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/backspaceOverSelectionIntoNextItem",
+      "html": "<ul><li><p>a</p><p>bc</p></li><li><p>de</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c703e62633c2f703e3c2f6c693e3c6c693e3c703e64653c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/backspaceOverSelectionFromParagraphIntoItem",
+      "html": "<p>xy</p><ul><li><p>a</p><p>b</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c703e78793c2f703e3c756c3e3c6c693e3c703e613c2f703e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/deleteEndOfSecondParagraphBeforeRule",
+      "html": "<ul><li><p>a</p><p>b</p><hr></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c703e623c2f703e3c68723e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/tabInSecondParagraph",
+      "html": "<ul><li><p>a</p></li><li><p>b</p><p>c</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e623c2f703e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longEdit/bulletOverSelectionAcrossParagraphs",
+      "html": "<p>x</p><ul><li><p>a</p><p>b</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c703e783c2f703e3c756c3e3c6c693e3c703e613c2f703e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
       "name": "corpus/longEdit/ruleRuleBeforeTextInFirstParagraph",
       "html": "<ul><li><p>x</p></li></ul><p></p>",
       "htmlUtf8Hex": "3c756c3e3c6c693e3c703e783c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longReview/typeOverSelectionIntoNestedLongItem",
+      "html": "<ul><li><p>ab</p><ul><li><p>cd</p><p>e</p></li></ul></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c756c3e3c6c693e3c703e63643c2f703e3c703e653c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longReview/typeOverSelectionInFirstParagraph",
+      "html": "<ul><li><p>abc</p><p>d</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e6162633c2f703e3c703e643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longReview/typeOverSelectionInSecondParagraph",
+      "html": "<ul><li><p>a</p><p>bcd</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c703e6263643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
       "name": "corpus/longReview/typeOverSelectionIntoShortItem",
@@ -3476,14 +4106,59 @@
       "htmlUtf8Hex": "3c703e78793c2f703e3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
+      "name": "corpus/longReview/backspaceFromListStartIntoOwnParagraph",
+      "html": "<ul><li><p>ab</p><p>cd</p><p>e</p></li><li><p>f</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c703e63643c2f703e3c703e653c2f703e3c2f6c693e3c6c693e3c703e663c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longReview/backspaceFromSecondParagraphStartIntoNextItem",
+      "html": "<ul><li><p>a</p><p>b</p></li><li><p>cd</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c703e623c2f703e3c2f6c693e3c6c693e3c703e63643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longReview/backspaceFromParagraphStartIntoSecondParagraph",
+      "html": "<p>xy</p><ul><li><p>a</p><p>bc</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c703e78793c2f703e3c756c3e3c6c693e3c703e613c2f703e3c703e62633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longReview/backspaceFromListStartIntoLaterItemSecondParagraph",
+      "html": "<ul><li><p>ab</p></li><li><p>c</p><p>de</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c2f6c693e3c6c693e3c703e633c2f703e3c703e64653c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longReview/returnOverWholeLastLongItem",
+      "html": "<ul><li><p>c</p></li><li><p>a</p><p>b</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e633c2f703e3c2f6c693e3c6c693e3c703e613c2f703e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longReview/returnOverWholeLongItemWithNestedList",
+      "html": "<ul><li><p>a</p><p>b</p><ul><li><p>n</p></li></ul></li><li><p>c</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c703e623c2f703e3c756c3e3c6c693e3c703e6e3c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longReview/backspaceOverWholeItemIntoItsHeading",
+      "html": "<ul><li><p>a</p><h2>h</h2></li><li><p>c</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c68323e683c2f68323e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
       "name": "corpus/longReview/returnInEmptyItemSelectingNothing",
       "html": "<ul><li><p>a</p></li><li><p></p></li><li><p>c</p></li></ul><p></p>",
       "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e3c2f703e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
+      "name": "corpus/longReview/returnOverPartOfFirstParagraph",
+      "html": "<ul><li><p>ab</p><p>c</p></li><li><p>d</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e61623c2f703e3c703e633c2f703e3c2f6c693e3c6c693e3c703e643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
       "name": "corpus/longReview/returnOverWholeShortItem",
       "html": "<ul><li><p>a</p></li><li><p>c</p></li></ul><p></p>",
       "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longReview/backspaceIntoLongItemOfNextList",
+      "html": "<ul><li><p>a</p></li></ul><ol><li><p>xy</p><p>z</p></li><li><p>w</p></li></ol><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e78793c2f703e3c703e7a3c2f703e3c2f6c693e3c6c693e3c703e773c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
     },
     {
       "name": "corpus/longReview/backspaceIntoItemWithNestedListOfNextList",
@@ -3496,9 +4171,94 @@
       "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e623c2f703e3c756c3e3c6c693e3c703e6e3c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c6c693e3c703e643c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
     },
     {
+      "name": "corpus/longReview/deleteBeforeListStartingWithLongItem",
+      "html": "<ul><li><p>a</p></li></ul><ol><li><p>b</p><p>c</p></li><li><p>d</p></li></ol><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c6f6c3e3c6c693e3c703e623c2f703e3c703e633c2f703e3c2f6c693e3c6c693e3c703e643c2f703e3c2f6c693e3c2f6f6c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longReview/backspaceAfterQuoteEndingInLongItem",
+      "html": "<blockquote><ul><li><p>a</p><p>b</p></li></ul></blockquote><p>c</p>",
+      "htmlUtf8Hex": "3c626c6f636b71756f74653e3c756c3e3c6c693e3c703e613c2f703e3c703e623c2f703e3c2f6c693e3c2f756c3e3c2f626c6f636b71756f74653e3c703e633c2f703e"
+    },
+    {
+      "name": "corpus/longReview/backspaceAfterListEndingInQuoteInItem",
+      "html": "<ul><li><p>a</p><blockquote><p>b</p></blockquote></li></ul><p>c</p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c626c6f636b71756f74653e3c703e623c2f703e3c2f626c6f636b71756f74653e3c2f6c693e3c2f756c3e3c703e633c2f703e"
+    },
+    {
+      "name": "corpus/longReview/backspaceAfterQuoteEndingInItemWithHeading",
+      "html": "<blockquote><ul><li><p>a</p><h2>b</h2></li></ul></blockquote><p>c</p>",
+      "htmlUtf8Hex": "3c626c6f636b71756f74653e3c756c3e3c6c693e3c703e613c2f703e3c68323e623c2f68323e3c2f6c693e3c2f756c3e3c2f626c6f636b71756f74653e3c703e633c2f703e"
+    },
+    {
+      "name": "corpus/longReview/backspaceAfterListEndingInQuotedHeadingInItem",
+      "html": "<ul><li><p>a</p><blockquote><h2>b</h2></blockquote></li></ul><p>c</p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c626c6f636b71756f74653e3c68323e623c2f68323e3c2f626c6f636b71756f74653e3c2f6c693e3c2f756c3e3c703e633c2f703e"
+    },
+    {
+      "name": "corpus/longReview/backspaceAfterListEndingInQuoteInItemInQuote",
+      "html": "<blockquote><ul><li><p>a</p><blockquote><p>b</p></blockquote></li></ul><p>c</p></blockquote><p></p>",
+      "htmlUtf8Hex": "3c626c6f636b71756f74653e3c756c3e3c6c693e3c703e613c2f703e3c626c6f636b71756f74653e3c703e623c2f703e3c2f626c6f636b71756f74653e3c2f6c693e3c2f756c3e3c703e633c2f703e3c2f626c6f636b71756f74653e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longReview/backspaceAfterListEndingInQuotedCodeInItem",
+      "html": "<ul><li><p>a</p><blockquote><pre><code>b</code></pre></blockquote></li></ul><p>c</p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c626c6f636b71756f74653e3c7072653e3c636f64653e623c2f636f64653e3c2f7072653e3c2f626c6f636b71756f74653e3c2f6c693e3c2f756c3e3c703e633c2f703e"
+    },
+    {
+      "name": "corpus/longReview/backspaceAfterLongItemInQuote",
+      "html": "<blockquote><ul><li><p>a</p><p>b</p></li></ul><p>c</p></blockquote><p></p>",
+      "htmlUtf8Hex": "3c626c6f636b71756f74653e3c756c3e3c6c693e3c703e613c2f703e3c703e623c2f703e3c2f6c693e3c2f756c3e3c703e633c2f703e3c2f626c6f636b71756f74653e3c703e3c2f703e"
+    },
+    {
       "name": "corpus/longReview/backspaceAfterShortItemInQuote",
       "html": "<blockquote><ul><li><p>a</p></li></ul><p>c</p></blockquote><p></p>",
       "htmlUtf8Hex": "3c626c6f636b71756f74653e3c756c3e3c6c693e3c703e613c2f703e3c2f6c693e3c2f756c3e3c703e633c2f703e3c2f626c6f636b71756f74653e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longReview/backspaceAfterQuoteInItem",
+      "html": "<ul><li><p>a</p><blockquote><p>b</p></blockquote><p>c</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c626c6f636b71756f74653e3c703e623c2f703e3c2f626c6f636b71756f74653e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longReview/backspaceEmptyAfterQuoteInItem",
+      "html": "<ul><li><p>a</p><blockquote><p>b</p></blockquote><p></p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c626c6f636b71756f74653e3c703e623c2f703e3c2f626c6f636b71756f74653e3c703e3c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longReview/backspaceFromParagraphStartToEndOfMiddleBlock",
+      "html": "<p>xy</p><ul><li><p>a</p><p>bc</p><p>d</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c703e78793c2f703e3c756c3e3c6c693e3c703e613c2f703e3c703e62633c2f703e3c703e643c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longReview/typeIntoSecondBlockBeforeNestedList",
+      "html": "<p>xy</p><ul><li><p>a</p><p>bc</p><ul><li><p>n</p></li></ul></li></ul><p></p>",
+      "htmlUtf8Hex": "3c703e78793c2f703e3c756c3e3c6c693e3c703e613c2f703e3c703e62633c2f703e3c756c3e3c6c693e3c703e6e3c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longReview/quoteFromParagraphToNestedListAfterBlock",
+      "html": "<p>x</p><ul><li><p>a</p><p>b</p><ul><li><p>n</p></li></ul></li></ul><p></p>",
+      "htmlUtf8Hex": "3c703e783c2f703e3c756c3e3c6c693e3c703e613c2f703e3c703e623c2f703e3c756c3e3c6c693e3c703e6e3c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longReview/quoteFromNestedListAfterBlockToParagraph",
+      "html": "<ul><li><p>a</p><p>b</p><ul><li><p>n</p></li></ul></li></ul><p>y</p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c703e623c2f703e3c756c3e3c6c693e3c703e6e3c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e793c2f703e"
+    },
+    {
+      "name": "corpus/longReview/deleteEndOfQuoteInItemBeforeNextItem",
+      "html": "<ul><li><p>a</p><blockquote><p>b</p></blockquote></li><li><p>c</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c626c6f636b71756f74653e3c703e623c2f703e3c2f626c6f636b71756f74653e3c2f6c693e3c6c693e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longReview/quoteOverTwoBlocksOfOneItem",
+      "html": "<ul><li><p>a</p><p>b</p><p>c</p></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c703e623c2f703e3c703e633c2f703e3c2f6c693e3c2f756c3e3c703e3c2f703e"
+    },
+    {
+      "name": "corpus/longReview/deleteEndOfQuoteBeforeNestedList",
+      "html": "<ul><li><p>a</p><blockquote><p>b</p></blockquote><ul><li><p>c</p></li></ul></li></ul><p></p>",
+      "htmlUtf8Hex": "3c756c3e3c6c693e3c703e613c2f703e3c626c6f636b71756f74653e3c703e623c2f703e3c2f626c6f636b71756f74653e3c756c3e3c6c693e3c703e633c2f703e3c2f6c693e3c2f756c3e3c2f6c693e3c2f756c3e3c703e3c2f703e"
     },
     {
       "name": "corpus/longReview/pasteOnParkedRuleBeforeEmptyLast",

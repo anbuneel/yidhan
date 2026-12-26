@@ -12,6 +12,8 @@ import com.yidhan.app.R
 import com.yidhan.app.renderer.ReadingFonts
 import com.yidhan.core.editor.EditorBlock
 import com.yidhan.core.editor.ListLevel
+import com.yidhan.core.editor.Place
+import com.yidhan.core.editor.QuoteLevel
 import com.yidhan.core.notehtml.HeadingLevel
 import com.yidhan.core.notehtml.ListKind
 import kotlin.math.ceil
@@ -80,7 +82,7 @@ internal class EditorStyle(
         }
         is EditorBlock.Code -> Letters.CODE
         is EditorBlock.Rule -> Letters.BODY
-        is EditorBlock.Paragraph, is EditorBlock.Item -> if (block.quotes.isEmpty()) Letters.BODY else Letters.QUOTE
+        is EditorBlock.Paragraph, is EditorBlock.Item -> if (block.isQuoted) Letters.QUOTE else Letters.BODY
     }
 
     private val codeFaces = listOf(R.font.courier_prime_regular, R.font.courier_prime_bold).map(context.resources::getFont)
@@ -123,15 +125,6 @@ internal class EditorStyle(
     /** Between a marker and its text. */
     fun markerGap(kind: ListKind) = if (kind == ListKind.TASK) boxGap else markerGap
 
-    /** The space below an item with the path [path], when the item right after it has the path [next]. */
-    fun gapBetween(path: List<ListLevel>, next: List<ListLevel>): Int {
-        val shared = path.zip(next).takeWhile { (a, b) -> a == b }.size
-        // A list's own margin. It is smaller for a checklist inside another.
-        fun margin(lists: List<ListLevel>) = lists.getOrNull(shared)?.let { if (it.isTask && lists.take(shared).any(ListLevel::isTask)) 4f else 12f } ?: 0f
-        val item = if (next.size > shared) 0f else if (next.last().isTask) 5.6f else 4f
-        return (em * maxOf(item, margin(path), margin(next)) / 19.2f).roundToInt()
-    }
-
     /** The furthest an item's text goes, so that it keeps some width however deep it is. The view sets it from its own width. */
     var maxIndent = Int.MAX_VALUE
 
@@ -145,13 +138,16 @@ internal class EditorStyle(
     private val marker = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; textSize = em; fontFeatureSettings = "tnum" }
     private val numberWidths = mutableMapOf<Int, Int>()
 
-    /** How far the last list of [path], with this many [items], sets them in from the list around it. */
-    fun indent(path: List<ListLevel>, items: Int): Int = when (path.last().kind) {
+    /** How far the last of [places], a list with this many [items] or a quote, sets in what it holds from what is around it. */
+    fun indent(places: List<Place>, items: Int): Int = when ((places.last() as? ListLevel)?.kind) {
+        null -> quoteIndent
         ListKind.BULLET -> itemIndent(0)
         ListKind.ORDERED -> itemIndent("$items".length)
         // A checklist inside another is set in once more, as in the reader.
-        ListKind.TASK -> boxSize.roundToInt() + boxGap + if (path.dropLast(1).any(ListLevel::isTask)) indent else 0
+        ListKind.TASK -> boxSize.roundToInt() + boxGap + if (places.dropLast(1).any(::isTask)) indent else 0
     }
+
+    private fun isTask(place: Place) = place is ListLevel && place.isTask
 
     /** Enough for a number of this many digits. None is a bullet. */
     private fun itemIndent(digits: Int): Int = numberWidths.getOrPut(digits) {
@@ -265,34 +261,34 @@ internal class EditorStyle(
     /** Above the first line of [block] and below its last one, inside its box. */
     fun boxPadding(block: EditorBlock): Int = if (block is EditorBlock.Code) codeTop else 0
 
-    /** How far the block's quotes and its own box set its text in. */
-    fun indentAround(block: EditorBlock): Int = quoteIndent * block.quotes.size + if (block is EditorBlock.Code) codeSide else 0
+    /** How far the block's own box sets its text in. */
+    fun boxIndent(block: EditorBlock): Int = if (block is EditorBlock.Code) codeSide else 0
 
     private val framePaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     /**
      * Draws what is around [block]: a bar for each quote it is in, a code block's box, a rule's line. Its
      * lines reach from [top] to [bottom]. Each bar goes on to [above] or [below] when the block
-     * there is in the same quote. [dir] is -1 where the text runs from the right.
+     * there is in the same quote. [dir] is -1 where the text runs from the right. In a ticked item it all fades.
      */
     fun drawFrame(canvas: Canvas, block: EditorBlock, place: BlockSpan.Place, width: Int, dir: Int, above: Float, top: Float, bottom: Float, below: Float) {
         fun x(fromEdge: Float) = if (dir > 0) fromEdge else width - fromEdge
         fun box(from: Float, to: Float, top: Float, bottom: Float) = RectF(minOf(x(from), x(to)), top, maxOf(x(from), x(to)), bottom)
         framePaint.style = Paint.Style.FILL
-        framePaint.color = colors.quoteBar
-        for (level in block.quotes.indices) {
-            val left = (level * quoteIndent).toFloat()
+        framePaint.color = faded(colors.quoteBar, place.tickedAround)
+        place.bars.forEachIndexed { level, bar ->
+            val left = minOf(bar, maxIndent).toFloat()
             canvas.drawRect(box(left, left + 2 * density, if (level < place.quotesAbove) above else top, if (level < place.quotesBelow) below else bottom), framePaint)
         }
-        val left = (block.quotes.size * quoteIndent).toFloat()
+        val left = minOf(place.indent - boxIndent(block), maxIndent).toFloat()
         when (block) {
             is EditorBlock.Code -> {
                 val area = box(left, width.toFloat(), top, bottom)
-                framePaint.color = colors.code
+                framePaint.color = faded(colors.code, place.tickedAround)
                 canvas.drawRoundRect(area, 8 * density, 8 * density, framePaint)
                 framePaint.style = Paint.Style.STROKE
                 framePaint.strokeWidth = density
-                framePaint.color = colors.line
+                framePaint.color = faded(colors.line, place.tickedAround)
                 area.inset(density / 2, density / 2)
                 canvas.drawRoundRect(area, 7.5f * density, 7.5f * density, framePaint)
             }
@@ -300,32 +296,50 @@ internal class EditorStyle(
                 val half = minOf(96 * density, width - left) / 2
                 val middle = (left + width) / 2
                 val line = ((top + bottom) / 2).roundToInt().toFloat()
-                framePaint.color = colors.line
+                framePaint.color = faded(colors.line, place.tickedAround)
                 canvas.drawRect(box(middle - half, middle + half, line, line + density), framePaint)
             }
             else -> Unit
         }
     }
 
-    /** The space below a block that is in no list with the next one. */
+    /** The usual space below a block. */
     val blockGap = em.roundToInt()
 
-    /** The space below [block] when [next] comes after it and no list holds both: the larger of their two margins, as in CSS, and at least 1em outside a quote. */
+    /**
+     * The space below [block] when [next] comes after it: the larger of the margins of the two blocks, quotes
+     * or lists that meet there, as in CSS. It is at least 1em outside every quote and list, and between two
+     * items at least the space of an item.
+     */
     fun gapBetween(block: EditorBlock, next: EditorBlock): Int {
-        val shared = block.quotes.zip(next.quotes).takeWhile { (a, b) -> a == b }.size
+        val shared = block.places.zip(next.places).takeWhile { (a, b) -> a == b }.size
+        // What is directly in the innermost quote, list or note that holds both.
+        val above = block.places.getOrNull(shared)
+        val below = next.places.getOrNull(shared)
+        val least = when {
+            shared == 0 -> 1f
+            next is EditorBlock.Item && next.places.size == shared -> if (next.kind == ListKind.TASK) TASK_ITEM_GAP else ITEM_GAP
+            else -> 0f
+        }
         val margin = maxOf(
-            if (shared == 0) 1f else 0f,
-            if (block.quotes.size > shared) QUOTE_GAP else if (block is EditorBlock.Heading) HEADING_GAP_BELOW else margin(block),
-            if (next.quotes.size > shared) QUOTE_GAP else if (next is EditorBlock.Heading) HEADINGS.getValue(next.level).gap else margin(next),
+            least,
+            if (above != null) margin(above, block.places.take(shared)) else if (block is EditorBlock.Heading) HEADING_GAP_BELOW else margin(block),
+            if (below != null) margin(below, next.places.take(shared)) else if (next is EditorBlock.Heading) HEADINGS.getValue(next.level).gap else margin(next),
         )
         // A rule has a line of its own here, and its hairline is in the middle of that.
         val inLines = listOf(block, next).count { it is EditorBlock.Rule } * BODY_LINE / 2
         return (maxOf(0f, margin - inLines) * em - gapAbove(next)).roundToInt()
     }
 
+    /** The margin of a quote or a list. It is smaller for a checklist inside another. */
+    private fun margin(place: Place, around: List<Place>): Float = when {
+        place is QuoteLevel -> QUOTE_GAP
+        isTask(place) && around.any(::isTask) -> 4 / 19.2f
+        else -> 12 / 19.2f
+    }
+
     private fun margin(block: EditorBlock): Float = when (block) {
-        is EditorBlock.Paragraph, is EditorBlock.Heading -> 0f
-        is EditorBlock.Item -> 12 / 19.2f
+        is EditorBlock.Paragraph, is EditorBlock.Heading, is EditorBlock.Item -> 0f
         is EditorBlock.Code -> 20 / 19.2f
         is EditorBlock.Rule -> 40 / 19.2f
     }
@@ -344,6 +358,8 @@ internal class EditorStyle(
         const val QUOTE_SP = 19f
         const val QUOTE_LINE = 1.54f
         const val QUOTE_GAP = 28 / 19.2f
+        const val ITEM_GAP = 4 / 19.2f
+        const val TASK_ITEM_GAP = 5.6f / 19.2f
         const val CODE_SP = 15f
         const val CODE_LINE = 1.66f
         const val HEADING_GAP_BELOW = 8 / 19.2f

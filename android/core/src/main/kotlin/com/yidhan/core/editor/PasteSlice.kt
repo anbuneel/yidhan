@@ -24,6 +24,12 @@ class PasteSlice internal constructor(
     /** There is nothing to paste: only an image, for example. */
     val isEmpty: Boolean get() = blocks.isEmpty()
 
+    /** The blocks as a tree, their links with the numbers [into] has. */
+    internal fun tree(into: LinkTable): TreeNode {
+        val marks = blocks.flatMapIndexed { i, block -> (if (i > 0) listOf(0) else emptyList()) + block.marks.map { links.move(it, into) } }
+        return EditorText(blocks.joinToString("\n") { it.text }, marks.toIntArray(), blocks.map { it.block }, into).tree().withoutNumbers()
+    }
+
     /** One paragraph. A `\n` in [text] has [MarkBits.BREAK]. A list's number holds only inside the slice. */
     internal class Block(val block: EditorBlock, val text: String, val marks: IntArray) {
         init {

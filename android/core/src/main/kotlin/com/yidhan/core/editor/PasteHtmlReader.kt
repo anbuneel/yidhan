@@ -5,6 +5,7 @@ import com.yidhan.core.notehtml.EditableMark
 import com.yidhan.core.notehtml.HeadingLevel
 import com.yidhan.core.notehtml.LinkHref
 import com.yidhan.core.notehtml.ListKind
+import com.yidhan.core.notehtml.NoteTextAlign
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.Node
@@ -18,11 +19,9 @@ import org.jsoup.nodes.TextNode
  * `font-weight`; italic from `em`, `i` and `font-style`; underline from `u` and strikethrough from
  * `s`, `del` and `strike`, both from `text-decoration` too; `code`; `mark`, without its colour; and a
  * link whose address [LinkHref] allows. Everything else keeps its words and loses itself:
- * - Any other link, a span, colours, sizes and alignment leave plain text.
+ * - Any other link, a span, colours and sizes leave plain text. Alignment stays on a paragraph or a heading.
  * - A `div`, a table or an `h4` ends the paragraph before it.
- * - An item holds one paragraph here (K8-5). A second one, or a code block, is a paragraph or a code
- *   block after it. Code that starts an item is its text, with hard breaks. A quote in an item leaves
- *   its words, and a rule nothing.
+ * - An item that starts with anything but a paragraph gets an empty one first, as the schema asks.
  * - Scripts, styles, images and inputs leave nothing.
  *
  * With `keepSpaces` (the web's Markdown paste) only line ends become spaces. Without it, white
@@ -79,14 +78,14 @@ internal object PasteHtmlReader {
         /** The number of the last list or quote. */
         private var lists = 0
 
-        /** The quotes the walk is in. */
-        private var quotes = List(copy?.quotes ?: 0) { ++lists }
+        /** The quotes and lists the walk is in. */
+        private var places: List<Place> = copy?.around.orEmpty().map { if (it == null) QuoteLevel(++lists) else ListLevel(it, ++lists) }
 
-        /** An item of the list the walk is in, or null outside any. Its path is the lists around it. */
-        private var list = copy?.list?.let { EditorBlock.Item(listOf(ListLevel(it, ++lists)), quotes = quotes) }
+        /** The tick of the item an `li` opened and nothing has filled yet, or null. */
+        private var pendingItem: Boolean? = if (copy?.around?.lastOrNull() != null) copy.checked else null
 
-        /** The item an `li` opened and nothing has filled yet. */
-        private var pendingItem = list?.copy(checked = copy?.checked == true)
+        /** The walk is in a list and in no item of it. What comes then is an item of its own. */
+        private var isBetweenItems = copy?.around?.lastOrNull() != null
         private var depth = 0
 
         fun visit(children: List<Node>, inherited: Int) {
@@ -113,52 +112,39 @@ internal object PasteHtmlReader {
                     ensureOpen()
                     add('\n', inherited or MarkBits.BREAK)
                 }
-                "p" -> block(element, inherited, EditorBlock.Paragraph(quotes))
-                "h1", "h2", "h3" -> block(element, inherited, EditorBlock.Heading(HeadingLevel.of(tag[1].digitToInt())!!, quotes))
-                "ul", "ol" -> {
-                    close()
-                    pendingItem = null
-                    val outer = list
-                    list = newList(kind(element), outer)
-                    visit(element.childNodes(), styled(element, inherited))
-                    close()
-                    pendingItem = null
-                    list = outer
-                }
+                "p" -> block(element, inherited) { EditorBlock.Paragraph(places, alignOf(element)) }
+                "h1", "h2", "h3" -> block(element, inherited) { EditorBlock.Heading(HeadingLevel.of(tag[1].digitToInt())!!, places, alignOf(element)) }
+                "ul", "ol" -> inside(ListLevel(kind(element), ++lists)) { visit(element.childNodes(), styled(element, inherited)) }
                 "li" -> {
                     close()
-                    val outer = list
+                    if (!isBetweenItems) fillItem()
+                    val list = places.lastOrNull() as? ListLevel
                     // One with no list around it: ProseMirror puts a run of them in one `ul`.
-                    val item = outer
-                        ?: bare?.takeIf { bare -> (blocks.lastOrNull()?.block as? EditorBlock.Item)?.path?.isIn(bare.path) == true }
-                        ?: newList(ListKind.BULLET, null).also { bare = it }
-                    list = item
-                    // Tiptap's rule (`TaskItem.parseHTML`).
-                    val isTicked = item.kind == ListKind.TASK && element.hasAttr("data-checked") && element.attr("data-checked").let { it == "" || it == "true" }
-                    pendingItem = item.copy(checked = isTicked)
-                    val before = blocks.size
-                    visit(element.childNodes(), styled(element, inherited))
-                    // An empty item is still an item.
-                    if (pendingItem != null && blocks.size == before && open == null) ensureOpen()
-                    close()
-                    pendingItem = null
-                    list = outer
+                    if (list != null) item(element, list, inherited)
+                    else {
+                        val last = blocks.lastOrNull()?.block?.places
+                        val run = bare?.takeIf { last != null && last.size > places.size && last[places.size] == it } ?: ListLevel(ListKind.BULLET, ++lists)
+                        bare = run
+                        inside(run) { item(element, run, inherited) }
+                    }
                 }
                 "pre" -> {
                     close()
+                    startItem()
+                    fillItem()
                     code(element)
                 }
-                "blockquote" -> {
-                    close()
-                    val outer = quotes
-                    if (list == null) quotes = outer + ++lists
+                "blockquote" -> inside(QuoteLevel(++lists)) {
+                    val before = blocks.size
                     visit(element.childNodes(), styled(element, inherited))
                     close()
-                    quotes = outer
+                    if (blocks.size == before) ensureOpen()
                 }
                 "hr" -> {
                     close()
-                    if (list == null) blocks += PasteSlice.Block(EditorBlock.Rule(quotes), "", IntArray(0))
+                    startItem()
+                    fillItem()
+                    blocks += PasteSlice.Block(EditorBlock.Rule(places), "", IntArray(0))
                 }
                 in BLOCKS -> {
                     close()
@@ -175,35 +161,87 @@ internal object PasteHtmlReader {
             else -> ListKind.BULLET
         }
 
-        private fun newList(kind: ListKind, outer: EditorBlock.Item?) =
-            EditorBlock.Item(outer?.path.orEmpty() + ListLevel(kind, ++lists), quotes = quotes)
-
         /** The list of the `li`s with no list around them. */
-        private var bare: EditorBlock.Item? = null
+        private var bare: ListLevel? = null
 
-        private fun block(element: Element, inherited: Int, block: EditorBlock) {
+        private inline fun inside(place: Place, visit: () -> Unit) {
             close()
-            open = pendingItem ?: block
-            pendingItem = null
+            val outer = places
+            val wasBetween = isBetweenItems
+            if (place is ListLevel && (wasBetween || pendingItem != null)) {
+                // A list right in a list goes into the item before it. With none, and where an item has no words
+                // before it, the outer list is not there.
+                val isInItem = pendingItem == null && blocks.lastOrNull()?.block?.places?.let { it.shared(places) == places.size } == true
+                if (!isInItem) places = places.dropLast(1)
+                pendingItem = null
+            } else {
+                startItem()
+                fillItem()
+            }
+            places = places + place
+            isBetweenItems = place is ListLevel
+            visit()
+            close()
+            isBetweenItems = wasBetween
+            places = outer
+        }
+
+        private fun startItem() {
+            if (isBetweenItems && pendingItem == null) pendingItem = false
+        }
+
+        private fun item(element: Element, list: ListLevel, inherited: Int) {
+            // Tiptap's rule (`TaskItem.parseHTML`).
+            pendingItem = list.isTask && element.hasAttr("data-checked") && element.attr("data-checked").let { it == "" || it == "true" }
+            isBetweenItems = false
+            visit(element.childNodes(), styled(element, inherited))
+            close()
+            // An empty item is still an item.
+            fillItem()
+            isBetweenItems = true
+        }
+
+        /** An item that starts with something else than a paragraph has an empty one first. */
+        private fun fillItem() {
+            if (pendingItem == null) return
+            ensureOpen()
+            finish()
+        }
+
+        private fun block(element: Element, inherited: Int, block: () -> EditorBlock) {
+            close()
+            startItem()
+            val made = block()
+            if (made is EditorBlock.Paragraph) openItem(made.align)
+            else fillItem()
+            if (open == null) open = made
             visit(element.childNodes(), styled(element, inherited))
             close()
         }
 
+        /** Opens the paragraph the item starts with, when none has. */
+        private fun openItem(align: NoteTextAlign?) {
+            open = EditorBlock.Item(places, pendingItem ?: return, align)
+            pendingItem = null
+        }
+
+        private fun alignOf(element: Element) = declarations(element)["text-align"]?.let { value -> NoteTextAlign.entries.firstOrNull { it.name.lowercase() == value } }
+
         private fun code(element: Element) {
             element.select("br").forEach { it.replaceWith(TextNode("\n")) }
             element.select("script, style, template").remove()
-            // The line end pages put after the last line stays, as on the web, but not in an item's text.
-            val code = element.wholeText().withPlainLineEnds().let { if (pendingItem == null) it else it.removeSuffix("\n") }
-            open = pendingItem ?: EditorBlock.Code(quotes)
-            pendingItem = null
+            // The line end pages put after the last line stays, as on the web.
+            val code = element.wholeText().withPlainLineEnds()
+            open = EditorBlock.Code(places)
             for (char in code) add(char, if (char == '\n') MarkBits.BREAK else PasteMarkRules.CODE_BLOCK)
             finish()
         }
 
         private fun ensureOpen() {
             if (open != null) return
-            open = pendingItem ?: EditorBlock.Paragraph(quotes)
-            pendingItem = null
+            startItem()
+            openItem(null)
+            if (open == null) open = EditorBlock.Paragraph(places)
         }
 
         private fun add(char: Char, mask: Int) {

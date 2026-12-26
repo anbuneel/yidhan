@@ -58,6 +58,7 @@ import com.yidhan.core.editor.TypingState
 import com.yidhan.core.notehtml.EditableMark
 import com.yidhan.core.notehtml.HeadingLevel
 import com.yidhan.core.notehtml.ListKind
+import com.yidhan.core.notehtml.NoteTextAlign
 import com.yidhan.core.store.NoteDraft
 import kotlin.math.roundToInt
 
@@ -168,8 +169,14 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
     /** Makes each selected paragraph a code block, or plain again if they all are. */
     fun toggleCodeBlock() = command { engine.toggleCode(selection) }
 
-    /** Whether [insertRule] would do anything here. It does not in a list's item. */
-    val canInsertRule: Boolean get() = engine.canInsertRule(selection)
+    /** Centres the selected paragraphs and headings, or gives them their usual place again if they all are centred. */
+    fun toggleCenter() = command { engine.toggleCenter(selection) }
+
+    /** Ctrl+Shift+L, E, R and J, as on the web. They set an alignment, and clear none. */
+    private fun setAlign(align: NoteTextAlign) = command { engine.setAlign(align, selection) }
+
+    /** Whether there is a paragraph or a heading here to align. */
+    val canAlign: Boolean get() = engine.canAlign(selection)
 
     /** Puts a rule at the caret, or in place of the selection. */
     fun insertRule() {
@@ -254,14 +261,16 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
      * plain delete. True when that was all there was to do.
      */
     private fun atListEdge(press: EditorEngine.(TextSelection) -> KeyResult): Boolean {
-        when (engine.press(selection)) {
-            KeyResult.ORDINARY -> return false
-            KeyResult.NEXT_PARAGRAPH -> setSelection(selection.start + 1)
-            KeyResult.EDITED -> {
-                settle()
-                changed()
+        when (val result = engine.press(selection)) {
+            KeyResult.Ordinary -> return false
+            KeyResult.Undo -> undo()
+            is KeyResult.Done -> {
+                moveTo(result.selection)
+                if (result.isEdit) {
+                    settle()
+                    changed()
+                }
             }
-            KeyResult.UNDO -> undo()
         }
         return true
     }
@@ -368,9 +377,12 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
         override fun afterTextChanged(s: Editable) {
             if (changing > 0) return
             val length = s.length
-            if (engine.didChange(count)) changed() else buffer.placeItems()
-            // Return in an empty item took back the `\n`. The keyboard still counts it.
-            if (s.length < length) settle()
+            val isEdit = engine.didChange(count)
+            val caret = engine.caretAfterTyping?.takeIf { isEdit && it != selection }
+            if (caret != null) moveTo(caret)
+            if (isEdit) changed() else buffer.placeItems()
+            // Return in an empty item took back the `\n`, or two dashes became one. The keyboard still counts them.
+            if (s.length != length || caret != null) settle()
         }
     }
 
@@ -378,7 +390,7 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
     private fun Editable.dropForeignStyles(from: Int, to: Int) {
         for (span in getSpans(from, to, Any::class.java)) {
             if (span !is CharacterStyle && span !is ParagraphStyle) continue
-            if (span is MarkSpan || span is BlockSpan || span is TabSpan || span is SuggestionSpan) continue
+            if (span is MarkSpan || span is BlockSpan || span is AlignSpan || span is TabSpan || span is SuggestionSpan) continue
             if (getSpanFlags(span) and Spanned.SPAN_COMPOSING != 0) continue
             if (getSpanStart(span) >= from && getSpanEnd(span) <= to) removeSpan(span)
         }
@@ -515,7 +527,7 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(info)
         if (session == null || selectionStart < 0) return
-        val item = (typingState.block as? EditorBlock.Item)?.takeIf { it.kind == ListKind.TASK } ?: return
+        val item = engine.taskAt(selectionStart)?.second ?: return
         info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.toggle_task, if (item.checked) EditorCommandCopy.UNCHECK else EditorCommandCopy.CHECK))
     }
 
@@ -633,7 +645,10 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
             KeyEvent.KEYCODE_B -> return true.also { if (event.isShiftPressed) toggleQuote() else toggleMark(EditableMark.BOLD) }
             KeyEvent.KEYCODE_I -> return true.also { toggleMark(EditableMark.ITALIC) }
             KeyEvent.KEYCODE_U -> return true.also { toggleMark(EditableMark.UNDERLINE) }
-            KeyEvent.KEYCODE_E -> if (!event.isShiftPressed) return true.also { toggleMark(EditableMark.CODE) }
+            KeyEvent.KEYCODE_E -> return true.also { if (event.isShiftPressed) setAlign(NoteTextAlign.CENTER) else toggleMark(EditableMark.CODE) }
+            KeyEvent.KEYCODE_L -> if (event.isShiftPressed) return true.also { setAlign(NoteTextAlign.LEFT) }
+            KeyEvent.KEYCODE_R -> if (event.isShiftPressed) return true.also { setAlign(NoteTextAlign.RIGHT) }
+            KeyEvent.KEYCODE_J -> if (event.isShiftPressed) return true.also { setAlign(NoteTextAlign.JUSTIFY) }
             KeyEvent.KEYCODE_S -> if (event.isShiftPressed) return true.also { toggleMark(EditableMark.STRIKE) }
             KeyEvent.KEYCODE_H -> if (event.isShiftPressed) return true.also { toggleMark(EditableMark.HIGHLIGHT) }
             KeyEvent.KEYCODE_K -> return true.also { onLinkKey() }

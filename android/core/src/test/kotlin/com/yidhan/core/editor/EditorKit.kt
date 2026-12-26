@@ -49,30 +49,21 @@ internal class TestBuffer : EditorBuffer {
         paragraphStarts(0, text.length).forEachIndexed { i, start -> blocks[start] = content.blocks[i] }
     }
 
-    /** The starts that hold a block must be the paragraphs' starts, no more and no fewer, and the lists a tree, each in one piece. */
+    /** The starts that hold a block must be the paragraphs' starts, no more and no fewer, and the quotes and lists a tree, each in one piece. */
     fun checkBlocks() {
         check(blocks.keys.toList() == paragraphStarts(0, text.length)) { "blocks at ${blocks.keys} in \"$text\"" }
-        var open = emptyList<ListLevel>()
+        var open = emptyList<Place>()
         val closed = mutableSetOf<Int>()
-        var quotes = emptyList<Int>()
         val ends = blocks.keys.drop(1).map { it - 1 } + text.length
         for ((block, start, end) in blocks.entries.zip(ends) { (start, block), end -> Triple(block, start, end) }) {
-            val kept = quotes.shared(block.quotes)
-            closed += quotes.drop(kept)
-            check(block.quotes.drop(kept).none { it in closed }) { "a quote in two parts: ${blocks.values}" }
-            if (quotes != block.quotes) {
-                closed += open.map { it.list }
-                open = emptyList()
-            }
-            quotes = block.quotes
             if (block is EditorBlock.Rule) check(start == end) { "a rule with text: \"$text\"" }
             if (block is EditorBlock.Code) check(marks.subList(start, end).all { it and MarkBits.BREAK.inv() == 0 }) { "code with marks" }
-            val path = (block as? EditorBlock.Item)?.path.orEmpty()
-            val shared = open.zip(path).takeWhile { (a, b) -> a == b }.size
-            closed += open.drop(shared).map { it.list }
-            check(path.drop(shared).none { it.list in closed }) { "a list in two parts: ${blocks.values}" }
-            check(path.size <= shared + 1) { "an item with no item around it: ${blocks.values}" }
-            open = path
+            val shared = open.shared(block.places)
+            closed += open.drop(shared).map { it.number }
+            val new = block.places.drop(shared)
+            check(new.none { it.number in closed }) { "a list or quote in two parts: ${blocks.values}" }
+            check(new.dropLast(if (block is EditorBlock.Item) 1 else 0).all { it is QuoteLevel }) { "a list with no item: ${blocks.values}" }
+            open = block.places
         }
     }
 }
@@ -103,8 +94,8 @@ internal class Typist(html: String, serializeForSave: (EditableDocument) -> Stri
         engine.willChange(from, to - from, selection)
         buffer.replace(from, to, with)
         buffer.caret = from + with.length
-        engine.didChange(with.length)
-        at(buffer.caret)
+        val isEdit = engine.didChange(with.length)
+        (if (isEdit) engine.caretAfterTyping else null)?.let { select(it.start, it.end) } ?: at(buffer.caret)
         buffer.checkBlocks()
     }
 
@@ -113,23 +104,22 @@ internal class Typist(html: String, serializeForSave: (EditableDocument) -> Stri
 
     /** The key as the app sends it: to the engine first, then as an ordinary delete. */
     fun backspace() = apply {
-        buffer.caret = selection.start
-        when (engine.backspace(selection)) {
-            KeyResult.ORDINARY -> if (!selection.isCaret) change(selection.start, selection.end, "")
-            else if (selection.start > 0) change(selection.start - lengthBefore(selection.start), selection.start, "")
-            KeyResult.UNDO -> undo()
-            else -> at(buffer.caret)
+        val at = selection.start
+        when (val result = engine.backspace(selection)) {
+            KeyResult.Ordinary -> if (!selection.isCaret) change(at, selection.end, "") else if (at > 0) change(at - lengthBefore(at), at, "")
+            KeyResult.Undo -> undo()
+            is KeyResult.Done -> select(result.selection.start, result.selection.end)
         }
         buffer.checkBlocks()
     }
 
     fun deleteForward() = apply {
         val at = selection.start
-        when (engine.deleteForward(selection)) {
-            KeyResult.ORDINARY -> if (!selection.isCaret) change(at, selection.end, "")
-            else if (at < buffer.text.length) change(at, at + if (buffer.text[at].isHighSurrogate()) 2 else 1, "").at(at)
-            KeyResult.EDITED, KeyResult.UNDO -> at(at)
-            KeyResult.NEXT_PARAGRAPH -> at(at + 1)
+        when (val result = engine.deleteForward(selection)) {
+            KeyResult.Ordinary -> if (!selection.isCaret) change(at, selection.end, "")
+            else if (at < buffer.text.length) change(at, at + if (buffer.text[at].isHighSurrogate()) 2 else 1, "")
+            KeyResult.Undo -> error("Delete undoes nothing")
+            is KeyResult.Done -> select(result.selection.start, result.selection.end)
         }
         buffer.checkBlocks()
     }

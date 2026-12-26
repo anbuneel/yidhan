@@ -1,18 +1,23 @@
 package com.yidhan.app.editor
 
 import android.text.Editable
+import android.text.Layout
 import android.text.Selection
 import android.text.Spanned
+import android.text.TextDirectionHeuristics
 import android.view.inputmethod.BaseInputConnection
 import com.yidhan.core.editor.EditorBlock
 import com.yidhan.core.editor.EditorBuffer
 import com.yidhan.core.editor.EditorText
 import com.yidhan.core.editor.LinkTable
-import com.yidhan.core.editor.ListLevel
+import com.yidhan.core.editor.Place
+import com.yidhan.core.editor.QuoteLevel
 import com.yidhan.core.editor.MarkBits
 import com.yidhan.core.notehtml.EditableMark
 import com.yidhan.core.notehtml.ListKind
 import com.yidhan.core.notehtml.MAX_LIST_DEPTH
+import com.yidhan.core.notehtml.MAX_QUOTE_DEPTH
+import com.yidhan.core.notehtml.NoteTextAlign
 
 /**
  * The text view's text, as the rules see it: marks and links are [MarkSpan]s and blocks are [BlockSpan]s.
@@ -95,39 +100,35 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
         itemsMoved = false
         val spans = getSpans(0, length, BlockSpan::class.java).sortedBy(::getSpanStart)
         framed = spans.filter(BlockSpan::isFramed)
-        val paths = spans.map { (it.block as? EditorBlock.Item)?.path }
-        val counts = paths.groupingBy { it }.eachCount()
-        val indents = mutableMapOf<List<ListLevel>, Int>()
-        fun indent(path: List<ListLevel>): Int = if (path.isEmpty()) 0 else indents.getOrPut(path) {
-            // A list with no items of its own cannot be: an item is nested in one.
-            indent(path.dropLast(1)) + style.indent(path, counts.getValue(path))
+        val counts = spans.mapNotNull { it.block as? EditorBlock.Item }.groupingBy { it.places }.eachCount()
+        val indents = mutableMapOf<List<Place>, Int>()
+        fun indent(places: List<Place>): Int = if (places.isEmpty()) 0 else indents.getOrPut(places) {
+            indent(places.dropLast(1)) + style.indent(places, counts[places] ?: 0)
         }
-        val numbers = mutableMapOf<List<ListLevel>, Int>()
-        // How many ticked items the last item of each depth is in, itself counted.
-        val ticked = IntArray(MAX_LIST_DEPTH + 1)
+        val bars = mutableMapOf<List<Place>, List<Int>>()
+        fun bars(places: List<Place>): List<Int> = if (places.none { it is QuoteLevel }) emptyList() else bars.getOrPut(places) {
+            places.indices.filter { places[it] is QuoteLevel }.map { indent(places.take(it)) }
+        }
+        val numbers = mutableMapOf<List<Place>, Int>()
+        // How many ticked items what is in the first places of a block is in, by how many places those are.
+        val ticked = IntArray(MAX_LIST_DEPTH + MAX_QUOTE_DEPTH + 1)
         var renumbered = length..0
         spans.forEachIndexed { i, span ->
             val block = span.block
+            val places = block.places
             val next = spans.getOrNull(i + 1)?.block
-            var place = BlockSpan.Place(
-                indent = style.indentAround(block),
+            for (depth in (if (i == 0) 0 else shared(spans[i - 1].block, block).size) until places.size) ticked[depth + 1] = ticked[depth]
+            val around = ticked[places.size - if (block is EditorBlock.Item) 1 else 0]
+            if (block is EditorBlock.Item) ticked[places.size] = around + if (block.checked) 1 else 0
+            val place = BlockSpan.Place(
+                number = if (block is EditorBlock.Item) numbers.merge(places, 1, Int::plus)!!.let { if (block.kind == ListKind.ORDERED) it else 0 } else 0,
+                indent = indent(places) + style.boxIndent(block),
                 gap = next?.let { style.gapBetween(block, it) }?.takeIf { it != style.blockGap },
-                quotesAbove = if (i == 0) 0 else sharedQuotes(spans[i - 1].block, block),
-                quotesBelow = if (next == null) 0 else sharedQuotes(block, next),
+                tickedAround = around,
+                bars = bars(places),
+                quotesAbove = if (i == 0) 0 else shared(spans[i - 1].block, block).count { it is QuoteLevel },
+                quotesBelow = if (next == null) 0 else shared(block, next).count { it is QuoteLevel },
             )
-            val path = paths[i]
-            if (path != null) {
-                val number = numbers.merge(path, 1, Int::plus)!!
-                val tickedAround = ticked[path.size - 1]
-                ticked[path.size] = tickedAround + if ((block as EditorBlock.Item).checked) 1 else 0
-                val nextPath = paths.getOrNull(i + 1)
-                place = place.copy(
-                    number = if (path.last().kind == ListKind.ORDERED) number else 0,
-                    indent = place.indent + indent(path),
-                    gap = if (nextPath?.first() == path.first()) style.gapBetween(path, nextPath) else place.gap,
-                    tickedAround = tickedAround,
-                )
-            }
             val old = span.place
             if (old == place) return@forEachIndexed
             span.place = place
@@ -145,7 +146,7 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
         }
     }
 
-    private fun sharedQuotes(a: EditorBlock, b: EditorBlock) = a.quotes.zip(b.quotes).takeWhile { (one, other) -> one == other }.size
+    private fun shared(a: EditorBlock, b: EditorBlock): List<Place> = a.places.zip(b.places).takeWhile { (one, other) -> one == other }.map { it.first }
 
     /** Gives each tab its [TabSpan], and takes one off a letter typed over a tab. */
     private fun Editable.setTabs(from: Int, to: Int) {
@@ -202,11 +203,29 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
         spans.forEach { if (it !== keep) removeSpan(it) }
         if (keep == null || spans.size > 1) itemsMoved = true
         val isEmpty = start == end
+        setAlign(start, end, block.align)
         if (keep != null && getSpanStart(keep) == start && getSpanEnd(keep) == end && keep.isEmpty == isEmpty) return
         // Fixed at both ends, and allowed to be empty: an EXCLUSIVE_EXCLUSIVE span is not.
         val span = keep ?: BlockSpan(block, style)
         span.isEmpty = isEmpty
         setSpan(span, start, end, Spanned.SPAN_INCLUSIVE_EXCLUSIVE or BlockSpan.PRIORITY)
+    }
+
+    /** The alignment is a span of its own, and not on an empty last paragraph: Android would align the one before with it. */
+    private fun Editable.setAlign(start: Int, end: Int, align: NoteTextAlign?) {
+        val now = getSpans(start, end, AlignSpan::class.java).filter { getSpanStart(it) in start until maxOf(end, start + 1) }
+        val wanted = align?.takeIf { start < end && it != NoteTextAlign.JUSTIFY }?.let {
+            // Left and right are the same for both writing directions, and Android asks for the side a line starts at.
+            val isRtl = TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(this, start, end - start)
+            when (it) {
+                NoteTextAlign.CENTER -> Layout.Alignment.ALIGN_CENTER
+                NoteTextAlign.RIGHT -> if (isRtl) Layout.Alignment.ALIGN_NORMAL else Layout.Alignment.ALIGN_OPPOSITE
+                else -> if (isRtl) Layout.Alignment.ALIGN_OPPOSITE else Layout.Alignment.ALIGN_NORMAL
+            }
+        }
+        if (now.size == 1 && now[0].alignment == wanted && getSpanStart(now[0]) == start && getSpanEnd(now[0]) == end) return
+        now.forEach(::removeSpan)
+        if (wanted != null) setSpan(AlignSpan(wanted), start, end, Spanned.SPAN_INCLUSIVE_EXCLUSIVE)
     }
 
     private companion object {

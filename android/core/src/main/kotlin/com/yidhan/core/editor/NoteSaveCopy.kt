@@ -52,7 +52,7 @@ object NoteSaveCopy {
  * `noteClipboard.ts`): the title or "Untitled", an empty line, then one line for each paragraph,
  * heading and list item. A checklist's item starts with "[x] " or "[ ] ". A nested list is two
  * spaces further in. A hard break starts a new line. Each line of a quote starts with "> ", a rule
- * is "---", and code is as it is. The marks are dropped.
+ * is "---", and code is as it is. What else is in an item goes under its text, as far in. The marks are dropped.
  */
 internal object NoteCopyText {
     fun text(title: String, document: EditableDocument): String {
@@ -74,7 +74,10 @@ internal object NoteCopyText {
             ListKind.ORDERED -> "${i + 1}. "
             ListKind.TASK -> if (item.checked) "[x] " else "[ ] "
         }
-        listOf(indent + marker + line(item.content)) + item.lists.flatMap { list(it, "$indent  ") }
+        listOf(indent + marker + line(item.content)) + item.blocks.flatMap { inside ->
+            if (inside is EditableBlock.ItemList) list(inside, "$indent  ")
+            else block(inside).joinToString("\n").split('\n').map { indent + it }
+        }
     }
 
     private fun line(content: List<EditableInline>) = content.joinToString("") {

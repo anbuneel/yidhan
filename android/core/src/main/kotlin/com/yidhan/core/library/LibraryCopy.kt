@@ -44,9 +44,9 @@ object LibraryCopy {
     /** Why a note opens to read only, for an account that may edit. The reason is the iPhone's (`NoteScreenCopy`). */
     fun editOnWeb(reason: ReadOnlyReason): String = "Edit this note on the web. " + when (reason) {
         ReadOnlyReason.LINK -> "It has a link the Android editor cannot keep."
-        ReadOnlyReason.TEXT_ALIGN -> "It has centred or aligned text."
+        ReadOnlyReason.TEXT_ALIGN -> "It has text aligned in a way this editor does not write."
         ReadOnlyReason.HEADING_LEVEL -> "It has a small heading."
-        ReadOnlyReason.LIST_ITEM_CONTENT -> "It has a list item with more than one paragraph."
+        ReadOnlyReason.LIST_ITEM_CONTENT -> "It has a list item that does not start with a paragraph."
         else -> "It has formatting the Android editor cannot keep exactly."
     }
 

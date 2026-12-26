@@ -126,13 +126,12 @@ class EditorChecklistTest {
         assertEquals("${tl(done("a"))}<p></p>", typist.undo().undo().undo().html)
     }
 
-    /** Until an item holds two paragraphs (K8-5), where the web leaves a second one the item becomes the next. */
     @Test
-    fun `out of one kind of list into the other, an item goes one level out`() {
+    fun `out of one kind of list into the other, an item becomes a paragraph of the item around it`() {
         val typist = Typist("<ul>${li("a", tl(done("b"), done("c")))}</ul><p></p>").at(2).lift()
-        assertEquals("<ul>${li("a", "")}${li("b", tl(done("c")))}</ul><p></p>", typist.html)
-        assertEquals("${tl(done("a"), task("b"))}<p></p>", Typist("${tl(done("a", ul("b")))}<p></p>").at(2).backspace().html)
-        assertEquals("${tl(task("a", lists = ul("b")), task(""))}<p></p>", Typist("${tl(task("a", lists = ul("b", "")))}<p></p>").at(4).type("\n").html)
+        assertEquals("<ul>${li("a", "<p>b</p>${tl(done("c"))}")}</ul><p></p>", typist.html)
+        assertEquals("${tl(done("a", "<p>b</p>"))}<p></p>", Typist("${tl(done("a", ul("b")))}<p></p>").at(2).backspace().html)
+        assertEquals("${tl(task("a", lists = "${ul("b")}<p></p>"))}<p></p>", Typist("${tl(task("a", lists = ul("b", "")))}<p></p>").at(4).type("\n").html)
     }
 
     @Test
@@ -169,8 +168,9 @@ class EditorChecklistTest {
         val web = "<ul data-type=\"taskList\"><li data-type=\"taskItem\" data-checked=\"\"><label><input type=\"checkbox\"><span></span></label><div><p>a</p></div></li>" +
             "<li data-type=\"taskItem\"><p>b</p><ul><li data-checked=\"true\">c</li></ul></li></ul>"
         assertEquals("${tl(done("a"), task("b", lists = ul("c")))}<p></p>", Typist("<p></p>").paste(html = web).html)
-        // In a bullet list the items join it, and a bullet has no tick.
-        assertEquals("${ul("x", "b")}<p></p>", Typist("${ul("")}<p></p>").paste(html = tl(done("x"), done("b"))).html)
+        // It takes the place of an empty bullet, and goes into one with words.
+        assertEquals("${tl(done("x"), done("b"))}<p></p>", Typist("${ul("")}<p></p>").paste(html = tl(done("x"), done("b"))).html)
+        assertEquals("<ul>${li("ax", tl(done("b")))}</ul><p></p>", Typist("${ul("a")}<p></p>").at(1).paste(html = tl(done("x"), done("b"))).html)
         assertEquals("${tl(done("a"), task("b"))}${ul("c")}<p>- [y] d</p>".replace("</ul><p>- [y] d</p>", "<li><p>[y] d</p></li></ul><p></p>"),
             Typist("<p></p>").paste(text = "- [X] a\n- [ ] b\n- c\n- [y] d").html)
         // Not at the start of a line, and with no words after it.

@@ -1,6 +1,7 @@
 package com.yidhan.core.editor
 
 import com.yidhan.core.editor.EditorBlock.Item
+import com.yidhan.core.editor.EditorBlock.Paragraph
 import com.yidhan.core.notehtml.ListKind
 import com.yidhan.core.notehtml.NoteHtmlSerializer
 
@@ -14,31 +15,41 @@ class CopiedText private constructor(val text: String, val html: String) {
             val blocks = rooted(content.blocks)
             val single = blocks.singleOrNull()
             // Words from inside one item or quote are no list or quote to another app. An editor reads those from the context.
-            val body = if (single is Item) listOf(EditorBlock.Paragraph()) else if (single != null) listOf(single.inQuotes(emptyList())) else blocks
+            val body = if (single != null) listOf(single.at(emptyList())) else blocks
             val html = NoteHtmlSerializer.serialize(EditorText(content.text, content.marks, body, content.links).document())
-            return CopiedText(content.text, EditorHtml.withContext(html, depth(body.first()), depth(body.last()), single))
+            return CopiedText(content.text, EditorHtml.withContext(html, depth(blocks.first(), single), depth(blocks.last(), single), single))
         }
 
         /** How many nodes ProseMirror opens to reach the text: the paragraph, each quote, and a list and an item for each level. */
-        private fun depth(block: EditorBlock) = 1 + block.quotes.size + 2 * ((block as? Item)?.path?.size ?: 0)
+        private fun depth(block: EditorBlock, single: EditorBlock?) = 1 + if (single != null) 0 else block.places.size + block.places.count { it is ListLevel }
 
         /**
-         * The blocks without the lists around the first item, which nothing in the selection shows.
-         * Later items of those lists go on in the first item's own list when it is of their kind.
+         * The blocks without the lists around the first one, which nothing in the selection shows, but for the
+         * one it is an item of. Later blocks of those lists go on in that one when it is of their kind.
          */
         private fun rooted(blocks: List<EditorBlock>): List<EditorBlock> {
-            var lists = blocks.maxOf(EditorBlock::highestNumber)
-            val tree = ListTree(blocks) { ++lists }
-            val first = tree.path(0).orEmpty()
-            val new = mutableMapOf<List<ListLevel>, List<ListLevel>>()
-            for (i in blocks.indices) {
-                val path = tree.path(i) ?: continue
-                val goesOn = first.size > path.size && first.isIn(path) && path.last().kind == first.last().kind
-                new[path] = if (goesOn) listOf(first.last()) else new[path.dropLast(1)].orEmpty() + path.last()
-                tree.blocks[i] = (tree.blocks[i] as Item).movedTo(new.getValue(path))
+            val head = blocks[0]
+            // A paragraph from further down in an item starts the item now.
+            val list = (head.places.lastOrNull() as? ListLevel)?.takeIf { head is Item || head is Paragraph }
+            val gone = head.places.filterTo(mutableSetOf()) { it is ListLevel && it != list }
+            val first = head.places - gone
+            val joined = mutableSetOf<Place>()
+            return blocks.mapIndexed { i, block ->
+                if (i == 0) return@mapIndexed if (list != null) Item(first, (head as? Item)?.checked == true, head.align) else block.at(first)
+                val own = (block as? Item)?.list
+                if (own != null && gone.remove(own) && own.kind == list?.kind) joined += own
+                val at = block.places.indexOfLast { it in joined }
+                block.at(if (at >= 0) first + block.places.drop(at + 1) else block.places - gone)
             }
-            tree.repair()
-            return tree.blocks
+        }
+
+        /** The same block in these places. An item that is in no list now is a paragraph. */
+        private fun EditorBlock.at(places: List<Place>): EditorBlock = when (this) {
+            is Paragraph -> copy(places = places)
+            is EditorBlock.Heading -> copy(places = places)
+            is EditorBlock.Code -> copy(places = places)
+            is EditorBlock.Rule -> copy(places = places)
+            is Item -> if (places.lastOrNull() is ListLevel) copy(places = places) else Paragraph(places, align)
         }
     }
 }
@@ -49,35 +60,42 @@ class CopiedText private constructor(val text: String, val html: String) {
  * keeps its lists and its spaces between the two.
  */
 internal object EditorHtml {
-    /** [list] is the kind of the list the text comes from an item of, when the HTML does not say so, and [checked] the item's tick. [quotes] is how many quotes that is in. */
-    class Context(val list: ListKind?, val checked: Boolean = false, val quotes: Int = 0)
+    /** What the HTML leaves out of the text's surroundings, outermost first: null for a quote, or a list's kind. [checked] is the tick of the item it is in. */
+    class Context(val around: List<ListKind?>, val checked: Boolean = false)
 
-    private const val QUOTE = "\"blockquote\""
     private const val ATTRIBUTE = "data-pm-slice"
     private val VALUE = Regex("$ATTRIBUTE\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')")
-
-    private val TICK = Regex("(?:\"|&quot;)checked(?:\"|&quot;):true")
+    private val AROUND = Regex("\"(blockquote|bulletList|orderedList|taskList)\"")
+    private val TICK = Regex("\"checked\":true")
 
     /** [single] is the only paragraph the HTML holds, whose lists and quotes it leaves out. */
     fun withContext(html: String, start: Int, end: Int, single: EditorBlock?): String {
-        val item = single as? Item
-        val list = when (item?.kind) {
-            null -> null
-            ListKind.BULLET -> "\"bulletList\",null,\"listItem\",null"
-            ListKind.ORDERED -> "\"orderedList\",null,\"listItem\",null"
-            ListKind.TASK -> "\"taskList\",null,\"taskItem\",{\"checked\":${item.checked}}"
+        val around = single?.places.orEmpty().joinToString(",") {
+            when ((it as? ListLevel)?.kind) {
+                null -> "\"blockquote\",null"
+                ListKind.BULLET -> "\"bulletList\",null,\"listItem\",null"
+                ListKind.ORDERED -> "\"orderedList\",null,\"listItem\",null"
+                ListKind.TASK -> "\"taskList\",null,\"taskItem\",{\"checked\":${(single as? Item)?.checked == true}}"
+            }
         }
-        val around = (List(single?.quotes?.size ?: 0) { "$QUOTE,null" } + listOfNotNull(list)).joinToString(",")
         return html.replaceFirst(">", " $ATTRIBUTE=\"$start $end [${around.replace("\"", "&quot;")}]\">")
     }
 
     /** Null for HTML no such editor copied. */
     fun contextOf(html: String): Context? {
         val match = VALUE.find(html) ?: return null
-        val around = match.groupValues[1] + match.groupValues[2]
-        val quotes = around.replace("&quot;", "\"").split(QUOTE).size - 1
-        val kinds = mapOf("bulletList" to ListKind.BULLET, "taskList" to ListKind.TASK, "orderedList" to ListKind.ORDERED)
-        val (name, list) = kinds.maxBy { around.lastIndexOf(it.key) }.takeIf { it.key in around } ?: return Context(null, quotes = quotes)
-        return Context(list, list == ListKind.TASK && TICK.containsMatchIn(around.substringAfterLast(name)), quotes)
+        val value = (match.groupValues[1] + match.groupValues[2]).replace("&quot;", "\"")
+        val names = AROUND.findAll(value).toList()
+        val around = names.map {
+            when (it.groupValues[1]) {
+                "bulletList" -> ListKind.BULLET
+                "orderedList" -> ListKind.ORDERED
+                "taskList" -> ListKind.TASK
+                else -> null
+            }
+        }
+        // Only a list the text starts an item of can be told. Quotes stay.
+        val kept = around.filterIndexed { i, list -> list == null || i == around.lastIndex }
+        return Context(kept, around.lastOrNull() == ListKind.TASK && TICK.containsMatchIn(value.substring(names.last().range.first)))
     }
 }

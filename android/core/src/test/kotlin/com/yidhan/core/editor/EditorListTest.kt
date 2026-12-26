@@ -21,16 +21,14 @@ class EditorListTest {
     fun `backspace and delete away from a list's edge are left to the keyboard`() {
         fun engine(html: String) = Typist(html).engine
         val list = engine("<p>x</p>${ul("ab", "cd")}<p></p>")
-        assertEquals(KeyResult.ORDINARY, list.backspace(TextSelection(3)), "inside an item")
-        assertEquals(KeyResult.ORDINARY, list.backspace(TextSelection(2, 4)), "a selection from an item's start")
-        assertEquals(KeyResult.ORDINARY, list.backspace(TextSelection(8)), "the paragraph after a list")
-        assertEquals(KeyResult.ORDINARY, list.deleteForward(TextSelection(3)), "inside an item")
-        assertEquals(KeyResult.ORDINARY, list.deleteForward(TextSelection(4)), "between two items")
-        assertEquals(KeyResult.ORDINARY, list.deleteForward(TextSelection(1, 3)), "a selection")
+        assertEquals(KeyResult.Ordinary, list.backspace(TextSelection(3)), "inside an item")
+        assertEquals(KeyResult.Ordinary, list.backspace(TextSelection(2, 4)), "a selection from an item's start")
+        assertEquals(KeyResult.Ordinary, list.deleteForward(TextSelection(3)), "inside an item")
+        assertEquals(KeyResult.Ordinary, list.deleteForward(TextSelection(1, 3)), "a selection")
         assertFalse(list.canUndo)
-        assertEquals(KeyResult.ORDINARY, engine("<p>a</p>").deleteForward(TextSelection(1)), "the end of the note")
+        assertEquals(KeyResult.Ordinary, engine("<p>a</p>").deleteForward(TextSelection(1)), "the end of the note")
         // A hard break at the start of an item's second line is not the item's start.
-        assertEquals(KeyResult.ORDINARY, engine(ul("a<br>b")).backspace(TextSelection(2)))
+        assertEquals(KeyResult.Ordinary, engine(ul("a<br>b")).backspace(TextSelection(2)))
     }
 
     @Test
@@ -99,7 +97,8 @@ class EditorListTest {
             Triple("${ul("a", "b")}<p></p>", 0, 3),
             Triple("${ul("a", "b")}${ul("c", "d")}<p></p>", 2, 5),
             Triple("${ul("a", "b")}<p>c</p>", 2, 5),
-            Triple("${ul("a")}<p></p>", 2, 2),
+            Triple("${ul("a")}<p>b</p>", 3, 3),
+            Triple("${ul("a")}<h2>b</h2><p>c</p>", 4, 4),
         )) {
             val typist = Typist(html).select(from, to)
             assertFalse(typist.engine.canSinkItems(typist.selection), html)
@@ -145,13 +144,13 @@ class EditorListTest {
     }
 
     @Test
-    fun `a paragraph taken out from between a nested item and what followed it stays out`() {
+    fun `a paragraph taken out from between a nested item and what followed it stays out, as on the web`() {
         val html = "<ul><li><p>a</p>${ol("b", "", "d")}</li><li><p>c</p></li></ul><p></p>"
         val typist = Typist(html).at(4).run { setBlock(EditorBlock.Paragraph(), TextSelection(4)) }
-        val split = "<ul><li><p>a</p>${ol("b")}</li></ul><p></p>${ol("d")}${ul("c")}<p></p>"
+        val split = "${ul("a")}${ol("b")}<p></p>${ol("d")}${ul("c")}<p></p>"
         assertEquals(split, typist.html)
         // The halves stay apart when it goes. Its text would have joined the nested item.
-        assertEquals("<ul><li><p>a</p>${ol("b")}</li></ul>${ol("d")}${ul("c")}<p></p>", typist.at(4).backspace().html)
+        assertEquals("${ul("a")}${ol("b")}${ol("d")}${ul("c")}<p></p>", typist.at(4).backspace().html)
         typist.undo().undo()
         assertEquals(html, typist.html)
     }
