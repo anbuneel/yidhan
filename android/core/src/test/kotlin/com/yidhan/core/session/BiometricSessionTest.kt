@@ -291,6 +291,29 @@ class BiometricSessionTest {
     }
 
     @Test
+    fun `the setup check's late answer cannot move the open app`() = turnedOn {
+        gateway.remember(migrated)
+        relaunched {
+            val gate = Gate()
+            var reads = 0
+            gateway.beforeRead = {
+                if (++reads == 1) {
+                    gate.pass()
+                    throw rejected
+                }
+            }
+            session.start()
+            gate.untilArrived()
+            touch()
+            assertEquals(Screen.UNLOCKED, screen)
+            gate.open()
+            settled()
+            assertEquals(Screen.UNLOCKED, screen)
+            assertNotNull(heldKeys)
+        }
+    }
+
+    @Test
     fun `it opens after an auto-lock, but not after Lock now until the reader comes back`() = turnedOn {
         away(1.hours)
         assertLockedWithNoKey()

@@ -521,7 +521,7 @@ class AppSession(
         if (gateway == null || biometrics == null || user == null || offer == null) return@run
         if (screen != SessionState.Screen.LOCKED || state.value.usesRecoveryKey || state.value.isWorking) return@run
 
-        // Not a new epoch: the setup check may still be reading, and may move the screen meanwhile.
+        // A new epoch only once it opens: until then the setup check may still move the screen.
         val started = epoch
         fun isCurrent() = epoch == started && screen == SessionState.Screen.LOCKED
         mutableState.update { it.copy(unlockNotice = null, isWorking = true, biometricOffer = offer.copy(startsItself = false)) }
@@ -541,7 +541,10 @@ class AppSession(
         when {
             // Locked or signed out while it ran: nobody gets the key.
             !isCurrent() -> read.keys.wipe()
-            mayUnlock -> opened(read.keys, user)
+            mayUnlock -> {
+                nextEpoch()
+                opened(read.keys, user)
+            }
             else -> {
                 read.keys.wipe()
                 dropBiometricKey(BiometricCopy.outOfDate(offer.kind))
