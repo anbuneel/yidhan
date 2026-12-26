@@ -81,6 +81,23 @@ with `testImplementation(testFixtures(project(":core")))`.
 A diff in a vector file is a change to what users' data looks like. If it was not meant, the
 code is wrong, not the file.
 
+## Note HTML
+
+`core/notehtml` must write what the web editor stores. The files are in
+`tests/contract-fixtures/`.
+
+| File | Written by | Read by |
+|---|---|---|
+| `web-note-html.json` | `node scripts/note-html-corpus.mjs` | `NoteHtmlCorpusTest.kt`, `EditableCorpusTest.kt`, and the Swift tests |
+| `kotlin-note-html.json` | `KotlinNoteHtmlTest.kt` | `src/components/kotlinNoteHtml.test.tsx`, which loads each note in headless Tiptap and fails on any change |
+
+`KotlinNoteHtmlTest` fails when its file is stale. It includes the web file's notes that
+Android can edit, so rewrite the web file first, then this one:
+
+```bash
+YIDHAN_WRITE_KOTLIN_VECTORS=1 ./gradlew :core:test --tests '*KotlinNoteHtmlTest'
+```
+
 ## Argon2id
 
 The phone runs Argon2id in native code (`NativeArgon2.kt`, the argon2kt library). The JVM
