@@ -198,7 +198,8 @@ They are in the Supabase dashboard, under Project Settings > API. The host has n
 The environment variables `YIDHAN_SUPABASE_HOST` and `YIDHAN_SUPABASE_ANON_KEY` win over the
 file. Use a test account, not your real one.
 
-The tests in `supabase/` never reach a network. `RecordingServer` is a Supabase project in
+The tests in `supabase/` never reach a network. `LiveServerTest` opens one real WebSocket, to a
+server it starts on the same machine. `RecordingServer` is a Supabase project in
 memory, its auth server and tables, behind the real gateway. It records every request and
 refuses any that is not on its list of reads, so a test fails when signing in, unlocking or
 loading the library writes something. `VaultWriteTest` allows writes, for the migration, the
@@ -260,6 +261,12 @@ ciphertext only. The tables have the iPhone's columns (`StoreSchema.swift`), and
   migration: `1.sqm` beside the `.sq` files, and the same change in the `CREATE TABLE`.
 - Most tests run on the JVM's SQLite. `AndroidDatabaseTest` opens real files with the Android
   driver, on Robolectric.
+- `SyncSelfCheck` is the twin of the iPhone's `-SyncSelfCheck`, for the store and the sync
+  engine. `SyncSelfCheckTest` runs it on the JVM, and `SyncSelfCheckDeviceTest` on CI's
+  emulators, where Android 9 has SQLite 3.22. By hand, with one device connected:
+  `./gradlew :store:connectedDebugAndroidTest`.
+- What both runs share, such as `FakeNoteServer` and `TwoDevices`, is in
+  `store/src/sharedTest`. No name there can hold a space: Android 9 cannot load it.
 
 `SwiftStoredRowsTest` saves the notes in `swift-stored-rows.json` with the iPhone's keys, IVs
 and times, and must store the iPhone's rows and queue. The web's tests read the same file.
@@ -290,7 +297,7 @@ Debug builds install a second icon, **Yidhan gallery**, for screens checked by e
 live in `android/app/src/debug/`, so release builds do not have them. Add one to `entries`
 in `GalleryActivity.kt`; the note renderer's are in `RendererSamples.kt`, the sign-in and
 unlock screens in `SessionSamples.kt`, the library in `LibrarySamples.kt`, settings in
-`SettingsSamples.kt`. Tests of debug
+`SettingsSamples.kt`, the conflict screen in `ConflictSamples.kt`. Tests of debug
 code go in `src/testDebug/kotlin`.
 
 Tests that need Android itself, such as Compose layout, use Robolectric. Its first run
@@ -298,8 +305,8 @@ downloads one Android jar per version tested (100 to 200 MB each) to `~/.m2`. `R
 also draws every renderer sample, in light and dark, to PNGs in
 `android/app/build/outputs/renderer-gallery/`, so a cloud session can look at them.
 `SessionScreensTest` does the same in `session-gallery/`, and `LibraryScreenTest` in
-`library-gallery/`, `SettingsScreenTest` in `settings-gallery/`, and
-`NoteShareTest` a printed note's pages in `print-gallery/`.
+`library-gallery/`, `SettingsScreenTest` in `settings-gallery/`,
+`ConflictScreenTest` in `conflict-gallery/`, and `NoteShareTest` a printed note's pages in `print-gallery/`.
 
 Every window has `FLAG_SECURE`, the gallery's too, so a screenshot of the emulator or a phone
 is blank. Use the PNGs above.

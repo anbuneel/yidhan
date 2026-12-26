@@ -104,7 +104,7 @@ class LocalNoteDatabase internal constructor(
             enqueue(
                 if (updated) QueueOperation.UPDATE else QueueOperation.CREATE,
                 QueuedEntity.Note(write.noteId),
-                payload(note, isCreate = !updated),
+                payload(note, pinned = if (updated) null else false),
                 now = write.savedAt,
             )
         }
@@ -166,15 +166,15 @@ class LocalNoteDatabase internal constructor(
             }
         }
 
-        /** What `createEncryptedNote` and `updateEncryptedNote` queue, in the server's column names. */
-        private fun payload(note: EncryptedNote, isCreate: Boolean) = buildJsonObject {
+        /** What `createEncryptedNote` and `updateEncryptedNote` queue, in the server's column names. Only a create has [pinned]. */
+        internal fun payload(note: EncryptedNote, pinned: Boolean?) = buildJsonObject {
             put("title", "")
             put("content", "")
             put("encrypted_payload", note.ciphertext)
             put("encryption_iv", note.iv)
             put("encryption_version", note.version)
             put("content_hash", note.contentHash)
-            if (isCreate) put("pinned", false)
+            if (pinned != null) put("pinned", pinned)
         }
     }
 

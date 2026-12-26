@@ -1,5 +1,9 @@
 package com.yidhan.store.sync
 
+import com.yidhan.core.conflict.ConflictChoice
+import com.yidhan.core.conflict.ConflictPreview
+import com.yidhan.core.session.HeldKeys
+import com.yidhan.core.sync.LiveEvent
 import com.yidhan.core.sync.NoteWriteServer
 import com.yidhan.core.sync.PullServer
 import com.yidhan.core.sync.SessionEndedException
@@ -19,6 +23,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Holds sync while the vault's keys change (`pauseSync`, `resumeSync`). A run that has started
@@ -96,12 +101,14 @@ internal class SyncRun {
  * would send while the first one pulls.
  */
 class SyncEngine internal constructor(
+    private val store: LocalNoteDatabase,
     private val puller: SyncPuller,
     private val sender: SyncDrain,
     /** Runs belong to this scope and not to who asked for them. It must not be the main thread: a run reads the disk. */
     private val scope: CoroutineScope,
     private val pause: SyncPause,
     private val isOnline: () -> Boolean,
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
     constructor(
         store: LocalNoteDatabase,
@@ -110,7 +117,7 @@ class SyncEngine internal constructor(
         scope: CoroutineScope,
         pause: SyncPause,
         isOnline: () -> Boolean,
-    ) : this(SyncPuller(store, pullServer), SyncDrain(store, ServerSyncTransport(store, writeServer), isOnline), scope, pause, isOnline)
+    ) : this(store, SyncPuller(store, pullServer), SyncDrain(store, ServerSyncTransport(store, writeServer), isOnline), scope, pause, isOnline)
 
     /** One kind of run. Callers that ask while one is on its way share it. */
     private inner class Runs<R>(private val body: suspend (SyncRun) -> R) {
@@ -165,6 +172,30 @@ class SyncEngine internal constructor(
         fullSyncs.stop()
         pushes.stop()
     }
+
+    private suspend fun <R> between(body: suspend () -> R): R =
+        withContext(scope.coroutineContext.minusKey(Job)) { oneAtATime.withLock { body() } }
+
+    /**
+     * Stores one change that came live. True when something here changed.
+     *
+     * Never during a run: a pull lists the server's ids before it stores, and would delete a note
+     * that arrived in between. A pause does not hold it, as on the web. When the caller is
+     * cancelled first, nothing is stored.
+     *
+     * Throws [LocalStoreException] and [SessionEndedException].
+     */
+    suspend fun take(event: LiveEvent): Boolean = between { puller.take(event) }
+
+    /**
+     * Settles a conflict as the reader chose, once a run on its way has ended. It sends nothing: the
+     * change is queued, so ask for a [drain] after it.
+     *
+     * Throws when nothing was written: [LocalStoreException], or any other error when the vault has
+     * locked or the disk fails. The conflict is then as it was.
+     */
+    suspend fun resolveConflict(shown: ConflictPreview, choice: ConflictChoice, held: HeldKeys): ConflictResult =
+        between { store.resolveConflict(shown, choice, held, now()) }
 
     private suspend fun pullAndPush(run: SyncRun): FullSyncResult {
         var pull: PullResult? = null

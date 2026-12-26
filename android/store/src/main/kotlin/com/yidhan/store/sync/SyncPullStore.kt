@@ -4,6 +4,7 @@ import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.store.LocalNoteDatabase
 import com.yidhan.store.QueueEntityType
 import com.yidhan.store.StoredNoteRow
+import com.yidhan.store.StoredTag
 import com.yidhan.store.SyncStatus
 
 // What a pull writes on this device (`doPullRemoteChanges`, `reconcileNoteTags`,
@@ -33,6 +34,15 @@ private fun LocalNoteDatabase.moveCursor(table: String, newest: Long?, oldestLef
     tables.syncQueries.setPullCursor(table, next)
 }
 
+/** `OFFLINE_CACHE_SCHEMA_VERSION`. Raise it when a build needs rows that earlier ones did not store: every device then reads them all again. */
+internal const val STORED_ROWS_VERSION = 1L
+
+/**
+ * Whether this device has once had every note (`needsHydration`, the other way round). Until then a
+ * pull reads everything, and an empty library may only mean that the notes are not here yet.
+ */
+fun LocalNoteDatabase.hasWholeLibrary(): Boolean = tables.syncQueries.hasWholeLibrary(STORED_ROWS_VERSION).executeAsOne()
+
 private fun LocalNoteDatabase.queued(type: QueueEntityType): Set<String> = tables.syncQueueQueries.queuedIds(type).executeAsList().toSet()
 
 /**
@@ -45,6 +55,7 @@ internal fun LocalNoteDatabase.applyPull(pulled: PulledRows, now: Long): PullRes
     val pulledTags = pulled.tags?.let(::takeTags) ?: 0
     val deletedTags = if (pulled.mayDelete) dropTags(pulled.tagIds!!) else 0
     val (added, removed) = pulled.links?.let { takeLinks(it, pulled.mayDelete, now) } ?: (0 to 0)
+    if (pulled.isWholeLibrary) tables.syncQueries.setWholeLibrary(now, STORED_ROWS_VERSION)
     PullResult(pulledNotes, deletedNotes, pulledTags, deletedTags, added, removed)
 }
 
@@ -61,10 +72,8 @@ private fun LocalNoteDatabase.takeNotes(notes: List<ServerVersion>, now: Long): 
     var oldestLeft: Long? = null
     for (server in notes) {
         val local = note(server.id)
-        if (local != null && local.isInConflict && !server.isOlderThan(conflict(server.id)?.serverUpdatedAtRaw)) {
-            // The reader still decides, now against the newest version there is.
-            markInConflict(server.id, server, now)
-        }
+        // The reader still decides, now against the newest version there is.
+        if (local != null && local.isInConflict) markInConflict(server.id, server, now)
         when {
             server.id.value in queued || (local != null && local.hasUnsentWords(emptyList())) ->
                 oldestLeft = minOf(oldestLeft ?: server.serverTime, server.serverTime)
@@ -80,7 +89,7 @@ private fun LocalNoteDatabase.takeNotes(notes: List<ServerVersion>, now: Long): 
     return taken
 }
 
-private fun LocalNoteDatabase.putNote(server: ServerVersion) {
+internal fun LocalNoteDatabase.putNote(server: ServerVersion) {
     tables.notesQueries.putServerNote(
         id = server.id.value,
         userId = userId.value,
@@ -116,16 +125,21 @@ private fun LocalNoteDatabase.takeTags(tags: List<PulledTag>): Int {
         when {
             server.id.value in queued || (local != null && local.syncStatus != SyncStatus.SYNCED) ->
                 oldestLeft = minOf(oldestLeft ?: server.serverTime, server.serverTime)
-            local != null && local.name == server.name && local.color == server.color ->
-                tables.tagsQueries.setTagSynced(SyncStatus.SYNCED, server.serverTime, server.id.value)
-            else -> {
-                tables.tagsQueries.putServerTag(server.id.value, userId.value, server.name, server.color, server.createdAt, server.serverTime)
-                taken++
-            }
+            putTag(server, local) -> taken++
         }
     }
     moveCursor(TAGS, tags.maxOfOrNull { it.serverTime }, oldestLeft)
     return taken
+}
+
+/** False when only its time is new. */
+internal fun LocalNoteDatabase.putTag(server: PulledTag, local: StoredTag?): Boolean {
+    if (local != null && local.name == server.name && local.color == server.color) {
+        tables.tagsQueries.setTagSynced(SyncStatus.SYNCED, server.serverTime, server.id.value)
+        return false
+    }
+    tables.tagsQueries.putServerTag(server.id.value, userId.value, server.name, server.color, server.createdAt, server.serverTime)
+    return true
 }
 
 private fun LocalNoteDatabase.dropTags(onServer: Set<LowercaseUuid>): Int {
@@ -136,13 +150,14 @@ private fun LocalNoteDatabase.dropTags(onServer: Set<LowercaseUuid>): Int {
 }
 
 /**
- * Makes the links here the server's (`reconcileNoteTags`). Returns how many it added and removed.
+ * Makes the links here the server's (`reconcileNoteTags`): all of them, or those of the note
+ * [only]. Returns how many it added and removed.
  *
  * A link stays as it is while a change to it waits, or one to its note or its tag. The web looks at
  * the link alone. But when another device deleted a note that has unsent words here, its links
  * are gone on the server, and the ones here are all that puts them back.
  */
-private fun LocalNoteDatabase.takeLinks(onServer: Set<String>, mayRemove: Boolean, now: Long): Pair<Int, Int> {
+internal fun LocalNoteDatabase.takeLinks(onServer: Set<String>, mayRemove: Boolean, now: Long, only: LowercaseUuid? = null): Pair<Int, Int> {
     val notes = tables.notesQueries.noteStatuses().executeAsList()
     val notesHere = notes.mapTo(mutableSetOf()) { it.id }
     val busy = queued(QueueEntityType.NOTE) + queued(QueueEntityType.TAG) +
@@ -151,7 +166,7 @@ private fun LocalNoteDatabase.takeLinks(onServer: Set<String>, mayRemove: Boolea
     val queued = queued(QueueEntityType.NOTE_TAG)
     fun waits(link: String, noteId: String, tagId: String) = link in queued || noteId in busy || tagId in busy
 
-    val here = tables.tagsQueries.allLinks().executeAsList().associateBy { "${it.noteId}:${it.tagId}" }
+    val here = (if (only == null) tables.tagsQueries.allLinks().executeAsList() else tagLinks(only)).associateBy { "${it.noteId}:${it.tagId}" }
     var removed = 0
     for ((link, row) in here) when {
         link in queued -> Unit

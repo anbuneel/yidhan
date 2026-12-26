@@ -10,8 +10,8 @@ import com.yidhan.core.sync.SyncFailureException
 import java.time.Instant
 import kotlinx.serialization.json.JsonObject
 
-/** [PullServer] over PostgREST: the reads of `doPullRemoteChanges` in `src/services/syncEngine.ts`. Every request is a `GET`. */
-internal class SupabasePullServer(api: AuthApi, private val requests: SyncRequests) : PullServer {
+/** [PullServer] over PostgREST: the reads of `doPullRemoteChanges` in `src/services/syncEngine.ts`, and of a live change. Every request is a `GET`. */
+internal class SupabasePullServer(private val api: AuthApi, private val requests: SyncRequests) : PullServer {
     override val userId get() = requests.userId
 
     private val tables = TableReader { _, query -> requests.send { api.table(it, query) } }
@@ -31,6 +31,14 @@ internal class SupabasePullServer(api: AuthApi, private val requests: SyncReques
     override suspend fun tagIds() = ids("tags")
 
     override suspend fun tagLinks(): List<ServerNoteTagRow> = requests.reading { tables.tagLinks(userId) }
+
+    override suspend fun note(id: LowercaseUuid): ServerNoteRow? =
+        requests.reading { requests.send { api.table(it, "notes?select=*&id=eq.$id") }.rows().firstOrNull()?.let(ServerNoteRow::read) }
+
+    override suspend fun tagLinks(noteId: LowercaseUuid): List<ServerNoteTagRow> = requests.reading {
+        tables.readAll(userId, "note_tags?select=note_id,tag_id&note_id=eq.$noteId&order=tag_id.asc") { last -> "tag_id=gt.${last.uuid("tag_id")}" }
+            .map(ServerNoteTagRow::read)
+    }
 
     private suspend fun ids(table: String): Set<LowercaseUuid> =
         requests.reading { tables.readAll(userId, "$table?select=id&order=id.asc").mapTo(mutableSetOf()) { it.uuid("id") } }

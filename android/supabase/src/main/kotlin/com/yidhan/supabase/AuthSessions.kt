@@ -92,9 +92,11 @@ internal class AuthSessions(
     fun isExpiring(session: AuthSession) = session.expiresAt - nowSeconds() < EXPIRY_MARGIN_SECONDS
 
     /** The session, refreshed first when its access token has run out or is about to. */
-    suspend fun live(): AuthSession {
+    suspend fun live(/** Whose session it must be. Null for whoever is signed in. */ userId: LowercaseUuid? = null): AuthSession {
         val stored = current() ?: throw sessionRejected()
-        return if (isExpiring(stored)) refresh(stored) else stored
+        val live = if (isExpiring(stored)) refresh(stored) else stored
+        if (userId != null && live.userId != userId) throw accountChanged()
+        return live
     }
 
     /** Swaps [stale] for a new session. Finishes even if the caller is cancelled, or the new token would be lost. */
@@ -123,13 +125,11 @@ internal class AuthSessions(
      * token made a moment ago and refused too ends the session: the user is gone or banned.
      */
     suspend fun send(
-        /** Whose session it must be. Null for whoever is signed in. */
         userId: LowercaseUuid? = null,
         isRefused: (AuthReply) -> Boolean = AuthReply::isRefused,
         request: suspend (accessToken: String) -> AuthReply,
     ): AuthReply {
-        val session = live()
-        if (userId != null && session.userId != userId) throw accountChanged()
+        val session = live(userId)
         val first = request(session.accessToken)
         if (!isRefused(first)) return first
         val renewed = refresh(session)

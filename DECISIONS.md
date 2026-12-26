@@ -19,6 +19,66 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — Conflicts on Android follow the web, and are open or quiet in the table
+
+**Status:** Active
+
+**Why:** The web and the iPhone differ in what may happen while a conflict waits. The iPhone
+refuses a pin or a trash of such a note and holds its queued changes back. The web lets both go
+on. `CLAUDE.md` says a pin, fade or restore must not clear the mark, so it expects them. The
+web also reports a conflict through a handler, which must never be missing. When it was, the
+conflict screen never opened.
+
+**Decision:** Android does as the web does (session K5-4). A waiting pin or trash of a note in
+conflict is sent, and the conflict stays. Its words are compared again on each send, and stay a
+conflict. Three things are Android's own:
+
+- Whether the conflict screen should be open is a column beside the conflict (`dismissed`). The
+  app reads the list after each sync and each live change, so no handler can be missing. "Not
+  now" sets it. Launch, opening the note and a manual refresh clear it. A sync never does.
+- A live row over a waiting pin or trash is stored, except for the column that waits. The web
+  compares the phone's clock with the server's to choose between the two.
+- When the reader keeps this device's version, its pin and its trash are queued as changes of
+  their own, beside the words. In one change, as on the web, an edit made before it is sent
+  replaces all of it, and the other device's fade would stay.
+
+**Cost accepted:** Keeping this device's version can take three requests. A version that does
+not open here blocks every choice, as on the web, until a device that can open both settles it.
+
+**Rejected:** Holding the queued changes back, as on the iPhone: a pin touches no words, and the
+app has no place to say why it was refused. Letting the reader keep a version that opens over
+one that does not, as on the iPhone: Android would have to send ciphertext it cannot read.
+
+---
+
+## 2026-12-26 — Android hears of changes over its own socket, on one channel
+
+**Status:** Active
+
+**Why:** The two entries on `supabase-kt` below left Realtime open. The app needs four messages
+from it: join, heartbeat, a new token, and a row that changed. The library would bring its own
+client and its own idea of a session, and the session rule here is ours (`AuthSessions`).
+
+**Decision:** `SupabaseLiveServer.kt` sends what supabase-js sends, over Ktor's WebSocket on the
+OkHttp engine the other requests use. All three tables share one channel, where the web and the
+iPhone open three, so a note's changes and its tag links come in the order they were made. The
+stream counts as open when the server says it listens to the tables, not when it accepts the
+join. A full sync follows each opening and one runs every 60 seconds, since a stream can miss a
+change.
+
+A row can come without its ciphertext: Postgres leaves out a large column that an update did not
+change, so a pin of a long note arrives that way. Android then reads the note from the server.
+The iPhone refuses the row and waits for the next pull.
+
+**Cost accepted:** The message format is written by hand, and is version 1.0.0 of the protocol. No
+test has talked to a real Supabase project: they use a scripted socket and a WebSocket server on
+the same machine. The two-device test of session K5-5 is the first real run.
+
+**Rejected:** `supabase-kt`'s Realtime client, for the reason above. Three channels as on the web:
+a link could then come before its note, and be dropped.
+
+---
+
 ## 2026-12-26 — Android's note editor is `EditText`, with our own rules over it
 
 **Status:** Active

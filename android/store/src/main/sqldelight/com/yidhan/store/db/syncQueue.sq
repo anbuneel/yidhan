@@ -71,7 +71,7 @@ SELECT EXISTS (SELECT 1 FROM syncQueue WHERE entityType = :entityType AND entity
 queuedIds:
 SELECT DISTINCT entityId FROM syncQueue WHERE entityType = ?;
 
--- What else waits for an entity, blocked changes too.
+-- What waits for an entity, blocked changes too. No entry has the id 0.
 otherOperations:
 SELECT operation FROM syncQueue WHERE entityType = :entityType AND entityId = :entityId AND id <> :exceptId;
 
