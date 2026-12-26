@@ -140,17 +140,25 @@ fun SetupPassphraseScreen(
     SessionQuietButton(SignInCopy.SIGN_OUT, onSignOut)
 }
 
+/** A new passphrase, typed twice, and how strong it is. */
 @Composable
-private fun OwnPassphrase(passphrase: TextFieldState, confirmation: TextFieldState, isMatch: Boolean, onSubmit: () -> Unit) {
+internal fun OwnPassphrase(
+    passphrase: TextFieldState,
+    confirmation: TextFieldState,
+    isMatch: Boolean,
+    onSubmit: () -> Unit,
+    label: String = SetupCopy.PASSPHRASE,
+    confirmLabel: String = SetupCopy.CONFIRM,
+) {
     val confirmationFocus = remember { FocusRequester() }
     SessionField(
-        SetupCopy.PASSPHRASE, passphrase, ContentType.NewPassword, placeholder = SetupCopy.PASSPHRASE_PLACEHOLDER,
+        label, passphrase, ContentType.NewPassword, placeholder = SetupCopy.PASSPHRASE_PLACEHOLDER,
         isSecret = true, imeAction = ImeAction.Next,
     ) { confirmationFocus.requestFocus() }
     PassphrasePolicy.strengthOf(passphrase.text)?.let { StrengthMeter(it, Modifier.padding(top = 8.dp)) }
     Column(Modifier.padding(top = 16.dp)) {
         SessionField(
-            SetupCopy.CONFIRM, confirmation, ContentType.NewPassword, Modifier.focusRequester(confirmationFocus),
+            confirmLabel, confirmation, ContentType.NewPassword, Modifier.focusRequester(confirmationFocus),
             placeholder = SetupCopy.CONFIRM_PLACEHOLDER, isSecret = true, onImeAction = onSubmit,
         )
     }

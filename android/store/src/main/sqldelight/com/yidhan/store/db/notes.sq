@@ -62,6 +62,20 @@ INSERT INTO notes (
   :encryptedPayload, :encryptionIv, :encryptionVersion, :contentHash
 );
 
+-- A note from a backup. It is new here too, and keeps its own dates.
+insertRestored:
+INSERT INTO notes (
+  id, userId, pinned, createdAt, updatedAt, localUpdatedAt, syncStatus,
+  encryptedPayload, encryptionIv, encryptionVersion, contentHash
+) VALUES (
+  :id, :userId, :pinned, :createdAt, :updatedAt, :now, 'pending',
+  :encryptedPayload, :encryptionIv, :encryptionVersion, :contentHash
+);
+
+-- For a restore: which notes are here already. One in conflict can still lose these words.
+hashesInLibrary:
+SELECT id, contentHash, createdAt FROM notes WHERE deletedAt IS NULL AND syncStatus <> 'conflict';
+
 -- A note in conflict stays in conflict.
 updateText:
 UPDATE notes SET

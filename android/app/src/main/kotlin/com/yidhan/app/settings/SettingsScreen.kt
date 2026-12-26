@@ -43,12 +43,16 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.yidhan.app.BuildConfig
 import com.yidhan.app.R
+import com.yidhan.app.backup.BackupRestorer
+import com.yidhan.app.backup.BackupRows
+import com.yidhan.app.backup.RestoreControls
 import com.yidhan.app.library.IconButton
 import com.yidhan.app.library.TopBar
 import com.yidhan.app.library.sans
 import com.yidhan.app.library.serif
 import com.yidhan.app.session.SessionNotice
 import com.yidhan.app.theme.Theme
+import com.yidhan.core.backup.BackupCopy
 import com.yidhan.core.biometric.BiometricCopy
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.export.ExportController
@@ -75,6 +79,8 @@ internal fun SettingsRoot(
     onBiometrics: (Boolean) -> Unit,
     exports: ExportController,
     onSaveFile: (ExportFile) -> Unit,
+    restorer: BackupRestorer,
+    onPickBackup: () -> Unit,
     onLetGo: () -> Unit,
     onDone: () -> Unit,
 ) {
@@ -82,6 +88,7 @@ internal fun SettingsRoot(
     val textSize by settings.textSize.collectAsState()
     var autoLock by remember(user) { mutableStateOf(settings.autoLock(user)) }
     val export by exports.state.collectAsState()
+    val restore by restorer.state.collectAsState()
     BackHandler(onBack = onDone)
     SettingsScreen(
         theme ?: if (isSystemInDarkTheme()) ThemeChoice.DARK else ThemeChoice.LIGHT, settings::setTheme,
@@ -92,6 +99,11 @@ internal fun SettingsRoot(
         },
         biometrics, onBiometrics,
         export, onExport = { exports.prepare(it) }, onSaveFile, onStopExport = exports::stop,
+        onBackUp = {
+            exports.backUp(it)
+            it.fill('\u0000')
+        },
+        if (restorer.isFor(user)) RestoreControls(restorer.shownTo(user, restore), onPickBackup, { restorer.open(it) }, { restorer.confirm() }, restorer::cancel) else null,
         onLetGo, onDone,
     )
 }
@@ -118,6 +130,10 @@ internal fun SettingsScreen(
     onExport: (ExportFormat) -> Unit,
     onSaveFile: (ExportFile) -> Unit,
     onStopExport: () -> Unit,
+    /** Makes an encrypted backup with this passphrase, and empties it. */
+    onBackUp: (CharArray) -> Unit,
+    /** Null: this account may not restore, so no row. */
+    restore: RestoreControls?,
     onLetGo: () -> Unit,
     onDone: () -> Unit,
 ) = Column(Modifier.fillMaxSize().background(Theme.colors.bgPrimary)) {
@@ -140,7 +156,13 @@ internal fun SettingsScreen(
                     SettingsAction(label, { onBiometrics(!biometrics.isOn) }, isEnabled = !biometrics.isWorking)
                 }
             }
-            SettingsSection(SettingsCopy.YOUR_NOTES) { ExportRows(export, onExport, onSaveFile, onStopExport) }
+            SettingsSection(SettingsCopy.YOUR_NOTES) {
+                if (export.format in ExportFormat.PLAIN) ExportStatus(export, onExport, onSaveFile, onStopExport) else {
+                    for (format in ExportFormat.PLAIN) SettingsAction(ExportCopy.action(format), { onExport(format) })
+                    SettingsHint("${ExportCopy.NOT_ENCRYPTED} ${ExportCopy.FULL_BACKUP_HINT}")
+                }
+            }
+            SettingsSection(BackupCopy.SECTION) { BackupRows(export, onBackUp, onSaveFile, onStopExport, restore) }
             SettingsSection(DeletionCopy.SECTION) { SettingsAction(DeletionCopy.LET_GO_LINK, onLetGo) }
             SettingsSection(SettingsCopy.ABOUT) {
                 Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, Arrangement.SpaceBetween) {
@@ -152,14 +174,11 @@ internal fun SettingsScreen(
     }
 }
 
-/** A row for each export, or the export that is running or ready. */
+/** The export that is running, ready or failed. */
 @Composable
-private fun ExportRows(state: ExportState, onExport: (ExportFormat) -> Unit, onSaveFile: (ExportFile) -> Unit, onStop: () -> Unit) {
+internal fun ExportStatus(state: ExportState, onExport: (ExportFormat) -> Unit, onSaveFile: (ExportFile) -> Unit, onStop: () -> Unit) {
     when (state) {
-        ExportState.Idle -> {
-            for (format in ExportFormat.entries) SettingsAction(ExportCopy.action(format), { onExport(format) })
-            SettingsHint("${ExportCopy.NOT_ENCRYPTED} ${ExportCopy.FULL_BACKUP_HINT}")
-        }
+        ExportState.Idle -> Unit
         is ExportState.Preparing -> {
             SettingsStatus(ExportCopy.preparing(state.format))
             SettingsAction(ExportCopy.CANCEL, onStop)

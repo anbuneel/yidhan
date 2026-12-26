@@ -1,6 +1,10 @@
 package com.yidhan.core.export
 
+import com.yidhan.core.backup.BackupException
+import com.yidhan.core.backup.BackupWriter
+import com.yidhan.core.backup.EncryptedBackup
 import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.crypto.testEngine
 import com.yidhan.core.library.Library
 import com.yidhan.core.library.LibraryRows
 import com.yidhan.core.library.LibraryState
@@ -11,12 +15,15 @@ import com.yidhan.core.session.SessionState.Screen
 import com.yidhan.core.session.migrated
 import com.yidhan.core.session.sessionTest
 import com.yidhan.core.session.waysOut
+import com.yidhan.core.vault.PassphrasePolicyException
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
@@ -38,6 +45,7 @@ class ExportControllerTest {
         }
 
     private val details = AccountExportDetails("Fake Name", "a@example.test", emptyList(), listOf(AccountLetter("n", "t", null, "2026-12-01T00:00:00+00:00")))
+    private var backups: suspend () -> BackupWriter = { BackupWriter(testEngine) }
     private val reads = mutableListOf<LowercaseUuid>()
     private var read: suspend () -> AccountExportDetails = { details }
 
@@ -47,7 +55,7 @@ class ExportControllerTest {
             reads += user
             read()
         }
-        return if (build == null) ExportController(library, scope, reader) else ExportController(library, scope, reader, build = build)
+        return if (build == null) ExportController(library, scope, reader, backups) else ExportController(library, scope, reader, backups, build = build)
     }
 
     private fun jsonOnly(change: (LibraryExport) -> LibraryExport): ExportBuilder =
@@ -57,7 +65,7 @@ class ExportControllerTest {
 
     @Test
     fun `every way out drops the files in the same call`() {
-        for (format in ExportFormat.entries) for ((name, _, leave) in waysOut) sessionTest {
+        for (format in ExportFormat.PLAIN) for ((name, _, leave) in waysOut) sessionTest {
             val exports = controller(library())
             exports.prepare(format)?.join()
             val file = exports.ready.export.files.single()
@@ -89,6 +97,76 @@ class ExportControllerTest {
             run?.join()
             assertEquals(ExportState.Idle, exports.state.value, name)
         }
+    }
+
+    /** Typed once for each use, because the screen empties it. */
+    private fun typed() = "fake Backup words 12".toCharArray()
+
+    @Test
+    fun `a weak passphrase makes no backup, and stops nothing`() = sessionTest {
+        val exports = controller(library())
+        exports.prepare(ExportFormat.JSON)?.join()
+        val before = exports.ready
+        for (weak in listOf("", "short", "onlylowercaseletters")) {
+            assertFailsWith<PassphrasePolicyException> { exports.backUp(weak.toCharArray()) }
+        }
+        assertEquals(before, exports.state.value)
+    }
+
+    @Test
+    fun `every way out stops a backup that runs, before it has begun and in Argon2id, and holds nothing`() {
+        for ((name, _, leave) in waysOut) sessionTest {
+            var derivations = 0
+            val started = CountDownLatch(1)
+            val goOn = CountDownLatch(1)
+            backups = {
+                BackupWriter { passphrase, salt, parameters, length ->
+                    derivations++
+                    started.countDown()
+                    goOn.await()
+                    testEngine.derive(passphrase, salt, parameters, length)
+                }
+            }
+            val exports = controller(library())
+            val running = assertNotNull(exports.backUp(typed()))
+            withContext(Dispatchers.IO) { started.await() }
+            leave()
+            assertEquals(ExportState.Idle, exports.state.value, name)
+            goOn.countDown()
+            running.join()
+            assertEquals(ExportState.Idle, exports.state.value, name)
+            assertNull(exports.backUp(typed()), name)
+            assertEquals(1, derivations, name)
+        }
+    }
+
+    @Test
+    fun `a backup is sealed, opens with its passphrase only, and goes with a lock`() = sessionTest {
+        val exports = controller(library())
+        val passphrase = typed()
+        val making = assertNotNull(exports.backUp(passphrase))
+        // The screen empties it at once. The backup has its own copy.
+        passphrase.fill('x')
+        making.join()
+        val file = exports.ready.export.files.single()
+        assertEquals(ExportFormat.ENCRYPTED_BACKUP, exports.ready.format)
+        assertTrue(file.name.endsWith(".yidhan"))
+        val text = file.bytes().decodeToString()
+        for (word in listOf("First fake note", "exportedAt", String(typed()))) assertFalse(word in text)
+        assertEquals("That passphrase did not open this backup.", assertFailsWith<BackupException> { EncryptedBackup(testEngine).open(file.bytes(), passphrase) }.message)
+        assertTrue("First fake note" in EncryptedBackup(testEngine).open(file.bytes(), typed()).decodeToString())
+        // Nobody was asked for the account's email.
+        assertEquals(emptyList(), reads)
+        session.lock()
+        assertEquals(ExportState.Idle, exports.state.value)
+    }
+
+    @Test
+    fun `a backup that cannot be made says so`() = sessionTest {
+        backups = { BackupWriter { _, _, _, _ -> throw OutOfMemoryError() } }
+        val exports = controller(library())
+        exports.backUp(typed())?.join()
+        assertEquals(ExportState.Failed(ExportFormat.ENCRYPTED_BACKUP), exports.state.value)
     }
 
     @Test

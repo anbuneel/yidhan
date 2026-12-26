@@ -5,6 +5,7 @@ import com.yidhan.app.library.LibraryTools
 import com.yidhan.app.library.SyncedNotes
 import com.yidhan.core.biometric.BiometricStore
 import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.crypto.testEngine
 import com.yidhan.core.export.AccountExportDetails
 import com.yidhan.core.export.AccountLetter
 import com.yidhan.core.library.Library
@@ -68,7 +69,7 @@ fun testTools(library: Library, stored: MutableMap<String, String> = mutableMapO
             stored[key] = value
         }
     })
-    return LibraryTools(ApplicationProvider.getApplicationContext(), library, settings, CoroutineScope(Dispatchers.Main.immediate), { fakeAccountDetails }, notes)
+    return LibraryTools(ApplicationProvider.getApplicationContext(), library, settings, CoroutineScope(Dispatchers.Main.immediate), { fakeAccountDetails }, { testEngine }, notes)
 }
 
 val fakeAccountDetails = AccountExportDetails("Fake Name", "a@example.test", emptyList(), listOf(AccountLetter("n", "fake-letter-token", null, "2026-12-01T00:00:00+00:00")))

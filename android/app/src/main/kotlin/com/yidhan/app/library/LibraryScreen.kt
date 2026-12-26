@@ -85,6 +85,7 @@ fun LibraryRoot(
     isSettingsOpen: Boolean,
     onSettings: (isOpen: Boolean) -> Unit,
     onSaveFile: (ExportFile) -> Unit,
+    onPickBackup: () -> Unit,
     onLock: () -> Unit,
     onSignOut: () -> Unit,
     onLetGo: () -> Unit,
@@ -101,7 +102,7 @@ fun LibraryRoot(
     var isFadedOpen by rememberSaveable { mutableStateOf(false) }
     if (isSettingsOpen) {
         return SettingsRoot(
-            user, tools.settings, biometrics, onBiometrics, tools.exports, onSaveFile, onLetGo,
+            user, tools.settings, biometrics, onBiometrics, tools.exports, onSaveFile, tools.restorer, onPickBackup, onLetGo,
             onDone = {
                 tools.exports.stop()
                 onSettings(false)

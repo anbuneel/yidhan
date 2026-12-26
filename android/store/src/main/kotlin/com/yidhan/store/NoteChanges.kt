@@ -132,11 +132,15 @@ private fun tagPayload(name: String, color: String) = buildJsonObject {
 
 /** Makes a tag and returns its id. */
 fun LocalNoteDatabase.createTag(name: String, now: Long): LowercaseUuid = change {
-    val stored = checkedName(name)
+    insertTag(checkedName(name), TagRules.DEFAULT_COLOR, now)
+}
+
+/** [name] has been checked. */
+internal fun LocalNoteDatabase.insertTag(name: String, color: String, now: Long): LowercaseUuid {
     val id = LowercaseUuid(UUID.randomUUID())
-    tables.tagsQueries.insertNewTag(id.value, userId.value, stored, TagRules.DEFAULT_COLOR, now)
-    enqueue(QueueOperation.CREATE, QueuedEntity.Tag(id), tagPayload(stored, TagRules.DEFAULT_COLOR), now)
-    id
+    tables.tagsQueries.insertNewTag(id.value, userId.value, name, color, now)
+    enqueue(QueueOperation.CREATE, QueuedEntity.Tag(id), tagPayload(name, color), now)
+    return id
 }
 
 fun LocalNoteDatabase.renameTag(id: LowercaseUuid, name: String, now: Long): Boolean = change {
