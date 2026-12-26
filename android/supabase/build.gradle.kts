@@ -35,3 +35,9 @@ dependencies {
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.robolectric)
 }
+
+tasks.withType<Test>().configureEach {
+    // A changed fixture must run the tests again, and so must a request to rewrite kotlin-letter-rows.json (LetterServerTest).
+    inputs.dir("../../tests/contract-fixtures").withPropertyName("contractFixtures").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.property("writeLetterRows", providers.environmentVariable("YIDHAN_WRITE_LETTER_ROWS").orElse(""))
+}

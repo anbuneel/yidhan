@@ -15,6 +15,12 @@ object LetterLink {
     /** What a link opens: the token to fetch with, and the key, which stays on the phone. */
     class Parsed internal constructor(val token: LetterToken, val key: LetterKey)
 
+    /**
+     * Where every letter opens: the web app's own address. Not a build setting, so no build can make a
+     * link to another host, which would get the key from whoever opens it.
+     */
+    const val ORIGIN = "https://yidhan.vercel.app"
+
     private const val SLUG_LENGTH = 60
 
     /** The token, then the end of the path or a slash and anything. */

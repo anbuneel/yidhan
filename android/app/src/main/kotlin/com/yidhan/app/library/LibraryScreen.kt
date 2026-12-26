@@ -150,7 +150,7 @@ fun LibraryRoot(
                 view = it
                 tools.settings.setLibraryView(it, user)
             },
-            share = { words -> NoteShareMenu(words, tools.sharer) },
+            share = { words -> NoteShareMenu(words, tools.sharer, onLetter = notes?.takeIf { it.offersLetter }?.let { it::shareAsLetter }) },
             onNew = notes?.let { { it.newNote()?.let(library::openNew) } },
             editor = notes?.let {
                 { note, share ->

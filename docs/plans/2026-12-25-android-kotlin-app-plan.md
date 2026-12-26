@@ -265,13 +265,14 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K5-3 | Pulls, cursors, membership scans | Opus, high | PR | cloud | K5-2 | done, #445 |
 | K5-4 | Realtime, conflicts, startup hydration | Opus, high | PR | cloud | K5-3 | done, #447 |
 | K5-5 | Background flush, sign-out, the two-device test | Opus, high | PR | SDK | K5-4, K4-6 | done, #450 |
+| K5-6 | Fixes from review gate R2 | Opus, high | PR | SDK | K5-5 | running |
 | K6-1 | Recovery-key unlock, migration, key-check upgrade | Opus, high | PR | SDK | K3-1 | done, #425 |
 | K6-2 | Google and GitHub sign-in | Opus, medium | PR | SDK | K3-1 | done, #437 |
 | K6-3 | Sign in with Apple through the web flow | Opus, medium | PR | SDK | K6-2 | todo |
 | K6-4 | Account setup on the phone; deletion request and cancel | Opus, high | PR | SDK | K6-1 | done, #437 |
 | K7-1 | Tags, pin, delete, trash | Opus, medium | Direct after review | SDK | K5-5 | done, #452 |
 | K7-2 | Search | Opus, medium | Direct after review | SDK | K3-2 | done, #437 |
-| K7-3 | Letters | Opus, high | PR | SDK | K5-5 | running |
+| K7-3 | Letters | Opus, high | PR | SDK | K5-5 | done, #453 |
 | K7-4 | JSON export, share as PDF, print, settings, the List view | Opus, medium | Direct after review | SDK | K3-2 | done, #437 |
 | K8-1 | Nested bullet and numbered lists | Opus, medium | PR | SDK | K4-4 | done, #446 |
 | K8-2 | Checklists | Opus, medium | PR | SDK | K8-1 | done, #449 |
@@ -281,9 +282,9 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K9-1 | Encrypted `.yidhan` backups | Opus, high | PR | SDK | K5-5, K2-3 | running |
 | K9-2 | Markdown export and the full account backup | Opus, medium | PR | SDK | K7-4 | done, #443 |
 | K10-1 | Biometric unlock | Opus, high | PR | device | K3-1 | done, #437 |
-| K11-1 | Data safety answers, device checklist, listing | Sonnet, medium | Direct | cloud | K5-5, K6-4, K7-1, K7-3, K10-1 | todo |
+| K11-1 | Data safety answers, device checklist, listing | Sonnet, medium | Direct | cloud | K5-6, K6-4, K7-1, K7-3, K10-1 | todo |
 
-38 sessions. A session that runs long splits in two (K4-3 becomes K4-3a and K4-3b), and
+39 sessions. A session that runs long splits in two (K4-3 becomes K4-3a and K4-3b), and
 the table and the tracker gain a row.
 
 **Builds** says where the session can compile and test its work: `cloud` needs only
@@ -493,7 +494,8 @@ one more safety net than iOS had: two reference clients and three-way vectors.
 - **R1** ran after K2-3 (2026-12-26: pass with fixes, built as K2-4): a review of the
   whole `core` crypto against the contract and
   the vectors, before any screen holds a key.
-- **R2** (started 2026-12-26) runs after K5-5: a review of the store and sync engine against the sync
+- **R2** ran after K5-5 (2026-12-26: pass with fixes, built as K5-6). The two-device test
+  waits for K5-6. It was: a review of the store and sync engine against the sync
   invariants in `CLAUDE.md`, before editing turns on for real accounts.
 - Fable also takes one session when an Opus PR in crypto, sync or auth draws a finding
   a user could hit.

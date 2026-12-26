@@ -184,7 +184,7 @@ fun SetupKeyScreen(recoveryKey: String, onSaved: () -> Unit, onBack: (() -> Unit
     SessionSecret(recoveryKey)
     Row(Modifier.padding(top = 12.dp, bottom = 16.dp), Arrangement.spacedBy(8.dp)) {
         CopyButton(recoveryKey, Modifier.weight(1f))
-        SessionSecondaryButton(SetupCopy.SHARE, { context.shareText(SetupCopy.kit(recoveryKey)) }, Modifier.weight(1f))
+        SessionSecondaryButton(SetupCopy.SHARE, { context.shareSecret(SetupCopy.kit(recoveryKey)) }, Modifier.weight(1f))
     }
     SessionPrimaryButton(SetupCopy.SAVED, onSaved, Modifier.padding(bottom = 8.dp))
     if (onBack != null) SessionQuietButton(SetupCopy.BACK, onBack)
@@ -239,21 +239,24 @@ fun SetupDoneScreen(writesStarterNotes: Boolean, onOpen: () -> Unit) = SessionSh
     SessionPrimaryButton(SetupCopy.OPEN, onOpen)
 }
 
-/** Copy, which says "Copied" for two seconds. */
+/** Copy, which says "Copied" for two seconds. [isMain] fills it. */
 @Composable
-private fun CopyButton(secret: String?, modifier: Modifier) {
+internal fun CopyButton(secret: String?, modifier: Modifier, isMain: Boolean = false) {
     val context = LocalContext.current
     var isCopied by remember(secret) { mutableStateOf(false) }
     if (isCopied) LaunchedEffect(Unit) {
         delay(2.seconds)
         isCopied = false
     }
-    SessionSecondaryButton(if (isCopied) SetupCopy.COPIED else SetupCopy.COPY, {
+    val title = if (isCopied) SetupCopy.COPIED else SetupCopy.COPY
+    val copy = {
         if (secret != null) {
             context.copySecret(secret)
             isCopied = true
         }
-    }, modifier, isEnabled = secret != null)
+    }
+    if (isMain) SessionPrimaryButton(title, copy, modifier, isEnabled = secret != null)
+    else SessionSecondaryButton(title, copy, modifier, isEnabled = secret != null)
 }
 
 /** Marked as a secret, so Android's clipboard preview hides it. Android 13 and later clear the clipboard after a while. */
@@ -264,8 +267,14 @@ private fun Context.copySecret(secret: String) {
     getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
 }
 
-/** To the app the reader picks: a password manager, a printer, a file. */
-private fun Context.shareText(text: String) {
+/**
+ * To the app the reader picks: a password manager, a printer, a chat.
+ *
+ * The share sheet shows the text, and its window is not a secure one. In a task of its own it is not in
+ * the recent apps, and it ends when the reader goes elsewhere (Android's `ResolverActivity.onStop`). In
+ * this app's task, a picture of it would stand there for the app.
+ */
+internal fun Context.shareSecret(text: String) {
     val send = Intent(Intent.ACTION_SEND).setType(ClipDescription.MIMETYPE_TEXT_PLAIN).putExtra(Intent.EXTRA_TEXT, text)
-    startActivity(Intent.createChooser(send, null))
+    startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
