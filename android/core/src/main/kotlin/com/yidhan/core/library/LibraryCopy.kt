@@ -20,7 +20,7 @@ object LibraryCopy {
     const val EMPTY_BODY = "Write a note on the web to get started."
     const val LOADING = "Opening your notes"
     const val RETRY = "Try again"
-    const val MENU = "Refresh, lock or sign out"
+    const val MENU = "Refresh, lock, sign out or let go"
     const val REFRESH = "Refresh"
     const val REFRESHING = "Refreshing..."
     const val LOCK_NOW = "Lock now"

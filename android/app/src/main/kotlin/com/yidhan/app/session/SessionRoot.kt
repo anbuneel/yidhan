@@ -22,6 +22,12 @@ import kotlinx.coroutines.delay
 fun SessionRoot(session: AppSession, library: Library) {
     val state by session.state.collectAsState()
     LaunchedEffect(session) { session.start() }
+    LaunchedEffect(state.user) { if (state.user != null) session.deletion.checkAfterSignIn() }
+    DeletionCover(session.deletion) { SessionScreen(session, library, state) }
+}
+
+@Composable
+private fun SessionScreen(session: AppSession, library: Library, state: SessionState) {
     when (state.screen) {
         SessionState.Screen.NOT_CONFIGURED -> NotConfiguredScreen()
         SessionState.Screen.STARTING -> LogoScreen()
@@ -33,6 +39,7 @@ fun SessionRoot(session: AppSession, library: Library) {
                 onProvider = { provider -> session.signIn(provider, context::openSignInTab) },
             )
         }
+        SessionState.Screen.SET_UP -> SetupRoot(session.setup, onSignOut = { session.signOut() })
         SessionState.Screen.NEEDS_WEB_SETUP -> NeedsWebSetupScreen(onSignOut = { session.signOut() })
         SessionState.Screen.LOCKED -> if (state.usesRecoveryKey) {
             BackHandler { session.usePassphrase() }
@@ -59,7 +66,9 @@ fun SessionRoot(session: AppSession, library: Library) {
                 onCancel = { session.cancelRecovery() },
             )
         }
-        SessionState.Screen.UNLOCKED -> LibraryRoot(library, onLock = { session.lock() }, onSignOut = { session.signOut() })
+        SessionState.Screen.UNLOCKED -> LibraryRoot(
+            library, onLock = { session.lock() }, onSignOut = { session.signOut() }, onLetGo = { session.deletion.begin() },
+        )
     }
 }
 

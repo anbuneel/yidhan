@@ -8,6 +8,7 @@ import androidx.lifecycle.LifecycleOwner
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.AuthGateway
+import com.yidhan.core.session.FakeDeletion
 import com.yidhan.core.session.SessionState.Screen
 import com.yidhan.core.session.OAuthRequest
 import com.yidhan.core.session.SignedInUser
@@ -41,6 +42,8 @@ class AutoLockTestApplication : YidhanApplication() {
         val gateway = object : AuthGateway {
             override val metadataReader = store
             override fun metadataStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean) = store
+            override fun accountSetupStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean) = store
+            override val deletion = FakeDeletion()
             override suspend fun restoreSession() = SignedInUser(account.userId)
             override suspend fun signIn(email: String, password: String) = SignedInUser(account.userId)
             override fun authorizeUrl(request: OAuthRequest) = error("not used")

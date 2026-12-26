@@ -78,6 +78,10 @@ class FakeAuthGateway(vararg accounts: AccountVector) : AuthGateway {
         }
     }
 
+    override fun accountSetupStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean) = metadataStore(userId, mayWrite)
+
+    override val deletion = FakeDeletion()
+
     override fun metadataStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean) = object : AccountMetadataStore {
         override suspend fun readAccount() = metadataReader.readAccountOf(userId)
 

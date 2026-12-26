@@ -137,6 +137,8 @@ memory, its auth server and tables, behind the real gateway. It records every re
 refuses any that is not on its list of reads, so a test fails when signing in, unlocking or
 loading the library writes something. `VaultWriteTest` allows writes, for the migration, the
 key-check upgrade and a recovery's new passphrase.
+`AccountSetupTest` allows the one write of a new account, and `AccountDeletionTest` the
+deletion calls.
 
 ## The test account
 

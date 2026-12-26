@@ -50,4 +50,4 @@ val librarySamples: List<Pair<String, @Composable () -> Unit>> = listOf(
     "offline" to LibraryState.Failed(LibraryFailure.OFFLINE),
     "server error" to LibraryState.Failed(LibraryFailure.SERVER),
     "unsafe data" to LibraryState.Failed(LibraryFailure.UNSAFE_DATA),
-).map { (name, state) -> name to { LibraryScreen(state, now, onOpen = {}, onClose = {}, onLoad = {}, onLock = {}, onSignOut = {}) } }
+).map { (name, state) -> name to { LibraryScreen(state, now, onOpen = {}, onClose = {}, onLoad = {}, onLock = {}, onSignOut = {}, onLetGo = {}) } }

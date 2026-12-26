@@ -55,15 +55,26 @@ internal class AuthReply(val status: Int, private val body: String) {
     val errorMessage get() = json?.get("message").text ?: json?.get("msg").text.orEmpty()
 
     /** The rows in a table reply. */
-    fun rows(): List<JsonObject> {
-        if (!isSuccess) throw serverError()
-        val rows = try {
-            Json.parseToJsonElement(body) as? JsonArray
-        } catch (_: SerializationException) {
-            null
-        }
-        return rows?.map { it as? JsonObject ?: throw serverError() } ?: throw serverError()
+    fun rows(): List<JsonObject> = (parsed() as? JsonArray)?.map { it as? JsonObject ?: throw serverError() } ?: throw serverError()
+
+    /** What a database function that returns one row sent. Nothing is `null` or a row of nulls. */
+    fun returnedRow(): JsonObject? = when (val row = parsed()) {
+        JsonNull -> null
+        is JsonObject -> row.takeUnless { it.values.all { value -> value is JsonNull } }
+        else -> throw serverError()
     }
+
+    private fun parsed(): JsonElement {
+        if (!isSuccess) throw serverError()
+        return try {
+            Json.parseToJsonElement(body)
+        } catch (_: SerializationException) {
+            throw serverError()
+        }
+    }
+
+    /** A field of an object reply. */
+    operator fun get(field: String): JsonElement? = json?.get(field)
 
     /** The session in a token reply. [userId] stands in when the reply names no user. */
     fun session(nowSeconds: Long, userId: LowercaseUuid? = null): AuthSession {
@@ -131,6 +142,14 @@ internal class AuthApi(private val configuration: SupabaseConfiguration, engine:
     /** `supabase.auth.updateUser({ data })`. The body is the patch and nothing else. */
     suspend fun updateMetadata(accessToken: String, patch: JsonObject): AuthReply =
         send(HttpMethod.Put, "user", accessToken, JsonObject(mapOf("data" to patch)))
+
+    /** One of the project's Edge Functions. */
+    suspend fun function(accessToken: String, name: String, vararg fields: Pair<String, String>): AuthReply =
+        send(HttpMethod.Post, name, accessToken, jsonOf(*fields), service = "functions/v1")
+
+    /** One of the database's functions, through PostgREST. */
+    suspend fun rpc(accessToken: String, name: String, vararg fields: Pair<String, String>): AuthReply =
+        send(HttpMethod.Post, "rpc/$name", accessToken, jsonOf(*fields), service = "rest/v1")
 
     /** A `GET` of one table through PostgREST. [query] is the path and parameters, already encoded. */
     suspend fun table(accessToken: String, query: String): AuthReply = send(HttpMethod.Get, query, accessToken, service = "rest/v1") {

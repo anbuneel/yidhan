@@ -33,6 +33,7 @@ import com.yidhan.core.library.LibraryNote
 import com.yidhan.core.library.LibraryState
 import com.yidhan.core.library.LibraryTag
 import com.yidhan.core.library.noteId
+import com.yidhan.core.session.DeletionCopy
 import com.yidhan.core.session.SignInCopy
 import java.time.Instant
 import kotlin.test.Test
@@ -67,7 +68,7 @@ class LibraryScreenTest {
                 YidhanTheme(false) {
                     LibraryScreen(
                         state, now, onOpen = { calls += "open $it" }, onClose = { calls += "close" },
-                        onLoad = { calls += "load" }, onLock = { calls += "lock" }, onSignOut = { calls += "sign out" },
+                        onLoad = { calls += "load" }, onLock = { calls += "lock" }, onSignOut = { calls += "sign out" }, onLetGo = { calls += "let go" },
                     )
                 }
             }
@@ -165,12 +166,12 @@ class LibraryScreenTest {
     fun `a card opens its note, and the menu refreshes, locks and signs out`() {
         show(LibraryState.Loaded(listOf(note(1), locked)))
         compose.onNodeWithText("Note 1").performClick()
-        for (item in listOf(LibraryCopy.REFRESH, LibraryCopy.LOCK_NOW, SignInCopy.SIGN_OUT)) {
+        for (item in listOf(LibraryCopy.REFRESH, LibraryCopy.LOCK_NOW, SignInCopy.SIGN_OUT, DeletionCopy.LET_GO_LINK)) {
             compose.onNodeWithContentDescription(LibraryCopy.MENU).performClick()
             compose.onNodeWithText(item).performClick()
             compose.onAllNodesWithText(item).assertCountEquals(0)
         }
-        assertEquals(listOf("open ${noteId(1)}", "load", "lock", "sign out"), calls)
+        assertEquals(listOf("open ${noteId(1)}", "load", "lock", "sign out", "let go"), calls)
     }
 
     @Test

@@ -61,6 +61,7 @@ import com.yidhan.core.library.LibraryChapter
 import com.yidhan.core.library.LibraryCopy
 import com.yidhan.core.library.LibraryNote
 import com.yidhan.core.library.LibraryState
+import com.yidhan.core.session.DeletionCopy
 import com.yidhan.core.session.SignInCopy
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
@@ -68,7 +69,7 @@ import kotlinx.coroutines.delay
 
 /** The library and its reader, bound to [library]. */
 @Composable
-fun LibraryRoot(library: Library, onLock: () -> Unit, onSignOut: () -> Unit) {
+fun LibraryRoot(library: Library, onLock: () -> Unit, onSignOut: () -> Unit, onLetGo: () -> Unit) {
     val state by library.state.collectAsState()
     LaunchedEffect(library) { library.start() }
     // "2 minutes ago" moves on while the screen is open.
@@ -78,7 +79,7 @@ fun LibraryRoot(library: Library, onLock: () -> Unit, onSignOut: () -> Unit) {
             delay(1.minutes)
         }
     }
-    LibraryScreen(state, now, onOpen = library::open, onClose = library::close, onLoad = { library.load() }, onLock, onSignOut)
+    LibraryScreen(state, now, onOpen = library::open, onClose = library::close, onLoad = { library.load() }, onLock, onSignOut, onLetGo)
 }
 
 /** Takes plain values and functions, so the debug gallery can show any state without a server. */
@@ -91,6 +92,7 @@ fun LibraryScreen(
     onLoad: () -> Unit,
     onLock: () -> Unit,
     onSignOut: () -> Unit,
+    onLetGo: () -> Unit,
 ) {
     // Above the reader, so the list is where it was when the note closes.
     val scroll = rememberLazyListState()
@@ -99,7 +101,7 @@ fun LibraryScreen(
     if (open != null) return ReaderScreen(open, onClose)
 
     Column(Modifier.fillMaxSize().background(Theme.colors.bgPrimary)) {
-        TopBar(LibraryCopy.TITLE, end = { LibraryMenu(onLoad, onLock, onSignOut) })
+        TopBar(LibraryCopy.TITLE, end = { LibraryMenu(onLoad, onLock, onSignOut, onLetGo) })
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
             when (state) {
                 LibraryState.Idle, LibraryState.Loading -> Message { Hint(LibraryCopy.LOADING) }
@@ -155,9 +157,9 @@ private fun NoteList(notes: List<LibraryNote>, now: Instant, scroll: LazyListSta
     }
 }
 
-/** Refresh, Lock now and Sign out. */
+/** Refresh, Lock now, Sign out, and Let go of Yidhan until settings (K7-4) hold it. */
 @Composable
-private fun LibraryMenu(onLoad: () -> Unit, onLock: () -> Unit, onSignOut: () -> Unit) {
+private fun LibraryMenu(onLoad: () -> Unit, onLock: () -> Unit, onSignOut: () -> Unit, onLetGo: () -> Unit) {
     var isOpen by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(8.dp)
     Box {
@@ -168,7 +170,10 @@ private fun LibraryMenu(onLoad: () -> Unit, onLock: () -> Unit, onSignOut: () ->
                 Modifier.padding(4.dp).width(IntrinsicSize.Max).widthIn(min = 180.dp).clip(shape)
                     .background(Theme.colors.cardBg).border(1.dp, Theme.colors.glassBorder, shape),
             ) {
-                for ((label, action) in listOf(LibraryCopy.REFRESH to onLoad, LibraryCopy.LOCK_NOW to onLock, SignInCopy.SIGN_OUT to onSignOut)) {
+                val items = listOf(
+                    LibraryCopy.REFRESH to onLoad, LibraryCopy.LOCK_NOW to onLock, SignInCopy.SIGN_OUT to onSignOut, DeletionCopy.LET_GO_LINK to onLetGo,
+                )
+                for ((label, action) in items) {
                     BasicText(
                         label,
                         Modifier.fillMaxWidth().clickable(role = Role.Button) {

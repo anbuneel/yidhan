@@ -30,8 +30,8 @@ class AuthGatewayException(val reason: Reason, val serverMessage: String = "") :
 }
 
 /**
- * What [AppSession] needs from the auth backend. [metadataStore] is the only way to write to the
- * account. The `supabase` module implements it; tests use a fake.
+ * What [AppSession] needs from the auth backend. [metadataStore] and
+ * [accountSetupStore] are the only ways to write to its metadata. The `supabase` module implements it; tests use a fake.
  */
 interface AuthGateway {
     /** Reads the signed-in account fresh from the server on every call. */
@@ -53,6 +53,15 @@ interface AuthGateway {
      * sends nothing if the answer is no.
      */
     fun metadataStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean): AccountMetadataStore
+
+    /**
+     * The same, for one new-account setup. The only store that may write `encryption_salt` and
+     * `encryption_version`, and only into an account that has neither a salt nor a vault.
+     */
+    fun accountSetupStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean): AccountMetadataStore
+
+    /** The deletion request, its proof and its cancel. */
+    val deletion: AccountDeletionGateway
 
     /** Email and password sign-in (`signInWithPassword` on the web). */
     suspend fun signIn(email: String, password: String): SignedInUser

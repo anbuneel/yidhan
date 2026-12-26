@@ -57,10 +57,19 @@ sealed interface Scripted {
  * A Supabase project in memory, its auth server and its tables, behind the real gateway. Every request the gateway sends
  * is recorded here and none reaches a network. What a client that only reads may send is a
  * list: a request that is not on it is a violation, is refused, and shows in [violations].
- * A test that means to write sets [writesAllowed].
+ * A test that means to write sets [writesAllowed], and one about deletion [deletionAllowed].
  */
 class RecordingServer(vararg accounts: AccountVector) {
     class Account(val userId: String, var metadata: JsonObject) {
+        /** How it signs in, as the auth server says. */
+        var provider = "email"
+
+        /** Its row in `account_deletion_requests`. */
+        var deletion: JsonObject? = null
+
+        /** Tokens `confirm-sensitive-action` gave out and nobody has used. */
+        val confirmations = mutableSetOf<String>()
+
         /** Rows by table, in any order. */
         val tables = mutableMapOf<String, List<JsonObject>>()
     }
@@ -79,6 +88,7 @@ class RecordingServer(vararg accounts: AccountVector) {
 
     var nowSeconds = 1_800_000_000L
     var writesAllowed = false
+    var deletionAllowed = false
     val violations = mutableListOf<String>()
 
     /** Runs before a request is answered, outside the server's lock. */
@@ -139,7 +149,9 @@ class RecordingServer(vararg accounts: AccountVector) {
             (content as? TextContent)?.text.orEmpty(),
         ).also {
             recorded += it
-            if (it.line !in READ_ONLY && it.table !in TABLES && !(writesAllowed && it.line == PUT_USER)) violations += it.line
+            val isAllowed = it.line in READ_ONLY || it.table in TABLES || (writesAllowed && it.line == PUT_USER) ||
+                (deletionAllowed && (it.line in DELETION || it.line.startsWith(DELETION_STATUS)))
+            if (!isAllowed) violations += it.line
         }
     }
 
@@ -192,6 +204,9 @@ class RecordingServer(vararg accounts: AccountVector) {
                 refreshTokens.values.removeAll { it === account }
                 204 to JsonObject(emptyMap())
             } ?: error(403, "bad_jwt", "invalid JWT")
+            in DELETION -> bearer?.let { serveDeletion(request.line, it, body) } ?: error(401, "", "Authentication required")
+            // RLS shows an account its own row only.
+            "$DELETION_STATUS${bearer?.userId}" -> 200 to JsonArray(listOfNotNull(bearer?.deletion))
             else -> bearer?.let { 200 to JsonArray(rows(it.tables[request.table].orEmpty(), request.line)) }
                 ?: error(401, "PGRST301", "JWT expired")
         }
@@ -215,6 +230,44 @@ class RecordingServer(vararg accounts: AccountVector) {
         return stored.sortedBy { it.key() }.filter { it.key() > after }.take(limit)
     }
 
+    /** `confirm-sensitive-action`, and the two database functions of `add_account_deletion_workflow.sql`. */
+    private fun serveDeletion(line: String, account: Account, body: JsonObject): Pair<Int, JsonElement> {
+        fun sent(field: String) = body[field]?.jsonPrimitive?.content
+        fun row(status: String, cancelledAt: String?) = JsonObject(
+            mapOf(
+                "user_id" to JsonPrimitive(account.userId),
+                "status" to JsonPrimitive(status),
+                "release_at" to JsonPrimitive("2027-01-09T10:00:00.123456+00:00"),
+                "cancelled_at" to JsonPrimitive(cancelledAt),
+            ),
+        )
+        return when (line) {
+            CONFIRM -> {
+                check(sent("action") == "account_deletion")
+                val isRight = when (sent("method")) {
+                    "email_otp_start" -> return 200 to JsonObject(mapOf("otpSent" to JsonPrimitive(true)))
+                    "email_otp_verify" -> sent("otp") == EMAILED_CODE
+                    else -> sent("password") == PASSWORD && account.provider == "email"
+                }
+                if (!isRight) return 401 to JsonObject(mapOf("error" to JsonPrimitive("Verification failed")))
+                val token = "confirmation-token-of-at-least-32-characters-${++issued}"
+                account.confirmations += token
+                200 to JsonObject(mapOf("confirmationToken" to JsonPrimitive(token), "expiresAt" to JsonPrimitive("2026-12-26T10:10:00.000Z")))
+            }
+            REQUEST_DELETION -> if (account.confirmations.remove(sent("confirmation_token"))) {
+                200 to row("pending", null).also { account.deletion = it }
+            } else {
+                error(403, "42501", "Fresh confirmation is required to request account deletion.")
+            }
+            else -> {
+                // `RETURN NULL` for a row type is a row of nulls.
+                val before = account.deletion
+                if (before != null) account.deletion = row("cancelled", "2026-12-26T10:00:00+00:00")
+                200 to (account.deletion ?: JsonObject(row("", null).mapValues { JsonNull }))
+            }
+        }
+    }
+
     private fun issue(account: Account): Pair<Int, JsonElement> {
         issued++
         accessTokens["access-$issued"] = account
@@ -231,7 +284,15 @@ class RecordingServer(vararg accounts: AccountVector) {
     }
 
     private fun user(account: Account) =
-        JsonObject(mapOf("id" to JsonPrimitive(account.userId.uppercase()), "user_metadata" to account.metadata))
+        JsonObject(
+            mapOf(
+                "id" to JsonPrimitive(account.userId.uppercase()),
+                "email" to JsonPrimitive(EMAIL),
+                "app_metadata" to JsonObject(mapOf("provider" to JsonPrimitive(account.provider))),
+                "identities" to JsonArray(listOf(JsonObject(mapOf("provider" to JsonPrimitive(account.provider))))),
+                "user_metadata" to account.metadata,
+            ),
+        )
 
     private fun error(status: Int, code: String, message: String) =
         status to JsonObject(mapOf("code" to JsonPrimitive(code), "message" to JsonPrimitive(message)))
@@ -248,6 +309,15 @@ class RecordingServer(vararg accounts: AccountVector) {
         const val GET_USER = "GET /auth/v1/user"
         const val PUT_USER = "PUT /auth/v1/user"
         const val LOGOUT = "POST /auth/v1/logout?scope=global"
+        const val EMAIL = "a@example.test"
+        const val EMAILED_CODE = "123456"
+        const val CONFIRM = "POST /functions/v1/confirm-sensitive-action"
+        const val REQUEST_DELETION = "POST /rest/v1/rpc/request_account_deletion"
+        const val CANCEL_DELETION = "POST /rest/v1/rpc/cancel_account_deletion"
+
+        /** With the user's id after it. */
+        const val DELETION_STATUS = "GET /rest/v1/account_deletion_requests?select=*&user_id=eq."
+        private val DELETION = setOf(CONFIRM, REQUEST_DELETION, CANCEL_DELETION)
         private val TABLES = setOf("notes", "tags", "note_tags")
         private val READ_ONLY = setOf(SIGN_IN, EXCHANGE, REFRESH, GET_USER, LOGOUT)
     }

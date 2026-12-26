@@ -97,7 +97,7 @@ fun UnlockScreen(
     }
 }
 
-/** The account has never set a passphrase. Setup is on the web until K6-4. */
+/** The account has a vault and no passphrase of its own, which this app cannot set up. */
 @Composable
 fun NeedsWebSetupScreen(onSignOut: () -> Unit) = SessionSheet {
     SessionTitle(UnlockCopy.NOT_SET_UP_TITLE, Modifier.padding(bottom = 8.dp))

@@ -111,6 +111,7 @@ class AppSessionTest {
             val store = gateway.store("migrated")
             store.metadata = store.metadata.with("encryption_salt", null)
             session.unlock(migrated.passphrase.toCharArray()).join()
+            // It has a vault, so setup here would write over it.
             assertEquals(Screen.NEEDS_WEB_SETUP, screen)
         }
     }
@@ -297,10 +298,10 @@ class AppSessionTest {
     // Sign-in, launch and sign-out
 
     @Test
-    fun `an account with no salt sees finish setup on the web`() {
-        for (name in listOf("no-salt", "no-salt-with-vault")) sessionTest(webAccount(name)) {
+    fun `an account with no salt is set up here, and on the web when it has a vault`() {
+        for ((name, expected) in listOf("no-salt" to Screen.SET_UP, "no-salt-with-vault" to Screen.NEEDS_WEB_SETUP)) sessionTest(webAccount(name)) {
             signedIn(webAccount(name))
-            assertEquals(Screen.NEEDS_WEB_SETUP, screen, name)
+            assertEquals(expected, screen, name)
             assertTrue(gateway.writes.isEmpty())
             session.signOut().join()
             assertEquals(Screen.SIGN_IN, screen)

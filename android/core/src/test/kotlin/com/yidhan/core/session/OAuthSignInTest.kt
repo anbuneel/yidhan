@@ -244,7 +244,9 @@ class OAuthSignInTest {
             tap().join()
             gateway.store(fresh.name).metadata = JsonObject(emptyMap())
             session.handleSignInCallback(callback()).join()
-            assertEquals(Screen.NEEDS_WEB_SETUP, screen)
+            // A new account goes on to setup, and still opens nothing.
+            assertEquals(Screen.SET_UP, screen)
+            assertNull(heldKeys)
         }
     }
 

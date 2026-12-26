@@ -1,0 +1,352 @@
+package com.yidhan.app.session
+
+import android.content.ClipboardManager
+import android.content.Intent
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.yidhan.app.theme.YidhanTheme
+import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.library.Library
+import com.yidhan.core.library.LibraryCopy
+import com.yidhan.core.library.NotePuller
+import com.yidhan.core.library.PulledRows
+import com.yidhan.core.session.AppSession
+import com.yidhan.core.session.AuthGateway
+import com.yidhan.core.session.DeletionCopy
+import com.yidhan.core.session.DeletionIdentity
+import com.yidhan.core.session.FakeDeletion
+import com.yidhan.core.session.OAuthRequest
+import com.yidhan.core.session.SessionState
+import com.yidhan.core.session.SetupCopy
+import com.yidhan.core.session.SetupState
+import com.yidhan.core.session.SignInCopy
+import com.yidhan.core.session.SignedInUser
+import com.yidhan.core.session.UnlockCopy
+import com.yidhan.core.vault.AccountVector
+import com.yidhan.core.vault.PassphraseUnlock
+import com.yidhan.core.vault.vaultDerivation
+import com.yidhan.core.vault.webAccount
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import org.junit.Rule
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+private const val KEY = "AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA"
+
+/** Setup, "Letting go" and "Welcome back", on the JVM. Every secret is fake. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28, 35], qualifiers = "w400dp-h1600dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class SetupAndDeletionScreensTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val deletion = FakeDeletion()
+    private lateinit var back: OnBackPressedDispatcher
+    private val clipboard get() = RuntimeEnvironment.getApplication().getSystemService(ClipboardManager::class.java)
+
+    /** The app's session over an account in memory, signed in and on screen. */
+    private fun show(account: AccountVector): AppSession {
+        val store = account.store()
+        val gateway = object : AuthGateway {
+            override val metadataReader = store
+            override fun metadataStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean) = store
+            override fun accountSetupStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean) = store
+            override val deletion = this@SetupAndDeletionScreensTest.deletion
+            override suspend fun restoreSession() = SignedInUser(account.userId)
+            override suspend fun signIn(email: String, password: String) = SignedInUser(account.userId)
+            override fun authorizeUrl(request: OAuthRequest) = error("not used")
+            override suspend fun signIn(code: String, request: OAuthRequest) = error("not used")
+            override suspend fun signOut() = Unit
+        }
+        val scope = CoroutineScope(Dispatchers.Main.immediate)
+        val session = AppSession(
+            gateway, scope, PassphraseUnlock(vaultDerivation)::unlock, { 5.seconds }, { vaultDerivation },
+        )
+        val library = Library(session, NotePuller { PulledRows(emptyList(), emptyList(), emptyList()) }, scope)
+        compose.setContent {
+            back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+            YidhanTheme(false) { SessionRoot(session, library) }
+        }
+        return session
+    }
+
+    private fun waitFor(text: String) =
+        compose.waitUntil(30_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun waitForLibrary() = waitFor(LibraryCopy.EMPTY_TITLE)
+
+    private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+    private fun type(label: String, text: String) = compose.onNodeWithContentDescription(label).performTextInput(text)
+    private fun pressBack() = compose.runOnIdle { back.onBackPressed() }
+    private fun assertNotShown(text: String) = compose.onAllNodesWithText(text).assertCountEquals(0)
+
+    // Where it should not fire
+
+    @Test
+    fun `nothing in setup works twice while it works`() {
+        var step by mutableStateOf(1)
+        compose.setContent {
+            YidhanTheme(false) {
+                if (step == 1) {
+                    SetupPassphraseScreen("a-b", null, true, { error("another") }, { error("used twice") }, { _, _ -> error("used twice") }, {})
+                } else {
+                    SetupConfirmKeyScreen(KEY, null, true, { error("saved twice") }, { error("left") }, { error("left") })
+                }
+            }
+        }
+        for (button in listOf(SetupCopy.PREPARING, SetupCopy.ANOTHER, SetupCopy.TYPE_OWN)) compose.onNodeWithText(button).assertIsNotEnabled()
+        step = 2
+        type(SetupCopy.KEY, KEY)
+        compose.onNodeWithContentDescription(SetupCopy.KEY).performImeAction()
+        for (button in listOf(SetupCopy.SAVING_KEY, SetupCopy.SHOW_AGAIN, SetupCopy.BACK)) compose.onNodeWithText(button).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `Continue waits for a passphrase that passes and matches, and Save for the whole key`() {
+        val sent = mutableListOf<String>()
+        var step by mutableStateOf(1)
+        compose.setContent {
+            YidhanTheme(false) {
+                if (step == 1) {
+                    SetupPassphraseScreen(null, null, false, {}, { error("no suggestion yet") }, { a, b -> sent += String(a) + "/" + String(b) }, {})
+                } else {
+                    SetupConfirmKeyScreen(KEY, null, false, { sent += it }, {}, null)
+                }
+            }
+        }
+        compose.onNodeWithText(SetupCopy.CONTINUE).assertIsNotEnabled()
+        compose.onNodeWithText(SetupCopy.COPY).assertIsNotEnabled()
+        tap(SetupCopy.TYPE_OWN)
+        compose.onNodeWithText(SetupCopy.CONTINUE).assertIsNotEnabled()
+        for (field in listOf(SetupCopy.PASSPHRASE, SetupCopy.CONFIRM)) type(field, "short 1")
+        compose.onNodeWithText(SetupCopy.strength("Too short")).assertIsDisplayed()
+        compose.onNodeWithText(SetupCopy.CONTINUE).assertIsNotEnabled()
+        type(SetupCopy.PASSPHRASE, " but longer now")
+        compose.onNodeWithText(SetupCopy.NOT_MATCHING_YET).assertIsDisplayed()
+        compose.onNodeWithContentDescription(SetupCopy.CONFIRM).performImeAction()
+        assertEquals(emptyList(), sent)
+        type(SetupCopy.CONFIRM, " but longer now")
+        compose.onNodeWithContentDescription(SetupCopy.CONFIRM).performImeAction()
+        assertEquals(listOf("short 1 but longer now/short 1 but longer now"), sent)
+        compose.onNodeWithText(SetupCopy.CONTINUE).assertIsNotEnabled()
+
+        step = 2
+        compose.onNodeWithText(SetupCopy.SAVE_KEY).assertIsNotEnabled()
+        assertNotShown(SetupCopy.BACK)
+        type(SetupCopy.KEY, KEY.dropLast(1))
+        compose.onNodeWithText(SetupCopy.KEY_NOT_MATCHING_YET).assertIsDisplayed()
+        compose.onNodeWithText(SetupCopy.SAVE_KEY).assertIsNotEnabled()
+        type(SetupCopy.KEY, "a")
+        compose.onNodeWithText(SetupCopy.SAVE_KEY).assertIsEnabled().performClick()
+        assertEquals(2, sent.size)
+        compose.onNodeWithText(SetupCopy.SAVE_KEY).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `nothing typed in setup or the proof is in the saved state, or stays when the app leaves the front`() {
+        var step by mutableStateOf(1)
+        val owner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry(this)
+        }
+        compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                YidhanTheme(false) {
+                    when (step) {
+                        1 -> SetupPassphraseScreen("a-b", null, false, {}, {}, { _, _ -> }, {})
+                        2 -> SetupConfirmKeyScreen(KEY, null, false, { error("sent") }, {}, null)
+                        else -> ReauthScreen(DeletionIdentity(null, null), false, null, false, {}, { typed -> assertEquals("", typed) }, {})
+                    }
+                }
+            }
+        }
+        tap(SetupCopy.TYPE_OWN)
+        for (field in listOf(SetupCopy.PASSPHRASE, SetupCopy.CONFIRM)) type(field, "fake passphrase 12")
+        compose.onNodeWithText(SetupCopy.CONTINUE).assertIsEnabled()
+        restoration.emulateSavedInstanceStateRestore()
+        // The choice is kept, the words are not.
+        compose.onNodeWithContentDescription(SetupCopy.PASSPHRASE).assertIsDisplayed()
+        compose.onNodeWithText(SetupCopy.CONTINUE).assertIsNotEnabled()
+
+        step = 2
+        type(SetupCopy.KEY, KEY)
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText(SetupCopy.SAVE_KEY).assertIsNotEnabled()
+        type(SetupCopy.KEY, KEY)
+        compose.runOnIdle { owner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP) }
+        compose.onNodeWithText(SetupCopy.SAVE_KEY).assertIsNotEnabled()
+
+        compose.runOnIdle { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        step = 3
+        type(DeletionCopy.PASSWORD, "fake secret")
+        compose.runOnIdle { owner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP) }
+        tap(DeletionCopy.CONFIRM)
+    }
+
+    @Test
+    fun `no code field shows before a code was sent, and a code is not a password`() {
+        var codeSent by mutableStateOf(false)
+        val calls = mutableListOf<String>()
+        compose.setContent {
+            YidhanTheme(false) {
+                ReauthScreen(DeletionIdentity("GitHub", "a@example.test"), codeSent, null, false, { calls += "send" }, { calls += it }, {})
+            }
+        }
+        compose.onNodeWithText(DeletionCopy.codeBody("GitHub", "a@example.test")).assertIsDisplayed()
+        compose.onAllNodesWithContentDescription(DeletionCopy.CODE).assertCountEquals(0)
+        assertNotShown(DeletionCopy.CONFIRM)
+        tap(DeletionCopy.SEND_CODE)
+        codeSent = true
+        compose.waitForIdle()
+        compose.onAllNodesWithContentDescription(DeletionCopy.PASSWORD).assertCountEquals(0)
+        type(DeletionCopy.CODE, "123456")
+        compose.onNodeWithContentDescription(DeletionCopy.CODE).performImeAction()
+        assertEquals(listOf("send", "123456"), calls)
+    }
+
+    @Test
+    fun `a lock on step 1 empties a typed passphrase, and asking for another suggestion does not`() {
+        val session = show(webAccount("no-salt"))
+        waitFor(SetupCopy.PASSPHRASE_TITLE)
+        tap(SetupCopy.TYPE_OWN)
+        for (field in listOf(SetupCopy.PASSPHRASE, SetupCopy.CONFIRM)) type(field, "fake passphrase 12")
+        compose.runOnIdle { session.setup.newSuggestion() }
+        compose.onNodeWithText(SetupCopy.CONTINUE).assertIsEnabled()
+        // What an auto-lock calls. The screen stays the same one.
+        compose.runOnIdle { session.lock() }
+        compose.onNodeWithText(SetupCopy.CONTINUE).assertIsNotEnabled()
+        for (field in listOf(SetupCopy.PASSPHRASE, SetupCopy.CONFIRM)) type(field, "x")
+        compose.onNodeWithText(SetupCopy.strength("Too short")).assertIsDisplayed()
+        assertEquals(SessionState.Screen.SET_UP, session.state.value.screen)
+    }
+
+    // The whole way
+
+    @Test
+    fun `a new account gets a passphrase and a recovery key, and only then the notes`() {
+        val session = show(webAccount("no-salt"))
+        waitFor(SetupCopy.PASSPHRASE_TITLE)
+        compose.waitUntil(5_000) { session.setup.state.value.suggestion != null }
+        val suggestion = assertNotNull(session.setup.state.value.suggestion)
+        compose.onNodeWithContentDescription(suggestion.replace("-", " ")).assertIsDisplayed()
+
+        tap(SetupCopy.COPY)
+        compose.onNodeWithText(SetupCopy.COPIED).assertIsDisplayed()
+        val clip = assertNotNull(clipboard.primaryClip)
+        assertEquals(suggestion, clip.getItemAt(0).text.toString())
+        assertTrue(clip.description.extras.getBoolean("android.content.extra.IS_SENSITIVE"))
+
+        tap(SetupCopy.CONTINUE)
+        waitFor(SetupCopy.KEY_TITLE)
+        val key = assertNotNull(session.setup.state.value.recoveryKey)
+        compose.onNodeWithContentDescription(key).assertIsDisplayed()
+        tap(SetupCopy.SHARE)
+        val chooser = shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
+        @Suppress("DEPRECATION")
+        val shared = assertNotNull(chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT))
+        assertEquals(SetupCopy.kit(key), shared.getStringExtra(Intent.EXTRA_TEXT))
+
+        // System back is Back: the key is put away, and the next one is new.
+        pressBack()
+        waitFor(SetupCopy.PASSPHRASE_TITLE)
+        compose.waitUntil(5_000) { session.setup.state.value.suggestion != null }
+        tap(SetupCopy.CONTINUE)
+        waitFor(SetupCopy.KEY_TITLE)
+        val next = assertNotNull(session.setup.state.value.recoveryKey)
+        assertTrue(next != key)
+        tap(SetupCopy.SAVED)
+        // From here it shows the same key again.
+        pressBack()
+        compose.onNodeWithContentDescription(next).assertIsDisplayed()
+        tap(SetupCopy.SAVED)
+        type(SetupCopy.KEY, next)
+        tap(SetupCopy.SAVE_KEY)
+        waitFor(SetupCopy.DONE_TITLE)
+        assertNull(session.keyHolder.keys)
+        tap(SetupCopy.OPEN)
+        waitForLibrary()
+        assertNotNull(session.keyHolder.keys)
+        assertEquals(SetupState(), session.setup.state.value)
+    }
+
+    @Test
+    fun `letting go asks for the password, signs out and says when, and the next sign-in can stay`() {
+        val account = webAccount("migrated")
+        val session = show(account)
+        waitFor(UnlockCopy.TITLE)
+        type(UnlockCopy.FIELD_LABEL, account.passphrase)
+        tap(UnlockCopy.BUTTON)
+        waitForLibrary()
+
+        compose.onNodeWithContentDescription(LibraryCopy.MENU).performClick()
+        compose.onNodeWithText(DeletionCopy.LET_GO_LINK).performClick()
+        waitFor(DeletionCopy.EXPLANATION)
+        assertNotShown(LibraryCopy.TITLE)
+        pressBack()
+        waitForLibrary()
+        compose.onNodeWithContentDescription(LibraryCopy.MENU).performClick()
+        compose.onNodeWithText(DeletionCopy.LET_GO_LINK).performClick()
+        waitFor(DeletionCopy.EXPLANATION)
+        tap(DeletionCopy.LET_GO)
+        type(DeletionCopy.PASSWORD, "wrong")
+        tap(DeletionCopy.CONFIRM)
+        waitFor(DeletionCopy.WRONG_SECRET)
+        assertNull(deletion.stored)
+        type(DeletionCopy.PASSWORD, FakeDeletion.PASSWORD)
+        tap(DeletionCopy.CONFIRM)
+        waitFor(SignInCopy.TITLE)
+        val farewell = DeletionCopy.farewell(DeletionCopy.date(FakeDeletion.waiting.releaseAt))
+        compose.onNodeWithText(farewell).assertIsDisplayed()
+        assertNull(session.keyHolder.keys)
+        // It goes by itself.
+        compose.mainClock.advanceTimeBy(9_000)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(farewell).fetchSemanticsNodes().isEmpty() }
+
+        type(SignInCopy.EMAIL, "a@example.test")
+        type(SignInCopy.PASSWORD, "fake-password")
+        tap(SignInCopy.BUTTON)
+        waitFor(DeletionCopy.STAY)
+        assertNotShown(UnlockCopy.TITLE)
+        tap(DeletionCopy.STAY)
+        waitFor(UnlockCopy.TITLE)
+        assertNull(deletion.stored)
+        compose.onNodeWithText(DeletionCopy.WELCOME_HOME).performClick()
+        assertNotShown(DeletionCopy.WELCOME_HOME)
+        assertEquals(SessionState.Screen.LOCKED, session.state.value.screen)
+    }
+}

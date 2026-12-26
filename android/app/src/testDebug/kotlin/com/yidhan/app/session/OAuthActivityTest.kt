@@ -18,6 +18,7 @@ import com.yidhan.app.YidhanApplication
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.AuthGateway
+import com.yidhan.core.session.FakeDeletion
 import com.yidhan.core.session.OAuthCallback
 import com.yidhan.core.session.OAuthCopy
 import com.yidhan.core.session.OAuthProvider
@@ -56,6 +57,8 @@ class OAuthTestApplication : YidhanApplication() {
             private val store = FakeAccountStore(account.userId, account.metadata)
             override val metadataReader = store
             override fun metadataStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean) = store
+            override fun accountSetupStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean) = store
+            override val deletion = FakeDeletion()
             override suspend fun restoreSession(): SignedInUser? = null
             override suspend fun signIn(email: String, password: String) = error("not used")
             override fun authorizeUrl(request: OAuthRequest) = "https://auth.example.test/${request.provider.id}"
