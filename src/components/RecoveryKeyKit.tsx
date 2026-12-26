@@ -9,6 +9,7 @@ import {
   vaultQuietButtonStyle,
   vaultSecondaryButtonStyle,
 } from './vaultScreenStyles';
+import { UNREADABLE_RECOVERY_KEY } from './recoveryKeyCopy';
 import './RecoveryKeyKit.css';
 
 /**
@@ -53,6 +54,7 @@ function errorMessage(err: unknown): string {
   if (code === 'exists') {
     return 'You already have a recovery key, made on another device. You can replace it in Settings, under Security.';
   }
+  if (code === 'unreadable') return UNREADABLE_RECOVERY_KEY;
   if (code === 'changed') {
     return 'Your recovery key or encryption key was changed on another device. Unlock again, then make a new recovery key.';
   }

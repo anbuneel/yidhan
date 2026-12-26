@@ -7,7 +7,8 @@
  * - `prepareRecoveryKit` makes the recovery key for step 2.
  * - The kit's `commit`, once the writer has typed the key back, writes
  *   `encryption_salt`, a retired legacy key-check, and the whole vault with its
- *   key-check and `recoveryWrap`, in one `updateUser` call.
+ *   key-check and `recoveryWrap`, as the account's one row in `account_vaults`.
+ *   Its primary key means a second device can never set the account up again.
  *
  * So there is no state in which the account has a vault and no recovery key: an
  * interruption before the write leaves an account that is not set up, and the
@@ -20,7 +21,6 @@
  * app code.
  */
 
-import { supabase } from '../lib/supabase';
 import type { DerivedKeys } from '../lib/encryption';
 import { toBase64 } from '../lib/encryption';
 import { buildNewVault } from '../lib/vaultKey';
@@ -33,6 +33,12 @@ import { addReliabilityBreadcrumb, reportReliabilityIssue } from '../utils/relia
 import { RecoveryKitError } from './recoveryKit';
 import { KdfCancelledError, KdfLoadError } from '../lib/argon2';
 import type { PreparedRecoveryKit } from './recoveryKit';
+import type { VaultData, VaultRow, VaultStore } from './vaultStore';
+import { markMetadataMoved } from './vaultMarker';
+import { insertVaultRow } from './vaultWrites';
+
+/** `EncryptionContext` enforces the policy. Exported here, so the app shell does not carry it. */
+export { validatePassphrasePolicy } from '../utils/passphrasePolicy';
 
 /** The first recovery key an account has. */
 const FIRST_RECOVERY_VERSION = 1;
@@ -60,21 +66,21 @@ function isOffline(): boolean {
   return typeof navigator !== 'undefined' && navigator.onLine === false;
 }
 
-async function readMetadata(userId: string): Promise<Record<string, unknown>> {
-  let result: Awaited<ReturnType<typeof supabase.auth.getUser>>;
-  try {
-    result = await supabase.auth.getUser();
-  } catch {
-    throw new RecoveryKitError(isOffline() ? 'offline' : 'failed', 'Could not read the account');
+/** The account's fields, or null when nothing is set up. Throws a `RecoveryKitError`. */
+async function readAccount(store: VaultStore, userId: string): Promise<VaultData | null> {
+  const read = await store.read(userId);
+  switch (read.status) {
+    case 'row':
+      return read.row.data;
+    case 'none':
+      return null;
+    case 'failed':
+      throw new RecoveryKitError(isOffline() ? 'offline' : 'failed', 'Could not read the account');
+    case 'other-account':
+      throw new RecoveryKitError('changed', 'The signed-in account changed');
+    case 'stray':
+      throw new RecoveryKitError('changed', 'The account was set up by an older version');
   }
-  const { data: { user }, error } = result;
-  if (error || !user) {
-    throw new RecoveryKitError(isOffline() ? 'offline' : 'failed', 'Could not read the account');
-  }
-  if (user.id !== userId) {
-    throw new RecoveryKitError('changed', 'The signed-in account changed');
-  }
-  return (user.user_metadata ?? {}) as Record<string, unknown>;
 }
 
 /** Whether `metadata` holds exactly the setup this device wrote. */
@@ -114,9 +120,11 @@ function reportSetupError(message: string, err: unknown): RecoveryKitError | Kdf
  * The caller has checked the passphrase against the policy.
  */
 export async function prepareAccountSetup({
+  store,
   passphrase,
   userId,
 }: {
+  store: VaultStore;
   passphrase: string;
   userId: string;
 }): Promise<PreparedAccountSetup> {
@@ -169,15 +177,14 @@ export async function prepareAccountSetup({
       const ownRk = rk.slice();
       const ownMaster = built.master.slice();
       try {
-        const before = await readMetadata(userId);
-        if (written && holdsSetup(before, built, written)) {
-          // The last attempt landed and only its confirmation was lost.
+        const before = await readAccount(store, userId);
+        // Set up elsewhere (another tab or device) since this page loaded. Never
+        // overwrite it: notes may already be written under that key.
+        const takenElsewhere = () => new RecoveryKitError('changed', 'The account was set up on another device');
+        if (before) {
+          // Ours when the last attempt landed and only its confirmation was lost.
+          if (!written || !holdsSetup(before, built, written)) throw takenElsewhere();
         } else {
-          if (before.encryption_salt) {
-            // Set up elsewhere (another tab or device) since this page loaded.
-            // Never overwrite it: notes may already be written under that key.
-            throw new RecoveryKitError('changed', 'The account was set up on another device');
-          }
           const recoveryWrap = written ?? await wrapWithRecoveryKey(ownRk, ownMaster, userId, FIRST_RECOVERY_VERSION);
           // Self-check before writing: the wrap must open with this key to these bytes.
           const reopened = await unwrapWithRecoveryKey(ownRk, recoveryWrap, userId);
@@ -194,28 +201,27 @@ export async function prepareAccountSetup({
           writeAttempted = true;
           // One write. The vault key-check travels with the vault, and the
           // recovery wrap with both, so the account is never half set up.
-          let error: { message: string } | null;
+          let row: VaultRow | null;
           try {
-            ({ error } = await supabase.auth.updateUser({
-              data: {
-                encryption_salt: toBase64(built.legacySalt),
-                ...built.retiredLegacyKeyCheck,
-                encryption_version: 1,
-                vault: { ...built.vault, recoveryWrap },
-              },
-            }));
+            row = await insertVaultRow(store, userId, {
+              encryption_salt: toBase64(built.legacySalt),
+              ...built.retiredLegacyKeyCheck,
+              encryption_version: 1,
+              vault: { ...built.vault, recoveryWrap },
+            });
           } catch {
-            throw new RecoveryKitError(isOffline() ? 'offline' : 'failed', 'The write did not reach the server');
-          }
-          if (error) {
             throw new RecoveryKitError(isOffline() ? 'offline' : 'failed', 'The server did not accept the write');
           }
+          // Refused because a key is already there: another device's, or this one's
+          // when the request was sent twice.
+          const after = row?.data ?? await readAccount(store, userId);
+          if (!after) throw new RecoveryKitError('failed', 'The setup was not persisted');
+          if (!holdsSetup(after, built, recoveryWrap)) throw takenElsewhere();
         }
 
-        const after = await readMetadata(userId);
-        if (!holdsSetup(after, built, written)) {
-          throw new RecoveryKitError('failed', 'The setup was not persisted');
-        }
+        // The row is stored. The setup has succeeded without this, so it is not waited for.
+        void markMetadataMoved(userId);
+
         if (discarded) {
           // Put away while the write was in flight: the keys are already zeroed.
           // The account is set up on the server; the next sign-in unlocks it.

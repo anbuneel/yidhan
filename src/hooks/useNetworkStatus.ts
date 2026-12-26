@@ -1,7 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import toast from 'react-hot-toast';
-import { Network } from '@capacitor/network';
-import { Capacitor } from '@capacitor/core';
 
 export interface NetworkStatus {
   /** Whether the device/browser reports being online */
@@ -53,25 +51,6 @@ function handleStatusChange(isOnline: boolean) {
   notifySubscribers();
 }
 
-async function initializeCapacitorNetwork() {
-  try {
-    // Get initial status
-    const status = await Network.getStatus();
-    currentOnlineStatus = status.connected;
-    wasOffline = !status.connected;
-    notifySubscribers();
-
-    // Listen for changes
-    await Network.addListener('networkStatusChange', (status) => {
-      handleStatusChange(status.connected);
-    });
-  } catch (error) {
-    console.warn('Capacitor Network plugin error, falling back to browser API:', error);
-    // Fall back to browser API
-    initializeBrowserNetwork();
-  }
-}
-
 function initializeBrowserNetwork() {
   currentOnlineStatus = navigator.onLine;
   wasOffline = !navigator.onLine;
@@ -91,14 +70,7 @@ function subscribe(callback: () => void): () => void {
   // Initialize listeners only once
   if (!isInitialized) {
     isInitialized = true;
-
-    if (Capacitor.isNativePlatform()) {
-      // Use Capacitor Network plugin for native apps
-      initializeCapacitorNetwork();
-    } else {
-      // Use browser API for web
-      initializeBrowserNetwork();
-    }
+    initializeBrowserNetwork();
   }
 
   return () => {
@@ -109,9 +81,6 @@ function subscribe(callback: () => void): () => void {
 /**
  * Hook that monitors network connectivity and shows toast notifications
  * when the user goes offline or comes back online.
- *
- * Uses Capacitor Network plugin for native apps (Android/iOS) which provides
- * more reliable network detection than the browser's navigator.onLine API.
  *
  * Uses calm messaging:
  * - Offline is presented as natural, not alarming

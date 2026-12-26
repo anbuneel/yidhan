@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { goToLibrary, createTag, filterByTag, clearTagFilters, noteCard } from './fixtures';
+import { goToLibrary, createTag, filterByTag, showAllTags, clearTagFilters, noteCard, searchInput } from './fixtures';
 
 const MAX_E2E_TAG_NAME_LENGTH = 18;
 
@@ -30,9 +30,13 @@ const tagFilter = (page: Page, name: string) =>
 
 /** Open the edit dialog of one tag, and only that one. */
 async function openTagEditor(page: Page, name: string): Promise<void> {
+  await showAllTags(page);
   const pill = page.locator('[data-tag-pill]').filter({ has: tagFilter(page, name) });
+  // A mouse shows the edit button by hovering. On a phone it comes with the selected tag.
   await pill.hover();
-  await pill.getByRole('button', { name: 'Edit tag', exact: true }).click();
+  const edit = pill.getByRole('button', { name: 'Edit tag', exact: true });
+  if (!(await edit.isVisible())) await tagFilter(page, name).click();
+  await edit.click();
   await expect(page.getByRole('dialog').getByPlaceholder(/tag name/i)).toHaveValue(name);
 }
 
@@ -44,6 +48,7 @@ test.describe('Tags', () => {
       await createTag(page, tagName);
 
       // Tag should appear in filter bar
+      await showAllTags(page);
       await expect(page.getByRole('button', { name: new RegExp(tagName, 'i') })).toBeVisible();
     });
 
@@ -58,7 +63,7 @@ test.describe('Tags', () => {
       await expect(page.getByRole('button', { name: /terracotta/i })).toHaveCount(0);
 
       // Save
-      await page.getByRole('button', { name: /create|save/i }).click();
+      await page.getByRole('dialog').getByRole('button', { name: /create|save/i }).click();
 
       // Modal should close
       await expect(page.getByRole('dialog')).not.toBeVisible();
@@ -68,7 +73,7 @@ test.describe('Tags', () => {
       await page.getByRole('button', { name: /add tag/i }).click();
 
       // Try to save without name
-      await page.getByRole('button', { name: /create|save/i }).click();
+      await page.getByRole('dialog').getByRole('button', { name: /create|save/i }).click();
 
       // Should show error
       await expect(page.getByText(/required|empty/i)).toBeVisible();
@@ -83,7 +88,7 @@ test.describe('Tags', () => {
       // Try to create duplicate
       await page.getByRole('button', { name: /add tag/i }).click();
       await page.getByPlaceholder(/tag name/i).fill(tagName);
-      await page.getByRole('button', { name: /create|save/i }).click();
+      await page.getByRole('dialog').getByRole('button', { name: /create|save/i }).click();
 
       // Should show error, in the dialog (the tag's own filter button also says "Duplicate")
       await expect(page.getByRole('dialog').getByText('A tag with this name already exists')).toBeVisible();
@@ -101,7 +106,7 @@ test.describe('Tags', () => {
 
       // Update name
       await page.getByPlaceholder(/tag name/i).fill(newName);
-      await page.getByRole('button', { name: /save/i }).click();
+      await page.getByRole('dialog').getByRole('button', { name: /save/i }).click();
 
       // The new name replaces the old one
       await expect(tagFilter(page, newName)).toBeVisible();
@@ -119,7 +124,7 @@ test.describe('Tags', () => {
 
       await expect(page.getByRole('dialog')).toBeVisible();
       await expect(page.getByRole('button', { name: /forest|terracotta/i })).toHaveCount(0);
-      await page.getByRole('button', { name: /save/i }).click();
+      await page.getByRole('dialog').getByRole('button', { name: /save/i }).click();
 
       // Modal should close
       await expect(page.getByRole('dialog')).not.toBeVisible();
@@ -188,12 +193,12 @@ test.describe('Tags', () => {
       await createTag(page, tagName);
 
       // Search for something
-      await page.getByPlaceholder(/search/i).first().fill('test');
+      await searchInput(page).fill('test');
 
       await filterByTag(page, tagName);
 
       await expect(page.getByRole('button', { name: `Filter by ${tagName}`, exact: true })).toHaveAttribute('aria-pressed', 'true');
-      await expect(page.getByPlaceholder(/search/i).first()).toHaveValue('test');
+      await expect(searchInput(page)).toHaveValue('test');
     });
   });
 
@@ -214,7 +219,8 @@ test.describe('Tags', () => {
       // Select tag
       await page.getByRole('button', { name: new RegExp(tagName, 'i') }).click();
 
-      // Tag should appear on note
+      // Tag should appear on note, not only in the open list
+      await page.keyboard.press('Escape');
       await expect(page.getByText(tagName)).toBeVisible();
     });
 

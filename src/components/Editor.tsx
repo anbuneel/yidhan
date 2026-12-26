@@ -1,4 +1,3 @@
-import { Capacitor } from '@capacitor/core';
 import { SaveStuckError, VaultLockedSaveError, saveErrorText } from '../utils/saveErrors';
 import type { OpenDraftState } from '../hooks/useReleasedDraft';
 import { useMenuButton } from '../hooks/useMenuButton';
@@ -1714,29 +1713,26 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
             />
 
             {/* Export options */}
-            {/* The Android WebView has no print dialog, so the app does not offer one. */}
-            {!Capacitor.isNativePlatform() && (
-              <button type="button" role="menuitem" tabIndex={-1}
-                onClick={handlePrint}
-                aria-describedby="editor-export-hint"
-                className="w-full px-4 py-2 text-left text-sm flex items-center gap-3 transition-colors duration-150 focus-ring focus-visible:bg-[var(--color-bg-secondary)]"
-                style={{
-                  fontFamily: 'var(--font-ui)',
-                  color: 'var(--color-text-primary)',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = 'var(--color-bg-secondary)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = 'transparent';
-                }}
-              >
-                <svg className="size-4 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 9V4h10v5M7 17H5a2 2 0 01-2-2v-4a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2h-2M7 14h10v6H7z" />
-                </svg>
-                Print or save as PDF
-              </button>
-            )}
+            <button type="button" role="menuitem" tabIndex={-1}
+              onClick={handlePrint}
+              aria-describedby="editor-export-hint"
+              className="w-full px-4 py-2 text-left text-sm flex items-center gap-3 transition-colors duration-150 focus-ring focus-visible:bg-[var(--color-bg-secondary)]"
+              style={{
+                fontFamily: 'var(--font-ui)',
+                color: 'var(--color-text-primary)',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = 'var(--color-bg-secondary)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = 'transparent';
+              }}
+            >
+              <svg className="size-4 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 9V4h10v5M7 17H5a2 2 0 01-2-2v-4a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2h-2M7 14h10v6H7z" />
+              </svg>
+              Print or save as PDF
+            </button>
             <button type="button" role="menuitem" tabIndex={-1}
               onClick={handleExportMarkdown}
               aria-describedby="editor-export-hint"

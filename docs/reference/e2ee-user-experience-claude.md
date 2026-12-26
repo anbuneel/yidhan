@@ -39,8 +39,8 @@ library: passphrase, recovery key, done. Each step is labelled "Step N of 3".
 3. **Step 2, the recovery key.** The recovery kit from Settings, with no way to
    skip it: the key is shown once with Copy and Print, then typed back. **Back**
    returns to step 1 and puts the key away; Continue makes a new one.
-4. **Saving.** When the typed key matches, one `updateUser` write sets the account
-   up: `encryption_salt`, a legacy key-check no passphrase opens, and the whole
+4. **Saving.** When the typed key matches, one write to the account's row in
+   `account_vaults` sets it up: `encryption_salt`, a legacy key-check no passphrase opens, and the whole
    `vault` with its key-check and `recoveryWrap`. The vault key `K` is 64 random
    bytes, never derived from the passphrase. Neither the passphrase nor the
    recovery key is sent, stored or logged.
@@ -65,6 +65,13 @@ overwritten: Save says so, and a reload unlocks it with that passphrase.
 Accounts set up before item 27 keep the legacy path: they unlock with the passphrase,
 migrate to the vault (item 24), and are offered a recovery key (item 26). They never
 see the three-step setup.
+
+### When the account cannot be read
+
+The setup opens only when the server has answered that the account has no key. If the
+answer does not come and this device holds no copy of the row, the app shows "Could not
+reach your account." with **Try again** and **Sign out**. A device that has opened the
+account before unlocks from its copy, offline too.
 
 ---
 
@@ -183,7 +190,8 @@ Tags remain plaintext after migration.
 |-------|------|----------|
 | React state (memory) | Encryption + HMAC keys | Until component unmounts or lock |
 | sessionStorage | Exported session keys | Survives refresh, cleared on tab close |
-| Supabase user_metadata | Salt, key-check blob, IV | Permanent (not secret) |
+| Supabase `account_vaults` | Salts, wrapped keys, key-checks, IVs | Permanent (not secret) |
+| localStorage, `yidhan-<user id>-vault-copy` | A copy of that row, so the notes unlock offline | Kept on lock, removed on sign-out or account switch |
 
 Keys are securely zeroed out (overwritten with 0s) when the vault locks.
 

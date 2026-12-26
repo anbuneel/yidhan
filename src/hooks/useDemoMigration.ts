@@ -15,7 +15,6 @@ import type { Tag } from '../types';
 import type { DerivedKeys } from '../lib/encryption';
 import { DEMO_CONTENT_STORAGE_KEY, hasDemoState } from '../services/demoStorage';
 import { forgetLandingDraft } from '../services/landingDraft';
-import { migrateDemoToAccount } from '../services/demoMigration';
 import { createEncryptedNote } from '../services/encryptedNotes';
 import { escapeHtml } from '../utils/sanitize';
 
@@ -113,6 +112,9 @@ export function useDemoMigration({
     // Migrate demo data asynchronously
     (async () => {
       try {
+        // On demand: most accounts never bring notes over. A chunk that does not load is
+        // a failed migration, which keeps the practice notes.
+        const { migrateDemoToAccount } = await import('../services/demoMigration');
         const { migratedNotes, newTags, failedCount } = await migrateDemoToAccount(userId, keys);
 
         // Update React state with migrated data

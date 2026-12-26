@@ -81,7 +81,8 @@ cannot read, or loses access to data it could read.
 - `wrapVersion`, `keyCheckVersion` and `recoveryVersion` start at 1. A new recovery key
   is stored with the last `recoveryVersion` plus one.
 - A vault or recovery wrap that reads as `unsupported` or `malformed`
-  (`vaultMetadata.ts`) is never overwritten.
+  (`vaultMetadata.ts`) is never overwritten. Making a recovery key over one is refused,
+  writes nothing and tells the reader why (#429).
 - **Legacy fallback** (`vaultUnlock.ts`, `DECISIONS.md` 2026-11-08): when the vault is
   `malformed` or `unsupported`, or does not open with the passphrase, try the legacy
   derivation. Unlock only if the legacy key check verifies, and never replace the
@@ -171,8 +172,13 @@ is "no row", ask the auth server too (`getUser`), with the same session. There a
 - If the passphrase was changed in the table since, that contact locks the app and says so.
 - A copy that holds the marker counts as no copy.
 
-*Where the apps differ, on purpose:* when the server says "not set up" and the device still holds a copy,
-the web says that it could not reach the account, and a phone deletes the copy and shows setup.
+*Where the apps differ, on purpose:*
+
+- When the server says "not set up" and the device still holds a copy, the web says that it could not
+  reach the account, and a phone deletes the copy and shows setup.
+- The web shows one message, "Could not reach your account", for no connection and for an error.
+- The web asks for `data` and `revision` only. When there is no row, it asks the auth server in whatever
+  session the browser has by then, and an answer for another user is "not known".
 
 **Metadata writes**
 

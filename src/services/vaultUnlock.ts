@@ -6,12 +6,14 @@
  * stays out of the entry chunk. Never import this module statically from app code.
  */
 
-import { supabase } from '../lib/supabase';
 import { KEY_CHECK_VERSION, createKeyCheck, deriveKeys, verifyKeyCheck } from '../lib/encryption';
 import type { DerivedKeys, KeyCheckVersion } from '../lib/encryption';
 import { buildMigratedVault, copyMasterKey, unlockVault } from '../lib/vaultKey';
 import { KdfCancelledError } from '../lib/argon2';
 import { parseKeyCheckVersion, readRecoveryWrap, readVaultMetadata } from '../lib/vaultMetadata';
+import type { VaultStore } from './vaultStore';
+import { markMetadataMoved } from './vaultMarker';
+import { updateVaultRow } from './vaultWrites';
 
 export { selectKeyCheck } from '../lib/vaultMetadata';
 import {
@@ -30,6 +32,7 @@ function waitForIdle(): Promise<void> {
 }
 
 export interface MigrationOptions {
+  store: VaultStore;
   userId: string;
   passphrase: string;
   /** 64 bytes of `K`, copied before the unlock committed. Zeroed when done. */
@@ -40,14 +43,15 @@ export interface MigrationOptions {
 
 /**
  * Item 24: wrap the existing key under a passphrase-derived KEK and store it as
- * `user_metadata.vault` (design §3.1).
+ * the row's `vault` (design §3.1).
  *
- * Runs after the unlock has committed and never affects it. The write is one
- * `updateUser` call carrying the whole vault object, so an interruption at any
- * point leaves either no vault (retried on the next passphrase unlock) or a
- * complete one (§3.2). The legacy fields are not touched.
+ * Runs after the unlock has committed and never affects it. One write carries the
+ * whole vault object, so an interruption at any point leaves either no vault
+ * (retried on the next passphrase unlock) or a complete one (§3.2). The legacy
+ * fields are carried over as they are.
  */
 async function migrateToWrappedKey({
+  store,
   userId,
   passphrase,
   master,
@@ -61,47 +65,37 @@ async function migrateToWrappedKey({
 
     const vault = await buildMigratedVault({ passphrase, master, legacySalt, userId, legacyKeyCheck });
 
-    // The session may have changed while Argon2id ran. A vault written into
-    // another account would not unwrap there (the AAD binds the user id).
-    const { data: { user: current }, error: currentError } = await supabase.auth.getUser();
-    if (currentError || !current) {
-      throw new Error(currentError?.message ?? 'Could not read the current user before migrating');
-    }
-    if (current.id !== userId) {
-      addReliabilityBreadcrumb({
-        category: 'vault',
-        message: 'Vault migration skipped: session changed',
-        level: 'info',
-        data: { source: 'vault_migration' },
-      });
-      return false;
-    }
-    // Another device may have migrated meanwhile. This is a read, not a
-    // conditional write: two devices can both pass it and the later write wins.
-    // That is harmless here because both wrap the same K with the same
-    // passphrase. Items 25 and 103 need a real compare-and-set (item 136).
-    if (readVaultMetadata(current.user_metadata?.vault).status !== 'absent') {
-      addReliabilityBreadcrumb({
-        category: 'vault',
-        message: 'Vault migration skipped: vault already present',
-        level: 'info',
-        data: { source: 'vault_migration' },
-      });
-      return true;
-    }
-
-    const { error } = await supabase.auth.updateUser({ data: { vault } });
-    if (error) {
-      throw new Error(error.message);
-    }
-
-    // §3.1 step 4: the migration is done when a complete vault reads back.
-    const { data: { user: after }, error: afterError } = await supabase.auth.getUser();
-    if (afterError) {
-      throw new Error(afterError.message);
-    }
-    if (readVaultMetadata(after?.user_metadata?.vault).status !== 'valid') {
-      throw new Error('Vault metadata was not persisted');
+    // Twice at most: a legacy key-check upgrade can be written between the read and
+    // the write. The second read shows it, and there is still no vault to overwrite.
+    for (let attempt = 0; ; attempt++) {
+      const current = await store.read(userId);
+      if (current.status === 'other-account') {
+        // A vault written into another account would not unwrap there (the AAD
+        // binds the user id).
+        addReliabilityBreadcrumb({
+          category: 'vault',
+          message: 'Vault migration skipped: session changed',
+          level: 'info',
+          data: { source: 'vault_migration' },
+        });
+        return false;
+      }
+      if (current.status !== 'row') {
+        throw new Error('Could not read the vault row before migrating');
+      }
+      if (readVaultMetadata(current.row.data.vault).status !== 'absent') {
+        // Another device migrated meanwhile. It wrapped the same K.
+        addReliabilityBreadcrumb({
+          category: 'vault',
+          message: 'Vault migration skipped: vault already present',
+          level: 'info',
+          data: { source: 'vault_migration' },
+        });
+        return true;
+      }
+      // §3.1 step 4: the row that comes back is the stored one.
+      if (await updateVaultRow(store, userId, current.row, { ...current.row.data, vault })) break;
+      if (attempt > 0) throw new Error('The vault row kept changing while migrating');
     }
 
     addReliabilityBreadcrumb({
@@ -126,25 +120,29 @@ async function migrateToWrappedKey({
   }
 }
 
-/** Rewrite a v1-format legacy key-check in the current format. Reports, never throws. */
+/**
+ * Rewrite a v1-format legacy key-check in the current format. Reports, never throws.
+ * Another write in between changes nothing: the next unlock tries again.
+ */
 export async function upgradeLegacyKeyCheck(
+  store: VaultStore,
   userId: string,
   encryptionKey: CryptoKey,
   source: string
 ): Promise<void> {
   try {
+    const current = await store.read(userId);
+    if (current.status !== 'row') throw new Error('Could not read the vault row');
+    const { data } = current.row;
+    // Upgraded or retired by another device since this one read it. Leave it.
+    if (parseKeyCheckVersion(data.encryption_key_check_version) === KEY_CHECK_VERSION) return;
     const { keyCheck, keyCheckIv, keyCheckVersion } = await createKeyCheck(encryptionKey, userId);
-    const { error } = await supabase.auth.updateUser({
-      data: {
-        encryption_key_check: keyCheck,
-        encryption_key_check_iv: keyCheckIv,
-        encryption_key_check_version: keyCheckVersion,
-      },
+    await updateVaultRow(store, userId, current.row, {
+      ...data,
+      encryption_key_check: keyCheck,
+      encryption_key_check_iv: keyCheckIv,
+      encryption_key_check_version: keyCheckVersion,
     });
-
-    if (error) {
-      throw new Error(error.message);
-    }
   } catch (err) {
     reportReliabilityIssue({
       category: 'vault',
@@ -170,6 +168,7 @@ interface LegacyUnlockResult {
  * case is a wrong passphrase.
  */
 async function unlockWithLegacyKeys(
+  store: VaultStore,
   passphrase: string,
   salt: Uint8Array,
   userId: string,
@@ -211,7 +210,7 @@ async function unlockWithLegacyKeys(
   }
 
   if (keyCheckVersion !== KEY_CHECK_VERSION) {
-    void upgradeLegacyKeyCheck(userId, keys.encryptionKey, 'unlock_passphrase');
+    void upgradeLegacyKeyCheck(store, userId, keys.encryptionKey, 'unlock_passphrase');
   }
 
   return { keys, keyCheck: { keyCheck, keyCheckIv, keyCheckVersion } };
@@ -235,17 +234,28 @@ export interface PassphraseUnlockResult {
  *
  * Design §3.3: read the wrapped key first; fall back to the legacy derivation.
  */
-export async function passphraseUnlock({
-  passphrase,
-  salt,
-  userId,
-  metadata,
-}: {
+export async function passphraseUnlock(options: PassphraseUnlockOptions): Promise<PassphraseUnlockResult | null> {
+  const result = await openVault(options);
+  // For a setup whose marker was lost. It writes only when `user_metadata` holds no key.
+  if (result) void markMetadataMoved(options.userId);
+  return result;
+}
+
+interface PassphraseUnlockOptions {
+  store: VaultStore;
   passphrase: string;
   salt: Uint8Array;
   userId: string;
   metadata: Record<string, unknown> | undefined;
-}): Promise<PassphraseUnlockResult | null> {
+}
+
+async function openVault({
+  store,
+  passphrase,
+  salt,
+  userId,
+  metadata,
+}: PassphraseUnlockOptions): Promise<PassphraseUnlockResult | null> {
   const legacyKeyCheckVersion = parseKeyCheckVersion(metadata?.encryption_key_check_version);
   const vaultRead = readVaultMetadata(metadata?.vault);
   if (vaultRead.status === 'valid') {
@@ -258,7 +268,7 @@ export async function passphraseUnlock({
     // fields still describe the same K, so try them before reporting a wrong
     // passphrase: a broken vault must not lock the user out (DECISIONS.md,
     // 2026-11-08). The vault is never overwritten here.
-    const legacy = await unlockWithLegacyKeys(passphrase, salt, userId, metadata, legacyKeyCheckVersion, false);
+    const legacy = await unlockWithLegacyKeys(store, passphrase, salt, userId, metadata, legacyKeyCheckVersion, false);
     if (!legacy) return null;
     reportReliabilityIssue({
       category: 'vault',
@@ -280,7 +290,7 @@ export async function passphraseUnlock({
     });
   }
 
-  const legacy = await unlockWithLegacyKeys(passphrase, salt, userId, metadata, legacyKeyCheckVersion, true);
+  const legacy = await unlockWithLegacyKeys(store, passphrase, salt, userId, metadata, legacyKeyCheckVersion, true);
   if (!legacy) return null;
 
   return {

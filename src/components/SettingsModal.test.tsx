@@ -12,7 +12,7 @@ const mockUser: {
   email: string;
   identities?: UserIdentity[];
 } = {
-  user_metadata: { vault: {} },
+  user_metadata: {},
   app_metadata: { provider: 'email' },
   email: 'writer@example.test',
 };
@@ -25,6 +25,9 @@ vi.mock('../contexts/AuthContext', () => ({
     updatePassword: vi.fn(),
     verifyPassword: vi.fn(),
   }),
+}));
+vi.mock('../contexts/EncryptionContext', () => ({
+  useOptionalEncryption: () => ({ storedVault: {} }),
 }));
 vi.mock('../lib/vaultMetadata', () => ({
   readVaultMetadata: () => ({ status: 'valid' }),
