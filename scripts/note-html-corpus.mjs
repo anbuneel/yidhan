@@ -196,7 +196,7 @@ const MARKS = {
   highlight: ['<mark>', '</mark>'],
 };
 // ProseMirror orders a text node's marks by the schema's mark order, outermost first.
-// The editor's schema gives this order; noteHtmlContract.test.tsx checks it.
+// The editor's schema gives this order; noteHtmlContractSuite.tsx checks it.
 const SCHEMA_MARK_ORDER = ['link', 'bold', 'code', 'italic', 'strike', 'underline', 'highlight'];
 
 function wrap(names, text) {
@@ -924,7 +924,7 @@ function checklistKeyEdits() {
  * (`runChecklistEdit` below) and leaves every other step to it: `{ command: 'taskList' }`
  * runs `toggleTaskList()` as the toolbar does, and `{ check: n }` ticks or unticks the
  * task item whose paragraph is textblock n, as the box's node view does. The contract
- * test (`src/components/noteHtmlContract.test.tsx`) replays them in the real editor, where
+ * test (`src/test/noteHtmlContractSuite.tsx`) replays them in the real editor, where
  * `runEditSteps` clicks the box itself, so this copy of the handler cannot drift.
  */
 function checklistCommandEdits() {

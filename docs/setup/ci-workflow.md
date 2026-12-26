@@ -2,8 +2,11 @@
 
 ## Overview
 
-Yidhan uses GitHub Actions for continuous integration. `fast-checks` gates everything;
-`full-tests`, `database`, `service-worker`, `perf` and `e2e` run after it, in parallel.
+Yidhan uses GitHub Actions for continuous integration. `fast-checks`, `full-tests`,
+`database`, `service-worker`, `perf` and `e2e` all start at once: no job waits for
+another. A newer push to a PR cancels that PR's older run. On a PR, `full-tests` is three
+shards and `e2e` is four; a push to `main` runs `coverage` in place of `full-tests`. The
+table and diagram below predate this and still show `fast-checks` in front.
 The diagram below leaves out `perf` and `database`; they run on everything, like
 `service-worker`.
 
@@ -74,21 +77,23 @@ Runs on every qualifying push/PR. Quick validation that catches most issues.
 - **Unused exports** - `npm run lint:exports`
 - **Build** - Production build verification
 
-### full-tests
+### full-tests and coverage
 
-Runs after fast-checks pass, only when needed:
+- **A PR** runs `full-tests`: `npm run test:run` in three shards, each on its own runner,
+  with no coverage. Vitest shards by file, so a file that runs for minutes caps what
+  sharding can do. The note HTML contract is eight files for that reason: its tests are in
+  `src/test/noteHtmlContractSuite.tsx`, and each `src/components/noteHtmlContract.<n>.test.tsx`
+  runs one eighth of the cases.
+- **A push to `main`** runs `coverage`: `npm run test:coverage`, the whole suite on one
+  runner. The coverage thresholds in `vite.config.ts` are enforced here, not on the PR
+  and not in `npm run check`, so a PR that drops coverage below the floor turns `main`
+  red after it merges. It is skipped when every changed file is one no test reads:
+  `docs/`, `ios/`, and Markdown at the repo root. `README.md` and `PRODUCT.md` are read
+  by tests, so they count, and so do the shared fixtures in `tests/contract-fixtures/`.
+  If a new test reads another file from the skipped set, add that file to the step.
 
-- **All PRs** - Ensures PR code is tested before merge
-- **Pushes to `main`**, unless every changed file is one no test reads: `docs/`,
-  `ios/`, and Markdown at the repo root. `README.md` and `PRODUCT.md` are read by tests,
-  so they count, and so do the shared fixtures in `tests/contract-fixtures/`. If a new
-  test reads another file from the skipped set, add that file to the step.
-
-The `Decide whether this push needs the full tests` step in `fast-checks` makes the choice.
-It compares the push with the commit before it, and runs the tests if it cannot.
-
-Runs `npm run test:coverage`, so the coverage thresholds in `vite.config.ts` are enforced
-here and not in `npm run check`.
+The `Decide whether this push needs the tests` step in `coverage` makes the choice. It
+compares the push with the commit before it, and runs the tests if it cannot.
 
 ### database
 
@@ -257,9 +262,11 @@ Branch protection on `main` (classic, not a ruleset):
 ### Conditional Test Execution
 
 ```yaml
-full-tests:
-  needs: fast-checks
-  if: needs.fast-checks.outputs.full_tests != 'false'
+coverage:
+  if: github.event_name == 'push'
+  steps:
+    - name: Run tests with coverage
+      if: steps.scope.outputs.full_tests != 'false'
 ```
 
 The output comes from `git diff`, not from the push event: GitHub leaves the per-commit file
@@ -277,7 +284,7 @@ npm run typecheck && npm run lint && npm run lint:exports && npm run build
 # Full check (includes tests)
 npm run check
 
-# Coverage thresholds — enforced by full-tests, not by npm run check
+# Coverage thresholds — enforced by coverage on main, not by npm run check
 npm run test:coverage
 ```
 
@@ -311,6 +318,11 @@ directly.
 
 ## History
 
+- **2026-12-25**: CI made fast. No job waits for `fast-checks`; a newer push cancels a PR's
+  older run; `full-tests` is three shards with no coverage and `coverage` runs on `main`;
+  the note HTML contract is eight test files, not one; `e2e` is four shards; `ios.yml`
+  runs `swift test` and the app build on two runners. `vercel.json` turns off Vercel's
+  automatic deployments for every branch but `main`.
 - **2026-12-25**: `ci.yml` loads Kotlin-written notes in headless Tiptap. (Android session K4-2)
 - **2026-12-25**: `android.yml` checks the golden vectors and runs when the shared fixtures
   or the web's crypto, sync or migration code changes. (Android session K2-1)
