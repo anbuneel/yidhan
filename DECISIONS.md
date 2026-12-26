@@ -19,6 +19,110 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — Android's local store uses the phone's own SQLite
+
+**Status:** Active
+
+**Why:** The iPhone's tables are `STRICT` and check a queued payload with SQLite's JSON
+functions. `STRICT` needs SQLite 3.37, and Android has the JSON functions only from version
+14. The oldest supported phone, Android 9, has SQLite 3.22.
+
+**Decision:** Keep the platform's SQLite, through SQLDelight, with the iPhone's columns.
+SQLDelight's typed queries stand in for `STRICT`. The check that a queued note carries no
+plaintext compares text instead of reading JSON, so the payload must be written without
+spaces; a payload written another way is refused, not stored. If a file is damaged, opening it
+fails and the file stays. Android's default deletes it, with the unsent changes in it.
+
+**Cost accepted:** The tests' SQLite is newer than an old phone's, so a function that phone
+lacks would pass them.
+
+**Rejected:** Shipping our own SQLite in the app. It allows the iPhone's SQL as it is, for a
+native library in every download that we would then have to keep patched.
+
+---
+
+## 2026-12-26 — Android reads the notes with its own three requests, by key
+
+**Status:** Active
+
+**Why:** The entry below left PostgREST open: `supabase-kt`'s client could still be used, with an
+`accessToken` function. That function does not say which token a refused request carried. The
+session rule needs to know: refresh once, only if that token is still the session's, and end
+only that session. The library's pull (K3-2) is three `GET`s.
+
+**Decision:** `SupabaseNotePuller.kt` sends them with the Ktor client the auth requests use.
+Two things differ from the web and the iPhone's first library:
+
+- Pages follow a key (`id=gt.…`), not an offset. A row deleted on another device between two
+  pages would shift a later row out of an offset read.
+- Only 401 counts as a refused token. PostgREST answers 403 for a missing grant, which no
+  refresh mends, so a server mistake does not sign readers out.
+
+**Cost accepted:** Filters are written by hand. Only UUIDs go into them. The sync engine
+(K5-1 to K5-3) needs more queries and a set of writes, and can look again; Realtime (K5-4) is
+not decided here.
+
+**Rejected:** `postgrest-kt` for three reads: a second HTTP setup, with the session rule built
+around it from outside.
+
+---
+
+## 2026-12-26 — Android talks to the auth server itself, not through supabase-kt's auth plugin
+
+**Status:** Active
+
+**Why:** The Android plan names `supabase-kt` for auth, PostgREST and Realtime, behind
+interfaces in `core`. Its auth plugin (3.6.0, read in source during session K3-1) breaks two
+rules the iPhone app keeps:
+
+- Its refresh ends the session on any error that is not one of ten 5xx codes. A rate limit
+  (429) or a timeout (408) signs the reader out.
+- An error reply with the code `session_not_found` clears whatever session is stored when the
+  clearing runs, later and on another thread. A late refusal for one user can sign out the
+  next.
+
+It also stores the whole user with the session, vault metadata included. None of this can be
+turned off without turning off its session handling, which is most of the plugin.
+
+**Decision:** The `supabase` module sends the five auth requests itself with Ktor
+(`AuthApi.kt`) and keeps the session itself (`AuthSessions.kt`). A session ends only on a
+sign-out, on a refresh the server refuses for good, or when a token is refused right after a
+refresh. Two tokens, their expiry and the user id are stored in the app's private
+preferences, which Android does not back up. The vault keys and the passphrase are never
+stored. PostgREST and Realtime can still come from `supabase-kt`: its client takes an
+`accessToken` function in place of the auth plugin.
+
+**Cost accepted:** Google and GitHub sign-in (K6-2) has to do its own PKCE exchange. The
+tokens are not encrypted under the Keystore, so someone with root on an unlocked phone can
+read them. They give access to the account's rows, so to its plaintext tags and to deleting
+notes, but they do not decrypt a note.
+
+**Rejected:** The plugin with auto-refresh off (the second fault stays). Encrypting the
+tokens now (it cannot be tested without a device, and a Keystore fault would sign people out;
+K10-1 brings the Keystore in and can revisit it).
+
+---
+
+## 2026-12-26 — The precache limit goes to 1,212 KB for the web bug fixes
+
+**Status:** Active
+
+**Why:** `main` measured 1,209.8 KB in CI against a limit of 1,210. The fourteen fixes in
+PR #419 add about 0.3 KB after a trim of their code and release notes, so any small change
+would now have failed the check.
+
+**Decision:** The `precache` limit and target go 1210 -> 1212, by the usual rule: the
+measurement (1,210.1 KB), rounded up, plus 1 KB. The target moves because a limit may not
+sit above it. The owner approved the number.
+
+**Cost accepted:** An installed app downloads up to 2 KB more. The web part of the vault
+table (PR #400) adds about 4 KB and needs its own decision.
+
+**Rejected:** Leaving the "What's new" page out of the precache, as the Compare page is. It
+would free about 32 KB, but the page would no longer open offline.
+
+---
+
 ## 2026-12-25 — Argon2id on Android is native code, through argon2kt
 
 **Status:** Active

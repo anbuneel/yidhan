@@ -7,15 +7,15 @@ How to build, test and run the native Android app under `android/`. The plan is
 
 | Path | What it is |
 |---|---|
-| `android/core/` | Plain Kotlin/JVM module: crypto, models, note schema, sync engine. No Android imports, so its tests need no device and no Android SDK |
-| `android/store/` | Android library: the notes on the device and the sync queue |
+| `android/core/` | Plain Kotlin/JVM module: crypto, models, note schema, the rules sync decides by. No Android imports, so its tests need no device and no Android SDK |
+| `android/store/` | Android library: the notes on the device, the sync queue and what sends it |
 | `android/supabase/` | Android library: every call to Supabase |
 | `android/app/` | The app: Kotlin and Jetpack Compose, application id `com.yidhan.app` |
 | `android/gradle/libs.versions.toml` | Every version, including the minimum and target Android |
 | `android/app/src/main/kotlin/com/yidhan/app/theme/Theme.generated.kt` | Theme colours, written by `npm run theme:generate`. Do not edit by hand |
 
-Sources are under `src/main/kotlin`, tests under `src/test/kotlin`. `store` and
-`supabase` are empty until their sessions fill them.
+Sources are under `src/main/kotlin`, tests under `src/test/kotlin`. The local tables are
+`.sq` files under `android/store/src/main/sqldelight/`.
 
 This replaced the Capacitor project on 2026-12-25 (`DECISIONS.md`). Do not run
 `npx cap sync` or the `cap:*` npm scripts: they write Capacitor files into this project.
@@ -55,14 +55,14 @@ is `testDebugUnitTest`.
 
 ## Golden vectors
 
-`core/crypto` must produce the same bytes as `src/lib/`. The files are in
+`core` must produce the same bytes as `src/lib/`. The files are in
 `tests/contract-fixtures/`; `docs/setup/ios-build.md` describes the web and Swift ones.
 
 | File | Written by | Read by |
 |---|---|---|
-| `web-vectors.json` | `npm run vectors:generate` | `ContractVectorTest.kt`, `CryptoRefusalTest.kt`, and the Swift tests |
-| `swift-vectors.json` | the Swift tests | `ContractVectorTest.kt` and the web |
-| `kotlin-vectors.json` | `KotlinVectorTest.kt` | `src/lib/__tests__/kotlinVectors.test.ts` |
+| `web-vectors.json` | `npm run vectors:generate` | `ContractVectorTest.kt`, `CryptoRefusalTest.kt`, the tests in `core/vault`, `core/letters` and `core/backup`, and the Swift tests |
+| `swift-vectors.json` | the Swift tests | `ContractVectorTest.kt`, `VaultVectorTest.kt`, `LetterTest.kt`, `EncryptedBackupTest.kt` and the web |
+| `kotlin-vectors.json` | `KotlinVectorTest.kt`, with the vault accounts from `VaultKotlinVectors.kt` and the letters and backups from `LetterBackupKotlinVectors.kt` | `src/lib/__tests__/kotlinVectors.test.ts` and `KotlinVectorTests.swift` |
 
 `KotlinVectorTest` fails when its file is stale. The file takes its note text and titles from
 the web's, so rewrite the web file first, then this one:
@@ -71,8 +71,32 @@ the web's, so rewrite the web file first, then this one:
 YIDHAN_WRITE_KOTLIN_VECTORS=1 ./gradlew :core:test --tests '*KotlinVectorTest'
 ```
 
+`core/src/testFixtures` holds `FakeAccountStore`, an account in memory, the web's test
+accounts (`webAccount("migrated")`) and Argon2id for the JVM. Another module's tests get them
+with `testImplementation(testFixtures(project(":core")))`.
+
+`passphrase-words.txt` in `core`'s resources is a copy of `src/data/passphraseWords.ts`.
+`PassphraseSuggestionTest` fails when the two differ; copy the new words in.
+
 A diff in a vector file is a change to what users' data looks like. If it was not meant, the
 code is wrong, not the file.
+
+## Note HTML
+
+`core/notehtml` must write what the web editor stores. The files are in
+`tests/contract-fixtures/`.
+
+| File | Written by | Read by |
+|---|---|---|
+| `web-note-html.json` | `node scripts/note-html-corpus.mjs` | `NoteHtmlCorpusTest.kt`, `EditableCorpusTest.kt`, and the Swift tests |
+| `kotlin-note-html.json` | `KotlinNoteHtmlTest.kt` | `src/components/kotlinNoteHtml.test.tsx`, which loads each note in headless Tiptap and fails on any change |
+
+`KotlinNoteHtmlTest` fails when its file is stale. It includes the web file's notes that
+Android can edit, so rewrite the web file first, then this one:
+
+```bash
+YIDHAN_WRITE_KOTLIN_VECTORS=1 ./gradlew :core:test --tests '*KotlinNoteHtmlTest'
+```
 
 ## Argon2id
 
@@ -87,14 +111,66 @@ change to `argon2kt`, with one device connected:
 
 It also logs how long one derivation takes. In Logcat, search for `UNLOCK-TIMING`.
 
+## The Supabase project
+
+A build signs in only when it knows a Supabase project. Without one the app says "Not
+configured" and makes no network call, which is how CI builds it. Put both values in
+`android/local.properties`, which is not committed:
+
+```properties
+yidhan.supabase.host=YOUR-PROJECT-REF.supabase.co
+yidhan.supabase.anonKey=the anon (public) key
+```
+
+They are in the Supabase dashboard, under Project Settings > API. The host has no `https://`.
+The environment variables `YIDHAN_SUPABASE_HOST` and `YIDHAN_SUPABASE_ANON_KEY` win over the
+file. Use a test account, not your real one.
+
+The tests in `supabase/` never reach a network. `RecordingServer` is a Supabase project in
+memory, its auth server and tables, behind the real gateway. It records every request and
+refuses any that is not on its list of reads, so a test fails when signing in, unlocking or
+loading the library writes something. `VaultWriteTest` allows writes, for the migration, the
+key-check upgrade and a recovery's new passphrase.
+
+## The test account
+
+Only one account can edit notes in the Android app: the test account. Every other account
+reads. Put its user id (Supabase dashboard > Authentication > Users) in
+`android/local.properties`, or in `YIDHAN_TEST_ACCOUNT_USER_ID`:
+
+```properties
+yidhan.testAccount.userId=00000000-0000-0000-0000-000000000000
+```
+
+It is empty in the repo and in CI, so a CI build edits for nobody. `EditingPermission` in
+`core/store` holds the check and the switch for every account, which is off. The local store
+asks it again before it opens a file and before every write.
+
+## Local tables
+
+`store` keeps one SQLite file per user, `notes-<user id>.sqlite`, through SQLDelight. It holds
+ciphertext only. The tables have the iPhone's columns (`StoreSchema.swift`), and
+`LocalNoteDatabaseTest` reads that file and fails when the two differ.
+
+- Write SQL for SQLite 3.22, which Android 9 has: no `STRICT`, no `ON CONFLICT DO UPDATE`, no
+  JSON functions. The SQLDelight dialect (3.18) refuses newer syntax, but not a function the
+  phone lacks. The tests cannot catch that either: their SQLite is newer.
+- Once a build with these tables is on someone's phone, change them only with a numbered
+  migration: `1.sqm` beside the `.sq` files, and the same change in the `CREATE TABLE`.
+- Most tests run on the JVM's SQLite. `AndroidDatabaseTest` opens real files with the Android
+  driver, on Robolectric.
+
+`SwiftStoredRowsTest` saves the notes in `swift-stored-rows.json` with the iPhone's keys, IVs
+and times, and must store the iPhone's rows and queue. The web's tests read the same file.
+
 ## Run on the emulator
 
 1. Install [Android Studio](https://developer.android.com/studio) and open the `android/`
    folder, not the repo root. Let it sync; it installs the missing SDK packages.
 2. Tools > Device Manager > add a virtual device. Pick a Pixel and an API 37 image. Add a
    second one with an API 28 image to check the oldest supported Android.
-3. Choose the device in the toolbar and press Run. The app shows the leaf mark on the page
-   colour.
+3. Choose the device in the toolbar and press Run. The app shows the leaf mark, then the
+   sign-in screen, or "Not configured" (**The Supabase project**).
 4. Dark theme: in the emulator, Settings > Display > Dark theme. The page and the leaf
    change colour; the sun does not.
 
@@ -111,18 +187,23 @@ times, then Developer options > USB debugging. Connect it and press Run.
 
 Debug builds install a second icon, **Yidhan gallery**, for screens checked by eye. They
 live in `android/app/src/debug/`, so release builds do not have them. Add one to `entries`
-in `GalleryActivity.kt`; the note renderer's are in `RendererSamples.kt`. Tests of debug
+in `GalleryActivity.kt`; the note renderer's are in `RendererSamples.kt`, the sign-in and
+unlock screens in `SessionSamples.kt`, the library in `LibrarySamples.kt`. Tests of debug
 code go in `src/testDebug/kotlin`.
 
 Tests that need Android itself, such as Compose layout, use Robolectric. Its first run
 downloads one Android jar per version tested (100 to 200 MB each) to `~/.m2`. `RendererTest`
 also draws every renderer sample, in light and dark, to PNGs in
 `android/app/build/outputs/renderer-gallery/`, so a cloud session can look at them.
+`SessionScreensTest` does the same in `session-gallery/`, and `LibraryScreenTest` in
+`library-gallery/`.
 
-## Note fonts
+Every window has `FLAG_SECURE`, the gallery's too, so a screenshot of the emulator or a phone
+is blank. Use the PNGs above.
 
-`app/src/main/res/font/` holds copies of the Piazzolla and Courier Prime files in
-`ios/Yidhan/Fonts/`, with their licences in `src/main/assets/licenses/`. After
+## Fonts
+
+`app/src/main/res/font/` holds copies of the font files in `ios/Yidhan/Fonts/`, with their licences in `src/main/assets/licenses/`. After
 `ios/scripts/build-fonts.py` writes new ones, copy them; `NoteFontsTest` fails until they
 match.
 

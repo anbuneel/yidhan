@@ -1,0 +1,103 @@
+import com.yidhan.store.QueueEntityType;
+import com.yidhan.store.QueueOperation;
+import com.yidhan.store.QueueStatus;
+
+-- Changes waiting to be sent (SyncQueueEntry in offlineDb.ts).
+CREATE TABLE syncQueue (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  clientMutationId TEXT NOT NULL UNIQUE,
+  operation TEXT AS QueueOperation NOT NULL CHECK (operation IN (
+    'create', 'update', 'delete', 'soft_delete', 'restore', 'pin', 'add_tag', 'remove_tag'
+  )),
+  entityType TEXT AS QueueEntityType NOT NULL CHECK (entityType IN ('note', 'tag', 'noteTag')),
+  entityId TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  createdAt INTEGER NOT NULL,
+  retryCount INTEGER NOT NULL DEFAULT 0,
+  status TEXT AS QueueStatus NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'blocked')),
+  lastError TEXT,
+  lastAttemptAt INTEGER,
+  blockedAt INTEGER,
+  updatedAt INTEGER NOT NULL,
+  -- A queued note carries empty title and content, and ciphertext. Compared as text, since
+  -- Android 9 has no JSON functions: the payload must be written without spaces.
+  CHECK (
+    entityType <> 'note' OR operation NOT IN ('create', 'update') OR (
+      instr(payload, '"title":""') > 0 AND
+      instr(payload, '"content":""') > 0 AND
+      instr(payload, '"encrypted_payload":"') > 0 AND
+      instr(payload, '"encrypted_payload":""') = 0
+    )
+  )
+);
+
+CREATE INDEX syncQueue_entity ON syncQueue (entityType, entityId);
+CREATE INDEX syncQueue_status ON syncQueue (status);
+CREATE INDEX syncQueue_createdAt ON syncQueue (createdAt);
+CREATE INDEX syncQueue_blockedAt ON syncQueue (blockedAt);
+
+-- In the order they were queued. By id and not by createdAt: the phone's clock can move back.
+all:
+SELECT * FROM syncQueue ORDER BY id;
+
+add:
+INSERT INTO syncQueue (clientMutationId, operation, entityType, entityId, payload, createdAt, updatedAt)
+VALUES (:clientMutationId, :operation, :entityType, :entityId, :payload, :now, :now);
+
+-- The queued changes a newer one replaces (compactQueueForEntity).
+deleteReplaced:
+DELETE FROM syncQueue WHERE entityType = :entityType AND entityId = :entityId AND operation IN :operations;
+
+-- Sending. An entry can be replaced while it is on its way. Ids are never used twice
+-- (AUTOINCREMENT), so writing its outcome by id then changes nothing.
+
+-- What a run needs to plan its batches: creates first, then notes and tags, then tag links.
+-- Without the payloads, which together can be the size of the library.
+waiting:
+SELECT id, operation, entityType, entityId, retryCount, lastAttemptAt FROM syncQueue
+WHERE status = 'pending'
+ORDER BY CASE WHEN operation = 'create' THEN 0 WHEN entityType <> 'noteTag' THEN 1 ELSE 2 END, id;
+
+waitingById:
+SELECT * FROM syncQueue WHERE id = ? AND status = 'pending';
+
+countByStatus:
+SELECT count(*) FROM syncQueue WHERE status = ?;
+
+isQueued:
+SELECT EXISTS (SELECT 1 FROM syncQueue WHERE entityType = :entityType AND entityId = :entityId);
+
+remove:
+DELETE FROM syncQueue WHERE id = ?;
+
+recordFailure:
+UPDATE syncQueue SET
+  status = :status, retryCount = :retryCount, lastError = :lastError,
+  lastAttemptAt = :now, blockedAt = :blockedAt, updatedAt = :now
+WHERE id = :id;
+
+-- Never a create: it can be the only copy of a note.
+blockStale:
+UPDATE syncQueue SET
+  status = 'blocked', lastError = :lastError, lastAttemptAt = :now, blockedAt = :now, updatedAt = :now
+WHERE status = 'pending' AND createdAt < :madeBefore AND retryCount >= :minRetries AND operation <> 'create';
+
+-- Blocked changes this device has since undone (isUndoneLocally): a fade of a note that is not
+-- faded, a pin the note no longer has, a link since removed. A note with no row undoes nothing.
+-- A link's entityId is <noteId>:<tagId>.
+deleteUndone:
+DELETE FROM syncQueue WHERE status = 'blocked' AND (
+  (operation = 'soft_delete' AND EXISTS (SELECT 1 FROM notes WHERE notes.id = entityId AND notes.deletedAt IS NULL)) OR
+  (operation = 'restore' AND EXISTS (SELECT 1 FROM notes WHERE notes.id = entityId AND notes.deletedAt IS NOT NULL)) OR
+  (operation = 'pin' AND instr(payload, '"pinned":true') > 0 AND EXISTS (SELECT 1 FROM notes WHERE notes.id = entityId AND notes.pinned = 0)) OR
+  (operation = 'pin' AND instr(payload, '"pinned":true') = 0 AND EXISTS (SELECT 1 FROM notes WHERE notes.id = entityId AND notes.pinned = 1)) OR
+  (operation = 'add_tag' AND NOT EXISTS (
+    SELECT 1 FROM noteTags WHERE noteTags.noteId = substr(entityId, 1, 36) AND noteTags.tagId = substr(entityId, 38))) OR
+  (operation = 'remove_tag' AND EXISTS (
+    SELECT 1 FROM noteTags WHERE noteTags.noteId = substr(entityId, 1, 36) AND noteTags.tagId = substr(entityId, 38)))
+);
+
+retryBlocked:
+UPDATE syncQueue SET
+  status = 'pending', retryCount = 0, lastError = NULL, lastAttemptAt = NULL, blockedAt = NULL, updatedAt = :now
+WHERE status = 'blocked';

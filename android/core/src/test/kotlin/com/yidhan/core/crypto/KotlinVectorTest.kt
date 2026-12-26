@@ -1,5 +1,8 @@
 package com.yidhan.core.crypto
 
+import com.yidhan.core.backup.kotlinBackupVectors
+import com.yidhan.core.backup.kotlinLetterVectors
+import com.yidhan.core.vault.kotlinVaultVectors
 import java.security.MessageDigest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -14,15 +17,18 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Writes `tests/contract-fixtures/kotlin-vectors.json`: what the Kotlin crypto core produces,
- * for the web to read (`src/lib/__tests__/kotlinVectors.test.ts`).
+ * for the web (`src/lib/__tests__/kotlinVectors.test.ts`) and Swift
+ * (`KotlinVectorTests.swift`) to read.
  *
  * The file is committed, and the first test fails when it is stale. To rewrite it, in
  * `android/`:
  *
  *     YIDHAN_WRITE_KOTLIN_VECTORS=1 ./gradlew :core:test --tests '*KotlinVectorTest'
  *
- * Note text, titles and stored key-check versions are the web file's, so both directions
- * cover the same cases. Keys, salts and IVs are fixed fake bytes.
+ * Note text, titles, stored key-check versions and the inputs of the vault's small parts are
+ * the web file's, so both directions cover the same cases. The accounts are made by
+ * `VaultKotlinVectors.kt`, the letters and backups by `LetterBackupKotlinVectors.kt`. Keys,
+ * salts and IVs are fixed fake bytes.
  */
 class KotlinVectorTest {
     @Test
@@ -169,6 +175,9 @@ class KotlinVectorTest {
             ),
             "keyChecks" to json("sealed" to JsonArray(sealed), "legacyVersions" to JsonArray(legacyVersions)),
             "notes" to json("masterKeyHex" to master.hex(), "encrypted" to JsonArray(encrypted), "titles" to JsonArray(titles)),
+            "vault" to kotlinVaultVectors(),
+            "letters" to kotlinLetterVectors(),
+            "backups" to kotlinBackupVectors(),
         )
     }
 

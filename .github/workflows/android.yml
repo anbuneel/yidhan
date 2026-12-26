@@ -7,7 +7,8 @@ name: Android
 #
 # package.json and package-lock.json are in the list for the reason ios.yml gives: a
 # hash-wasm or Vite bump alone can change what crypto-vectors.mjs writes. ShareModal.tsx is
-# there because that script reads the share link's slug rule from it.
+# there because that script reads the share link's slug rule from it, and
+# passphraseWords.ts because core ships a copy of it.
 #
 # Not a required check, for the reason ios.yml gives: a path-filtered workflow never
 # reports on a PR it skips (docs/setup/ci-workflow.md, Path Filtering).
@@ -21,6 +22,7 @@ on:
       - 'src/lib/**'
       - 'src/utils/**'
       - 'src/services/**'
+      - 'src/data/passphraseWords.ts'
       - 'supabase/migrations/**'
       - 'scripts/crypto-vectors.mjs'
       - 'package.json'
@@ -93,8 +95,11 @@ jobs:
 
       # The Android SDK is on the runner image; the build downloads a missing platform.
       # core first and alone: it holds the crypto and sync tests and needs no SDK. It opens
-      # every web and Swift vector and fails if kotlin-vectors.json is stale. The web side of
-      # that file is src/lib/__tests__/kotlinVectors.test.ts, in ci.yml's test run.
+      # every web and Swift vector and fails if kotlin-vectors.json or kotlin-note-html.json
+      # is stale. The web side of those files is src/lib/__tests__/kotlinVectors.test.ts and
+      # src/components/kotlinNoteHtml.test.tsx (headless Tiptap), in ci.yml's test run.
+      # The Swift side of kotlin-vectors.json is KotlinVectorTests.swift, in ios.yml.
+      # ios.yml checks that web-note-html.json is current; a rewritten one runs this file.
       - name: Test core
         run: ./gradlew --console=plain :core:test
 

@@ -6,10 +6,14 @@
  * with `src/lib/`, so a note or key the Android app writes is one the web can read. The
  * other direction is `scripts/crypto-vectors.mjs` and the Kotlin `ContractVectorTest`.
  *
+ * The vault part holds whole accounts the Kotlin procedures built: migrated, given a recovery
+ * key, given a second one, re-wrapped under a new passphrase, upgraded from a v1 key check, and
+ * set up new. Each must unlock here exactly as a web-built account does.
+ *
  * Real Web Crypto and real Argon2id. Every secret in the file is fake.
  */
 
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { webcrypto } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -20,10 +24,42 @@ beforeAll(() => {
   }
 });
 
-import { computeContentHash, decryptNote, deriveKeys, fromBase64, importAesKey, toBase64, verifyKeyCheck } from '../encryption';
-import { deriveKekBytes, importKek, importMasterKey, unwrapMasterKey } from '../vaultKey';
-import { parseKeyCheckVersion } from '../vaultMetadata';
+import { computeContentHash, decryptNote, decryptSharePayload, deriveKeys, fromBase64, importAesKey, toBase64, verifyKeyCheck } from '../encryption';
+import { copyMasterKey, deriveKekBytes, importKek, importMasterKey, unlockVault, unwrapMasterKey } from '../vaultKey';
+import { parseKeyCheckVersion, readRecoveryWrap, readVaultMetadata, selectKeyCheck } from '../vaultMetadata';
+import { openVaultWithRecoveryKey } from '../recoveryKey';
+import { formatRecoveryKey, parseRecoveryKey } from '../recoveryKeyFormat';
+import { passphraseUnlock } from '../../services/vaultUnlock';
+import { evaluatePassphraseStrength, validatePassphrasePolicy, MIN_PASSPHRASE_LENGTH } from '../../utils/passphrasePolicy';
 import { validateNoteTitle } from '../../utils/validation';
+import { parseShareRoute } from '../../utils/shareRoute';
+import { BackupPassphraseError, openEncryptedBackup } from '../../utils/encryptedBackup';
+
+// `passphraseUnlock` writes when it upgrades a v1 key check. Watched, so a write shows.
+const supabaseAuth = vi.hoisted(() => ({
+  getUser: vi.fn(async () => ({ data: { user: null }, error: null })),
+  updateUser: vi.fn(async () => ({ data: { user: null }, error: null })),
+}));
+vi.mock('../supabase', () => ({ supabase: { auth: supabaseAuth } }));
+
+interface VaultAccount {
+  name: string;
+  userId: string;
+  passphrase: string;
+  oldPassphrase?: string;
+  masterKeyHex: string;
+  recoveryKeyText?: string;
+  replacedRecoveryKeyText?: string;
+  metadata: Record<string, unknown>;
+  expect: { path: 'VAULT' | 'LEGACY' | 'LEGACY_FALLBACK'; hasMigration: boolean; offerRecoveryKey: boolean };
+}
+
+interface StoredClass {
+  name: string;
+  present: boolean;
+  raw?: unknown;
+  status: string;
+}
 
 interface DerivedVector {
   name: string;
@@ -61,6 +97,42 @@ interface KotlinVectors {
     }>;
     titles: Array<{ name: string; input: string; output: string | null }>;
   };
+  vault: {
+    accounts: VaultAccount[];
+    recoveryKeyText: {
+      format: Array<{ name: string; bytesHex: string; text: string }>;
+      parse: Array<{ name: string; input: string; bytesHex: string | null }>;
+    };
+    passphrasePolicy: {
+      minimumLength: number;
+      cases: Array<{
+        name: string;
+        passphrase: string;
+        utf16Length: number;
+        strength: { label: string; score: number } | null;
+        error: string | null;
+      }>;
+    };
+    metadataClasses: { vault: StoredClass[]; recoveryWrap: StoredClass[] };
+  };
+  letters: {
+    origin: string;
+    letters: Array<{
+      name: string;
+      title: string;
+      content: string;
+      tags: Array<{ name: string; color: string }>;
+      sharedAt: string;
+      token: string;
+      keyHex: string;
+      encryptedPayload: string;
+      iv: string;
+      encryptionVersion: number;
+      linkWithSlug: string;
+      linkWithoutSlug: string;
+    }>;
+  };
+  backups: { files: Array<{ name: string; passphrase: string; passphraseUtf8Hex: string; payloadUtf8Hex: string; fileText: string }> };
 }
 
 const vectors = JSON.parse(
@@ -90,6 +162,21 @@ describe('kotlin-vectors.json, read by the web code', () => {
     expect(vectors.keyChecks.legacyVersions.length).toBeGreaterThanOrEqual(21);
     expect(vectors.notes.encrypted.length).toBeGreaterThanOrEqual(14);
     expect(vectors.notes.titles.length).toBeGreaterThanOrEqual(32);
+    expect(vectors.vault.accounts.map((account) => account.name)).toEqual([
+      'migrated',
+      'with-recovery-key',
+      'recovery-key-replaced',
+      'rewrapped',
+      'legacy-key-check-upgraded',
+      'new-account',
+    ]);
+    expect(vectors.vault.recoveryKeyText.format.length).toBeGreaterThanOrEqual(7);
+    expect(vectors.vault.recoveryKeyText.parse.length).toBeGreaterThanOrEqual(48);
+    expect(vectors.vault.passphrasePolicy.cases.length).toBeGreaterThanOrEqual(74);
+    expect(vectors.vault.metadataClasses.vault.length).toBeGreaterThanOrEqual(83);
+    expect(vectors.vault.metadataClasses.recoveryWrap.length).toBeGreaterThanOrEqual(33);
+    expect(vectors.letters.letters.length).toBeGreaterThanOrEqual(4);
+    expect(vectors.backups.files.length).toBeGreaterThanOrEqual(2);
   });
 
   it('reads and writes the same base64, with no line breaks', () => {
@@ -187,4 +274,169 @@ describe('kotlin-vectors.json, read by the web code', () => {
     }
     expect(vectors.notes.titles.some((vector) => vector.output === null)).toBe(true);
   });
+
+  describe('vault accounts the Kotlin procedures built', () => {
+    const { accounts } = vectors.vault;
+    const salt = (account: VaultAccount) => fromBase64(account.metadata.encryption_salt as string);
+    const unlock = (account: VaultAccount, passphrase = account.passphrase, userId = account.userId) =>
+      passphraseUnlock({ passphrase, salt: salt(account), userId, metadata: account.metadata });
+    const validVault = (account: VaultAccount) => {
+      const read = readVaultMetadata(account.metadata.vault);
+      if (read.status !== 'valid') throw new Error(`${account.name} has no valid vault`);
+      return read.vault;
+    };
+    const named = (name: string) => {
+      const account = accounts.find((entry) => entry.name === name);
+      if (!account) throw new Error(`no account named ${name}`);
+      return account;
+    };
+
+    it('unlock with their passphrase, to the same K, and write nothing', async () => {
+      supabaseAuth.updateUser.mockClear();
+      for (const account of accounts) {
+        const result = await unlock(account);
+        if (!result) throw new Error(`${account.name} did not unlock`);
+        expect(hex(copyMasterKey(result.keys)), account.name).toBe(account.masterKeyHex);
+        expect(result.migration !== null, account.name).toBe(account.expect.hasMigration);
+        expect(result.offerRecoveryKey, account.name).toBe(account.expect.offerRecoveryKey);
+
+        // What a restore path does: the stored key check verifies under K.
+        const check = selectKeyCheck(account.metadata);
+        expect(check.source, account.name).toBe(account.expect.path === 'VAULT' ? 'vault' : 'legacy');
+        expect(
+          await verifyKeyCheck(result.keys.encryptionKey, check.keyCheck as string, check.keyCheckIv as string, account.userId, 2),
+          account.name
+        ).toBe(true);
+      }
+      // The web upgrades a v1 legacy key check by writing. No write means the check Kotlin
+      // upgraded was read as v2.
+      expect(supabaseAuth.updateUser).not.toHaveBeenCalled();
+    }, DERIVATION_TIMEOUT);
+
+    it('open through the vault, not the legacy fallback', async () => {
+      const withVault = accounts.filter((account) => account.expect.path === 'VAULT');
+      expect(withVault).toHaveLength(5);
+      for (const account of withVault) {
+        const keys = await unlockVault(account.passphrase, validVault(account), account.userId, salt(account));
+        expect(keys && hex(copyMasterKey(keys)), account.name).toBe(account.masterKeyHex);
+        expect(new Date(validVault(account).migratedAt).toISOString()).toBe(validVault(account).migratedAt);
+      }
+    }, DERIVATION_TIMEOUT);
+
+    it('do not open with the old passphrase or for another user', async () => {
+      expect(await unlock(named('rewrapped'), named('rewrapped').oldPassphrase)).toBeNull();
+      expect(await unlock(named('migrated'), named('migrated').passphrase, OTHER_ID)).toBeNull();
+      expect(await unlock(named('new-account'), `${named('new-account').passphrase} `)).toBeNull();
+    }, DERIVATION_TIMEOUT);
+
+    it('open with the recovery key Kotlin showed, and not with one it replaced', async () => {
+      const open = (account: VaultAccount, text: string, userId = account.userId) => {
+        const key = parseRecoveryKey(text);
+        if (!key) throw new Error(`${account.name}: the recovery key did not parse`);
+        return openVaultWithRecoveryKey(key, validVault(account), userId, salt(account));
+      };
+      const withKey = accounts.filter((account) => account.recoveryKeyText);
+      expect(withKey).toHaveLength(4);
+      for (const account of withKey) {
+        const text = account.recoveryKeyText as string;
+        const keys = await open(account, text);
+        expect(keys && hex(copyMasterKey(keys)), account.name).toBe(account.masterKeyHex);
+        expect(await open(account, text, OTHER_ID), account.name).toBeNull();
+        if (account.replacedRecoveryKeyText) {
+          expect(await open(account, account.replacedRecoveryKeyText), account.name).toBeNull();
+        }
+      }
+    });
+
+    it('keep the recovery wrap and every other field through a passphrase change', () => {
+      const before = named('recovery-key-replaced');
+      const after = named('rewrapped');
+      expect(validVault(before).recoveryWrap?.recoveryVersion).toBe(2);
+      expect(validVault(after).recoveryWrap).toEqual(validVault(before).recoveryWrap);
+      expect(validVault(after).wrapVersion).toBe(validVault(before).wrapVersion + 1);
+      expect(validVault(after).keyCheckVersion).toBe(validVault(before).keyCheckVersion + 1);
+      expect(after.metadata.encryption_salt).toBe(before.metadata.encryption_salt);
+      expect(after.metadata.some_future_field).toEqual({ kept: true });
+    });
+
+    it('hold a legacy key check that K does not open, once retired', async () => {
+      for (const account of [named('rewrapped'), named('new-account')]) {
+        const keys = await importMasterKey(unhex(account.masterKeyHex), salt(account));
+        const { encryption_key_check: check, encryption_key_check_iv: iv, encryption_key_check_version: version } = account.metadata;
+        expect(version).toBe(2);
+        expect(await verifyKeyCheck(keys.encryptionKey, check as string, iv as string, account.userId, 2), account.name).toBe(false);
+      }
+    });
+  });
+
+  it('formats and parses recovery keys the way Kotlin does', () => {
+    for (const vector of vectors.vault.recoveryKeyText.format) {
+      expect(formatRecoveryKey(unhex(vector.bytesHex)), vector.name).toBe(vector.text);
+    }
+    for (const vector of vectors.vault.recoveryKeyText.parse) {
+      const parsed = parseRecoveryKey(vector.input);
+      expect(parsed ? hex(parsed) : null, vector.name).toBe(vector.bytesHex);
+    }
+  });
+
+  it('counts, scores and refuses the same passphrases', () => {
+    expect(vectors.vault.passphrasePolicy.minimumLength).toBe(MIN_PASSPHRASE_LENGTH);
+    for (const vector of vectors.vault.passphrasePolicy.cases) {
+      expect(vector.passphrase.length, vector.name).toBe(vector.utf16Length);
+      expect(evaluatePassphraseStrength(vector.passphrase), vector.name).toEqual(vector.strength);
+      expect(validatePassphrasePolicy(vector.passphrase), vector.name).toBe(vector.error);
+    }
+  });
+
+  it('classifies stored vaults and recovery wraps the way Kotlin does', () => {
+    const { vault, recoveryWrap } = vectors.vault.metadataClasses;
+    for (const vector of vault) {
+      expect(readVaultMetadata(vector.present ? vector.raw : undefined).status, vector.name).toBe(vector.status);
+    }
+    for (const vector of recoveryWrap) {
+      expect(readRecoveryWrap(vector.present ? vector.raw : undefined).status, vector.name).toBe(vector.status);
+    }
+    for (const classes of [vault, recoveryWrap]) {
+      expect(new Set(classes.map((vector) => vector.status))).toEqual(new Set(['absent', 'malformed', 'unsupported', 'valid']));
+    }
+  });
+
+  it('opens every letter from its link, over the bytes JSON.stringify writes', async () => {
+    const { origin, letters } = vectors.letters;
+    for (const letter of letters) {
+      const { title, content, tags, sharedAt } = letter;
+      const payload = { version: 1, title, content, tags: tags.map(({ name, color }) => ({ name, color })), sharedAt };
+      const sealed = { ciphertext: letter.encryptedPayload, iv: letter.iv, version: letter.encryptionVersion };
+      for (const link of [letter.linkWithSlug, letter.linkWithoutSlug]) {
+        expect(link.startsWith(`${origin}/s/${letter.token}`), link).toBe(true);
+        const url = new URL(link);
+        const parsed = parseShareRoute(url.pathname, url.hash);
+        expect(parsed?.token, link).toBe(letter.token);
+        expect(hex(parsed?.shareKey ?? new Uint8Array()), link).toBe(letter.keyHex);
+        expect(await decryptSharePayload(letter.token, unhex(letter.keyHex), sealed), letter.name).toEqual(payload);
+      }
+      const plaintext = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: fromBase64(letter.iv), additionalData: new TextEncoder().encode(`share:${letter.token}:v1`) },
+        await importAesKey(unhex(letter.keyHex)),
+        fromBase64(letter.encryptedPayload)
+      );
+      expect(hex(new Uint8Array(plaintext)), letter.name).toBe(utf8Hex(JSON.stringify(payload)));
+      expect(new Date(sharedAt).toISOString()).toBe(sharedAt);
+    }
+    const [first, second] = letters;
+    const sealed = { ciphertext: first.encryptedPayload, iv: first.iv, version: first.encryptionVersion };
+    await expect(decryptSharePayload(second.token, unhex(first.keyHex), sealed)).rejects.toThrow();
+    await expect(decryptSharePayload(first.token, unhex(second.keyHex), sealed)).rejects.toThrow();
+  });
+
+  it('opens every backup, in the layout the web writes, and not with another passphrase', async () => {
+    for (const file of vectors.backups.files) {
+      expect(utf8Hex(file.passphrase), file.name).toBe(file.passphraseUtf8Hex);
+      const payload = await openEncryptedBackup(file.fileText, file.passphrase);
+      expect(utf8Hex(payload), file.name).toBe(file.payloadUtf8Hex);
+      expect(JSON.stringify(JSON.parse(file.fileText), null, 2), file.name).toBe(file.fileText);
+    }
+    const [file] = vectors.backups.files;
+    await expect(openEncryptedBackup(file.fileText, `${file.passphrase} `)).rejects.toBeInstanceOf(BackupPassphraseError);
+  }, DERIVATION_TIMEOUT);
 });

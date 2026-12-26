@@ -129,7 +129,15 @@ enum Fixtures {
         }
     }()
 
-    /// The same file as untyped JSON, for values whose type is the point of the vector.
+    static let kotlin: KotlinVectors = {
+        do {
+            return try JSONDecoder().decode(KotlinVectors.self, from: Data(contentsOf: directory.appendingPathComponent("kotlin-vectors.json")))
+        } catch {
+            fatalError("kotlin-vectors.json did not load: \(error)")
+        }
+    }()
+
+    /// `web-vectors.json` as untyped JSON, for values whose type is the point of the vector.
     /// Read once and never changed, which the compiler cannot see through `Any`.
     nonisolated(unsafe) static let webRaw: [String: Any] = {
         guard

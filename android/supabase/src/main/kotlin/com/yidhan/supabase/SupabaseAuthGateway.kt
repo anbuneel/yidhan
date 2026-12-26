@@ -1,0 +1,94 @@
+package com.yidhan.supabase
+
+import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.library.NotePuller
+import com.yidhan.core.session.AuthGateway
+import com.yidhan.core.session.AuthGatewayException
+import com.yidhan.core.session.SignedInUser
+import com.yidhan.core.sync.SchemaVersionReader
+import com.yidhan.core.vault.AccountMetadata
+import com.yidhan.core.vault.AccountMetadataReader
+import com.yidhan.core.vault.AccountMetadataStore
+import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.engine.okhttp.OkHttp
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+
+/**
+ * [AuthGateway] over the Supabase auth server: email and password sign-in, sign-out, session
+ * restore and a fresh read of the account. [metadataStore] and [accountSetupStore] are the
+ * only ways to write; [AuthGateway] does not have the second.
+ */
+class SupabaseAuthGateway internal constructor(
+    configuration: SupabaseConfiguration,
+    storage: SessionStorage,
+    /** Tests record the requests here. */
+    engine: HttpClientEngine,
+    /** The time in seconds since 1970. */
+    nowSeconds: () -> Long,
+) : AuthGateway {
+    constructor(configuration: SupabaseConfiguration, storage: SessionStorage) :
+        this(configuration, storage, OkHttp.create(), { System.currentTimeMillis() / 1000 })
+
+    private val api = AuthApi(configuration, engine)
+    private val sessions = AuthSessions(api, storage, nowSeconds)
+    private val clock = nowSeconds
+
+    override val metadataReader: AccountMetadataReader = SupabaseMetadataReader(api, sessions)
+
+    /** Reads the notes with the same session. */
+    val notePuller: NotePuller = SupabaseNotePuller(api, sessions)
+
+    /** Reads the database's migration level with the same session. The answer goes to the app's `SchemaGate`. */
+    val schemaVersionReader: SchemaVersionReader = SupabaseSchemaVersionReader(api, sessions)
+
+    override suspend fun restoreSession(): SignedInUser? {
+        val stored = sessions.current() ?: return null
+        return try {
+            SignedInUser(sessions.live().userId)
+        } catch (error: AuthGatewayException) {
+            if (error.reason == AuthGatewayException.Reason.SESSION_REJECTED) throw error
+            // Offline, rate-limited or a server error: the session stays.
+            SignedInUser(stored.userId)
+        }
+    }
+
+    override suspend fun signIn(email: String, password: String): SignedInUser {
+        val reply = api.signIn(email, password)
+        if (!reply.isSuccess) throw serverError(reply.errorMessage)
+        val session = reply.session(clock())
+        sessions.signedIn(session)
+        return SignedInUser(session.userId)
+    }
+
+    override suspend fun signOut() = withContext(NonCancellable) {
+        val ended = sessions.clear() ?: return@withContext
+        try {
+            // The server refuses a logout with a token that has run out, and the refresh token
+            // would live on. The web refreshes first too.
+            val token = if (sessions.isExpiring(ended)) {
+                api.refresh(ended.refreshToken).session(clock(), ended.userId).accessToken
+            } else {
+                ended.accessToken
+            }
+            api.signOut(token)
+        } catch (_: AuthGatewayException) {
+            // This device is signed out either way.
+        }
+    }
+
+    override fun metadataStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean): AccountMetadataStore =
+        SupabaseMetadataStore(api, sessions, metadataReader, userId, SupabaseMetadataStore.Purpose.VAULT, mayWrite)
+
+    /**
+     * A store for one new-account setup. It may also write `encryption_salt` and
+     * `encryption_version`, which no other store writes.
+     */
+    fun accountSetupStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean): AccountMetadataStore =
+        SupabaseMetadataStore(api, sessions, metadataReader, userId, SupabaseMetadataStore.Purpose.SETUP, mayWrite)
+}
+
+/** A fresh `GET /auth/v1/user` on every call, as `supabase.auth.getUser()` on the web. */
+internal class SupabaseMetadataReader(private val api: AuthApi, private val sessions: AuthSessions) : AccountMetadataReader {
+    override suspend fun readAccount(): AccountMetadata = sessions.send { api.user(it) }.account()
+}

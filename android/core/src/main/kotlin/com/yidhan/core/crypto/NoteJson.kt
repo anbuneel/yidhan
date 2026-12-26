@@ -38,7 +38,7 @@ internal object NoteJson {
      * character below U+0020 and any unpaired surrogate as lowercase `\uxxxx`, and everything
      * else as itself. `/`, U+007F, U+2028 and U+2029 are not escaped.
      */
-    private fun appendQuoted(text: String, out: StringBuilder) {
+    fun appendQuoted(text: String, out: StringBuilder) {
         out.append('"')
         for ((index, char) in text.withIndex()) {
             when {
@@ -68,21 +68,29 @@ internal object NoteJson {
      * saved over.
      */
     fun decode(bytes: ByteArray): NoteText? {
-        val root = try {
-            // A new decoder reports bad bytes. String(bytes) would replace them.
-            Json.parseToJsonElement(Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString())
-        } catch (_: CharacterCodingException) {
-            return null
-        } catch (_: SerializationException) {
-            return null
-        } as? JsonObject ?: return null
+        val root = parseUtf8Json(bytes) as? JsonObject ?: return null
         val title = root["title"].asText() ?: return null
         val content = root["content"].asText() ?: return null
         return NoteText(title, content)
     }
 
-    private fun JsonElement?.asText(): String? =
+    /** A JSON string without half an emoji in it. Null for anything else. */
+    fun JsonElement?.asText(): String? =
         (this as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeUnless { it.hasUnpairedSurrogate() }
+}
+
+/** Reads UTF-8 JSON text. Null when it is not UTF-8, not JSON, or nested too deep to read. */
+internal fun parseUtf8Json(bytes: ByteArray): JsonElement? = try {
+    // A new decoder reports bad bytes. String(bytes) would replace them. The web drops a byte
+    // order mark too.
+    Json.parseToJsonElement(Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString().removePrefix("\uFEFF"))
+} catch (_: CharacterCodingException) {
+    null
+} catch (_: SerializationException) {
+    null
+} catch (_: StackOverflowError) {
+    // The parser calls itself for each `[`, and a backup file can come from anywhere.
+    null
 }
 
 internal fun String.isUnpairedSurrogateAt(index: Int): Boolean {

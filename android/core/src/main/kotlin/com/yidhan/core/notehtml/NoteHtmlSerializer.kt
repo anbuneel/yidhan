@@ -1,0 +1,151 @@
+package com.yidhan.core.notehtml
+
+/**
+ * Writes an [EditableDocument] as the web stores it: what Tiptap's `getHTML()` gives after
+ * `sanitizeHtml`, byte for byte. The twin of the iPhone's NoteHTMLSerializer.swift, for the
+ * part of the schema Android edits. Each rule comes from the web code and is pinned by
+ * `web-note-html.json`:
+ *
+ * - No attributes, `<br>` with no slash, nothing between tags.
+ * - `&`, `<`, `>` and U+00A0 become `&amp;`, `&lt;`, `&gt;` and `&nbsp;`. Quotes stay. This
+ *   is the HTML fragment serialization algorithm, which `getHTML()` and DOMPurify both run.
+ * - Marks open in the schema's order, so bold is always outside italic, and a mark stays
+ *   open across neighbours that share it.
+ */
+object NoteHtmlSerializer {
+    /**
+     * The model exactly as it is, with no save rules. The fidelity gate compares this with
+     * the stored HTML, so opening a note never changes a byte.
+     */
+    fun serialize(document: EditableDocument): String = buildString {
+        for (block in document.blocks) {
+            when (block) {
+                is EditableBlock.Paragraph -> element("p") { inline(block.content) }
+                is EditableBlock.Heading -> element("h${block.level.number}") { inline(block.content) }
+                is EditableBlock.ItemList -> element(if (block.kind == ListKind.BULLET) "ul" else "ol") {
+                    for (item in block.items) element("li") { element("p") { inline(item.content) } }
+                }
+            }
+        }
+    }
+
+    /** What Android saves: the save rules applied, then serialized. Every save goes through here. */
+    fun serializeForSave(document: EditableDocument): String = serialize(document.applyingSaveRules())
+
+    private inline fun StringBuilder.element(tag: String, content: () -> Unit) {
+        append('<').append(tag).append('>')
+        content()
+        append("</").append(tag).append('>')
+    }
+
+    /**
+     * ProseMirror's `DOMSerializer.serializeFragment`: keep the open marks the next node
+     * shares, from the outside in, close the rest, then open what it adds.
+     */
+    private fun StringBuilder.inline(content: List<EditableInline>) {
+        val open = ArrayDeque<EditableMark>()
+        fun closeTo(depth: Int) {
+            while (open.size > depth) append("</").append(tag(open.removeLast())).append('>')
+        }
+        for (node in content.normalized()) {
+            val wanted = EditableMark.entries.filter { it in node.marks }
+            val shared = open.zip(wanted).takeWhile { (a, b) -> a == b }.size
+            closeTo(shared)
+            for (mark in wanted.drop(shared)) {
+                append('<').append(tag(mark)).append('>')
+                open.addLast(mark)
+            }
+            when (node) {
+                is EditableInline.Text -> escaped(node.text)
+                is EditableInline.HardBreak -> append("<br>")
+            }
+        }
+        closeTo(0)
+    }
+
+    private fun tag(mark: EditableMark) = when (mark) {
+        EditableMark.BOLD -> "strong"
+        EditableMark.ITALIC -> "em"
+    }
+
+    private fun StringBuilder.escaped(text: String) {
+        for (char in text) {
+            when (char) {
+                '&' -> append("&amp;")
+                '<' -> append("&lt;")
+                '>' -> append("&gt;")
+                '\u00A0' -> append("&nbsp;")
+                else -> append(char)
+            }
+        }
+    }
+}
+
+/** ProseMirror's own rules for inline content: no empty text, and neighbouring text with the same marks is one node. */
+internal fun List<EditableInline>.normalized(): List<EditableInline> {
+    val result = mutableListOf<EditableInline>()
+    for (node in this) {
+        val last = result.lastOrNull()
+        when {
+            node is EditableInline.Text && node.text.isEmpty() -> continue
+            node is EditableInline.Text && last is EditableInline.Text && last.marks == node.marks ->
+                result[result.lastIndex] = last.copy(text = last.text + node.text)
+            else -> result += node
+        }
+    }
+    return result
+}
+
+/**
+ * The document as Android saves it. These rules apply when the writer edits, never when a
+ * note opens.
+ *
+ * 1. **It ends in a paragraph.** StarterKit's TrailingNode adds an empty one to a document
+ *    that ends in anything else, and the web then autosaves a note nobody edited. An empty
+ *    document becomes one empty paragraph, as in the web editor.
+ * 2. **Spaces survive the web's load.** ProseMirror collapses a run of ASCII whitespace to
+ *    one space, and drops a space at the start of a block, after a hard break, or at the end
+ *    of a block. Each space it would drop is written as U+00A0 instead, as a browser does.
+ *    Line breaks and tabs become spaces first.
+ * 3. Empty text is dropped and neighbours with the same marks are joined. So is a list with
+ *    no items, which holds no words and which the web would not keep.
+ */
+fun EditableDocument.applyingSaveRules(): EditableDocument {
+    val settled = blocks.mapNotNull { block ->
+        when (block) {
+            is EditableBlock.Paragraph -> EditableBlock.Paragraph(settlingSpaces(block.content))
+            is EditableBlock.Heading -> block.copy(content = settlingSpaces(block.content))
+            is EditableBlock.ItemList ->
+                block.copy(items = block.items.map { EditableListItem(settlingSpaces(it.content)) }).takeIf { it.items.isNotEmpty() }
+        }
+    }
+    return EditableDocument(if (settled.lastOrNull() is EditableBlock.Paragraph) settled else settled + EditableBlock.Paragraph(emptyList()))
+}
+
+private fun settlingSpaces(content: List<EditableInline>): List<EditableInline> {
+    val nodes = content.normalized()
+    // The character before this one in the block; null at the start and after a break.
+    var previous: Char? = null
+    return nodes.mapIndexed { index, node ->
+        if (node !is EditableInline.Text) {
+            previous = null
+            return@mapIndexed node
+        }
+        val settled = StringBuilder(node.text.length)
+        node.text.forEachIndexed { position, original ->
+            var char = if (original.isLineStructure() || original == '\u0000') ' ' else original
+            val atBlockEnd = index == nodes.lastIndex && position == node.text.lastIndex
+            if (char == ' ' && (previous == null || previous == ' ' || atBlockEnd)) char = '\u00A0'
+            settled.append(char)
+            previous = char
+        }
+        node.copy(text = settled.toString())
+    }
+}
+
+/**
+ * Characters that never sit in an editable note's text: tab, line feed, carriage return and
+ * form feed, which ProseMirror would collapse, and U+2028 and U+2029, which break lines.
+ */
+internal fun Char.isLineStructure(): Boolean =
+    (isHtmlWhitespace() && this != ' ') || this == '\u2028' || this == '\u2029'
