@@ -9,6 +9,7 @@ export interface ChangelogEntry {
 export const changelog: ChangelogEntry[] = [
   { version: '3.42.14', date: '2026-12-26', changes: [
     { type: 'improvement', text: 'The privacy and support pages now cover the Android and iPhone apps, and say what is kept after you delete your account' },
+    { type: 'fix', text: 'Import notes on the web lets you pick an encrypted .yidhan backup, and asks for its passphrase' },
     { type: 'fix', text: 'On iPhone, a note that changed on two devices can be pinned, tagged, deleted and restored before you choose a version' },
     { type: 'fix', text: 'On iPhone, a lost connection no longer makes a change stop and wait for Retry' },
     { type: 'fix', text: 'On iPhone, auto-lock can lock your notes while the app is in the background, when iOS allows it' },

@@ -223,7 +223,7 @@ export function SupportPage({
                   },
                   {
                     q: 'How do I export my notes?',
-                    a: 'On the web, choose Export (JSON) or Export (Markdown) in the profile menu. On Android and iPhone, the exports are in Settings. They include your note titles, content, and tags, and are not encrypted. JSON can be imported again on the web. An encrypted .yidhan backup is offered on the web when you delete your account, and in Settings on Android and iPhone. The web app cannot import it.',
+                    a: 'On the web, choose Export (JSON) or Export (Markdown) in the profile menu. On Android and iPhone, the exports are in Settings. They include your note titles, content, and tags, and are not encrypted. An encrypted .yidhan backup is offered on the web when you delete your account, and in Settings on Android and iPhone. On the web, Import notes in the profile menu reads JSON files and, with their passphrase, .yidhan backups.',
                   },
                   {
                     q: 'Does Yidhan work offline?',
