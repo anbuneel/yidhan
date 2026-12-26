@@ -29,7 +29,7 @@ internal val JsonElement?.positiveInteger: Int?
     get() = numberValue?.takeIf { it >= 1.0 && it <= Int.MAX_VALUE.toDouble() && it % 1.0 == 0.0 }?.toInt()
 
 /** JavaScript truthiness, for the web's `if (metadata.encryption_salt)` checks. */
-internal val JsonElement?.isTruthy: Boolean
+val JsonElement?.isTruthy: Boolean
     get() = when (this) {
         null, JsonNull -> false
         is JsonObject, is JsonArray -> true

@@ -19,6 +19,42 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — Android talks to the auth server itself, not through supabase-kt's auth plugin
+
+**Status:** Active
+
+**Why:** The Android plan names `supabase-kt` for auth, PostgREST and Realtime, behind
+interfaces in `core`. Its auth plugin (3.6.0, read in source during session K3-1) breaks two
+rules the iPhone app keeps:
+
+- Its refresh ends the session on any error that is not one of ten 5xx codes. A rate limit
+  (429) or a timeout (408) signs the reader out.
+- An error reply with the code `session_not_found` clears whatever session is stored when the
+  clearing runs, later and on another thread. A late refusal for one user can sign out the
+  next.
+
+It also stores the whole user with the session, vault metadata included. None of this can be
+turned off without turning off its session handling, which is most of the plugin.
+
+**Decision:** The `supabase` module sends the five auth requests itself with Ktor
+(`AuthApi.kt`) and keeps the session itself (`AuthSessions.kt`). A session ends only on a
+sign-out, on a refresh the server refuses for good, or when a token is refused right after a
+refresh. Two tokens, their expiry and the user id are stored in the app's private
+preferences, which Android does not back up. The vault keys and the passphrase are never
+stored. PostgREST and Realtime can still come from `supabase-kt`: its client takes an
+`accessToken` function in place of the auth plugin.
+
+**Cost accepted:** Google and GitHub sign-in (K6-2) has to do its own PKCE exchange. The
+tokens are not encrypted under the Keystore, so someone with root on an unlocked phone can
+read them. They give access to the account's rows, so to its plaintext tags and to deleting
+notes, but they do not decrypt a note.
+
+**Rejected:** The plugin with auto-refresh off (the second fault stays). Encrypting the
+tokens now (it cannot be tested without a device, and a Keystore fault would sign people out;
+K10-1 brings the Keystore in and can revisit it).
+
+---
+
 ## 2026-12-25 — Argon2id on Android is native code, through argon2kt
 
 **Status:** Active
