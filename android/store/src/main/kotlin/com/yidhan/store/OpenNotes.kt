@@ -36,15 +36,21 @@ private fun LocalNoteDatabase.withTags(notes: List<StoredNoteRow>, links: List<S
 /** Every tag here. */
 fun LocalNoteDatabase.tagRows(): List<ServerTagRow> = tags().map { ServerTagRow(it.id, it.name, it.color) }
 
+// Neither of these is a transaction, and both read the notes one by one. A transaction, also one that
+// only reads, holds up every save and every tap until it ends. A change in between is no harm: the
+// library reads again after each one.
+
 /** The notes on this device that are not in the trash, or [only] that one, with their tags. */
-fun LocalNoteDatabase.libraryRows(only: LowercaseUuid? = null): PulledRows = tables.transactionWithResult {
-    if (only == null) withTags(tables.notesQueries.inLibrary().executeAsList(), tables.tagsQueries.allLinks().executeAsList())
-    else withTags(listOfNotNull(note(only)?.takeIf { it.deletedAt == null }), tagLinks(only))
+fun LocalNoteDatabase.libraryRows(only: LowercaseUuid? = null): PulledRows {
+    val ids = if (only == null) tables.notesQueries.inLibrary().executeAsList().map(::storedId) else listOf(only)
+    val links = if (only == null) tables.tagsQueries.allLinks().executeAsList() else tagLinks(only)
+    return withTags(ids.mapNotNull(::note).filter { it.deletedAt == null }, links)
 }
 
 /** The notes in the trash that are still shown at [now], with their tags. */
-fun LocalNoteDatabase.fadedRows(now: Instant): PulledRows = tables.transactionWithResult {
-    withTags(tables.notesQueries.faded(FadedNoteRetention.cutoff(now).toEpochMilli()).executeAsList(), tables.tagsQueries.allLinks().executeAsList())
+fun LocalNoteDatabase.fadedRows(now: Instant): PulledRows {
+    val ids = tables.notesQueries.faded(FadedNoteRetention.cutoff(now).toEpochMilli()).executeAsList().map(::storedId)
+    return withTags(ids.mapNotNull(::note).filter { it.deletedAt != null }, tables.tagsQueries.allLinks().executeAsList())
 }
 
 /** How a note here stands to the version an open screen shows. */

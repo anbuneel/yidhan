@@ -56,7 +56,7 @@ class SignOutQuestionTest {
 
     @Test
     fun `with unsent work nothing happens before the answer, and Cancel ends it`() = test {
-        for (work in listOf(UnsentWork.Notes(2), UnsentWork.OtherChanges, UnsentWork.Unknown)) {
+        for (work in listOf(UnsentWork.Notes(2), UnsentWork.OtherChanges(), UnsentWork.Unknown)) {
             data.work = work
             if (screen != Screen.UNLOCKED) unlocked(migrated)
             session.requestSignOut().join()
@@ -156,7 +156,18 @@ class SignOutQuestionTest {
     fun `the question says what would be lost`() {
         assertTrue(SignOutCopy.body(UnsentWork.Notes(1)).startsWith("1 note has changes that have not"))
         assertTrue(SignOutCopy.body(UnsentWork.Notes(3)).startsWith("3 notes have changes that have not"))
-        assertTrue(SignOutCopy.body(UnsentWork.OtherChanges).startsWith("This phone has tag changes"))
+        assertTrue(SignOutCopy.body(UnsentWork.OtherChanges()).startsWith("This phone has tag changes"))
         assertTrue(SignOutCopy.body(UnsentWork.Unknown).startsWith("This phone may hold changes"))
+    }
+
+    @Test
+    fun `the question promises a sync only for what a connection sends`() {
+        val promise = "They sync when this phone is online."
+        for (work in listOf(UnsentWork.Notes(1), UnsentWork.OtherChanges())) assertTrue(promise in SignOutCopy.body(work))
+        for (work in listOf(UnsentWork.Notes(1, hasBlocked = true), UnsentWork.OtherChanges(hasBlocked = true))) {
+            assertFalse(promise in SignOutCopy.body(work))
+            assertTrue("Retry blocked changes" in SignOutCopy.body(work))
+        }
+        assertFalse(promise in SignOutCopy.body(UnsentWork.Unknown))
     }
 }

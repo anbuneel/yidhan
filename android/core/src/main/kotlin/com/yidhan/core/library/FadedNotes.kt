@@ -59,6 +59,9 @@ object NoteActionCopy {
     const val DELETE_FAILED = "Failed to delete note"
     const val DELETE_ALL_FAILED = "Failed to empty faded notes"
 
+    /** Only where the conflict cannot open instead. */
+    const val DELETE_IN_CONFLICT = "This note changed on two devices. Choose a version before you delete it."
+
     fun deleteAllBody(count: Int) = "$count note${if (count == 1) "" else "s"} will be deleted. This can't be undone."
 
     /** `getDeletionCountdown`. */

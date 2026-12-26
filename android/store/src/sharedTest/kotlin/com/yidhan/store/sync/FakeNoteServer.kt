@@ -238,7 +238,9 @@ const val THERE = "<p>words from there</p>"
 /** This phone, a server, and another device that writes straight to it. [phone] is for a store with a file. */
 class TwoDevices(phone: LocalNoteDatabase? = null) {
     val driver by lazy(::memoryDriver)
-    val store = phone ?: database(driver)
+
+    /** A pull stores one row at a time, so every test here also runs with its transactions apart. */
+    val store = (phone ?: database(driver)).apply { pullStepNanos = 0 }
     val server = FakeNoteServer()
     private var clock = SAVED_AT
 

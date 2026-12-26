@@ -4,16 +4,16 @@ import com.yidhan.core.crypto.LowercaseUuid
 
 /**
  * What this phone holds for an account and the server does not (`SignOutConfirmation.swift`). It is
- * counted by note, and without a key.
+ * counted by note, and without a key. `hasBlocked`: some of it no connection sends by itself.
  */
 sealed interface UnsentWork {
     data object Nothing : UnsentWork
 
     /** This many notes, one or more, have a change that was not sent, are in conflict, or have words no save could store. */
-    data class Notes(val count: Int) : UnsentWork
+    data class Notes(val count: Int, val hasBlocked: Boolean = false) : UnsentWork
 
     /** No note, but changes to tags. */
-    data object OtherChanges : UnsentWork
+    data class OtherChanges(val hasBlocked: Boolean = false) : UnsentWork
 
     /** It could not be read, or not counted. Never taken for nothing. */
     data object Unknown : UnsentWork

@@ -115,7 +115,10 @@ internal class NoteStores(
 
     private fun files(userId: LowercaseUuid) = AccountFiles(context, userId)
 
-    /** Throws [LocalStoreException] for a user who may not edit, or is not signed in. */
+    /**
+     * Throws [LocalStoreException] for a user who may not edit, or is not signed in, and an
+     * [IOException] when files that a sign-out left do not go.
+     */
     suspend fun open(userId: LowercaseUuid): Opened = alone { opened(userId) }
 
     /** As [open], but makes no file: null when there is none. */
@@ -130,12 +133,22 @@ internal class NoteStores(
             it.store.close()
         }
         val files = files(userId)
-        if (files.isLeaving) files.delete()
+        if (files.isLeaving) {
+            files.delete()
+            // The next launch would delete what is written from now on.
+            if (files.isLeaving) throw IOException("The files of an earlier sign-out are still here")
+        }
         val servers = servers(userId) ?: throw LocalStoreException(LocalStoreException.Reason.EDITING_NOT_ALLOWED)
         val store = LocalNoteDatabase.open(context, userId, testAccount, gate)
         val runs = SupervisorJob()
         val engine = SyncEngine(store, servers.pull, servers.write, CoroutineScope(work + runs), pause, isOnline)
         return Opened(store, engine, LiveUpdates(engine, servers.live), runs, StoredConflicts(store, engine, held), servers.letters).also { current = it }
+    }
+
+    /** Runs [body] on [store], which nothing closes or deletes meanwhile. Throws when that has happened already. */
+    suspend fun <R> use(store: LocalNoteDatabase, body: (LocalNoteDatabase) -> R): R = alone {
+        if (current?.store !== store) throw LocalStoreException(LocalStoreException.Reason.WRONG_USER)
+        body(store)
     }
 
     /** What [userId]'s files hold that the server does not. [kept] is a note whose words no save could store, when that is known. */
@@ -156,8 +169,8 @@ internal class NoteStores(
         return when {
             // The file does not say which note its words are of, and it may be one of these.
             kept == null && files.keptWords.exists -> if (notes.isEmpty()) UnsentWork.Notes(1) else UnsentWork.Unknown
-            notes.isNotEmpty() -> UnsentWork.Notes(notes.size)
-            stored?.hasTagChanges == true -> UnsentWork.OtherChanges
+            notes.isNotEmpty() -> UnsentWork.Notes(notes.size, stored?.hasBlocked == true)
+            stored?.hasTagChanges == true -> UnsentWork.OtherChanges(stored.hasBlocked)
             else -> UnsentWork.Nothing
         }
     }

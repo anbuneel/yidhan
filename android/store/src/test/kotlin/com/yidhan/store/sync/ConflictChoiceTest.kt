@@ -127,17 +127,6 @@ class ConflictChoiceTest {
     }
 
     @Test
-    fun `is gone with its stored words when the note is deleted here for good`() = runTest {
-        TwoDevices().run {
-            inConflict()
-            store.moveToTrash(noteOne, now())
-            store.deletePermanently(noteOne, now())
-            assertEquals(emptyList(), store.openConflicts())
-            assertNull(store.conflictPreview(noteOne, held))
-        }
-    }
-
-    @Test
     fun `a preview writes nothing`() = runTest {
         TwoDevices().run {
             inConflict()

@@ -43,8 +43,11 @@ fun LocalNoteDatabase.sameNotes(restore: PreparedRestore, held: HeldKeys): Set<L
  *   restoring a file twice adds nothing. The web and the iPhone add every note again.
  * - A tag of the file is the one here with its name, in any letter case, which stays as it is. A
  *   new one whose name is taken refuses the restore with a `BackupRefusedException`.
+ * - [beforeEnd] is the last thing asked before it is all there. When that throws, nothing is.
+ *
+ * A thousand notes take a second or more on an old phone, so call it off the main thread.
  */
-fun LocalNoteDatabase.restoreBackup(restore: PreparedRestore, same: Set<LowercaseUuid>, now: Long): RestoreResult {
+fun LocalNoteDatabase.restoreBackup(restore: PreparedRestore, same: Set<LowercaseUuid>, now: Long, beforeEnd: () -> Unit = {}): RestoreResult {
     checkWritable(restore.userId)
     return tables.transactionWithResult {
         val existing = tags()
@@ -67,6 +70,7 @@ fun LocalNoteDatabase.restoreBackup(restore: PreparedRestore, same: Set<Lowercas
             tables.tagsQueries.addLink(note.id.value, tag.value)
             enqueueLink(QueueOperation.ADD_TAG, note.id, tag, now)
         }
+        beforeEnd()
         RestoreResult(new.size, restore.notes.size - new.size, matches.count { it == null })
     }
 }

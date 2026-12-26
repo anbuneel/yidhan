@@ -45,6 +45,28 @@ class HydrationTest {
     }
 
     @Test
+    fun `after a refused row the notes here stay marked until a pull has ended well, and the library is read whole again`() = runTest {
+        devices.otherDeviceMakes()
+        devices.otherDeviceSetsTag(tagId(1), "Work")
+        devices.pull()
+        assertFalse(store.isRefused())
+        devices.otherDeviceMakes(id = noteOne, columns = arrayOf("content" to "<p>Plain</p>"))
+        assertTrue(devices.pull().refused)
+        // One that is incomplete proves nothing.
+        server.script("tagLinks", Trouble.Refused(500))
+        server.remove(noteOne)
+        asked()
+        assertEquals(1, devices.pull().errors.size)
+        assertTrue(store.isRefused())
+        assertEquals(listOf("null", "null"), asked())
+        devices.pull()
+        assertEquals(false to true, store.isRefused() to store.hasWholeLibrary())
+        asked()
+        devices.pull()
+        assertFalse("null" in asked())
+    }
+
+    @Test
     fun `does not download again once the record is current`() = runTest {
         devices.otherDeviceMakes()
         devices.otherDeviceSetsTag(tagId(1), "Work")

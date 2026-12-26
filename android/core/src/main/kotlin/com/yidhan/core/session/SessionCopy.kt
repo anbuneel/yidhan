@@ -1,5 +1,6 @@
 package com.yidhan.core.session
 
+import com.yidhan.core.sync.SyncLine
 import com.yidhan.core.vault.PassphrasePolicy
 import com.yidhan.core.vault.PassphraseSuggestion
 
@@ -202,10 +203,17 @@ object SignOutCopy {
     fun body(work: UnsentWork): String {
         val what = when (work) {
             is UnsentWork.Notes -> if (work.count == 1) "1 note has changes" else "${work.count} notes have changes"
-            UnsentWork.OtherChanges -> "This phone has tag changes"
+            is UnsentWork.OtherChanges -> "This phone has tag changes"
             UnsentWork.Unknown, UnsentWork.Nothing -> "This phone may hold changes"
         }
-        return "$what that have not reached the server yet. They sync when this phone is online. " +
+        val hasBlocked = (work as? UnsentWork.Notes)?.hasBlocked ?: (work as? UnsentWork.OtherChanges)?.hasBlocked
+        val how = when (hasBlocked) {
+            false -> "They sync when this phone is online. "
+            true -> "Some are blocked, and a connection alone does not send them: choose “${SyncLine.RETRY}” in the library first. "
+            // What cannot be read is promised nothing.
+            null -> ""
+        }
+        return "$what that have not reached the server yet. $how" +
             "Signing out deletes them from this phone, and they cannot be recovered."
     }
 }

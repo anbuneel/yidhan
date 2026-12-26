@@ -14,6 +14,7 @@ import com.yidhan.core.sync.SchemaCompatibility
 import com.yidhan.core.sync.SchemaGate
 import com.yidhan.store.ChangeRefusedException.Reason
 import com.yidhan.store.sync.isoTime
+import com.yidhan.store.sync.markInConflict
 import com.yidhan.store.sync.queuedOperations
 import com.yidhan.store.sync.tagId
 import java.time.Instant
@@ -96,6 +97,21 @@ class NoteChangesTest {
         store.moveToTrash(noteOne, 5000)
         refused(Reason.NOTE_IN_TRASH) { setPinned(noteOne, true, 5000) }
         refused(Reason.NOTE_IN_TRASH) { addTag(tagId(1), noteOne, 5000) }
+    }
+
+    /** It would take the other device's version too. */
+    @Test
+    fun `a note in conflict is not deleted for good, alone or with others`() {
+        store.apply(fakeWrite("Two", "<p>y</p>", isNew = true, noteId = noteTwo))
+        for (id in listOf(noteOne, noteTwo)) store.moveToTrash(id, 5000)
+        store.markInConflict(noteOne, null, 5000)
+        refused(Reason.NOTE_IN_CONFLICT) { deletePermanently(noteOne, 6000) }
+        val before = row
+        assertEquals(listOf(noteOne), store.deletePermanently(listOf(noteTwo, noteOne), 6000))
+        assertEquals(before, row)
+        assertNotNull(store.conflict(noteOne))
+        assertNull(store.note(noteTwo))
+        assertEquals(listOf(noteTwo.value), store.queueEntries().filter { it.operation == QueueOperation.DELETE }.map { it.entityId })
     }
 
     @Test
@@ -248,9 +264,10 @@ class NoteChangesTest {
     fun `deleting many deletes only those in the trash`() {
         store.apply(fakeWrite("Two", "<p>y</p>", isNew = true, noteId = noteTwo))
         store.moveToTrash(noteTwo, 5000)
-        assertEquals(1, store.deletePermanently(listOf(noteOne, noteTwo, tagId(9)), 6000))
+        assertEquals(emptyList(), store.deletePermanently(listOf(noteOne, noteTwo, tagId(9)), 6000))
         assertNotNull(store.note(noteOne))
         assertNull(store.note(noteTwo))
-        assertEquals(0, store.deletePermanently(listOf(noteOne, noteTwo), 7000))
+        store.deletePermanently(listOf(noteOne, noteTwo), 7000)
+        assertEquals(1, store.queueEntries().count { it.operation == QueueOperation.DELETE })
     }
 }

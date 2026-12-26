@@ -300,6 +300,80 @@ class BackupRestorerTest {
         }
     }
 
+    /** The write runs off this thread, so a lock can come before its end. */
+    @Test
+    fun `a lock or a cancel while the notes are being written takes all of it back`() {
+        for ((name, leave) in mapOf<String, () -> Unit>("lock" to { app.session.lock() }, "cancel" to { restorer.cancel() })) {
+            app = EditingApp()
+            var isWriting = false
+            val written = CountDownLatch(1)
+            val left = CountDownLatch(1)
+            restorer = restorerOf(app) {
+                if (isWriting) {
+                    written.countDown()
+                    left.await()
+                }
+                Instant.now()
+            }
+            unlock()
+            pick(sealed(payload(note("A"), note("B"), tags = """{"name":"New"}""")))
+            open()
+            isWriting = true
+            val job = restorer.confirm()!!
+            app.until { written.count == 0L }
+            assertIs<RestoreState.Restoring>(state, name)
+            leave()
+            left.countDown()
+            app.wait { job.join() }
+            assertEquals(if (name == "lock") RestoreState.Failed(BackupCopy.LOCKED) else RestoreState.Idle, state, name)
+            if (name == "lock") app.unlockAgain()
+            assertEquals(listOf<String?>("Here"), app.titles, name)
+            assertNothingWritten(name)
+            app.scope.cancel()
+        }
+    }
+
+    @Test
+    fun `a cancel or a lock right after the last note was written does not hide what was restored`() {
+        for ((name, leave) in mapOf<String, () -> Unit>("cancel" to { restorer.cancel() }, "lock" to { app.session.lock() })) {
+            app = EditingApp()
+            var isWriting = false
+            val written = CountDownLatch(1)
+            val left = CountDownLatch(1)
+            restorer = restorerOf(app) {
+                if (isWriting) {
+                    written.countDown()
+                    left.await()
+                }
+                Instant.now()
+            }
+            unlock()
+            app.goOnline(false)
+            // Another name each time: a note that is here already is not restored.
+            pick(sealed(payload(note(name))))
+            open()
+            isWriting = true
+            restorer.confirm()
+            app.until { written.count == 0L }
+            left.countDown()
+            // The main thread has not heard of it yet.
+            val isStored = (1..50).any {
+                Thread.sleep(100)
+                app.waiting > 0
+            }
+            assertTrue(isStored, "$name: $state")
+            leave()
+            app.pass()
+            assertEquals(1, assertIs<RestoreState.Done>(state, name).result.notes, name)
+            if (name == "lock") {
+                assertTrue(app.sends.isScheduled)
+                app.unlockAgain()
+            }
+            assertTrue(name in app.titles, name)
+            app.scope.cancel()
+        }
+    }
+
     @Test
     fun `a file picked before a lock, or for another account, is not restored`() {
         unlock()

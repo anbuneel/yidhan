@@ -21,6 +21,7 @@ import com.yidhan.store.sameNotes
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -70,8 +71,8 @@ sealed interface RestoreState {
  * - Only for the account that may edit, as every control that writes. The store asks again.
  * - A file that is too large, no backup or damaged is refused before a passphrase is asked for. A
  *   wrong passphrase asks again. Any other failure ends the restore with its reason.
- * - The write is one transaction on this thread, where the vault also locks: it is there whole or
- *   not at all.
+ * - The write is one transaction, off this thread: it is there whole or not at all. A lock while it
+ *   runs takes all of it back.
  * - A lock or a sign-out at any step ends the restore, and the file and its notes leave memory. The
  *   reader is told after the next unlock.
  * - Nothing is copied to a file, and the passphrase is not kept.
@@ -97,6 +98,9 @@ class BackupRestorer(
     private var chosen: Chosen? = null
     private var plan: BackupRestorePlan? = null
     private var job: Job? = null
+
+    /** Taken once: by the write as it ends, or by whatever ends the restore first. */
+    private var writeEnd: AtomicBoolean? = null
 
     /** Whose restore this is, from the tap on "Restore a backup". Null after the app was started again since. */
     private var owner: LowercaseUuid? = null
@@ -211,13 +215,21 @@ class BackupRestorer(
                 val prepared = PreparedRestore.prepare(plan, held) { ensureActive() }
                 prepared to store.sameNotes(prepared, held)
             }
-            // A lock runs on this thread too, so none can come between here and the write.
             ensureActive()
-            notes.change(null) { here ->
-                val done = RestoreState.Done(here.restoreBackup(prepared, same, now().toEpochMilli()))
-                // It is written. Whatever goes wrong from here on, the reader is not told otherwise.
-                drop()
-                mutableState.value = done
+            val end = AtomicBoolean().also { writeEnd = it }
+            notes.changeMany(
+                { here ->
+                    here.restoreBackup(prepared, same, now().toEpochMilli()) {
+                        if (!end.compareAndSet(false, true)) throw CancellationException("The restore has ended")
+                    }
+                },
+            ) { result ->
+                // It is written. Whatever goes wrong from here on, the reader is not told otherwise. That is
+                // so after a lock or a cancel that came too late, unless another restore has begun.
+                if (writeEnd === end || state.value == RestoreState.Idle) {
+                    drop()
+                    mutableState.value = RestoreState.Done(result)
+                }
             }
             library.deviceChanged()
             state.value
@@ -267,15 +279,18 @@ class BackupRestorer(
     fun cancel() = end(RestoreState.Idle)
 
     private fun end(state: RestoreState) {
+        // Past its end the write can not be taken back any more, and "Nothing was restored" would be wrong.
+        val isWritten = writeEnd?.compareAndSet(false, true) == false
         job?.cancel()
         job = null
         drop()
-        mutableState.value = state
+        mutableState.value = if (isWritten) RestoreState.Idle else state
     }
 
     private fun drop() {
         chosen = null
         plan = null
+        writeEnd = null
     }
 
     /** What [user] sees of it: another account's restore is not theirs. */
