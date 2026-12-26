@@ -8,9 +8,6 @@ enum class ReadOnlyReason {
     // The web editor writes these and Android does not edit them yet. Each goes, or gets
     // narrower, in the K8 session named.
 
-    /** A list inside a list item (K8-1). */
-    NESTED_LIST,
-
     /** A checklist (K8-2). */
     TASK_LIST,
 
@@ -48,6 +45,9 @@ enum class ReadOnlyReason {
 
     /** `<ul></ul>` or `<ol></ol>`. */
     EMPTY_LIST,
+
+    /** A list more than [MAX_LIST_DEPTH] levels deep. */
+    LIST_DEPTH,
 
     /** An element outside the schema: `div`, `span`, an unknown tag. */
     OTHER_ELEMENT,
@@ -118,8 +118,8 @@ object FidelityGate {
             val level = HeadingLevel.of(block.level) ?: refuse(ReadOnlyReason.HEADING_LEVEL)
             EditableBlock.Heading(level, textBlock(block.attributes, block.content))
         }
-        is BulletList -> list(ListKind.BULLET, block.attributes, block.items)
-        is OrderedList -> list(ListKind.ORDERED, block.attributes, block.items)
+        is BulletList -> list(ListKind.BULLET, block.attributes, block.items, depth = 1)
+        is OrderedList -> list(ListKind.ORDERED, block.attributes, block.items, depth = 1)
         is TaskList -> refuse(ReadOnlyReason.TASK_LIST)
         is Blockquote -> refuse(ReadOnlyReason.BLOCKQUOTE)
         is CodeBlock -> refuse(ReadOnlyReason.CODE_BLOCK)
@@ -128,22 +128,26 @@ object FidelityGate {
         is LooseInline -> refuse(ReadOnlyReason.LOOSE_CONTENT)
     }
 
-    private fun list(kind: ListKind, attributes: List<HtmlAttribute>, items: List<ListItem>): EditableBlock {
+    private fun list(kind: ListKind, attributes: List<HtmlAttribute>, items: List<ListItem>, depth: Int): EditableBlock.ItemList {
+        if (depth > MAX_LIST_DEPTH) refuse(ReadOnlyReason.LIST_DEPTH)
         refuseAny(attributes)
         if (items.isEmpty()) refuse(ReadOnlyReason.EMPTY_LIST)
-        return EditableBlock.ItemList(kind, items.map(::item))
+        return EditableBlock.ItemList(kind, items.map { item(it, depth) })
     }
 
-    private fun item(item: ListItem): EditableListItem {
+    private fun item(item: ListItem, depth: Int): EditableListItem {
         refuseAny(item.attributes)
         val paragraph = item.blocks.firstOrNull() as? Paragraph ?: refuse(ReadOnlyReason.LIST_ITEM_CONTENT)
         val content = textBlock(paragraph.attributes, paragraph.content)
-        when (item.blocks.getOrNull(1)) {
-            null -> return EditableListItem(content)
-            is BulletList, is OrderedList -> refuse(ReadOnlyReason.NESTED_LIST)
-            is TaskList -> refuse(ReadOnlyReason.TASK_LIST)
-            else -> refuse(ReadOnlyReason.LIST_ITEM_CONTENT)
+        val lists = item.blocks.drop(1).map {
+            when (it) {
+                is BulletList -> list(ListKind.BULLET, it.attributes, it.items, depth + 1)
+                is OrderedList -> list(ListKind.ORDERED, it.attributes, it.items, depth + 1)
+                is TaskList -> refuse(ReadOnlyReason.TASK_LIST)
+                else -> refuse(ReadOnlyReason.LIST_ITEM_CONTENT)
+            }
         }
+        return EditableListItem(content, lists)
     }
 
     /** A paragraph's or heading's content. */

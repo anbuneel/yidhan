@@ -26,10 +26,9 @@ class FidelityGateTest {
         val link = "<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a>"
         val task = "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>a</p></div></li></ul>"
         assertReadOnly(
-            "<ul><li><p>a</p><ul><li><p>b</p></li></ul></li></ul><p></p>" to NESTED_LIST,
-            "<ol><li><p>a</p></li><li><p>b</p><ul><li><p>c</p></li></ul></li></ol><p></p>" to NESTED_LIST,
             "$task<p></p>" to TASK_LIST,
             "<ul><li><p>a</p>$task</li></ul><p></p>" to TASK_LIST,
+            "<ul><li><p>a</p><ol><li><p>b</p>$task</li></ol></li></ul><p></p>" to TASK_LIST,
             "<p><u>x</u></p>" to MARK,
             "<p><s>x</s></p>" to MARK,
             "<p><code>x</code></p>" to MARK,
@@ -46,6 +45,7 @@ class FidelityGateTest {
             "<ul><li><p style=\"text-align: right;\">a</p></li></ul><p></p>" to TEXT_ALIGN,
             "<ul><li><p>a</p><p>b</p></li></ul><p></p>" to LIST_ITEM_CONTENT,
             "<ul><li><p>a</p><h2>b</h2></li></ul><p></p>" to LIST_ITEM_CONTENT,
+            "<ul><li><p>a</p><ul><li><p>b</p></li></ul><p>c</p></li></ul><p></p>" to LIST_ITEM_CONTENT,
         )
     }
 
@@ -99,6 +99,8 @@ class FidelityGateTest {
         "<p>a\tb</p>" to WHITESPACE,
         "<p>a\u2028b</p>" to WHITESPACE,
         "<ul></ul>" to EMPTY_LIST,
+        "<ul><li><p>a</p><ol></ol></li></ul><p></p>" to EMPTY_LIST,
+        "<ul><li><p>a</p>\n<ul><li><p>b</p></li></ul></li></ul><p></p>" to NOT_STORED_FORM,
         "<ul><li></li></ul><p></p>" to LIST_ITEM_CONTENT,
         "<ul><li>bare</li></ul><p></p>" to LIST_ITEM_CONTENT,
         "<ul><li><ul><li><p>a</p></li></ul></li></ul><p></p>" to LIST_ITEM_CONTENT,
@@ -108,8 +110,16 @@ class FidelityGateTest {
     @Test
     fun `absurdly deep markup is refused`() = assertReadOnly(
         "<p>${"<strong><em>".repeat(5000)}x${"</em></strong>".repeat(5000)}</p>" to NOT_STORED_FORM,
-        "${"<ul><li><p>a</p>".repeat(5000)}${"</li></ul>".repeat(5000)}" to NESTED_LIST,
+        "${"<ul><li><p>a</p>".repeat(5000)}${"</li></ul>".repeat(5000)}" to LIST_DEPTH,
     )
+
+    @Test
+    fun `nested lists open, up to the depth the editor goes to`() {
+        fun nested(depth: Int) = "${"<ul><li><p>a</p>".repeat(depth)}${"</li></ul>".repeat(depth)}"
+        open(nested(MAX_LIST_DEPTH))
+        assertReadOnly(nested(MAX_LIST_DEPTH + 1) to LIST_DEPTH)
+        open("<ol><li><p>a</p><ul><li><p>b</p></li></ul><ul><li><p></p></li></ul></li><li><p>c</p></li></ol><p></p>")
+    }
 
     @Test
     fun `opening adds no paragraph and drops no empty block`() {
