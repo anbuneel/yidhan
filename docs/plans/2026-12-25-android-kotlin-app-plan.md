@@ -248,7 +248,7 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K1-1 | Gradle project, empty app, `android.yml`, build guide | Opus, medium | PR | SDK | — | done, #412 |
 | K2-1 | Wire format, keys, key checks, note cipher and hash, Argon2id spike | Opus, high | PR | cloud | K0-1, K1-1 | done, #416 |
 | K2-2 | Vault procedures, recovery key text, passphrase policy | Opus, high | PR | cloud | K2-1 | done, #420 |
-| K2-3 | Letters, backup envelope, key memory, three-way CI | Opus, high | PR | cloud | K2-2 | review, #423 |
+| K2-3 | Letters, backup envelope, key memory, three-way CI | Opus, high | PR | cloud | K2-2 | done, #423 |
 | K3-1 | Sign-in, unlock, lock, auto-lock | Opus, medium | PR | SDK | K2-2 | done, #422 |
 | K3-2 | Pull, library, locked cards, `FLAG_SECURE` | Opus, medium | PR | SDK | K3-1 | running |
 | K3-3 | Renderer: parser and blocks | Opus, medium | Direct after review | SDK | K1-1 | done, #415 |
@@ -263,8 +263,8 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K5-3 | Pulls, cursors, membership scans | Opus, high | PR | cloud | K5-2 | todo |
 | K5-4 | Realtime, conflicts, startup hydration | Opus, high | PR | cloud | K5-3 | todo |
 | K5-5 | Background flush, sign-out, the two-device test | Opus, high | PR | SDK | K5-4, K4-4 | todo |
-| K6-1 | Recovery-key unlock, migration, key-check upgrade | Opus, high | PR | SDK | K3-1 | running |
-| K6-2 | Google and GitHub sign-in | Opus, medium | PR | SDK | K3-1 | running |
+| K6-1 | Recovery-key unlock, migration, key-check upgrade | Opus, high | PR | SDK | K3-1 | review, #425 |
+| K6-2 | Google and GitHub sign-in | Opus, medium | PR | SDK | K3-1 | review, #424 |
 | K6-3 | Sign in with Apple through the web flow | Opus, medium | PR | SDK | K6-2 | todo |
 | K6-4 | Account setup on the phone; deletion request and cancel | Opus, high | PR | SDK | K6-1 | todo |
 | K7-1 | Tags, pin, delete, trash | Opus, medium | Direct after review | SDK | K5-5 | todo |
@@ -486,7 +486,7 @@ one more safety net than iOS had: two reference clients and three-way vectors.
 | The orchestrator | Opus | medium | It reads short reports and diffs; it builds nothing |
 | Review gates R1 and R2 | Fable | high | One read by a model that wrote none of it, at the two points where a mistake costs most |
 
-- **R1** runs after K2-3: a review of the whole `core` crypto against the contract and
+- **R1** (started 2026-12-26) runs after K2-3: a review of the whole `core` crypto against the contract and
   the vectors, before any screen holds a key.
 - **R2** runs after K5-5: a review of the store and sync engine against the sync
   invariants in `CLAUDE.md`, before editing turns on for real accounts.
