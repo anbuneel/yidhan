@@ -257,12 +257,12 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K4-1 | The editor spike | Opus, high | Draft PR | device | K1-1 | review, draft #414, phone run deferred |
 | K4-2 | Schema model, serializer, fidelity gate, headless Tiptap gate | Opus, high | PR | cloud | K3-4 | done, #421 |
 | K4-3 | Text view: paragraphs, headings, bold, italic | Opus, medium | PR | SDK | K4-2 | done, #437 |
-| K4-4 | Flat lists, paste, title, failed saves | Opus, medium | PR | SDK | K4-3 | running |
+| K4-4 | Flat lists, paste, title, failed saves | Opus, medium | PR | SDK | K4-3 | done, #443 |
 | K4-5 | Notes and queue tables, encrypted autosave, test-account switch | Opus, high | PR | cloud | K2-3, K3-2 | done, #434 |
 | K4-6 | The editor in the note screen, over the local store; kept drafts | Opus, high | PR | SDK | K5-3, K4-4 | todo |
 | K5-1 | Schema guard, queue, batches, retries | Opus, high | PR | cloud | K4-5 | done, #436 |
-| K5-2 | Note and tag writes | Opus, high | PR | cloud | K5-1 | review, #439 |
-| K5-3 | Pulls, cursors, membership scans | Opus, high | PR | cloud | K5-2 | todo |
+| K5-2 | Note and tag writes | Opus, high | PR | cloud | K5-1 | done, #443 |
+| K5-3 | Pulls, cursors, membership scans | Opus, high | PR | cloud | K5-2 | running |
 | K5-4 | Realtime, conflicts, startup hydration | Opus, high | PR | cloud | K5-3 | todo |
 | K5-5 | Background flush, sign-out, the two-device test | Opus, high | PR | SDK | K5-4, K4-6 | todo |
 | K6-1 | Recovery-key unlock, migration, key-check upgrade | Opus, high | PR | SDK | K3-1 | done, #425 |
@@ -273,13 +273,13 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K7-2 | Search | Opus, medium | Direct after review | SDK | K3-2 | done, #437 |
 | K7-3 | Letters | Opus, high | PR | SDK | K5-5 | todo |
 | K7-4 | JSON export, share as PDF, print, settings, the List view | Opus, medium | Direct after review | SDK | K3-2 | done, #437 |
-| K8-1 | Nested bullet and numbered lists | Opus, medium | PR | SDK | K4-4 | todo |
+| K8-1 | Nested bullet and numbered lists | Opus, medium | PR | SDK | K4-4 | running |
 | K8-2 | Checklists | Opus, medium | PR | SDK | K8-1 | todo |
 | K8-3 | Underline, strikethrough, inline code, highlight, links | Opus, medium | PR | SDK | K8-2 | todo |
 | K8-4 | Quotes, code blocks, rules | Opus, medium | PR | SDK | K8-3 | todo |
 | K8-5 | Alignment and long list items | Opus, medium | PR | SDK | K8-4 | todo |
 | K9-1 | Encrypted `.yidhan` backups | Opus, high | PR | SDK | K5-5, K2-3 | todo |
-| K9-2 | Markdown export and the full account backup | Opus, medium | PR | SDK | K7-4 | running |
+| K9-2 | Markdown export and the full account backup | Opus, medium | PR | SDK | K7-4 | done, #443 |
 | K10-1 | Biometric unlock | Opus, high | PR | device | K3-1 | done, #437 |
 | K11-1 | Data safety answers, device checklist, listing | Sonnet, medium | Direct | cloud | K5-5, K6-4, K7-1, K7-3, K10-1 | todo |
 
@@ -533,10 +533,8 @@ another and the account passed Vercel's limit of 100 deployments a day.
   commit per batch of merges, from the text in each PR's description, and pushes once.
 - **More than two PRs ready: combine them** into one PR, and merge that. Close the others
   with a link to it.
-- **Start nothing new until the CI change merges.** That is the PR that replaces #438: it
-  lets an Android-only PR skip the web jobs and stops Vercel previews. Running sessions
-  finish. Then merge `main` into every open Android branch, because Vercel is expected to
-  read its settings from the branch. Delete this rule once that is done.
+- **Vercel deploys `main` only** since #442 (2026-12-26). It reads the setting from the
+  branch, so merge `main` into an older branch before pushing to it (#414).
 
 The owner can also run a session by hand: open a new session, pick the model and
 effort from the table, and paste the launch prompt.
@@ -813,6 +811,8 @@ the store refuses an update to a note with no row.
   for words a save at lock time could not store.
 - Not: editing opens only for the test-account switch; opening and leaving a note writes
   nothing; a refused or locked note stays in the reader; a failed save keeps the words.
+- Also: the formatting toolbar, the "Saved here" line, and the question when leaving with
+  unsaved words. K4-4 built none of them.
 
 #### K5-1 · Queue
 - Read: contract "Before any write", "Queue and batches". Web
@@ -861,6 +861,8 @@ the store refuses an update to a note with no row.
 - Evidence: the network tests' twins pass; a kill-mid-push test sends nothing twice.
 - Owner: the two-device test, then the decision to turn editing on for real accounts.
 - Then: review gate R2.
+- Also: connect the starter notes (K5-2) to account setup (K6-4), with the line "A few
+  starter notes are waiting."
 
 #### K6-1 · Recovery key and migration
 - Read: Swift `Vault/RecoveryKit.swift`, `VaultMigration.swift`; web
@@ -922,6 +924,9 @@ the store refuses an update to a note with no row.
 - Evidence: per session, the notes that used to open read-only now open editable and
   round-trip with no byte diff.
 - Not: a note with an element not yet done still opens read-only.
+- Also, in K8-1: copy and cut inside the editor keep marks and lists. Today they give
+  plain text only.
+- Also, in K8-5: smart typography (Swift `Editor/EditorSmartTypography.swift`).
 
 #### K9-1 · Encrypted backups
 - Read: Swift `Backup/BackupController.swift`, `BackupRestore.swift`,
