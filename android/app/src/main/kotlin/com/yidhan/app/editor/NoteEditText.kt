@@ -142,6 +142,7 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
     /** Shows another stored version of the note. It is not saved back, and undo cannot bring the old one back. */
     fun replaceNote(note: EditableNote) {
         settle()
+        linkTarget = null
         session!!.replaceNote(note)
         onStateChange()
     }
@@ -171,13 +172,16 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
         command { engine.toggleTask(at, selection) }
     }
 
+    /** What the open Link dialog works on. None once another version of the note is shown. */
+    private var linkTarget: EditorLinkTarget? = null
+
     /** What the Link dialog works on now. A word being composed ends first. */
     internal fun linkTarget(): EditorLinkTarget {
         if (isComposing()) {
             settle()
             onEdit()
         }
-        return engine.linkTarget(selection)
+        return engine.linkTarget(selection).also { linkTarget = it }
     }
 
     /**
@@ -185,7 +189,8 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
      * the dialog, as when a sync brings another version: [target] is then of words no longer there.
      */
     internal fun setLink(address: String?, target: EditorLinkTarget) {
-        if (engine.linkTarget(selection) != target) return
+        // The very same target: another version can have a link with the same address in the same place.
+        if (linkTarget !== target || engine.linkTarget(selection) != target) return
         moveTo(if (address == null) engine.removeLink(target) else engine.applyLink(address, target))
         settle()
         changed()

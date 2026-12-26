@@ -102,6 +102,19 @@ class EditorMarksViewTest {
         assertEquals(EditorSave.Unchanged, view.takeSave())
     }
 
+    /** The caret is at the start of a note just shown, so a link there looks like the one the dialog is for. */
+    @Test
+    fun `nor when the other note has a link of the same address in the same place`() {
+        val view = editorWith("<p>${a("one")} words</p>")
+        val target = view.linkTarget()
+        view.replaceNote((openNote("<p>${a("two")} words</p>") as NoteOpening.Editable).note)
+        view.setLink("https://b.example/", target)
+        view.setLink(null, target)
+        assertEquals(EditorSave.Unchanged, view.takeSave())
+        view.setLink("https://b.example/", view.linkTarget())
+        assertEquals("<p>${a("two", "https://b.example/")} words</p>", view.saved())
+    }
+
     @Test
     fun `a word that ends for the dialog can be saved, though the dialog changes nothing`() {
         val view = editorWith("<p></p>")
