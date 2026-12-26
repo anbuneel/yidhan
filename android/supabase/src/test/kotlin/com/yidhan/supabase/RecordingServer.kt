@@ -10,6 +10,7 @@ import io.ktor.client.request.HttpRequestData
 import io.ktor.content.TextContent
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.Url
 import io.ktor.http.headersOf
 import java.io.IOException
 import kotlin.time.Duration
@@ -30,6 +31,9 @@ const val PASSWORD = "fake-password"
 
 /** One request as it went out. */
 class Recorded(val line: String, val authorization: String?, val headers: String, val body: String) {
+    /** The table a `GET` reads, or null for any other request. */
+    val table get() = Regex("GET /rest/v1/(\\w+)\\?.*").matchEntire(line)?.groupValues?.get(1)
+
     override fun toString() = line
 }
 
@@ -46,7 +50,7 @@ sealed interface Scripted {
 }
 
 /**
- * A Supabase auth server in memory, behind the real gateway. Every request the gateway sends
+ * A Supabase project in memory, its auth server and its tables, behind the real gateway. Every request the gateway sends
  * is recorded here and none reaches a network. What a client that only reads may send is a
  * list: a request that is not on it is a violation, is refused, and shows in [violations].
  * A test that means to write sets [writesAllowed], and one about deletion [deletionAllowed].
@@ -61,6 +65,9 @@ class RecordingServer(vararg accounts: AccountVector) {
 
         /** Tokens `confirm-sensitive-action` gave out and nobody has used. */
         val confirmations = mutableSetOf<String>()
+
+        /** Rows by table, in any order. */
+        val tables = mutableMapOf<String, List<JsonObject>>()
     }
 
     /** By email, which is the test account's name. */
@@ -84,7 +91,7 @@ class RecordingServer(vararg accounts: AccountVector) {
 
     fun account(name: String) = accounts.getValue(name)
 
-    /** How the next requests that start with [line] are answered, in order. */
+    /** How the next requests with this [line], or for this table, are answered, in order. */
     @Synchronized
     fun script(line: String, vararg replies: Scripted) {
         scripts.getOrPut(line, ::ArrayDeque).addAll(replies)
@@ -115,7 +122,7 @@ class RecordingServer(vararg accounts: AccountVector) {
             (content as? TextContent)?.text.orEmpty(),
         ).also {
             recorded += it
-            val isAllowed = it.line in READ_ONLY || (writesAllowed && it.line == PUT_USER) ||
+            val isAllowed = it.line in READ_ONLY || it.table in TABLES || (writesAllowed && it.line == PUT_USER) ||
                 (deletionAllowed && (it.line in DELETION || it.line.startsWith(DELETION_STATUS)))
             if (!isAllowed) violations += it.line
         }
@@ -124,7 +131,7 @@ class RecordingServer(vararg accounts: AccountVector) {
     @Synchronized
     private fun answer(request: Recorded): Pair<Int, JsonElement> {
         if (request.line in violations) return error(403, "violation", "refused by the recorder")
-        return when (val script = scripts[request.line]?.removeFirstOrNull()) {
+        return when (val script = scripts[request.table ?: request.line]?.removeFirstOrNull()) {
             is Scripted.Reply -> error(script.status, script.code, script.message)
             Scripted.NoConnection -> throw IOException("no connection to $HOST")
             Scripted.LoseTheAnswer -> {
@@ -161,9 +168,29 @@ class RecordingServer(vararg accounts: AccountVector) {
                 204 to JsonObject(emptyMap())
             } ?: error(403, "bad_jwt", "invalid JWT")
             in DELETION -> bearer?.let { serveDeletion(request.line, it, body) } ?: error(401, "", "Authentication required")
+            // RLS shows an account its own row only.
             "$DELETION_STATUS${bearer?.userId}" -> 200 to JsonArray(listOfNotNull(bearer?.deletion))
-            else -> error(404, "not_found", "no route")
+            else -> bearer?.let { 200 to JsonArray(rows(it.tables[request.table].orEmpty(), request.line)) }
+                ?: error(401, "PGRST301", "JWT expired")
         }
+    }
+
+    /** PostgREST for the pull's queries. An unknown parameter fails the test. */
+    private fun rows(stored: List<JsonObject>, line: String): List<JsonObject> {
+        val query = Url("https://$HOST${line.removePrefix("GET ")}").parameters
+        val order = query["order"].orEmpty().split(",").map { it.removeSuffix(".asc") }
+        fun JsonObject.key() = order.joinToString("|") { getValue(it).jsonPrimitive.content }
+        var after = ""
+        for ((name, values) in query.entries()) when (name) {
+            "select", "order", "limit" -> Unit
+            "id" -> after = values.single().removePrefix("gt.")
+            "or" -> after = checkNotNull(Regex("""\(note_id\.gt\.(.+),and\(note_id\.eq\.\1,tag_id\.gt\.(.+)\)\)""").matchEntire(values.single()))
+                .destructured.let { (note, tag) -> "$note|$tag" }
+            else -> error("unknown parameter $name")
+        }
+        // As the project is set up, never more than 1000 at once.
+        val limit = minOf(checkNotNull(query["limit"]).toInt(), 1000)
+        return stored.sortedBy { it.key() }.filter { it.key() > after }.take(limit)
     }
 
     /** `confirm-sensitive-action`, and the two database functions of `add_account_deletion_workflow.sql`. */
@@ -253,6 +280,7 @@ class RecordingServer(vararg accounts: AccountVector) {
         /** With the user's id after it. */
         const val DELETION_STATUS = "GET /rest/v1/account_deletion_requests?select=*&user_id=eq."
         private val DELETION = setOf(CONFIRM, REQUEST_DELETION, CANCEL_DELETION)
+        private val TABLES = setOf("notes", "tags", "note_tags")
         private val READ_ONLY = setOf(SIGN_IN, REFRESH, GET_USER, LOGOUT)
     }
 }

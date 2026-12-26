@@ -19,6 +19,7 @@ import com.yidhan.supabase.RecordingServer.Companion.EMAIL
 import com.yidhan.supabase.RecordingServer.Companion.EMAILED_CODE
 import com.yidhan.supabase.RecordingServer.Companion.GET_USER
 import com.yidhan.supabase.RecordingServer.Companion.LOGOUT
+import com.yidhan.supabase.RecordingServer.Companion.REFRESH
 import com.yidhan.supabase.RecordingServer.Companion.REQUEST_DELETION
 import java.time.Instant
 import kotlin.test.Test
@@ -34,6 +35,9 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+
+/** What the recorder calls the status read when a test scripts its answer. */
+private const val STATUS_TABLE = "account_deletion_requests"
 
 /** The deletion calls at the wire. Every password, code and token is fake. */
 class AccountDeletionTest {
@@ -170,7 +174,7 @@ class AccountDeletionTest {
             REQUEST_DELETION to { gateway.deletion.request(confirmation) },
             CONFIRM to { gateway.deletion.confirmPassword(account.userId, PASSWORD) },
             CANCEL_DELETION to { gateway.deletion.cancel(account.userId) },
-            statusLine to { gateway.deletion.status(account.userId) },
+            STATUS_TABLE to { gateway.deletion.status(account.userId) },
             GET_USER to { gateway.deletion.identity(account.userId) },
         )) for (reply in listOf(Scripted.Reply(500, "", "fake detail"), Scripted.NoConnection)) {
             server.script(line, reply)
@@ -178,7 +182,7 @@ class AccountDeletionTest {
             assertEquals(if (reply is Scripted.Reply) AuthGatewayException.Reason.SERVER else AuthGatewayException.Reason.NETWORK, error.reason)
             assertEquals("", error.serverMessage)
         }
-        for (line in listOf(REQUEST_DELETION, CONFIRM, statusLine)) {
+        for (line in listOf(REQUEST_DELETION, CONFIRM, STATUS_TABLE)) {
             server.script(line, Scripted.PretendOnly)
             assertFailsWith<AuthGatewayException>(line) {
                 when (line) {
@@ -188,6 +192,29 @@ class AccountDeletionTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun `a token that ran out is refreshed once, and a wrong password never refreshes`() = deletionTest {
+        fun refreshes() = server.lines.count { it == REFRESH }
+        session.deletion.checkAfterSignIn().join()
+        val confirmation = gateway.deletion.confirmPassword(account.userId, PASSWORD)
+        for (call in listOf<suspend () -> Unit>(
+            { gateway.deletion.status(account.userId) },
+            { gateway.deletion.identity(account.userId) },
+            { gateway.deletion.cancel(account.userId) },
+        )) {
+            val before = refreshes()
+            server.revoke(account.name, accessOnly = true)
+            call()
+            assertEquals(before + 1, refreshes())
+        }
+        val before = refreshes()
+        server.script(REQUEST_DELETION, Scripted.Reply(401, "PGRST301"))
+        assertTrue(gateway.deletion.request(confirmation).isActive)
+        assertEquals(before + 1, refreshes())
+        assertFailsWith<AccountDeletionException> { gateway.deletion.confirmPassword(account.userId, "not the password") }
+        assertEquals(before + 1, refreshes())
     }
 
     // The whole way

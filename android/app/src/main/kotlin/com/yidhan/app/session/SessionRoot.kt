@@ -7,6 +7,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import com.yidhan.app.LogoScreen
+import com.yidhan.app.library.LibraryRoot
+import com.yidhan.core.library.Library
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.SessionState
 import com.yidhan.core.session.UnlockCopy
@@ -16,15 +18,15 @@ import kotlinx.coroutines.delay
 
 /** Shows the screen [session] is on. */
 @Composable
-fun SessionRoot(session: AppSession) {
+fun SessionRoot(session: AppSession, library: Library) {
     val state by session.state.collectAsState()
     LaunchedEffect(session) { session.start() }
     LaunchedEffect(state.user) { if (state.user != null) session.deletion.checkAfterSignIn() }
-    DeletionCover(session.deletion) { SessionScreen(session, state) }
+    DeletionCover(session.deletion) { SessionScreen(session, library, state) }
 }
 
 @Composable
-private fun SessionScreen(session: AppSession, state: SessionState) {
+private fun SessionScreen(session: AppSession, library: Library, state: SessionState) {
     when (state.screen) {
         SessionState.Screen.NOT_CONFIGURED -> NotConfiguredScreen()
         SessionState.Screen.STARTING -> LogoScreen()
@@ -56,7 +58,9 @@ private fun SessionScreen(session: AppSession, state: SessionState) {
                 onCancel = { session.cancelRecovery() },
             )
         }
-        SessionState.Screen.UNLOCKED -> UnlockedScreen(onLock = { session.lock() }, onSignOut = { session.signOut() }, onLetGo = { session.deletion.begin() })
+        SessionState.Screen.UNLOCKED -> LibraryRoot(
+            library, onLock = { session.lock() }, onSignOut = { session.signOut() }, onLetGo = { session.deletion.begin() },
+        )
     }
 }
 

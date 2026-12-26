@@ -15,7 +15,6 @@ import com.yidhan.app.session.SetupKeyScreen
 import com.yidhan.app.session.SetupPassphraseScreen
 import com.yidhan.app.session.SignInScreen
 import com.yidhan.app.session.UnlockScreen
-import com.yidhan.app.session.UnlockedScreen
 import com.yidhan.app.session.WelcomeBackScreen
 import com.yidhan.core.session.DeletionCopy
 import com.yidhan.core.session.DeletionIdentity
@@ -63,7 +62,6 @@ val sessionSamples: List<Pair<String, @Composable () -> Unit>> = listOf(
         SessionBanner(DeletionCopy.farewell("9 January 2027"), onHide = {})
     },
     "not configured" to { NotConfiguredScreen() },
-    "unlocked" to { UnlockedScreen(onLock = {}, onSignOut = {}, onLetGo = {}) },
 )
 
 @Composable

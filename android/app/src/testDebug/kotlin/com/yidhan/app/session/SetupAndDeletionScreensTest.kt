@@ -28,6 +28,10 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.yidhan.app.theme.YidhanTheme
 import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.library.Library
+import com.yidhan.core.library.LibraryCopy
+import com.yidhan.core.library.NotePuller
+import com.yidhan.core.library.PulledRows
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.AuthGateway
 import com.yidhan.core.session.DeletionCopy
@@ -85,18 +89,22 @@ class SetupAndDeletionScreensTest {
             override suspend fun signIn(email: String, password: String) = SignedInUser(account.userId)
             override suspend fun signOut() = Unit
         }
+        val scope = CoroutineScope(Dispatchers.Main.immediate)
         val session = AppSession(
-            gateway, CoroutineScope(Dispatchers.Main.immediate), PassphraseUnlock(vaultDerivation)::unlock, { 5.seconds }, { vaultDerivation },
+            gateway, scope, PassphraseUnlock(vaultDerivation)::unlock, { 5.seconds }, { vaultDerivation },
         )
+        val library = Library(session, NotePuller { PulledRows(emptyList(), emptyList(), emptyList()) }, scope)
         compose.setContent {
             back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
-            YidhanTheme(false) { SessionRoot(session) }
+            YidhanTheme(false) { SessionRoot(session, library) }
         }
         return session
     }
 
     private fun waitFor(text: String) =
         compose.waitUntil(30_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun waitForLibrary() = waitFor(LibraryCopy.EMPTY_TITLE)
 
     private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
     private fun type(label: String, text: String) = compose.onNodeWithContentDescription(label).performTextInput(text)
@@ -272,7 +280,7 @@ class SetupAndDeletionScreensTest {
         waitFor(SetupCopy.DONE_TITLE)
         assertNull(session.keyHolder.keys)
         tap(SetupCopy.OPEN)
-        waitFor(DeletionCopy.LET_GO_LINK)
+        waitForLibrary()
         assertNotNull(session.keyHolder.keys)
         assertEquals(SetupState(), session.setup.state.value)
     }
@@ -284,14 +292,16 @@ class SetupAndDeletionScreensTest {
         waitFor(UnlockCopy.TITLE)
         type(UnlockCopy.FIELD_LABEL, account.passphrase)
         tap(UnlockCopy.BUTTON)
-        waitFor(DeletionCopy.LET_GO_LINK)
+        waitForLibrary()
 
-        tap(DeletionCopy.LET_GO_LINK)
+        compose.onNodeWithContentDescription(LibraryCopy.MENU).performClick()
+        compose.onNodeWithText(DeletionCopy.LET_GO_LINK).performClick()
         waitFor(DeletionCopy.EXPLANATION)
-        assertNotShown(DeletionCopy.LET_GO_LINK)
+        assertNotShown(LibraryCopy.TITLE)
         pressBack()
-        waitFor(DeletionCopy.LET_GO_LINK)
-        tap(DeletionCopy.LET_GO_LINK)
+        waitForLibrary()
+        compose.onNodeWithContentDescription(LibraryCopy.MENU).performClick()
+        compose.onNodeWithText(DeletionCopy.LET_GO_LINK).performClick()
         waitFor(DeletionCopy.EXPLANATION)
         tap(DeletionCopy.LET_GO)
         type(DeletionCopy.PASSWORD, "wrong")

@@ -39,6 +39,32 @@ failed insert would have no retry.
 
 ---
 
+## 2026-12-26 — Android reads the notes with its own three requests, by key
+
+**Status:** Active
+
+**Why:** The entry below left PostgREST open: `supabase-kt`'s client could still be used, with an
+`accessToken` function. That function does not say which token a refused request carried. The
+session rule needs to know: refresh once, only if that token is still the session's, and end
+only that session. The library's pull (K3-2) is three `GET`s.
+
+**Decision:** `SupabaseNotePuller.kt` sends them with the Ktor client the auth requests use.
+Two things differ from the web and the iPhone's first library:
+
+- Pages follow a key (`id=gt.…`), not an offset. A row deleted on another device between two
+  pages would shift a later row out of an offset read.
+- Only 401 counts as a refused token. PostgREST answers 403 for a missing grant, which no
+  refresh mends, so a server mistake does not sign readers out.
+
+**Cost accepted:** Filters are written by hand. Only UUIDs go into them. The sync engine
+(K5-1 to K5-3) needs more queries and a set of writes, and can look again; Realtime (K5-4) is
+not decided here.
+
+**Rejected:** `postgrest-kt` for three reads: a second HTTP setup, with the session rule built
+around it from outside.
+
+---
+
 ## 2026-12-26 — Android talks to the auth server itself, not through supabase-kt's auth plugin
 
 **Status:** Active

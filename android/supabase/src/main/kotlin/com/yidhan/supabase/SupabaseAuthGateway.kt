@@ -1,6 +1,7 @@
 package com.yidhan.supabase
 
 import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.library.NotePuller
 import com.yidhan.core.session.AccountDeletionGateway
 import com.yidhan.core.session.AuthGateway
 import com.yidhan.core.session.AuthGatewayException
@@ -36,6 +37,9 @@ class SupabaseAuthGateway internal constructor(
     override val metadataReader: AccountMetadataReader = SupabaseMetadataReader(api, sessions)
 
     override val deletion: AccountDeletionGateway = SupabaseAccountDeletion(api, sessions)
+
+    /** Reads the notes with the same session. */
+    val notePuller: NotePuller = SupabaseNotePuller(api, sessions)
 
     override suspend fun restoreSession(): SignedInUser? {
         val stored = sessions.current() ?: return null
@@ -81,19 +85,5 @@ class SupabaseAuthGateway internal constructor(
 
 /** A fresh `GET /auth/v1/user` on every call, as `supabase.auth.getUser()` on the web. */
 internal class SupabaseMetadataReader(private val api: AuthApi, private val sessions: AuthSessions) : AccountMetadataReader {
-    override suspend fun readAccount(): AccountMetadata {
-        val session = sessions.live()
-        val first = api.user(session.accessToken)
-        if (!first.isRefused) return first.account()
-
-        // The server refused a token this phone thought was good: a clock that runs slow, or a
-        // token that ran out on the way. Refresh once and try again.
-        val renewed = sessions.refresh(session)
-        val second = api.user(renewed.accessToken)
-        if (!second.isRefused) return second.account()
-
-        // A token made a moment ago is refused too: the user is gone or banned.
-        sessions.end(renewed)
-        throw sessionRejected()
-    }
+    override suspend fun readAccount(): AccountMetadata = sessions.send { api.user(it) }.account()
 }

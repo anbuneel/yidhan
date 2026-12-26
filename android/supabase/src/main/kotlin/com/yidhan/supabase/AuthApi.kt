@@ -6,6 +6,9 @@ import com.yidhan.core.vault.AccountMetadata
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.HttpTimeoutConfig
+import io.ktor.client.plugins.timeout
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
@@ -48,11 +51,8 @@ internal class AuthReply(val status: Int, private val body: String) {
     val errorCode get() = json?.get("code").text ?: json?.get("error_code").text
     val errorMessage get() = json?.get("message").text ?: json?.get("msg").text.orEmpty()
 
-    /** The first row in a table's reply, or null when it has none. */
-    fun firstRow(): JsonObject? {
-        val rows = parsed() as? JsonArray ?: throw serverError()
-        return rows.firstOrNull()?.let { it as? JsonObject ?: throw serverError() }
-    }
+    /** The rows in a table reply. */
+    fun rows(): List<JsonObject> = (parsed() as? JsonArray)?.map { it as? JsonObject ?: throw serverError() } ?: throw serverError()
 
     /** What a database function that returns one row sent. Nothing is `null` or a row of nulls. */
     fun returnedRow(): JsonObject? = when (val row = parsed()) {
@@ -98,7 +98,8 @@ internal class AuthReply(val status: Int, private val body: String) {
 }
 
 /**
- * The auth server's requests, one function each. Every one sends what supabase-js sends. No
+ * The auth server's requests, one function each, and reads of the tables ([SupabaseNotePuller]
+ * builds those). Every one sends what supabase-js sends. No
  * request is sent twice here, and none is logged.
  *
  * Not `supabase-kt`'s auth plugin: see `DECISIONS.md`, 2026-12-26.
@@ -137,7 +138,13 @@ internal class AuthApi(private val configuration: SupabaseConfiguration, engine:
         send(HttpMethod.Post, "rpc/$name", accessToken, jsonOf(*fields), service = "rest/v1")
 
     /** A `GET` of one table through PostgREST. [query] is the path and parameters, already encoded. */
-    suspend fun table(accessToken: String, query: String): AuthReply = send(HttpMethod.Get, query, accessToken, service = "rest/v1")
+    suspend fun table(accessToken: String, query: String): AuthReply = send(HttpMethod.Get, query, accessToken, service = "rest/v1") {
+        // A page can be megabytes: only silence ends it, not the time it takes.
+        timeout {
+            requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+            socketTimeoutMillis = 30_000
+        }
+    }
 
     private fun jsonOf(vararg fields: Pair<String, String>) = JsonObject(fields.associate { (name, value) -> name to JsonPrimitive(value) })
 
@@ -147,8 +154,10 @@ internal class AuthApi(private val configuration: SupabaseConfiguration, engine:
         accessToken: String? = null,
         body: JsonObject? = null,
         service: String = "auth/v1",
+        configure: HttpRequestBuilder.() -> Unit = {},
     ): AuthReply = try {
         val response = client.request("https://${configuration.host}/$service/$path") {
+            configure()
             this.method = method
             header("apikey", configuration.anonKey)
             header(HttpHeaders.Authorization, "Bearer ${accessToken ?: configuration.anonKey}")
