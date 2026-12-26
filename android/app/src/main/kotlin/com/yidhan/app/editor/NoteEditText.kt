@@ -369,6 +369,7 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
         }
 
         override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {
+            (s as? QuietEditable)?.sortSpans()
             if (changing > 0) return
             this.count = count
             (s as Editable).dropForeignStyles(start, start + count)
@@ -382,7 +383,7 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
             if (caret != null) moveTo(caret)
             if (isEdit) changed() else buffer.placeItems()
             // Return in an empty item took back the `\n`, or two dashes became one. The keyboard still counts them.
-            if (s.length != length || caret != null) settle()
+            if (s.length < length) settle()
         }
     }
 

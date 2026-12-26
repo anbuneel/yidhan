@@ -18,6 +18,7 @@ import com.yidhan.core.notehtml.EditableMark.ITALIC
 import com.yidhan.core.notehtml.EditableMark.UNDERLINE
 import com.yidhan.core.notehtml.HeadingLevel
 import com.yidhan.core.notehtml.ListKind
+import kotlin.math.abs
 
 /**
  * The editor checks that need a real `EditText` in a window, run on an emulator or a phone. The
@@ -117,6 +118,35 @@ internal class EditorSelfCheck(
             Keyboard(view).run { type("> "); backspace() }
             view.settle()
             expect(EditorSave.Html("<p>&gt;&nbsp;</p>"), view.takeSave())
+        }
+        check("a second paragraph in an item: tab puts it there, a rule and return stay in the item, and undo takes it all back") {
+            val html = "<ul><li><p>one</p></li></ul><p>two</p>"
+            val view = editor(html, caret = 4)
+            view.indent()
+            expect(EditorSave.Html("<ul><li><p>one</p><p>two</p></li></ul><p></p>"), view.takeSave())
+            expect(view.layout.getPrimaryHorizontal(0), view.layout.getPrimaryHorizontal(4))
+            view.setSelection(7)
+            view.insertRule()
+            Keyboard(view).run { type("three"); enter(); type("four"); finish() }
+            expect(EditorSave.Html("<ul><li><p>one</p><p>two</p><hr><p>three</p></li><li><p>four</p></li></ul><p></p>"), view.takeSave())
+            while (view.canUndo) view.undo()
+            expect(EditorSave.Html(html), view.takeSave())
+        }
+        check("a centred line is in the middle, and the one before it is not") {
+            val view = editor("<p>a</p><p>b</p><p></p>", caret = 2)
+            view.toggleCenter()
+            settle(view)
+            expect(EditorSave.Html("<p>a</p><p style=\"text-align: center;\">b</p><p></p>"), view.takeSave())
+            expect(0f, view.layout.getLineLeft(0))
+            val middle = (view.layout.getLineLeft(1) + view.layout.getLineRight(1)) / 2
+            expect(true, abs(middle - view.layout.width / 2f) < 2)
+        }
+        check("typed quotes, dashes and dots turn, and backspace right after takes one back") {
+            val view = editor("<p></p>")
+            Keyboard(view).commit("\"so\" -- it's...")
+            expect(EditorSave.Html("<p>“so” — it’s…</p>"), view.takeSave())
+            Keyboard(view).backspace()
+            expect(EditorSave.Html("<p>“so” — it’s...</p>"), view.takeSave())
         }
         check("a tap on a rule puts the caret after it, and backspace there deletes the rule") {
             val view = editor("<p>a</p><hr><p>b</p>")

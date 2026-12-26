@@ -94,7 +94,7 @@ class EditorBlocksViewTest {
             Keyboard(view).commit("---")
             press(Keyboard(view))
             Keyboard(view).commit("x")
-            assertEquals("<p>---x</p>", view.saved())
+            assertEquals("<p>—-x</p>", view.saved(), "the first two dashes were one by then")
         }
     }
 

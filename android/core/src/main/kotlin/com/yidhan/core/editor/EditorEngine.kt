@@ -217,6 +217,7 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         val oldStarts = old.starts()
         val newStarts = new.starts()
         fun same(i: Int, j: Int) = old.blocks[i] == new.blocks[j] && old.isParagraphSame(oldStarts, i, new, newStarts, j)
+        if (typed == null && oldStarts.size == newStarts.size && oldStarts.indices.all { same(it, it) }) return false
         val least = minOf(oldStarts.size, newStarts.size)
         var first = (0 until least).firstOrNull { !same(it, it) } ?: least
         var after = (0 until least - first).firstOrNull { !same(oldStarts.lastIndex - it, newStarts.lastIndex - it) } ?: (least - first)
@@ -226,16 +227,16 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         }
         // A paragraph that only came or went is written with one beside it, for the `\n` between.
         while (first + after >= least && least > 0) if (first > 0) first-- else if (after > 0) after-- else break
-        if (typed == null && first == 0 && after == 0 && oldStarts.size == newStarts.size && oldStarts.indices.all { same(it, it) }) return false
-        if (typed == null && old == new && old.blocks == new.blocks) return false
 
         val from = reach.start + oldStarts[first]
         val to = if (after == 0) reach.end else reach.end - (old.text.length - oldStarts[oldStarts.size - after]) - 1
         val target = new.paragraphs(newStarts, first, newStarts.size - after)
         val region = if (selection != null) history.capture(from, to).also { history.begin(selection, it) } else history.cover(from, to)
         val now = buffer.text.substring(from, to)
-        val prefix = now.commonPrefixWith(target.text).length
+        // Never half an emoji.
+        val prefix = now.commonPrefixWith(target.text).length.let { if (it > 0 && now[it - 1].isHighSurrogate()) it - 1 else it }
         val suffix = now.commonSuffixWith(target.text).length.coerceAtMost(minOf(now.length, target.text.length) - prefix)
+            .let { if (it > 0 && now[now.length - it].isLowSurrogate()) it - 1 else it }
         if (prefix + suffix < maxOf(now.length, target.text.length)) buffer.replace(from + prefix, to - suffix, target.text.substring(prefix, target.text.length - suffix))
         history.resize(region, target.text.length - now.length)
         buffer.setMarks(from, target.marks)
@@ -329,13 +330,16 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         }
         buffer.setMarks(change.start, marks)
         if (changesBlocks(change, prefix, removedEnd, inserted)) {
+            val keyboards = buffer.text.toString()
             // The word a correction takes the place of is gone already.
             val isSplit = if (change.corrects) changeBlocks(change, new, TextSelection(change.start), new, marks.getOrElse(prefix) { 0 })
             else changeBlocks(change, new, TextSelection(at, change.start + removedEnd), inserted, marks.getOrElse(prefix) { 0 })
             val caret = caretAfterTyping!!.start
             // Return that only took a block out of its list keeps no marks for the next letter.
             pending = kept?.takeIf { isSplit || inserted.isEmpty() }?.let { Pending(caret, it) }
-            if (inserted.isNotEmpty() && '\n' !in inserted && !runTypography(caret - inserted.length, caret)) runBlockRule(caret)
+            // The text is what the keyboard made it, so its caret is right too, wherever that is.
+            if (buffer.text.contentEquals(keyboards) || buffer.text.contentEquals("$keyboards\n")) caretAfterTyping = null
+            if (inserted.isNotEmpty() && '\n' !in inserted) runRules(caret - inserted.length, caret, isTyped = true)
             return true
         }
         // Each paragraph the change reached keeps its block.
@@ -359,7 +363,7 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         addTrailingParagraph()
         // Not after a correction, nor while the keyboard may still change the word.
         val isTyped = inserted.isNotEmpty() && !change.corrects && (removedEnd == prefix || !change.selection.isCaret)
-        if (inserted.isNotEmpty() && !(isTyped && runTypography(at, at + inserted.length))) runBlockRule(at + inserted.length)
+        if (inserted.isNotEmpty()) runRules(at, at + inserted.length, isTyped)
         return true
     }
 
@@ -407,7 +411,7 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
             }
         } ?: Outcome(reach.text, change.selection)
 
-        val isPlain = inserted.isEmpty() || rule == null && outcome.text.blocks.size > reach.text.blocks.size
+        val isPlain = rule == null && ('\n' !in inserted || outcome.text.blocks.size > reach.text.blocks.size)
         if (change.corrects) {
             region.length -= longer
             history.corrected(change.selection, region, change.start, new)
@@ -441,6 +445,12 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
 
     // Text that becomes something else
 
+    /** Smart typography goes first, as on the web. But three dashes that come at once are a rule, not a dash after a hyphen. */
+    private fun runRules(typed: Int, caret: Int, isTyped: Boolean) {
+        if (caret - typed > 1 && runBlockRule(caret)) return
+        if (!isTyped || !runTypography(typed, caret)) runBlockRule(caret)
+    }
+
     /** Whether a [BlockRule] may run on the text of a paragraph: not in code or a rule, and not when the letter [beside] the caret is code. */
     private fun canRunRule(block: EditorBlock, beside: Int) = block.holdsMarks && beside and CODE == 0
 
@@ -450,16 +460,17 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         return if (at < buffer.text.length) buffer.marks(at, at + 1)[0] else 0
     }
 
-    /** Runs the rule that the text before [caret], just typed, matches, as an undo step of its own. */
-    private fun runBlockRule(caret: Int) {
+    /** Runs the rule that the text before [caret], just typed, matches, as an undo step of its own. Returns whether there was one. */
+    private fun runBlockRule(caret: Int): Boolean {
         // The longest text that matches is short, but for the spaces before a `>`.
         val near = maxOf(0, caret - BlockRule.LONGEST)
         val start = (caret - 1 downTo near).firstOrNull { buffer.text[it] == '\n' }?.plus(1) ?: near
-        val rule = BlockRule.matching(buffer.text.substring(start, caret)) ?: return
-        if (start != buffer.paragraphStart(caret) || !canRunRule(buffer.block(start), besideCaret(start, caret))) return
-        val after = run(TextSelection(caret)) { runRule(rule, selection.from - (caret - start)) } ?: return
+        val rule = BlockRule.matching(buffer.text.substring(start, caret)) ?: return false
+        if (start != buffer.paragraphStart(caret) || !canRunRule(buffer.block(start), besideCaret(start, caret))) return false
+        val after = run(TextSelection(caret)) { runRule(rule, selection.from - (caret - start)) } ?: return false
         caretAfterTyping = after
         ruleEnd = after.start
+        return true
     }
 
     private fun TreeEdit.runRule(rule: BlockRule, start: Int): Boolean = when (rule) {
@@ -899,7 +910,9 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
             val content = slice.tree(buffer.links).content
             run(range) { if (content.singleOrNull()?.kind == NodeKind.RULE) replaceSelectionWithRule() else replaceSelection(TreeSlice.open(content)) }
         } ?: return TextSelection(range.end)
-        links.afterInsert(at, minOf(buffer.text.length, maxOf(at, at + buffer.text.length - length)))
+        // An empty paragraph before the selection can go with it, so the text can be shorter than [at].
+        val from = minOf(at, buffer.text.length)
+        links.afterInsert(from, (at + buffer.text.length - length).coerceIn(from, buffer.text.length))
         return if (buffer.block(buffer.paragraphStart(caret.start)) is EditorBlock.Rule) TextSelection(buffer.nextParagraph(caret.start) ?: caret.start) else caret
     }
 

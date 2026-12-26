@@ -48,7 +48,10 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
     }
 
     override fun block(start: Int): EditorBlock =
-        text.getSpans(start, start, BlockSpan::class.java).lastOrNull { text.getSpanStart(it) == start }?.block ?: EditorBlock.Paragraph()
+        text.getSpans(start, start, BlockSpan::class.java).lastOrNull { text.getSpanStart(it) == start }?.block
+            // Only a search of all the text misses none, whatever state Android's tree of spans is in.
+            ?: text.getSpans(0, text.length, BlockSpan::class.java).lastOrNull { text.getSpanStart(it) == start }?.block
+            ?: EditorBlock.Paragraph()
 
     override fun setBlock(start: Int, end: Int, block: EditorBlock) {
         changes++

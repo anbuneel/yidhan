@@ -84,6 +84,9 @@ internal object PasteHtmlReader {
         /** The tick of the item an `li` opened and nothing has filled yet, or null. */
         private var pendingItem: Boolean? = if (copy?.around?.lastOrNull() != null) copy.checked else null
 
+        /** The [pendingItem] held a list and no words of its own, so it is there only if some come. */
+        private var isItemOptional = false
+
         /** The walk is in a list and in no item of it. What comes then is an item of its own. */
         private var isBetweenItems = copy?.around?.lastOrNull() != null
         private var depth = 0
@@ -168,11 +171,14 @@ internal object PasteHtmlReader {
             close()
             val outer = places
             val wasBetween = isBetweenItems
+            val waiting = pendingItem
+            var isAlone = false
             if (place is ListLevel && (wasBetween || pendingItem != null)) {
                 // A list right in a list goes into the item before it. With none, and where an item has no words
                 // before it, the outer list is not there.
                 val isInItem = pendingItem == null && blocks.lastOrNull()?.block?.places?.let { it.shared(places) == places.size } == true
-                if (!isInItem) places = places.dropLast(1)
+                isAlone = !isInItem
+                if (isAlone) places = places.dropLast(1)
                 pendingItem = null
             } else {
                 startItem()
@@ -184,6 +190,11 @@ internal object PasteHtmlReader {
             close()
             isBetweenItems = wasBetween
             places = outer
+            // Words after that list are still the item's first ones. With none, it is no item.
+            if (isAlone && waiting != null) {
+                pendingItem = waiting
+                isItemOptional = true
+            }
         }
 
         private fun startItem() {
@@ -194,10 +205,12 @@ internal object PasteHtmlReader {
             // Tiptap's rule (`TaskItem.parseHTML`).
             pendingItem = list.isTask && element.hasAttr("data-checked") && element.attr("data-checked").let { it == "" || it == "true" }
             isBetweenItems = false
+            isItemOptional = false
             visit(element.childNodes(), styled(element, inherited))
             close()
             // An empty item is still an item.
-            fillItem()
+            if (isItemOptional) pendingItem = null else fillItem()
+            isItemOptional = false
             isBetweenItems = true
         }
 
@@ -223,6 +236,7 @@ internal object PasteHtmlReader {
         private fun openItem(align: NoteTextAlign?) {
             open = EditorBlock.Item(places, pendingItem ?: return, align)
             pendingItem = null
+            isItemOptional = false
         }
 
         private fun alignOf(element: Element) = declarations(element)["text-align"]?.let { value -> NoteTextAlign.entries.firstOrNull { it.name.lowercase() == value } }

@@ -25,9 +25,6 @@ import kotlinx.serialization.json.jsonPrimitive
  * whose note and result Android's editor can hold and whose steps it has.
  */
 class EditorListCorpusTest {
-    /** The web's result is one the editor can hold, but Android gives another. */
-    private val different = mapOf<String, String>()
-
     @Test
     fun `Android stores what the web stores`() {
         var run = 0
@@ -39,7 +36,7 @@ class EditorListCorpusTest {
             val iPhone = case["ios"]?.jsonObject?.takeIf { it.text("reason") != "outsideSubset" }
             val expected = iPhone?.text("stored") ?: case.text("storedAfterEdit")
             val name = case.text("name")
-            if (openNote(expected) !is NoteOpening.Editable || name in different) continue
+            if (openNote(expected) !is NoteOpening.Editable) continue
             val steps = case.list("steps")
             if (!steps.all(::isHere)) continue
             run++
@@ -55,7 +52,7 @@ class EditorListCorpusTest {
         }
         assertEquals("", failures.joinToString("\n"))
         println("Web edits replayed: $run")
-        assertTrue(run > 880, "only $run cases ran")
+        assertTrue(run > 1190, "only $run cases ran")
     }
 
     /** The arrows up and down are the text view's. */
@@ -92,8 +89,6 @@ class EditorListCorpusTest {
         }
     }
 
-    internal fun runAll(t: Typist, steps: List<JsonObject>) = steps.forEach { t.step(it) } // PROBE
-    internal fun pointOf(t: Typist) = t.point(t.selection.end) // PROBE
 
     private fun numbers(value: JsonElement) = value.jsonArray.map { it.jsonPrimitive.int }
 
