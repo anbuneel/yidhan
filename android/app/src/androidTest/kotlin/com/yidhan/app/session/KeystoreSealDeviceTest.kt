@@ -57,6 +57,7 @@ class KeystoreSealDeviceTest {
     @Test
     fun worksWhileThePhoneIsLocked() {
         val sealed = assertNotNull(seal.seal("fake"))
+        val resealed: String
         shell("locksettings set-pin $PIN")
         try {
             shell("input keyevent ${KeyEvent.KEYCODE_POWER}")
@@ -64,14 +65,17 @@ class KeystoreSealDeviceTest {
             assertEquals("fake", seal.open(sealed))
             // And with a key that is made now, after a refresh that found the old one broken.
             seal.forget()
-            assertEquals("again", seal.open(assertNotNull(seal.seal("again"))))
+            resealed = assertNotNull(seal.seal("again"))
+            assertEquals("again", seal.open(resealed))
             assertTrue(keyguard.isDeviceLocked, "the phone did not stay locked")
         } finally {
             shell("locksettings clear --old $PIN")
             shell("input keyevent ${KeyEvent.KEYCODE_WAKEUP}")
             shell("wm dismiss-keyguard")
         }
-        assertTrue(waitFor { !keyguard.isKeyguardLocked }, "the phone did not unlock for the next tests")
+        // A swipe screen can stay. No other test here needs it gone.
+        assertTrue(waitFor { !keyguard.isDeviceSecure }, "the PIN is still set")
+        assertEquals("again", seal.open(resealed), "the key went with the PIN")
     }
 
     private fun waitFor(isSo: () -> Boolean): Boolean {
