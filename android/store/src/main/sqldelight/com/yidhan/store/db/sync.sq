@@ -1,0 +1,45 @@
+import kotlin.Boolean;
+
+-- The server's version of a note in conflict, until the reader chooses. Ciphertext, like
+-- every table. When another device deleted the note, serverDeleted is 1 and there is no
+-- server version; otherwise all of it is there.
+CREATE TABLE noteConflicts (
+  noteId TEXT NOT NULL PRIMARY KEY CHECK (length(noteId) = 36 AND noteId = lower(noteId)),
+  serverDeleted INTEGER AS Boolean NOT NULL DEFAULT 0 CHECK (serverDeleted IN (0, 1)),
+  serverUpdatedAtRaw TEXT,
+  serverPinned INTEGER AS Boolean NOT NULL DEFAULT 0 CHECK (serverPinned IN (0, 1)),
+  serverDeletedAt TEXT,
+  serverDisplayUpdatedAt TEXT,
+  serverEncryptedPayload TEXT,
+  serverEncryptionIv TEXT,
+  serverEncryptionVersion INTEGER,
+  serverContentHash TEXT,
+  detectedAt INTEGER NOT NULL,
+  CHECK (serverDeleted = 1 OR (
+    serverUpdatedAtRaw IS NOT NULL AND
+    coalesce(serverEncryptedPayload, '') <> '' AND
+    coalesce(serverEncryptionIv, '') <> '' AND
+    serverEncryptionVersion IS NOT NULL AND
+    coalesce(serverContentHash, '') <> ''
+  )),
+  CHECK (serverDeleted = 0 OR (
+    serverUpdatedAtRaw IS NULL AND serverEncryptedPayload IS NULL AND
+    serverEncryptionIv IS NULL AND serverEncryptionVersion IS NULL AND serverContentHash IS NULL
+  ))
+);
+
+-- How far each table has been pulled. Moved only when a pull has read its table whole, never
+-- by a push: another device's write between the two would then be missed.
+CREATE TABLE pullCursors (
+  entity TEXT NOT NULL PRIMARY KEY CHECK (entity IN ('notes', 'tags')),
+  cursor INTEGER NOT NULL
+);
+
+-- One row: whether this device has the whole library (HYDRATION_META_KEY in offlineNotes.ts).
+CREATE TABLE hydration (
+  id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+  status TEXT NOT NULL CHECK (status IN ('never', 'in_progress', 'complete')),
+  lastHydratedAt INTEGER,
+  cacheVersion INTEGER NOT NULL,
+  updatedAt INTEGER NOT NULL
+);
