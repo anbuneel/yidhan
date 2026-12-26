@@ -114,6 +114,20 @@ UPDATE notes SET
   syncStatus = :syncStatus
 WHERE id = :id;
 
+-- What the reader chose for a note in conflict. The change that sends it is queued with this.
+
+-- This device's words stay. The version the reader saw is now the last one this device has seen, so
+-- the send asks again only when the server has moved on.
+keepWordsOver:
+UPDATE notes SET
+  syncStatus = 'pending', confirmedContentHash = :contentHash,
+  lastSyncedAt = :serverTime, serverUpdatedAt = :serverTime, serverUpdatedAtRaw = :serverTimeRaw
+WHERE id = :id;
+
+-- Another device deleted it for good, and it comes back.
+bringBack:
+UPDATE notes SET syncStatus = 'pending', deletedAt = NULL WHERE id = ?;
+
 -- What a pull brings.
 
 noteStatuses:

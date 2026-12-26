@@ -127,7 +127,7 @@ class LocalNoteDatabaseTest {
 
     /** The iPhone's tables, read from its migrations, so the two cannot drift apart unseen. */
     @Test
-    fun `the tables have the iPhone's columns, and the web's sentContentHash`() {
+    fun `the tables have the iPhone's columns, and two of the web's`() {
         val swift = File("../../ios/YidhanCore/Sources/YidhanStore/StoreSchema.swift").readText()
         val create = Regex("""CREATE TABLE (\w+) \(\n(.*?)\n\s*\) STRICT;""", RegexOption.DOT_MATCHES_ALL)
         val added = Regex("""ALTER TABLE (\w+) ADD COLUMN (\w+)""")
@@ -141,6 +141,7 @@ class LocalNoteDatabaseTest {
         assertEquals(7, expected.size)
         // The web's, which the iPhone does not have yet.
         expected.getValue("notes") += "sentContentHash"
+        expected.getValue("noteConflicts") += "dismissed"
         for ((table, columns) in expected) {
             assertEquals(columns, driver.column("PRAGMA table_info($table)", index = 1).mapTo(mutableSetOf()) { it!! }, table)
         }

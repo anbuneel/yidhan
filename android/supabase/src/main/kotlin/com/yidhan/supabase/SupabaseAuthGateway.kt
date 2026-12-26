@@ -10,6 +10,7 @@ import com.yidhan.core.session.OAuthRequest
 import com.yidhan.core.session.SignedInUser
 import com.yidhan.core.store.EditingPermission
 import com.yidhan.core.store.TestAccountSetting
+import com.yidhan.core.sync.LiveServer
 import com.yidhan.core.sync.NoteWriteServer
 import com.yidhan.core.sync.PullServer
 import com.yidhan.core.sync.SchemaVersionReader
@@ -24,8 +25,8 @@ import kotlinx.coroutines.withContext
 /**
  * [AuthGateway] over the Supabase auth server: email, Google and GitHub sign-in, sign-out, session
  * restore and a fresh read of the account. [metadataStore] and [accountSetupStore] are the
- * only ways to write to its metadata, [deletion] asks for its deletion, and [noteWriteServer]
- * writes the notes.
+ * only ways to write to its metadata, [deletion] asks for its deletion, [noteWriteServer]
+ * writes the notes, and [liveServer] hears of their changes.
  */
 class SupabaseAuthGateway internal constructor(
     configuration: SupabaseConfiguration,
@@ -41,6 +42,7 @@ class SupabaseAuthGateway internal constructor(
     private val api = AuthApi(configuration, engine)
     private val sessions = AuthSessions(api, storage, nowSeconds)
     private val clock = nowSeconds
+    private val sockets = KtorLiveConnector(engine, KtorLiveConnector.address(configuration))
 
     override val metadataReader: AccountMetadataReader = SupabaseMetadataReader(api, sessions)
 
@@ -65,6 +67,10 @@ class SupabaseAuthGateway internal constructor(
     /** Reads what changed in [userId]'s notes and tags, for the store. Null as for [noteWriteServer]. */
     fun pullServer(userId: LowercaseUuid, testAccount: TestAccountSetting): PullServer? =
         if (EditingPermission.allowsEditing(userId, testAccount)) SupabasePullServer(api, SyncRequests(sessions, userId)) else null
+
+    /** [userId]'s changes as they happen, for the store. Null as for [noteWriteServer]. */
+    fun liveServer(userId: LowercaseUuid, testAccount: TestAccountSetting): LiveServer? =
+        if (EditingPermission.allowsEditing(userId, testAccount)) SupabaseLiveServer(sockets, SyncRequests(sessions, userId)) else null
 
     override suspend fun restoreSession(): SignedInUser? {
         val stored = sessions.current() ?: return null

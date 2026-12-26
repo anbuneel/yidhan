@@ -62,6 +62,7 @@ class PullServerTest {
         "tags" to { tags(null) },
         "tags" to { tagIds() },
         "note_tags" to { tagLinks() },
+        "note_tags" to { tagLinks(noteId(1)) },
     )
 
     // Where it should not fire
@@ -96,7 +97,7 @@ class PullServerTest {
             val server = server(*tables)
             val puller = server.puller()
             server.before = { request ->
-                if (request.table == table && ("&or=" in request.line || "&id=gt" in request.line)) {
+                if (request.table == table && ("&or=" in request.line || "&id=gt" in request.line || "&tag_id=gt" in request.line)) {
                     server.before = {}
                     server.script(table, trouble)
                 }
@@ -144,6 +145,22 @@ class PullServerTest {
             ),
             server.lines.drop(1),
         )
+        assertEquals(emptyList(), server.violations)
+    }
+
+    @Test
+    fun `one note, and the links of one note, are read alone`() = runBlocking {
+        val server = server(
+            "notes" to listOf(note(1, 1), note(2, 2)),
+            "note_tags" to (1..1200).map { link(1, it) }.shuffled() + link(2, 1),
+        )
+        val puller = server.puller()
+        assertEquals(noteId(2), puller.note(noteId(2))?.id)
+        assertNull(puller.note(noteId(3)))
+        assertEquals(1200, puller.tagLinks(noteId(1)).toSet().size)
+        assertEquals(listOf(noteId(1).value), puller.tagLinks(noteId(2)).map { it.tagId })
+        assertEquals("GET /rest/v1/notes?select=*&id=eq.${noteId(2)}", server.lines[1])
+        assertEquals("GET /rest/v1/note_tags?select=note_id,tag_id&note_id=eq.${noteId(1)}&order=tag_id.asc&limit=1000&tag_id=gt.${noteId(1000)}", server.lines[4])
         assertEquals(emptyList(), server.violations)
     }
 
