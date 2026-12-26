@@ -551,8 +551,12 @@ struct OAuthRecordingTests {
 
         harness.web.behaviour = .signIn(email: second.email)
         let flowB = Task { await harness.session.signIn(with: .github) }
-        // B is waiting in the gateway: A still runs.
-        try? await Task.sleep(for: .milliseconds(100))
+        // B is waiting in the gateway: A still runs. Not a fixed time: on a busy machine B
+        // had not reached the gateway yet, and the cancel below came too early for it.
+        for _ in 0..<1_000 where !harness.gateway.oauthFlows.hasWaitingFlow {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(harness.gateway.oauthFlows.hasWaitingFlow)
         #expect(harness.web.authorizeURLs.count == 1)
         await harness.session.signOut()
 
