@@ -119,15 +119,23 @@ test.describe('Authentication', () => {
       await expect(page.getByRole('button', { name: /send.*reset.*link/i })).toBeVisible();
     });
 
-    testWithCredentials('sends reset email', async ({ page }) => {
+    // Answered here, not by Supabase: a real one sends an email on every run and retry, and
+    // the project's email limit then refuses the next.
+    test('sends reset email', async ({ page }) => {
+      const requested: unknown[] = [];
+      await page.route('**/auth/v1/recover**', async (route) => {
+        if (route.request().method() === 'POST') requested.push(route.request().postDataJSON()?.email);
+        await route.fulfill({ json: {}, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } });
+      });
       await page.getByRole('button', { name: /sign in/i }).click();
       await page.getByRole('button', { name: /forgot.*password/i }).click();
 
-      await page.getByRole('textbox', { name: /email/i }).fill(TEST_USER.email);
+      await page.getByRole('textbox', { name: /email/i }).fill('writer@example.test');
       await page.getByRole('button', { name: /send.*reset.*link/i }).click();
 
-      // Should show success message
-      await expect(page.getByText(/check.*email|sent/i)).toBeVisible({ timeout: 10000 });
+      // The whole sentence: the landing page behind the dialog also mentions email.
+      await expect(page.getByText('Check your email for a password reset link!')).toBeVisible({ timeout: 10000 });
+      expect(requested).toEqual(['writer@example.test']);
     });
   });
 
