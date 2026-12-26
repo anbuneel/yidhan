@@ -8,6 +8,7 @@ import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.export.AccountExportDetails
 import com.yidhan.core.export.AccountLetter
 import com.yidhan.core.library.Library
+import com.yidhan.core.session.AccountData
 import com.yidhan.core.session.AccountDeletionGateway
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.AuthGateway
@@ -55,8 +56,9 @@ fun testSession(
     scope: CoroutineScope,
     gateway: AuthGateway = AccountGateway(account),
     biometrics: BiometricStore? = null,
+    accountData: () -> AccountData? = { null },
     now: () -> Duration,
-) = AppSession(gateway, scope, PassphraseUnlock(vaultDerivation)::unlock, now, { vaultDerivation }, biometrics = biometrics)
+) = AppSession(gateway, scope, PassphraseUnlock(vaultDerivation)::unlock, now, { vaultDerivation }, biometrics = biometrics, accountData = accountData)
 
 /** What the library's screens need beside it, with the settings in [stored]. */
 fun testTools(library: Library, stored: MutableMap<String, String> = mutableMapOf(), notes: SyncedNotes? = null): LibraryTools {

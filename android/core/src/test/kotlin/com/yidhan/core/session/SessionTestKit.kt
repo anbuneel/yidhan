@@ -147,10 +147,13 @@ class SessionHarness(val scope: CoroutineScope, val gateway: FakeAuthGateway, va
     /** The reader's auto-lock choice. Null: never. */
     var autoLockAfter: (LowercaseUuid) -> Duration? = { AppSession.DEFAULT_AUTO_LOCK }
 
+    /** The notes on this phone. Null: none are kept. */
+    var accountData: AccountData? = null
+
     val session = AppSession(gateway, scope, ::unlock, { time }, {
         beforeDerivation()
         vaultDerivation
-    }, { autoLockAfter(it) }, oauthRequest, biometrics)
+    }, { autoLockAfter(it) }, oauthRequest, biometrics, { accountData })
     val state get() = session.state.value
     val screen get() = state.screen
     val heldKeys: MasterKey? get() = session.keyHolder.keys

@@ -46,8 +46,9 @@ class LocalStoreException(val reason: Reason) : Exception(reason.name) {
  * in `src/lib/offlineDb.ts`). Ciphertext only: nothing decrypted is handed to SQLite, so its
  * journal cannot hold any either.
  *
- * Each user has their own file. A second user on the phone sees none of the first one's rows, and
- * the first one's queued changes are there when they come back.
+ * Each user has their own file. A second user on the phone sees none of the first one's rows. A
+ * sign-out deletes the file. When a session ended by itself, the queued changes are there when that
+ * user comes back.
  */
 class LocalNoteDatabase internal constructor(
     override val userId: LowercaseUuid,
@@ -157,6 +158,14 @@ class LocalNoteDatabase internal constructor(
 
         /** Android reads rows through a window of 2 MB, and throws at a longer one. A note at the web's limits takes up to about 4 MB. */
         private const val LONGEST_ROW_BYTES = 8L * 1024 * 1024
+
+        /** Whether [userId] has a file here. Reads nothing in it. */
+        fun exists(context: Context, userId: LowercaseUuid): Boolean = context.getDatabasePath(fileName(userId)).exists()
+
+        /** Deletes [userId]'s file and its journal, for a user who may not edit any more too. Close it first. */
+        fun delete(context: Context, userId: LowercaseUuid) {
+            context.deleteDatabase(fileName(userId))
+        }
 
         internal fun fileName(userId: LowercaseUuid) = "notes-$userId.sqlite"
 

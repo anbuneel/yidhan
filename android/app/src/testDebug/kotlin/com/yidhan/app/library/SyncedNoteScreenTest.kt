@@ -42,6 +42,9 @@ import com.yidhan.core.library.ServerNoteRow
 import com.yidhan.core.library.noteId
 import com.yidhan.core.notehtml.HeadingLevel
 import com.yidhan.core.notehtml.ReadOnlyReason
+import com.yidhan.core.session.SignInCopy
+import com.yidhan.core.session.SignOutCopy
+import com.yidhan.core.session.UnsentWork
 import com.yidhan.core.share.NoteShareCopy
 import java.io.File
 import kotlin.test.AfterTest

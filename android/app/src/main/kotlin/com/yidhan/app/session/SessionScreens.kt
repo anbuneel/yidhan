@@ -14,12 +14,15 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.yidhan.app.LogoMark
 import com.yidhan.app.biometric.BiometricButton
 import com.yidhan.core.session.BiometricOffer
 import com.yidhan.core.session.OAuthProvider
 import com.yidhan.core.session.SignInCopy
+import com.yidhan.core.session.SignOutCopy
 import com.yidhan.core.session.UnlockCopy
+import com.yidhan.core.session.UnsentWork
 
 // The sign-in and unlock screens. Each takes plain values and functions, so the debug gallery
 // can show any state without a server. `SessionRoot` binds them to the session.
@@ -105,6 +108,18 @@ fun UnlockScreen(
 }
 
 /** The account has a vault and no passphrase of its own, which this app cannot set up. */
+/** Before a sign-out that would lose something. Back, and a tap beside it, cancel. */
+@Composable
+internal fun SignOutQuestion(work: UnsentWork, onSignOut: () -> Unit, onCancel: () -> Unit) =
+    Dialog(onCancel) { SignOutQuestionCard(work, onSignOut, onCancel) }
+
+@Composable
+internal fun SignOutQuestionCard(work: UnsentWork, onSignOut: () -> Unit, onCancel: () -> Unit) = SessionCard(SignOutCopy.TITLE, SignOutCopy.body(work)) {
+    // Cancel is the filled one: it loses nothing.
+    SessionPrimaryButton(SignOutCopy.CANCEL, onCancel, Modifier.padding(bottom = 8.dp))
+    SessionQuietButton(SignOutCopy.ANYWAY, onSignOut)
+}
+
 @Composable
 fun NeedsWebSetupScreen(onSignOut: () -> Unit) = SessionSheet {
     SessionTitle(UnlockCopy.NOT_SET_UP_TITLE, Modifier.padding(bottom = 8.dp))

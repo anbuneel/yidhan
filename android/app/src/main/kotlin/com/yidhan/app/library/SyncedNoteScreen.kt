@@ -44,10 +44,9 @@ import com.yidhan.app.editor.FailedSaveBanner
 import com.yidhan.app.editor.NoteEditor
 import com.yidhan.app.editor.OpenNote
 import com.yidhan.app.editor.rememberOpenNote
-import com.yidhan.app.session.SessionBody
+import com.yidhan.app.session.SessionCard
 import com.yidhan.app.session.SessionPrimaryButton
 import com.yidhan.app.session.SessionQuietButton
-import com.yidhan.app.session.SessionTitle
 import com.yidhan.app.share.SharedWords
 import com.yidhan.app.theme.Theme
 import com.yidhan.core.editor.NoteSaveCopy
@@ -70,7 +69,8 @@ internal fun SyncedNote(
     share: @Composable (words: () -> SharedWords) -> Unit,
 ) = key(note.id) {
     val readings = notes.readings
-    val view by produceState<NoteView?>(null, readings) { value = notes.read(note.id) }
+    val opening = remember { readings }
+    val view by produceState<NoteView?>(null, readings) { value = notes.read(note.id, isOpening = readings == opening) }
     when (val shown = view) {
         // Being read. A gone note has nothing to show either.
         null -> Page(onClose) {}
@@ -162,13 +162,7 @@ internal fun NoteNotice(text: String) = Hint(text, Modifier.fillMaxWidth().backg
 /** Leaving while the words on screen are not saved. A tap beside it, and Back, stay. */
 @Composable
 internal fun LeaveQuestion(onCopy: () -> Unit, onLeave: () -> Unit, onStay: () -> Unit) = Dialog(onStay) {
-    val shape = RoundedCornerShape(12.dp)
-    Column(
-        Modifier.widthIn(max = 400.dp).clip(shape).background(Theme.colors.bgPrimary).border(1.dp, Theme.colors.glassBorder, shape)
-            .verticalScroll(rememberScrollState()).padding(24.dp),
-    ) {
-        SessionTitle(NoteSaveCopy.LEAVE_TITLE, Modifier.padding(bottom = 8.dp))
-        SessionBody(NoteSaveCopy.LEAVE_BODY, Modifier.padding(bottom = 24.dp))
+    SessionCard(NoteSaveCopy.LEAVE_TITLE, NoteSaveCopy.LEAVE_BODY) {
         SessionPrimaryButton(NoteSaveCopy.LEAVE_COPY, onCopy, Modifier.padding(bottom = 8.dp))
         SessionQuietButton(NoteSaveCopy.LEAVE_ANYWAY, onLeave)
         SessionQuietButton(NoteSaveCopy.STAY, onStay)

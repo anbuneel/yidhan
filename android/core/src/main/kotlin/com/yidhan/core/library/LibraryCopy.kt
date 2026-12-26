@@ -56,6 +56,11 @@ object LibraryCopy {
     const val EDITING_OFF = "A database update is pending, so notes cannot be changed for now."
     const val IN_TRASH = "This note was moved to Faded notes on another device. What you write here is saved there."
 
+    /** After a lock with a full disk (`KeptDraftCopy` on the iPhone). */
+    const val LOST_TITLE = "Some words could not be kept"
+    const val LOST_BODY = "Words from the last session could not be saved or kept before the app locked."
+    const val LOST_DISMISS = "OK"
+
     fun lockedSaved(relative: String) = "Last saved $relative"
 
     fun failureTitle(failure: LibraryFailure) = when (failure) {

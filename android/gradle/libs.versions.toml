@@ -17,6 +17,8 @@ androidxBiometric = "1.4.0"
 androidxBrowser = "1.10.0"
 androidxCore = "1.20.0"
 androidxTestRunner = "1.7.0"
+# Sends queued changes once the app is in the background.
+androidxWork = "2.12.0"
 # Argon2id on the phone. CI checks it on emulators (NativeArgon2Test).
 argon2kt = "1.6.0"
 composeBom = "2026.12.00"
@@ -39,6 +41,8 @@ androidx-browser = { module = "androidx.browser:browser", version.ref = "android
 androidx-core = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
 androidx-lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "lifecycle" }
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidxTestRunner" }
+androidx-work-runtime = { module = "androidx.work:work-runtime", version.ref = "androidxWork" }
+androidx-work-testing = { module = "androidx.work:work-testing", version.ref = "androidxWork" }
 argon2kt = { module = "com.lambdapioneer.argon2kt:argon2kt", version.ref = "argon2kt" }
 bouncycastle-provider = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }

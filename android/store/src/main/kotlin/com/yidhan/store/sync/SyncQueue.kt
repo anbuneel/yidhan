@@ -75,6 +75,21 @@ fun LocalNoteDatabase.queueCounts(): QueueCounts = tables.transactionWithResult 
     QueueCounts(count(QueueStatus.PENDING), count(QueueStatus.BLOCKED))
 }
 
+/** What the server does not have, for the question before a sign-out (`UnsentWorkCount.swift`). */
+class Unsent(
+    /** Each with a change that waits or is blocked, its own or to its tags, or in conflict. */
+    val notes: Set<LowercaseUuid>,
+    val hasTagChanges: Boolean,
+)
+
+/** Reads ids only. */
+fun LocalNoteDatabase.unsent(): Unsent = tables.transactionWithResult {
+    fun queued(type: QueueEntityType) = tables.syncQueueQueries.queuedIds(type).executeAsList()
+    val notes = queued(QueueEntityType.NOTE) + queued(QueueEntityType.NOTE_TAG).map { it.substringBefore(':') } +
+        tables.notesQueries.unsyncedIds().executeAsList()
+    Unsent(notes.mapTo(mutableSetOf(), ::storedId), queued(QueueEntityType.TAG).isNotEmpty())
+}
+
 /**
  * Blocks each change made over 24 hours ago that has failed 3 times or more, so it shows as stuck
  * and not as waiting. Never a create. Returns how many.

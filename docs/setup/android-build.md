@@ -221,10 +221,18 @@ It is empty in the repo and in CI, so a CI build edits for nobody. `EditingPermi
 `core/store` holds the check and the switch for every account, which is off. The local store
 asks it again before it opens a file and before every write.
 
-That account's library is read from the local store (`SyncedNotes` in `app/library`). A sync fills
-it after the unlock and on **Refresh**, and each save is sent at once. There is no sync in the
-background, on reconnect or by the clock yet. Every other account reads the server and stores
-nothing.
+That account's library is read from the local store. `SyncedNotes` in `app/library` has the list of
+what syncs, and when. While the app is open and online, changes from other devices show by
+themselves. In the background and while locked, `SendWorker` sends what waits, through WorkManager.
+Every other account reads the server, stores nothing and has nothing sent.
+
+**Sign out** deletes that account's files from the phone: `notes-<user id>.sqlite` and
+`kept-words-<user id>`. When something in them is not on the server, it asks first. A session the
+server ended, and a request to delete the account, ask nothing, so they keep whatever was not sent.
+
+An account set up on Android gets the two starter notes only if it may edit. Until the switch is on,
+that is the test account alone. Every other account ends its setup with an empty library, and the
+last step says nothing of starter notes. It does not get them later either.
 
 ### Try editing on an emulator
 
@@ -248,6 +256,89 @@ nothing.
    those words.
 9. Edit the same note in airplane mode and on the web, then refresh with the network back. Opening
    the note asks which version to keep. The other one becomes a note of its own.
+
+### The two-device test
+
+The owner decides on the editing switch after this test. It takes an emulator and the web app in a
+desktop browser, both signed in to one test account. Never use your real account. Use made-up text
+only. Not run yet: write the date and what failed under each part.
+
+Set up:
+
+1. Make a test account on the web, and a second one for part 6. Put three notes in the first, with
+   no links, quotes or checklists: the Android editor may not keep those yet.
+2. Do steps 1 and 2 of **Try editing on an emulator**, with the first account's user id. Use an API 37
+   image. If you have time, do parts 1 and 4 again on API 28.
+3. Airplane mode is in the emulator's own quick settings: swipe down from the top. `adb` is in the
+   SDK's `platform-tools` folder.
+
+Part 1, offline edit:
+
+1. On the emulator, open a note and wait for **Synced**.
+2. Turn on airplane mode and edit the note. It says **Saved here**, and never **Synced**.
+3. Turn airplane mode off and touch nothing else. Within a few seconds the note says **Synced**.
+4. Reload the web. The note has the emulator's words, with the same paragraphs, lists, headings, bold
+   and italic. Open and close it on the web without an edit: nothing changes on the emulator.
+5. If you have an iPhone build for the same account, open the note there too. The words are the same.
+
+Part 2, live:
+
+1. Leave the emulator's library open. On the web, make a note, edit it and fade it. Each change shows
+   on the emulator within a few seconds, with no refresh.
+2. Open a note on the emulator and type nothing. Edit it on the web: the emulator shows the web's
+   words.
+3. Type in it on the emulator, and before it says **Saved here** edit it on the web. The emulator's
+   words stay on screen, and then it asks which version to keep.
+
+Part 3, both sides offline:
+
+1. Open the same note on both. Turn on airplane mode, and take the web offline (browser dev tools,
+   Network, Offline).
+2. Write different words on each. Bring the web back first and let it sync, then the emulator.
+3. The emulator asks which version to keep. Choose **Not now**. Wait two minutes in the library: it
+   does not ask again.
+4. Lock and unlock. It asks again. Keep the emulator's version. The web's version is a note of its own,
+   on both sides.
+5. Do it once more and keep both.
+
+Part 4, in the background:
+
+1. Turn on airplane mode, edit a note and press Home. Run `adb shell am kill com.yidhan.app`: Android
+   ends the app as it does when it needs the memory. (`force-stop` is another thing. It also stops
+   everything the app has planned.)
+2. Turn airplane mode off and do not open the app. Within a minute or two the edit is on the web. It
+   can take longer, because Android chooses the moment.
+3. Open the app. It asks for the passphrase as always, and the note says **Synced**. There is one copy
+   of it on both sides.
+4. Do it again, but choose **Lock now** before Home. The edit still arrives.
+
+Part 5, first contact with the real server:
+
+1. Choose **Refresh** and lock at once. Unlock. Nothing is there twice, and new edits still sync.
+2. Leave the app open and idle for ten minutes, then edit a note on the web. It shows within a few
+   seconds, or within a minute if the live connection had dropped.
+3. If the account has more than 1,000 notes, all of them are there after the first unlock.
+
+Part 6, sign out:
+
+1. With nothing unsent, sign out. It asks nothing.
+2. Sign in again, turn on airplane mode, edit a note and sign out. It says that one note has changes.
+   **Cancel** keeps you signed in, with the edit there.
+3. Sign out again and choose **Sign out anyway**. Turn airplane mode off, sign in and unlock: the note
+   is as the web has it.
+4. Run `adb shell run-as com.yidhan.app ls databases files` after a sign-out. No name has the account's
+   user id in it.
+5. Sign in as the second account. It shows none of the first one's notes, and cannot edit.
+
+Part 7, a new account:
+
+1. Sign up on the web with a third address, and stop before you choose a passphrase. Put its user id in
+   `local.properties` in place of the first, and run the app again.
+2. Sign in on the emulator and finish the setup. The last step says that a few starter notes are
+   waiting. Both are in the library, with the welcome pinned, and on the web.
+
+If all of it passed, `EditingPermission.realAccountsMayEdit` can be turned on. `EditingPermissionTest`
+pins it, and changes in the same commit.
 
 ## Local tables
 
