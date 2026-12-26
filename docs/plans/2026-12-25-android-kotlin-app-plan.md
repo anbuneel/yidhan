@@ -269,16 +269,16 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K6-2 | Google and GitHub sign-in | Opus, medium | PR | SDK | K3-1 | done, #437 |
 | K6-3 | Sign in with Apple through the web flow | Opus, medium | PR | SDK | K6-2 | todo |
 | K6-4 | Account setup on the phone; deletion request and cancel | Opus, high | PR | SDK | K6-1 | done, #437 |
-| K7-1 | Tags, pin, delete, trash | Opus, medium | Direct after review | SDK | K5-5 | running |
+| K7-1 | Tags, pin, delete, trash | Opus, medium | Direct after review | SDK | K5-5 | done, #452 |
 | K7-2 | Search | Opus, medium | Direct after review | SDK | K3-2 | done, #437 |
 | K7-3 | Letters | Opus, high | PR | SDK | K5-5 | running |
 | K7-4 | JSON export, share as PDF, print, settings, the List view | Opus, medium | Direct after review | SDK | K3-2 | done, #437 |
 | K8-1 | Nested bullet and numbered lists | Opus, medium | PR | SDK | K4-4 | done, #446 |
 | K8-2 | Checklists | Opus, medium | PR | SDK | K8-1 | done, #449 |
-| K8-3 | Underline, strikethrough, inline code, highlight, links | Opus, medium | PR | SDK | K8-2 | running |
-| K8-4 | Quotes, code blocks, rules | Opus, medium | PR | SDK | K8-3 | todo |
+| K8-3 | Underline, strikethrough, inline code, highlight, links | Opus, medium | PR | SDK | K8-2 | done, #451 |
+| K8-4 | Quotes, code blocks, rules | Opus, medium | PR | SDK | K8-3 | running |
 | K8-5 | Alignment and long list items | Opus, medium | PR | SDK | K8-4 | todo |
-| K9-1 | Encrypted `.yidhan` backups | Opus, high | PR | SDK | K5-5, K2-3 | todo |
+| K9-1 | Encrypted `.yidhan` backups | Opus, high | PR | SDK | K5-5, K2-3 | running |
 | K9-2 | Markdown export and the full account backup | Opus, medium | PR | SDK | K7-4 | done, #443 |
 | K10-1 | Biometric unlock | Opus, high | PR | device | K3-1 | done, #437 |
 | K11-1 | Data safety answers, device checklist, listing | Sonnet, medium | Direct | cloud | K5-5, K6-4, K7-1, K7-3, K10-1 | todo |
