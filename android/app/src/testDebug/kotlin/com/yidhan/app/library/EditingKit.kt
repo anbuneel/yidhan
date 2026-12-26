@@ -11,6 +11,7 @@ import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.library.Library
 import com.yidhan.core.library.LibraryRows
 import com.yidhan.core.library.LibraryState
+import com.yidhan.core.library.PulledRows
 import com.yidhan.core.library.ServerNoteRow
 import com.yidhan.core.library.ServerNoteTagRow
 import com.yidhan.core.library.ServerTagRow
@@ -237,14 +238,14 @@ class EditingApp(
     var serverReads = 0
 
     /** What that way reads. */
-    var readOnly = rows.two()
+    var readOnly: () -> PulledRows = { rows.two() }
     val session: AppSession = testSession(account, scope, gateway, accountData = { notes }) { 5.seconds }
     val notes: SyncedNotes = SyncedNotes(
         context, session.keyHolder, TestAccountSetting(account.userId.takeIf { mayEdit }), scope,
         { SyncServers(server, server, server) }, { schema.also { schemaReads++ } }, ::isOnline,
         isSignedIn = { session.state.value.user?.id == it }, sends,
     )
-    val library = Library(session, { serverReads++; readOnly }, scope, device = notes).also { notes.library = it }
+    val library = Library(session, { serverReads++; readOnly() }, scope, device = notes).also { notes.library = it }
     val shown get() = library.state.value as LibraryState.Loaded
     val titles get() = shown.notes.map { it.opened?.text?.title }
 

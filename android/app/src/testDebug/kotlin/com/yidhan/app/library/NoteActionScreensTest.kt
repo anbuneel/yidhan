@@ -132,7 +132,7 @@ class NoteActionScreensTest {
     fun `a real account sees no control that writes, and its tag filter only filters`() {
         app = EditingApp(mayEdit = false)
         val (one, two) = app.rows.two().notes
-        app.readOnly = PulledRows(listOf(one, two), listOf(ServerTagRow("w", "Work"), ServerTagRow("u", "Unused")), listOf(ServerNoteTagRow(two.id.value, "w")))
+        app.readOnly = { PulledRows(listOf(one, two), listOf(ServerTagRow("w", "Work"), ServerTagRow("u", "Unused")), listOf(ServerNoteTagRow(two.id.value, "w"))) }
         show()
         word("Work").performClick().assertIsSelected()
         gone("First fake note")

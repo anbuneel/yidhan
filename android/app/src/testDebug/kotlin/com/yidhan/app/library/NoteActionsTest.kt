@@ -85,8 +85,10 @@ class NoteActionsTest {
         assertTrue(open.saver.flush())
         app.until { here(number)!!.syncStatus == SyncStatus.CONFLICT }
         notes.left(open)
-        app.library.close()
+        // The end of the send opens the conflict by itself.
+        app.pass()
         app.wait { assertIs<NoteView.InConflict>(notes.read(noteId(number))).conflicts.dismiss(noteId(number)) }
+        app.library.close()
     }
 
     // Where nothing may change
