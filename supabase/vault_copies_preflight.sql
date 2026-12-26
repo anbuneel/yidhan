@@ -102,7 +102,7 @@ SELECT
   e.revision,
   -- Names only. `vault` is compared field by field when both sides are objects.
   CASE WHEN e.other IS NOT NULL THEN (
-    SELECT string_agg(d.name, ', ' ORDER BY d.name) FROM (
+    SELECT string_agg(d.name, ', ' ORDER BY d.name COLLATE "C") FROM (
       SELECT k.key AS name
       FROM jsonb_object_keys(e.fields || e.other) AS k(key)
       WHERE e.fields -> k.key IS DISTINCT FROM e.other -> k.key
