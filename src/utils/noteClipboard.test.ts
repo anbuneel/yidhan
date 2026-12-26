@@ -22,6 +22,10 @@ describe('htmlToPlainText layout', () => {
     ['a quote', '<blockquote><p>One</p><p>Two<br>Three</p></blockquote><p>x</p>', '> One\n> Two\n> Three\nx'],
     ['a list in a quote', '<blockquote><ul><li><p>a</p></li></ul></blockquote>', '> • a'],
     ['code, blank lines and all', '<pre><code>a\n\n\n  b</code></pre><p>x</p>', 'a\n\n\n  b\nx'],
+    // The Markdown importer writes items and quotes with no paragraph inside.
+    ['tasks with bare text', '<ul data-type="taskList"><li data-type="taskItem" data-checked="false">Todo</li><li data-type="taskItem" data-checked="true">Done</li></ul>', '[ ] Todo\n[x] Done'],
+    ['a numbered list with bare text', '<ol><li>First</li><li>Second</li></ol>', '1. First\n2. Second'],
+    ['a quote with bare text', '<blockquote>Quote</blockquote>', '> Quote'],
     ['a rule', '<p>a</p><hr><p>b</p>', 'a\n---\nb'],
     ['whitespace between tags', '<p>a</p>\n<ul>\n<li>b</li>\n<li>c</li>\n</ul>\n', 'a\n• b\n• c'],
     ['words outside any block', 'a <em>b</em><p>c</p>d', 'a b\nc\nd'],

@@ -30,11 +30,12 @@ same HTML more than once.
 
 **Decision:**
 
-- `src/test/setup.ts` drops the listeners of parsed documents. Nothing sends events to those documents.
+- `src/test/setup.ts` drops a window listener only while a document is being parsed or made. Those are jsdom's
+  own, and nothing sends events to such a document.
 - The note corpora load each distinct HTML once. The byte check still reads every case.
 - A test goes when it cannot fail, repeats another in the same suite, tests a framework, or only checks that
   removed copy or UI is still gone. "Should not fire" tests of live features stay. So do the vectors, and any
-  test of encryption, sync, auth or account deletion that can fail.
+  test that guards encryption, sync, auth behaviour or account deletion and can fail.
 
 **Rejected:**
 

@@ -184,11 +184,13 @@ describe('temporalGrouping', () => {
       );
 
     describe('chapter basis', () => {
-      it('groups by last edited when no arrangement is given', () => {
-        // Existing callers pass nothing; the library must behave exactly as before.
+      it.each([
+        ['no arrangement is given', undefined],
+        ['the basis is "updated"', { basis: 'updated' as const }],
+      ])('groups by last edited when %s', (_name, arrangement) => {
         const revived = createMockNoteWithDate(40, { updatedAt: new Date('2024-01-15T09:00:00') });
 
-        const result = groupNotesByChapter([revived]);
+        const result = groupNotesByChapter([revived], arrangement);
 
         expect(result.map((c) => c.key)).toEqual(['thisWeek']);
       });

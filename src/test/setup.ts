@@ -16,15 +16,26 @@ if (!globalThis.crypto?.subtle) {
 // to the one test window. `DOMParser` makes a document, so every `sanitizeHtml` call left nine
 // more behind, and adding one scans all the others: the note corpora spent most of their time
 // there. The listeners only record the last focus, key or mouse event for that document's
-// `:focus-visible` and `:active`. No event reaches a parsed document, so its listeners are
-// dropped. The page's own were added before this file runs, and stay. jsdom 29 fixes this but
-// writes `<` in a link address as `&lt;`, which the note HTML corpora do not hold.
-const SELECTOR_ENGINE_HANDLERS = new Set(['_handleFocusEvent', '_handleKeyboardEvent', '_handleMouseEvent']);
+// `:focus-visible` and `:active`, and no event reaches a parsed document. So a listener added
+// to the window while a document is being made is dropped. Our code never runs at that moment.
+// jsdom 29 fixes this but writes `<` in a link address as `&lt;`, which the note HTML corpora
+// do not hold.
+let makingDocument = false;
+function whileMakingDocument<Args extends unknown[], Result>(make: (...args: Args) => Result) {
+  return function (this: unknown, ...args: Args): Result {
+    makingDocument = true;
+    try {
+      return make.apply(this, args);
+    } finally {
+      makingDocument = false;
+    }
+  };
+}
+DOMParser.prototype.parseFromString = whileMakingDocument(DOMParser.prototype.parseFromString);
+DOMImplementation.prototype.createHTMLDocument = whileMakingDocument(DOMImplementation.prototype.createHTMLDocument);
 const addWindowListener = window.addEventListener;
 window.addEventListener = function (this: Window, ...args: Parameters<typeof addWindowListener>) {
-  const listener = args[1];
-  if (typeof listener === 'function' && SELECTOR_ENGINE_HANDLERS.has(listener.name)) return;
-  addWindowListener.apply(this, args);
+  if (!makingDocument) addWindowListener.apply(this, args);
 } as typeof window.addEventListener;
 
 /**

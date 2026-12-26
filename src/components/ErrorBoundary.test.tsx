@@ -42,6 +42,8 @@ describe('ErrorBoundary', () => {
     );
     expect(screen.getByText('Something went wrong')).toBeInTheDocument();
     expect(screen.getByText(/We're sorry/)).toBeInTheDocument();
+    // The app mounts the boundary with no `onReload`; the button must show then too.
+    expect(screen.getByRole('button', { name: /refresh/i })).toBeInTheDocument();
   });
 
   it('displays error message in details', () => {
