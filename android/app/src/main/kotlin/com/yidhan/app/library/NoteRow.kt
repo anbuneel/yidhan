@@ -1,7 +1,6 @@
 package com.yidhan.app.library
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -33,14 +31,14 @@ import java.time.Instant
  * result has its [match] marked, as on a card.
  */
 @Composable
-internal fun NoteRow(note: LibraryNote, now: Instant, isLast: Boolean, onOpen: () -> Unit, onRetry: () -> Unit, match: SearchMatch? = null) = Column {
+internal fun NoteRow(note: LibraryNote, now: Instant, isLast: Boolean, onOpen: () -> Unit, onRetry: () -> Unit, match: SearchMatch? = null, onMenu: (() -> Unit)? = null) = Column {
     val opened = note.opened
-    if (opened == null) LockedNote(note, now, onRetry, Modifier.padding(vertical = 14.dp)) else OpenRow(note, opened, now, match, onOpen)
+    if (opened == null) LockedNote(note, now, onRetry, Modifier.padding(vertical = 14.dp)) else OpenRow(note, opened, now, match, onOpen, onMenu)
     if (!isLast) Box(Modifier.fillMaxWidth().height(1.dp).background(Theme.colors.glassBorder))
 }
 
 @Composable
-private fun OpenRow(note: LibraryNote, opened: LibraryNote.Opened, now: Instant, match: SearchMatch?, onOpen: () -> Unit) {
+private fun OpenRow(note: LibraryNote, opened: LibraryNote.Opened, now: Instant, match: SearchMatch?, onOpen: () -> Unit, onMenu: (() -> Unit)?) {
     val colors = Theme.colors
     val (title, text) = searched(opened.preview, match)
     // At the largest text sizes the date goes under the title, so neither is squeezed.
@@ -48,7 +46,7 @@ private fun OpenRow(note: LibraryNote, opened: LibraryNote.Opened, now: Instant,
     val date: @Composable () -> Unit = {
         note.editedAt?.let { BasicText(LibraryTime.relative(it, now), style = sans(13, 18, colors.textSecondary), maxLines = 1) }
     }
-    Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen).heightIn(min = 48.dp).padding(vertical = 12.dp)) {
+    Column(Modifier.fillMaxWidth().opens(onOpen, onMenu).heightIn(min = 48.dp).padding(vertical = 12.dp)) {
         Row {
             if (note.pinned) Icon(R.drawable.ic_bookmark, LibraryCopy.PINNED, colors.brandMarigold, Modifier.padding(top = 4.dp, end = 8.dp).size(16.dp))
             BasicText(

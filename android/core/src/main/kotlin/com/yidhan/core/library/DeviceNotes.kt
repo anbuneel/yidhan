@@ -19,8 +19,11 @@ interface DeviceNotes {
     /** Whether this device has once had every note. Until then no notes means that they are not here yet. */
     suspend fun hasAll(userId: LowercaseUuid): Boolean
 
-    /** As [notes] for one note, once that has opened the store. Without rows when the note is not here. */
+    /** As [notes] for one note, once that has opened the store. With no note when it is not here, or in the trash. */
     fun note(id: LowercaseUuid): PulledRows
+
+    /** Every tag here, also one that no note has. As [note], once [notes] has opened the store. */
+    fun tags(): List<ServerTagRow>
 
     /**
      * Pulls, then sends what waits. Returns why it could not, or null. What it did store is in

@@ -1,9 +1,18 @@
 package com.yidhan.app.gallery
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.yidhan.app.library.FadedNotes
+import com.yidhan.app.library.FadedNotesScreen
+import com.yidhan.app.library.LibraryActions
 import com.yidhan.app.library.LibraryScreen
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.crypto.NoteText
+import com.yidhan.core.library.FadedNote
+import com.yidhan.core.library.LibraryBuilder
 import com.yidhan.core.library.LibraryFailure
 import com.yidhan.core.library.LibraryNote
 import com.yidhan.core.library.LibraryState
@@ -72,7 +81,27 @@ val librarySamples: List<Pair<String, @Composable () -> Unit>> = listOf(
     "search with operators" to SearchState("is:pinned", SearchOutcome.Filtered(listOf(garden))),
     "search running" to SearchState("pots", SearchOutcome.Pending),
     "search, nothing found" to SearchState("a long query that does not fit in the field", SearchOutcome.Ranked(emptyList(), emptyMap())),
-).map { (name, search) -> sample(name, LibraryState.Loaded(notes), search) }
+).map { (name, search) -> sample(name, LibraryState.Loaded(notes), search) } + listOf(
+    "tag filter" to { TagFilterSample() },
+    "faded notes" to { FadedNotesSample() },
+)
+
+@Composable
+private fun TagFilterSample() {
+    val tags = LibraryBuilder.byName(notes.flatMap { it.tags })
+    var filter by remember { mutableStateOf(garden.tags.take(1)) }
+    LibraryScreen(
+        LibraryState.Loaded(notes, tags = tags, filter = filter), now, onOpen = {}, onClose = {}, onLoad = {}, onLock = {}, onSignOut = {}, onNew = {},
+        onTag = { filter = if (it in filter) filter - it else filter + it }, onAllTags = { filter = emptyList() },
+        actions = LibraryActions(onPin = {}, onDelete = {}, onNewTag = {}, onEditTag = {}, onFaded = {}),
+    )
+}
+
+@Composable
+private fun FadedNotesSample() = FadedNotesScreen(
+    FadedNotes.Loaded(notes.mapIndexed { days, note -> FadedNote(note, now - Duration.ofDays(days * 6L)) }), now,
+    onRestore = {}, onDelete = {}, onDeleteAll = {}, onRefresh = {}, onDone = {},
+)
 
 private fun sample(name: String, state: LibraryState, search: SearchState = SearchState()): Pair<String, @Composable () -> Unit> {
     val view = if (name.startsWith("list")) LibraryViewChoice.LIST else LibraryViewChoice.CARDS

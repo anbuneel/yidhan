@@ -1,6 +1,7 @@
 package com.yidhan.core.library
 
 import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.search.SearchOutcome
 import com.yidhan.core.session.AuthGatewayException
 import com.yidhan.core.session.Gate
 import com.yidhan.core.session.SessionHarness
@@ -36,7 +37,7 @@ class DeviceLibraryTest {
 
         override suspend fun notes(userId: LowercaseUuid): PulledRows {
             calls += "notes"
-            return PulledRows(here).also { beforeRead() }
+            return PulledRows(here, tags, links).also { beforeRead() }
         }
 
         var hasAll = false
@@ -44,7 +45,16 @@ class DeviceLibraryTest {
 
         override fun note(id: LowercaseUuid): PulledRows {
             calls += "note"
-            return PulledRows(here.filter { it.id == id })
+            return PulledRows(here.filter { it.id == id }, tags, links)
+        }
+
+        var tags = listOf<ServerTagRow>()
+        var links = listOf<ServerNoteTagRow>()
+        override fun tags() = tags.also { calls += "tags" }
+
+        fun tag(number: Int, vararg names: String) {
+            links = links + names.map { ServerNoteTagRow(noteId(number).value, it) }
+            tags = (tags + names.map { ServerTagRow(it, it) }).distinct()
         }
 
         override suspend fun sync(userId: LowercaseUuid): LibraryFailure? {
@@ -107,6 +117,9 @@ class DeviceLibraryTest {
             leave()
             gate.open()
             library.deviceChanged()
+            library.changedHere(noteId(1))
+            library.changedHere(null)
+            library.toggleFilter("Work")
             library.synced(null, hasChanged = true)
             library.synced(LibraryFailure.UNSAFE_DATA, hasChanged = false)
             settled()
@@ -120,6 +133,8 @@ class DeviceLibraryTest {
             library.load().join()
             device.calls.clear()
             library.deviceChanged()
+            library.changedHere(noteId(1))
+            library.changedHere(null)
             settled()
             assertEquals(emptyList(), device.calls)
             assertEquals(1, serverReads)
@@ -361,5 +376,103 @@ class DeviceLibraryTest {
         device.here = listOf(note(1), note(7, "Written here", minute = 59))
         library.close()
         assertEquals(listOf<String?>("Written here", "Note 1"), library.titles)
+    }
+
+    // A change of the reader's, and the tag filter
+
+    private val Library.visible get() = shown.visible.map { it.opened?.text?.title }
+
+    @Test
+    fun `a tag that is deleted leaves the filter, so the notes it hid show again`() = sessionTest {
+        device.here = listOf(note(1), note(2))
+        device.tag(1, "Home", "Work")
+        val library = loaded()
+        library.toggleFilter("Work")
+        library.toggleFilter("Home")
+        library.toggleFilter("not a tag")
+        assertEquals(listOf<String?>("Note 1"), library.visible)
+        assertEquals(listOf("Work", "Home"), library.shown.filter.map { it.name })
+        // Here, and then on another device.
+        for ((name, left) in listOf("Home" to listOf("Work"), "Work" to emptyList())) {
+            device.tags = device.tags.filter { it.id != name }
+            if (name == "Home") library.changedHere(null) else library.deviceChanged()
+            settled()
+            assertEquals(left, library.shown.filter.map { it.name })
+            assertEquals(left, library.shown.notes.first { it.id == noteId(1) }.tags.map { it.name })
+        }
+        assertEquals(listOf<String?>("Note 1", "Note 2"), library.visible)
+    }
+
+    @Test
+    fun `a new name for a tag shows at once on its notes, the open one and the filter, and reads no note`() = sessionTest {
+        device.here = listOf(note(1), note(2))
+        device.tag(1, "a", "b")
+        val library = loaded()
+        library.toggleFilter("a")
+        library.open(noteId(1))
+        device.calls.clear()
+        device.tags = listOf(ServerTagRow("a", "z"), ServerTagRow("b", "b"), ServerTagRow("c", "new"))
+        library.changedHere(null)
+        assertEquals(listOf("tags"), device.calls)
+        assertEquals(listOf("b", "new", "z"), library.shown.tags.map { it.name })
+        assertEquals(listOf("b", "z"), library.shown.open?.tags?.map { it.name })
+        assertEquals(listOf("b", "z"), library.shown.notes.first { it.id == noteId(1) }.tags.map { it.name })
+        assertEquals(listOf("z"), library.shown.filter.map { it.name })
+        assertEquals(listOf<String?>("Note 1"), library.visible)
+    }
+
+    @Test
+    fun `a read that began before a change does not undo it on screen`() = sessionTest {
+        device.here = listOf(note(1), note(2))
+        val library = loaded()
+        library.open(noteId(2))
+        val gate = Gate()
+        device.beforeRead = gate::pass
+        library.deviceChanged()
+        gate.untilArrived()
+        device.here = listOf(note(1), note(2).copy(pinned = true))
+        library.changedHere(noteId(2))
+        assertEquals(true, library.shown.open?.pinned)
+        gate.open()
+        settled()
+        assertEquals(listOf(false, true), library.shown.notes.map { it.pinned })
+        assertEquals(true, library.shown.open?.pinned)
+    }
+
+    @Test
+    fun `the search runs over the filtered notes, and clearing the filter keeps the query and every note`() = sessionTest {
+        device.here = listOf(note(1, "Fake sundial"), note(2, "Fake sundial too"), note(3))
+        device.tag(1, "Work")
+        val library = loaded()
+        fun found() = (library.search.state.value.outcome as SearchOutcome.Ranked).notes.map { it.id }.toSet()
+        // The index first, and then the search in it.
+        suspend fun searched() = repeat(2) { settled() }
+        library.toggleFilter("Work")
+        library.search.setQuery("sundial")
+        searched()
+        assertEquals(setOf(noteId(1)), found())
+        assertEquals(3, library.shown.notes.size)
+        library.load().join()
+        searched()
+        assertEquals(setOf(noteId(1)), found())
+        library.clearFilter()
+        searched()
+        assertEquals("sundial", library.search.state.value.query)
+        assertEquals(setOf(noteId(1), noteId(2)), found())
+        library.toggleFilter("Work")
+        library.toggleFilter("Work")
+        assertEquals(3, library.shown.visible.size)
+    }
+
+    @Test
+    fun `the filter goes with a lock`() {
+        for ((way, _, leave) in waysOut) sessionTest {
+            device.here = listOf(note(1), note(2))
+            device.tag(1, "Work")
+            val library = loaded()
+            library.toggleFilter("Work")
+            leave()
+            assertEquals(LibraryState.Idle, library.state.value, way)
+        }
     }
 }

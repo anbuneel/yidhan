@@ -53,16 +53,19 @@ import com.yidhan.core.editor.NoteSaveCopy
 import com.yidhan.core.library.LibraryCopy
 import com.yidhan.core.library.LibraryFailure
 import com.yidhan.core.library.LibraryNote
+import com.yidhan.core.library.LibraryTag
+import com.yidhan.core.library.NoteActionCopy
 import com.yidhan.core.store.AutosaveState
 
 /**
  * The open [note] of an account that may edit: the editor, the two versions of a note in conflict, or
- * the reader with a line that says why it cannot be edited here. [onSettled] runs once the reader has
- * chosen a version.
+ * the reader with a line that says why it cannot be edited here. [tags] are all there are to choose
+ * from. [onSettled] runs once the reader has chosen a version.
  */
 @Composable
 internal fun SyncedNote(
     note: LibraryNote,
+    tags: List<LibraryTag>,
     notes: SyncedNotes,
     onClose: () -> Unit,
     onSettled: () -> Unit,
@@ -70,6 +73,7 @@ internal fun SyncedNote(
 ) = key(note.id) {
     val readings = notes.readings
     val opening = remember { readings }
+    var isTagging by remember { mutableStateOf(false) }
     val view by produceState<NoteView?>(null, readings) { value = notes.read(note.id, isOpening = readings == opening) }
     when (val shown = view) {
         // Being read. A gone note has nothing to show either.
@@ -78,12 +82,27 @@ internal fun SyncedNote(
             Page(onClose) {}
             LaunchedEffect(Unit) { onClose() }
         }
-        is NoteView.Editor -> key(shown) { EditorScreen(shown, notes, onClose, share) }
-        is NoteView.ReadOnly -> ReaderScreen(note, onClose, share, LibraryCopy.editOnWeb(shown.reason))
+        is NoteView.Editor -> key(shown) { EditorScreen(note, shown, notes, onClose, share, onTags = { isTagging = true }) }
+        // Only its words are out of reach here.
+        is NoteView.ReadOnly -> ReaderScreen(
+            note, onClose, share, LibraryCopy.editOnWeb(shown.reason),
+            menu = { NoteMenu(note, notes.actions, onTags = { isTagging = true }) },
+            tags = {
+                NoteLine(notes.actions)
+                NoteTagLine(note.tags) { isTagging = true }
+            },
+        )
         is NoteView.InConflict -> ConflictForNote(note.id, shown.conflicts, onSettled, onNotNow = onClose)
         NoteView.EditingOff -> ReaderScreen(note, onClose, share, LibraryCopy.EDITING_OFF)
         NoteView.Unreadable -> ReaderScreen(note, onClose, share, LibraryCopy.failureBody(LibraryFailure.DEVICE))
     }
+    val canTag = when (val shown = view) {
+        is NoteView.Editor -> shown.file.basedOn != null
+        is NoteView.ReadOnly -> true
+        else -> false
+    }
+    // It goes for good when the note goes, or turns out to be in conflict.
+    if (isTagging) if (canTag) TagPicker(note, tags, notes.actions) { isTagging = false } else LaunchedEffect(Unit) { isTagging = false }
 }
 
 @Composable
@@ -94,7 +113,14 @@ private fun Page(onBack: () -> Unit, end: @Composable () -> Unit = {}, content: 
     }
 
 @Composable
-private fun EditorScreen(view: NoteView.Editor, notes: SyncedNotes, onClose: () -> Unit, share: @Composable (words: () -> SharedWords) -> Unit) {
+private fun EditorScreen(
+    note: LibraryNote,
+    view: NoteView.Editor,
+    notes: SyncedNotes,
+    onClose: () -> Unit,
+    share: @Composable (words: () -> SharedWords) -> Unit,
+    onTags: () -> Unit,
+) {
     val open = rememberOpenNote(view.note, view.file, notes::held)
     DisposableEffect(open) {
         notes.showing(open, view)
@@ -113,18 +139,26 @@ private fun EditorScreen(view: NoteView.Editor, notes: SyncedNotes, onClose: () 
         if (open.saver.flush()) leave() else isAsking = true
     }
     BackHandler(onBack = ::back)
+    // A new note with no words yet is nowhere, and one in the trash has only a restore.
+    val canChange = view.file.basedOn != null && !open.isInTrash
     Page(
         ::back,
         end = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SaveStatus(open)
                 share(open::words)
+                if (canChange) NoteMenu(note, notes.actions, onTags)
             }
         },
     ) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
             FailedSaveBanner(open, Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
-            if (open.isInTrash) NoteNotice(LibraryCopy.IN_TRASH)
+            NoteLine(notes.actions)
+            if (open.isInTrash) Column(Modifier.fillMaxWidth().background(Theme.colors.bgSecondary), horizontalAlignment = Alignment.CenterHorizontally) {
+                NoteNotice(LibraryCopy.IN_TRASH)
+                TextButton(NoteActionCopy.RESTORE, { notes.actions.restore(note.id) })
+            }
+            if (canChange) NoteTagLine(note.tags, onTags)
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopCenter) {
                 NoteEditor(open.editor, Modifier.widthIn(max = 720.dp).fillMaxSize(), open.title)
             }
@@ -153,6 +187,12 @@ private fun SaveStatus(open: OpenNote) {
     if (open.saver.note.isNew && state == AutosaveState.Idle || open.failure(state) != null) return
     val status = NoteSaveCopy.status(state, isSaved, open.isConfirmed) ?: return
     BasicText(status, Modifier.padding(horizontal = 8.dp), style = sans(13, 18, if (status == NoteSaveCopy.NOT_SAVED) Theme.colors.error else Theme.colors.textSecondary), maxLines = 1)
+}
+
+/** The line after an action on the open note. The one about a note that was deleted before waits in the library, with its Undo. */
+@Composable
+private fun NoteLine(actions: NoteActions) {
+    if (actions.notice?.undo == null) ActionNotice(actions)
 }
 
 /** A quiet line over the open note. */
