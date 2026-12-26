@@ -57,6 +57,7 @@ final class FakeAuthGateway: AuthGateway, @unchecked Sendable {
         case rejectSession
         case network
         case serverError
+        case keyNotInTable
         case cancelled
     }
 
@@ -109,6 +110,15 @@ final class FakeAuthGateway: AuthGateway, @unchecked Sendable {
     var calls: [String] {
         get { lock.withLock { recordedCalls } }
         set { lock.withLock { recordedCalls = newValue } }
+    }
+
+    private var recordedMarks: [LowercaseUUID] = []
+    /// The accounts whose `user_metadata` was asked to hold the marker, in order.
+    var marked: [LowercaseUUID] { lock.withLock { recordedMarks } }
+
+    func markMetadataMoved(for userId: LowercaseUUID) async {
+        guard (try? await gate.pass()) != nil else { return }
+        lock.withLock { recordedMarks.append(userId) }
     }
 
     /// Any other request, as a pull or a send makes it.
@@ -239,10 +249,14 @@ final class FakeAuthGateway: AuthGateway, @unchecked Sendable {
             throw AuthGatewayError.sessionRejected
         case .network: throw AuthGatewayError.network
         case .serverError: throw AuthGatewayError.server(message: "")
+        case .keyNotInTable: throw AuthGatewayError.keyNotInTable
         case .cancelled: throw CancellationError()
         }
         guard let store else { throw AuthGatewayError.sessionRejected }
         let account = try await store.readAccount()
+        // A key with no salt is in no row of the table: the real reader finds it in
+        // `user_metadata`.
+        if account.metadata["encryption_salt"] == nil, MovedMarker.saysSetUp(account.metadata) { throw AuthGatewayError.keyNotInTable }
         if let gateAfterRead { await gateAfterRead.pass() }
         return account
     }

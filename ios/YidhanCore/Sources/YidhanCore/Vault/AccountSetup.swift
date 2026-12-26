@@ -25,6 +25,9 @@ public actor AccountSetup {
     private var written: RecoveryWrapMetadata?
     private var writeAttempted = false
     private var committed = false
+    /// A read showed exactly this setup on the server, whether or not `commit` then handed
+    /// out the keys.
+    private(set) var isStored = false
     private var discarded = false
 
     /// Makes `K` and wraps it under `passphrase`. Runs Argon2id once; call it off the
@@ -130,6 +133,7 @@ public actor AccountSetup {
         guard let written, holdsSetup(after.metadata, recoveryWrap: written) else {
             throw VaultProcedureError.notPersisted
         }
+        isStored = true
         // Put away while the write was in flight. The account is set up on the server;
         // the next sign-in unlocks it.
         guard !discarded else { throw VaultProcedureError.discarded }

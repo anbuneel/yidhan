@@ -3,9 +3,8 @@ import Foundation
 /// Making a recovery key for an unlocked account and storing `wrap(RK, K)` as
 /// `vault.recoveryWrap` (`prepareRecoveryKit` in `src/services/recoveryKit.ts`).
 ///
-/// `user_metadata` has no compare-and-set (roadmap 136). Each write is preceded by a
-/// fresh read and followed by a read-back. That narrows the window; it does not close
-/// it.
+/// Each write is preceded by a fresh read and followed by a read-back. A write by another
+/// device in between is caught by the store: nothing is written over it.
 public actor RecoveryKit {
     /// The recovery key, grouped, to show once. Nothing else keeps it.
     public nonisolated let recoveryKeyText: String

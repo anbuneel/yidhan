@@ -10,7 +10,7 @@ import Testing
 // the recording client. The same cases as Android's `KeyRecordStorageTest.kt`. The Keychain
 // is memory. Every key, passphrase and id is fake.
 
-private let readAccount = "GET /auth/v1/user"
+private let readAccount = "GET vault"
 
 final class MemoryKeyRecordStorage: KeyRecordStorage, @unchecked Sendable {
     private let lock = NSLock()
@@ -37,7 +37,6 @@ private final class OfflineApp {
         recorder.server.add(account)
         gateway = recorder.gateway(storage: authStorage)
         session = AppSession(gateway: nil)
-        session = makeSession()
     }
 
     private func makeSession() -> AppSession {
@@ -49,8 +48,15 @@ private final class OfflineApp {
         await session.followUpsFinished()
     }
 
-    func signInAndUnlock() async {
+    /// The app's process, started again. Nothing is unlocked.
+    func launch(_ biometric: BiometricUnlock? = nil) async {
+        session = makeSession()
+        if let biometric { session.attachBiometric(biometric) }
         await session.start()
+    }
+
+    func signInAndUnlock(_ biometric: BiometricUnlock? = nil) async {
+        await launch(biometric)
         await session.signIn(email: account.email, password: VectorAccounts.password)
         await unlock()
         #expect(session.screen == .unlocked)
@@ -61,8 +67,7 @@ private final class OfflineApp {
     func unlockOffline() async {
         await signInAndUnlock()
         recorder.server.fail(everyRequestWith: .notConnectedToInternet)
-        session = makeSession()
-        await session.start()
+        await launch()
         await unlock()
         #expect(session.screen == .unlocked)
         #expect(session.unconfirmed != nil)
@@ -104,10 +109,11 @@ struct RequestGateTests {
             _ = try await store.readAccount()
             try await store.writeMetadata(["encryption_key_check_version": .integer(2)])
         }),
+        ("the marker", { await $0.gateway.markMetadataMoved(for: $0.userId) }),
     ]
 
     @Test(arguments: [
-        "a pull", "a send", "a letter", "the library read", "the export", "the schema version", "the deletion status", "a deletion code", "an account write",
+        "a pull", "a send", "a letter", "the library read", "the export", "the schema version", "the deletion status", "a deletion code", "an account write", "the marker",
     ])
     func everyKindOfRequestFirstAsksAboutTheAccount(name: String) async throws {
         let app = OfflineApp()
@@ -130,7 +136,7 @@ struct RequestGateTests {
         let app = OfflineApp()
         await app.unlockOffline()
         let before = app.lines.count
-        app.recorder.server.scriptUserReads(.failure(URLError(.timedOut)), .json(status: 500, [:]), .json(status: 429, [:]), .failure(URLError(.cannotFindHost)))
+        app.recorder.server.scriptAccountReads(.failure(URLError(.timedOut)), .json(status: 500, [:]), .json(status: 429, [:]), .failure(URLError(.cannotFindHost)))
         let server = try app.noteServer()
         for _ in 0..<3 {
             // A queued change that meets this uses up no try.
@@ -145,7 +151,7 @@ struct RequestGateTests {
     @Test func noSocketOpensBeforeTheServerHasBeenAsked() async throws {
         let app = OfflineApp()
         await app.unlockOffline()
-        app.recorder.server.scriptUserReads(.failure(URLError(.timedOut)))
+        app.recorder.server.scriptAccountReads(.failure(URLError(.timedOut)))
         let source = try SupabaseRealtimeSource(client: app.gateway.client, gate: app.gateway.gate, userId: app.userId, testAccount: TestAccountSetting(userId: app.userId))
         await #expect { _ = try await source.subscribe { _ in } } throws: { ($0 as? SyncFailure)?.urlError == .notConnectedToInternet }
         #expect(app.gateway.client.channels.isEmpty)
@@ -155,7 +161,7 @@ struct RequestGateTests {
     @Test func aVaultThatChangedOnAnotherDeviceLocksTheAppAtTheFirstPullAndThePullIsNotSent() async throws {
         let app = OfflineApp()
         await app.unlockOffline()
-        app.recorder.server.changeMetadata(afterSkippingReads: 0, userId: app.account.userId) { metadata in
+        app.recorder.server.changeRecords(afterSkippingReads: 0, userId: app.account.userId) { metadata in
             var vault = metadata["vault"]!.objectValue!
             vault["keyCheckVersion"] = .integer(2)
             metadata["vault"] = .object(vault)
@@ -176,9 +182,63 @@ struct RequestGateTests {
         await app.session.signOut()
         #expect(app.lines == [
             "POST /auth/v1/token?grant_type=password", readAccount, readAccount,
+            "GET /auth/v1/user", // the marker for older apps: is it there?
             "GET /rest/v1/schema_version?select=version", "POST /auth/v1/logout?scope=global",
         ])
         #expect(app.storage.load() == nil)
+    }
+
+    // MARK: An app that is updated
+
+    /// What the last version of the app left on a phone: a copy of the key records and a key
+    /// behind Face ID, both made from `user_metadata`. The text is written out here, so a
+    /// change to what this build writes cannot change what the old one wrote.
+    @Test(arguments: ["the same passphrase", "one changed on the web since"], ["the passphrase", "Face ID"])
+    func theCopyAndTheFaceIDKeyFromBeforeTheTableStillOpen(since: String, with way: String) async throws {
+        let app = OfflineApp()
+        let records = try JSONEncoder().encode(JSONValue.object(app.account.metadata))
+        let old = #"{"version":1,"userId":"\#(app.account.userId)","records":\#(String(decoding: records, as: UTF8.self))}"#
+        let keychain = MemoryKeychain(), face = SuiteDefaults()
+        func launch() async {
+            await app.launch(BiometricUnlock(keychain: keychain, defaults: face.defaults))
+            #expect(app.session.screen == .locked)
+        }
+        // Signed in and with Face ID on, as the old app was.
+        await app.signInAndUnlock(BiometricUnlock(keychain: keychain, defaults: face.defaults))
+        await app.session.setBiometricUnlock(true)
+        #expect(keychain.item(app.account.userId)?.info.keyCheckVersion == 1)
+        _ = app.storage.save(Data(old.utf8))
+
+        // Offline, both open what they always did.
+        app.recorder.server.fail(everyRequestWith: .notConnectedToInternet)
+        await launch()
+        if way == "Face ID" { await app.session.unlockWithBiometrics() } else { await app.unlock() }
+        #expect(app.session.screen == .unlocked)
+
+        // The first contact compares them with the row. `user_metadata` holds only the marker.
+        app.recorder.server.fail(everyRequestWith: nil)
+        let isChanged = since != "the same passphrase"
+        if isChanged {
+            app.recorder.server.changeRecords(userId: app.account.userId) { records in
+                var vault = records["vault"]!.objectValue!
+                vault["wrappedKey"] = .string(Data(count: 80).base64EncodedString())
+                vault["wrapVersion"] = .integer(2)
+                vault["keyCheckVersion"] = .integer(2)
+                records["vault"] = .object(vault)
+            }
+        }
+        _ = try? await app.noteServer().readSchemaVersion()
+        #expect(app.session.screen == (isChanged ? .locked : .unlocked))
+        #expect(app.session.unlockNoticeText == (isChanged ? UnlockCopy.changedElsewhere : nil))
+        #expect((app.storage.load() == nil) == isChanged)
+        #expect((keychain.item(app.account.userId) == nil) == isChanged)
+
+        guard !isChanged else { return }
+        // With a connection, Face ID opens from the row too.
+        await launch()
+        await app.session.unlockWithBiometrics()
+        #expect(app.session.screen == .unlocked)
+        #expect(app.session.unconfirmed == nil)
     }
 
     // MARK: What counts as no connection
@@ -205,11 +265,11 @@ struct RequestGateTests {
         let app = OfflineApp()
         await app.signInAndUnlock()
         app.session.lock()
-        app.recorder.server.scriptUserReads(.failure(URLError(.cancelled)))
+        app.recorder.server.scriptAccountReads(.failure(URLError(.cancelled)))
         await app.unlock()
         #expect(app.session.screen == .locked)
         #expect(app.session.unlockNoticeText != UnlockCopy.network)
-        app.recorder.server.scriptUserReads(.failure(URLError(.cancelled)))
+        app.recorder.server.scriptAccountReads(.failure(URLError(.cancelled)))
         await #expect(throws: CancellationError.self) { _ = try await app.gateway.metadataReader.readAccount() }
     }
 

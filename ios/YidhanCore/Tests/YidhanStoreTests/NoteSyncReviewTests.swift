@@ -95,7 +95,7 @@ struct NoteSyncReviewTests {
         #expect(harness.writeRequests.isEmpty)
 
         // Only a definite answer clears it.
-        harness.fake.schemaVersion = 1
+        harness.fake.schemaVersion = 2
         harness.session.requestFullSync()
         await harness.session.settle()
         #expect(harness.session.databaseBehind == nil)

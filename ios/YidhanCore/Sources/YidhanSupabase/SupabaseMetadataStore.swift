@@ -14,20 +14,22 @@ enum MetadataStoreRefusal: Error, Equatable, Sendable {
     case incompleteVault
 }
 
-/// `AccountMetadataStore` over the auth server. Reads are `SupabaseMetadataReader`'s
-/// fresh `GET /auth/v1/user`. The one write is `PUT /auth/v1/user` with
-/// `{"data": patch}`, the request `supabase.auth.updateUser({ data })` sends on the web.
+/// `AccountMetadataStore` over the account's row in `account_vaults`
+/// (`supabase/migrations/add_account_vaults.sql`).
 ///
-/// The vault procedures in `YidhanCore` already read fresh, compare and read back. This
-/// store checks the same rules again at the wire, so a procedure bug cannot reach the
-/// server. Each rule is named where it is enforced (plan, "Metadata writes"):
+/// An update names the revision it read, so the database changes nothing when another device
+/// wrote first. A setup is an insert, and the table takes one row for each account. **Never an
+/// upsert, and never a blind retry:** either would write over the other device.
 ///
-/// 1. Read fresh before a write.
-/// 2. Compare what is expected.
-/// 3. Write only the fields the procedure names.
-/// 4. Read back and confirm.
-/// 5. Never write over a value this build cannot read, and keep every field it does not
-///    know.
+/// The vault procedures in `YidhanCore` already read fresh, compare and read back. This store
+/// checks their rules again before it sends, so a procedure bug cannot reach the server
+/// (`client-contract.md`, "Metadata writes"):
+///
+/// 1. One read allows one write.
+/// 2. Write only the fields the procedure names, and send the rest of the row as it was read.
+/// 3. Never write over a value this build cannot read, and keep every field it does not know.
+/// 4. When no row changed, read again: it is this device's own write, which landed and lost
+///    its answer, or another device's.
 ///
 /// Make one store per procedure run. A store serves one user: a read that returns
 /// anyone else throws `accountChanged`.
@@ -48,8 +50,7 @@ actor SupabaseMetadataStore: AccountMetadataStore {
     enum Purpose: Sendable {
         /// The migration, the key-check upgrade and the re-wrap: `writableFields`.
         case vault
-        /// New account setup: `setupFields`, into an account with no `encryption_salt`
-        /// and no vault.
+        /// New account setup: `setupFields`, as the account's first row.
         case setup
 
         var fields: Set<String> {
@@ -66,102 +67,69 @@ actor SupabaseMetadataStore: AccountMetadataStore {
         "keyCheck", "keyCheckIv", "keyCheckVersion", "migratedAt", "recoveryWrap",
     ]
 
+    /// A row is there already, or `user_metadata` says that the account has a key.
+    private static let hasAKey: Set<String> = ["23505", "23514"]
+
     private let client: SupabaseClient
     private let reader: SupabaseMetadataReader
-    private let userURL: URL
-    private let anonKey: String
     private let urlSession: GatedSession
     private let userId: LowercaseUUID
-    private let mayWrite: @Sendable () async -> Bool
     private let purpose: Purpose
-    /// The account as this store last returned it to the procedure: what the procedure
-    /// decided from. One read allows one write.
-    private var decidedFrom: AccountMetadata?
+    private let mayWrite: @Sendable () async -> Bool
+    /// What the procedure decided from: its last read.
+    private var decidedFrom: VaultRead?
 
     init(
         client: SupabaseClient,
         reader: SupabaseMetadataReader,
-        userURL: URL,
-        anonKey: String,
         urlSession: GatedSession,
         userId: LowercaseUUID,
-        purpose: Purpose = .vault,
+        purpose: Purpose,
         mayWrite: @escaping @Sendable () async -> Bool
     ) {
         self.client = client
         self.reader = reader
-        self.userURL = userURL
-        self.anonKey = anonKey
         self.urlSession = urlSession
         self.userId = userId
-        self.mayWrite = mayWrite
         self.purpose = purpose
+        self.mayWrite = mayWrite
     }
 
     func readAccount() async throws -> AccountMetadata {
-        let account = try await freshRead()
-        decidedFrom = account
-        return account
+        let read = try await freshRead()
+        decidedFrom = read
+        return read.account
     }
 
     func writeMetadata(_ patch: [String: JSONValue]) async throws {
-        // Rule 3: only the fields a vault procedure names, and at least one.
         guard !patch.isEmpty, patch.keys.allSatisfy(purpose.fields.contains) else {
             throw MetadataStoreRefusal.fieldNotWritable
         }
-        // Rule 1: the procedure read through this store, so its decision rests on a
-        // fresh read and not on a cached session.
-        guard let expected = decidedFrom else { throw MetadataStoreRefusal.noReadBeforeWrite }
+        guard let base = decidedFrom else { throw MetadataStoreRefusal.noReadBeforeWrite }
         decidedFrom = nil
-
-        // Rule 1 again, at the wire: read fresh immediately before the write.
-        let fresh = try await freshRead()
-        // Setup writes only into an account that has never been set up. Checked before
-        // rule 2, so a salt or a vault from another device always reads as "set up
-        // elsewhere"; `changedElsewhere` from setup then means a setup field changed on
-        // an account that is still not set up, and a retry reads again.
-        if purpose == .setup {
-            guard
-                fresh.metadata["encryption_salt"]?.isTruthy != true,
-                case .absent = VaultMetadata.read(fresh.metadata["vault"])
-            else {
-                throw VaultProcedureError.alreadySetUp
-            }
+        switch purpose {
+        case .setup: guard base.revision == nil else { throw VaultProcedureError.alreadySetUp }
+        case .vault: guard base.revision != nil else { throw VaultProcedureError.notReady }
         }
-        // Rule 2: every field the patch replaces is still what the procedure saw. If
-        // another device changed one, stop.
-        for key in patch.keys where !Self.storedEqual(fresh.metadata[key], expected.metadata[key]) {
-            throw VaultProcedureError.changedElsewhere
-        }
-        // Rule 5: nothing this build cannot read is replaced, and nothing it does not
-        // know is dropped.
-        try Self.checkKeepsWhatItCannotRead(patch: patch, stored: fresh.metadata)
+        try Self.checkKeepsWhatItCannotRead(patch: patch, stored: base.account.metadata)
 
         let session = try await writingSession()
+        let data = base.account.metadata.merging(patch) { _, new in new }
+        let request = try reader.writeRequest(data, for: userId, over: base.revision, accessToken: session.accessToken)
         // A lock, an auto-lock or a sign-out since the procedure started: stop. Nothing
         // is awaited between this check and sending the write.
         guard !Task.isCancelled, await mayWrite() else { throw VaultProcedureError.discarded }
-        try await send(patch, session: session)
 
-        // Rule 4: read back and confirm the server holds exactly what was sent. The
-        // write may have landed, so a read that fails here is "not confirmed", never
-        // "nothing changed".
-        let after: AccountMetadata
-        do {
-            after = try await freshRead()
-        } catch AuthGatewayError.sessionRejected {
-            throw AuthGatewayError.sessionRejected
-        } catch {
-            throw VaultProcedureError.notPersisted
-        }
-        for (key, value) in patch where !Self.storedEqual(after.metadata[key], value) {
-            throw VaultProcedureError.notPersisted
-        }
+        let stored = try await send(request)
+        if patch.allSatisfy({ Self.storedEqual(stored.account.metadata[$0.key], $0.value) }) { return }
+        // Another device's row, and nothing was written over it.
+        guard stored.revision != nil else { throw VaultProcedureError.notPersisted }
+        throw purpose == .setup ? VaultProcedureError.alreadySetUp : VaultProcedureError.changedElsewhere
     }
 
     // MARK: Rules
 
-    /// Rule 5 for the `vault` field. The server replaces a top-level key whole, so the
+    /// Rule 3 for the `vault` field. The write replaces a top-level key whole, so the
     /// patch's vault must carry every stored field this build does not know, and must
     /// leave alone a vault or recovery wrap it cannot read.
     static func checkKeepsWhatItCannotRead(patch: [String: JSONValue], stored: [String: JSONValue]) throws {
@@ -222,10 +190,10 @@ actor SupabaseMetadataStore: AccountMetadataStore {
 
     // MARK: Wire
 
-    private func freshRead() async throws -> AccountMetadata {
-        let account = try await reader.readAccount()
-        guard account.userId == userId else { throw VaultProcedureError.accountChanged }
-        return account
+    private func freshRead() async throws -> VaultRead {
+        let read = try await reader.read()
+        guard read.account.userId == userId else { throw VaultProcedureError.accountChanged }
+        return read
     }
 
     /// The session whose token the write goes out with. The token decides which
@@ -241,31 +209,33 @@ actor SupabaseMetadataStore: AccountMetadataStore {
         return session
     }
 
-    /// `PUT /auth/v1/user` with `{"data": patch}`. Sent once, never retried here: a
-    /// procedure that retries reads fresh first and recognises a write that landed.
-    private func send(_ patch: [String: JSONValue], session: Session) async throws {
-
-        var request = URLRequest(url: userURL)
-        request.httpMethod = "PUT"
-        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-        request.setValue(anonKey, forHTTPHeaderField: "apikey")
-        request.setValue("Bearer \(session.accessToken)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        // Rule 3: the body is the patch and nothing else.
-        request.httpBody = try JSONEncoder().encode(JSONValue.object(["data": .object(patch)]))
-
-        let status: Int
+    /// Sends the write, once, and returns the row as it stands after it: the one it wrote, or
+    /// what a new read shows when it wrote none.
+    ///
+    /// The server may have the write and only the answer was lost, so a failure here is not
+    /// "nothing changed". A procedure that retries reads fresh first and recognises a write
+    /// that landed.
+    private func send(_ request: URLRequest) async throws -> VaultRead {
+        let reply: ServerReply
         do {
-            let (_, response) = try await urlSession.data(for: request)
-            guard let http = response as? HTTPURLResponse else { throw AuthGatewayError.server(message: "") }
-            status = http.statusCode
+            reply = try ServerReply(await urlSession.data(for: request))
         } catch {
-            // The request may have reached the server and only the answer was lost, so
-            // this is not "nothing changed". A retry reads fresh and recognises a write
-            // that landed.
             throw VaultProcedureError.notPersisted
         }
+        let wasFirst = purpose == .setup && reply.errorCode.map(Self.hasAKey.contains) == true
         // The server's text is never passed on: the screen shows the web's copy.
-        guard (200..<300).contains(status) else { throw AuthGatewayError.server(message: "") }
+        guard reply.isSuccess || wasFirst else { throw AuthGatewayError.server(message: "") }
+        do {
+            if !wasFirst, let written = try reply.vaultRow() { return written }
+            return try await freshRead()
+        } catch AuthGatewayError.sessionRejected {
+            throw AuthGatewayError.sessionRejected
+        } catch AuthGatewayError.keyNotInTable {
+            throw AuthGatewayError.keyNotInTable
+        } catch VaultProcedureError.accountChanged {
+            throw VaultProcedureError.accountChanged
+        } catch {
+            throw VaultProcedureError.notPersisted
+        }
     }
 }

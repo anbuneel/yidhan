@@ -21,8 +21,8 @@ private let logout = "POST /auth/v1/logout?scope=global"
 /// Everything sent after the sign-in and unlock.
 private func sentAfterUnlock(_ recorder: Recorder) -> [String] {
     let all = recorder.requests.map(\.description)
-    // Sign-in, the setup check, the passphrase unlock.
-    return Array(all.dropFirst(3))
+    // Sign-in, the setup check, the passphrase unlock, the question about the marker.
+    return Array(all.dropFirst(4))
 }
 
 @MainActor

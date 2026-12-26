@@ -80,6 +80,7 @@ struct RecordingLibraryTests {
         await session.signIn(email: account.email, password: VectorAccounts.password)
         await session.unlock(passphrase: account.rightPassphrase)
         #expect(session.screen == .unlocked)
+        await session.followUpsFinished()
         return session
     }
 

@@ -48,6 +48,7 @@ struct RecordingClientTests {
         await session.unlock(passphrase: account.rightPassphrase)
         #expect(session.screen == .unlocked)
         #expect(session.keyHolder.keys.map(hex) == account.masterKeyHex)
+        await session.followUpsFinished()
         await session.loadLibrary()
         #expect(session.library.notes.count == 2)
         await session.loadLibrary()
@@ -68,13 +69,16 @@ struct RecordingClientTests {
         // Sign-in, the setup check, two unlock reads, a pull and a refresh, the third
         // unlock read, a pull, logout. Nothing else.
         let pull = PulledFixtures.pull()
+        // Each unlock that opened also asks about the marker for older apps. It is there, so
+        // nothing is written.
+        let askAboutMarker = "GET /auth/v1/user"
         #expect(recorder.requests.map(\.description) == [
             "POST /auth/v1/token?grant_type=password",
-            "GET /auth/v1/user",
-            "GET /auth/v1/user",
-            "GET /auth/v1/user",
+            "GET vault",
+            "GET vault",
+            "GET vault", askAboutMarker,
         ] + pull + pull + [
-            "GET /auth/v1/user",
+            "GET vault", askAboutMarker,
         ] + pull + [
             "POST /auth/v1/logout?scope=global",
         ])
@@ -106,11 +110,10 @@ struct RecordingClientTests {
         #expect(recorder.violations.isEmpty, "\(recorder.violations)")
     }
 
-    /// 169-5: an account with no salt and no vault is set up on the phone; one with a
-    /// vault but no salt cannot be (setup never writes over a vault), so it still says
-    /// to finish on the web. Reaching either screen writes nothing.
-    @Test(arguments: [("no-salt", AppSession.Screen.setUp), ("no-salt-with-vault", .needsWebSetup)])
-    func anAccountWithNoSaltSeesSetupAndSendsNoWrite(name: String, screen: AppSession.Screen) async {
+    /// 169-5: an account with no key anywhere is set up on the phone. One with a key that is
+    /// in no row is not: setup would make a second key. Reaching either screen writes nothing.
+    @Test(arguments: [("no-salt", AppSession.Screen.setUp), ("no-salt-with-vault", .locked)])
+    func onlyAnAccountWithNoKeyAnywhereSeesSetup(name: String, screen: AppSession.Screen) async {
         let account = VectorAccounts.named(name)
         let recorder = Recorder()
         recorder.server.add(account)
@@ -120,26 +123,47 @@ struct RecordingClientTests {
 
         #expect(session.screen == screen)
         #expect(recorder.violations.isEmpty, "\(recorder.violations)")
-        #expect(recorder.requests.map(\.description) == ["POST /auth/v1/token?grant_type=password", "GET /auth/v1/user"])
+        #expect(recorder.requests.map(\.description) == ["POST /auth/v1/token?grant_type=password", "GET vault", "GET /auth/v1/user"])
     }
 
-    /// The setup check at sign-in failed, so the unlock screen shows. An unlock then
-    /// finds no salt: it routes as the setup check does. A vault with no salt is never
-    /// sent through setup; no vault is.
-    @Test(arguments: [("no-salt", AppSession.Screen.setUp), ("no-salt-with-vault", .needsWebSetup)])
-    func anUnlockThatFindsNoSaltRoutesAsTheSetupCheck(name: String, screen: AppSession.Screen) async {
+    /// The setup check at sign-in failed, so the unlock screen shows. An unlock then finds
+    /// what the setup check would have.
+    @Test(arguments: [("no-salt", AppSession.Screen.setUp, String?.none), ("no-salt-with-vault", .locked, UnlockCopy.keyNotInTable)])
+    func anUnlockThatFindsNoRowRoutesAsTheSetupCheck(name: String, screen: AppSession.Screen, notice: String?) async {
         let account = VectorAccounts.named(name)
         let recorder = Recorder()
         recorder.server.add(account)
-        recorder.server.failUserRead(afterSkipping: 0, with: URLError(.notConnectedToInternet))
+        recorder.server.failAccountRead(afterSkipping: 0, with: URLError(.notConnectedToInternet))
         let session = AppSession(gateway: recorder.gateway())
         await session.start()
         await session.signIn(email: account.email, password: VectorAccounts.password)
         #expect(session.screen == .locked)
         await session.unlock(passphrase: "Fake unlock passphrase 169")
         #expect(session.screen == screen)
-        #expect(recorder.writes.isEmpty)
+        #expect(session.unlockNoticeText == notice)
+        await session.followUpsFinished()
+        #expect(recorder.writes.isEmpty && recorder.markers == 0)
         #expect(recorder.violations.isEmpty, "\(recorder.violations)")
+    }
+
+    /// No answer to either request of the read, at sign-in and at the unlock: never setup.
+    @Test(arguments: ["the row", "the user"], [URLError.Code.notConnectedToInternet, .timedOut, .badServerResponse])
+    func aNewAccountThatCannotBeReadNeverSeesSetup(part: String, failure: URLError.Code) async {
+        let account = VectorAccounts.named("no-salt")
+        let recorder = Recorder()
+        recorder.server.add(account)
+        let session = AppSession(gateway: recorder.gateway())
+        await session.start()
+        let reply = FakeSupabaseServer.Reply.failure(URLError(failure))
+        if part == "the row" { recorder.server.scriptAccountReads(reply, reply) } else { recorder.server.scriptUserReads(reply, reply) }
+        await session.signIn(email: account.email, password: VectorAccounts.password)
+        #expect(session.screen == .locked)
+        await session.unlock(passphrase: "Fake unlock passphrase 169")
+        #expect(session.screen == .locked)
+        #expect(session.unlockNoticeText == (failure == .badServerResponse ? UnlockCopy.generic : UnlockCopy.network))
+        // The server answers again.
+        await session.unlock(passphrase: "Fake unlock passphrase 169")
+        #expect(session.screen == .setUp)
     }
 
     @Test func thePassphraseNeverLeavesTheDevice() async {
@@ -233,6 +257,7 @@ struct RecordingClientLaunchTests {
         #expect(!storage.isEmpty)
 
         recorder.server.revokeAll(userId: account.userId)
+        recorder.server.expireTokens(userId: account.userId)
         let relaunched = AppSession(gateway: recorder.gateway(storage: storage))
         await relaunched.start()
 
@@ -264,7 +289,7 @@ struct RecordingClientLaunchTests {
         #expect(storage.isEmpty, "the refused session is cleared")
         #expect(recorder.violations.isEmpty, "\(recorder.violations)")
         #expect(afterRelaunch.contains("POST /auth/v1/token?grant_type=refresh_token"), "\(afterRelaunch)")
-        #expect(!afterRelaunch.contains("GET /auth/v1/user"), "no read is tried with a refused session")
+        #expect(!afterRelaunch.contains("GET vault"), "no read is tried with a refused session")
     }
 
     @Test func restoreNeverReturnsAUserForARefusedExpiredSession() async {
@@ -432,7 +457,7 @@ struct RecordingClientSessionKeepingTests {
         await session.start()
         await session.signIn(email: account.email, password: VectorAccounts.password)
 
-        recorder.server.scriptUserReads(Self.rateLimited)
+        recorder.server.scriptAccountReads(Self.rateLimited)
         await session.unlock(passphrase: account.rightPassphrase)
 
         #expect(session.screen == .locked)
@@ -454,15 +479,15 @@ struct RecordingClientSessionKeepingTests {
         await session.signIn(email: account.email, password: VectorAccounts.password)
         let before = recorder.requests.count
 
-        recorder.server.scriptUserReads(Self.refusedToken)
+        recorder.server.scriptAccountReads(Self.refusedToken)
         await session.unlock(passphrase: account.rightPassphrase)
 
         #expect(session.screen == .unlocked)
         #expect(!storage.isEmpty)
-        #expect(recorder.requests.dropFirst(before).map(\.description) == [
-            "GET /auth/v1/user",
+        #expect(recorder.linesWithoutMarker.dropFirst(before) == [
+            "GET vault",
             "POST /auth/v1/token?grant_type=refresh_token",
-            "GET /auth/v1/user",
+            "GET vault",
         ])
         #expect(recorder.violations.isEmpty, "\(recorder.violations)")
     }
@@ -477,6 +502,7 @@ struct RecordingClientSessionKeepingTests {
         await session.signIn(email: account.email, password: VectorAccounts.password)
 
         recorder.server.revokeAll(userId: account.userId)
+        recorder.server.expireTokens(userId: account.userId)
         await session.unlock(passphrase: account.rightPassphrase)
 
         #expect(session.screen == .signIn)
@@ -496,13 +522,14 @@ struct RecordingClientSessionKeepingTests {
 
         // The first user's read is held on the wire.
         let held = HeldReply()
-        recorder.server.holdNextUserRead(held)
+        recorder.server.holdNextAccountRead(held)
         let reader = gateway.metadataReader
         let reading = Task { try await reader.readAccount() }
         await held.untilArrived()
 
-        // The first user signs out (the server ends their tokens) and the second signs in.
+        // The first user signs out, their token runs out, and the second signs in.
         await gateway.signOut()
+        recorder.server.expireTokens(userId: first.userId)
         _ = try await gateway.signIn(email: second.email, password: VectorAccounts.password)
         let secondSession = storage.snapshot
         let before = recorder.requests.count

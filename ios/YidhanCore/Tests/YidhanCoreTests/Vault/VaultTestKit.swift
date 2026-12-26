@@ -26,7 +26,14 @@ final class FakeAccountStore: AccountMetadataStore, @unchecked Sendable {
 
     private let lock = NSLock()
     private var storedUserId: LowercaseUUID
-    private var storedMetadata: [String: JSONValue]
+    private var storedMetadata: [String: JSONValue] {
+        didSet { revision += 1 }
+    }
+    /// Moves with every write, by anyone.
+    private var revision = 1
+    /// The revision of the last read, and whether the account was set up then. As in the real
+    /// store, a write that lost to another one since changes nothing.
+    private var decidedFrom: (revision: Int, wasSetUp: Bool)?
     private var recordedWrites: [[String: JSONValue]] = []
     private var readNumber = 0
     private var nextWrites: [WriteBehaviour] = []
@@ -63,7 +70,10 @@ final class FakeAccountStore: AccountMetadataStore, @unchecked Sendable {
     func readAccount() async throws -> AccountMetadata {
         try lock.withLock {
             readNumber += 1
-            try readHook?(readNumber, &storedMetadata, &storedUserId)
+            var metadata = storedMetadata
+            try readHook?(readNumber, &metadata, &storedUserId)
+            if metadata != storedMetadata { storedMetadata = metadata }
+            decidedFrom = (revision, !metadata.isEmpty)
             return AccountMetadata(userId: storedUserId, metadata: storedMetadata)
         }
     }
@@ -73,6 +83,9 @@ final class FakeAccountStore: AccountMetadataStore, @unchecked Sendable {
             recordedWrites.append(patch)
             let behaviour = nextWrites.isEmpty ? WriteBehaviour.apply : nextWrites.removeFirst()
             if behaviour == .fail { throw FakeStoreError(reason: "write refused") }
+            if let decidedFrom, decidedFrom.revision != revision {
+                throw decidedFrom.wasSetUp ? VaultProcedureError.changedElsewhere : VaultProcedureError.alreadySetUp
+            }
             for (key, value) in patch {
                 if value == .null {
                     storedMetadata.removeValue(forKey: key)
@@ -80,6 +93,8 @@ final class FakeAccountStore: AccountMetadataStore, @unchecked Sendable {
                     storedMetadata[key] = value
                 }
             }
+            // The writer knows the row it wrote.
+            decidedFrom?.revision = revision
             if behaviour == .applyThenFail { throw FakeStoreError(reason: "response lost") }
         }
     }

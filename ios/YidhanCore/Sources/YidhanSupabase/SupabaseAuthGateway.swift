@@ -4,11 +4,11 @@ import Supabase
 import YidhanCore
 
 /// `AuthGateway` over supabase-swift: email and password sign-in, Google and GitHub
-/// sign-in with PKCE, sign-out, session restore, a fresh read of the user's metadata, the
-/// library pull, and `metadataStore` and `accountSetupStore` for the vault procedures.
-/// Besides those stores, the only writes are the deletion request and its cancel
-/// (`SupabaseAccountDeletion`, 169-5). There is no table write, and the library pull only
-/// reads.
+/// sign-in with PKCE, sign-out, session restore, a fresh read of the account's key records,
+/// the library pull, and `metadataStore` and `accountSetupStore` for the vault procedures.
+/// Besides those stores, the only writes are the marker for older apps
+/// (`markMetadataMoved`) and the deletion request and its cancel
+/// (`SupabaseAccountDeletion`, 169-5). The library pull only reads.
 ///
 /// The auth session (access and refresh token) is kept by supabase-swift in its storage,
 /// the Keychain by default, so a launch can restore it. That is the sign-in, not the
@@ -82,7 +82,7 @@ public final class SupabaseAuthGateway: AuthGateway {
         self.requests = requests
         let reader = SupabaseMetadataReader(
             client: client,
-            userURL: configuration.url.appending(path: "auth/v1/user"),
+            baseURL: configuration.url,
             anonKey: configuration.anonKey,
             urlSession: urlSession
         )
@@ -102,31 +102,27 @@ public final class SupabaseAuthGateway: AuthGateway {
         for userId: LowercaseUUID,
         mayWrite: @escaping @Sendable () async -> Bool
     ) -> (any AccountMetadataStore)? {
-        SupabaseMetadataStore(
-            client: client,
-            reader: reader,
-            userURL: reader.userURL,
-            anonKey: configuration.anonKey,
-            urlSession: requests,
-            userId: userId,
-            mayWrite: mayWrite
-        )
+        SupabaseMetadataStore(client: client, reader: reader, urlSession: requests, userId: userId, purpose: .vault, mayWrite: mayWrite)
     }
 
     public func accountSetupStore(
         for userId: LowercaseUUID,
         mayWrite: @escaping @Sendable () async -> Bool
     ) -> (any AccountMetadataStore)? {
-        SupabaseMetadataStore(
-            client: client,
-            reader: reader,
-            userURL: reader.userURL,
-            anonKey: configuration.anonKey,
-            urlSession: requests,
-            userId: userId,
-            purpose: .setup,
-            mayWrite: mayWrite
-        )
+        SupabaseMetadataStore(client: client, reader: reader, urlSession: requests, userId: userId, purpose: .setup, mayWrite: mayWrite)
+    }
+
+    public func markMetadataMoved(for userId: LowercaseUUID) async {
+        guard let session = try? await client.auth.session, LowercaseUUID(session.user.id) == userId else { return }
+        // One token for both requests: it decides whose metadata the second one writes. An
+        // app from before the table may have written a key since. That one is never written
+        // over.
+        guard
+            let user = try? await ServerReply(requests.data(for: reader.userRequest(accessToken: session.accessToken))).user(),
+            user.userId == userId, !MovedMarker.saysSetUp(user.metadata),
+            let marker = try? reader.markerRequest(accessToken: session.accessToken)
+        else { return }
+        _ = try? await requests.data(for: marker)
     }
 
     public var accountDeletion: (any AccountDeletionGateway)? { deletion }
@@ -337,39 +333,71 @@ public final class SupabaseAuthGateway: AuthGateway {
     }
 }
 
-/// `AccountMetadataReader` over the auth server: a fresh `GET /auth/v1/user` on every
-/// call, the same request as `supabase.auth.getUser()` on the web.
+/// One read of the account's row in `account_vaults`.
+struct VaultRead: Sendable {
+    let account: AccountMetadata
+    /// Every write names the revision it read. Nil when there is no row: the account is not
+    /// set up. It is not in the copy on the phone: every write moves it, so it never says
+    /// that the passphrase changed.
+    let revision: Int?
+}
+
+/// `AccountMetadataReader` over the account's row in `account_vaults`
+/// (`client-contract.md`, "The vault table").
 ///
-/// `user_metadata` is decoded straight into `JSONValue` from the response bytes, not
-/// through supabase-swift's `User` and `AnyJSON`, so every field and number reaches the
-/// vault procedures exactly as stored.
+/// "Not set up" is only ever the server's answer: no row, and nothing in `user_metadata`
+/// that says the account has a key. Everything else throws.
+///
+/// The records are decoded straight into `JSONValue` from the response bytes, so every
+/// field and number reaches the vault procedures exactly as stored.
 struct SupabaseMetadataReader: AccountMetadataReader {
     let client: SupabaseClient
-    let userURL: URL
+    let baseURL: URL
     let anonKey: String
-    /// Not behind the gate: the gate may wait for this read.
+    /// Not behind the gate: the gate may wait for this read, and it takes both requests.
     let urlSession: URLSession
 
-    private struct UserResponse: Decodable {
-        let id: String
-        let userMetadata: JSONValue?
-
-        enum CodingKeys: String, CodingKey {
-            case id
-            case userMetadata = "user_metadata"
-        }
-    }
+    private static let table = "rest/v1/account_vaults"
+    private static let columns = URLQueryItem(name: "select", value: "user_id,data,revision")
 
     func readAccount() async throws -> AccountMetadata {
-        let session: Session
+        try await read().account
+    }
+
+    func read() async throws -> VaultRead {
+        let userId = LowercaseUUID(try await liveSession().user.id)
+        // PostgREST says 401 for a refused token. Its 403 and 404 are about the table.
+        let row = try await answer(for: userId, refusals: [401]) {
+            request("GET", Self.table, query: [Self.columns, URLQueryItem(name: "user_id", value: "eq.\(userId.value)")], accessToken: $0)
+        }.vaultRow()
+        if let row {
+            guard row.account.userId == userId else { throw VaultProcedureError.accountChanged }
+            return row
+        }
+        // The table shows no row for a new account, and for one that an app from before the
+        // table set up. Only the auth server can tell them apart.
+        let user = try await answer(for: userId, refusals: [401, 403], userRequest).user()
+        guard user.userId == userId else { throw VaultProcedureError.accountChanged }
+        guard !MovedMarker.saysSetUp(user.metadata) else { throw AuthGatewayError.keyNotInTable }
+        return VaultRead(account: AccountMetadata(userId: userId, metadata: [:]), revision: nil)
+    }
+
+    /// The signed-in session, refreshed when its token has run out.
+    private func liveSession() async throws -> Session {
         do {
-            session = try await client.auth.session
+            return try await client.auth.session
         } catch {
             throw Self.failure(error)
         }
+    }
 
-        let first = try await fetchUser(accessToken: session.accessToken)
-        guard first.isRefused else { return try first.account() }
+    /// The answer to one request of the read, sent with `userId`'s token. `refusals` are the
+    /// statuses that refuse the token.
+    private func answer(for userId: LowercaseUUID, refusals: Set<Int>, _ request: (String) -> URLRequest) async throws -> ServerReply {
+        let session = try await liveSession()
+        guard LowercaseUUID(session.user.id) == userId else { throw VaultProcedureError.accountChanged }
+        let first = try await send(request(session.accessToken))
+        guard refusals.contains(first.status) else { return first }
 
         // The server refused a token this device thought was live: a clock that runs
         // slow, or a token that expired on the way. Refresh once and try again, but only
@@ -387,8 +415,8 @@ struct SupabaseMetadataReader: AccountMetadataReader {
             throw Self.failure(error)
         }
 
-        let second = try await fetchUser(accessToken: refreshed.accessToken)
-        guard second.isRefused else { return try second.account() }
+        let second = try await send(request(refreshed.accessToken))
+        guard refusals.contains(second.status) else { return second }
         // A token minted a moment ago is refused too: the user is gone or banned. Remove
         // the session, if it is still this one.
         if client.auth.currentSession?.accessToken == refreshed.accessToken {
@@ -397,41 +425,9 @@ struct SupabaseMetadataReader: AccountMetadataReader {
         throw AuthGatewayError.sessionRejected
     }
 
-    private struct UserReply {
-        let status: Int
-        let data: Data
-
-        /// 401 or 403: the server refused the token.
-        var isRefused: Bool { status == 401 || status == 403 }
-
-        func account() throws -> AccountMetadata {
-            guard (200..<300).contains(status) else { throw AuthGatewayError.server(message: "") }
-            guard
-                let user = try? JSONDecoder().decode(UserResponse.self, from: data),
-                let userId = LowercaseUUID(user.id)
-            else {
-                throw AuthGatewayError.server(message: "")
-            }
-            let metadata: [String: JSONValue]
-            switch user.userMetadata {
-            case .none, .null?: metadata = [:]
-            case .object(let object)?: metadata = object
-            default: throw AuthGatewayError.server(message: "")
-            }
-            return AccountMetadata(userId: userId, metadata: metadata)
-        }
-    }
-
-    private func fetchUser(accessToken: String) async throws -> UserReply {
-        var request = URLRequest(url: userURL)
-        request.httpMethod = "GET"
-        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-        request.setValue(anonKey, forHTTPHeaderField: "apikey")
-        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+    private func send(_ request: URLRequest) async throws -> ServerReply {
         do {
-            let (data, response) = try await urlSession.data(for: request)
-            guard let http = response as? HTTPURLResponse else { throw AuthGatewayError.server(message: "") }
-            return UserReply(status: http.statusCode, data: data)
+            return try ServerReply(await urlSession.data(for: request))
         } catch let error as AuthGatewayError {
             throw error
         } catch {
@@ -444,8 +440,103 @@ struct SupabaseMetadataReader: AccountMetadataReader {
     private static func failure(_ error: any Error) -> any Error {
         SupabaseAuthGateway.isCancelled(error) ? CancellationError() : SupabaseAuthGateway.classify(error)
     }
+
+    // MARK: Requests
+
+    /// `supabase.auth.getUser()`.
+    func userRequest(accessToken: String) -> URLRequest {
+        request("GET", "auth/v1/user", accessToken: accessToken)
+    }
+
+    /// `supabase.auth.updateUser({ data })`, with the marker for older apps. No key record is
+    /// ever written there.
+    func markerRequest(accessToken: String) throws -> URLRequest {
+        try request("PUT", "auth/v1/user", accessToken: accessToken, body: ["data": .object(MovedMarker.fields)])
+    }
+
+    /// The write of `data` as the account's row. With no `revision` it is a setup: an insert
+    /// of `data` alone, since a client may send neither the user's id nor a revision. Else an
+    /// update of the row that still has `revision`.
+    func writeRequest(_ data: [String: JSONValue], for userId: LowercaseUUID, over revision: Int?, accessToken: String) throws -> URLRequest {
+        var request = if let revision {
+            try request("PATCH", Self.table, query: [
+                Self.columns,
+                URLQueryItem(name: "user_id", value: "eq.\(userId.value)"),
+                URLQueryItem(name: "revision", value: "eq.\(revision)"),
+            ], accessToken: accessToken, body: ["data": .object(data), "revision": .integer(revision + 1)])
+        } else {
+            try request("POST", Self.table, query: [Self.columns], accessToken: accessToken, body: ["data": .object(data)])
+        }
+        // The row as written comes back, or no row.
+        request.setValue("return=representation", forHTTPHeaderField: "Prefer")
+        return request
+    }
+
+    private func request(_ method: String, _ path: String, query: [URLQueryItem] = [], accessToken: String, body: [String: JSONValue]) throws -> URLRequest {
+        var request = request(method, path, query: query, accessToken: accessToken)
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(JSONValue.object(body))
+        return request
+    }
+
+    private func request(_ method: String, _ path: String, query: [URLQueryItem] = [], accessToken: String) -> URLRequest {
+        let url = baseURL.appending(path: path)
+        var request = URLRequest(url: query.isEmpty ? url : url.appending(queryItems: query))
+        request.httpMethod = method
+        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        request.setValue(anonKey, forHTTPHeaderField: "apikey")
+        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        return request
+    }
 }
 
+/// An answer about the account, from the table or the auth server. The server's own text is
+/// never passed on.
+struct ServerReply {
+    let status: Int
+    private let data: Data
+
+    init(_ answer: (Data, URLResponse)) throws {
+        guard let http = answer.1 as? HTTPURLResponse else { throw AuthGatewayError.server(message: "") }
+        status = http.statusCode
+        data = answer.0
+    }
+
+    var isSuccess: Bool { (200..<300).contains(status) }
+
+    /// Postgres's code in an error from the table.
+    var errorCode: String? { (try? JSONDecoder().decode(JSONValue.self, from: data))?.objectValue?["code"]?.stringValue }
+
+    /// The row in it, or nil when it holds none. A row without a salt or a revision is an
+    /// error, and never a new account.
+    func vaultRow() throws -> VaultRead? {
+        guard isSuccess, let rows = try? JSONDecoder().decode([JSONValue].self, from: data) else {
+            throw AuthGatewayError.server(message: "")
+        }
+        guard let row = rows.first else { return nil }
+        guard
+            let userId = row.objectValue?["user_id"]?.stringValue.flatMap({ LowercaseUUID($0) }),
+            let records = row.objectValue?["data"]?.objectValue,
+            let salt = records["encryption_salt"]?.stringValue, !salt.isEmpty, salt != MovedMarker.salt,
+            case .integer(let revision)? = row.objectValue?["revision"]
+        else { throw AuthGatewayError.server(message: "") }
+        return VaultRead(account: AccountMetadata(userId: userId, metadata: records), revision: revision)
+    }
+
+    /// The user and their `user_metadata`.
+    func user() throws -> (userId: LowercaseUUID, metadata: [String: JSONValue]) {
+        guard
+            isSuccess,
+            let user = (try? JSONDecoder().decode(JSONValue.self, from: data))?.objectValue,
+            let userId = user["id"]?.stringValue.flatMap({ LowercaseUUID($0) })
+        else { throw AuthGatewayError.server(message: "") }
+        switch user["user_metadata"] {
+        case .none, .null?: return (userId, [:])
+        case .object(let metadata)?: return (userId, metadata)
+        default: throw AuthGatewayError.server(message: "")
+        }
+    }
+}
 
 extension OAuthProvider {
     var supabaseProvider: Provider {

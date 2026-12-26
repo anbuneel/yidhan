@@ -50,7 +50,7 @@ private final class OfflinePhone {
     deinit { UserDefaults().removePersistentDomain(forName: defaultsName) }
 
     private func storeVault() {
-        fake.userMetadata[Kit.testUser.value] = [
+        fake.vaults[Kit.testUser.value] = [
             "encryption_salt": .string(Self.salt.base64EncodedString()),
             "vault": .object(vault.jsonFields),
         ]
@@ -123,7 +123,7 @@ private final class OfflinePhone {
         }
     }
 
-    var accountReads: Int { fake.requests.filter { $0.path == "/auth/v1/user" }.count }
+    var accountReads: Int { fake.requests.filter { $0.isAccountRead }.count }
 }
 
 @MainActor
@@ -205,7 +205,7 @@ struct OfflineUnlockNotesTests {
         await phone.harness.until { phone.sync?.isConfirmed(phone.id, contentHash: hash) == true }
         #expect(phone.contentOnServer == "<p>words typed</p>")
         #expect(phone.accountReads == 1)
-        #expect(phone.fake.requests.first { !$0.path.hasPrefix("/auth/v1/token") }?.path == "/auth/v1/user")
+        #expect(phone.fake.requests.first { !$0.path.hasPrefix("/auth/v1/token") }?.isAccountRead == true)
         #expect(phone.session.screen == .unlocked)
     }
 

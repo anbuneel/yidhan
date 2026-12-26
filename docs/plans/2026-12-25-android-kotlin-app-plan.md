@@ -291,12 +291,13 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | X6 | iPhone: unlock without a connection | Opus, high | PR | cloud, iOS CI | X3, X5, R3 | done, #468 |
 | X7 | The shared contract: conflicts, retries, live updates | Opus, medium | PR | cloud | X1, X3, two-device test | todo |
 | X8 | Privacy link in the app; the privacy and support pages cover Android | Opus, medium | PR | SDK | X4 | done, #465 |
-| X9 | Web: refuse the backup files no app has written | Opus, medium | PR | cloud | X2 | running |
-| X10 | iPhone: the vault table | Opus, high | PR | cloud, iOS CI | X2, X6 | review, #472 |
+| X9 | Web: refuse the backup files no app has written | Opus, medium | PR | cloud | X2 | review, #473 |
+| X10 | iPhone: the vault table | Opus, high | PR | cloud, iOS CI | X2, X6 | done, #472 |
 | X11 | Android: the vault table | Opus, high | PR | SDK | X2, X5 | done, #469 |
+| X12 | Database: migration B and its undo script | Opus, high | PR | cloud | X2, X10, X11 | running |
 
 39 K sessions build the app. The X sessions came later: they bring the three apps in line
-(**Briefs X1 to X11**). A session that runs long splits in two (K4-3 becomes K4-3a and K4-3b), and
+(**Briefs X1 to X12**). A session that runs long splits in two (K4-3 becomes K4-3a and K4-3b), and
 the table and the tracker gain a row.
 
 **Builds** says where the session can compile and test its work: `cloud` needs only
@@ -977,7 +978,7 @@ the store refuses an update to a note with no row.
   FOREGROUND_SERVICE; K4-6 added ACCESS_NETWORK_STATE. argon2kt ships no R8 keep rules:
   check a minified build.
 
-### Briefs X1 to X11: the three apps in line
+### Briefs X1 to X12: the three apps in line
 
 Building this app showed where the three apps differ. The owner went through the list on
 2026-12-26 (`DECISIONS.md`). The findings come from reading code; most were not
@@ -1063,7 +1064,11 @@ nothing and say so in the report.**
   "nothing stored".
 - Both come before editing is on for real accounts: until then a phone accepts an old
   passphrase after a change on the web.
-- After both, the clean-up in the vault design: migration B and its undo script.
+
+#### X12 · Migration B
+- Pull request 4 of the vault design: migration B, its undo script, and tests T7 to T10.
+- The owner runs it by hand, and only after the new builds are on every phone, every web tab
+  is reloaded, and every account was unlocked once online with its passphrase.
 
 ## Out of scope for v1
 

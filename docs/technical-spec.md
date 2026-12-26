@@ -252,8 +252,8 @@ CREATE TABLE account_deletion_audit (
 ```
 
 Vault access model (`add_account_vaults.sql`, design in
-`docs/plans/2026-12-21-vault-table-design.md`). The web and Android read and write
-this table, and need `schema_version` 2. The iPhone still uses `user_metadata`:
+`docs/plans/2026-12-21-vault-table-design.md`). The web, the iPhone and Android read and
+write this table, and need `schema_version` 2:
 - `account_vaults` holds one row per account: the salts, wraps and key checks as JSON in `data`, and a `revision`. No key is stored.
 - `authenticated` users may read their own row, insert `data`, and update `data` with `revision`. Nobody may delete it; it goes with the auth user.
 - Every update must send the stored `revision` plus one. Triggers refuse anything else, a counter that goes down, a removed vault, and setup for an account that still has a key in `user_metadata`.

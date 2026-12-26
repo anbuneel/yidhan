@@ -26,7 +26,18 @@ struct RecordedRequest: Sendable, CustomStringConvertible {
 
     var bodyText: String { String(decoding: body, as: UTF8.self) }
 
-    var description: String {
+    /// A request for the account's row in `account_vaults`.
+    var isVault: Bool { path == "/rest/v1/account_vaults" }
+    /// A setup, or a change to the account's key records.
+    var isVaultWrite: Bool { isVault && method != "GET" }
+    /// The marker for older apps, or anything else sent to `user_metadata`.
+    var isMetadataWrite: Bool { method == "PUT" && path == "/auth/v1/user" }
+
+    /// Requests for the row read as `GET vault`, `POST vault` (a setup) and `PATCH vault`.
+    /// `address` has the rest.
+    var description: String { isVault ? "\(method) vault" : address }
+
+    var address: String {
         query.isEmpty ? "\(method) \(path)" : "\(method) \(path)?\(query.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: "&"))"
     }
 }
@@ -83,34 +94,24 @@ struct ReadOnlyPolicy: RequestPolicy {
     }
 }
 
-/// The read-only list plus exactly one write: the `user_metadata` update the vault
-/// procedures make (169-1), `PUT /auth/v1/user` whose body is `{"data": {...}}` naming
-/// only the fields a vault procedure writes. No email, password or other attribute
-/// change, no table write, no RPC.
+/// The read-only list plus the writes the vault procedures make: a change to the account's
+/// row, with `allowsSetup` its first row, and the marker for older apps in `user_metadata`.
+/// Nothing else ever goes into `user_metadata`: no key record, email, password or other
+/// attribute. No other table write, no RPC.
 struct MetadataWritePolicy: RequestPolicy {
-    static let writableFields: Set<String> = [
-        "vault", "encryption_key_check", "encryption_key_check_iv", "encryption_key_check_version",
-    ]
-    /// New account setup (169-5) also writes these two.
-    static let setupFields: Set<String> = writableFields.union(["encryption_salt", "encryption_version"])
     var readOnly = ReadOnlyPolicy()
-    /// The fields a write may name. Setup tests pass `setupFields`.
-    var fields: Set<String> = MetadataWritePolicy.writableFields
+    var allowsSetup = false
 
     func violation(_ request: RecordedRequest) -> String? {
-        guard request.method.uppercased() == "PUT", request.path == "/auth/v1/user" else {
-            return readOnly.violation(request)
+        let body = (try? JSONDecoder().decode(JSONValue.self, from: request.body))?.objectValue
+        if request.isMetadataWrite {
+            return body == ["data": .object(MovedMarker.fields)] ? nil : "updateUser with more than the marker: \(request.bodyText.prefix(80))"
         }
-        guard
-            case .object(let body)? = try? JSONDecoder().decode(JSONValue.self, from: request.body),
-            body.count == 1,
-            case .object(let data)? = body["data"],
-            !data.isEmpty,
-            data.keys.allSatisfy(fields.contains)
-        else {
-            return "updateUser with more than vault metadata: \(request.bodyText.prefix(80))"
+        switch request.isVaultWrite ? request.method : "" {
+        case "PATCH": return nil
+        case "POST": return allowsSetup ? nil : "a setup"
+        default: return readOnly.violation(request)
         }
-        return nil
     }
 }
 
@@ -334,6 +335,7 @@ final class FakeSupabaseServer: @unchecked Sendable {
         let email: String
         let password: String
         let userId: String
+        /// The key records of an account that is set up. Otherwise its `user_metadata`.
         var metadata: [String: JSONValue]
         /// `app_metadata.provider`: "email", or "google" or "github" for an OAuth
         /// account (169-5 uses it to pick the re-auth method).
@@ -342,13 +344,22 @@ final class FakeSupabaseServer: @unchecked Sendable {
 
     private let lock = NSLock()
     private var accounts: [String: Account] = [:]
+    /// `account_vaults`, by user id, with the rules of `add_account_vaults.sql`.
+    private var vaults: [String: (data: [String: JSONValue], revision: Int)] = [:]
+    /// Every access token made, by user. The table trusts one until it runs out, whatever
+    /// became of its session.
+    private var tableTokens: [String: String] = [:]
     private var accessTokens: [String: String] = [:]
     private var refreshTokens: [String: String] = [:]
     private var signInFailure: Reply?
+    private var accountReadScript: [Reply] = []
     private var userReadScript: [Reply] = []
+    private var markerScript: [Reply] = []
+    private var changeBeforeWrite: (() -> Void)?
     private var refreshScript: [Reply] = []
+    private var heldAccountRead: HeldReply?
+    private var heldAccountReadSkip = 0
     private var heldUserRead: HeldReply?
-    private var heldUserReadSkip = 0
     private var heldWrite: HeldReply?
     private var failingRead: (skip: Int, error: URLError)?
     private var writeScript: [WriteReply] = []
@@ -363,14 +374,16 @@ final class FakeSupabaseServer: @unchecked Sendable {
     private var down: URLError.Code?
     func fail(everyRequestWith code: URLError.Code?) { lock.withLock { down = code } }
 
-    /// How the next `PUT /auth/v1/user` is answered.
+    /// How the next write to the row is answered.
     enum WriteReply {
         /// Not applied; answered with this.
         case refuse(Reply)
         /// Applied, then the answer is lost: the client sees this failure.
         case applyThenLose(URLError)
-        /// Answered 200 with the user as it was, but not applied.
-        case acknowledgeWithoutApplying
+        /// Not applied, and no row back: it named an old revision.
+        case matchNoRow
+        /// Applied, and sent a second time on the way: the answer is the second one's.
+        case applyThenSendAgain
     }
     /// Table rows by user id, then table name, in the order a query ordered by id reads
     /// them. Row-level security in miniature: a token reads only its own user's rows.
@@ -386,16 +399,32 @@ final class FakeSupabaseServer: @unchecked Sendable {
     }
     private var lifetime = 3600
 
+    /// An account that is set up has its key records in its row. In `user_metadata` it has what
+    /// migration B leaves there, beside its other fields, so a client that still reads keys
+    /// there opens nothing.
     func add(_ account: Account) {
-        lock.withLock { accounts[account.email] = account }
+        lock.withLock {
+            accounts[account.email] = account
+            guard account.metadata["encryption_salt"] != nil else { return }
+            accounts[account.email]!.metadata = account.metadata.filter { !$0.key.hasPrefix("encryption_") }.merging(MovedMarker.fields) { $1 }
+            vaults[account.userId] = (account.metadata, 1)
+        }
     }
 
     /// Ends every session of the user, as a sign-out on another device or a password
-    /// change would.
+    /// change would. The table still trusts their access tokens (`expireTokens`).
     func revokeAll(userId: String) {
         lock.withLock {
             accessTokens = accessTokens.filter { $0.value != userId }
             refreshTokens = refreshTokens.filter { $0.value != userId }
+        }
+    }
+
+    /// The access tokens made so far run out: the table refuses them too.
+    func expireTokens(userId: String) {
+        lock.withLock {
+            tableTokens = tableTokens.filter { $0.value != userId }
+            accessTokens = accessTokens.filter { $0.value != userId }
         }
     }
 
@@ -404,9 +433,19 @@ final class FakeSupabaseServer: @unchecked Sendable {
         lock.withLock { signInFailure = reply }
     }
 
+    /// The next reads of the row get these replies, whatever the token.
+    func scriptAccountReads(_ replies: Reply...) {
+        lock.withLock { accountReadScript = replies }
+    }
+
     /// The next `GET /auth/v1/user` requests get these replies, whatever the token.
     func scriptUserReads(_ replies: Reply...) {
         lock.withLock { userReadScript = replies }
+    }
+
+    /// The next `PUT /auth/v1/user` requests get these replies and change nothing.
+    func scriptMarkers(_ replies: Reply...) {
+        lock.withLock { markerScript = replies }
     }
 
     /// The next refresh-token grants get these replies, and no token is used up.
@@ -414,26 +453,31 @@ final class FakeSupabaseServer: @unchecked Sendable {
         lock.withLock { refreshScript = replies }
     }
 
-    /// The next `GET /auth/v1/user` waits until the test opens `held`, then is answered
-    /// as the server stands at that moment.
+    /// The next read of the row waits until the test opens `held`, then is answered as the
+    /// server stands at that moment.
+    func holdNextAccountRead(_ held: HeldReply) {
+        lock.withLock { heldAccountRead = held }
+    }
+
+    /// The next `GET /auth/v1/user` waits until the test opens `held`.
     func holdNextUserRead(_ held: HeldReply) {
         lock.withLock { heldUserRead = held }
     }
 
-    /// Skips `skip` user reads, then holds the next one until the test opens `held`.
-    func holdUserRead(afterSkipping skip: Int, _ held: HeldReply) {
+    /// Skips `skip` reads of the row, then holds the next one until the test opens `held`.
+    func holdAccountRead(afterSkipping skip: Int, _ held: HeldReply) {
         lock.withLock {
-            heldUserRead = held
-            heldUserReadSkip = skip
+            heldAccountRead = held
+            heldAccountReadSkip = skip
         }
     }
 
-    /// After `skip` more user reads, the next one fails with `error`.
-    func failUserRead(afterSkipping skip: Int, with error: URLError) {
+    /// After `skip` more reads of the row, the next one fails with `error`.
+    func failAccountRead(afterSkipping skip: Int, with error: URLError) {
         lock.withLock { failingRead = (skip, error) }
     }
 
-    /// The next `PUT /auth/v1/user` waits until the test opens `held`.
+    /// The next write to the row waits until the test opens `held`.
     func holdNextWrite(_ held: HeldReply) {
         lock.withLock { heldWrite = held }
     }
@@ -443,14 +487,45 @@ final class FakeSupabaseServer: @unchecked Sendable {
         lock.withLock { writeScript = replies }
     }
 
-    /// Another device changes the account: after `skip` more user reads, the next read
-    /// sees `change` applied first.
-    func changeMetadata(afterSkippingReads skip: Int, userId: String, _ change: @escaping @Sendable (inout [String: JSONValue]) -> Void) {
+    /// Another device writes the row: after `skip` more reads of it, the next read sees
+    /// `change` applied first.
+    func changeRecords(afterSkippingReads skip: Int, userId: String, _ change: @escaping @Sendable (inout [String: JSONValue]) -> Void) {
         lock.withLock { readChanges.append((skip, userId, change)) }
     }
 
+    /// Another device writes the row now.
+    func changeRecords(userId: String, _ change: (inout [String: JSONValue]) -> Void) {
+        lock.withLock { changeRow(userId, change) }
+    }
+
+    /// Another device writes the row after this one's last read and before its next write.
+    func changeRecordsBeforeNextWrite(userId: String, _ change: @escaping (inout [String: JSONValue]) -> Void) {
+        lock.withLock { changeBeforeWrite = { self.changeRow(userId, change) } }
+    }
+
+    func setUserMetadata(_ metadata: [String: JSONValue], userId: String) {
+        lock.withLock {
+            for (email, account) in accounts where account.userId == userId { accounts[email]!.metadata = metadata }
+        }
+    }
+
+    private func changeRow(_ userId: String, _ change: (inout [String: JSONValue]) -> Void) {
+        var row = vaults[userId] ?? ([:], 0)
+        change(&row.data)
+        vaults[userId] = (row.data, row.revision + 1)
+    }
+
+    /// The account's key records as its row holds them now. Nil: it has no row.
+    func records(userId: String) -> [String: JSONValue]? {
+        lock.withLock { vaults[userId]?.data }
+    }
+
+    func revision(userId: String) -> Int? {
+        lock.withLock { vaults[userId]?.revision }
+    }
+
     /// The account's `user_metadata` as the server holds it now.
-    func metadata(userId: String) -> [String: JSONValue]? {
+    func userMetadata(userId: String) -> [String: JSONValue]? {
         lock.withLock { accounts.values.first { $0.userId == userId }?.metadata }
     }
 
@@ -494,7 +569,7 @@ final class FakeSupabaseServer: @unchecked Sendable {
                 heldCodeExchange = nil
                 return held
             }
-            if request.method == "PUT", request.path == "/auth/v1/user", let held = heldWrite {
+            if request.isVaultWrite, let held = heldWrite {
                 heldWrite = nil
                 return held
             }
@@ -503,12 +578,16 @@ final class FakeSupabaseServer: @unchecked Sendable {
                 heldRestRead = nil
                 return hold.held
             }
-            guard request.method == "GET", request.path == "/auth/v1/user", let held = heldUserRead else { return nil }
-            if heldUserReadSkip > 0 {
-                heldUserReadSkip -= 1
+            if request.method == "GET", request.path == "/auth/v1/user", let held = heldUserRead {
+                heldUserRead = nil
+                return held
+            }
+            guard request.method == "GET", request.isVault, let held = heldAccountRead else { return nil }
+            if heldAccountReadSkip > 0 {
+                heldAccountReadSkip -= 1
                 return nil
             }
-            heldUserRead = nil
+            heldAccountRead = nil
             return held
         }
     }
@@ -519,8 +598,8 @@ final class FakeSupabaseServer: @unchecked Sendable {
         for item in readChanges {
             if item.skip > 0 {
                 remaining.append((item.skip - 1, item.userId, item.change))
-            } else if let email = accounts.first(where: { $0.value.userId == item.userId })?.key {
-                item.change(&accounts[email]!.metadata)
+            } else {
+                changeRow(item.userId, item.change)
             }
         }
         readChanges = remaining
@@ -529,7 +608,7 @@ final class FakeSupabaseServer: @unchecked Sendable {
     func reply(to request: RecordedRequest) -> Reply {
         lock.withLock {
             if let down { return .failure(URLError(down)) }
-            if request.method == "GET", request.path == "/auth/v1/user" {
+            if request.method == "GET", request.isVault {
                 applyReadChanges()
                 if let failing = failingRead {
                     if failing.skip == 0 {
@@ -539,8 +618,14 @@ final class FakeSupabaseServer: @unchecked Sendable {
                     failingRead = (failing.skip - 1, failing.error)
                 }
             }
+            if request.method == "GET", request.isVault, !accountReadScript.isEmpty {
+                return accountReadScript.removeFirst()
+            }
             if request.method == "GET", request.path == "/auth/v1/user", !userReadScript.isEmpty {
                 return userReadScript.removeFirst()
+            }
+            if request.isMetadataWrite, !markerScript.isEmpty {
+                return markerScript.removeFirst()
             }
             if request.path == "/auth/v1/token", request.query["grant_type"] == "refresh_token", !refreshScript.isEmpty {
                 return refreshScript.removeFirst()
@@ -548,6 +633,7 @@ final class FakeSupabaseServer: @unchecked Sendable {
             if let reply = deletionReply(to: request) {
                 return reply
             }
+            if request.isVault { return vaultReply(to: request) }
             if request.method == "GET", request.path.hasPrefix("/rest/v1/"), !request.path.hasPrefix("/rest/v1/rpc/") {
                 return restRead(request)
             }
@@ -608,11 +694,6 @@ final class FakeSupabaseServer: @unchecked Sendable {
                 else {
                     return .json(status: 401, ["code": .string("bad_jwt"), "message": .string("invalid JWT")])
                 }
-                let script = writeScript.isEmpty ? nil : writeScript.removeFirst()
-                if case .refuse(let reply)? = script { return reply }
-                if case .acknowledgeWithoutApplying? = script {
-                    return .response(status: 200, data: try! JSONEncoder().encode(userObject(accounts[email]!)))
-                }
                 guard
                     case .object(let body)? = try? JSONDecoder().decode(JSONValue.self, from: request.body),
                     case .object(let data)? = body["data"]
@@ -626,7 +707,6 @@ final class FakeSupabaseServer: @unchecked Sendable {
                         accounts[email]!.metadata[key] = value
                     }
                 }
-                if case .applyThenLose(let error)? = script { return .failure(error) }
                 return .response(status: 200, data: try! JSONEncoder().encode(userObject(accounts[email]!)))
             case ("POST", "/auth/v1/logout"):
                 if
@@ -642,6 +722,95 @@ final class FakeSupabaseServer: @unchecked Sendable {
                 return .json(status: 404, ["msg": .string("not found")])
             }
         }
+    }
+
+    // MARK: `account_vaults`
+
+    /// A read or a write of the row, as PostgREST answers it. Called with the lock held.
+    private func vaultReply(to request: RecordedRequest) -> Reply {
+        func rows(_ status: Int, _ rows: [JSONValue]) -> Reply {
+            .response(status: status, data: try! JSONEncoder().encode(JSONValue.array(rows)))
+        }
+        guard let token = Self.token(of: request), let userId = tableTokens[token] else {
+            return .json(status: 401, ["code": .string("PGRST301"), "message": .string("JWT expired"), "details": .null, "hint": .null])
+        }
+        func row() -> JSONValue? {
+            vaults[userId].map { .object(["user_id": .string(userId), "data": .object($0.data), "revision": .integer($0.revision)]) }
+        }
+        precondition(request.query["select"] == "user_id,data,revision")
+        if request.method == "GET" {
+            precondition(Set(request.query.keys) == ["select", "user_id"])
+            // Row-level security: a token sees its own row only.
+            return rows(200, request.query["user_id"] == "eq.\(userId)" ? [row()].compactMap(\.self) : [])
+        }
+        precondition(request.headers["Prefer"] == "return=representation")
+        changeBeforeWrite?()
+        changeBeforeWrite = nil
+        let script = writeScript.isEmpty ? nil : writeScript.removeFirst()
+        if case .refuse(let reply)? = script { return reply }
+        if case .matchNoRow? = script { return rows(200, []) }
+        if let refused = writeVault(request, userId: userId) { return refused }
+        if case .applyThenLose(let error)? = script { return .failure(error) }
+        if case .applyThenSendAgain? = script { return writeVault(request, userId: userId)! }
+        return rows(request.method == "POST" ? 201 : 200, [row()!])
+    }
+
+    /// `add_account_vaults.sql`: the column grants, the two triggers, the shape check and the
+    /// primary key, in the order Postgres takes them. Nil when it was written.
+    private func writeVault(_ request: RecordedRequest, userId: String) -> Reply? {
+        func refused(_ message: String, status: Int = 400, code: String = "23514") -> Reply {
+            .json(status: status, ["code": .string(code), "message": .string(message), "details": .null, "hint": .null])
+        }
+        let body = (try? JSONDecoder().decode(JSONValue.self, from: request.body))?.objectValue ?? [:]
+        let isSetup = request.method == "POST"
+        guard Set(body.keys).isSubset(of: isSetup ? ["data"] : ["data", "revision"]) else {
+            return refused("permission denied for table account_vaults", status: 403, code: "42501")
+        }
+        let stored = vaults[userId]
+        let sent = body["data"]?.objectValue
+        let salt = sent?["encryption_salt"]?.stringValue ?? ""
+        let hasShape = sent != nil && !["", MovedMarker.salt].contains(salt) && request.body.count <= 16_384
+        if isSetup {
+            precondition(Set(request.query.keys) == ["select"])
+            let userMetadata = accounts.values.first { $0.userId == userId }?.metadata ?? [:]
+            if stored == nil, ["encryption_salt", "vault"].contains(where: { (userMetadata[$0] ?? .null) != .null }) {
+                return refused("account_vaults: this account already has a key in user_metadata")
+            }
+            guard hasShape else { return refused("account_vaults_shape") }
+            guard stored == nil else {
+                return refused("duplicate key value violates unique constraint", status: 409, code: "23505")
+            }
+            vaults[userId] = (sent!, 1)
+            return nil
+        }
+        // An update that names no revision would reach the trigger. The client never sends one.
+        precondition(Set(request.query.keys) == ["select", "user_id", "revision"])
+        guard let stored, request.query["user_id"] == "eq.\(userId)", request.query["revision"] == "eq.\(stored.revision)" else {
+            return .response(status: 200, data: Data("[]".utf8))
+        }
+        guard body["revision"] == .integer(stored.revision + 1) else { return refused("account_vaults: stale revision") }
+        let before = stored.data["vault"]?.objectValue, after = sent?["vault"]?.objectValue
+        if (stored.data["vault"] ?? .null) != .null, (sent?["vault"] ?? .null) == .null {
+            return refused("account_vaults: the vault cannot be removed")
+        }
+        let counters: [(String, ([String: JSONValue]?) -> JSONValue?)] = [
+            ("wrapVersion", { $0?["wrapVersion"] }),
+            ("keyCheckVersion", { $0?["keyCheckVersion"] }),
+            ("recoveryVersion", { $0?["recoveryWrap"]?.objectValue?["recoveryVersion"] }),
+        ]
+        for (name, value) in counters {
+            guard case .integer(let old)? = value(before) else { continue }
+            guard case .integer(let new)? = value(after), new >= old else {
+                return refused("account_vaults: \(name) cannot go down")
+            }
+        }
+        guard hasShape else { return refused("account_vaults_shape") }
+        vaults[userId] = (sent!, stored.revision + 1)
+        return nil
+    }
+
+    private static func token(of request: RecordedRequest) -> String? {
+        request.headers.first { $0.key.lowercased() == "authorization" }?.value.replacingOccurrences(of: "Bearer ", with: "")
     }
 
     /// The user id behind a request's bearer token. Called with the lock held.
@@ -686,6 +855,7 @@ final class FakeSupabaseServer: @unchecked Sendable {
         let access = Self.fakeJWT(sub: account.userId, lifetime: lifetime)
         let refresh = "refresh-\(UUID().uuidString.lowercased())"
         accessTokens[access] = account.userId
+        tableTokens[access] = account.userId
         refreshTokens[refresh] = account.userId
         let session: JSONValue = .object([
             "access_token": .string(access),

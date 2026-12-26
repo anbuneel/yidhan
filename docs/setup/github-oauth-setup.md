@@ -81,7 +81,7 @@ client ID or secret goes into the app.
 4. Unlock with the passphrase. Lock, sign out, then do the same with **GitHub**.
 5. Tap **Google**, then close the sheet with **Cancel**. The app stays on sign-in and
    shows no message.
-6. Sign in with an account that has no passphrase: the app shows "Finish setup on the web".
+6. Sign in with an account that has no passphrase: the app shows the setup, step 1 of 3.
 7. If the sheet stays open on the Yidhan website instead of closing, Supabase did not
    accept the redirect URL and fell back to the Site URL: step 2 above is missing or
    misspelled.
@@ -101,7 +101,7 @@ done, there is nothing to add. If not, do step 3b once; it covers both apps.
 3. Unlock, lock, sign out. Do the same with **GitHub**.
 4. Tap **Google**, then close the tab. The app is back on sign-in and shows no message.
 5. Tap **GitHub**, open another app, then open Yidhan from its icon. The tab is still there.
-6. Sign in with an account that has no passphrase: the app shows "Finish setup on the web".
+6. Sign in with an account that has no passphrase: the app shows the setup, step 1 of 3.
 7. If the tab stays on the Yidhan website, Supabase did not accept the redirect URL.
 
 ## Step 4: Test the Integration

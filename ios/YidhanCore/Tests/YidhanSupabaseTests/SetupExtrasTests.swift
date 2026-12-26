@@ -286,7 +286,7 @@ struct StarterNotesSessionShouldNotFireTests {
         let session = await Extras.onSetUp(recorder, sync: sync)
         let (_, key) = try await Extras.toConfirmWithSuggestion(session)
         let other = VectorAccounts.named("migrated").metadata
-        recorder.server.changeMetadata(afterSkippingReads: 0, userId: newUserId) { metadata in
+        recorder.server.changeRecords(afterSkippingReads: 0, userId: newUserId) { metadata in
             for (field, value) in other { metadata[field] = value }
         }
         await session.saveSetup(typedRecoveryKey: key)

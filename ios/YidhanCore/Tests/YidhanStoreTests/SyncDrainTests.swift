@@ -696,7 +696,7 @@ struct SyncDrainShouldNotFireTests {
 
         gate.update(SchemaGuard.classify(.version(0)))
         let filesBefore = Kit.allFiles(under: directory).map(\.1)
-        let behind = LocalNoteDatabase.Failure.databaseBehind(appliedVersion: 0, requiredVersion: 1)
+        let behind = LocalNoteDatabase.Failure.databaseBehind(appliedVersion: 0, requiredVersion: SchemaGuard.requiredVersion)
 
         let transport = FakeTransport()
         await #expect(throws: behind) { try await SyncKit.drain(store, transport).drain() }
