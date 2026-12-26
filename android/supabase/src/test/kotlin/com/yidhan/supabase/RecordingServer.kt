@@ -1,6 +1,8 @@
 package com.yidhan.supabase
 
 import com.yidhan.core.session.AppSession
+import com.yidhan.core.session.MemoryOAuthRequestStore
+import com.yidhan.core.session.OAuthRequestStore
 import com.yidhan.core.vault.AccountVector
 import com.yidhan.core.vault.PassphraseUnlock
 import com.yidhan.core.vault.vaultDerivation
@@ -13,6 +15,8 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import io.ktor.http.headersOf
 import java.io.IOException
+import java.security.MessageDigest
+import java.util.Base64
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
@@ -53,10 +57,19 @@ sealed interface Scripted {
  * A Supabase project in memory, its auth server and its tables, behind the real gateway. Every request the gateway sends
  * is recorded here and none reaches a network. What a client that only reads may send is a
  * list: a request that is not on it is a violation, is refused, and shows in [violations].
- * A test that means to write sets [writesAllowed].
+ * A test that means to write sets [writesAllowed], and one about deletion [deletionAllowed].
  */
 class RecordingServer(vararg accounts: AccountVector) {
     class Account(val userId: String, var metadata: JsonObject) {
+        /** How it signs in, as the auth server says. */
+        var provider = "email"
+
+        /** Its row in `account_deletion_requests`. */
+        var deletion: JsonObject? = null
+
+        /** Tokens `confirm-sensitive-action` gave out and nobody has used. */
+        val confirmations = mutableSetOf<String>()
+
         /** Rows by table, in any order. */
         val tables = mutableMapOf<String, List<JsonObject>>()
     }
@@ -65,12 +78,17 @@ class RecordingServer(vararg accounts: AccountVector) {
     private val accounts = accounts.associate { it.name to Account(it.userId.value, it.metadata) }
     private val accessTokens = mutableMapOf<String, Account>()
     private val refreshTokens = mutableMapOf<String, Account>()
+    private class Flow(val account: Account, val challenge: String)
+
+    /** Codes not used yet. */
+    private val flows = mutableMapOf<String, Flow>()
     private var issued = 0
     private val scripts = mutableMapOf<String, ArrayDeque<Scripted>>()
     private val recorded = mutableListOf<Recorded>()
 
     var nowSeconds = 1_800_000_000L
     var writesAllowed = false
+    var deletionAllowed = false
     val violations = mutableListOf<String>()
 
     /** Runs before a request is answered, outside the server's lock. */
@@ -86,6 +104,25 @@ class RecordingServer(vararg accounts: AccountVector) {
     fun script(line: String, vararg replies: Scripted) {
         scripts.getOrPut(line, ::ArrayDeque).addAll(replies)
     }
+
+    /**
+     * The browser's part: opens the authorize address, signs in as [name] with the provider, and
+     * returns the callback the auth server sends the browser to.
+     */
+    @Synchronized
+    fun browse(authorizeUrl: String, name: String): String {
+        val url = Url(authorizeUrl)
+        check(url.host == HOST && url.encodedPath == "/auth/v1/authorize") { "not the authorize page" }
+        check(url.parameters["redirect_to"] == "com.yidhan.app://auth-callback") { "the server would refuse the redirect" }
+        check(url.parameters["code_challenge_method"] == "s256")
+        check(url.parameters["provider"] in setOf("google", "github"))
+        val code = "00000000-0000-4000-8000-${(flows.size + issued + 1).toString().padStart(12, '0')}"
+        flows[code] = Flow(account(name), checkNotNull(url.parameters["code_challenge"]))
+        return "com.yidhan.app://auth-callback?code=$code"
+    }
+
+    private fun s256(verifier: String) =
+        Base64.getUrlEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray()))
 
     /** Ends every session of the account, as a sign-out on another device does. */
     @Synchronized
@@ -112,7 +149,9 @@ class RecordingServer(vararg accounts: AccountVector) {
             (content as? TextContent)?.text.orEmpty(),
         ).also {
             recorded += it
-            if (it.line !in READ_ONLY && it.table !in TABLES && !(writesAllowed && it.line == PUT_USER)) violations += it.line
+            val isAllowed = it.line in READ_ONLY || it.table in TABLES || (writesAllowed && it.line == PUT_USER) ||
+                (deletionAllowed && (it.line in DELETION || it.line.startsWith(DELETION_STATUS)))
+            if (!isAllowed) violations += it.line
         }
     }
 
@@ -143,6 +182,16 @@ class RecordingServer(vararg accounts: AccountVector) {
                     issue(account)
                 }
             }
+            EXCHANGE -> {
+                // As the real server: the code works once, and only with its own verifier.
+                val flow = flows.remove(body.getValue("auth_code").jsonPrimitive.content)
+                val verifier = body.getValue("code_verifier").jsonPrimitive.content
+                when {
+                    flow == null -> error(404, "flow_state_not_found", "invalid flow state, no valid flow state found")
+                    flow.challenge != s256(verifier) -> error(400, "bad_code_verifier", "code challenge does not match previously saved code verifier")
+                    else -> issue(flow.account)
+                }
+            }
             REFRESH -> refreshTokens.remove(body.getValue("refresh_token").jsonPrimitive.content)?.let(::issue)
                 ?: error(400, "refresh_token_not_found", "Invalid Refresh Token: Refresh Token Not Found")
             GET_USER -> bearer?.let { 200 to user(it) } ?: error(403, "bad_jwt", "invalid JWT")
@@ -155,6 +204,9 @@ class RecordingServer(vararg accounts: AccountVector) {
                 refreshTokens.values.removeAll { it === account }
                 204 to JsonObject(emptyMap())
             } ?: error(403, "bad_jwt", "invalid JWT")
+            in DELETION -> bearer?.let { serveDeletion(request.line, it, body) } ?: error(401, "", "Authentication required")
+            // RLS shows an account its own row only.
+            "$DELETION_STATUS${bearer?.userId}" -> 200 to JsonArray(listOfNotNull(bearer?.deletion))
             else -> bearer?.let { 200 to JsonArray(rows(it.tables[request.table].orEmpty(), request.line)) }
                 ?: error(401, "PGRST301", "JWT expired")
         }
@@ -180,6 +232,44 @@ class RecordingServer(vararg accounts: AccountVector) {
         return stored.sortedBy { it.key() }.filter { it.key() > after }.take(limit)
     }
 
+    /** `confirm-sensitive-action`, and the two database functions of `add_account_deletion_workflow.sql`. */
+    private fun serveDeletion(line: String, account: Account, body: JsonObject): Pair<Int, JsonElement> {
+        fun sent(field: String) = body[field]?.jsonPrimitive?.content
+        fun row(status: String, cancelledAt: String?) = JsonObject(
+            mapOf(
+                "user_id" to JsonPrimitive(account.userId),
+                "status" to JsonPrimitive(status),
+                "release_at" to JsonPrimitive("2027-01-09T10:00:00.123456+00:00"),
+                "cancelled_at" to JsonPrimitive(cancelledAt),
+            ),
+        )
+        return when (line) {
+            CONFIRM -> {
+                check(sent("action") == "account_deletion")
+                val isRight = when (sent("method")) {
+                    "email_otp_start" -> return 200 to JsonObject(mapOf("otpSent" to JsonPrimitive(true)))
+                    "email_otp_verify" -> sent("otp") == EMAILED_CODE
+                    else -> sent("password") == PASSWORD && account.provider == "email"
+                }
+                if (!isRight) return 401 to JsonObject(mapOf("error" to JsonPrimitive("Verification failed")))
+                val token = "confirmation-token-of-at-least-32-characters-${++issued}"
+                account.confirmations += token
+                200 to JsonObject(mapOf("confirmationToken" to JsonPrimitive(token), "expiresAt" to JsonPrimitive("2026-12-26T10:10:00.000Z")))
+            }
+            REQUEST_DELETION -> if (account.confirmations.remove(sent("confirmation_token"))) {
+                200 to row("pending", null).also { account.deletion = it }
+            } else {
+                error(403, "42501", "Fresh confirmation is required to request account deletion.")
+            }
+            else -> {
+                // `RETURN NULL` for a row type is a row of nulls.
+                val before = account.deletion
+                if (before != null) account.deletion = row("cancelled", "2026-12-26T10:00:00+00:00")
+                200 to (account.deletion ?: JsonObject(row("", null).mapValues { JsonNull }))
+            }
+        }
+    }
+
     private fun issue(account: Account): Pair<Int, JsonElement> {
         issued++
         accessTokens["access-$issued"] = account
@@ -196,7 +286,15 @@ class RecordingServer(vararg accounts: AccountVector) {
     }
 
     private fun user(account: Account) =
-        JsonObject(mapOf("id" to JsonPrimitive(account.userId.uppercase()), "user_metadata" to account.metadata))
+        JsonObject(
+            mapOf(
+                "id" to JsonPrimitive(account.userId.uppercase()),
+                "email" to JsonPrimitive(EMAIL),
+                "app_metadata" to JsonObject(mapOf("provider" to JsonPrimitive(account.provider))),
+                "identities" to JsonArray(listOf(JsonObject(mapOf("provider" to JsonPrimitive(account.provider))))),
+                "user_metadata" to account.metadata,
+            ),
+        )
 
     private fun error(status: Int, code: String, message: String) =
         status to JsonObject(mapOf("code" to JsonPrimitive(code), "message" to JsonPrimitive(message)))
@@ -208,12 +306,22 @@ class RecordingServer(vararg accounts: AccountVector) {
         const val HOST = "recorder.example.test"
         const val LIFETIME = 3600L
         const val SIGN_IN = "POST /auth/v1/token?grant_type=password"
+        const val EXCHANGE = "POST /auth/v1/token?grant_type=pkce"
         const val REFRESH = "POST /auth/v1/token?grant_type=refresh_token"
         const val GET_USER = "GET /auth/v1/user"
         const val PUT_USER = "PUT /auth/v1/user"
         const val LOGOUT = "POST /auth/v1/logout?scope=global"
+        const val EMAIL = "a@example.test"
+        const val EMAILED_CODE = "123456"
+        const val CONFIRM = "POST /functions/v1/confirm-sensitive-action"
+        const val REQUEST_DELETION = "POST /rest/v1/rpc/request_account_deletion"
+        const val CANCEL_DELETION = "POST /rest/v1/rpc/cancel_account_deletion"
+
+        /** With the user's id after it. */
+        const val DELETION_STATUS = "GET /rest/v1/account_deletion_requests?select=*&user_id=eq."
+        private val DELETION = setOf(CONFIRM, REQUEST_DELETION, CANCEL_DELETION)
         private val TABLES = setOf("notes", "tags", "note_tags", "schema_version")
-        private val READ_ONLY = setOf(SIGN_IN, REFRESH, GET_USER, LOGOUT)
+        private val READ_ONLY = setOf(SIGN_IN, EXCHANGE, REFRESH, GET_USER, LOGOUT)
     }
 }
 
@@ -230,5 +338,8 @@ class MemoryStorage(@Volatile var text: String? = null) : SessionStorage {
 private val unlock = PassphraseUnlock(vaultDerivation)
 
 /** The app's own session over [gateway], with the real unlock. */
-fun CoroutineScope.appSession(gateway: SupabaseAuthGateway, now: () -> Duration = { 0.seconds }) =
-    AppSession(gateway, this, unlock::unlock, now, { vaultDerivation })
+fun CoroutineScope.appSession(
+    gateway: SupabaseAuthGateway,
+    now: () -> Duration = { 0.seconds },
+    oauthRequest: OAuthRequestStore = MemoryOAuthRequestStore(),
+) = AppSession(gateway, this, unlock::unlock, now, { vaultDerivation }, oauthRequest = oauthRequest)

@@ -153,6 +153,7 @@ class CryptoRefusalTest {
         val printed = listOf(
             note.fields().copy(title = "leaked"), NoteText("leaked", "leaked"), ReadNote.Opened(NoteText("leaked", "leaked")),
             ValidatedNote("leaked", "leaked"), PassphraseBytes("leaked"), keys, SecureBytes.copying("leaked".toByteArray()),
+            KeyCheck.Sealed("leaked", "leaked"), VaultWrap.Wrapped("leaked", "leaked"),
         ).joinToString()
         assertFalse("leaked" in printed, printed)
     }
@@ -204,6 +205,18 @@ class CryptoRefusalTest {
             flippingBit(note.text("iv"), 0), Base64.encode(iv.copyOf(11)), Base64.encode(iv + 0), Base64.encode(ByteArray(16)), "****",
         )
         for (value in ivs) assertEquals(ReadNote.Locked, read { copy(encryptionIv = value) }, value)
+    }
+
+    @Test
+    fun `an IV of any length but 12 bytes neither seals nor opens`() {
+        // The platform takes these lengths, and another client would not open what they sealed.
+        for (length in listOf(1, 8, 11, 13, 16, 32)) {
+            val refusals = listOf<(ByteArray) -> ByteArray>(
+                { AesGcm.seal(ByteArray(4), bytes(32, 1), it, ByteArray(0)) },
+                { AesGcm.open(ByteArray(20), bytes(32, 1), it, ByteArray(0)) },
+            ).map { call -> assertFailsWith<AesGcmException>("$length") { call(bytes(length, 2)) }.reason }
+            assertEquals(List(2) { AesGcmException.Reason.INVALID_IV_LENGTH }, refusals, "$length")
+        }
     }
 
     @Test

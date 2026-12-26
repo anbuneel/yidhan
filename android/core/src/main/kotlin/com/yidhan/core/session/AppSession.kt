@@ -1,5 +1,12 @@
 package com.yidhan.core.session
 
+import com.yidhan.core.biometric.BiometricAvailability
+import com.yidhan.core.biometric.BiometricCopy
+import com.yidhan.core.biometric.BiometricItemInfo
+import com.yidhan.core.biometric.BiometricKind
+import com.yidhan.core.biometric.BiometricRead
+import com.yidhan.core.biometric.BiometricStop
+import com.yidhan.core.biometric.BiometricStore
 import com.yidhan.core.crypto.KeyDerivation
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.crypto.MasterKey
@@ -11,6 +18,7 @@ import com.yidhan.core.vault.PassphraseUnlockException
 import com.yidhan.core.vault.PendingRecovery
 import com.yidhan.core.vault.RecoveryKey
 import com.yidhan.core.vault.RecoveryUnlock
+import com.yidhan.core.vault.VaultMetadata
 import com.yidhan.core.vault.VaultMigration
 import com.yidhan.core.vault.VaultProcedureException
 import com.yidhan.core.vault.isTruthy
@@ -41,6 +49,24 @@ sealed interface UnlockNotice {
     data object LockedOut : UnlockNotice
 }
 
+/** The fingerprint button on the unlock screen. */
+data class BiometricOffer(
+    val kind: BiometricKind,
+    /** The prompt opens by itself, once, when the app is in front. */
+    val startsItself: Boolean,
+)
+
+/** Fingerprint unlock in the open app. */
+data class BiometricSetting(
+    val kind: BiometricKind,
+    val isOn: Boolean,
+    /** "Use your fingerprint next time?" is on screen. */
+    val isAsking: Boolean = false,
+    val isWorking: Boolean = false,
+    /** Why turning it on failed. */
+    val note: String? = null,
+)
+
 data class SessionState(
     val screen: Screen,
     val user: SignedInUser? = null,
@@ -48,6 +74,8 @@ data class SessionState(
     val unlockNotice: UnlockNotice? = null,
     /** A sign-in, an unlock or the save of a new passphrase is running. */
     val isWorking: Boolean = false,
+    /** The provider whose browser sign-in is running. [isWorking] is true with it. */
+    val oauthProvider: OAuthProvider? = null,
     /** The unlock screen shows the recovery-key form in place of the passphrase form. */
     val usesRecoveryKey: Boolean = false,
     /**
@@ -56,6 +84,10 @@ data class SessionState(
      */
     val hasRecoveryKey: Boolean = false,
     val newPassphraseError: String? = null,
+    /** On the unlock screen. Null when no fingerprint opens this account here. */
+    val biometricOffer: BiometricOffer? = null,
+    /** In the open app. Null when the phone cannot do it. */
+    val biometricSetting: BiometricSetting? = null,
 ) {
     enum class Screen {
         /** No project host or key in this build. No network call is made. */
@@ -65,7 +97,10 @@ data class SessionState(
         STARTING,
         SIGN_IN,
 
-        /** The account has no `encryption_salt`. Setup happens on the web. */
+        /** A new account, with no `encryption_salt` and no vault. [AppSession.setup] has the step. */
+        SET_UP,
+
+        /** A vault and no `encryption_salt`: setup never writes over a vault, so not here. */
         NEEDS_WEB_SETUP,
         LOCKED,
 
@@ -87,8 +122,9 @@ fun interface Unlocker {
  * The app's sign-in and vault state (`AppSession.swift`): sign in, unlock with a passphrase or
  * a recovery key, lock, auto-lock, sign out.
  *
- * It writes to the account in two places: the follow-ups of a passphrase unlock (the key-check
- * upgrade and the migration), and the new passphrase after a recovery-key unlock. An account
+ * It writes to the account in three places: the follow-ups of a passphrase unlock (the key-check
+ * upgrade and the migration), the new passphrase after a recovery-key unlock, and the setup of a
+ * new account ([setup]). [deletion] asks for the account's deletion or cancels it. An account
  * with a vault and a current key check is never written to by a passphrase unlock.
  *
  * Every change of user or vault state moves [epoch], and every move wipes the held keys, the
@@ -110,7 +146,12 @@ class AppSession(
     private val now: () -> Duration,
     /** Argon2id for the recovery key and the migration. Loading it may take time. */
     private val derivation: suspend () -> KeyDerivation,
-    private val autoLockAfter: Duration = DEFAULT_AUTO_LOCK,
+    /** The reader's choice of auto-lock time. Null: never. Read each time the app goes away or comes back. */
+    private val autoLockAfter: (LowercaseUuid) -> Duration? = { DEFAULT_AUTO_LOCK },
+    /** The browser sign-in the app is waiting for. Empty means every callback is ignored. */
+    private val oauthRequest: OAuthRequestStore = MemoryOAuthRequestStore(),
+    /** Null: no fingerprint unlock. */
+    private val biometrics: BiometricStore? = null,
 ) {
     private val mutableState = MutableStateFlow(
         SessionState(if (gateway == null) SessionState.Screen.NOT_CONFIGURED else SessionState.Screen.STARTING),
@@ -125,7 +166,7 @@ class AppSession(
     /** By user, so a lockout outlasts a sign-out and never falls on another account. */
     private val lockouts = mutableMapOf<LowercaseUuid, Lockout>()
     private var epoch = 0
-    private var hasStarted = false
+    private var launch: Job? = null
     private var backgroundedAt: Duration? = null
 
     /**
@@ -134,6 +175,8 @@ class AppSession(
      */
     private var pendingSignOut: Job? = null
 
+    /** Codes that have already come back. None is looked at twice, whatever became of it. */
+    private val seenCodes = mutableSetOf<String>()
     /** The tickets of the follow-ups running now, and the run itself. */
     private var followUp: PassphraseUnlock.FollowUp? = null
     private var followUpRun: Job? = null
@@ -152,13 +195,30 @@ class AppSession(
 
     private val screen get() = state.value.screen
 
+    /** Setting up a new account, while the screen is [SessionState.Screen.SET_UP]. */
+    val setup = SetupFlow(
+        gateway, { state.value.user.takeIf { screen == SessionState.Screen.SET_UP } }, derivation, ::run,
+        onOpen = { keys -> state.value.user?.let { opened(keys, it, hasRecoveryKey = true) } },
+        onSetUpElsewhere = {
+            showLocked(biometricsStart = false)
+            showNotice(UnlockNotice.Message(SetupCopy.SET_UP_ELSEWHERE))
+        },
+        onSessionRefused = ::showSignIn,
+    )
+
+    /** Asking for the account's deletion, and "Welcome back". */
+    val deletion = DeletionFlow(gateway?.deletion, { state.value.user }, ::run, onSignOut = { signOut() }, onSessionRefused = ::showSignIn)
+
     private fun nextEpoch(): Int {
         keyHolder.clear()
+        oauthRequest.clear()
         followUp?.wipe()
         followUp = null
         followUpRun?.cancel()
         recovery?.keys?.discard()
         recovery = null
+        setup.drop()
+        deletion.vaultClosed()
         return ++epoch
     }
 
@@ -168,9 +228,8 @@ class AppSession(
     // Launch
 
     /** Restores a stored session. Runs once, however often it is called. */
-    fun start(): Job = run {
-        if (gateway == null || hasStarted) return@run
-        hasStarted = true
+    fun start(): Job = launch ?: run {
+        if (gateway == null) return@run
         val started = nextEpoch()
         val restored = try {
             gateway.restoreSession()
@@ -182,7 +241,7 @@ class AppSession(
         }
         if (epoch != started) return@run
         if (restored == null) showSignIn() else enterLocked(gateway, restored)
-    }
+    }.also { launch = it }
 
     // Sign-in and sign-out
 
@@ -193,16 +252,75 @@ class AppSession(
         val started = nextEpoch()
         mutableState.update { it.copy(signInError = null, isWorking = true) }
         pendingSignOut?.join()
+        if (epoch == started) finishSignIn(gateway, started) { gateway.signIn(address, password) }
+    }
+
+    /**
+     * Starts a Google or GitHub sign-in. [openBrowser] shows the address and returns false when
+     * no browser could open. The sign-in then waits for [handleSignInCallback] or, when the
+     * reader comes back without one, [returnedToApp].
+     */
+    fun signIn(provider: OAuthProvider, openBrowser: (url: String) -> Boolean): Job = run {
+        if (gateway == null || screen != SessionState.Screen.SIGN_IN || state.value.isWorking) return@run
+        val started = nextEpoch()
+        mutableState.update { it.copy(signInError = null, isWorking = true, oauthProvider = provider) }
+        pendingSignOut?.join()
         if (epoch != started) return@run
+        val request = OAuthRequest.new(provider)
+        oauthRequest.save(request)
+        if (!openBrowser(gateway.authorizeUrl(request))) {
+            oauthRequest.clear()
+            showSignInError(SignInErrorText.GENERIC)
+        }
+    }
+
+    /**
+     * The app was opened with [url], which any app or web page can do. It counts only when it is
+     * the exact callback and a browser sign-in is waiting, and that sign-in is used up by it.
+     * Anything else is ignored: nothing is sent and nothing on screen changes. A code from
+     * another sign-in fails at the server, which wants the verifier that made it.
+     */
+    fun handleSignInCallback(url: String): Job = run {
+        val callback = OAuthCallback.parse(url)
+        if (gateway == null || callback == OAuthCallback.Parsed.NotTheCallback) return@run
+        if (callback is OAuthCallback.Parsed.Code && !seenCodes.add(callback.value)) return@run
+        // Taken before the first wait, so `returnedToApp` does not cancel it.
+        val request = oauthRequest.load() ?: return@run
+        oauthRequest.clear()
+        // Android can end the process behind the browser; the callback then starts the app.
+        start().join()
+        if (screen != SessionState.Screen.SIGN_IN) return@run
+        val started = nextEpoch()
+        mutableState.update { it.copy(signInError = null, isWorking = true, oauthProvider = request.provider) }
+        when (callback) {
+            is OAuthCallback.Parsed.Code -> finishSignIn(gateway, started) { gateway.signIn(callback.value, request) }
+            else -> showSignInError(SignInErrorText.GENERIC)
+        }
+    }
+
+    /**
+     * The app's own screen is in front again. A browser sign-in still waiting for its callback
+     * was closed by the reader: it is over, nothing is said, and a late callback is ignored.
+     */
+    fun returnedToApp() {
+        if (oauthRequest.load() == null) return
+        oauthRequest.clear()
+        if (state.value.oauthProvider != null) mutableState.update { it.copy(isWorking = false, oauthProvider = null) }
+    }
+
+    private suspend fun finishSignIn(gateway: AuthGateway, started: Int, signIn: suspend () -> SignedInUser) {
         val user = try {
-            gateway.signIn(address, password)
+            signIn()
         } catch (error: Exception) {
             rethrowCancellation(error)
-            if (epoch == started) mutableState.update { it.copy(signInError = SignInErrorText.of(error), isWorking = false) }
-            return@run
+            if (epoch == started) showSignInError(SignInErrorText.of(error))
+            return
         }
         if (epoch == started) enterLocked(gateway, user)
     }
+
+    private fun showSignInError(text: String) =
+        mutableState.update { it.copy(signInError = text, isWorking = false, oauthProvider = null) }
 
     /**
      * Clears the keys and the screen first, then ends the session on the server. The returned
@@ -252,7 +370,7 @@ class AppSession(
             unlocker.unlock(passphrase, ExpectedUserReader(gateway.metadataReader, user.id))
         } catch (error: Exception) {
             rethrowCancellation(error)
-            if (epoch == started) handleUnlockFailure(error)
+            if (epoch == started) handleUnlockFailure(gateway, user, error)
             return
         }
         // Locked or signed out while it ran: nobody gets the keys, and they are wiped.
@@ -260,27 +378,46 @@ class AppSession(
         when (outcome) {
             is PassphraseUnlock.Unlocked -> {
                 opened(outcome.keys, user)
-                runFollowUps(gateway, outcome.followUp, passphrase, user.id)
+                askAboutBiometrics(user)
+                runFollowUps(gateway, outcome.followUp, user.id)
             }
             PassphraseUnlock.WrongPassphrase -> recordFailedAttempt(user.id)
         }
     }
 
-    /** Hands [keys] to the app. Both ways to unlock end here. */
-    private fun opened(keys: MasterKey, user: SignedInUser) {
+    /** Hands [keys] to the app. Every way to unlock ends here, and so does setup. */
+    private fun opened(keys: MasterKey, user: SignedInUser, hasRecoveryKey: Boolean = state.value.hasRecoveryKey) {
         lockouts.remove(user.id)
         keyHolder.hold(keys, user.id)
-        mutableState.value = SessionState(SessionState.Screen.UNLOCKED, user, hasRecoveryKey = state.value.hasRecoveryKey)
+        mutableState.value = SessionState(
+            SessionState.Screen.UNLOCKED, user, hasRecoveryKey = hasRecoveryKey, biometricSetting = biometricSetting(user),
+        )
     }
 
     /**
      * "Lock now". The user stays signed in. Also drops an unlock that is still running, and a
-     * recovery that has not saved its new passphrase.
+     * recovery that has not saved its new passphrase. A setup starts again at step 1, unless
+     * the server may hold it: then the reader unlocks.
+     *
+     * Keeps the key behind the fingerprint, as the iPhone does (`DECISIONS.md`, 2026-12-15). The
+     * prompt does not open by itself here: the reader has just put the notes away.
      */
-    fun lock() {
-        if (screen !in listOf(SessionState.Screen.UNLOCKED, SessionState.Screen.LOCKED, SessionState.Screen.NEW_PASSPHRASE)) return
+    fun lock() = lock(biometricsStart = false)
+
+    private fun lock(biometricsStart: Boolean) {
+        when (screen) {
+            SessionState.Screen.UNLOCKED, SessionState.Screen.LOCKED, SessionState.Screen.NEW_PASSPHRASE -> showLocked(biometricsStart)
+            SessionState.Screen.SET_UP -> if (setup.mayBeSaved) showLocked(biometricsStart) else nextEpoch()
+            else -> Unit
+        }
+    }
+
+    private fun showLocked(biometricsStart: Boolean) {
+        // Every setup saves a recovery key with it.
+        val hasRecoveryKey = state.value.hasRecoveryKey || setup.mayBeSaved
         nextEpoch()
-        mutableState.value = SessionState(SessionState.Screen.LOCKED, state.value.user, hasRecoveryKey = state.value.hasRecoveryKey)
+        mutableState.value = SessionState(SessionState.Screen.LOCKED, state.value.user, hasRecoveryKey = hasRecoveryKey)
+        offerBiometrics(biometricsStart)
     }
 
     // Follow-ups
@@ -291,12 +428,10 @@ class AppSession(
      * open whatever happens here: a run that fails or is cut short leaves the old value or a
      * complete new one, shows nothing, and is offered again by the next passphrase unlock.
      */
-    private fun runFollowUps(gateway: AuthGateway, tickets: PassphraseUnlock.FollowUp, passphrase: CharArray, userId: LowercaseUuid) {
+    private fun runFollowUps(gateway: AuthGateway, tickets: PassphraseUnlock.FollowUp, userId: LowercaseUuid) {
         if (tickets.legacyKeyCheckUpgrade == null && tickets.migration == null) return
         followUp = tickets
         val started = epoch
-        // The caller zeroes its own once the unlock returns.
-        val ownPassphrase = passphrase.copyOf()
         val previous = followUpRun
         followUpRun = run {
             try {
@@ -306,10 +441,9 @@ class AppSession(
                     attempt { LegacyKeyCheckUpgrade.upgrade(ticket, gateway.metadataStore(userId) { epoch == started }) }
                 }
                 tickets.migration?.let { ticket ->
-                    attempt { VaultMigration(derivation()).migrate(ticket, ownPassphrase, gateway.metadataStore(userId) { epoch == started }) }
+                    attempt { VaultMigration(derivation()).migrate(ticket, gateway.metadataStore(userId) { epoch == started }) }
                 }
             } finally {
-                ownPassphrase.fill('\u0000')
                 tickets.wipe()
             }
         }
@@ -335,7 +469,9 @@ class AppSession(
     private fun showUnlockForm(usesRecoveryKey: Boolean) {
         // Not while an unlock runs: its result would land on the other form.
         if (screen != SessionState.Screen.LOCKED || state.value.isWorking) return
-        mutableState.update { it.copy(usesRecoveryKey = usesRecoveryKey, unlockNotice = null) }
+        mutableState.update {
+            it.copy(usesRecoveryKey = usesRecoveryKey, unlockNotice = null, biometricOffer = it.biometricOffer?.copy(startsItself = false))
+        }
     }
 
     /**
@@ -408,7 +544,13 @@ class AppSession(
         mutableState.update { it.copy(newPassphraseError = null, isWorking = true) }
         val store = gateway.metadataStore(user.id) {
             // Asked right before the write is sent.
-            (epoch == started).also { if (it) current.writeSent = true }
+            (epoch == started).also {
+                if (it) {
+                    current.writeSent = true
+                    // Out of date once this lands, which may happen without the app hearing of it.
+                    biometrics?.delete()
+                }
+            }
         }
         val keys = try {
             current.keys.setPassphrase(passphrase, store)
@@ -442,20 +584,198 @@ class AppSession(
         else -> RecoveryCopy.MAY_NOT_HAVE_SAVED
     }
 
-    // Auto-lock
+    // Fingerprint
 
-    /** The app went to the background. */
-    fun didEnterBackground() {
-        if (backgroundedAt == null) backgroundedAt = now()
+    /** Puts the fingerprint button on the unlock screen when a key is stored for this account. */
+    private fun offerBiometrics(startsItself: Boolean) {
+        val user = state.value.user ?: return
+        if (biometrics?.hasItem(user.id) != true) return
+        when (biometrics.availability()) {
+            BiometricAvailability.AVAILABLE ->
+                mutableState.update { it.copy(biometricOffer = BiometricOffer(biometrics.kind, startsItself)) }
+            BiometricAvailability.NOT_ENROLLED -> dropBiometricKey(BiometricCopy.changed(biometrics.kind))
+            // It may work again later.
+            BiometricAvailability.UNAVAILABLE -> {}
+        }
     }
 
-    /** The app is in front again. Locks when it was away for the auto-lock time or longer. */
-    fun didBecomeActive() {
+    /** Deletes a stored key that must not open the notes, and says so on the unlock screen. */
+    private fun dropBiometricKey(text: String) {
+        biometrics?.delete()
+        mutableState.update { it.copy(biometricOffer = null) }
+        showNotice(UnlockNotice.Message(text))
+    }
+
+    /**
+     * The unlock screen is in front. Opens the prompt if it is due: at launch, after an auto-lock,
+     * and on each return to a locked app. After a prompt that ended without a match, the reader
+     * taps the button.
+     */
+    fun startBiometricsIfDue() {
+        if (state.value.biometricOffer?.startsItself == true && lockoutSecondsRemaining() == null) unlockWithBiometrics()
+    }
+
+    /**
+     * Opens the vault with the key behind the fingerprint. Never from the recovery-key form or
+     * while a recovery waits for its new passphrase: only the unlock screen's own form has the
+     * offer. Needs a fresh read of the account, so a passphrase changed on another device is
+     * caught. Writes nothing, and counts nothing towards the passphrase lockout.
+     */
+    fun unlockWithBiometrics(): Job = run {
+        val user = state.value.user
+        val offer = state.value.biometricOffer
+        if (gateway == null || biometrics == null || user == null || offer == null) return@run
+        if (screen != SessionState.Screen.LOCKED || state.value.usesRecoveryKey || state.value.isWorking) return@run
+
+        // A new epoch only once it opens: until then the setup check may still move the screen.
+        val started = epoch
+        fun isCurrent() = epoch == started && screen == SessionState.Screen.LOCKED
+        mutableState.update { it.copy(unlockNotice = null, isWorking = true, biometricOffer = offer.copy(startsItself = false)) }
+        val read = biometrics.read(user.id)
+        if (read !is BiometricRead.Opened) {
+            if (isCurrent()) {
+                // Again: the app may have been away and back while the prompt was up.
+                mutableState.update { it.copy(biometricOffer = offer.copy(startsItself = false)) }
+                biometricsStopped(read, offer.kind)
+            }
+            return@run
+        }
+        val mayUnlock = try {
+            read.info.mayUnlock(read.keys, ExpectedUserReader(gateway.metadataReader, user.id).readAccount())
+        } catch (error: Exception) {
+            read.keys.wipe()
+            rethrowCancellation(error)
+            if (isCurrent()) handleUnlockFailure(gateway, user, error)
+            return@run
+        }
+        when {
+            // Locked or signed out while it ran: nobody gets the key.
+            !isCurrent() -> read.keys.wipe()
+            mayUnlock -> {
+                nextEpoch()
+                opened(read.keys, user)
+            }
+            else -> {
+                read.keys.wipe()
+                dropBiometricKey(BiometricCopy.outOfDate(offer.kind))
+            }
+        }
+    }
+
+    private fun biometricsStopped(read: BiometricRead, kind: BiometricKind) = when (read) {
+        is BiometricRead.Stopped -> when (read.why) {
+            // Back to the passphrase form, with nothing said.
+            BiometricStop.CANCELLED -> mutableState.update { it.copy(isWorking = false) }
+            BiometricStop.LOCKED_OUT -> showNotice(UnlockNotice.Message(BiometricCopy.LOCKED_OUT))
+            BiometricStop.FAILED -> showNotice(UnlockNotice.Message(BiometricCopy.unavailable(kind)))
+        }
+        else -> dropBiometricKey(BiometricCopy.changed(kind))
+    }
+
+    private fun biometricSetting(user: SignedInUser): BiometricSetting? {
+        if (biometrics == null) return null
+        val isOn = biometrics.hasItem(user.id)
+        // A stored key can always be turned off.
+        if (!isOn && biometrics.availability() != BiometricAvailability.AVAILABLE) return null
+        return BiometricSetting(biometrics.kind, isOn)
+    }
+
+    /** "Use your fingerprint next time?", after a passphrase unlock, until the reader says no. */
+    private fun askAboutBiometrics(user: SignedInUser) {
+        val setting = state.value.biometricSetting ?: return
+        if (setting.isOn || biometrics?.hasDeclined(user.id) != false) return
+        mutableState.update { it.copy(biometricSetting = setting.copy(isAsking = true)) }
+    }
+
+    /** "Not now". Never asked again for this account on this phone. The setting stays. */
+    fun declineBiometrics() {
+        val user = state.value.user ?: return
+        val setting = state.value.biometricSetting ?: return
+        if (!setting.isAsking) return
+        biometrics?.setDeclined(user.id, true)
+        mutableState.update { it.copy(biometricSetting = setting.copy(isAsking = false)) }
+    }
+
+    /** The reader has read why turning it on failed. */
+    fun dismissBiometricNote() = mutableState.update { it.copy(biometricSetting = it.biometricSetting?.copy(note = null)) }
+
+    /**
+     * Turns fingerprint unlock on or off, in the open app. On: the held key must open the key
+     * check of a fresh read, and the prompt must pass. Any failure leaves it off and says why.
+     */
+    fun setBiometrics(on: Boolean): Job = run {
+        val user = state.value.user
+        val setting = state.value.biometricSetting
+        if (gateway == null || biometrics == null || user == null || setting == null || setting.isWorking) return@run
+        if (!on) {
+            biometrics.delete()
+            biometrics.setDeclined(user.id, true)
+            mutableState.update { it.copy(biometricSetting = biometricSetting(user)) }
+            return@run
+        }
+        val started = epoch
+        mutableState.update { it.copy(biometricSetting = BiometricSetting(setting.kind, isOn = setting.isOn, isWorking = true)) }
+        val note = try {
+            // A migration still running is about to make the vault this needs.
+            followUpRun?.join()
+            storeBiometricKey(biometrics, ExpectedUserReader(gateway.metadataReader, user.id), started)
+        } catch (error: Exception) {
+            rethrowCancellation(error)
+            if (epoch == started && error.isSessionRejected) showSignIn()
+            if (error is AuthGatewayException && error.reason == AuthGatewayException.Reason.NETWORK) BiometricCopy.OFFLINE else BiometricCopy.FAILED
+        }
+        if (epoch != started) return@run
+        if (note == null) biometrics.setDeclined(user.id, false)
+        mutableState.update { it.copy(biometricSetting = biometricSetting(user)?.copy(note = note)) }
+    }
+
+    /** Null when stored, or why not. */
+    private suspend fun storeBiometricKey(store: BiometricStore, reader: AccountMetadataReader, started: Int): String? {
+        val account = reader.readAccount()
+        val keys = keyHolder.keys
+        if (epoch != started || keys == null) return BiometricCopy.FAILED
+        val info = BiometricItemInfo.of(keys, account) ?: return BiometricCopy.FAILED
+        return when (store.store(keys, info) { epoch == started }) {
+            null -> null
+            BiometricStop.CANCELLED -> BiometricCopy.NOT_CONFIRMED
+            BiometricStop.LOCKED_OUT -> BiometricCopy.STILL_LOCKED_OUT
+            BiometricStop.FAILED -> BiometricCopy.FAILED
+        }
+    }
+
+    // Auto-lock
+
+    private val isOpenOrOpening
+        get() = screen == SessionState.Screen.UNLOCKED || screen == SessionState.Screen.NEW_PASSPHRASE ||
+            screen == SessionState.Screen.SET_UP || (screen == SessionState.Screen.LOCKED && state.value.isWorking)
+
+    /** Null when the reader chose never. No user is not such a choice. */
+    private val autoLockLimit get() = state.value.user.let { if (it == null) DEFAULT_AUTO_LOCK else autoLockAfter(it.id) }
+
+    /**
+     * The app went to the background. Returns how long until it must lock, or null when it never
+     * must: no key is held or on its way, or the reader turned auto-lock off. The caller sets an
+     * alarm that calls [lockWhenDue] then.
+     */
+    fun didEnterBackground(): Duration? {
+        // Put away while locked: the prompt opens by itself when the app is back.
+        mutableState.update { it.copy(biometricOffer = it.biometricOffer?.copy(startsItself = !it.usesRecoveryKey)) }
+        val since = backgroundedAt ?: now().also { backgroundedAt = it }
+        val limit = autoLockLimit
+        return if (isOpenOrOpening && limit != null) (limit - (now() - since)).coerceAtLeast(Duration.ZERO) else null
+    }
+
+    /** Locks when the app has been in the background for the auto-lock time. In front, does nothing. */
+    fun lockWhenDue() {
         val since = backgroundedAt ?: return
+        val limit = autoLockLimit ?: return
+        if (isOpenOrOpening && now() - since >= limit) lock(biometricsStart = true)
+    }
+
+    /** The app is in front again. Checks the time too, because an alarm can be late. */
+    fun didBecomeActive() {
+        lockWhenDue()
         backgroundedAt = null
-        val isOpenOrOpening = screen == SessionState.Screen.UNLOCKED || screen == SessionState.Screen.NEW_PASSPHRASE ||
-            (screen == SessionState.Screen.LOCKED && state.value.isWorking)
-        if (isOpenOrOpening && now() - since >= autoLockAfter) lock()
     }
 
     // Lockout
@@ -480,14 +800,15 @@ class AppSession(
     // Private
 
     private suspend fun enterLocked(gateway: AuthGateway, user: SignedInUser) {
+        deletion.accountChanged(isSignedIn = true)
         mutableState.value = SessionState(SessionState.Screen.LOCKED, user)
+        offerBiometrics(startsItself = true)
         checkSetUp(gateway, user)
     }
 
     /**
-     * One fresh read on reaching the unlock screen: an account with no passphrase sees "Finish
-     * setup on the web" before it types anything, and a session the server refuses goes back
-     * to sign-in.
+     * One fresh read on reaching the unlock screen: an account with no passphrase sees setup
+     * before it types anything, and a session the server refuses goes back to sign-in.
      */
     private suspend fun checkSetUp(gateway: AuthGateway, user: SignedInUser) {
         val started = epoch
@@ -500,17 +821,27 @@ class AppSession(
             return
         }
         if (epoch != started) return
-        if (!account.metadata["encryption_salt"].isTruthy) return showNeedsWebSetup()
+        if (!account.metadata["encryption_salt"].isTruthy) {
+            val isNew = VaultMetadata.read(account.metadata["vault"]) is VaultMetadata.Read.Absent
+            mutableState.value = SessionState(if (isNew) SessionState.Screen.SET_UP else SessionState.Screen.NEEDS_WEB_SETUP, user)
+            return
+        }
         // The web's test: `vault.recoveryWrap != null`.
         val wrap = (account.metadata["vault"] as? JsonObject)?.get("recoveryWrap")
         if (wrap != null && wrap !is JsonNull) mutableState.update { it.copy(hasRecoveryKey = true) }
     }
 
-    private fun handleUnlockFailure(error: Exception) {
+    private suspend fun handleUnlockFailure(gateway: AuthGateway, user: SignedInUser, error: Exception) {
         if (error.isSessionRejected) return showSignIn()
         val text = when {
             error is PassphraseUnlockException -> when (error.reason) {
-                PassphraseUnlockException.Reason.NOT_SET_UP -> return showNeedsWebSetup()
+                PassphraseUnlockException.Reason.NOT_SET_UP -> {
+                    val started = epoch
+                    // Shows setup, unless the account cannot be read a second time.
+                    checkSetUp(gateway, user)
+                    if (epoch != started || screen != SessionState.Screen.LOCKED) return
+                    UnlockCopy.GENERIC
+                }
                 PassphraseUnlockException.Reason.INVALID_SALT -> UnlockCopy.INVALID_SALT
                 PassphraseUnlockException.Reason.INCOMPLETE_KEY_CHECK -> UnlockCopy.INCOMPLETE_KEY_CHECK
                 PassphraseUnlockException.Reason.UNSUPPORTED_KEY_CHECK_FORMAT -> UnlockCopy.UNSUPPORTED_KEY_CHECK_FORMAT
@@ -523,15 +854,13 @@ class AppSession(
 
     private fun showNotice(notice: UnlockNotice) = mutableState.update { it.copy(unlockNotice = notice, isWorking = false) }
 
-    private fun showNeedsWebSetup() {
-        mutableState.value = SessionState(SessionState.Screen.NEEDS_WEB_SETUP, state.value.user)
-    }
-
     /** Back to sign-in with nothing of the last user left on screen or in memory. */
     private fun showSignIn() {
         nextEpoch()
+        biometrics?.delete()
         backgroundedAt = null
         mutableState.value = SessionState(SessionState.Screen.SIGN_IN)
+        deletion.accountChanged(isSignedIn = false)
     }
 
     private val Exception.isSessionRejected: Boolean

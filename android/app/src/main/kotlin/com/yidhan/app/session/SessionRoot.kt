@@ -1,13 +1,24 @@
 package com.yidhan.app.session
 
+import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import com.yidhan.app.LogoScreen
+import com.yidhan.app.biometric.BiometricQuestion
+import com.yidhan.app.biometric.StartBiometricsIfDue
 import com.yidhan.app.library.LibraryRoot
+import com.yidhan.app.library.LibraryTools
+import com.yidhan.core.export.ExportFile
 import com.yidhan.core.library.Library
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.SessionState
@@ -18,13 +29,52 @@ import kotlinx.coroutines.delay
 
 /** Shows the screen [session] is on. */
 @Composable
-fun SessionRoot(session: AppSession, library: Library) {
+fun SessionRoot(session: AppSession, library: Library, tools: LibraryTools) {
     val state by session.state.collectAsState()
+    // Here and not in settings: a lock while the file screen is open must still get its answer, to take the empty file back.
+    val files = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { tools.saver.picked(it) }
+    // Above the cover, so Cancel in "Letting go" comes back to settings. A lock closes it.
+    var isSettingsOpen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.screen) { if (state.screen != SessionState.Screen.UNLOCKED) isSettingsOpen = false }
     LaunchedEffect(session) { session.start() }
+    LaunchedEffect(state.user) { if (state.user != null) session.deletion.checkAfterSignIn() }
+    DeletionCover(session.deletion) {
+        SessionScreen(
+            session, library, tools, state, isSettingsOpen, onSettings = { isSettingsOpen = it },
+            onSaveFile = { file ->
+                tools.saver.asking(file)
+                try {
+                    files.launch(file.name)
+                } catch (_: ActivityNotFoundException) {
+                    tools.saver.notAsked()
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun SessionScreen(
+    session: AppSession,
+    library: Library,
+    tools: LibraryTools,
+    state: SessionState,
+    isSettingsOpen: Boolean,
+    onSettings: (isOpen: Boolean) -> Unit,
+    onSaveFile: (ExportFile) -> Unit,
+) {
     when (state.screen) {
         SessionState.Screen.NOT_CONFIGURED -> NotConfiguredScreen()
         SessionState.Screen.STARTING -> LogoScreen()
-        SessionState.Screen.SIGN_IN -> SignInScreen(state.signInError, state.isWorking, onSignIn = { email, password -> session.signIn(email, password) })
+        SessionState.Screen.SIGN_IN -> {
+            val context = LocalContext.current
+            SignInScreen(
+                state.signInError, state.isWorking, state.oauthProvider,
+                onSignIn = { email, password -> session.signIn(email, password) },
+                onProvider = { provider -> session.signIn(provider, context::openSignInTab) },
+            )
+        }
+        SessionState.Screen.SET_UP -> SetupRoot(session.setup, onSignOut = { session.signOut() })
         SessionState.Screen.NEEDS_WEB_SETUP -> NeedsWebSetupScreen(onSignOut = { session.signOut() })
         SessionState.Screen.LOCKED -> if (state.usesRecoveryKey) {
             BackHandler { session.usePassphrase() }
@@ -38,9 +88,11 @@ fun SessionRoot(session: AppSession, library: Library) {
                 // Gone when the minute is over.
                 UnlockNotice.LockedOut -> lockout?.let(UnlockCopy::lockedOut)
             }
+            StartBiometricsIfDue(session)
             UnlockScreen(
                 notice, lockout, state.isWorking, state.hasRecoveryKey, onUnlock = { session.unlock(it) },
                 onUseRecoveryKey = { session.useRecoveryKey() }, onSignOut = { session.signOut() },
+                biometrics = state.biometricOffer, onBiometrics = { session.unlockWithBiometrics() },
             )
         }
         SessionState.Screen.NEW_PASSPHRASE -> {
@@ -51,7 +103,18 @@ fun SessionRoot(session: AppSession, library: Library) {
                 onCancel = { session.cancelRecovery() },
             )
         }
-        SessionState.Screen.UNLOCKED -> LibraryRoot(library, onLock = { session.lock() }, onSignOut = { session.signOut() })
+        SessionState.Screen.UNLOCKED -> {
+            val setting = state.biometricSetting
+            LibraryRoot(
+                library, checkNotNull(state.user).id, tools, isSettingsOpen, onSettings, onSaveFile,
+                onLock = { session.lock() }, onSignOut = { session.signOut() }, onLetGo = { session.deletion.begin() },
+                setting, onBiometrics = { session.setBiometrics(it) },
+            )
+            if (setting != null) BiometricQuestion(
+                setting, onTurnOn = { session.setBiometrics(true) }, onNotNow = { session.declineBiometrics() },
+                onDismissNote = { session.dismissBiometricNote() },
+            )
+        }
     }
 }
 

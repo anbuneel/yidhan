@@ -19,6 +19,136 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — Android's note editor is `EditText`, with our own rules over it
+
+**Status:** Active
+
+**Why:** The Android plan left the editor to a spike (session K4-1, PR #414). Keyboards edit
+text while a word is still being composed, and Android's own handling of styled text is wrong
+for an editor: replacing a half-bold word drops the bold, its undo keeps plain strings, and
+keyboards add spans of their own.
+
+**Decision:** The editor is an `EditText`. It lets the keyboard change the text as it likes.
+After each change, rules in `core/editor` compare the letters with what was there and write
+the marks and blocks back. Undo is ours. The rules know nothing of Android, so they are
+tested on a plain JVM.
+
+**Cost accepted:** No phone has run it: the owner has no Android phone. Gboard typed into it
+on an Android 15 emulator, where it composes nothing: it commits each letter, and corrects a
+word by deleting it and committing another. The rules treat that pair as one replacement. The
+other keyboard tests send the calls Android documents. A run with Gboard and Samsung Keyboard
+on a phone is due before the public release. `QuietEditable` finds a private
+Android class by name; if that changes, typing in a long note gets slower.
+
+**Rejected:** Taking each key from the keyboard and editing the text ourselves, as the
+iPhone's editor does for Return and deletes. Android keyboards replace whole words and expect
+to find the text they sent.
+
+---
+
+## 2026-12-26 — Android's readable copies never touch the app's storage
+
+**Status:** Active
+
+**Why:** An exported or shared note is plain text. Android's usual way to share a file is
+`FileProvider`, which first writes it to the app's cache. The app cannot tell when the other app
+has finished reading, so the file stays there until something deletes it.
+
+**Decision:** The export goes from memory to the place the reader picks in the system's file
+screen (`ACTION_CREATE_DOCUMENT`). A shared PDF is served from memory by the app's own provider
+(`SharedFiles.kt`), to the one app the reader picked. It holds one file, and drops it at a
+lock, a sign-out or the next share. Print writes only to the file Android's print screen gives,
+and a lock drops the note there too. An export already being written when the notes lock is
+finished: half a backup is worse than a whole one in the place the reader chose.
+
+**Cost accepted:** An app that reads the shared file only after the notes have locked, or after
+Android has ended Yidhan, finds nothing. The pipe cannot be read from the middle; an app that
+insists on that fails to open the file. A library in several parts is saved one file at a time.
+
+**Rejected:** `FileProvider` with a clean-up at launch or lock: a crash leaves the note on
+disk. Save as PDF through the file screen in place of the share sheet: Android's print screen
+already offers it.
+
+---
+
+## 2026-12-26 — Android fingerprint unlock: what differs from the iPhone's
+
+**Status:** Active
+
+**Why:** Fingerprint unlock on Android (plan session K10-1) follows the iPhone's rules: off by
+default, a fresh key check at every unlock, Lock now keeps the key, sign-out deletes it, and a
+new fingerprint or face destroys it. Android forces three differences. Its Keystore asks for a
+match to encrypt as well as to decrypt, so the app cannot quietly store the key again after a
+passphrase unlock, as the iPhone does. It does not tell the app which of a fingerprint or a
+face a prompt will ask for. And Android has no offline copy of the notes yet.
+
+**Decision:**
+
+- The stored key is the setting. There is no separate on or off to disagree with it. When the
+  key is deleted for the reader (a sign-out, a passphrase changed on another device, a new
+  fingerprint), the setting is off, and the next passphrase unlock asks "Use your fingerprint
+  next time?" again. Only "Not now", or turning it off, stops the question for that account.
+- Each unlock with a fingerprint needs the server. Offline it says so and opens nothing, as the
+  passphrase does on Android today. The iPhone opens offline on a key check stored beside the
+  key.
+- The words name what the phone has: "your fingerprint", "your face", or both.
+- No fallback to the phone's PIN. The fallback is the passphrase.
+
+**Rejected:** A second Keystore key that needs no match to encrypt, so the key could be stored
+again quietly: Android offers that only with a public and private key pair, which adds a second
+wrap format to save one question after a passphrase change. Storing the key check for offline use
+now: nothing can be read offline until the offline store (K5) exists.
+
+---
+
+## 2026-12-26 — Android writes no starter notes until it has a write queue
+
+**Status:** Active
+
+**Why:** The web and the iPhone give a new account two starter notes. The contract says every
+note write goes to the local store and a queue first, and Android has neither until K5. K6-4
+built account setup before them.
+
+**Decision:** Setup on Android writes no notes, and its last step leaves out "A few starter
+notes are waiting." The iPhone does the same for an account whose notes it does not write.
+K5-2 adds the notes, through the queue.
+
+**Cost accepted:** An account set up on Android before K5-2 never gets them. No Android build
+has shipped, so that is test accounts only.
+
+**Rejected:** Inserting them straight into `notes`, encrypted. It goes around the queue, and a
+failed insert would have no retry.
+
+---
+
+## 2026-12-26 — Android's Google and GitHub sign-in waits on disk, and its callback proves nothing
+
+**Status:** Active
+
+**Why:** On the iPhone the callback comes only from the browser sheet the app opened, and the
+app ignores every URL opened from outside. Android has no such sheet in every browser: the
+callback is an ordinary link to the app, which any app or web page can open. Android can also
+end the app's process while the browser is in front, so a sign-in kept in memory could be lost.
+
+**Decision:** One browser sign-in waits at a time, with its PKCE verifier, in the app's private
+preferences. The first callback uses it up. It is also dropped when the reader comes back
+without a callback, signs in another way or signs out. A callback with nothing waiting is
+ignored. The callback has its own activity, so the main screen keeps Android's default launch
+mode: with `singleTask`, opening the app from its icon would close the browser tab, and a
+reader who left it to read a two-factor code would lose the sign-in. The tab is ephemeral where
+the browser allows it, for the iPhone's reason: the next person is asked which account to use.
+
+**Cost accepted:** The verifier is on disk for the minutes a sign-in takes. It is no use without
+the code. Another app can send a false callback while a sign-in waits; the reader then sees an
+error and tries again, and nobody is signed in.
+
+**Rejected:** A marker in the redirect URL, to tell a false callback apart while one waits:
+Supabase would need a wildcard redirect URL, which is a wider hole than the one it closes. Auth
+Tab, which returns the callback privately: only some browsers have it, so the link would still
+be needed. It can be added later.
+
+---
+
 ## 2026-12-26 — Android's local store uses the phone's own SQLite
 
 **Status:** Active

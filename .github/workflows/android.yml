@@ -128,3 +128,63 @@ jobs:
           name: android-reports
           path: android/*/build/reports/
           retention-days: 14
+
+  # src/androidTest on emulators. The phone's Argon2id is native code and its AES and HMAC are
+  # Android's own, so the JVM tests above cannot show that they give the web's bytes.
+  device-tests:
+    name: device-tests (API ${{ matrix.api }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest Android the app supports, and a recent one. An "atd" image is one made for
+        # tests, with fewer apps; there is none for API 28.
+        include:
+          - api: 28
+            image: system-images;android-28;default;x86_64
+          - api: 36
+            image: system-images;android-36;aosp_atd;x86_64
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      # The runner has KVM, but only root may open it. Without it an emulator takes many
+      # minutes to start.
+      - name: Allow KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Start the emulator
+        run: ./start-emulator.sh '${{ matrix.image }}'
+
+      - name: Run the device tests
+        run: ./gradlew --console=plain :app:connectedDebugAndroidTest
+
+      # How long an unlock takes there, and what the Argon2id self-check adds.
+      - name: Show the unlock timing
+        run: grep -rhoE 'UNLOCK-TIMING.*' app/build/outputs/androidTest-results | sort -u
+
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-device-reports-${{ matrix.api }}
+          path: |
+            android/emulator.log
+            android/app/build/reports/androidTests/
+            android/app/build/outputs/androidTest-results/
+          if-no-files-found: ignore
+          retention-days: 14

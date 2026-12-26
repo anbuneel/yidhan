@@ -3,7 +3,6 @@ package com.yidhan.app.session
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -29,12 +28,12 @@ fun RecoveryKeyScreen(notice: String?, isWorking: Boolean, onSubmit: (recoveryKe
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     // The key is readable here, so it does not stay while the reader is in another app.
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { recoveryKey.clearText() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { recoveryKey.forget() }
     val canSubmit = recoveryKey.text.isNotBlank() && !isWorking
     val submit = {
         if (canSubmit) {
             val typed = recoveryKey.text.toString()
-            recoveryKey.clearText()
+            recoveryKey.forget()
             onSubmit(typed)
         }
     }

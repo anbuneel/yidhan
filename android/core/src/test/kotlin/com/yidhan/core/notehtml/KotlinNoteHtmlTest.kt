@@ -3,6 +3,8 @@ package com.yidhan.core.notehtml
 import com.yidhan.core.crypto.Fixtures
 import com.yidhan.core.crypto.list
 import com.yidhan.core.crypto.text
+import com.yidhan.core.editor.EditorSave
+import com.yidhan.core.editor.Typist
 import com.yidhan.core.notehtml.EditableBlock.Heading
 import com.yidhan.core.notehtml.EditableBlock.ItemList
 import com.yidhan.core.notehtml.EditableBlock.Paragraph
@@ -87,7 +89,7 @@ class KotlinNoteHtmlTest {
             .map { it.text("name") to FidelityGate.check(it.text("stored")) }
             .mapNotNull { (name, result) -> (result as? FidelityResult.Editable)?.let { "corpus/$name" to NoteHtmlSerializer.serializeForSave(it.document) } }
         // The web corpus starts many edits from the same note. The web loads each HTML once.
-        val all = (written + web).distinctBy { it.second }
+        val all = (written + typed + web).distinctBy { it.second }
         check(all.map { it.first }.toSet().size == all.size) { "two cases share a name" }
         all
     }
@@ -155,6 +157,24 @@ class KotlinNoteHtmlTest {
             "spaces/noBreakThenSpace" to listOf(p("a\u00A0 b \u00A0c")),
             "spaces/inHeadingAndItem" to listOf(h(1, t(" h  ")), ul(item(t("  x  ")))),
         )
+
+        /** Notes made by typing and commands in the editor's engine. The app's self-check types the first one on a real `EditText`. */
+        val typed: List<Pair<String, String>> by lazy {
+            fun save(name: String, typist: Typist) = "typed/$name" to (typist.session.takeSave() as EditorSave.Html).html
+            fun mark(typist: Typist, mark: EditableMark) = typist.run { toggleMark(mark, typist.selection) }
+            listOf(
+                save("note", Typist("<p></p>").also {
+                    it.run { toggleHeading(HeadingLevel.ONE, it.selection) }.type("Groceries\nMilk and ")
+                    mark(it, BOLD).type("oat")
+                    mark(it, BOLD).type(" milk").hardBreak()
+                    mark(it, ITALIC).type("today\n")
+                    mark(it, ITALIC).type("caf\u00E9 \uD83D\uDC4D & tea <3  two")
+                }),
+                save("splitAndJoined", Typist("<h2>one <strong>two</strong> three</h2><p>four</p>").also { it.at(6).type("\n").at(0).type("\n").at(12).backspace() }),
+                save("overEverything", Typist("<h3>a</h3><p>b<br>c</p>").also { it.select(0, 5).type("x \n y") }),
+                save("lastHeading", Typist("<p>a</p>").also { it.at(1).type("\n").run { toggleHeading(HeadingLevel.THREE, it.selection) } }),
+            )
+        }
 
         /** Plain JSON with every character outside printable ASCII escaped, so no tool re-encodes or recomposes the file. */
         fun json(cases: List<Pair<String, String>>): String = buildString {

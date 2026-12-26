@@ -89,7 +89,7 @@ code is wrong, not the file.
 | File | Written by | Read by |
 |---|---|---|
 | `web-note-html.json` | `node scripts/note-html-corpus.mjs` | `NoteHtmlCorpusTest.kt`, `EditableCorpusTest.kt`, and the Swift tests |
-| `kotlin-note-html.json` | `KotlinNoteHtmlTest.kt` | `src/components/kotlinNoteHtml.test.tsx`, which loads each note in headless Tiptap and fails on any change |
+| `kotlin-note-html.json` | `KotlinNoteHtmlTest.kt`. Its `typed/` notes are made by typing in the editor's engine | `src/components/kotlinNoteHtml.test.tsx`, which loads each note in headless Tiptap and fails on any change |
 
 `KotlinNoteHtmlTest` fails when its file is stale. It includes the web file's notes that
 Android can edit, so rewrite the web file first, then this one:
@@ -98,18 +98,71 @@ Android can edit, so rewrite the web file first, then this one:
 YIDHAN_WRITE_KOTLIN_VECTORS=1 ./gradlew :core:test --tests '*KotlinNoteHtmlTest'
 ```
 
+## Editor
+
+`core/editor` holds the editor's rules, with no Android in them. `app/editor` holds the text
+field and its spans. The gallery's **Editor** entry opens it on a sample note and shows what a
+save would store.
+
+The checks that need a real text field run in the app, as the iPhone's `-EditorSelfCheck`
+does. With an emulator or a phone connected and the debug build installed:
+
+```bash
+adb logcat -c
+adb shell am start -n com.yidhan.app/.gallery.GalleryActivity --ez EditorSelfCheck true
+adb logcat -s EditorSelfCheck
+```
+
+Each check logs `EDITOR-SELF-CHECK PASS` or `FAIL`. The last line is
+`EDITOR-SELF-CHECK DONE passed=N failed=M`. The gallery's **Editor self-check** entry runs
+the same. CI runs it on Robolectric (`EditorSelfCheckTest`) and on its emulators
+(`EditorSelfCheckDeviceTest`). It types through Android's
+input connection, not with a real keyboard, so try the **Editor** entry by hand too.
+
+## Exports
+
+`LibraryExportTest` reads `swift-export-files.json`, which the web's importer checks
+(`src/utils/swiftExportImport.test.ts`): the same notes must give the same bytes here. After
+the iPhone's exporter changes, rewrite that file first (`docs/setup/ios-build.md`).
+
+Robolectric has no PDF writer, so the JVM tests use a stand-in (`FakePdfDocument.kt`).
+`NotePdfTest` checks the real one. It is one of the device tests under **Argon2id**, which CI
+runs on emulators.
+
 ## Argon2id
 
 The phone runs Argon2id in native code (`NativeArgon2.kt`, the argon2kt library). The JVM
 cannot load it, so `core`'s tests use Bouncy Castle and check the same vectors. The native
-library is checked on an emulator or a phone, by hand; CI has neither. Run it after any
-change to `argon2kt`, with one device connected:
+library is checked by `app/src/androidTest`, which CI runs on emulators with API 28 and 36.
+Those tests also check Android's own AES-GCM and HMAC. To run them yourself:
 
 ```bash
-./gradlew :app:connectedDebugAndroidTest
+./gradlew :app:connectedDebugAndroidTest   # on the one device connected
 ```
 
-It also logs how long one derivation takes. In Logcat, search for `UNLOCK-TIMING`.
+`android/start-emulator.sh` starts an emulator the way CI does, on a Linux PC with KVM.
+
+They also log how long one derivation takes. In Logcat, search for `UNLOCK-TIMING`.
+
+Before its first derivation in a process, `NativeArgon2` must give one known answer
+(`Argon2SelfCheck`). If it does not, it derives nothing and the unlock fails with a general
+error, not "wrong passphrase".
+
+## Fingerprint unlock
+
+`KeystoreBiometricStoreTest` runs the real Keystore and Android's own prompt. It needs an
+emulator with a Google APIs image, and something to touch its sensor. The script sets a PIN,
+adds a fingerprint through Settings, runs the tests, then adds a second fingerprint and checks
+that it destroyed the key. The Android 9 emulator cannot show that last part: its sensor does
+not report the change. Use an emulator you can throw away. Run it after any change to
+`app/biometric/` or to the `androidx.biometric` version; CI does not:
+
+```bash
+./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+scripts/fingerprint-test.sh
+```
+
+By hand, a running emulator has a touch button under Extended controls > Fingerprint.
 
 ## The Supabase project
 
@@ -131,6 +184,8 @@ memory, its auth server and tables, behind the real gateway. It records every re
 refuses any that is not on its list of reads, so a test fails when signing in, unlocking or
 loading the library writes something. `VaultWriteTest` allows writes, for the migration, the
 key-check upgrade and a recovery's new passphrase.
+`AccountSetupTest` allows the one write of a new account, and `AccountDeletionTest` the
+deletion calls.
 
 ## The test account
 
@@ -188,7 +243,8 @@ times, then Developer options > USB debugging. Connect it and press Run.
 Debug builds install a second icon, **Yidhan gallery**, for screens checked by eye. They
 live in `android/app/src/debug/`, so release builds do not have them. Add one to `entries`
 in `GalleryActivity.kt`; the note renderer's are in `RendererSamples.kt`, the sign-in and
-unlock screens in `SessionSamples.kt`, the library in `LibrarySamples.kt`. Tests of debug
+unlock screens in `SessionSamples.kt`, the library in `LibrarySamples.kt`, settings in
+`SettingsSamples.kt`. Tests of debug
 code go in `src/testDebug/kotlin`.
 
 Tests that need Android itself, such as Compose layout, use Robolectric. Its first run
@@ -196,7 +252,8 @@ downloads one Android jar per version tested (100 to 200 MB each) to `~/.m2`. `R
 also draws every renderer sample, in light and dark, to PNGs in
 `android/app/build/outputs/renderer-gallery/`, so a cloud session can look at them.
 `SessionScreensTest` does the same in `session-gallery/`, and `LibraryScreenTest` in
-`library-gallery/`.
+`library-gallery/`, `SettingsScreenTest` in `settings-gallery/`, and
+`NoteShareTest` a printed note's pages in `print-gallery/`.
 
 Every window has `FLAG_SECURE`, the gallery's too, so a screenshot of the emulator or a phone
 is blank. Use the PNGs above.
@@ -209,7 +266,7 @@ match.
 
 ## Cloud sessions
 
-A cloud session can run everything above except the emulator, if its environment has the
+A cloud session can run everything above except the emulators, which need KVM, if its environment has the
 SDK and its network allows these hosts:
 
 | Host | For |
@@ -259,8 +316,8 @@ all three.
 
 ## CI
 
-`.github/workflows/android.yml` runs the theme and vector checks and the four commands above
-on Linux, and keeps the debug APK for 14 days. It runs on PRs to `main` and pushes to `main`
+`.github/workflows/android.yml` runs the theme and vector checks, the four commands above and
+the device tests on Linux, and keeps the debug APK for 14 days. It runs on PRs to `main` and pushes to `main`
 that touch `android/`, the shared fixtures, the web code the client contract covers, the
 theme and logo sources, or the workflow. A docs-only change does not
 run it. It is not a required check (`docs/setup/ci-workflow.md`, Path Filtering).

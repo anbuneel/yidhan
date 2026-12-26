@@ -192,8 +192,8 @@ internal class VaultBuilder(private val derivation: KeyDerivation) {
             return verified(master, vault, userId)
         }
 
-        /** Every unlock path ends here. Wipes [master] and gives null when it does not verify. */
-        private fun verified(master: MasterKey, vault: VaultMetadata, userId: LowercaseUuid): MasterKey? {
+        /** Every unlock path ends here. Wipes [master] and gives null when it does not verify. Not private, for its test. */
+        internal fun verified(master: MasterKey, vault: VaultMetadata, userId: LowercaseUuid): MasterKey? {
             if (opensKeyCheck(master, vault, userId)) return master
             master.wipe()
             return null

@@ -1,10 +1,14 @@
 package com.yidhan.app.session
 
+import android.content.Intent
 import android.view.Window
 import android.view.WindowManager
+import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,28 +31,32 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.test.core.app.ApplicationProvider
 import com.yidhan.app.AutoLockObserver
 import com.yidhan.app.drawSamples
 import com.yidhan.app.gallery.sessionSamples
 import com.yidhan.app.theme.YidhanTheme
+import com.yidhan.core.export.ExportCopy
+import com.yidhan.core.export.ExportState
 import com.yidhan.core.library.Library
+import com.yidhan.core.library.LibraryCopy
 import com.yidhan.core.library.LibraryRows
 import com.yidhan.core.library.LibraryState
+import com.yidhan.core.search.SearchCopy
+import com.yidhan.core.search.SearchState
 import com.yidhan.core.session.AppSession
-import com.yidhan.core.crypto.LowercaseUuid
-import com.yidhan.core.session.AuthGateway
 import com.yidhan.core.session.RecoveryCopy
 import com.yidhan.core.session.SignInCopy
-import com.yidhan.core.session.SignedInUser
 import com.yidhan.core.session.UnlockCopy
+import com.yidhan.core.settings.LibraryViewChoice
+import com.yidhan.core.settings.SettingsCopy
 import com.yidhan.core.vault.AccountVector
-import com.yidhan.core.vault.FakeAccountStore
-import com.yidhan.core.vault.PassphraseUnlock
 import com.yidhan.core.vault.RecoveryVector
-import com.yidhan.core.vault.vaultDerivation
 import com.yidhan.core.vault.webAccount
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -60,6 +68,8 @@ import kotlinx.coroutines.Dispatchers
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -80,26 +90,16 @@ class SessionScreensTest {
 
     private var time: Duration = 5.seconds
 
-    /** The app's session with the real unlock, over an account in memory. */
-    private fun appSession(account: AccountVector): AppSession {
-        val store = FakeAccountStore(account.userId, account.metadata)
-        val gateway = object : AuthGateway {
-            override val metadataReader = store
-            override fun metadataStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean) = store
-            override suspend fun restoreSession(): SignedInUser? = null
-            override suspend fun signIn(email: String, password: String) = SignedInUser(account.userId)
-            override suspend fun signOut() = Unit
-        }
-        return AppSession(
-            gateway, CoroutineScope(Dispatchers.Main.immediate), PassphraseUnlock(vaultDerivation)::unlock, { time }, { vaultDerivation },
-        )
-    }
+    private fun appSession(account: AccountVector) = testSession(account, CoroutineScope(Dispatchers.Main.immediate)) { time }
 
     /** How often the library asked the server for notes. */
     private var pulls = 0
 
     private fun library(session: AppSession, account: AccountVector) =
         Library(session, { LibraryRows(account).two().also { pulls++ } }, CoroutineScope(Dispatchers.Main.immediate))
+
+    private val stored = mutableMapOf<String, String>()
+    private fun tools(library: Library) = testTools(library, stored)
 
     // Where it should not fire
 
@@ -130,6 +130,22 @@ class SessionScreensTest {
     }
 
     @Test
+    @OptIn(ExperimentalFoundationApi::class)
+    fun `a text taken out of a field does not come back with undo`() {
+        for (empty in listOf<TextFieldState.() -> Unit>({ assertEquals("fake secret", String(take())) }, { forget() })) {
+            val field = TextFieldState()
+            field.edit { append("fake ") }
+            field.edit { append("secret") }
+            assertTrue(field.undoState.canUndo)
+            field.empty()
+            assertEquals("", field.text.toString())
+            assertFalse(field.undoState.canUndo)
+            field.undoState.undo()
+            assertEquals("", field.text.toString())
+        }
+    }
+
+    @Test
     fun `a typed passphrase is not in the saved state`() {
         val restoration = StateRestorationTester(compose)
         restoration.setContent { YidhanTheme(false) { UnlockScreen(null, null, false, false, {}, {}, {}) } }
@@ -142,7 +158,7 @@ class SessionScreensTest {
     @Test
     fun `a typed password is not in the saved state, and the email is`() {
         val restoration = StateRestorationTester(compose)
-        restoration.setContent { YidhanTheme(false) { SignInScreen(null, false, { _, _ -> }) } }
+        restoration.setContent { YidhanTheme(false) { SignInScreen(null, false, null, { _, _ -> }, {}) } }
         compose.onNodeWithContentDescription(SignInCopy.EMAIL).performTextInput("a@example.test")
         compose.onNodeWithContentDescription(SignInCopy.PASSWORD).performTextInput("fake secret")
         compose.onNodeWithText(SignInCopy.BUTTON).assertIsEnabled()
@@ -224,7 +240,7 @@ class SessionScreensTest {
         compose.setContent {
             back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
             window = checkNotNull(LocalActivity.current).window
-            YidhanTheme(false) { SessionRoot(session, library) }
+            YidhanTheme(false) { SessionRoot(session, library, tools(library)) }
         }
         compose.onNodeWithContentDescription(SignInCopy.EMAIL).performTextInput("a@example.test")
         compose.onNodeWithContentDescription(SignInCopy.PASSWORD).performTextInput("fake-password")
@@ -276,7 +292,7 @@ class SessionScreensTest {
         val account = webAccount("migrated")
         val session = appSession(account)
         val library = library(session, account)
-        compose.setContent { YidhanTheme(false) { SessionRoot(session, library) } }
+        compose.setContent { YidhanTheme(false) { SessionRoot(session, library, tools(library)) } }
         compose.onNodeWithText(SignInCopy.BUTTON).assertIsNotEnabled()
         compose.onNodeWithContentDescription(SignInCopy.EMAIL).performTextInput("a@example.test")
         compose.onNodeWithContentDescription(SignInCopy.PASSWORD).performTextInput("fake-password")
@@ -294,7 +310,7 @@ class SessionScreensTest {
         compose.onNodeWithText("First fake note").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Body of First fake note").fetchSemanticsNodes().isNotEmpty() }
         val key = assertNotNull(session.keyHolder.keys)
-        val lifecycle = AutoLockObserver(session)
+        val lifecycle = AutoLockObserver(session, RuntimeEnvironment.getApplication())
         val owner = object : LifecycleOwner {
             override val lifecycle: Lifecycle get() = error("not used")
         }
@@ -313,6 +329,84 @@ class SessionScreensTest {
         compose.onNodeWithText(SignInCopy.TITLE).assertIsDisplayed()
         // Nothing of the last account is left in the form.
         compose.onAllNodesWithText("a@example.test").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a search is gone after a lock, from the field and the list`() {
+        val account = webAccount("migrated")
+        val session = appSession(account)
+        val library = library(session, account)
+        compose.setContent { YidhanTheme(false) { SessionRoot(session, library, tools(library)) } }
+        compose.runOnIdle { session.signIn("a@example.test", "fake-password") }
+        fun unlock() {
+            waitFor(UnlockCopy.BUTTON)
+            passphraseField.performTextInput(account.passphrase)
+            passphraseField.performImeAction()
+            waitFor("First fake note")
+        }
+        unlock()
+        compose.onNodeWithContentDescription(SearchCopy.PROMPT).performTextInput("second")
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("First fake note").fetchSemanticsNodes().isEmpty() }
+        compose.runOnIdle { session.lock() }
+        assertEquals(SearchState(), library.search.state.value)
+        compose.onAllNodesWithText("second", substring = true, ignoreCase = true).assertCountEquals(0)
+        unlock()
+        compose.onNodeWithText("Second fake note").assertIsDisplayed()
+        compose.onAllNodesWithText("second").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a lock with settings open, and a file being picked, drops the export and closes settings`() {
+        val account = webAccount("migrated")
+        val session = appSession(account)
+        val library = library(session, account)
+        val tools = tools(library)
+        lateinit var activity: ComponentActivity
+        compose.setContent {
+            activity = LocalActivity.current as ComponentActivity
+            YidhanTheme(false) { SessionRoot(session, library, tools) }
+        }
+        fun unlock() {
+            passphraseField.performTextInput(account.passphrase)
+            passphraseField.performImeAction()
+            waitFor("First fake note")
+        }
+        compose.onNodeWithContentDescription(SignInCopy.EMAIL).performTextInput("a@example.test")
+        compose.onNodeWithContentDescription(SignInCopy.PASSWORD).performTextInput("fake-password")
+        compose.onNodeWithText(SignInCopy.BUTTON).performClick()
+        waitFor(UnlockCopy.BUTTON)
+        unlock()
+
+        // The List view is kept for the account.
+        compose.onNodeWithContentDescription(SettingsCopy.viewLabel(LibraryViewChoice.CARDS)).performClick()
+        compose.onNodeWithText(LibraryViewChoice.LIST.label).performClick()
+        assertEquals("list", stored["yidhan-${account.userId}-library-view"])
+
+        compose.onNodeWithContentDescription(LibraryCopy.MENU).performClick()
+        compose.onNodeWithText(SettingsCopy.TITLE).performClick()
+        compose.onNodeWithText(ExportCopy.ACTION).performScrollTo().performClick()
+        waitFor(ExportCopy.SAVE)
+        compose.onNodeWithText(ExportCopy.SAVE).performScrollTo().performClick()
+        val asked = shadowOf(activity).nextStartedActivityForResult.intent
+        assertEquals(Intent.ACTION_CREATE_DOCUMENT, asked.action)
+        assertTrue(checkNotNull(asked.getStringExtra(Intent.EXTRA_TITLE)).startsWith("yidhan-backup-"))
+        assertIs<ExportState.Ready>(tools.exports.state.value)
+
+        compose.runOnIdle { session.lock() }
+        assertEquals(ExportState.Idle, tools.exports.state.value)
+        passphraseField.assertIsDisplayed()
+        unlock()
+        compose.onAllNodesWithText(SettingsCopy.APPEARANCE).assertCountEquals(0)
+        compose.onNodeWithContentDescription(SettingsCopy.viewLabel(LibraryViewChoice.LIST)).assertIsDisplayed()
+
+        // Back closes settings, and lets a finished export go.
+        compose.onNodeWithContentDescription(LibraryCopy.MENU).performClick()
+        compose.onNodeWithText(SettingsCopy.TITLE).performClick()
+        compose.onNodeWithText(ExportCopy.ACTION).performScrollTo().performClick()
+        waitFor(ExportCopy.SAVE)
+        compose.runOnIdle { activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText("First fake note").assertIsDisplayed()
+        assertEquals(ExportState.Idle, tools.exports.state.value)
     }
 
     @Test

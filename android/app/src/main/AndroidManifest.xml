@@ -23,5 +23,33 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Only the app's own alarm reaches it. -->
+        <receiver
+            android:name=".AutoLockAlarm"
+            android:exported="false" />
+
+        <!-- Where the browser goes after a Google or GitHub sign-in: OAuthCallback.URL. Any
+             app or page can open it, so AppSession decides what counts. -->
+        <activity
+            android:name=".session.SignInCallbackActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="auth-callback"
+                    android:scheme="com.yidhan.app" />
+            </intent-filter>
+        </activity>
+
+        <!-- One PDF at a time, from memory, for the app the reader shares it with. -->
+        <provider
+            android:name=".share.SharedFiles"
+            android:authorities="${applicationId}.shared"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

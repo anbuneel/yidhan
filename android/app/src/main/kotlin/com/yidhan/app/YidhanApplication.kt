@@ -1,16 +1,23 @@
 package com.yidhan.app
 
 import android.app.Application
+import android.content.Context
 import android.os.SystemClock
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.yidhan.app.biometric.BiometricPrompter
+import com.yidhan.app.biometric.KeystoreBiometricStore
 import com.yidhan.app.crypto.NativeArgon2
+import com.yidhan.app.library.LibraryTools
+import com.yidhan.app.settings.PreferencesSettings
 import com.yidhan.core.crypto.KeyDerivation
 import com.yidhan.core.library.Library
 import com.yidhan.core.session.AppSession
+import com.yidhan.core.settings.AppSettings
 import com.yidhan.core.store.TestAccountSetting
 import com.yidhan.core.vault.PassphraseUnlock
+import com.yidhan.supabase.PreferencesOAuthRequestStore
 import com.yidhan.supabase.PreferencesSessionStorage
 import com.yidhan.supabase.SupabaseAuthGateway
 import com.yidhan.supabase.SupabaseConfiguration
@@ -21,7 +28,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.withContext
 
 /** Holds the session for as long as the process lives, so turning the phone does not lock it. */
-class YidhanApplication : Application() {
+open class YidhanApplication : Application() {
     /** On the main thread, like everything in [AppSession]. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -35,7 +42,10 @@ class YidhanApplication : Application() {
             ?.let { SupabaseAuthGateway(it, PreferencesSessionStorage(this)) }
     }
 
-    val session: AppSession by lazy {
+    val biometricPrompter = BiometricPrompter()
+
+    /** Open, so a test can put its own in. */
+    open val session: AppSession by lazy {
         AppSession(
             gateway = gateway,
             scope = scope,
@@ -43,11 +53,17 @@ class YidhanApplication : Application() {
             // Counts while the phone sleeps, and does not move when the clock is set.
             now = { SystemClock.elapsedRealtime().milliseconds },
             derivation = ::derivation,
+            autoLockAfter = { settings.autoLock(it).after },
+            oauthRequest = PreferencesOAuthRequestStore(this),
+            biometrics = KeystoreBiometricStore(this, biometricPrompter),
         )
     }
 
     /** The open vault's notes. Here for the same reason, and gone from memory when it locks. */
     val library: Library by lazy { Library(session, gateway?.notePuller, scope) }
+
+    val settings by lazy { AppSettings(PreferencesSettings(this)) }
+    val tools by lazy { LibraryTools(this, library, settings, scope) }
 
     /** The one account that may edit, for `EditingPermission` and the local store. */
     val testAccount = TestAccountSetting.of(BuildConfig.TEST_ACCOUNT_USER_ID)
@@ -56,12 +72,18 @@ class YidhanApplication : Application() {
         super.onCreate()
         registerActivityLifecycleCallbacks(SecureWindows)
         // The whole app, not one activity: turning the phone stops an activity too.
-        ProcessLifecycleOwner.get().lifecycle.addObserver(AutoLockObserver(session))
+        ProcessLifecycleOwner.get().lifecycle.addObserver(AutoLockObserver(session, this))
     }
 }
 
-/** Tells [session] when the app leaves the front and comes back. */
-internal class AutoLockObserver(private val session: AppSession) : DefaultLifecycleObserver {
-    override fun onStart(owner: LifecycleOwner) = session.didBecomeActive()
-    override fun onStop(owner: LifecycleOwner) = session.didEnterBackground()
+/** Tells [session] when the app leaves the front and comes back, and sets the alarm that locks it in between. */
+internal class AutoLockObserver(private val session: AppSession, private val context: Context) : DefaultLifecycleObserver {
+    override fun onStart(owner: LifecycleOwner) {
+        AutoLockAlarm.cancel(context)
+        session.didBecomeActive()
+    }
+
+    override fun onStop(owner: LifecycleOwner) {
+        session.didEnterBackground()?.let { AutoLockAlarm.set(context, it) }
+    }
 }

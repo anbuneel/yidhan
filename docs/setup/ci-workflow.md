@@ -194,7 +194,7 @@ its steps inside the job when no iOS path changed, so it always reports.
 ### Android workflow (`android.yml`)
 
 A separate workflow for the native app under `android/` (`docs/setup/android-build.md`).
-Both jobs run on Ubuntu.
+All three jobs run on Ubuntu.
 
 - **`generated-files`**: `npm run theme:generate -- --check` and
   `npm run vectors:generate -- --check`. The note HTML corpus is not checked here: `ios.yml`
@@ -206,6 +206,10 @@ Both jobs run on Ubuntu.
   (headless Tiptap), in `ci.yml`. The Swift side of `kotlin-vectors.json` is
   `KotlinVectorTests.swift`, in `ios.yml`. Then it runs the unit tests of the other modules, `:app:lintDebug` and
   `:app:assembleDebug`. It uploads the debug APK, and the reports when it fails.
+- **`device-tests`**: runs `android/app/src/androidTest` on two emulators, API 28 (the
+  oldest Android the app supports) and API 36. It checks the native Argon2id, and Android's
+  own AES-GCM and HMAC, against the web's vectors, and prints how long an unlock takes there.
+  `android/start-emulator.sh` downloads and starts the emulators.
 
 It triggers on PRs to `main` and pushes to `main` that touch `android/**`, the shared
 fixtures (`tests/contract-fixtures/**`), the web paths in the client contract's CI scope
@@ -311,6 +315,7 @@ directly.
 
 ## History
 
+- **2026-12-26**: `android.yml` runs the Android device tests on emulators. (Android session K2-4)
 - **2026-12-25**: `ci.yml` loads Kotlin-written notes in headless Tiptap. (Android session K4-2)
 - **2026-12-25**: `android.yml` checks the golden vectors and runs when the shared fixtures
   or the web's crypto, sync or migration code changes. (Android session K2-1)
