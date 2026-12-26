@@ -55,7 +55,8 @@ class EditorListCorpusTest {
             assertEquals(case.text("stored"), typist.html, "$name undone")
         }
         assertEquals("", failures.joinToString("\n"))
-        assertTrue(run > 730, "only $run cases ran")
+        println("Web edits replayed: $run")
+        assertTrue(run > 880, "only $run cases ran")
     }
 
     /** Smart typography and alignment are not in the Android editor. */

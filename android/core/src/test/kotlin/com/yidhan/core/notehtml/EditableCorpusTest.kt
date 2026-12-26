@@ -64,7 +64,7 @@ class EditableCorpusTest {
             }
         }
         println("Editable or refused, by reason: $counts")
-        assertTrue(counts.getValue(null) > 1900, "$counts")
+        assertTrue(counts.getValue(null) > 2300, "$counts")
         // Two edits leave a raw tab or line feed in a paragraph, which the web itself collapses on the next load.
         assertEquals(notYet + ReadOnlyReason.WHITESPACE, counts.keys.filterNotNull().toSet(), "a reason no case reaches")
         assertEquals(2, counts[ReadOnlyReason.WHITESPACE])
