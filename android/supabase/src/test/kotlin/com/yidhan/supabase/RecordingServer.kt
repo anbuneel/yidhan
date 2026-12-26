@@ -37,8 +37,8 @@ const val PASSWORD = "fake-password"
 
 /** One request as it went out. */
 class Recorded(val line: String, val authorization: String?, val headers: String, val body: String) {
-    /** A write to the notes, the tags or their links. */
-    val isTableWrite get() = Regex("(POST|PATCH|DELETE) /rest/v1/(notes|tags|note_tags)(\\?.*)?").matches(line)
+    /** A write to the notes, the tags, their links or the letters. */
+    val isTableWrite get() = Regex("(POST|PATCH|DELETE) /rest/v1/(notes|tags|note_tags|note_shares)(\\?.*)?").matches(line)
 
     /** The table a `GET` reads, or null for any other request. */
     val table get() = Regex("GET /rest/v1/(\\w+)\\?.*").matchEntire(line)?.groupValues?.get(1)

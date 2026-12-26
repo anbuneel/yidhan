@@ -8,6 +8,7 @@ import com.yidhan.app.session.signInAndUnlock
 import com.yidhan.app.session.testSession
 import com.yidhan.core.crypto.EncryptedNote
 import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.letters.FakeLetterServer
 import com.yidhan.core.library.Library
 import com.yidhan.core.library.LibraryRows
 import com.yidhan.core.library.LibraryState
@@ -203,6 +204,7 @@ class EditingApp(
     gateway: AuthGateway = AccountGateway(account, isRemembered),
 ) {
     val rows by lazy { LibraryRows(account) }
+    val letters = FakeLetterServer()
     val sends = FakeSends()
 
     @Volatile
@@ -217,7 +219,7 @@ class EditingApp(
     val session: AppSession = testSession(account, scope, gateway, accountData = { notes }) { 5.seconds }
     val notes: SyncedNotes = SyncedNotes(
         context, session.keyHolder, TestAccountSetting(account.userId.takeIf { mayEdit }), scope,
-        { SyncServers(server, server, server) }, { schema.also { schemaReads++ } }, ::isOnline,
+        { SyncServers(server, server, server, letters) }, { schema.also { schemaReads++ } }, ::isOnline,
         isSignedIn = { session.state.value.user?.id == it }, sends,
     )
     val library = Library(session, { serverReads++; rows.two() }, scope, device = notes).also { notes.library = it }

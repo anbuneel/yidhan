@@ -64,6 +64,15 @@ is `testDebugUnitTest`.
 | `swift-vectors.json` | the Swift tests | `ContractVectorTest.kt`, `VaultVectorTest.kt`, `LetterTest.kt`, `EncryptedBackupTest.kt` and the web |
 | `kotlin-vectors.json` | `KotlinVectorTest.kt`, with the vault accounts from `VaultKotlinVectors.kt` and the letters and backups from `LetterBackupKotlinVectors.kt` | `src/lib/__tests__/kotlinVectors.test.ts` and `KotlinVectorTests.swift` |
 
+Two more files hold letters as the server stores them, with their links: `kotlin-letter-rows.json`,
+written by `LetterServerTest.kt`, and the iPhone's `swift-letter-rows.json`. That test and the web
+(`src/components/SwiftLetterRows.test.tsx`) open both. The keys are random, so the file is never
+stale. After a change to the letter format, write a new one:
+
+```bash
+YIDHAN_WRITE_LETTER_ROWS=1 ./gradlew :supabase:testDebugUnitTest --tests '*LetterServerTest'
+```
+
 `KotlinVectorTest` fails when its file is stale. The file takes its note text and titles from
 the web's, so rewrite the web file first, then this one:
 
@@ -219,7 +228,8 @@ yidhan.testAccount.userId=00000000-0000-0000-0000-000000000000
 
 It is empty in the repo and in CI, so a CI build edits for nobody. `EditingPermission` in
 `core/store` holds the check and the switch for every account, which is off. The local store
-asks it again before it opens a file and before every write.
+asks it again before it opens a file and before every write. Letters follow it too: sharing a note is
+a write to the server.
 
 That account's library is read from the local store. `SyncedNotes` in `app/library` has the list of
 what syncs, and when. While the app is open and online, changes from other devices show by
@@ -256,6 +266,29 @@ last step says nothing of starter notes. It does not get them later either.
    those words.
 9. Edit the same note in airplane mode and on the web, then refresh with the network back. Opening
    the note asks which version to keep. The other one becomes a note of its own.
+
+### Try a letter on an emulator
+
+**Share as letter** is in a note's share menu, for the account that may edit and only in the editor.
+The link always goes to `https://yidhan.vercel.app` (`LetterLink.ORIGIN`), whatever the build. This check
+writes to the real project, so use the test account and made-up text. No agent runs it.
+
+1. Do steps 1 and 2 of **Try editing on an emulator**. Give a note a title, a heading, a list and two
+   tags on the web, but no link.
+2. On the emulator open the note and wait for **Synced**. Share > **Share as letter**. Tick **Include note
+   title in link**, leave 7 days and choose **Create share link**.
+3. Turn the emulator: the link is still there. Open the recent apps: the app's picture is blank.
+4. Choose **Copy**, and paste the link into a browser where nobody is signed in. A private window will do. The letter
+   opens with the same title, words and tags. The address has the title's words, then `#k=`.
+5. Choose **Share**. Android's share sheet opens. Press Home with the sheet open, then look at the recent apps:
+   the link is in no picture. Go back to the app.
+6. Choose **Done**, then **Share as letter** again. It says that the note is shared and cannot show the link.
+   **Make a new link**, open the new one, and reload the first: it says that the letter is not there.
+7. Choose **30 days**. The date changes, and no error shows.
+8. Edit the note in airplane mode and choose **Share as letter**. It could not load the status. Turn airplane mode off,
+   choose **Try again** and wait a moment: the note syncs, and a new link can be made.
+9. Choose **Stop sharing** and reload the letter in the browser: it is gone. On the web, the note's share
+   dialog offers a new link.
 
 ### The two-device test
 
@@ -389,7 +422,7 @@ Debug builds install a second icon, **Yidhan gallery**, for screens checked by e
 live in `android/app/src/debug/`, so release builds do not have them. Add one to `entries`
 in `GalleryActivity.kt`; the note renderer's are in `RendererSamples.kt`, the sign-in and
 unlock screens in `SessionSamples.kt`, the library in `LibrarySamples.kt`, settings in
-`SettingsSamples.kt`, the conflict screen in `ConflictSamples.kt`. Tests of debug
+`SettingsSamples.kt`, the conflict screen in `ConflictSamples.kt`, "Share as letter" in `LetterSamples.kt`. Tests of debug
 code go in `src/testDebug/kotlin`.
 
 Tests that need Android itself, such as Compose layout, use Robolectric. Its first run
@@ -398,7 +431,7 @@ also draws every renderer sample, in light and dark, to PNGs in
 `android/app/build/outputs/renderer-gallery/`, so a cloud session can look at them.
 `SessionScreensTest` does the same in `session-gallery/`, and `LibraryScreenTest` in
 `library-gallery/`, `SettingsScreenTest` in `settings-gallery/`,
-`ConflictScreenTest` in `conflict-gallery/`, and `NoteShareTest` a printed note's pages in `print-gallery/`.
+`ConflictScreenTest` in `conflict-gallery/`, `LetterDialogTest` in `letter-gallery/`, and `NoteShareTest` a printed note's pages in `print-gallery/`.
 
 Every window has `FLAG_SECURE`, the gallery's too, so a screenshot of the emulator or a phone
 is blank. Use the PNGs above.
