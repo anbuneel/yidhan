@@ -78,6 +78,9 @@ run step1Stores
 run step2OpensAfterAColdStart
 kill $touches
 
+adb shell settings put global hidden_api_policy_pre_p_apps 1; adb shell settings put global hidden_api_policy_p_apps 1; adb shell settings put global hidden_api_policy 1
+run tmpSensorNumber || true
 enrol 2
+run tmpSensorNumber || true
 run step3ANewFingerprintDestroyedTheKey
 echo "All passed on API $sdk"
