@@ -1,6 +1,7 @@
 package com.yidhan.core.session
 
 import com.yidhan.core.vault.PassphrasePolicy
+import com.yidhan.core.vault.PassphraseSuggestion
 
 /**
  * Sign-in error text, from `sanitizeErrorMessage` in `src/components/Auth.tsx`.
@@ -80,7 +81,7 @@ object UnlockCopy {
     const val NETWORK = "Unlock failed: ${SignInErrorText.NETWORK}"
     const val GENERIC = "Unlock failed: ${SignInErrorText.GENERIC}"
 
-    /** No `encryption_salt`: the account never set a passphrase. Setup here comes with K6-4. */
+    /** A vault and no `encryption_salt`, which this app cannot set up. */
     const val NOT_SET_UP_TITLE = "Finish setup on the web"
     const val NOT_SET_UP_BODY = "This account has no passphrase yet. Set one in Yidhan on the web, then unlock here."
 }
@@ -121,4 +122,70 @@ object RecoveryCopy {
     const val CHANGED_ELSEWHERE =
         "Your passphrase was changed on another device. Choose Cancel, then unlock with it or use your recovery key again."
     const val MAY_NOT_HAVE_SAVED = "The new passphrase may not have saved. Try again. Your recovery key still works either way."
+}
+
+/**
+ * New account setup, from `src/components/PassphraseSetup.tsx` and `RecoveryKeyKit.tsx`. Only
+ * [kit] ever holds the recovery key, and no line holds the passphrase or a server message.
+ */
+object SetupCopy {
+    fun step(number: Int) = "Step $number of 3"
+
+    const val PASSPHRASE_TITLE = "Choose a passphrase"
+    const val PASSPHRASE_BODY = "Your account signs you in. Your passphrase unlocks your notes: it encrypts them on this device, " +
+        "and Yidhan never sees it. Next, you’ll get a recovery key in case you ever forget it."
+    const val TAGS_NOTICE = "Tag names are not encrypted; only note titles and content are."
+    const val CONTINUE = "Continue"
+    const val PREPARING = "Preparing…"
+
+    const val SUGGESTION = "A passphrase made for you"
+    const val SUGGESTION_NOTE = "Picked at random on this device: ${PassphraseSuggestion.WORD_COUNT} words, very hard to guess. " +
+        "Keep it in a password manager or write it down."
+    const val ANOTHER = "Another one"
+    const val TYPE_OWN = "Type my own instead"
+    const val USE_SUGGESTION = "Use a passphrase made for me"
+
+    const val PASSPHRASE = "Passphrase"
+    const val PASSPHRASE_PLACEHOLDER = "At least ${PassphrasePolicy.MINIMUM_LENGTH} characters"
+    const val CONFIRM = "Confirm passphrase"
+    const val CONFIRM_PLACEHOLDER = "Type it again"
+    const val NOT_MATCHING_YET = "These don’t match yet."
+    const val MISMATCH = "The two passphrases don’t match."
+    fun strength(label: String) = "Strength: $label"
+
+    const val KEY_TITLE = "Your recovery key"
+    const val KEY_BODY = "Write it down, or keep it in a password manager. Yidhan can’t show it again. " +
+        "With it, you can open your notes if you forget your passphrase."
+    const val COPY = "Copy"
+    const val COPIED = "Copied"
+    const val SHARE = "Share"
+    const val SAVED = "I’ve saved it"
+    const val BACK = "Back"
+
+    const val CONFIRM_KEY_TITLE = "Confirm your recovery key"
+    const val CONFIRM_KEY_BODY = "Enter the key you saved. This checks that you have it before it starts working."
+    const val KEY = "Recovery key"
+    const val KEY_NOT_MATCHING_YET = "This doesn’t match yet."
+    const val SAVE_KEY = "Save recovery key"
+    const val SAVING_KEY = "Saving…"
+    const val SHOW_AGAIN = "Show the key again"
+
+    const val DONE_TITLE = "Your notes are ready"
+    const val DONE_BODY = "Your passphrase opens your notes on any device. If you forget it, use your recovery key to choose a new one."
+    const val OPEN = "Open my notes"
+
+    const val OFFLINE = "You’re offline. Finishing setup needs a connection. Try again once you’re back online."
+    const val SET_UP_ELSEWHERE = "This account was set up on another device. Unlock it with that passphrase."
+    const val FAILED = "Setup didn’t finish. Try again."
+    const val CHANGED_WHILE_SAVING = "Your account changed while this was saving. Nothing was saved. Try again."
+    const val NOT_SAVED_YET = "Your setup is not saved yet. Try again. Your recovery key stays the same."
+
+    /** What Share hands over, as the web's printed sheet. */
+    fun kit(recoveryKey: String) = """
+        |Yidhan recovery key
+        |
+        |$recoveryKey
+        |
+        |If you forget your passphrase, choose “Use your recovery key” on the unlock screen and enter this key. Keep it somewhere safe. Anyone with it can open your notes.
+    """.trimMargin()
 }

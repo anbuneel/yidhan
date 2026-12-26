@@ -809,6 +809,130 @@ struct SyncWriteTagTests {
         #expect(try h.store.queueEntries().isEmpty)
     }
 
+    // MARK: The link row after a send
+
+    /// A synced note, and a tag on the server and here.
+    private func noteAndTag(_ h: WriteHarness, tagName: String = "Fake") async throws -> (noteId: LowercaseUUID, tagId: LowercaseUUID) {
+        let noteId = LowercaseUUID(try h.createNote())!
+        let tagId = LowercaseUUID(UUID())
+        try h.store.createTag(id: tagId, name: tagName, color: "gold", at: h.clock)
+        try await h.runDrain()
+        return (noteId, tagId)
+    }
+
+    @Test func aSentLinkIsSyncedHere() async throws {
+        let h = try await WriteHarness.make()
+        let (noteId, tagId) = try await noteAndTag(h)
+        #expect(try h.store.addTag(tagId: tagId, toNote: noteId, at: h.clock))
+        #expect(try h.store.noteTagLinks().map(\.syncStatus) == ["pending"])
+
+        try await h.runDrain()
+
+        let link = try #require(try h.store.noteTagLinks().first)
+        #expect(link.syncStatus == "synced")
+        #expect(link.lastSyncedAt == LocalNoteDatabase.milliseconds(h.clock))
+    }
+
+    /// The server already has the link (`23505`): it is synced too.
+    @Test func aLinkTheServerAlreadyHasIsSyncedHere() async throws {
+        let h = try await WriteHarness.make()
+        let (noteId, tagId) = try await noteAndTag(h)
+        h.serverLink(noteId.value, tagId.value)
+        #expect(try h.store.addTag(tagId: tagId, toNote: noteId, at: h.clock))
+
+        let result = try await h.runDrain()
+
+        #expect(result.processed == 1)
+        let link = try #require(try h.store.noteTagLinks().first)
+        #expect(link.syncStatus == "synced")
+        #expect(link.lastSyncedAt == LocalNoteDatabase.milliseconds(h.clock))
+    }
+
+    /// Untagged and tagged again while the first add is out: the newer add is still
+    /// queued, so the link waits for it.
+    @Test func aLinkWithANewerAddQueuedStaysPendingUntilThatOneIsSent() async throws {
+        let h = try await WriteHarness.make()
+        let (noteId, tagId) = try await noteAndTag(h)
+        #expect(try h.store.addTag(tagId: tagId, toNote: noteId, at: h.clock))
+        let held = h.fake.hold { $0.method == "POST" && $0.table == "note_tags" }
+        let running = Task { try await h.runDrain() }
+        await held.untilArrived()
+        #expect(try h.store.removeTag(tagId: tagId, fromNote: noteId, at: h.clock))
+        #expect(try h.store.addTag(tagId: tagId, toNote: noteId, at: h.clock))
+        held.open()
+        _ = try await running.value
+
+        #expect(try h.store.queueEntries().map(\.operation) == ["add_tag"])
+        let waiting = try #require(try h.store.noteTagLinks().first)
+        #expect(waiting.syncStatus == "pending")
+        #expect(waiting.lastSyncedAt == nil)
+
+        try await h.runDrain()
+        #expect(try h.store.queueEntries().isEmpty)
+        #expect(try h.store.noteTagLinks().map(\.syncStatus) == ["synced"])
+    }
+
+    /// Untagged while the add is out: the link is not put back.
+    @Test func aLinkRemovedWhileItsAddIsOutIsNotPutBack() async throws {
+        let h = try await WriteHarness.make()
+        let (noteId, tagId) = try await noteAndTag(h)
+        #expect(try h.store.addTag(tagId: tagId, toNote: noteId, at: h.clock))
+        let held = h.fake.hold { $0.method == "POST" && $0.table == "note_tags" }
+        let running = Task { try await h.runDrain() }
+        await held.untilArrived()
+        #expect(try h.store.removeTag(tagId: tagId, fromNote: noteId, at: h.clock))
+        held.open()
+        _ = try await running.value
+
+        #expect(try h.store.noteTagLinks().isEmpty)
+        #expect(try h.store.queueEntries().map(\.operation) == ["remove_tag"])
+        try await h.runDrain()
+        #expect(h.fake.noteTags.isEmpty)
+        #expect(try h.store.noteTagLinks().isEmpty)
+    }
+
+    /// One link sent, one that will retry, one that blocked: only the first is synced.
+    @Test func aLinkWhoseSendFailedStaysPending() async throws {
+        let h = try await WriteHarness.make()
+        let (noteId, sent) = try await noteAndTag(h, tagName: "Fake sent")
+        let retried = LowercaseUUID(UUID()), blocked = LowercaseUUID(UUID())
+        try h.store.createTag(id: retried, name: "Fake retried", color: "gold", at: h.clock)
+        try h.store.createTag(id: blocked, name: "Fake blocked", color: "gold", at: h.clock)
+        try await h.runDrain()
+        for tagId in [sent, retried, blocked] {
+            #expect(try h.store.addTag(tagId: tagId, toNote: noteId, at: h.clock))
+        }
+        h.fake.script(.pgError(503, code: "XX000", message: "Fake unavailable")) {
+            $0.method == "POST" && $0.table == "note_tags" && $0.bodyObject?["tag_id"] as? String == retried.value
+        }
+        h.fake.script(.pgError(403, code: "42501", message: "Fake refusal")) {
+            $0.method == "POST" && $0.table == "note_tags" && $0.bodyObject?["tag_id"] as? String == blocked.value
+        }
+
+        let result = try await h.runDrain()
+
+        #expect(result.processed == 1)
+        #expect(result.failed == 1)
+        #expect(result.blocked == 1)
+        for link in try h.store.noteTagLinks() {
+            #expect(link.syncStatus == (link.tagId == sent.value ? "synced" : "pending"))
+            #expect((link.lastSyncedAt == nil) == (link.tagId != sent.value))
+        }
+    }
+
+    /// Only an add says the server has the link.
+    @Test func aSentRemoveNeverMarksALinkSynced() async throws {
+        let h = try await WriteHarness.make()
+        let (noteId, tagId) = try await noteAndTag(h)
+        try h.seedLink(noteId.value, tagId.value, status: "pending")
+        try h.store.enqueue(.removeTag, entityType: .noteTag, entityId: "\(noteId.value):\(tagId.value)", payload: #"{"noteId":"\#(noteId.value)","tagId":"\#(tagId.value)"}"#, at: h.clock)
+
+        let result = try await h.runDrain()
+
+        #expect(result.processed == 1)
+        #expect(try h.store.noteTagLinks().map(\.syncStatus) == ["pending"])
+    }
+
     /// conflicts: "leaves a note-tag insert pending when its parent row has not synced
     /// yet".
     @Test func leavesANoteTagInsertPendingWhenItsParentHasNotSynced() async throws {

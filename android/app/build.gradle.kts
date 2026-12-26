@@ -69,6 +69,10 @@ dependencies {
     implementation(libs.argon2kt)
     implementation(platform(libs.compose.bom))
     implementation(libs.androidx.activity.compose)
+    // Custom Tabs, for Google and GitHub sign-in.
+    implementation(libs.androidx.browser)
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.core)
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.compose.foundation)
     implementation(libs.compose.ui.tooling.preview)
@@ -83,6 +87,7 @@ dependencies {
     testDebugImplementation(platform(libs.compose.bom))
     testDebugImplementation(libs.compose.ui.test.junit4)
     testDebugImplementation(libs.robolectric)
+    androidTestImplementation(testFixtures(project(":core")))
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.kotlin.test.junit)
 }

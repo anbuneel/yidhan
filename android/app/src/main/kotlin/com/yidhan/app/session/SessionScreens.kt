@@ -15,6 +15,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.yidhan.app.LogoMark
+import com.yidhan.app.biometric.BiometricButton
+import com.yidhan.core.session.BiometricOffer
+import com.yidhan.core.session.OAuthProvider
 import com.yidhan.core.session.SignInCopy
 import com.yidhan.core.session.UnlockCopy
 
@@ -28,9 +31,16 @@ fun NotConfiguredScreen() = SessionSheet {
     SessionBody("This build has no Supabase project, so it cannot sign in. The steps are in docs/setup/android-build.md, under \"The Supabase project\".")
 }
 
-/** Email and password. Google and GitHub come with K6-2. */
+/** Google and GitHub first, then email and password, as on the web. */
 @Composable
-fun SignInScreen(error: String?, isWorking: Boolean, onSignIn: (email: String, password: String) -> Unit) = SessionSheet {
+fun SignInScreen(
+    error: String?,
+    isWorking: Boolean,
+    /** The provider whose browser sign-in is running, if that is the work. */
+    oauthProvider: OAuthProvider?,
+    onSignIn: (email: String, password: String) -> Unit,
+    onProvider: (OAuthProvider) -> Unit,
+) = SessionSheet {
     val email = rememberTextFieldState()
     // Not rememberTextFieldState, which writes the text into the activity's saved state.
     val password = remember { TextFieldState() }
@@ -40,15 +50,18 @@ fun SignInScreen(error: String?, isWorking: Boolean, onSignIn: (email: String, p
 
     LogoMark(Modifier.padding(bottom = 16.dp).size(44.dp))
     SessionTitle(SignInCopy.TITLE, Modifier.padding(bottom = 24.dp))
+    OAuthButtons(oauthProvider, isEnabled = !isWorking, onProvider, Modifier.padding(bottom = 20.dp))
+    OrContinueWithEmail(Modifier.padding(bottom = 20.dp))
     SessionField(SignInCopy.EMAIL, email, ContentType.Username, imeAction = ImeAction.Next) { passwordFocus.requestFocus() }
     Column(Modifier.padding(top = 16.dp, bottom = 20.dp)) {
         SessionField(SignInCopy.PASSWORD, password, ContentType.Password, Modifier.focusRequester(passwordFocus), isSecret = true, onImeAction = submit)
     }
     if (error != null) SessionNotice(error, Modifier.padding(bottom = 16.dp))
-    SessionPrimaryButton(if (isWorking) SignInCopy.BUTTON_BUSY else SignInCopy.BUTTON, submit, isEnabled = canSubmit, isBusy = isWorking)
+    val isSigningIn = isWorking && oauthProvider == null
+    SessionPrimaryButton(if (isSigningIn) SignInCopy.BUTTON_BUSY else SignInCopy.BUTTON, submit, isEnabled = canSubmit, isBusy = isSigningIn)
 }
 
-/** "Unlock your notes", with a passphrase. Biometrics come with K10-1. */
+/** "Unlock your notes", with a passphrase, or a fingerprint when [biometrics] offers one. */
 @Composable
 fun UnlockScreen(
     notice: String?,
@@ -58,11 +71,15 @@ fun UnlockScreen(
     onUnlock: (passphrase: CharArray) -> Unit,
     onUseRecoveryKey: () -> Unit,
     onSignOut: () -> Unit,
+    biometrics: BiometricOffer? = null,
+    onBiometrics: () -> Unit = {},
 ) = SessionSheet {
     // Never in the activity's saved state, which Android can write to disk.
     val passphrase = remember { TextFieldState() }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    // Not while the prompt is due or open: the keyboard would come up behind it.
+    val takesFocus = biometrics == null || !(biometrics.startsItself || isWorking)
+    LaunchedEffect(takesFocus) { if (takesFocus) focus.requestFocus() }
     val canSubmit = passphrase.text.isNotEmpty() && lockoutSeconds == null && !isWorking
     // The field is empty before the unlock starts, so the text is not on screen while it runs.
     val submit = { if (canSubmit) onUnlock(passphrase.take()) }
@@ -81,12 +98,13 @@ fun UnlockScreen(
             else -> UnlockCopy.BUTTON
         }
         SessionPrimaryButton(title, submit, Modifier.padding(bottom = 8.dp), isEnabled = canSubmit, isBusy = isWorking)
+        if (biometrics != null) BiometricButton(biometrics.kind, onBiometrics, Modifier.padding(bottom = 8.dp), isEnabled = !isWorking)
         SessionQuietButton(UnlockCopy.USE_RECOVERY_KEY, onUseRecoveryKey, isEnabled = !isWorking)
         SessionQuietButton(SignInCopy.SIGN_OUT, onSignOut)
     }
 }
 
-/** The account has never set a passphrase. Setup is on the web until K6-4. */
+/** The account has a vault and no passphrase of its own, which this app cannot set up. */
 @Composable
 fun NeedsWebSetupScreen(onSignOut: () -> Unit) = SessionSheet {
     SessionTitle(UnlockCopy.NOT_SET_UP_TITLE, Modifier.padding(bottom = 8.dp))

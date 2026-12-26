@@ -75,6 +75,9 @@ object KeyCheck {
         val keyCheckIv: String,
     ) {
         val format: KeyCheckFormat get() = KeyCheckFormat.CURRENT
+
+        /** Never prints what is stored. */
+        override fun toString() = "KeyCheck.Sealed"
     }
 
     /** Throws [KeyWipedException] for a wiped key. */
@@ -98,7 +101,7 @@ object KeyCheck {
         userId: LowercaseUuid,
         format: KeyCheckFormat,
     ): Boolean = try {
-        keys.withEncryptionKey { verify(it, keyCheck, keyCheckIv, userId, format) } && !keys.isWiped
+        keys.withEncryptionKey { verify(it, keyCheck, keyCheckIv, userId, format) }
     } catch (_: KeyWipedException) {
         false
     }

@@ -1,7 +1,8 @@
 package com.yidhan.core.store
 
 import com.yidhan.core.crypto.NoteText
-import com.yidhan.core.crypto.StoredNoteFields
+import com.yidhan.core.notehtml.FidelityGate
+import com.yidhan.core.notehtml.FidelityResult
 import com.yidhan.core.session.HeldKeys
 import java.io.File
 import kotlin.test.Test
@@ -31,17 +32,16 @@ class StarterNotesTest {
     }
 
     @Test
-    fun `each is a new note that opens for editing, a millisecond after the last`() {
-        val held = HeldKeys(fakeKey(), ownUser)
-        val notes = StarterNotes.prepare(held, SAVED_AT)
+    fun `each is a new note in the form the editor stores, a millisecond after the last`() {
+        val notes = StarterNotes.prepare(HeldKeys(fakeKey(), ownUser), SAVED_AT)
         assertEquals(listOf(SAVED_AT, SAVED_AT + 1), notes.map { it.write.savedAt })
         assertEquals(2, notes.map { it.write.noteId }.toSet().size)
         for ((note, text) in notes.zip(StarterNotes.texts)) {
             assertTrue(note.write.isNew)
             assertEquals(ownUser, note.write.userId)
             assertEquals(NoteText(text.title, text.html), note.write.opened())
-            val fields = note.write.encrypted.let { StoredNoteFields("", "", it.ciphertext, it.iv, it.version, it.contentHash) }
-            assertIs<NoteForEditing.Opening.Editable>(NoteForEditing.open(fields, note.write.noteId, held))
+            // In the form the editor stores, so it can be edited. The editor itself has no lists until K4-4.
+            assertIs<FidelityResult.Editable>(FidelityGate.check(text.html))
         }
     }
 }

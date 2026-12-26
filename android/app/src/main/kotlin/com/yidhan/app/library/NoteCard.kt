@@ -32,6 +32,7 @@ import com.yidhan.app.theme.Theme
 import com.yidhan.core.library.LibraryCopy
 import com.yidhan.core.library.LibraryNote
 import com.yidhan.core.library.LibraryTime
+import com.yidhan.core.search.SearchMatch
 import java.time.Instant
 
 /** The leaf corner, `--radius-card: 2px 24px 4px 24px`. Note cards only (`DESIGN.md`). */
@@ -39,19 +40,20 @@ private val leaf = AbsoluteRoundedCornerShape(topLeft = 2.dp, topRight = 24.dp, 
 
 /**
  * One note as a card (`NoteCard.tsx`): the title, up to five lines of preview, two tags and the
- * date. A locked note is a card with nothing to open.
+ * date. A locked note is a card with nothing to open. A search result has its [match] marked, and
+ * the text around it for a preview.
  */
 @Composable
-internal fun NoteCard(note: LibraryNote, now: Instant, onOpen: () -> Unit, onRetry: () -> Unit) {
+internal fun NoteCard(note: LibraryNote, now: Instant, onOpen: () -> Unit, onRetry: () -> Unit, match: SearchMatch? = null) {
     val opened = note.opened
-    if (opened == null) LockedCard(note, now, onRetry) else OpenCard(note, opened, now, onOpen)
+    if (opened == null) LockedCard(note, now, onRetry) else OpenCard(note, opened, now, match, onOpen)
 }
 
 @Composable
-private fun OpenCard(note: LibraryNote, opened: LibraryNote.Opened, now: Instant, onOpen: () -> Unit) =
+private fun OpenCard(note: LibraryNote, opened: LibraryNote.Opened, now: Instant, match: SearchMatch?, onOpen: () -> Unit) =
     CardSheet(Modifier.clickable(role = Role.Button, onClick = onOpen)) {
         val colors = Theme.colors
-        val (title, text) = opened.preview
+        val (title, text) = searched(opened.preview, match)
         Row(Modifier.padding(bottom = if (text.isEmpty()) 14.dp else 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             BasicText(title, Modifier.weight(1f), style = serif(20, 26, colors.textPrimary, semibold = true), maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (note.pinned) Icon(R.drawable.ic_bookmark, LibraryCopy.PINNED, colors.brandMarigold, Modifier.padding(top = 5.dp).size(16.dp))
@@ -68,9 +70,13 @@ private fun OpenCard(note: LibraryNote, opened: LibraryNote.Opened, now: Instant
 
 /** A note whose ciphertext did not open (`LockedNoteCard.tsx`). */
 @Composable
-private fun LockedCard(note: LibraryNote, now: Instant, onRetry: () -> Unit) = CardSheet {
+private fun LockedCard(note: LibraryNote, now: Instant, onRetry: () -> Unit) = CardSheet { LockedNote(note, now, onRetry) }
+
+/** What a locked note says, as a card and as a row. */
+@Composable
+internal fun LockedNote(note: LibraryNote, now: Instant, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     val colors = Theme.colors
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(R.drawable.ic_lock, null, colors.textTertiary, Modifier.padding(top = 2.dp).size(20.dp))
         Column {
             BasicText(LibraryCopy.LOCKED_TITLE, style = serif(18, 24, colors.textPrimary))

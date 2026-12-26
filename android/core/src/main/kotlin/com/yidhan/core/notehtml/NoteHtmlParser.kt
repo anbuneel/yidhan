@@ -50,7 +50,7 @@ object NoteHtmlParser {
 
     fun parse(html: String): NoteDocument = NoteDocument(blocks(Jsoup.parseBodyFragment(html).body().childNodes()))
 
-    private fun isDropped(tag: String) = tag in droppedWithContent || tag in emptyElements
+    internal fun isDropped(tag: String) = tag in droppedWithContent || tag in emptyElements
 
     private fun isBlankText(node: Node) = node is TextNode && node.wholeText.all(Char::isHtmlWhitespace)
 

@@ -1,17 +1,19 @@
 package com.yidhan.core.session
 
+import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.crypto.MasterKey
 import com.yidhan.core.crypto.hex
 import com.yidhan.core.session.SessionState.Screen
-import com.yidhan.core.vault.with
 import com.yidhan.core.vault.webAccount
 import com.yidhan.core.vault.webAccounts
+import com.yidhan.core.vault.with
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -111,6 +113,7 @@ class AppSessionTest {
             val store = gateway.store("migrated")
             store.metadata = store.metadata.with("encryption_salt", null)
             session.unlock(migrated.passphrase.toCharArray()).join()
+            // It has a vault, so setup here would write over it.
             assertEquals(Screen.NEEDS_WEB_SETUP, screen)
         }
     }
@@ -220,6 +223,89 @@ class AppSessionTest {
     }
 
     @Test
+    fun `the alarm locks in the background, and only when the time is up`() = sessionTest {
+        unlocked(migrated)
+        val key = heldKeys
+        // In front: a late alarm from an earlier trip does nothing.
+        session.lockWhenDue()
+        assertEquals(1.hours, session.didEnterBackground())
+        time += 59.minutes
+        session.lockWhenDue()
+        assertEquals(Screen.UNLOCKED, screen)
+        // A second signal in one trip counts from the first.
+        assertEquals(1.minutes, session.didEnterBackground())
+        time += 1.minutes
+        session.lockWhenDue()
+        // The app has not come back.
+        assertEquals(Screen.LOCKED, screen)
+        assertWiped(key)
+
+        // Back, and unlocked again: the new key is not locked by the old trip.
+        session.didBecomeActive()
+        session.unlock(migrated.passphrase.toCharArray()).join()
+        time += 2.hours
+        session.lockWhenDue()
+        assertEquals(Screen.UNLOCKED, screen)
+    }
+
+    @Test
+    fun `an alarm is asked for only when a key is held or on its way`() = sessionTest {
+        session.start().join()
+        assertNull(session.didEnterBackground())
+        session.didBecomeActive()
+        signedIn(migrated)
+        assertNull(session.didEnterBackground())
+        session.didBecomeActive()
+        val gate = Gate()
+        beforeResult = gate::pass
+        val unlock = session.unlock(migrated.passphrase.toCharArray())
+        gate.untilArrived()
+        assertEquals(1.hours, session.didEnterBackground())
+        gate.open()
+        unlock.join()
+        time += 1.hours
+        session.lockWhenDue()
+        assertWiped(returned.single().keys)
+    }
+
+    @Test
+    fun `the reader's auto-lock time applies, to the account that is open, and off never locks`() = sessionTest {
+        val asked = mutableListOf<LowercaseUuid>()
+        var choice: Duration? = null
+        autoLockAfter = { asked += it; choice }
+        unlocked(migrated)
+        suspend fun away(time: Duration) {
+            session.didEnterBackground()
+            this.time += time
+            session.didBecomeActive()
+        }
+        away(1000.hours)
+        assertEquals(Screen.UNLOCKED, screen)
+        choice = 15.minutes
+        away(14.minutes)
+        assertEquals(Screen.UNLOCKED, screen)
+        away(15.minutes)
+        assertEquals(Screen.LOCKED, screen)
+        assertEquals(setOf(migrated.userId), asked.toSet())
+    }
+
+    @Test
+    fun `the alarm gets the reader's auto-lock time, and off sets none and locks nothing`() = sessionTest {
+        autoLockAfter = { null }
+        unlocked(migrated)
+        assertNull(session.didEnterBackground())
+        time += 1000.hours
+        session.lockWhenDue()
+        assertEquals(Screen.UNLOCKED, screen)
+        session.didBecomeActive()
+        autoLockAfter = { 15.minutes }
+        assertEquals(15.minutes, session.didEnterBackground())
+        time += 15.minutes
+        session.lockWhenDue()
+        assertEquals(Screen.LOCKED, screen)
+    }
+
+    @Test
     fun `a long time in the background changes no other screen`() = sessionTest {
         session.start().join()
         session.didEnterBackground()
@@ -251,10 +337,10 @@ class AppSessionTest {
     // Sign-in, launch and sign-out
 
     @Test
-    fun `an account with no salt sees finish setup on the web`() {
-        for (name in listOf("no-salt", "no-salt-with-vault")) sessionTest(webAccount(name)) {
+    fun `an account with no salt is set up here, and on the web when it has a vault`() {
+        for ((name, expected) in listOf("no-salt" to Screen.SET_UP, "no-salt-with-vault" to Screen.NEEDS_WEB_SETUP)) sessionTest(webAccount(name)) {
             signedIn(webAccount(name))
-            assertEquals(Screen.NEEDS_WEB_SETUP, screen, name)
+            assertEquals(expected, screen, name)
             assertTrue(gateway.writes.isEmpty())
             session.signOut().join()
             assertEquals(Screen.SIGN_IN, screen)

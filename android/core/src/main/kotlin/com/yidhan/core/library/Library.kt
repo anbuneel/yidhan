@@ -3,6 +3,7 @@ package com.yidhan.core.library
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.crypto.MasterKey
 import com.yidhan.core.crypto.PlaintextNoteException
+import com.yidhan.core.search.LibrarySearch
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.AuthGatewayException
 import kotlin.coroutines.CoroutineContext
@@ -58,7 +59,11 @@ class Library(
     private val mutableState = MutableStateFlow<LibraryState>(LibraryState.Idle)
     val state: StateFlow<LibraryState> = mutableState.asStateFlow()
 
+    /** Its index and query go in the same call as the notes. */
+    val search = LibrarySearch(scope, work)
+
     private var loading: Job? = null
+    private val whenCleared = mutableListOf<() -> Unit>()
 
     init {
         session.keyHolder.onCleared = ::clear
@@ -67,7 +72,17 @@ class Library(
     private fun clear() {
         loading?.cancel()
         loading = null
+        search.clear()
         mutableState.value = LibraryState.Idle
+        whenCleared.forEach { it() }
+    }
+
+    /**
+     * Runs [action] in every call that takes the notes away: a lock, a sign-out, a new unlock and
+     * a read that failed closed. Whatever holds a copy of the notes drops it there.
+     */
+    fun onCleared(action: () -> Unit) {
+        whenCleared += action
     }
 
     /** The first load after an unlock. Does nothing once there is one, so turning the phone does not load again. */
@@ -101,7 +116,7 @@ class Library(
         if (puller == null) return
         if (state.value is LibraryState.Loaded) updateLoaded { it.copy(isRefreshing = true) } else mutableState.value = LibraryState.Loading
         val notes = try {
-            // A lock wipes `keys` while this runs: what is decrypted after that comes out locked.
+            // A lock can wipe `keys` while this runs. The read then throws, and shows no notes.
             withContext(work) { LibraryBuilder.build(puller.pull(userId), keys, userId) }
         } catch (error: CancellationException) {
             throw error
@@ -114,6 +129,7 @@ class Library(
         val loaded = LibraryState.Loaded(notes)
         // Read again here: the reader may have opened or closed a note while this ran.
         val open = (state.value as? LibraryState.Loaded)?.open?.let { loaded.readable(it.id) }
+        search.show(notes)
         mutableState.value = loaded.copy(open = open)
     }
 
@@ -128,10 +144,12 @@ class Library(
             else -> LibraryFailure.SERVER
         }
         val shown = state.value
-        // Unsafe data fails closed: a list loaded earlier goes too.
+        // Unsafe data fails closed: a list loaded earlier goes too, and its index.
+        if (failure == LibraryFailure.UNSAFE_DATA) search.clear()
         mutableState.value = if (shown is LibraryState.Loaded && failure != LibraryFailure.UNSAFE_DATA) {
             shown.copy(isRefreshing = false, refreshFailure = failure)
         } else {
+            whenCleared.forEach { it() }
             LibraryState.Failed(failure)
         }
     }

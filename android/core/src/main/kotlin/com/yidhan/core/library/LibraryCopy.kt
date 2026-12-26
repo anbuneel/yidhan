@@ -20,7 +20,7 @@ object LibraryCopy {
     const val EMPTY_BODY = "Write a note on the web to get started."
     const val LOADING = "Opening your notes"
     const val RETRY = "Try again"
-    const val MENU = "Refresh, lock or sign out"
+    const val MENU = "Refresh, settings, lock or sign out"
     const val REFRESH = "Refresh"
     const val REFRESHING = "Refreshing..."
     const val LOCK_NOW = "Lock now"
@@ -52,9 +52,9 @@ object LibraryCopy {
         return "$reason These are the notes from the last time they loaded."
     }
 
-    /** A card's tags, as the web's footer: two names, then "+N". */
-    fun tagLine(tags: List<LibraryTag>): String {
-        val shown = tags.take(2).joinToString(" · ") { it.name }
-        return if (tags.size > 2) "$shown +${tags.size - 2}" else shown
+    /** A note's tags, as the web's: two names on a card and one in a row, then "+N". */
+    fun tagLine(tags: List<LibraryTag>, shown: Int = 2): String {
+        val names = tags.take(shown).joinToString(" · ") { it.name }
+        return if (tags.size > shown) "$names +${tags.size - shown}" else names
     }
 }

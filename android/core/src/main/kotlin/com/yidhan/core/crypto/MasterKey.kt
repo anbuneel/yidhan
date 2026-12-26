@@ -5,7 +5,7 @@ package com.yidhan.core.crypto
  * the AES-256-GCM key, the last 32 the HMAC-SHA-256 key.
  *
  * Call [wipe] on lock and sign-out. After that the key decrypts nothing: every use throws
- * [KeyWipedException] or gives the locked state. A holder that outlives one call keeps its
+ * [KeyWipedException]. A holder that outlives one call keeps its
  * own [copy], so wiping one never wipes another's.
  */
 class MasterKey private constructor(private val storage: SecureBytes) : AutoCloseable {
@@ -34,13 +34,19 @@ class MasterKey private constructor(private val storage: SecureBytes) : AutoClos
 
     override fun toString() = "MasterKey"
 
+    /**
+     * [body] runs on a copy, so a wipe does not wait for it. A key wiped meanwhile throws
+     * [KeyWipedException] and the result is dropped: what was read must not outlive a lock.
+     */
     private fun <R> withHalf(from: Int, body: (ByteArray) -> R): R {
         val half = storage.withBytes { it.copyOfRange(from, from + HALF) }
-        try {
-            return body(half)
+        val result = try {
+            body(half)
         } finally {
             half.fill(0)
         }
+        if (isWiped) throw KeyWipedException()
+        return result
     }
 
     companion object {
@@ -73,6 +79,9 @@ class PassphraseBytes private constructor(internal val storage: SecureBytes) : A
     constructor(text: String) : this(SecureBytes.owning(utf8(text.length) { text[it] }))
 
     internal val isEmpty: Boolean get() = storage.size == 0
+
+    /** A second copy, wiped on its own. */
+    internal fun copy() = PassphraseBytes(storage.copy())
 
     fun wipe() = storage.wipe()
 

@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.42.12', date: '2026-12-25', changes: [
+    { type: 'fix', text: 'On iPhone, a note you tag there can be shared as a letter once the tag has synced' },
+  ] },
   { version: '3.42.11', date: '2026-12-25', changes: [
     { type: 'fix', text: 'Pinning or deleting a note deep in a long chapter keeps your place' },
     { type: 'fix', text: 'The selected note card, New note and Scroll to top show a ring when you use the keyboard' },

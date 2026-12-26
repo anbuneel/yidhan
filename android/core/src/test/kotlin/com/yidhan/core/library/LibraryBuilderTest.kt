@@ -1,6 +1,7 @@
 package com.yidhan.core.library
 
 import com.yidhan.core.crypto.Fixtures
+import com.yidhan.core.crypto.KeyWipedException
 import com.yidhan.core.crypto.list
 import com.yidhan.core.crypto.masterKey
 import com.yidhan.core.crypto.obj
@@ -46,6 +47,25 @@ class LibraryBuilderTest {
             assertEquals(expected.text("content"), note.opened?.text?.content)
             assertEquals(assertNotNull(LibraryTime.parse(row.text("display_updated_at"))), note.editedAt)
         }
+    }
+
+    @Test
+    fun `a key wiped before or during the read gives no library, and no locked notes`() {
+        val notes = rows.two().notes
+        assertFailsWith<KeyWipedException> {
+            LibraryBuilder.build(PulledRows(notes), migrated.master().apply { wipe() }, migrated.userId)
+        }
+        val keys = migrated.master()
+        // The first walk checks for plaintext. The lock comes with the second, which decrypts.
+        var walks = 0
+        val locking = object : List<ServerNoteRow> by notes {
+            override fun iterator(): Iterator<ServerNoteRow> {
+                if (++walks == 2) keys.wipe()
+                return notes.iterator()
+            }
+        }
+        assertFailsWith<KeyWipedException> { LibraryBuilder.build(PulledRows(locking), keys, migrated.userId) }
+        assertEquals(2, walks)
     }
 
     @Test

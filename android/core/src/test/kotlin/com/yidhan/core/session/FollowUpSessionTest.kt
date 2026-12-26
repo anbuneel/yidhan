@@ -30,6 +30,7 @@ class FollowUpSessionTest {
 
     private fun SessionHarness.assertTicketsWiped(message: String? = null) = returned.forEach {
         assertTrue(it.followUp.migration?.master?.isWiped ?: true, message)
+        assertTrue(it.followUp.migration?.passphrase?.storage?.isWiped ?: true, message)
         assertTrue(it.followUp.legacyKeyCheckUpgrade?.keys?.isWiped ?: true, message)
     }
 

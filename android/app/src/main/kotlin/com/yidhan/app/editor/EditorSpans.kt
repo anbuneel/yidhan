@@ -1,0 +1,59 @@
+package com.yidhan.app.editor
+
+import android.graphics.Paint
+import android.text.Spanned
+import android.text.TextPaint
+import android.text.style.LineHeightSpan
+import android.text.style.MetricAffectingSpan
+import com.yidhan.core.editor.EditorBlock
+import com.yidhan.core.editor.MarkBits
+import com.yidhan.core.notehtml.EditableMark
+import kotlin.math.roundToInt
+
+/**
+ * One mark. Its own class, so a span the keyboard added (the composing underline, a
+ * suggestion, pasted bold) is never read as something the writer chose.
+ */
+internal class MarkSpan(val bit: Int, private val style: EditorStyle) : MetricAffectingSpan() {
+    override fun updateDrawState(paint: TextPaint) = updateMeasureState(paint)
+
+    override fun updateMeasureState(paint: TextPaint) =
+        style.add(paint, bold = bit == MarkBits.of(EditableMark.BOLD), italic = bit == MarkBits.of(EditableMark.ITALIC))
+}
+
+/** The block a paragraph is. Exactly one covers each paragraph, its `\n` included. */
+internal class BlockSpan(val block: EditorBlock, private val style: EditorStyle) : MetricAffectingSpan(), LineHeightSpan {
+    override fun updateDrawState(paint: TextPaint) {
+        updateMeasureState(paint)
+        if (block is EditorBlock.Heading) paint.color = style.colors.heading
+    }
+
+    override fun updateMeasureState(paint: TextPaint) {
+        if (block !is EditorBlock.Heading) return
+        paint.textSize = style.size(block)
+        style.add(paint, bold = true)
+    }
+
+    /**
+     * The gap between blocks goes below a paragraph's last line, not above its first. Android
+     * asks no span about an empty last line, so a gap above it would appear only with its
+     * first letter.
+     */
+    override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanStart: Int, lineTop: Int, metrics: Paint.FontMetricsInt) {
+        text as Spanned
+        val line = style.line(block)
+        metrics.ascent = line.ascent
+        metrics.descent = line.descent
+        val from = text.getSpanStart(this)
+        if (start == from && from > 0) metrics.ascent -= style.gapAbove(block).roundToInt()
+        if (end == text.getSpanEnd(this) && text.endsParagraph(end - 1)) metrics.descent += style.em.roundToInt()
+        metrics.top = metrics.ascent
+        metrics.bottom = metrics.descent
+    }
+}
+
+/** A `\n` that is not a hard break. */
+internal fun Spanned.endsParagraph(i: Int): Boolean =
+    this[i] == '\n' && getSpans(i, i + 1, MarkSpan::class.java).none {
+        it.bit == MarkBits.BREAK && getSpanStart(it) <= i && getSpanEnd(it) > i
+    }
