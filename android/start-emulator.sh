@@ -8,6 +8,9 @@ image=$1
 shift # The rest goes to the emulator.
 tools="$ANDROID_HOME/cmdline-tools/latest/bin"
 adb="$ANDROID_HOME/platform-tools/adb"
+# Both tools read it. Left alone they can disagree on the folder, as on GitHub's runners.
+export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+mkdir -p "$ANDROID_AVD_HOME"
 
 # "yes" is stopped when sdkmanager ends, which pipefail would report as a failure.
 (yes || true) | "$tools/sdkmanager" --install "$image" emulator > /dev/null
