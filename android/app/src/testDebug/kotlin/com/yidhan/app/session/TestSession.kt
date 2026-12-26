@@ -21,6 +21,8 @@ import com.yidhan.core.settings.AppSettings
 import com.yidhan.core.settings.SettingsStorage
 import com.yidhan.core.vault.AccountMetadataStore
 import com.yidhan.core.vault.AccountVector
+import com.yidhan.core.vault.FakeAccountStore
+import com.yidhan.core.vault.KeyRecordStorage
 import com.yidhan.core.vault.PassphraseUnlock
 import com.yidhan.core.vault.vaultDerivation
 import kotlin.test.assertEquals
@@ -34,9 +36,12 @@ class AccountGateway(
     /** A sign-in from before is found at launch. */
     private val isRemembered: Boolean = false,
     override val deletion: AccountDeletionGateway = FakeDeletion(),
+    /** The account on the server. Another gateway with the same one is the same account. */
+    private val store: FakeAccountStore = account.store(),
 ) : AuthGateway {
-    private val store = account.store()
     private val user = SignedInUser(account.userId)
+
+    override var beforeRequests: suspend () -> Unit = {}
 
     /** The codes a browser sign-in came back with. */
     val codes = mutableListOf<String>()
@@ -58,8 +63,9 @@ fun testSession(
     gateway: AuthGateway = AccountGateway(account),
     biometrics: BiometricStore? = null,
     accountData: () -> AccountData? = { null },
+    keyRecords: KeyRecordStorage? = null,
     now: () -> Duration,
-) = AppSession(gateway, scope, PassphraseUnlock(vaultDerivation)::unlock, now, { vaultDerivation }, biometrics = biometrics, accountData = accountData)
+) = AppSession(gateway, scope, PassphraseUnlock(vaultDerivation)::unlock, now, { vaultDerivation }, biometrics = biometrics, keyRecords = keyRecords, accountData = accountData)
 
 /** What the library's screens need beside it, with the settings in [stored]. */
 fun testTools(library: Library, stored: MutableMap<String, String> = mutableMapOf(), notes: SyncedNotes? = null): LibraryTools {

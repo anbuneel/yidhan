@@ -57,8 +57,8 @@ class ValidatedNote(title: String, val content: String) {
 
     init {
         NoteValidation.checkContentLength(content)
-        // The web stores such a note, but this app and the iPhone app would then show it
-        // locked. The save fails instead, and the words stay on screen.
+        // This app and the iPhone app would show such a note locked. The save fails instead, and
+        // the words stay on screen. The web puts U+FFFD in its place (`wellFormed.ts`).
         if (this.title.hasUnpairedSurrogate() || content.hasUnpairedSurrogate()) {
             throw NoteValidationException(NoteValidationException.Reason.UNPAIRED_SURROGATE)
         }

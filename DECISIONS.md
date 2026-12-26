@@ -19,6 +19,51 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — Android unlocks without a connection, from a copy of the key records on the phone
+
+**Status:** Active
+
+**Why:** The notes are on the phone, but every unlock read the account from the server first. On a plane the
+app stayed locked. The web can unlock offline, because the session in `localStorage` carries the same records.
+The owner agreed on 2026-12-26 that both phone apps should.
+
+**Decision:** The app keeps a copy of the account's key records: the wrapped key, the salts and the key checks.
+It is encrypted with an Android Keystore key of its own. The server's records win whenever it answers. The copy
+is used only when there is no connection, and only to unlock. Before the next request goes out, the app reads the
+account and compares. If the passphrase or the key was changed on another device, it saves the words on screen,
+locks, and deletes the copy and the fingerprint key. The rules for both apps are in
+`docs/reference/client-contract.md`, "The copy of the key records".
+
+**The security trade:** Before this, a phone in the wrong hands held no wrapped key, and guessing the passphrase
+needed the server. Now whoever can copy the phone's files and also use its Keystore key, which takes root or
+code running as the app, can guess the passphrase on their own machine for as long as they like. The app's
+lockout does not count there, and neither a sign-out elsewhere nor a new passphrase takes the copied records
+back. The copied notes open with the passphrase of that day. What slows it:
+
+- Each guess costs one Argon2id run: 64 MiB and three passes.
+- A passphrase has at least 12 characters and must pass the strength policy, and the app suggests a random one.
+- The files alone open nothing on another machine: the Keystore key does not leave the phone.
+- A sign-out on this phone deletes the copy and its key.
+
+**Cost accepted:**
+
+- The old passphrase opens a phone that stays offline after a change on another device. The phone cannot know.
+- A connection that is there but answers nothing makes the unlock wait for the request to time out, 15 to 30
+  seconds, and as long again when the sign-in needs a refresh first. Without any connection it is immediate.
+- While the account cannot be read, nothing syncs after an offline unlock, even if the notes could be reached.
+
+**Rejected:**
+
+- Using the copy after 3 seconds without an answer, as the design for the web's vault table says
+  (`docs/plans/2026-12-21-vault-table-design.md`): the server may be about to say that the passphrase changed.
+- Comparing only `K` with the fresh key check: a new passphrase keeps `K`, so nothing would show.
+- Replacing the copy with the fresh records after a change, in place of deleting it: the next unlock with a
+  connection stores them anyway, and until then an offline unlock asks for that connection.
+- Keeping the recovery wrap in the copy: a second secret to guess at, for a recovery that has to write anyway.
+- A key that needs a fingerprint or an unlocked phone: a reader without a fingerprint set up needs this too.
+
+---
+
 ## 2026-12-26 — Android encrypts the stored sign-in with a Keystore key that needs no fingerprint
 
 **Status:** Active

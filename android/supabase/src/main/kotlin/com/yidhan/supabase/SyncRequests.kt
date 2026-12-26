@@ -20,7 +20,10 @@ internal class SyncRequests(private val sessions: AuthSessions, val userId: Lowe
     }
 
     /** A token that is good for now, for the live stream. */
-    suspend fun accessToken(): String = asking { sessions.live(userId).accessToken }
+    suspend fun accessToken(): String = asking {
+        sessions.beforeRequests()
+        sessions.live(userId).accessToken
+    }
 
     private suspend fun <R> asking(body: suspend () -> R): R = try {
         body()

@@ -45,6 +45,8 @@ class SupabaseAuthGateway internal constructor(
     private val clock = nowSeconds
     private val sockets = KtorLiveConnector(engine, KtorLiveConnector.address(configuration))
 
+    override var beforeRequests: suspend () -> Unit by sessions::beforeRequests
+
     override val metadataReader: AccountMetadataReader = SupabaseMetadataReader(api, sessions)
 
     override val deletion: AccountDeletionGateway = SupabaseAccountDeletion(api, sessions)
@@ -126,5 +128,5 @@ class SupabaseAuthGateway internal constructor(
 
 /** A fresh `GET /auth/v1/user` on every call, as `supabase.auth.getUser()` on the web. */
 internal class SupabaseMetadataReader(private val api: AuthApi, private val sessions: AuthSessions) : AccountMetadataReader {
-    override suspend fun readAccount(): AccountMetadata = sessions.send { api.user(it) }.account()
+    override suspend fun readAccount(): AccountMetadata = sessions.sendAtOnce { api.user(it) }.account()
 }

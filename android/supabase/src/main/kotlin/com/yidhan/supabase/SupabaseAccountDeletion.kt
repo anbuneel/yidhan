@@ -72,6 +72,7 @@ internal class SupabaseAccountDeletion(private val api: AuthApi, private val ses
 
     /** For the Edge Function, whose 401 can also mean a wrong password, so it is sent only once. */
     private suspend fun token(userId: LowercaseUuid): String {
+        sessions.beforeRequests()
         val session = sessions.live()
         if (session.userId != userId) throw VaultProcedureException(VaultProcedureException.Reason.ACCOUNT_CHANGED)
         return session.accessToken

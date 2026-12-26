@@ -105,6 +105,8 @@ class AppSessionTest {
         }
         sessionTest {
             signedIn(migrated)
+            // Without a copy of the key records. With one it opens: `OfflineUnlockTest`.
+            copy.isBroken = true
             gateway.beforeRead = { throw offline }
             repeat(6) { session.unlock(migrated.passphrase.toCharArray()).join() }
             assertEquals(UnlockCopy.NETWORK, noticeText)

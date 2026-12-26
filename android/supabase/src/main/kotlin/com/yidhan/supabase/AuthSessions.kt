@@ -54,6 +54,10 @@ internal class AuthSessions(
     private var session: AuthSession? = null
     private var isLoaded = false
 
+    /** [com.yidhan.core.session.AuthGateway.beforeRequests]. */
+    @Volatile
+    var beforeRequests: suspend () -> Unit = {}
+
     /** One refresh at a time: the server accepts a refresh token once. */
     private val refreshing = Mutex()
 
@@ -125,6 +129,16 @@ internal class AuthSessions(
      * token made a moment ago and refused too ends the session: the user is gone or banned.
      */
     suspend fun send(
+        userId: LowercaseUuid? = null,
+        isRefused: (AuthReply) -> Boolean = AuthReply::isRefused,
+        request: suspend (accessToken: String) -> AuthReply,
+    ): AuthReply {
+        beforeRequests()
+        return sendAtOnce(userId, isRefused, request)
+    }
+
+    /** As [send], and nothing runs before it. Only for the read of the account, which [beforeRequests] itself may need. */
+    suspend fun sendAtOnce(
         userId: LowercaseUuid? = null,
         isRefused: (AuthReply) -> Boolean = AuthReply::isRefused,
         request: suspend (accessToken: String) -> AuthReply,
