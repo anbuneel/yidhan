@@ -236,6 +236,10 @@ what syncs, and when. While the app is open and online, changes from other devic
 themselves. In the background and while locked, `SendWorker` sends what waits, through WorkManager.
 Every other account reads the server, stores nothing and has nothing sent.
 
+A change that the server refuses, or fails on five times, is **blocked**. No sync sends it again by
+itself. An unlock, a manual refresh and **Retry blocked changes** each try it once more. The line with
+that button is at the top of the library and of the open note (`SyncLine` in `core/sync`).
+
 **Sign out** deletes that account's files from the phone: `notes-<user id>.sqlite` and
 `kept-words-<user id>`. When something in them is not on the server, it asks first. A session the
 server ended, and a request to delete the account, ask nothing, so they keep whatever was not sent.
@@ -246,15 +250,15 @@ last step says nothing of starter notes. It does not get them later either.
 
 ### Try editing on an emulator
 
-1. Make a test account on the web, with two or three notes in it. Give one a link: the Android
-   editor cannot keep links yet.
+1. Make a test account on the web, with two or three notes in it. Centre a paragraph in one: the
+   Android editor cannot keep that yet.
 2. Put the project and the account's user id in `android/local.properties` (above and **The
    Supabase project**). Run the app on an emulator (**Run on the emulator**), sign in and unlock.
-3. Open a note without a link. The formatting bar is at the bottom, on the keyboard when that is
+3. Open one of the others. The formatting bar is at the bottom, on the keyboard when that is
    open. Type, and wait a second: **Saved here**, then **Synced**. Open the note on the web and
-   compare. The bar's buttons, an undo and a list inside a list should all arrive.
+   compare. The bar's buttons, a link, an undo and a list inside a list should all arrive.
 4. Tap **+** in the library, type a note and go back. It is on the list, and on the web.
-5. Open the note with the link. It is read only, with "Edit this note on the web" over it.
+5. Open the note with the centred paragraph. It is read only, with "Edit this note on the web" over it.
 6. Turn on airplane mode, edit a note and go back. The library has the new words. The line in the
    note said **Saved here**, never **Synced**. Turn it off and choose **Refresh**: the web has them.
 7. Leave a note open on the emulator and edit it on the web. In the emulator lock and unlock, and
@@ -279,7 +283,7 @@ The link always goes to `https://yidhan.vercel.app` (`LetterLink.ORIGIN`), whate
 writes to the real project, so use the test account and made-up text. No agent runs it.
 
 1. Do steps 1 and 2 of **Try editing on an emulator**. Give a note a title, a heading, a list and two
-   tags on the web, but no link.
+   tags on the web.
 2. On the emulator open the note and wait for **Synced**. Share > **Share as letter**. Tick **Include note
    title in link**, leave 7 days and choose **Create share link**.
 3. Turn the emulator: the link is still there. Open the recent apps: the app's picture is blank.
@@ -298,77 +302,124 @@ writes to the real project, so use the test account and made-up text. No agent r
 ### The two-device test
 
 The owner decides on the editing switch after this test. It takes an emulator and the web app in a
-desktop browser, both signed in to one test account. Never use your real account. Use made-up text
-only. Not run yet: write the date and what failed under each part.
+desktop browser, signed in to one test account. Never use your real account. Use made-up text only.
+Not run yet: write the date and what failed under each part.
+
+**Parts 1 to 4 matter most.** They are where words could be lost. Run every part twice: on an API 28
+image and on a recent one, such as API 37. If time is short, run parts 1 to 4 on both and the rest
+on one.
 
 Set up:
 
-1. Make a test account on the web, and a second one for part 6. Put three notes in the first, with
-   no links or quotes: the Android editor may not keep those yet.
-2. Do steps 1 and 2 of **Try editing on an emulator**, with the first account's user id. Use an API 37
-   image. If you have time, do parts 1 and 4 again on API 28.
-3. Airplane mode is in the emulator's own quick settings: swipe down from the top. `adb` is in the
-   SDK's `platform-tools` folder.
+1. Make a test account on the web, and a second one for part 4. Put six short notes in the first, A to
+   F. Start each with its letter, and put the word `zorvintel` in all of them for part 8.
+2. Do step 2 of **Try editing on an emulator** with the first account's user id.
+3. Airplane mode is in the emulator's quick settings: swipe down from the top. `adb` is in the SDK's
+   `platform-tools` folder. To take the web offline, open the browser's dev tools, Network, Offline.
 
-Part 1, offline edit:
+**Part 1. Offline, and an app that Android ends**
 
-1. On the emulator, open a note and wait for **Synced**.
-2. Turn on airplane mode and edit the note. It says **Saved here**, and never **Synced**.
-3. Turn airplane mode off and touch nothing else. Within a few seconds the note says **Synced**.
-4. Reload the web. The note has the emulator's words, with the same paragraphs, lists, headings, bold
-   and italic. Open and close it on the web without an edit: nothing changes on the emulator.
-5. If you have an iPhone build for the same account, open the note there too. The words are the same.
+1. Open A and wait for **Synced**. Turn on airplane mode and edit A. It says **Saved here**, never
+   **Synced**. Go back. Pin B, put a new tag on C, and delete D.
+2. Edit A once more, press Home, and one second later run `adb shell am kill com.yidhan.app`. Turn
+   airplane mode off and do not open the app. Within a few minutes the web has all of it: both edits, the
+   pin, the tag, and D in Faded notes. Android chooses the moment.
+3. Open the app and unlock. A says **Synced**, and nothing is there twice. On the web A has the same
+   paragraphs, lists and bold. Open and close it there without an edit: nothing changes on the emulator.
+4. Repeat steps 1 and 2 with one edit, and choose **Lock now** before Home. The edit still arrives.
+5. Repeat them with one edit and `adb shell am force-stop com.yidhan.app`. Nothing is sent until you
+   open the app. Then the edit arrives, before you unlock.
 
-Part 2, live:
+**Part 2. The same note on both**
 
-1. Leave the emulator's library open. On the web, make a note, edit it and fade it. Each change shows
-   on the emulator within a few seconds, with no refresh.
-2. Open a note on the emulator and type nothing. Edit it on the web: the emulator shows the web's
-   words.
-3. Type in it on the emulator, and before it says **Saved here** edit it on the web. The emulator's
-   words stay on screen, and then it asks which version to keep.
+1. Open A on both and take both offline. Write different words on each. Bring the web back first, then
+   the emulator. The emulator asks which version to keep.
+2. Choose **Not now**. Pin A on the web and wait two minutes in the emulator's library: it does not ask.
+   Choose **Refresh**: it asks.
+3. Leave the question open and edit A on the web once more. Choose **Keep this** under
+   **This device**. It does not go over words you have not seen: it shows the web's newest words and asks
+   again. Choose the same. The web's words are now a note of their own, on both.
+4. Turn on airplane mode and edit B and C. On the web delete B for good, and move C to Faded notes. Turn
+   airplane mode off. The emulator asks about both, one after the other.
+5. Turn on airplane mode, edit E and delete it. Edit E on the web. Turn airplane mode off and
+   **Refresh**: it asks, though E is in the trash. Choose **Not now**, open **Faded notes** and choose
+   **Delete permanently** for E. It is not deleted: the question opens again. Keep both.
+6. Type in F on the emulator and stop in the middle of a word. Delete F from its menu at once. In Faded
+   notes it has the last letters. Restore it. Then delete it on the emulator while you type in it on
+   the web. The web's words are in the faded note, or the web asks.
 
-Part 3, both sides offline:
+**Part 3. A blocked change**
 
-1. Open the same note on both. Turn on airplane mode, and take the web offline (browser dev tools,
-   Network, Offline).
-2. Write different words on each. Bring the web back first and let it sync, then the emulator.
-3. The emulator asks which version to keep. Choose **Not now**. Wait two minutes in the library: it
-   does not ask again.
-4. Lock and unlock. It asks again. Keep the emulator's version. The web's version is a note of its own,
-   on both sides.
-5. Do it once more and keep both.
+**Only on a Supabase project made for tests. Never on the production project: this stops every user's
+edits from being saved.** Without such a project, skip this part. `RetryBlockedShouldNotFireTest` runs
+the same steps against a server in memory.
 
-Part 4, in the background:
+1. In the test project's SQL editor, run `revoke update on public.notes from authenticated;`.
+2. Edit A on the emulator and pin B. The note and the library say that 2 changes are blocked.
+3. Choose **Retry blocked changes**. They are blocked again, and the app does not keep trying.
+4. Choose **Sign out**. The question says that some changes are blocked. Choose **Cancel**.
+5. Run `grant update on public.notes to authenticated;`. Wait two minutes: nothing is sent. **Retry
+   blocked changes** sends both, and the line goes. Repeat steps 1, 2 and 5 with a lock and an unlock in
+   place of the button, and once with **Refresh**.
 
-1. Turn on airplane mode, edit a note and press Home. Run `adb shell am kill com.yidhan.app`: Android
-   ends the app as it does when it needs the memory. (`force-stop` is another thing. It also stops
-   everything the app has planned.)
-2. Turn airplane mode off and do not open the app. Within a minute or two the edit is on the web. It
-   can take longer, because Android chooses the moment.
-3. Open the app. It asks for the passphrase as always, and the note says **Synced**. There is one copy
-   of it on both sides.
-4. Do it again, but choose **Lock now** before Home. The edit still arrives.
+There is no way to do this from the phone alone. One way without SQL, which nobody has tried yet: in the
+test project's API settings, take `public` out of the exposed schemas, and put it back after. Reads fail too then.
 
-Part 5, first contact with the real server:
+**Part 4. Sign out, and a second account**
 
-1. Choose **Refresh** and lock at once. Unlock. Nothing is there twice, and new edits still sync.
-2. Leave the app open and idle for ten minutes, then edit a note on the web. It shows within a few
-   seconds, or within a minute if the live connection had dropped.
-3. If the account has more than 1,000 notes, all of them are there after the first unlock.
+1. With nothing unsent, sign out. It asks nothing. Then
+   `adb shell run-as com.yidhan.app ls databases files` shows no name with the account's user id in it.
+2. Sign in, turn on airplane mode, edit a note and sign out. It says that one note has changes.
+   **Cancel** keeps you signed in, with the edit there. Sign out again and choose **Sign out anyway**.
+   Turn airplane mode off, sign in and unlock: the note is as the web has it.
+3. End the session from outside, with an edit unsent: turn on airplane mode and edit a note. Sign out on
+   the web, which ends every session of the account. Set the emulator's clock two hours ahead, turn
+   airplane mode off and open the app. It shows the sign-in screen. Set the clock right again.
+4. Sign in as the second account. It shows nothing of the first, and the edit is not on the web.
+5. Sign out and sign in as the first account. The edit is there and arrives on the web.
 
-Part 6, sign out:
+**Part 5. The screen**
 
-1. With nothing unsent, sign out. It asks nothing.
-2. Sign in again, turn on airplane mode, edit a note and sign out. It says that one note has changes.
-   **Cancel** keeps you signed in, with the edit there.
-3. Sign out again and choose **Sign out anyway**. Turn airplane mode off, sign in and unlock: the note
-   is as the web has it.
-4. Run `adb shell run-as com.yidhan.app ls databases files` after a sign-out. No name has the account's
-   user id in it.
-5. Sign in as the second account. It shows none of the first one's notes, and cannot edit.
+1. Type half a word, turn the emulator, and type the rest. Do it again and switch the dark theme with
+   `adb shell cmd uimode night yes`, or in Developer options on API 28. No letter is lost or doubled.
+2. Leave the library open. On the web make a note, edit it and fade it. Each shows within a few seconds.
+   Open a note on the emulator, type nothing and edit it on the web: the new words show.
+3. Leave the app open for ten minutes, then edit a note on the web. It shows within a minute.
+4. Choose **Refresh** and lock at once. Unlock. Nothing is there twice, and new edits still sync.
 
-Part 7, a new account:
+**Part 6. The clock**
+
+1. In the emulator's date settings turn off the automatic time and set the clock a day ahead. Edit a note
+   on the emulator, then on the web, then on the emulator, and wait each time until it has arrived. It
+   never asks which version to keep.
+2. Do the same with the clock a day behind. Then turn the automatic time on again.
+
+**Part 7. Many notes, and a long one**
+
+1. Make a file with 999 notes and one of 300,000 characters, and import it on the web:
+
+   ```bash
+   node -e 'const at = new Date().toISOString(), note = (title, content) => ({ title, content, tags: [], pinned: false, createdAt: at, updatedAt: at });
+   const notes = Array.from({ length: 999 }, (_, i) => note(`Made-up ${i}`, `<p>${"some words ".repeat(200)}</p>`));
+   notes.push(note("Long", "<p>" + "ten letter ".repeat(27273) + "</p>"));
+   console.log(JSON.stringify({ version: 1, exportedAt: at, notes, tags: [] }))' > many-notes.json
+   ```
+
+2. Clear the app's data in Android's settings, sign in and unlock. As soon as the first notes show, or with
+   **+** while it still loads, open a note and type without a stop until the sync has ended. The typing does
+   not stall, and every letter is there. Then all the notes are there.
+3. Open **Long**, type at its end and go back. The words arrive on the web.
+
+**Part 8. Traces**
+
+Nothing readable may be left on the phone. Lock the app. Both of these find nothing:
+
+```bash
+adb shell run-as com.yidhan.app grep -rl zorvintel .
+adb logcat -d | grep -i zorvintel
+```
+
+**Part 9. A new account**
 
 1. Sign up on the web with a third address, and stop before you choose a passphrase. Put its user id in
    `local.properties` in place of the first, and run the app again.
@@ -387,6 +438,9 @@ ciphertext only. The tables have the iPhone's columns (`StoreSchema.swift`), and
 - Write SQL for SQLite 3.22, which Android 9 has: no `STRICT`, no `ON CONFLICT DO UPDATE`, no
   JSON functions. The SQLDelight dialect (3.18) refuses newer syntax, but not a function the
   phone lacks. The tests cannot catch that either: their SQLite is newer.
+- The main thread waits for whatever transaction is open. So a pull stores its rows in steps of a few
+  milliseconds (`applyPull`), and reads what waits here again in each one. `PullWaitDeviceTest` logs how
+  long a save and a tap wait: `adb logcat -s PullTiming`, or the CI step **Show the timings**.
 - Once a build with these tables is on someone's phone, change them only with a numbered
   migration: `1.sqm` beside the `.sq` files, and the same change in the `CREATE TABLE`.
 - Most tests run on the JVM's SQLite. `AndroidDatabaseTest` opens real files with the Android

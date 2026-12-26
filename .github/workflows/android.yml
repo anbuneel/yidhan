@@ -181,9 +181,10 @@ jobs:
         if: failure()
         run: grep -rhE -A 12 '<testcase|<failure' --include='*.xml' {app,store}/build/outputs/androidTest-results/ | grep -B 1 -A 12 '<failure' | cut -c 1-600 || true
 
-      # How long an unlock takes there, and what the Argon2id self-check adds.
-      - name: Show the unlock timing
-        run: grep -rhoE 'UNLOCK-TIMING.*' app/build/outputs/androidTest-results | sort -u
+      # How long an unlock takes there, and what the Argon2id self-check adds. And how long a save and
+      # a tap wait for the database while a pull stores its rows.
+      - name: Show the timings
+        run: grep -rhoE '(UNLOCK|PULL)-TIMING.*' {app,store}/build/outputs/androidTest-results | sort -u
 
       - name: Upload reports
         if: failure()

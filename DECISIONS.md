@@ -19,6 +19,44 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — On Android, a note in conflict cannot be deleted for good
+
+**Status:** Active
+
+**Why:** A note in conflict can be moved to the trash, as on the web, and stays in conflict there. A
+permanent delete then took the note, its conflict and the version another device wrote. The reader may
+never have seen that version, and it was the only copy.
+
+**Decision:** Android refuses a permanent delete while the note is in conflict, and opens the conflict
+instead. "Delete all" deletes the other notes, keeps the ones in conflict and opens the first. Once the
+reader has chosen a version, the delete works as before. The web and the iPhone stay as they are.
+
+**Cost accepted:** The three apps differ. "Delete all" can leave notes behind.
+
+**Rejected:** Keeping the other version as a note of its own before the delete: the reader asked for
+fewer notes and would get one they did not ask for. Refusing "Delete all" as a whole: one old conflict
+would then keep the trash full.
+
+---
+
+## 2026-12-26 — Android tries blocked changes again at an unlock and a refresh
+
+**Status:** Active
+
+**Why:** A change is blocked after one refusal, five failures, or 24 hours with three tries. Nothing sent
+it again until its note was edited. The web and the iPhone show a line with a Retry button. A reader who
+does not see it, or does not know what it means, keeps words on one phone only.
+
+**Decision:** Android has the same line and button, in the library and in the open note. The first sync
+of an unlock and a manual refresh also let blocked changes wait again. No other sync does, so a server
+that refuses for good is asked once each time the reader does something. As on the web, a retry drops a
+change that this device has since undone.
+
+**Rejected:** A retry by the clock or at each return to the front: against a server that refuses, that
+asks for ever. Only the button, as on the web and the iPhone.
+
+---
+
 ## 2026-12-26 — On Android, a sign-out deletes unsent notes only when the reader has said so
 
 **Status:** Active
