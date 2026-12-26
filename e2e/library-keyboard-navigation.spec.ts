@@ -74,7 +74,10 @@ for (const theme of ['light', 'dark'] as const) {
     publicTest('Tab rings the card, and the card keeps its shadow', async ({ page }) => {
       const card = page.getByRole('group', { name: 'Note: Ring one', exact: true });
       const open = card.getByRole('button', { name: 'Open note: Ring one' });
-      const resting = await shadowToken(page, '--shadow-md');
+      // Phones show the compact card: a lighter shadow, no pin button and no lift on hover.
+      await expect(card).toBeVisible();
+      const compact = await card.evaluate((el) => el.classList.contains('note-card-compact'));
+      const resting = await shadowToken(page, compact ? '--shadow-sm' : '--shadow-md');
       await page.mouse.move(0, 0);
       await expect.poll(() => shadowOf(card)).toBe(resting);
 
@@ -85,11 +88,12 @@ for (const theme of ['light', 'dark'] as const) {
 
       // The pin button draws its own ring; the card must not claim to be the target too.
       await page.keyboard.press('Tab');
-      await expect(card.getByRole('button', { name: 'Pin note' })).toBeFocused();
+      await expect(open).not.toBeFocused();
+      if (!compact) await expect(card.getByRole('button', { name: 'Pin note' })).toBeFocused();
       await expectNoRing(card);
 
       await card.hover();
-      await expect.poll(() => shadowOf(card)).toBe(await shadowToken(page, '--shadow-lg'));
+      await expect.poll(() => shadowOf(card)).toBe(await shadowToken(page, compact ? '--shadow-sm' : '--shadow-lg'));
       await expectNoRing(card);
     });
   });
