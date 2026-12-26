@@ -10,7 +10,10 @@ import com.yidhan.core.biometric.BiometricStore
 import com.yidhan.core.crypto.KeyDerivation
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.crypto.MasterKey
+import com.yidhan.core.vault.AccountMetadata
 import com.yidhan.core.vault.AccountMetadataReader
+import com.yidhan.core.vault.KeyRecordStorage
+import com.yidhan.core.vault.KeyRecords
 import com.yidhan.core.vault.LegacyKeyCheckUpgrade
 import com.yidhan.core.vault.PassphrasePolicy
 import com.yidhan.core.vault.PassphraseUnlock
@@ -32,7 +35,9 @@ import kotlin.time.DurationUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -130,6 +135,9 @@ fun interface Unlocker {
  * new account ([setup]). [deletion] asks for the account's deletion or cancels it. An account
  * with a vault and a current key check is never written to by a passphrase unlock.
  *
+ * Without a connection it unlocks from a copy of the account's key records on this phone
+ * ([KeyRecords]). Before the next request goes out, the server is asked whether they still hold.
+ *
  * Every change of user or vault state moves [epoch], and every move wipes the held keys, the
  * follow-up tickets and the keys of an unfinished recovery. A sign-in or unlock started under an
  * older epoch drops its result when it finishes, so an unlock still running when the reader
@@ -142,7 +150,7 @@ fun interface Unlocker {
  */
 class AppSession(
     /** Null when the build has no configuration. The session then does nothing. */
-    private val gateway: AuthGateway?,
+    server: AuthGateway?,
     private val scope: CoroutineScope,
     private val unlocker: Unlocker,
     /** A clock that only moves forward, and keeps counting while the phone sleeps. */
@@ -155,16 +163,30 @@ class AppSession(
     private val oauthRequest: OAuthRequestStore = MemoryOAuthRequestStore(),
     /** Null: no fingerprint unlock. */
     private val biometrics: BiometricStore? = null,
+    /** The copy of the key records on this phone. Null: no unlock without a connection. */
+    keyRecords: KeyRecordStorage? = null,
     /** The notes on this phone. Asked for at each use: it is made with this session. Null: none are kept. */
     private val accountData: () -> AccountData? = { null },
 ) {
     private val mutableState = MutableStateFlow(
-        SessionState(if (gateway == null) SessionState.Screen.NOT_CONFIGURED else SessionState.Screen.STARTING),
+        SessionState(if (server == null) SessionState.Screen.NOT_CONFIGURED else SessionState.Screen.STARTING),
     )
     val state: StateFlow<SessionState> = mutableState.asStateFlow()
 
     /** The open vault's keys. Tests assert on this, not on the screen. */
     val keyHolder = VaultKeyHolder()
+
+    private val copy = KeyRecordCopy(keyRecords, scope) { state.value.user?.id }
+    private val gateway: AuthGateway? = server?.let(copy::over)
+
+    /** What the open vault was opened from without a connection, until the server has been asked about it. */
+    @Volatile
+    private var unconfirmed: KeyRecords? = null
+    private var asking: Deferred<Exception?>? = null
+
+    init {
+        server?.beforeRequests = ::confirmUnlock
+    }
 
     private class Lockout(val failedAttempts: Int, val until: Duration? = null)
 
@@ -226,6 +248,8 @@ class AppSession(
     val writesStarterNotes: Boolean get() = state.value.user?.let { accountData()?.holds(it.id) } == true
 
     private fun nextEpoch(): Int {
+        // Set only while keys are held.
+        unconfirmed = null
         keyHolder.clear()
         oauthRequest.clear()
         followUp?.wipe()
@@ -388,6 +412,7 @@ class AppSession(
             coroutineScope {
                 // At once: the server can take its time to answer.
                 launch(start = CoroutineStart.UNDISPATCHED) { user?.let { accountData()?.delete(it.id, evenUnsent) } }
+                launch { copy.settled() }
                 gateway.signOut()
             }
         }.also { pendingSignOut = it }
@@ -422,8 +447,9 @@ class AppSession(
         // the screen or sign out from under this unlock.
         val started = nextEpoch()
         mutableState.update { it.copy(unlockNotice = null, isWorking = true) }
+        val reader = UnlockReader(gateway, user.id)
         val outcome = try {
-            unlocker.unlock(passphrase, ExpectedUserReader(gateway.metadataReader, user.id))
+            unlocker.unlock(passphrase, reader)
         } catch (error: Exception) {
             rethrowCancellation(error)
             if (epoch == started) handleUnlockFailure(gateway, user, error)
@@ -433,21 +459,77 @@ class AppSession(
         if (epoch != started) return outcome.close()
         when (outcome) {
             is PassphraseUnlock.Unlocked -> {
-                opened(outcome.keys, user)
+                opened(outcome.keys, user, from = reader.copy)
+                // Both need the server's own records.
+                if (reader.copy != null) return outcome.followUp.wipe()
                 askAboutBiometrics(user)
                 runFollowUps(gateway, outcome.followUp, user.id)
             }
-            PassphraseUnlock.WrongPassphrase -> recordFailedAttempt(user.id)
+            PassphraseUnlock.WrongPassphrase -> recordFailedAttempt(user.id, isOffline = reader.copy != null)
         }
     }
 
-    /** Hands [keys] to the app. Every way to unlock ends here, and so does setup. */
-    private fun opened(keys: MasterKey, user: SignedInUser, hasRecoveryKey: Boolean = state.value.hasRecoveryKey) {
+    /** Hands [keys] to the app. Every way to unlock ends here, and so does setup. [from]: opened without a connection. */
+    private fun opened(keys: MasterKey, user: SignedInUser, hasRecoveryKey: Boolean = state.value.hasRecoveryKey, from: KeyRecords? = null) {
         lockouts.remove(user.id)
+        unconfirmed = from
         keyHolder.hold(keys, user.id)
         mutableState.value = SessionState(
             SessionState.Screen.UNLOCKED, user, hasRecoveryKey = hasRecoveryKey, biometricSetting = biometricSetting(user),
         )
+    }
+
+    /**
+     * Before anything goes to the server: after an unlock from the copy, asks whether its records
+     * still hold. When the passphrase or the key was changed on another device, the vault locks, and
+     * the copy and the key behind the fingerprint go. Words on screen are saved by the lock, and
+     * what waits to be sent stays queued.
+     *
+     * Throws when the server cannot be asked. Nothing may then be sent, and the vault stays open. From
+     * any thread.
+     */
+    private suspend fun confirmUnlock() {
+        // Again when the answer was about an earlier unlock.
+        while (unconfirmed != null) {
+            var failure: Exception? = AuthGatewayException(AuthGatewayException.Reason.NETWORK)
+            // Not run at all once the session's scope has ended: nothing was asked then either.
+            scope.launch { failure = ask().await() }.join()
+            failure?.let { throw it }
+        }
+    }
+
+    /** One question for all who wait for its answer. */
+    private fun ask(): Deferred<Exception?> = asking?.takeIf { it.isActive } ?: scope.async { askNow() }.also { asking = it }
+
+    /** Null when it was answered. */
+    private suspend fun askNow(): Exception? {
+        val (user, keys) = state.value.user to keyHolder.keys
+        val records = unconfirmed
+        if (gateway == null || user == null || keys == null || records == null) return null
+        val started = epoch
+        val fresh = try {
+            gateway.metadataReader.readAccountOf(user.id)
+        } catch (error: Exception) {
+            rethrowCancellation(error)
+            if (epoch == started && error.isSessionRejected) showSignIn()
+            return error
+        }
+        if (epoch != started) return null
+        if (records.stillHold(keys, fresh)) {
+            unconfirmed = null
+            noteRecoveryKey(fresh)
+            return null
+        }
+        biometrics?.delete()
+        showLocked(biometricsStart = false)
+        copy.forget()
+        showNotice(UnlockNotice.Message(UnlockCopy.CHANGED_ELSEWHERE))
+        return null
+    }
+
+    /** The phone is online again. */
+    fun connectionReturned() {
+        if (unconfirmed != null) run { ask().await() }
     }
 
     /**
@@ -674,8 +756,9 @@ class AppSession(
     /**
      * Opens the vault with the key behind the fingerprint. Never from the recovery-key form or
      * while a recovery waits for its new passphrase: only the unlock screen's own form has the
-     * offer. Needs a fresh read of the account, so a passphrase changed on another device is
-     * caught. Writes nothing, and counts nothing towards the passphrase lockout.
+     * offer. Needs a read of the account after the prompt, so a passphrase changed on another device
+     * is caught. Without a connection the copy stands in for it. Writes nothing, and counts nothing
+     * towards the passphrase lockout.
      */
     fun unlockWithBiometrics(): Job = run {
         val user = state.value.user
@@ -696,8 +779,9 @@ class AppSession(
             }
             return@run
         }
+        val reader = UnlockReader(gateway, user.id)
         val mayUnlock = try {
-            read.info.mayUnlock(read.keys, ExpectedUserReader(gateway.metadataReader, user.id).readAccount())
+            read.info.mayUnlock(read.keys, reader.readAccount())
         } catch (error: Exception) {
             read.keys.wipe()
             rethrowCancellation(error)
@@ -709,7 +793,7 @@ class AppSession(
             !isCurrent() -> read.keys.wipe()
             mayUnlock -> {
                 nextEpoch()
-                opened(read.keys, user)
+                opened(read.keys, user, from = reader.copy)
             }
             else -> {
                 read.keys.wipe()
@@ -774,6 +858,7 @@ class AppSession(
         val note = try {
             // A migration still running is about to make the vault this needs.
             followUpRun?.join()
+            confirmUnlock()
             storeBiometricKey(biometrics, ExpectedUserReader(gateway.metadataReader, user.id), started)
         } catch (error: Exception) {
             rethrowCancellation(error)
@@ -832,6 +917,7 @@ class AppSession(
     fun didBecomeActive() {
         lockWhenDue()
         backgroundedAt = null
+        connectionReturned()
     }
 
     // Lockout
@@ -842,14 +928,14 @@ class AppSession(
         return ceil((until - now()).toDouble(DurationUnit.SECONDS)).toInt().takeIf { it > 0 }
     }
 
-    private fun recordFailedAttempt(userId: LowercaseUuid) {
+    private fun recordFailedAttempt(userId: LowercaseUuid, isOffline: Boolean) {
         val failed = (lockouts[userId]?.failedAttempts ?: 0) + 1
         if (failed >= UnlockCopy.MAX_FAILED_ATTEMPTS) {
             lockouts[userId] = Lockout(0, now() + UnlockCopy.LOCKOUT_SECONDS.seconds)
             showNotice(UnlockNotice.LockedOut)
         } else {
             lockouts[userId] = Lockout(failed)
-            showNotice(UnlockNotice.Message(UnlockCopy.wrongPassphrase(UnlockCopy.MAX_FAILED_ATTEMPTS - failed)))
+            showNotice(UnlockNotice.Message(UnlockCopy.wrongPassphrase(UnlockCopy.MAX_FAILED_ATTEMPTS - failed, isOffline)))
         }
     }
 
@@ -882,6 +968,10 @@ class AppSession(
             mutableState.value = SessionState(if (isNew) SessionState.Screen.SET_UP else SessionState.Screen.NEEDS_WEB_SETUP, user)
             return
         }
+        noteRecoveryKey(account)
+    }
+
+    private fun noteRecoveryKey(account: AccountMetadata) {
         // The web's test: `vault.recoveryWrap != null`.
         val wrap = (account.metadata["vault"] as? JsonObject)?.get("recoveryWrap")
         if (wrap != null && wrap !is JsonNull) mutableState.update { it.copy(hasRecoveryKey = true) }
@@ -914,6 +1004,7 @@ class AppSession(
     private fun showSignIn() {
         nextEpoch()
         biometrics?.delete()
+        copy.forget()
         backgroundedAt = null
         mutableState.value = SessionState(SessionState.Screen.SIGN_IN)
         deletion.accountChanged(isSignedIn = false)
@@ -929,6 +1020,23 @@ class AppSession(
     /** Refuses an account read that returns a different user from the one being unlocked. */
     private class ExpectedUserReader(private val base: AccountMetadataReader, private val userId: LowercaseUuid) : AccountMetadataReader {
         override suspend fun readAccount() = base.readAccountOf(userId)
+    }
+
+    /**
+     * What an unlock reads: the account as the server has it. Only when the server gave no answer for
+     * lack of a connection, the copy on this phone. An error or a refusal from the server is an answer.
+     */
+    private inner class UnlockReader(private val gateway: AuthGateway, private val userId: LowercaseUuid) : AccountMetadataReader {
+        /** The copy, if that is what it gave. */
+        var copy: KeyRecords? = null
+            private set
+
+        override suspend fun readAccount(): AccountMetadata = try {
+            gateway.metadataReader.readAccountOf(userId)
+        } catch (error: AuthGatewayException) {
+            if (error.reason != AuthGatewayException.Reason.NETWORK) throw error
+            (this@AppSession.copy.load(userId) ?: throw error).also { copy = it }.account
+        }
     }
 
     companion object {

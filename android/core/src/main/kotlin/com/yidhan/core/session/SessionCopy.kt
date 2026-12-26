@@ -67,10 +67,15 @@ object UnlockCopy {
     const val MAX_FAILED_ATTEMPTS = 5
     const val LOCKOUT_SECONDS = 60
 
-    fun wrongPassphrase(attemptsRemaining: Int): String {
+    /** [isOffline]: checked against the copy on this phone, which does not know a passphrase that was changed elsewhere since. */
+    fun wrongPassphrase(attemptsRemaining: Int, isOffline: Boolean = false): String {
         val attempts = if (attemptsRemaining == 1) "attempt" else "attempts"
-        return "Incorrect passphrase. $attemptsRemaining $attempts remaining before a short lockout."
+        val text = "Incorrect passphrase. $attemptsRemaining $attempts remaining before a short lockout."
+        return if (isOffline) "$text You’re offline: a passphrase changed on another device works here once you’re back online." else text
     }
+
+    /** The notes were opened without a connection, and the server has just said this. */
+    const val CHANGED_ELSEWHERE = "Your passphrase was changed on another device. Unlock with the new one."
 
     fun lockedOut(seconds: Int) = "Too many incorrect attempts. Try again in ${seconds}s."
 
