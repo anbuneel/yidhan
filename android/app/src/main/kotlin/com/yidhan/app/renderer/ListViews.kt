@@ -230,16 +230,23 @@ private fun Bullet(style: TextStyle) {
  */
 @Composable
 private fun TaskCheckbox(checked: Boolean, size: Dp, style: TextStyle) {
-    val colors = Theme.colors
     val name = stringResource(R.string.task)
     val state = stringResource(if (checked) R.string.task_checked else R.string.task_not_checked)
     val centre = with(LocalDensity.current) { style.fontSize.toDp() } * ListMetrics.CHECKBOX_CENTRE
-    Canvas(
+    CheckboxDrawing(
+        checked,
         Modifier.standing(centre).requiredSize(size).clearAndSetSemantics {
             contentDescription = name
             stateDescription = state
         },
-    ) {
+    )
+}
+
+/** The box alone, which says nothing to TalkBack. */
+@Composable
+internal fun CheckboxDrawing(checked: Boolean, modifier: Modifier) {
+    val colors = Theme.colors
+    Canvas(modifier) {
         // The web's box, drawn in shares of its 17.6px.
         val px = this.size.width / 17.6f
         val radius = CornerRadius(4 * px)

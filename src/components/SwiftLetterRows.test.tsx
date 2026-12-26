@@ -1,12 +1,12 @@
 /**
- * Letters the iPhone app made, opened with the web code (172-3).
+ * Letters the iPhone and Android apps made, opened with the web code (172-3, K7-3).
  *
- * `tests/contract-fixtures/swift-letter-rows.json` holds letters as a fake
- * `note_shares` table held them after the iOS sheet and its Supabase gateway made them,
- * with the link the sheet showed. Each one is opened here the way a reader's browser
+ * `swift-letter-rows.json` and `kotlin-letter-rows.json` in `tests/contract-fixtures/` hold
+ * letters as a fake `note_shares` table held them after the app's sheet and its Supabase
+ * requests made them, with the link the sheet showed. Each one is opened here the way a reader's browser
  * opens it: the web's route parser reads the link, the letter page fetches the row (the
  * RPC is stubbed to return the stored columns) and decrypts it with the key from the
- * fragment. Real Web Crypto. Every value in the file is fake.
+ * fragment. Real Web Crypto. Every value in the files is fake.
  */
 
 import { render, screen, cleanup } from '@testing-library/react';
@@ -22,7 +22,7 @@ import { fetchSharedNote } from '../services/notes';
 vi.mock('../services/notes', () => ({ fetchSharedNote: vi.fn() }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); sessionStorage.clear(); });
 
-interface SwiftLetter {
+interface NativeLetter {
   name: string;
   link: string;
   oldToken?: string;
@@ -37,18 +37,21 @@ interface SwiftLetter {
   note: { title: string; content: string; tags: Array<{ name: string; color: string }> };
 }
 
-const file = JSON.parse(
-  readFileSync(resolve(process.cwd(), 'tests/contract-fixtures/swift-letter-rows.json'), 'utf8')
-) as { letters: SwiftLetter[] };
+const read = (name: string) => JSON.parse(
+  readFileSync(resolve(process.cwd(), 'tests/contract-fixtures', name), 'utf8')
+) as { letters: NativeLetter[] };
 
-const sealed = (letter: SwiftLetter) => ({
+const sealed = (letter: NativeLetter) => ({
   ciphertext: letter.row.encrypted_payload,
   iv: letter.row.iv,
   version: letter.row.encryption_version,
 });
 
-describe('letters made on the iPhone', () => {
-  it('has the letters the Swift test wrote', () => {
+describe.each([
+  ['the iPhone', read('swift-letter-rows.json')],
+  ['Android', read('kotlin-letter-rows.json')],
+])('letters made on %s', (_app, file) => {
+  it('has the letters the app\'s test wrote', () => {
     expect(file.letters.map((letter) => letter.name)).toEqual(['tags-and-blocks', 'slug-quote-code-reshared']);
   });
 

@@ -44,6 +44,7 @@ import com.yidhan.app.editor.FailedSaveBanner
 import com.yidhan.app.editor.NoteEditor
 import com.yidhan.app.editor.OpenNote
 import com.yidhan.app.editor.rememberOpenNote
+import com.yidhan.app.letters.LetterDialog
 import com.yidhan.app.session.SessionCard
 import com.yidhan.app.session.SessionPrimaryButton
 import com.yidhan.app.session.SessionQuietButton
@@ -166,6 +167,7 @@ private fun EditorScreen(
             EditorToolbar(open.editor, Modifier.background(Theme.colors.bgSecondary).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)))
         }
     }
+    notes.letter?.let { sheet -> LetterDialog(sheet, onClose = { notes.closeLetter(sheet) }) }
     if (isAsking) LeaveQuestion(
         onCopy = { if (open.copy()) leave() else isAsking = false },
         onLeave = ::leave,

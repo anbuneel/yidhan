@@ -219,13 +219,13 @@ internal fun SettingsAction(label: String, onClick: () -> Unit, isEnabled: Boole
 
 /** A small set of choices, as words in a row. The chosen one is underlined (`DESIGN.md`, Choices are words). */
 @Composable
-internal fun <T : SettingChoice> ChoiceRow(label: String, choices: List<T>, chosen: T, onChoose: (T) -> Unit, hint: String? = null) = Column {
+internal fun <T : SettingChoice> ChoiceRow(label: String, choices: List<T>, chosen: T, onChoose: (T) -> Unit, hint: String? = null, isEnabled: Boolean = true) = Column {
     SettingsLabel(label)
     FlowRow(Modifier.selectableGroup().semantics { contentDescription = label }, Arrangement.spacedBy(20.dp)) {
         for (choice in choices) {
             val isChosen = choice == chosen
             Box(
-                Modifier.selectable(isChosen, role = Role.RadioButton) { onChoose(choice) }.heightIn(min = 48.dp).widthIn(min = 48.dp),
+                Modifier.selectable(isChosen, isEnabled, Role.RadioButton) { onChoose(choice) }.heightIn(min = 48.dp).widthIn(min = 48.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 BasicText(

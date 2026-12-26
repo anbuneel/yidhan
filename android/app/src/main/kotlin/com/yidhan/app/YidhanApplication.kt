@@ -79,6 +79,7 @@ open class YidhanApplication : Application(), Configuration.Provider {
                     gateway.pullServer(user, testAccount) ?: return null,
                     gateway.noteWriteServer(user, testAccount) ?: return null,
                     gateway.liveServer(user, testAccount) ?: return null,
+                    gateway.letterServer(user, testAccount) ?: return null,
                 )
             }
             SyncedNotes(

@@ -90,45 +90,49 @@ internal class MenuItem(
     val action: () -> Unit,
 )
 
-/** An icon that opens a menu under itself, on the side of the bar it stands on. */
+/** An icon that opens a menu under itself, on the side of the bar it stands on. [heading] is about [items], and not about [first]. */
 @Composable
-internal fun MenuButton(@DrawableRes icon: Int, label: String, items: List<MenuItem>, alignment: Alignment = Alignment.TopEnd, heading: String? = null) {
+internal fun MenuButton(@DrawableRes icon: Int, label: String, items: List<MenuItem>, alignment: Alignment = Alignment.TopEnd, heading: String? = null, first: MenuItem? = null) {
     var isOpen by remember { mutableStateOf(false) }
     Box {
         IconButton(icon, label) { isOpen = true }
-        if (isOpen) Menu(items, alignment, heading) { isOpen = false }
+        if (isOpen) Menu(items, alignment, heading, first) { isOpen = false }
     }
 }
 
 /** A menu over the box it is in. Its own window, which takes FLAG_SECURE from the activity's. */
 @Composable
-internal fun Menu(items: List<MenuItem>, alignment: Alignment = Alignment.TopEnd, heading: String? = null, onClose: () -> Unit) =
+internal fun Menu(items: List<MenuItem>, alignment: Alignment = Alignment.TopEnd, heading: String? = null, first: MenuItem? = null, onClose: () -> Unit) =
     Popup(alignment, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
         val shape = RoundedCornerShape(8.dp)
         Column(
             Modifier.padding(4.dp).width(IntrinsicSize.Max).widthIn(min = 180.dp).clip(shape)
                 .background(Theme.colors.cardBg).border(1.dp, Theme.colors.glassBorder, shape),
         ) {
+            if (first != null) MenuRow(first, onClose)
             if (heading != null) {
                 BasicText(heading, Modifier.padding(start = 20.dp, top = 14.dp, end = 20.dp, bottom = 4.dp), style = sans(13, 18, Theme.colors.textSecondary))
             }
-            for (item in items) {
-                val choose = {
-                    onClose()
-                    item.action()
-                }
-                val row = if (item.isChosen == null) Modifier.clickable(role = Role.Button, onClick = choose)
-                else Modifier.selectable(item.isChosen, role = Role.RadioButton, onClick = choose)
-                val isChosen = item.isChosen == true
-                val color = if (item.isDestructive) Theme.colors.destructive else if (isChosen) Theme.colors.accentText else Theme.colors.textPrimary
-                BasicText(
-                    item.label,
-                    Modifier.fillMaxWidth().then(row).heightIn(min = 48.dp).padding(horizontal = 20.dp, vertical = 13.dp),
-                    style = sans(16, 22, color, semibold = isChosen),
-                )
-            }
+            for (item in items) MenuRow(item, onClose)
         }
     }
+
+@Composable
+private fun MenuRow(item: MenuItem, onClose: () -> Unit) {
+    val choose = {
+        onClose()
+        item.action()
+    }
+    val row = if (item.isChosen == null) Modifier.clickable(role = Role.Button, onClick = choose)
+    else Modifier.selectable(item.isChosen, role = Role.RadioButton, onClick = choose)
+    val isChosen = item.isChosen == true
+    val color = if (item.isDestructive) Theme.colors.destructive else if (isChosen) Theme.colors.accentText else Theme.colors.textPrimary
+    BasicText(
+        item.label,
+        Modifier.fillMaxWidth().then(row).heightIn(min = 48.dp).padding(horizontal = 20.dp, vertical = 13.dp),
+        style = sans(16, 22, color, semibold = isChosen),
+    )
+}
 
 /** A note on the list: a tap opens it, and a long press its menu, when it has one. */
 @Composable
