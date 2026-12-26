@@ -50,6 +50,25 @@ that someone else controls.
 
 ---
 
+## 2026-12-26 — A pull request of only unit-test files skips the browser jobs
+
+**Status:** Active
+
+**Why:** After the app-only rule, 10 of 14 Android pull requests still waited 13 to 15
+minutes. Seven of them changed a contract fixture or a unit test beside their Android files,
+and that ran `e2e`, which reads neither. Everything else in those runs ended within 4 minutes.
+
+**Decision:** A pull request whose files are all unit-test files, app files or unread docs
+skips `service-worker`, `perf` and `e2e`, and runs the unit tests and the database job. The
+unit-test files are `tests/contract-fixtures/**`, `src/test/**` and `src/**/*.test.ts(x)`.
+`scripts/ci-scope.mjs` prints `browser_tests` for this, beside `full_tests`. A test fails if a
+browser suite or the app starts to read one of those files.
+
+**Trade-off:** A change to a unit-test file cannot break a browser suite, so nothing is
+skipped that could fail. `main` still runs the browser jobs on every merge.
+
+---
+
 ## 2026-12-26 — Where the three apps differ, and which ones change
 
 **Status:** Active
@@ -161,6 +180,10 @@ notes are unsent, the question gives no number: the file does not say which note
 **Rejected:** Deleting without asking after a deletion request, as on the iPhone. A sync before the
 sign-out, for the reason of 2026-12-14: offline is the common case there. Deleting in the same step
 as the server's sign-out: the server can take its time to answer, or never.
+
+**Erratum 2026-12-26:** A request to delete the account now asks too, before the password or the code.
+What the reader agrees to lose is deleted with the rest. When nothing was unsent, the last look before
+the deletion stays as described.
 
 ---
 
