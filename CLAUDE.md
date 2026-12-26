@@ -110,7 +110,8 @@ That is the only gate it can fail. CI agrees: the `full-tests` job skips a push 
 that touches only docs or iOS files no test reads (`docs/setup/ci-workflow.md`).
 
 **Playwright is not in `npm run check`, but the suite does run in CI** — the `e2e` job
-runs `npm run e2e` on every PR, so a red spec blocks the merge. Still do not run
+runs `npm run e2e` on every PR except one that changes only Android files and docs
+(`scripts/ci-scope.mjs`), so a red spec shows there. Still do not run
 `npm run e2e` by default; it is minutes. If you changed a flow it covers, run that spec
 alone: `npx playwright test e2e/<name>.spec.ts --project=chromium --reporter=line`.
 The authenticated specs need `E2E_TEST_EMAIL`, `E2E_TEST_PASSWORD` and

@@ -4,8 +4,8 @@
 
 Yidhan uses GitHub Actions for continuous integration. `fast-checks` gates everything;
 `full-tests`, `database`, `service-worker`, `perf` and `e2e` run after it, in parallel.
-The diagram below leaves out `perf` and `database`; they run on everything, like
-`service-worker`.
+The diagram below leaves out `perf` and `database`; they run whenever `service-worker`
+does.
 
 The iOS app has its own workflow, `.github/workflows/ios.yml`, which runs only when an
 iOS-related path changes. See **iOS workflow** below. The Android app has
@@ -13,16 +13,24 @@ iOS-related path changes. See **iOS workflow** below. The Android app has
 
 ## Workflow Behavior
 
-| Change Type | fast-checks | full-tests | service-worker | e2e |
-|-------------|-------------|------------|----------------|-----|
-| Docs only (`docs/**`, root `*.md` except `README.md` and `PRODUCT.md`) | ~1min | Skipped | ~1min | ~3min |
-| iOS only (`ios/**`) | ~1min | Skipped | ~1min | ~3min |
-| Anything else (`src/**`, config, migrations) | ~1min | Runs | ~1min | ~3min |
-| Pull Request (any files) | ~1min | Runs | ~1min | ~3min |
+| Change | fast-checks | full-tests | database, service-worker, perf, e2e |
+|--------|-------------|------------|-------------------------------------|
+| PR: only Android files and docs that no web test reads | Runs | Skipped | Skipped |
+| PR: anything else | Runs | Runs | Runs |
+| Push to `main`: only docs and `ios/**` | Runs | Skipped | Runs |
+| Push to `main`: anything else, Android included | Runs | Runs | Runs |
 
-Only `full-tests` is conditional. `service-worker` and `e2e` run on everything on purpose:
-each is the only thing that exercises its path in a real browser, and a job that skips on
-the change that breaks it guards nothing.
+`scripts/ci-scope.mjs` holds the rule, and `src/test/ciScope.test.ts` tests it. The docs are
+`docs/**` and root `*.md`, except `README.md` and `PRODUCT.md`, which tests read. The Android
+files are `android/**`, except those made or copied from the web's sources: the generated
+theme files, the logo drawables, the launcher icons and the passphrase word list. Anything
+the rule does not name runs everything: `ios/**` on a pull request, `tests/contract-fixtures/**`,
+package files and workflow files among them. So does an empty file list, or one git cannot
+give. If a new test reads a file from the skipped set, add that file to the script.
+
+A skipped web job is not a gap for Android: `android.yml` runs in full on that pull request,
+and the merge to `main` runs the web tests. A job skipped by its `if` reports "skipped" and
+does not hold up a merge. `fast-checks`, the only required status, always runs.
 
 ## Workflow Structure
 
@@ -47,10 +55,10 @@ the change that breaks it guards nothing.
          ├──────────────────────┬──────────────────────┐
          ▼                      ▼                      ▼
     ┌────────────┐      ┌─────────────────┐   ┌─────────────────┐
-    │ PR or tests│      │ service-worker  │   │      e2e        │
-    │ needed?    │      │                 │   │                 │
+    │ Tests      │      │ service-worker  │   │ e2e             │
+    │ needed?    │      │ (as the table)  │   │ (as the table)  │
     └────┬───────┘      │ • e2e:sw        │   │ • npm run e2e   │
-         │ yes          │   (2 tests,     │   │   always runs   │
+         │ yes          │   (2 tests,     │   │                 │
          ▼              │   real build)   │   │   + auth tests  │
 ┌─────────────────┐     └─────────────────┘   │   with secrets  │
 │  full-tests     │                           └─────────────────┘
@@ -78,14 +86,12 @@ Runs on every qualifying push/PR. Quick validation that catches most issues.
 
 Runs after fast-checks pass, only when needed:
 
-- **All PRs** - Ensures PR code is tested before merge
-- **Pushes to `main`**, unless every changed file is one no test reads: `docs/`,
-  `ios/`, and Markdown at the repo root. `README.md` and `PRODUCT.md` are read by tests,
-  so they count, and so do the shared fixtures in `tests/contract-fixtures/`. If a new
-  test reads another file from the skipped set, add that file to the step.
+- **PRs**, unless every changed file is an Android file or a doc that no web test reads.
+- **Pushes to `main`**, unless every changed file is under `docs/` or `ios/`, or is Markdown
+  at the repo root that no test reads.
 
-The `Decide whether this push needs the full tests` step in `fast-checks` makes the choice.
-It compares the push with the commit before it, and runs the tests if it cannot.
+The `Decide which of the longer jobs run` step in `fast-checks` makes the choice. It compares
+a push with the commit before it, and a PR's merge commit with `main`.
 
 Runs `npm run test:coverage`, so the coverage thresholds in `vite.config.ts` are enforced
 here and not in `npm run check`.
@@ -117,8 +123,8 @@ service worker guard red. It gets no E2E secrets, so the signed-in cases skip.
 ### e2e
 
 The full browser suite — `npm run e2e`, 97 tests across 10 specs, run on Desktop Chrome
-and Pixel 5 for 194 runs. It runs on every PR and every push to `main`, and a red spec
-fails the build.
+and Pixel 5 for 194 runs. It runs on every push to `main` and on every PR that is not
+Android and docs only (**Workflow Behavior**), and a red spec fails the build.
 
 **It is not gated on any secret.** `src/lib/supabase.ts` throws without a URL and anon
 key, so the app cannot boot without them, but the unauthenticated half of the suite makes
@@ -260,6 +266,10 @@ Branch protection on `main` (classic, not a ruleset):
 full-tests:
   needs: fast-checks
   if: needs.fast-checks.outputs.full_tests != 'false'
+
+database: # and service-worker, perf, e2e
+  needs: fast-checks
+  if: github.event_name != 'pull_request' || needs.fast-checks.outputs.full_tests != 'false'
 ```
 
 The output comes from `git diff`, not from the push event: GitHub leaves the per-commit file
@@ -299,18 +309,27 @@ The workflow never triggered, so no status was ever reported. "Expected" is not 
 it is GitHub waiting for a report that is not coming. Find out why the workflow did not
 run rather than bypassing the rule.
 
-### Tests not running on push
+### Tests not running
 
-The push touched only files no test reads. The `Decide whether this push needs the full
-tests` step in `fast-checks` prints `full_tests=true` or `full_tests=false`.
+The change touched only files no test reads. The `Decide which of the longer jobs run` step in `fast-checks` prints `full_tests=true` or `full_tests=false`.
 
 ### Forcing full tests
 
-If you need the full tests on a change that skips them, open a PR instead of pushing
-directly.
+An iOS change skips them on a push to `main` but not on a PR, so open a PR. An Android PR gets
+them on the merge to `main`. To have them sooner, run `npm run test:coverage` locally.
+
+## Vercel
+
+`git.deploymentEnabled` in `vercel.json` turns off deployments for branches that match
+`claude/android-*`, so an Android push does not use up the daily limit. Every other branch
+deploys. Vercel reads the file from the pushed branch, so an older Android branch deploys
+until it has `main` merged in. An Ignored Build Step would not help: Vercel counts the builds
+it cancels.
 
 ## History
 
+- **2026-12-26**: An Android-only or docs-only PR runs `fast-checks` alone in `ci.yml`. The
+  rule moved from the workflow into `scripts/ci-scope.mjs`. Vercel skips `claude/android-*`.
 - **2026-12-25**: `ci.yml` loads Kotlin-written notes in headless Tiptap. (Android session K4-2)
 - **2026-12-25**: `android.yml` checks the golden vectors and runs when the shared fixtures
   or the web's crypto, sync or migration code changes. (Android session K2-1)

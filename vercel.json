@@ -1,4 +1,9 @@
 {
+  "git": {
+    "deploymentEnabled": {
+      "claude/android-*": false
+    }
+  },
   "rewrites": [
     { "source": "/s/:path*", "destination": "/index.html" },
     { "source": "/changelog", "destination": "/changelog.html" },

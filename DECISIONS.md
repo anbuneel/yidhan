@@ -19,6 +19,26 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — An Android-only pull request skips the web's CI jobs and Vercel
+
+**Status:** Active
+
+**Why:** An Android pull request waited about 29 minutes for web tests that read none of its
+files; its own workflow takes 3 to 5. Each push to its branch also used a Vercel deployment,
+and the account had reached its daily limit.
+
+**Decision:** A pull request with only Android files and docs that no web test reads runs
+`fast-checks` alone in `ci.yml`. `scripts/ci-scope.mjs` names what may skip; anything else,
+or any doubt, runs everything. `main` still runs the web tests on the merge. `vercel.json`
+turns off deployments for `claude/android-*`.
+
+**Cost accepted:** If the rule is wrong about a file, `main` finds out, not the pull request.
+
+**Rejected:** `paths-ignore` on the workflow: the required `fast-checks` would never report.
+Vercel's Ignored Build Step: the builds it cancels still count toward the limit.
+
+---
+
 ## 2026-12-26 — Android's local store uses the phone's own SQLite
 
 **Status:** Active
