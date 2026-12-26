@@ -7,6 +7,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.yidhan.app.crypto.NativeArgon2
 import com.yidhan.core.crypto.KeyDerivation
+import com.yidhan.core.library.Library
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.vault.PassphraseUnlock
 import com.yidhan.supabase.PreferencesSessionStorage
@@ -28,10 +29,14 @@ class YidhanApplication : Application() {
 
     private suspend fun derivation() = withContext(Dispatchers.Default) { argon2 }
 
+    private val gateway by lazy {
+        SupabaseConfiguration.of(BuildConfig.SUPABASE_HOST, BuildConfig.SUPABASE_ANON_KEY)
+            ?.let { SupabaseAuthGateway(it, PreferencesSessionStorage(this)) }
+    }
+
     val session: AppSession by lazy {
         AppSession(
-            gateway = SupabaseConfiguration.of(BuildConfig.SUPABASE_HOST, BuildConfig.SUPABASE_ANON_KEY)
-                ?.let { SupabaseAuthGateway(it, PreferencesSessionStorage(this)) },
+            gateway = gateway,
             scope = scope,
             unlocker = { passphrase, reader -> PassphraseUnlock(derivation()).unlock(passphrase, reader) },
             // Counts while the phone sleeps, and does not move when the clock is set.
@@ -40,8 +45,12 @@ class YidhanApplication : Application() {
         )
     }
 
+    /** The open vault's notes. Here for the same reason, and gone from memory when it locks. */
+    val library: Library by lazy { Library(session, gateway?.notePuller, scope) }
+
     override fun onCreate() {
         super.onCreate()
+        registerActivityLifecycleCallbacks(SecureWindows)
         // The whole app, not one activity: turning the phone stops an activity too.
         ProcessLifecycleOwner.get().lifecycle.addObserver(AutoLockObserver(session))
     }

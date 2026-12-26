@@ -7,6 +7,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import com.yidhan.app.LogoScreen
+import com.yidhan.app.library.LibraryRoot
+import com.yidhan.core.library.Library
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.SessionState
 import com.yidhan.core.session.UnlockCopy
@@ -16,7 +18,7 @@ import kotlinx.coroutines.delay
 
 /** Shows the screen [session] is on. */
 @Composable
-fun SessionRoot(session: AppSession) {
+fun SessionRoot(session: AppSession, library: Library) {
     val state by session.state.collectAsState()
     LaunchedEffect(session) { session.start() }
     when (state.screen) {
@@ -49,7 +51,7 @@ fun SessionRoot(session: AppSession) {
                 onCancel = { session.cancelRecovery() },
             )
         }
-        SessionState.Screen.UNLOCKED -> UnlockedScreen(onLock = { session.lock() }, onSignOut = { session.signOut() })
+        SessionState.Screen.UNLOCKED -> LibraryRoot(library, onLock = { session.lock() }, onSignOut = { session.signOut() })
     }
 }
 
