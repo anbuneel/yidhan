@@ -1,5 +1,6 @@
 package com.yidhan.supabase
 
+import com.yidhan.core.biometric.BiometricStore
 import com.yidhan.core.library.LibraryTime
 import com.yidhan.core.session.AccountData
 import com.yidhan.core.session.AppSession
@@ -7,6 +8,7 @@ import com.yidhan.core.session.MemoryOAuthRequestStore
 import com.yidhan.core.session.OAuthRequestStore
 import com.yidhan.core.vault.AccountVector
 import com.yidhan.core.vault.KeyRecordStorage
+import com.yidhan.core.vault.MovedMarker
 import com.yidhan.core.vault.PassphraseUnlock
 import com.yidhan.core.vault.vaultDerivation
 import io.ktor.client.engine.mock.MockEngine
@@ -32,6 +34,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 
 // Every email, password, passphrase, token and id here is fake.
 
@@ -41,6 +44,9 @@ const val PASSWORD = "fake-password"
 class Recorded(val line: String, val authorization: String?, val headers: String, val body: String) {
     /** A write to the notes, the tags, their links or the letters. */
     val isTableWrite get() = Regex("(POST|PATCH|DELETE) /rest/v1/(notes|tags|note_tags|note_shares)(\\?.*)?").matches(line)
+
+    /** A setup, or a change to the account's key records. */
+    val isVaultWrite get() = Regex("(POST|PATCH) /rest/v1/account_vaults\\?.*").matches(line)
 
     /** The table a `GET` reads, or null for any other request. */
     val table get() = Regex("GET /rest/v1/(\\w+)\\?.*").matchEntire(line)?.groupValues?.get(1)
@@ -61,13 +67,36 @@ sealed interface Scripted {
 }
 
 /**
- * A Supabase project in memory, its auth server and its tables, behind the real gateway. Every request the gateway sends
+ * A Supabase project in memory, its auth server and its tables, behind the real gateway. The key records
+ * are in `account_vaults`, with the rules of the real table. Every request the gateway sends
  * is recorded here and none reaches a network. What a client that only reads may send is a
  * list: a request that is not on it is a violation, is refused, and shows in [violations].
  * A test that means to write sets [writesAllowed], and one about deletion [deletionAllowed].
  */
 class RecordingServer(vararg accounts: AccountVector) {
-    class Account(val userId: String, var metadata: JsonObject) {
+    class Account(val userId: String, stored: JsonObject) {
+        private val isSetUp = "encryption_salt" in stored
+
+        /**
+         * `user_metadata`. For an account that is set up it holds what migration B leaves there, so a
+         * client that still reads its keys here opens nothing.
+         */
+        var metadata = if (isSetUp) MovedMarker.fields else stored
+
+        /** Its row in `account_vaults`, or null. Setting `data` is another device's write: the revision moves. */
+        var vault: JsonObject? = stored.takeIf { isSetUp }
+            set(value) {
+                field = value
+                revision++
+            }
+        var revision = 1L
+            private set
+
+        internal fun write(data: JsonObject, isInsert: Boolean) {
+            if (isInsert) revision = 0
+            vault = data
+        }
+
         /** How it signs in, as the auth server says. */
         var provider = "email"
 
@@ -109,7 +138,7 @@ class RecordingServer(vararg accounts: AccountVector) {
 
     fun account(name: String) = accounts.getValue(name)
 
-    /** How the next requests with this [line], or for this table, are answered, in order. */
+    /** How the next requests with this [line], or for this table, or [WRITE_VAULT], are answered, in order. */
     @Synchronized
     fun script(line: String, vararg replies: Scripted) {
         scripts.getOrPut(line, ::ArrayDeque).addAll(replies)
@@ -159,7 +188,9 @@ class RecordingServer(vararg accounts: AccountVector) {
             (content as? TextContent)?.text.orEmpty(),
         ).also {
             recorded += it
-            val isAllowed = it.line in READ_ONLY || it.table in TABLES || (writesAllowed && it.line == PUT_USER) ||
+            // Into `user_metadata` goes the marker, and nothing else ever.
+            val isVaultWrite = it.isVaultWrite || (it.line == PUT_USER && it.body == """{"data":${MovedMarker.fields}}""")
+            val isAllowed = it.line in READ_ONLY || it.table in TABLES || (writesAllowed && isVaultWrite) ||
                 (deletionAllowed && (it.line in DELETION || it.line.startsWith(DELETION_STATUS))) ||
                 (onTableWrite != null && it.isTableWrite)
             if (!isAllowed) violations += it.line
@@ -169,14 +200,15 @@ class RecordingServer(vararg accounts: AccountVector) {
     @Synchronized
     private fun answer(request: Recorded): Pair<Int, JsonElement> {
         if (request.line in violations) return error(403, "violation", "refused by the recorder")
-        return when (val script = scripts[request.table ?: request.line]?.removeFirstOrNull()) {
+        return when (val script = scripts[if (request.isVaultWrite) WRITE_VAULT else request.table ?: request.line]?.removeFirstOrNull()) {
             is Scripted.Reply -> error(script.status, script.code, script.message)
             Scripted.NoConnection -> throw IOException("no connection to $HOST")
             Scripted.LoseTheAnswer -> {
                 serve(request)
                 throw IOException("the answer was lost")
             }
-            Scripted.PretendOnly -> 200 to JsonObject(emptyMap())
+            // A write that changed no row, as far as the answer says.
+            Scripted.PretendOnly -> 200 to if (request.isVaultWrite) JsonArray(emptyList()) else JsonObject(emptyMap())
             null -> serve(request)
         }
     }
@@ -221,9 +253,57 @@ class RecordingServer(vararg accounts: AccountVector) {
             else -> when {
                 bearer == null -> error(401, "PGRST301", "JWT expired")
                 request.isTableWrite -> checkNotNull(onTableWrite)(request)
+                request.isVaultWrite -> writeVault(bearer, request, body)
+                request.table == VAULTS -> {
+                    val query = Url("https://$HOST${request.line.removePrefix("GET ")}").parameters
+                    check(query.names() == setOf("select", "user_id") && query["select"] == VAULT_ROW)
+                    // RLS shows an account its own row only.
+                    200 to JsonArray(listOfNotNull(vaultRow(bearer).takeIf { query["user_id"] == "eq.${bearer.userId}" }))
+                }
                 else -> 200 to JsonArray(rows(bearer.tables[request.table].orEmpty(), request.line))
             }
         }
+    }
+
+    private fun vaultRow(account: Account) = account.vault?.let {
+        JsonObject(mapOf("user_id" to JsonPrimitive(account.userId), "data" to it, "revision" to JsonPrimitive(account.revision)))
+    }
+
+    /** `add_account_vaults.sql`: the column grants, the two triggers, the check and the primary key, in Postgres's order. */
+    private fun writeVault(account: Account, request: Recorded, body: JsonObject): Pair<Int, JsonElement> {
+        fun refused(message: String) = error(400, "23514", "account_vaults: $message")
+        val (method, address) = request.line.split(" ", limit = 2)
+        val query = Url("https://$HOST$address").parameters
+        check(query["select"] == VAULT_ROW)
+        val isInsert = method == "POST"
+        if (!(if (isInsert) setOf("data") else setOf("data", "revision")).containsAll(body.keys)) return error(403, "42501", "permission denied for table account_vaults")
+        val stored = account.vault
+        val sent = body["data"] as? JsonObject
+        val salt = sent?.get("encryption_salt")?.let { (it as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.content }
+        val hasShape = sent != null && !salt.isNullOrEmpty() && salt != MovedMarker.SALT && sent.toString().length <= 16_384
+        if (isInsert) {
+            check(query.names() == setOf("select"))
+            if (stored == null && MovedMarker.saysSetUp(account.metadata)) return refused("this account already has a key in user_metadata")
+            if (!hasShape) return refused("account_vaults_shape")
+            if (stored != null) return error(409, "23505", "duplicate key value violates unique constraint \"account_vaults_pkey\"")
+        } else {
+            check(query.names() == setOf("select", "user_id", "revision")) { "an update names the revision it read" }
+            // Not the reader's own row, or not the revision it read: no row matches.
+            if (stored == null || query["user_id"] != "eq.${account.userId}" || query["revision"] != "eq.${account.revision}") return 200 to JsonArray(emptyList())
+            if (body["revision"]?.jsonPrimitive?.longOrNull != account.revision + 1) return refused("stale revision")
+            val before = stored["vault"] as? JsonObject
+            val after = sent?.get("vault") as? JsonObject
+            if (before != null && after == null) return refused("the vault cannot be removed")
+            fun counter(vault: JsonObject?, name: String) =
+                ((if (name == "recoveryVersion") vault?.get("recoveryWrap") as? JsonObject else vault)?.get(name) as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull
+            for (name in listOf("wrapVersion", "keyCheckVersion", "recoveryVersion")) {
+                val old = counter(before, name) ?: continue
+                if ((counter(after, name) ?: -1) < old) return refused("$name cannot go down")
+            }
+            if (!hasShape) return refused("account_vaults_shape")
+        }
+        account.write(checkNotNull(sent), isInsert)
+        return (if (isInsert) 201 else 200) to JsonArray(listOfNotNull(vaultRow(account)))
     }
 
     /** PostgREST for the pull's queries. An unknown parameter fails the test. */
@@ -341,6 +421,14 @@ class RecordingServer(vararg accounts: AccountVector) {
         const val REFRESH = "POST /auth/v1/token?grant_type=refresh_token"
         const val GET_USER = "GET /auth/v1/user"
         const val PUT_USER = "PUT /auth/v1/user"
+        const val VAULTS = "account_vaults"
+        private const val VAULT_ROW = "user_id,data,revision"
+
+        /** The read of [account]'s row. */
+        fun readVault(account: AccountVector) = "GET /rest/v1/$VAULTS?select=$VAULT_ROW&user_id=eq.${account.userId}"
+
+        /** For [script]: a setup, or a change to the key records. */
+        const val WRITE_VAULT = "a write to account_vaults"
         const val LOGOUT = "POST /auth/v1/logout?scope=global"
         const val EMAIL = "a@example.test"
         const val EMAILED_CODE = "123456"
@@ -351,13 +439,13 @@ class RecordingServer(vararg accounts: AccountVector) {
         /** With the user's id after it. */
         const val DELETION_STATUS = "GET /rest/v1/account_deletion_requests?select=*&user_id=eq."
         private val DELETION = setOf(CONFIRM, REQUEST_DELETION, CANCEL_DELETION)
-        private val TABLES = setOf("notes", "tags", "note_tags", "schema_version", "note_shares")
+        private val TABLES = setOf("notes", "tags", "note_tags", "schema_version", "note_shares", VAULTS)
         private val READ_ONLY = setOf(SIGN_IN, EXCHANGE, REFRESH, GET_USER, LOGOUT)
     }
 }
 
 class MemoryStorage(@Volatile var text: String? = null) : SessionStorage {
-    override fun load() = text
+    override fun load() = text?.let(Unsealed::Text) ?: Unsealed.Nothing
     override fun save(text: String) {
         this.text = text
     }
@@ -375,6 +463,8 @@ fun CoroutineScope.appSession(
     oauthRequest: OAuthRequestStore = MemoryOAuthRequestStore(),
     accountData: () -> AccountData? = { null },
     keyRecords: KeyRecordStorage? = null,
+    biometrics: BiometricStore? = null,
 ) = AppSession(
-    gateway, this, unlock::unlock, now, { vaultDerivation }, oauthRequest = oauthRequest, keyRecords = keyRecords, accountData = accountData,
+    gateway, this, unlock::unlock, now, { vaultDerivation },
+    oauthRequest = oauthRequest, biometrics = biometrics, keyRecords = keyRecords, accountData = accountData,
 )

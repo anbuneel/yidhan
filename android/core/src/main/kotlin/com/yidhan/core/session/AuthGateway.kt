@@ -26,12 +26,22 @@ class AuthGatewayException(val reason: Reason, val serverMessage: String = "") :
 
         /** The server answered with an error. */
         SERVER,
+
+        /** A sign-in is stored on this phone, and the Keystore could not open it now. It is not lost. Nothing was sent. */
+        SIGN_IN_NOT_READABLE,
+
+        /**
+         * The server answered, and the account has no row in `account_vaults`, but its `user_metadata`
+         * says that it has a key. It is not a new account: never offer setup, and never use the copy
+         * on this phone in place of this answer.
+         */
+        KEY_NOT_IN_TABLE,
     }
 }
 
 /**
  * What [AppSession] needs from the auth backend. [metadataStore] and
- * [accountSetupStore] are the only ways to write to its metadata. The `supabase` module implements it; tests use a fake.
+ * [accountSetupStore] are the only ways to write the account's key records. The `supabase` module implements it; tests use a fake.
  */
 interface AuthGateway {
     /**
@@ -51,22 +61,32 @@ interface AuthGateway {
      * Refreshes the session when it has expired. A refresh the server refuses clears the
      * session and throws [AuthGatewayException.Reason.SESSION_REJECTED]. Passing trouble (no
      * connection, a timeout, a rate limit, a server error) keeps the session and returns its
-     * user, so the app can show the unlock screen; unlocking reads the server anyway.
+     * user, so the app can show the unlock screen; unlocking reads the server anyway. A stored
+     * session that cannot be opened now throws [AuthGatewayException.Reason.SIGN_IN_NOT_READABLE].
      */
     suspend fun restoreSession(): SignedInUser?
 
     /**
      * A store for one run of a vault procedure (the migration, the key-check upgrade, the
-     * re-wrap), for [userId] only. It asks [mayWrite] immediately before it sends the write, and
-     * sends nothing if the answer is no.
+     * re-wrap, a recovery key), for [userId] only. It asks [mayWrite] immediately before it sends the
+     * write, and sends nothing if the answer is no.
      */
     fun metadataStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean): AccountMetadataStore
 
     /**
      * The same, for one new-account setup. The only store that may write `encryption_salt` and
-     * `encryption_version`, and only into an account that has neither a salt nor a vault.
+     * `encryption_version`, and only as the account's first row.
      */
     fun accountSetupStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean): AccountMetadataStore
+
+    /**
+     * Leaves [com.yidhan.core.vault.MovedMarker] in [userId]'s `user_metadata`, if it holds no key field.
+     * An app from before the table then never takes the account for a new one and makes a second key.
+     *
+     * Call it only once the account's row is stored: the database refuses to set up an account that has
+     * a salt there. Never throws. The next passphrase unlock calls it again.
+     */
+    suspend fun markMetadataMoved(userId: LowercaseUuid)
 
     /** The deletion request, its proof and its cancel. */
     val deletion: AccountDeletionGateway

@@ -89,7 +89,6 @@ private fun SessionScreen(
             )
         }
         SessionState.Screen.SET_UP -> SetupRoot(session.setup, session.writesStarterNotes, onSignOut = { session.requestSignOut() })
-        SessionState.Screen.NEEDS_WEB_SETUP -> NeedsWebSetupScreen(onSignOut = { session.requestSignOut() })
         SessionState.Screen.LOCKED -> if (state.usesRecoveryKey) {
             BackHandler { session.usePassphrase() }
             val notice = (state.unlockNotice as? UnlockNotice.Message)?.text

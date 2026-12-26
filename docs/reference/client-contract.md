@@ -104,16 +104,87 @@ cannot read, or loses access to data it could read.
 - Five wrong passphrases in a row close the passphrase form for one minute, counted by
   user. A wrong recovery key does not count.
 
+**The vault table**
+
+An account's key records are one row in `account_vaults`: `encryption_salt`, the three
+`encryption_key_check` fields, `encryption_version` and `vault`, under those names, in the JSON column
+`data`, with a `revision` beside it. The reasons are in
+`docs/plans/2026-12-21-vault-table-design.md`, and the database's own rules in
+`supabase/migrations/add_account_vaults.sql`. The web (`vaultStore.ts`, `vaultWrites.ts`,
+`vaultMarker.ts`) and Android (`SupabaseMetadataStore.kt`) use the table. The iPhone still uses
+`user_metadata` until its part ships, and then follows this section too. Each app needs
+`schema_version` 2.
+
+*Reading*
+
+Ask for the row: `account_vaults?select=user_id,data,revision&user_id=eq.<user>`. Only when the answer
+is "no row", ask the auth server too (`getUser`), with the same session. There are four answers:
+
+| The server says | It means | The app |
+|---|---|---|
+| A row | Set up | Unlocks from it |
+| No row, and `user_metadata` holds neither an `encryption_salt` nor a `vault` | Not set up | Shows setup |
+| No row, and `user_metadata` holds either of them, the marker below included | It has a key, and not in the table | Never shows setup. Says "Could not reach your account", and to write to us if it keeps happening |
+| Nothing, or an error, to either request | Not known | Never shows setup. No connection is told apart from an error |
+
+- Any value but a missing one or `null` in those two fields counts, an empty text too. The database's
+  insert trigger asks the same.
+- A row with no salt, with the marker as its salt or with no revision is an error, not a new account.
+- A 401 from the table is a refused token. Its 403 and 404 are about the table, and end no session. The
+  table trusts a token until it runs out, so a session that was ended elsewhere can still read for up to
+  an hour, until the next refresh.
+- On the phones both requests go around "The first contact with the server" below. That contact waits for this
+  read, so a read that waited for it would never end.
+
+*Writing*
+
+- **An update** sends the whole `data` it read with the change merged in, and `revision: n + 1`,
+  filtered on `user_id` and `revision = n`, and asks for the row back. The base is always a read of the
+  row made for this write, never a copy.
+- **No row back** means that this request wrote nothing. Read again. If the row holds what this device
+  sent, its own write landed earlier and lost its answer: done. Otherwise another device won: write
+  nothing, and tell the reader.
+- **No answer at all** is neither "saved" nor "nothing changed". The next try reads first, and
+  recognises its own write.
+- **A setup** is an insert of `data` alone: a client may not send `user_id` or `revision`. `23505` is another
+  device that was first, and `23514` a key in `user_metadata`. Read again, as above.
+- Never an upsert, and never a blind retry.
+- `revision` moves with every write, a new recovery key included. It never says that the passphrase
+  changed, and it is not in the copy on a phone.
+
+*The marker*
+
+- An app from before the table reads a missing salt in `user_metadata` as a new account, and would make a
+  second key. So the app that set the account up leaves a marker there: `encryption_salt: "moved"` and
+  `vault: { "version": 2 }`. Migration B leaves the same one.
+- Write it only once the row is known to be stored: the database refuses to set up an account that has a
+  salt there. Every unlock with the passphrase, online, does it again, for a marker that was lost.
+- First ask `getUser` with one token. Write with that same token, and only if the answer is this user and
+  holds neither field. Nobody waits for it, and a failure shows nothing.
+- `moved` is not a salt. It is never read as key records and never stored as a copy. A phone stores a copy
+  only when the salt is valid base64, which `moved` is not.
+
+*An app that is updated*
+
+- Its last copy of the records came from `user_metadata`. The row began as the same records, so the copy
+  still opens the notes without a connection, and the first contact checks it like any other.
+- If the passphrase was changed in the table since, that contact locks the app and says so.
+- A copy that holds the marker counts as no copy.
+
+*Where the apps differ, on purpose:* when the server says "not set up" and the device still holds a copy,
+the web says that it could not reach the account, and a phone deletes the copy and shows setup.
+
 **Metadata writes**
 
-Account metadata is written by the service procedures, not by the `vaultKey.ts`
-functions alone. Port those procedures and their checks.
+The key records are written by the service procedures, not by the `vaultKey.ts`
+functions alone. Port those procedures and their checks. "Fresh" below is a read of the row, and every
+write follows "The vault table" above.
 
-- Read fresh metadata with `getUser()` immediately before every write. Merge the
+- Read fresh immediately before every write. Merge the
   change into the raw object (`{ ...fresh.raw, ...next }`) so fields this build does
   not know survive. Never decode `vault` into a Codable struct and encode it back, and
-  never write cached metadata.
-- Before writing a re-wrap, compare `vault.wrappedKey` with fresh metadata. If another
+  never write a cached copy.
+- Before writing a re-wrap, compare `vault.wrappedKey` with the fresh row. If another
   device changed it, stop and say so (`recoveryKit.ts`).
 - A re-wrap is one write: the new wrap, `wrapVersion` and `keyCheckVersion` each up by
   one, **the recovery wrap carried over** (`rewrapVault` returns a vault without it),
@@ -132,9 +203,6 @@ functions alone. Port those procedures and their checks.
   because another device finished first. Confirm the recovery wrap reopens to `K`.
   Write `encryption_salt`, `retiredLegacyKeyCheck`, `encryption_version: 1` and the
   vault with its recovery wrap in one write, then read back.
-- Roadmap #136 moves the vault out of `user_metadata` into a table. iOS reads and
-  writes the vault through one adapter, so the move changes one file. The order of
-  #136 against the first App Store build is open question 4, decided before 169.
 
 **The copy of the key records**
 
@@ -158,15 +226,17 @@ reads the vault from its own table, it keeps a local copy by the rules in
 
 *When it changes*
 
-- Every read of the account that the server answers replaces it. If the account is not set up, it is
-  deleted. An answer to a read that began before a newer one, or before the last write was answered, is
-  not kept: it may hold what was there before the write.
-- It is deleted right before any write of account metadata is sent. The write waits until it is off the
-  disk, since the app can end at any moment. Whether the write may still go is asked after that. The
-  read-back stores the new one.
-- It is deleted by a sign-out, an account deletion, a session the server refuses, a lost sign-in, and
-  the check below. A lock and an auto-lock keep it. A stored sign-in that cannot be read right now is
-  not a lost one.
+- Every read of the account's row replaces it, and it is built from the row only. If the account is not
+  set up, it is deleted. If the account has a key and not in the table, it is neither used nor replaced.
+  An answer to a read that began before a newer one, or before the last write was answered, is not kept:
+  it may hold what was there before the write.
+- It is deleted right before any insert or update of the row is sent. The marker is not such a write.
+  The write waits until the copy is off the disk, since the app can end at any moment. Whether the write
+  may still go is asked after that. The read-back stores the new one.
+- It is deleted by a sign-out, an account deletion, a session the server refuses, a lost sign-in, a
+  sign-in as someone else, and the check below. A lock and an auto-lock keep it. A stored sign-in that
+  cannot be read right now is not a lost one: show sign-in, and delete neither the copy nor the Face ID or
+  fingerprint key.
 - When it cannot be encrypted or written, the old one still goes. A copy that could not be deleted is
   not used.
 - The iPhone's Keychain outlives the app, so the first launch after an install deletes it.

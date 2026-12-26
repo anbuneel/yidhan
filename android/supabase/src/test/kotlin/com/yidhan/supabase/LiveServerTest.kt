@@ -1,6 +1,7 @@
 package com.yidhan.supabase
 
 import com.yidhan.core.library.noteId
+import com.yidhan.core.session.AuthGatewayException
 import com.yidhan.core.store.TestAccountSetting
 import com.yidhan.core.sync.LiveEvent
 import com.yidhan.core.sync.SessionEndedException
@@ -116,6 +117,18 @@ class LiveServerTest {
         assertFailsWith<SessionEndedException> { live().events().first() }
         server.gateway(storage).signIn(other.name, PASSWORD)
         assertFailsWith<VaultProcedureException> { live().events().first() }
+        assertEquals(emptyList(), far.fromPhone)
+    }
+
+    @Test
+    fun `no socket opens while the account cannot be asked about`() = runTest {
+        server.gateway(storage).signIn(account.name, PASSWORD)
+        val sessions = AuthSessions(AuthApi(CONFIGURATION, server.engine), storage) { server.nowSeconds }
+        sessions.beforeRequests = { throw AuthGatewayException(AuthGatewayException.Reason.NETWORK) }
+        var sockets = 0
+        val live = SupabaseLiveServer({ body -> sockets++; body(far) }, SyncRequests(sessions, account.userId))
+        assertTrue(assertFailsWith<SyncFailureException> { live.events().first() }.failure.noAnswer)
+        assertEquals(0, sockets)
         assertEquals(emptyList(), far.fromPhone)
     }
 

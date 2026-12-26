@@ -39,6 +39,9 @@ class SchemaGuardTest {
     // Where it must
 
     @Test
+    fun `this build needs the table of the key records`() = assertEquals(2, SchemaGuard.REQUIRED_VERSION)
+
+    @Test
     fun `refuses writes when the client is ahead of the database`() =
         assertEquals(DatabaseBehind(2, 3), classify(Version(2), 3))
 

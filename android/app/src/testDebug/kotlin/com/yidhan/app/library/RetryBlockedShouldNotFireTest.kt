@@ -4,6 +4,7 @@ import com.yidhan.core.library.LibraryState
 import com.yidhan.core.library.noteId
 import com.yidhan.core.session.UnsentWork
 import com.yidhan.core.sync.BlockedReason
+import com.yidhan.core.sync.SchemaGuard
 import com.yidhan.core.sync.SchemaVersionRead
 import com.yidhan.core.sync.SyncLine
 import com.yidhan.core.sync.SyncLine.Retry
@@ -165,7 +166,7 @@ class RetryBlockedShouldNotFireTest {
         app.pass()
         assertEquals(0L to 1L, counts)
         // The refresh that finds it up to date sends it.
-        app.schema = SchemaVersionRead.Version(1)
+        app.schema = SchemaVersionRead.Version(SchemaGuard.REQUIRED_VERSION)
         app.wait { notes.refresh() }
         app.until { counts == 0L to 0L }
         assertEquals(SyncLine.Hidden, line)

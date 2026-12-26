@@ -9,6 +9,7 @@ import com.yidhan.core.library.LibraryState
 import com.yidhan.core.library.ServerNoteRow
 import com.yidhan.core.library.noteId
 import com.yidhan.core.session.SessionState.Screen
+import com.yidhan.core.sync.SchemaGuard
 import com.yidhan.core.sync.SchemaVersionRead
 import com.yidhan.core.vault.webAccount
 import com.yidhan.store.SyncStatus
@@ -168,7 +169,7 @@ class SyncByItselfTest {
         app.wait { app.session.start().join() }
         assertFalse(send())
         assertEquals(emptyList(), server.writes)
-        app.schema = SchemaVersionRead.Version(1)
+        app.schema = SchemaVersionRead.Version(SchemaGuard.REQUIRED_VERSION)
         assertTrue(send())
         assertEquals(listOf("insert ${noteId(1)}"), server.writes)
     }
