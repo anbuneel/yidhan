@@ -41,7 +41,7 @@ sealed interface FadedNotes {
 /**
  * Pin, tags, trash and delete, for the screens of an account that may edit (`NoteActions.swift`).
  *
- * Each change is one call of [SyncedNotes.change], and nothing waits for the network. A note in
+ * Each change is one call of [SyncedNotes.change], or of [SyncedNotes.changeMany] for many notes, and nothing waits for the network. A note in
  * conflict can be changed too, as on the web, and stays in conflict. Only a delete for good asks about
  * the conflict instead. For an account that may not
  * edit no store is open, so a change does nothing but say that it was not saved. Its screens
@@ -66,18 +66,20 @@ class NoteActions internal constructor(private val notes: SyncedNotes, private v
     private fun change(note: LowercaseUuid?, otherwise: String = NoteActionCopy.NOT_SAVED, body: (LocalNoteDatabase) -> Unit): String? = try {
         notes.change(note, body)
         null
-    } catch (refused: ChangeRefusedException) {
-        when (refused.reason) {
+    } catch (error: Exception) {
+        problem(error, otherwise)
+    }
+
+    private fun problem(error: Exception, otherwise: String): String = when (error) {
+        is ChangeRefusedException -> when (error.reason) {
             ChangeRefusedException.Reason.TAG_NAME_EMPTY -> TagCopy.problem(TagNameProblem.EMPTY)
             ChangeRefusedException.Reason.TAG_NAME_TOO_LONG -> TagCopy.problem(TagNameProblem.TOO_LONG)
             ChangeRefusedException.Reason.TAG_NAME_TAKEN -> TagCopy.problem(TagNameProblem.TAKEN)
             ChangeRefusedException.Reason.NOTE_IN_CONFLICT -> NoteActionCopy.DELETE_IN_CONFLICT
             else -> otherwise
         }
-    } catch (refused: LocalStoreException) {
-        if (refused.reason == LocalStoreException.Reason.DATABASE_BEHIND) LibraryCopy.EDITING_OFF else otherwise
-    } catch (_: Exception) {
-        otherwise
+        is LocalStoreException -> if (error.reason == LocalStoreException.Reason.DATABASE_BEHIND) LibraryCopy.EDITING_OFF else otherwise
+        else -> otherwise
     }
 
     /** Says what went wrong, or [done]. */
@@ -119,11 +121,19 @@ class NoteActions internal constructor(private val notes: SyncedNotes, private v
 
     /** The notes the reader was asked about, and no other. Those in conflict stay, and the first one's conflict opens. */
     fun deletePermanently(ids: List<LowercaseUuid>) {
-        var inConflict = emptyList<LowercaseUuid>()
-        val problem = change(null, NoteActionCopy.DELETE_ALL_FAILED) { inConflict = it.deletePermanently(ids, now()) }
-        val asks = problem == null && inConflict.isNotEmpty()
-        if (asks && notes.askAbout(inConflict.first())) return
-        tell(problem ?: NoteActionCopy.DELETE_IN_CONFLICT.takeIf { asks }, Notice(NoteActionCopy.ALL_DELETED))
+        scope.launch {
+            val problem = try {
+                val inConflict = notes.changeMany({ it.deletePermanently(ids, now()) })
+                if (inConflict.isNotEmpty() && notes.askAbout(inConflict.first())) return@launch
+                NoteActionCopy.DELETE_IN_CONFLICT.takeIf { inConflict.isNotEmpty() }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                problem(error, NoteActionCopy.DELETE_ALL_FAILED)
+            }
+            // Behind a lock nobody is told.
+            if (notes.held() != null) tell(problem, Notice(NoteActionCopy.ALL_DELETED))
+        }
     }
 
     // Tags. Each returns what to say in its dialog, or null when it is done.

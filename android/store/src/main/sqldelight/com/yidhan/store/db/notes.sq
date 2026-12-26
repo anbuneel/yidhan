@@ -45,12 +45,13 @@ CREATE INDEX notes_updatedAt ON notes (updatedAt);
 byId:
 SELECT * FROM notes WHERE id = ?;
 
+-- The ids alone, here and below: whoever reads the rows reads them one by one (libraryRows).
 inLibrary:
-SELECT * FROM notes WHERE deletedAt IS NULL;
+SELECT id FROM notes WHERE deletedAt IS NULL;
 
 -- The trash, without the notes deleted before :since.
 faded:
-SELECT * FROM notes WHERE deletedAt >= :since ORDER BY deletedAt DESC, id;
+SELECT id FROM notes WHERE deletedAt >= :since ORDER BY deletedAt DESC, id;
 
 -- A note this device made: no server has seen it.
 insertNew:
@@ -61,6 +62,20 @@ INSERT INTO notes (
   :id, :userId, :now, :now, :now, 'pending',
   :encryptedPayload, :encryptionIv, :encryptionVersion, :contentHash
 );
+
+-- A note from a backup. It is new here too, and keeps its own dates.
+insertRestored:
+INSERT INTO notes (
+  id, userId, pinned, createdAt, updatedAt, localUpdatedAt, syncStatus,
+  encryptedPayload, encryptionIv, encryptionVersion, contentHash
+) VALUES (
+  :id, :userId, :pinned, :createdAt, :updatedAt, :now, 'pending',
+  :encryptedPayload, :encryptionIv, :encryptionVersion, :contentHash
+);
+
+-- For a restore: which notes are here already. One in conflict can still lose these words.
+hashesInLibrary:
+SELECT id, contentHash, createdAt FROM notes WHERE deletedAt IS NULL AND syncStatus <> 'conflict';
 
 -- A note in conflict stays in conflict.
 updateText:

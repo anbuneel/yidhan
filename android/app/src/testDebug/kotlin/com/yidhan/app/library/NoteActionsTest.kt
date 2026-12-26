@@ -175,8 +175,7 @@ class NoteActionsTest {
         )) {
             actions.notice?.let(actions::dismiss)
             delete()
-            app.until { app.waiting == 0L }
-            assertEquals(noteId(1), app.shown.open?.id)
+            app.until { app.shown.open?.id == noteId(1) && app.waiting == 0L }
             assertIs<NoteView.InConflict>(app.wait { notes.read(noteId(1)) })
             assertEquals("<p>theirs</p>", text(server.notes.getValue(noteId(1))).content)
             assertEquals(setOf(1, 2, 3) - gone, listOf(1, 2, 3).filter { server.notes.containsKey(noteId(it)) }.toSet())
@@ -349,7 +348,7 @@ class NoteActionsTest {
         assertEquals(NoteActionCopy.RESTORED, notice)
         // The question was asked before note 3 came back and note 1 went.
         actions.deletePermanently(listOf(noteId(2), noteId(3), noteId(5)))
-        assertEquals(NoteActionCopy.ALL_DELETED, notice)
+        app.until { notice == NoteActionCopy.ALL_DELETED }
         app.until { faded() == listOf("One") && app.waiting == 0L }
         assertEquals(setOf(noteId(1), noteId(3), noteId(4)), server.notes.keys.toSet())
         // One that is in the library again is not deleted by an old question.

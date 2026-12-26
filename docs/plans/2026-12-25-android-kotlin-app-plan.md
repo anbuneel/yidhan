@@ -279,7 +279,7 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K8-3 | Underline, strikethrough, inline code, highlight, links | Opus, medium | PR | SDK | K8-2 | done, #451 |
 | K8-4 | Quotes, code blocks, rules | Opus, medium | PR | SDK | K8-3 | running |
 | K8-5 | Alignment and long list items | Opus, medium | PR | SDK | K8-4 | todo |
-| K9-1 | Encrypted `.yidhan` backups | Opus, high | PR | SDK | K5-5, K2-3 | running |
+| K9-1 | Encrypted `.yidhan` backups | Opus, high | PR | SDK | K5-5, K2-3 | done, #454 |
 | K9-2 | Markdown export and the full account backup | Opus, medium | PR | SDK | K7-4 | done, #443 |
 | K10-1 | Biometric unlock | Opus, high | PR | device | K3-1 | done, #437 |
 | K11-1 | Data safety answers, device checklist, listing | Sonnet, medium | Direct | cloud | K5-6, K6-4, K7-1, K7-3, K10-1 | todo |

@@ -74,10 +74,10 @@ data class QueueCounts(
     val blockedError: String? = null,
 )
 
-/** `getSyncQueueSnapshot`. */
-fun LocalNoteDatabase.queueCounts(): QueueCounts = tables.transactionWithResult {
+/** `getSyncQueueSnapshot`. The main thread asks, so it is no transaction, which would wait for one that is open. */
+fun LocalNoteDatabase.queueCounts(): QueueCounts {
     fun count(status: QueueStatus) = tables.syncQueueQueries.countByStatus(status).executeAsOne()
-    QueueCounts(count(QueueStatus.PENDING), count(QueueStatus.BLOCKED), tables.syncQueueQueries.lastBlockedError().executeAsOneOrNull()?.lastError)
+    return QueueCounts(count(QueueStatus.PENDING), count(QueueStatus.BLOCKED), tables.syncQueueQueries.lastBlockedError().executeAsOneOrNull()?.lastError)
 }
 
 /** What the server does not have, for the question before a sign-out (`UnsentWorkCount.swift`). */

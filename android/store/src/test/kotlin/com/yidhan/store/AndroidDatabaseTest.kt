@@ -33,6 +33,9 @@ import com.yidhan.store.sync.tagCreate
 import com.yidhan.store.sync.tagId
 import com.yidhan.store.sync.value
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -158,6 +161,28 @@ class AndroidDatabaseTest {
         assertEquals(2, sync().processed)
         assertEquals(emptyMap(), server.notes + server.tags)
         assertTrue(store.addStarterNotes(emptyList()))
+    }
+
+    /** On Android's own connections: a pull, a restore and a long read must not hold up what the main thread reads. */
+    @Test
+    fun `a read does not wait for a transaction on another thread`() = open().use { store ->
+        store.apply(fakeWrite("T", "<p>1</p>", isNew = true))
+        val (inside, read) = CountDownLatch(1) to CountDownLatch(1)
+        val writer = thread {
+            store.tables.transaction {
+                store.tables.notesQueries.setPinned(true, 5, noteOne.value)
+                inside.countDown()
+                check(read.await(20, TimeUnit.SECONDS)) { "the read waited for the transaction" }
+            }
+        }
+        inside.await()
+        assertEquals(false, store.libraryRows().notes.single().pinned)
+        assertEquals(1, store.queueCounts().pending)
+        assertEquals(1, store.libraryRows(noteOne).notes.size)
+        store.tagRows()
+        assertEquals(1L, read.count.also { read.countDown() })
+        writer.join()
+        assertEquals(true, store.libraryRows().notes.single().pinned)
     }
 
     /** The queries of a pull, the same way. */

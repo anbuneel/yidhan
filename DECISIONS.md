@@ -57,6 +57,27 @@ asks for ever. Only the button, as on the web and the iPhone.
 
 ---
 
+## 2026-12-26 — On Android, restoring the same backup twice adds nothing the second time
+
+**Status:** Active
+
+**Why:** A `.yidhan` file holds no note ids, so the web and the iPhone add every note again on each
+restore. The plan session for Android backups (K9-1) asked that the same file restored twice makes
+no duplicates.
+
+**Decision:** The Android restore leaves out a note that is already here: the same title and content,
+by content hash, and the same creation time when the file gives one. A note here that is locked, in
+the trash or in conflict does not count, because the restored one may be the only copy that can be
+read. Each note here stands for one note of the file, so two equal notes in a file restore as two.
+Everything else is as on the web and the iPhone: a restored note is always a new one, and nothing
+here is replaced.
+
+**Rejected:** Matching by title or date alone, which could leave out words that are nowhere else.
+Ids derived from the content, which would bring back a note deleted on another device under its old id.
+
+**Cost accepted:** The clients differ. A note edited since the backup comes back beside the edited
+one. So does a note whose stored HTML the import sanitizer changes, the first time only.
+
 ## 2026-12-26 — On Android, a sign-out deletes unsent notes only when the reader has said so
 
 **Status:** Active

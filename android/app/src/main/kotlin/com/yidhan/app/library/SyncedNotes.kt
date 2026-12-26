@@ -503,10 +503,27 @@ class SyncedNotes(
         // Behind a lock nothing is written, whoever's store is still open.
         if (store == null || store.userId != keys.userId) throw LocalStoreException(LocalStoreException.Reason.WRONG_USER)
         val result = body(store)
+        changed(note)
+        return result
+    }
+
+    /**
+     * As [change], for a change of many rows, which would hold up the main thread. [body] runs where the
+     * disk is read. Make it one transaction: a lock can come while it runs. When it does, or the caller is
+     * cancelled, [onDone] does not run. It is told the result before anything else happens.
+     */
+    internal suspend fun <R> changeMany(body: (LocalNoteDatabase) -> R, onDone: (R) -> Unit = {}): R {
+        val store = openStore ?: throw LocalStoreException(LocalStoreException.Reason.WRONG_USER)
+        val result = withContext(work) { body(store) }
+        onDone(result)
+        if (openStore === store) changed(note = null)
+        return result
+    }
+
+    private fun changed(note: LowercaseUuid?) {
         storeChanged()
         library?.changedHere(note)
         send()
-        return result
     }
 
     /** The store of the account whose vault is open, for reading. */

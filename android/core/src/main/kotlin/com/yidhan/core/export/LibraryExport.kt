@@ -3,6 +3,7 @@ package com.yidhan.core.export
 import com.yidhan.core.export.WebJson.appendJson
 import com.yidhan.core.library.LibraryNote
 import com.yidhan.core.library.LibraryTag
+import java.io.ByteArrayOutputStream
 import java.io.OutputStream
 import java.text.Collator
 import java.time.Instant
@@ -21,6 +22,11 @@ class ExportFile internal constructor(
     val size: Int = chunks.sumOf { it.size }
 
     fun writeTo(out: OutputStream) = chunks.forEach(out::write)
+
+    internal fun bytes(): ByteArray = ByteArrayOutputStream(size).also(::writeTo).toByteArray()
+
+    /** The same file with other [bytes] in it. */
+    internal fun with(bytes: ByteArray, mimeType: String) = ExportFile(name, mimeType, noteCount, isOverSizeLimit, listOf(bytes))
 }
 
 /** An export's files, and what was left out. */

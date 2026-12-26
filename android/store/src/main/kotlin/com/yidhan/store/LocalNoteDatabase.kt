@@ -193,6 +193,12 @@ class LocalNoteDatabase internal constructor(
     }
 
     private object Callback : AndroidSqliteDriver.Callback(NoteTables.Schema) {
+        /** So that a read has a connection of its own, and does not wait for a transaction. */
+        override fun onConfigure(db: SupportSQLiteDatabase) {
+            super.onConfigure(db)
+            db.enableWriteAheadLogging()
+        }
+
         override fun onDowngrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) =
             throw LocalStoreException(LocalStoreException.Reason.NEWER_SCHEMA)
 

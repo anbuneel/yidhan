@@ -41,7 +41,7 @@ class FeaturesMeetTest {
     private inner class Readers(private val harness: SessionHarness, var rows: () -> PulledRows) {
         var pulls = 0
         val library = Library(harness.session, { rows().also { pulls++ } }, harness.scope)
-        val exports = ExportController(library, harness.scope, account = null)
+        val exports = ExportController(library, harness.scope, account = null, { error("no backup here") })
 
         fun assertEmpty(message: String? = null) {
             assertEquals(LibraryState.Idle, library.state.value, message)

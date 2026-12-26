@@ -56,8 +56,8 @@ internal fun LocalNoteDatabase.setRefused(now: Long) {
 }
 
 /**
- * How long a pull keeps the database to itself. Android's SQLite has one connection here, so a save, a
- * tap on a pin and a read of one note on the main thread wait for whatever transaction is open.
+ * How long a pull keeps other writes out. A save and a tap on a pin, on the main thread, wait for
+ * whatever transaction is open. Reads do not (`LocalNoteDatabase.Callback`).
  */
 internal const val PULL_STEP_NANOS = 8_000_000L
 
