@@ -38,6 +38,14 @@ class HtmlSanitizerTest {
         }
     }
 
+    /** So a list or a paste written on the phone goes through an export and an import as it is. */
+    @Test
+    fun `a note Android's editor wrote is not changed`() {
+        val written = fixture("kotlin-note-html.json").list("cases")
+        assertTrue(written.any { "<li>" in it.text("html") })
+        for (case in written) assertEquals(case.text("html"), HtmlSanitizer.sanitize(case.text("html")), case.text("name"))
+    }
+
     /** Not in the shared fixture. Each output is what the web's `sanitizeHtml` gave. */
     @Test
     fun `the start of the page, a noscript and odd attribute values are read as the web reads them`() {

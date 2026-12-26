@@ -1,7 +1,14 @@
 package com.yidhan.supabase
 
+import com.yidhan.core.export.ExportController
+import com.yidhan.core.export.ExportFormat
+import com.yidhan.core.export.ExportState
+import com.yidhan.core.library.Library
+import com.yidhan.core.library.LibraryRows
 import com.yidhan.core.library.noteId
+import com.yidhan.core.library.toJson
 import com.yidhan.core.session.AuthGatewayException
+import com.yidhan.core.store.TestAccountSetting
 import com.yidhan.core.vault.VaultProcedureException
 import com.yidhan.core.vault.webAccount
 import com.yidhan.supabase.RecordingServer.Companion.EMAIL
@@ -9,6 +16,7 @@ import com.yidhan.supabase.RecordingServer.Companion.GET_USER
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -75,6 +83,39 @@ class AccountExportReaderTest {
         val before = server.lines
         assertFailsWith<VaultProcedureException> { gateway.accountExportReader.read(other.userId) }
         assertEquals(before, server.lines)
+    }
+
+    /** The account may edit here, so the app holds a writer and the server would take a write. */
+    @Test
+    fun `no export writes, and every read is the user's own, even where notes can be written`() = runBlocking {
+        val server = server(
+            "notes" to LibraryRows(account).two().notes.map { it.toJson() },
+            "tags" to listOf(tag(1)),
+            "note_shares" to listOf(letter(1, "2026-12-01T09:00:00+00:00")),
+        ).apply { onTableWrite = { error("a write: ${it.line}") } }
+        val gateway = server.gateway()
+        assertNotNull(gateway.noteWriteServer(account.userId, TestAccountSetting(account.userId)))
+        val session = appSession(gateway)
+        val library = Library(session, gateway.notePuller, this)
+        val exports = ExportController(library, this, gateway.accountExportReader)
+        session.start().join()
+        session.signIn(account.name, PASSWORD).join()
+        session.unlock(account.passphrase.toCharArray()).join()
+        library.load().join()
+        val before = server.requests.size
+        for (format in ExportFormat.entries) {
+            exports.prepare(format)?.join()
+            assertEquals(2, assertIs<ExportState.Ready>(exports.state.value, "$format").export.noteCount)
+        }
+        val sent = server.requests.drop(before)
+        // Only the full backup asks for anything.
+        assertEquals(listOf(null, "tags", "note_shares"), sent.map { it.table })
+        for (request in sent) {
+            assertTrue(request.line.startsWith("GET ") && request.body.isEmpty(), request.line)
+            assertEquals("Bearer access-1", request.authorization, request.line)
+            assertTrue(request.line == GET_USER || "&user_id=eq.${account.userId}&" in request.line, request.line)
+        }
+        assertEquals(emptyList(), server.violations)
     }
 
     // The read

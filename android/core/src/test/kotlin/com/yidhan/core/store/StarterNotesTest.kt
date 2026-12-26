@@ -1,8 +1,8 @@
 package com.yidhan.core.store
 
 import com.yidhan.core.crypto.NoteText
-import com.yidhan.core.notehtml.FidelityGate
-import com.yidhan.core.notehtml.FidelityResult
+import com.yidhan.core.editor.NoteOpening
+import com.yidhan.core.editor.openNote
 import com.yidhan.core.session.HeldKeys
 import java.io.File
 import kotlin.test.Test
@@ -40,8 +40,8 @@ class StarterNotesTest {
             assertTrue(note.write.isNew)
             assertEquals(ownUser, note.write.userId)
             assertEquals(NoteText(text.title, text.html), note.write.opened())
-            // In the form the editor stores, so it can be edited. The editor itself has no lists until K4-4.
-            assertIs<FidelityResult.Editable>(FidelityGate.check(text.html))
+            // In the form the editor stores, its list too, so it can be edited.
+            assertIs<NoteOpening.Editable>(openNote(text.html))
         }
     }
 }
