@@ -32,7 +32,7 @@ public enum BiometricSelfCheck {
         let bytes = SymmetricKey(size: SymmetricKeySize(bitCount: 512)).withUnsafeBytes { Array($0) }
         guard let keys = try? MasterKey(bytes: bytes) else { return "store: bad key" }
         defer { keys.wipe() }
-        let info = BiometricItemInfo(format: BiometricItemInfo.currentFormat, userId: userId.value, keyCheckVersion: 1, keyCheck: nil, keyCheckIv: nil)
+        let info = BiometricItemInfo(format: BiometricItemInfo.currentFormat, userId: userId.value, keyCheckVersion: 1)
         do {
             try keychain.store(keys, info: info, for: userId)
         } catch {

@@ -302,9 +302,14 @@ final class HeldReply: @unchecked Sendable {
 final class InMemoryAuthStorage: AuthLocalStorage, @unchecked Sendable {
     private let lock = NSLock()
     private var items: [String: Data] = [:]
+    /// Reads throw while set, as a Keychain does before the first unlock after a restart.
+    var readsFail = false
 
     func store(key: String, value: Data) throws { lock.withLock { items[key] = value } }
-    func retrieve(key: String) throws -> Data? { lock.withLock { items[key] } }
+    func retrieve(key: String) throws -> Data? {
+        if readsFail { throw URLError(.noPermissionsToReadFile) }
+        return lock.withLock { items[key] }
+    }
     func remove(key: String) throws { _ = lock.withLock { items.removeValue(forKey: key) } }
 
     var isEmpty: Bool { lock.withLock { items.isEmpty } }
@@ -354,6 +359,9 @@ final class FakeSupabaseServer: @unchecked Sendable {
     private var heldCodeExchange: HeldReply?
     /// Account deletion (169-5), in `DeletionTestKit.swift`. Guarded by `lock`.
     var deletion = FakeDeletionState()
+    /// While set, no request gets an answer: each fails this way.
+    private var down: URLError.Code?
+    func fail(everyRequestWith code: URLError.Code?) { lock.withLock { down = code } }
 
     /// How the next `PUT /auth/v1/user` is answered.
     enum WriteReply {
@@ -520,6 +528,7 @@ final class FakeSupabaseServer: @unchecked Sendable {
 
     func reply(to request: RecordedRequest) -> Reply {
         lock.withLock {
+            if let down { return .failure(URLError(down)) }
             if request.method == "GET", request.path == "/auth/v1/user" {
                 applyReadChanges()
                 if let failing = failingRead {

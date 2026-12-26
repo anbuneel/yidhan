@@ -56,6 +56,8 @@ final class FakeAuthGateway: AuthGateway, @unchecked Sendable {
         case answer
         case rejectSession
         case network
+        case serverError
+        case cancelled
     }
 
     private let lock = NSLock()
@@ -94,7 +96,58 @@ final class FakeAuthGateway: AuthGateway, @unchecked Sendable {
     private(set) var oauthCount = 0
     private(set) var oauthCancelCount = 0
 
-    var notePuller: (any NotePuller)? { puller }
+    /// The gate the real gateway sends every request through.
+    let gate = RequestGate()
+    var requestGate: RequestGate? { gate }
+    /// What reached the server, in order: "read", "write", and the names given to `request`.
+    private var recordedCalls: [String] = []
+    /// Off: no store for writes, as a gateway that cannot write.
+    var writes = false
+    /// Runs right before a write is sent, after `mayWrite` said yes.
+    var beforeWrite: @Sendable () throws -> Void = {}
+
+    var calls: [String] {
+        get { lock.withLock { recordedCalls } }
+        set { lock.withLock { recordedCalls = newValue } }
+    }
+
+    /// Any other request, as a pull or a send makes it.
+    func request(_ name: String = "request") async throws {
+        try await gate.pass()
+        lock.withLock { recordedCalls.append(name) }
+    }
+
+    var notePuller: (any NotePuller)? { puller.map { GatedPuller(base: $0, gate: gate) } }
+
+    private struct GatedPuller: NotePuller {
+        let base: any NotePuller
+        let gate: RequestGate
+
+        func pull(for userId: LowercaseUUID) async throws -> PulledRows {
+            do { try await gate.pass() } catch is URLError { throw AuthGatewayError.network }
+            return try await base.pull(for: userId)
+        }
+    }
+
+    func metadataStore(for userId: LowercaseUUID, mayWrite: @escaping @Sendable () async -> Bool) -> (any AccountMetadataStore)? {
+        writes ? Store(gateway: self, mayWrite: mayWrite) : nil
+    }
+
+    private struct Store: AccountMetadataStore {
+        let gateway: FakeAuthGateway
+        let mayWrite: @Sendable () async -> Bool
+
+        func readAccount() async throws -> AccountMetadata { try await gateway.read() }
+
+        func writeMetadata(_ patch: [String: JSONValue]) async throws {
+            guard await mayWrite() else { throw VaultProcedureError.discarded }
+            guard let store = gateway.lock.withLock({ gateway.recordedCalls.append("write"); return gateway.signedIn }) else {
+                throw AuthGatewayError.sessionRejected
+            }
+            try gateway.beforeWrite()
+            try await store.writeMetadata(patch)
+        }
+    }
 
     func add(email: String, password: String, store: FakeAccountStore) {
         lock.withLock { accounts[email] = Account(password: password, store: store) }
@@ -174,7 +227,7 @@ final class FakeAuthGateway: AuthGateway, @unchecked Sendable {
 
     private func read() async throws -> AccountMetadata {
         if let gateBeforeRead { await gateBeforeRead.pass() }
-        let number = lock.withLock { readCount += 1; return readCount }
+        let number = lock.withLock { readCount += 1; recordedCalls.append("read"); return readCount }
         if let gate = gateForRead[number] { await gate.pass() }
         let (store, behaviour): (FakeAccountStore?, ReadBehaviour) = lock.withLock {
             (signedIn, behaviourForRead[number] ?? readBehaviour)
@@ -185,6 +238,8 @@ final class FakeAuthGateway: AuthGateway, @unchecked Sendable {
             lock.withLock { signedIn = nil }
             throw AuthGatewayError.sessionRejected
         case .network: throw AuthGatewayError.network
+        case .serverError: throw AuthGatewayError.server(message: "")
+        case .cancelled: throw CancellationError()
         }
         guard let store else { throw AuthGatewayError.sessionRejected }
         let account = try await store.readAccount()
@@ -193,7 +248,22 @@ final class FakeAuthGateway: AuthGateway, @unchecked Sendable {
     }
 }
 
+extension VaultVectors {
+    /// A harness account by this name is the one the web's recovery reset started from: a
+    /// vault with a recovery wrap, whose recovery key and next passphrase are known.
+    static let recoveryAccountName = "recovery-reset"
+}
+
 extension VaultVectors.Account {
+    static var recovery: VaultVectors.Account {
+        let reset = Fixtures.web.vault.procedure("recovery-reset")
+        let attempt = VaultVectors.Attempt(
+            passphrase: reset.oldPassphrase!, passphraseUtf8Hex: "", result: "unlocked", masterKeyHex: reset.masterKeyHex,
+            hasMigration: false, offerRecoveryKey: false, error: nil, writes: []
+        )
+        return VaultVectors.Account(name: VaultVectors.recoveryAccountName, userId: reset.userId, metadata: reset.before, attempts: [attempt])
+    }
+
     /// A fake email for this vector account.
     var email: String { "\(name)@example.invalid" }
     static let password = "fake-password-1"
@@ -207,8 +277,11 @@ extension VaultVectors.Account {
 /// A session over a fake gateway that holds the named vector accounts.
 @MainActor
 struct SessionHarness {
-    let gateway = FakeAuthGateway()
+    let gateway: FakeAuthGateway
     let clock = TestClock()
+    /// Where the copy of the key records goes. Nil: the session keeps none.
+    let keyRecords: FakeKeyRecordStorage?
+    let keyRecordDefaults: BiometricTestDefaults?
     /// Every unlock result the real procedure returned, kept so a test can check that a
     /// key the session dropped was wiped.
     let unlocks = UnlockRecorder()
@@ -218,11 +291,14 @@ struct SessionHarness {
     let accounts: [String: VaultVectors.Account]
     let stores: [String: FakeAccountStore]
 
-    init(accounts names: [String]) {
+    init(accounts names: [String], keyRecords: FakeKeyRecordStorage? = nil) {
+        self.keyRecords = keyRecords
+        gateway = FakeAuthGateway()
+        keyRecordDefaults = keyRecords == nil ? nil : BiometricTestDefaults()
         var accounts: [String: VaultVectors.Account] = [:]
         var stores: [String: FakeAccountStore] = [:]
         for name in names {
-            let account = Fixtures.web.vault.account(name)
+            let account = name == VaultVectors.recoveryAccountName ? .recovery : Fixtures.web.vault.account(name)
             let store = account.store
             accounts[name] = account
             stores[name] = store
@@ -231,8 +307,29 @@ struct SessionHarness {
         self.accounts = accounts
         self.stores = stores
         gateway.puller = puller
-        let unlocks = unlocks
-        session = AppSession(gateway: gateway, now: clock.now) { passphrase, reader in
+        session = Self.makeSession(gateway, clock, unlocks, keyRecords, keyRecordDefaults)
+    }
+
+    /// The same phone after the app's process has ended: a new session over what the phone
+    /// and the server hold. The caller starts it.
+    init(relaunching last: SessionHarness, as name: String) {
+        gateway = last.gateway
+        accounts = last.accounts
+        stores = last.stores
+        keyRecords = last.keyRecords
+        keyRecordDefaults = last.keyRecordDefaults
+        gateway.puller = puller
+        gateway.setSignedIn(last.stores[name])
+        gateway.restore(.success(last.stores[name].map { SignedInUser(id: $0.userId) }))
+        session = Self.makeSession(gateway, clock, unlocks, keyRecords, keyRecordDefaults)
+    }
+
+    private static func makeSession(
+        _ gateway: FakeAuthGateway, _ clock: TestClock, _ unlocks: UnlockRecorder,
+        _ keyRecords: FakeKeyRecordStorage?, _ defaults: BiometricTestDefaults?
+    ) -> AppSession {
+        let copy = keyRecords.map { KeyRecordCopy(storage: $0, defaults: defaults!.defaults) }
+        return AppSession(gateway: gateway, keyRecords: copy, now: clock.now) { passphrase, reader in
             let outcome = try await PassphraseUnlock.unlock(passphrase: passphrase, reader: reader)
             if case .unlocked(let unlocked) = outcome { unlocks.record(unlocked) }
             return outcome
@@ -271,5 +368,51 @@ final class UnlockRecorder: @unchecked Sendable {
 
     var all: [PassphraseUnlock.Unlocked] {
         lock.withLock { recorded }
+    }
+}
+
+/// The copy of the key records in memory, with knobs for a Keychain that fails.
+final class FakeKeyRecordStorage: KeyRecordStorage, @unchecked Sendable {
+    private let lock = NSLock()
+    private var data: Data?
+    private var log: [String] = []
+    var loadFails = false
+    var saveFails = false
+    var deleteFails = false
+    /// Runs before each call, with its name.
+    var before: @Sendable (String) -> Void = { _ in }
+
+    var stored: Data? {
+        get { lock.withLock { data } }
+        set { lock.withLock { data = newValue } }
+    }
+    var text: String? { stored.map { String(decoding: $0, as: UTF8.self) } }
+    var used: [String] {
+        get { lock.withLock { log } }
+        set { lock.withLock { log = newValue } }
+    }
+
+    private func use(_ name: String) {
+        lock.withLock { log.append(name) }
+        before(name)
+    }
+
+    func load() -> Data? {
+        use("load")
+        return loadFails ? nil : stored
+    }
+
+    func save(_ data: Data) -> Bool {
+        use("save")
+        if saveFails { return false }
+        stored = data
+        return true
+    }
+
+    func delete() -> Bool {
+        use("delete")
+        if deleteFails { return false }
+        stored = nil
+        return true
     }
 }

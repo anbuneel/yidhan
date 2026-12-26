@@ -18,7 +18,7 @@ struct SupabaseNotePuller: NotePuller {
     let client: SupabaseClient
     let restURL: URL
     let anonKey: String
-    let urlSession: URLSession
+    let urlSession: GatedSession
     var pageSize = SupabaseNotePuller.defaultPageSize
 
     /// The web's `PAGE_SIZE` (`src/lib/supabase.ts`), and PostgREST's usual row cap.

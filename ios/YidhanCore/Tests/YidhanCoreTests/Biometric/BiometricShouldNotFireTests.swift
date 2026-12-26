@@ -58,8 +58,8 @@ struct BiometricShouldNotFireTests {
         #expect(harness.session.unlockNoticeText == BiometricCopy.needsPassphrase(.faceID))
     }
 
-    @Test func offlineAKeyThatFailsTheStoredKeyCheckUnlocksNothing() async throws {
-        let harness = BiometricHarness(accounts: ["migrated"])
+    @Test func offlineAKeyThatFailsTheKeyCheckOfTheCopyUnlocksNothing() async throws {
+        let harness = BiometricHarness(accounts: ["migrated"], keyRecords: FakeKeyRecordStorage())
         await harness.enrolAndAutoLock("migrated")
         let userId = harness.userId("migrated")
         let info = try #require(harness.keychain.item(for: userId)?.info)
@@ -123,13 +123,13 @@ struct BiometricShouldNotFireTests {
         let keysA = a.masterKey
         let userA = try #require(LowercaseUUID(a.userId))
         let userB = try #require(LowercaseUUID(b.userId))
-        let infoA = BiometricItemInfo(format: 1, userId: userA.value, keyCheckVersion: 1, keyCheck: nil, keyCheckIv: nil)
+        let infoA = BiometricItemInfo(format: 1, userId: userA.value, keyCheckVersion: 1)
         let freshB = AccountMetadata(userId: userB, metadata: b.metadata)
         // A's info presented for B.
-        #expect(BiometricUnlock.decide(keys: keysA, userId: userB, info: infoA, fresh: freshB) == .keyCheckFailed)
+        #expect(BiometricUnlock.decide(keys: keysA, userId: userB, info: infoA, account: freshB) == .keyCheckFailed)
         // B's info, A's key.
-        let infoB = BiometricItemInfo(format: 1, userId: userB.value, keyCheckVersion: 1, keyCheck: nil, keyCheckIv: nil)
-        #expect(BiometricUnlock.decide(keys: keysA, userId: userB, info: infoB, fresh: freshB) == .keyCheckFailed)
+        let infoB = BiometricItemInfo(format: 1, userId: userB.value, keyCheckVersion: 1)
+        #expect(BiometricUnlock.decide(keys: keysA, userId: userB, info: infoB, account: freshB) == .keyCheckFailed)
     }
 
     // MARK: The setting off
@@ -313,7 +313,7 @@ struct BiometricShouldNotFireTests {
     // MARK: Unmigrated accounts
 
     @Test func anItemWithNoVersionNeverUnlocksOnlineOrOffline() async throws {
-        let harness = BiometricHarness(accounts: ["migrated"])
+        let harness = BiometricHarness(accounts: ["migrated"], keyRecords: FakeKeyRecordStorage())
         await harness.enrolAndAutoLock("migrated")
         let userId = harness.userId("migrated")
         let item = try #require(harness.keychain.item(for: userId))
