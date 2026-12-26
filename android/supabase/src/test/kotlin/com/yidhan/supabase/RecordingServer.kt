@@ -1,5 +1,6 @@
 package com.yidhan.supabase
 
+import com.yidhan.core.library.LibraryTime
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.MemoryOAuthRequestStore
 import com.yidhan.core.session.OAuthRequestStore
@@ -16,6 +17,7 @@ import io.ktor.http.Url
 import io.ktor.http.headersOf
 import java.io.IOException
 import java.security.MessageDigest
+import java.time.Instant
 import java.util.Base64
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -231,6 +233,7 @@ class RecordingServer(vararg accounts: AccountVector) {
             return stored.filter { row -> wanted.all { (column, value) -> row.getValue(column).jsonPrimitive.content == value } }
         }
         val order = query["order"].orEmpty().split(",").map { it.removeSuffix(".asc") }
+        var since: Instant? = null
         fun JsonObject.key() = order.joinToString("|") { getValue(it).jsonPrimitive.content }
         var after = ""
         for ((name, values) in query.entries()) when (name) {
@@ -239,13 +242,20 @@ class RecordingServer(vararg accounts: AccountVector) {
             "user_id" -> check(values.single().startsWith("eq."))
             "revoked_at" -> check(values.single() == "is.null")
             "id" -> after = values.single().removePrefix("gt.")
-            "or" -> after = checkNotNull(Regex("""\(note_id\.gt\.(.+),and\(note_id\.eq\.\1,tag_id\.gt\.(.+)\)\)""").matchEntire(values.single()))
-                .destructured.let { (note, tag) -> "$note|$tag" }
+            "updated_at" -> since = checkNotNull(LibraryTime.parse(values.single().removePrefix("gt.")))
+            // The rows after a pair of columns. A time is in quotes, as PostgREST needs for its dots and colons.
+            "or" -> after = checkNotNull(Regex("""\((\w+)\.gt\.("?)(.+)\2,and\(\1\.eq\.\2\3\2,(\w+)\.gt\.(.+)\)\)""").matchEntire(values.single()))
+                .destructured.let { (first, quote, one, second, two) ->
+                    check(listOf(first, second) == order && quote.isEmpty() == (first == "note_id"))
+                    "$one|$two"
+                }
             else -> error("unknown parameter $name")
         }
         // As the project is set up, never more than 1000 at once.
         val limit = minOf(checkNotNull(query["limit"]).toInt(), 1000)
-        return stored.filter { "revoked_at" !in query || (it["revoked_at"] ?: JsonNull) is JsonNull }.sortedBy { it.key() }.filter { it.key() > after }.take(limit)
+        return stored.filter { "revoked_at" !in query || (it["revoked_at"] ?: JsonNull) is JsonNull }
+            .filter { since == null || LibraryTime.parse(it.getValue("updated_at").jsonPrimitive.content)!! > since }
+            .sortedBy { it.key() }.filter { it.key() > after }.take(limit)
     }
 
     /** `confirm-sensitive-action`, and the two database functions of `add_account_deletion_workflow.sql`. */

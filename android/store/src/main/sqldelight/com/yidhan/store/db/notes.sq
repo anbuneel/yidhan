@@ -113,3 +113,25 @@ UPDATE notes SET
   lastSyncedAt = :serverTime, serverUpdatedAt = :serverTime, serverUpdatedAtRaw = :serverTimeRaw,
   syncStatus = :syncStatus
 WHERE id = :id;
+
+-- What a pull brings.
+
+noteStatuses:
+SELECT id, syncStatus FROM notes;
+
+-- A synced note whose words the server has not confirmed. "Synced" is then only a claim.
+hasUnconfirmed:
+SELECT EXISTS (SELECT 1 FROM notes WHERE syncStatus = 'synced' AND confirmedContentHash IS NULL);
+
+-- The whole row, in place of the one here. sentContentHash goes, as on the web: nothing this
+-- device sent waits for an answer.
+putServerNote:
+INSERT OR REPLACE INTO notes (
+  id, userId, pinned, deletedAt, createdAt, updatedAt, syncStatus,
+  lastSyncedAt, serverUpdatedAt, serverUpdatedAtRaw, localUpdatedAt,
+  encryptedPayload, encryptionIv, encryptionVersion, contentHash, confirmedContentHash
+) VALUES (
+  :id, :userId, :pinned, :deletedAt, :createdAt, :updatedAt, 'synced',
+  :serverTime, :serverTime, :serverTimeRaw, :serverTime,
+  :encryptedPayload, :encryptionIv, :encryptionVersion, :contentHash, :contentHash
+);

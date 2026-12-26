@@ -8,6 +8,7 @@ import com.yidhan.store.sync.QueuedEntity
 import com.yidhan.store.sync.enqueue
 import com.yidhan.store.sync.enqueueLink
 import com.yidhan.store.sync.isoTime
+import com.yidhan.store.sync.removeNoteHere
 import com.yidhan.store.sync.removeTagHere
 import java.util.UUID
 import kotlinx.serialization.json.JsonObject
@@ -84,10 +85,7 @@ fun LocalNoteDatabase.restoreFromTrash(id: LowercaseUuid, now: Long): Boolean = 
 fun LocalNoteDatabase.deletePermanently(id: LowercaseUuid, now: Long): Boolean = change {
     val row = note(id) ?: return@change false
     if (row.deletedAt == null) refuse(ChangeRefusedException.Reason.NOTE_NOT_IN_TRASH)
-    tables.notesQueries.delete(id.value)
-    tables.syncQueries.removeConflict(id.value)
-    tables.tagsQueries.removeLinksOfNote(id.value)
-    tables.syncQueueQueries.removeForNote(id.value)
+    removeNoteHere(id)
     enqueue(QueueOperation.DELETE, QueuedEntity.Note(id), EMPTY, now)
     true
 }

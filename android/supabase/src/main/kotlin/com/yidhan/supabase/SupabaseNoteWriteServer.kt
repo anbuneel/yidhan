@@ -1,16 +1,10 @@
 package com.yidhan.supabase
 
 import com.yidhan.core.crypto.LowercaseUuid
-import com.yidhan.core.library.MalformedRowException
 import com.yidhan.core.library.ServerNoteRow
 import com.yidhan.core.library.ServerTagRow
-import com.yidhan.core.session.AuthGatewayException
 import com.yidhan.core.sync.NoteWriteServer
-import com.yidhan.core.sync.SessionEndedException
-import com.yidhan.core.sync.SyncFailure
-import com.yidhan.core.sync.SyncFailureException
 import io.ktor.http.HttpMethod
-import java.net.URLEncoder
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -23,9 +17,10 @@ import kotlinx.serialization.json.JsonPrimitive
  */
 internal class SupabaseNoteWriteServer(
     private val api: AuthApi,
-    private val sessions: AuthSessions,
-    override val userId: LowercaseUuid,
+    private val requests: SyncRequests,
 ) : NoteWriteServer {
+    override val userId get() = requests.userId
+
     override suspend fun note(id: LowercaseUuid) = one(ServerNoteRow::read) { api.table(it, "notes?select=*&id=eq.$id") }
 
     override suspend fun insertNote(row: JsonObject) = one(ServerNoteRow::read) { api.write(it, HttpMethod.Post, "notes?select=*", row) }
@@ -56,38 +51,14 @@ internal class SupabaseNoteWriteServer(
     override suspend fun removeTagLink(noteId: LowercaseUuid, tagId: LowercaseUuid) =
         done { api.write(it, HttpMethod.Delete, "note_tags?note_id=eq.$noteId&tag_id=eq.$tagId") }
 
-    private fun encoded(value: String) = URLEncoder.encode(value, "UTF-8")
-
     private suspend fun done(request: suspend (accessToken: String) -> AuthReply) {
-        send(request)
+        requests.send(request)
     }
 
     /** The one row in the answer, or null when it holds none. */
     private suspend fun <R> one(read: (JsonObject) -> R, request: suspend (accessToken: String) -> AuthReply): R? {
-        val rows = try {
-            send(request).rows().map(read)
-        } catch (_: AuthGatewayException) {
-            throw unreadable()
-        } catch (_: MalformedRowException) {
-            throw unreadable()
-        }
-        if (rows.size > 1) throw unreadable()
+        val rows = requests.reading { requests.send(request).rows().map(read) }
+        if (rows.size > 1) throw requests.unreadable()
         return rows.firstOrNull()
-    }
-
-    /** A write may have landed. It is safe to send again. */
-    private fun unreadable() = SyncFailureException(SyncFailure("Unreadable answer from the server", askedToRetry = true))
-
-    private suspend fun send(request: suspend (accessToken: String) -> AuthReply): AuthReply {
-        val reply = try {
-            // 401 is PostgREST's word for a bad token. Its 403 is about the row, and is the answer.
-            sessions.send(userId, isRefused = { it.status == 401 }, request)
-        } catch (error: AuthGatewayException) {
-            if (error.reason == AuthGatewayException.Reason.SESSION_REJECTED) throw SessionEndedException()
-            // No connection, or no new token for now. Neither says anything about the change.
-            throw SyncFailureException(SyncFailure.noAnswer())
-        }
-        if (!reply.isSuccess) throw SyncFailureException(SyncFailure(reply.errorMessage, reply.status, reply.errorCode))
-        return reply
     }
 }

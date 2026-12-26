@@ -261,7 +261,7 @@ class SyncDrainTest {
         // In a later batch.
         store.pin()
         val before = store.queueEntries()
-        lateinit var drain: SyncDrain
+        lateinit var drain: SyncEngine
         val transport = FakeTransport { _, _ -> drain.stop(); SendOutcome.Processed }
         drain = drainOf(store, transport)
         assertEquals(DrainResult(processed = 1, untouched = 8, stopped = true), drain.drain())
@@ -364,7 +364,7 @@ class SyncDrainTest {
 
     // What a failure does to its entry
 
-    private fun TestScope.failing(retries: Int = 0, respond: suspend () -> SendOutcome): Pair<SyncDrain, QueueEntry> {
+    private fun TestScope.failing(retries: Int = 0, respond: suspend () -> SendOutcome): Pair<SyncEngine, QueueEntry> {
         driver.run("DELETE FROM syncQueue")
         val entry = store.pin()
         change(entry, "retryCount = $retries")

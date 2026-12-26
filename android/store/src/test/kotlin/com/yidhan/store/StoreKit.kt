@@ -42,3 +42,10 @@ fun SqlDriver.storeSynced(title: String, html: String) {
             "serverUpdatedAtRaw = '2027-01-15T08:00:00.123456+00:00', confirmedContentHash = contentHash WHERE id = '$noteOne'",
     )
 }
+
+/** Every row of every table, to see that nothing has changed. */
+fun SqlDriver.everything(): Map<String, List<String?>> =
+    listOf("notes", "tags", "noteTags", "syncQueue", "noteConflicts", "pullCursors").associateWith { table ->
+        val columns = column("PRAGMA table_info($table)", 1).joinToString(" || '|' || ") { "quote($it)" }
+        column("SELECT $columns FROM $table ORDER BY 1")
+    }

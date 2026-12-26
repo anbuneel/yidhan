@@ -50,6 +50,12 @@ CREATE TABLE pullCursors (
   cursor INTEGER NOT NULL
 );
 
+pullCursor:
+SELECT cursor FROM pullCursors WHERE entity = ?;
+
+setPullCursor:
+INSERT OR REPLACE INTO pullCursors (entity, cursor) VALUES (:entity, :cursor);
+
 -- One row: whether this device has the whole library (HYDRATION_META_KEY in offlineNotes.ts).
 CREATE TABLE hydration (
   id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),

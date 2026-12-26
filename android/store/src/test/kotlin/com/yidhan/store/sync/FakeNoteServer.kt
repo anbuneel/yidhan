@@ -2,14 +2,19 @@ package com.yidhan.store.sync
 
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.crypto.StoredNoteFields
+import com.yidhan.core.crypto.uuid
+import com.yidhan.core.library.LibraryTime
 import com.yidhan.core.library.ServerNoteRow
+import com.yidhan.core.library.ServerNoteTagRow
 import com.yidhan.core.library.ServerTagRow
 import com.yidhan.core.store.SAVED_AT
 import com.yidhan.core.store.fakeWrite
 import com.yidhan.core.store.noteOne
+import com.yidhan.core.store.noteTwo
 import com.yidhan.core.store.opened
 import com.yidhan.core.store.ownUser
 import com.yidhan.core.sync.NoteWriteServer
+import com.yidhan.core.sync.PullServer
 import com.yidhan.core.sync.SyncFailure
 import com.yidhan.core.sync.SyncFailureException
 import com.yidhan.store.LocalNoteDatabase
@@ -59,7 +64,7 @@ data class Request(val name: String, val id: String, val body: JsonObject? = nul
  * The project's `notes`, `tags` and `note_tags` in memory, with the constraints, the cascades and
  * the `updated_at` trigger of the real ones. Every request is recorded.
  */
-class FakeNoteServer(override val userId: LowercaseUuid = ownUser) : NoteWriteServer {
+class FakeNoteServer(override val userId: LowercaseUuid = ownUser) : NoteWriteServer, PullServer {
     val notes = mutableMapOf<String, JsonObject>()
     val tags = mutableMapOf<String, JsonObject>()
     val links = mutableSetOf<String>()
@@ -173,16 +178,37 @@ class FakeNoteServer(override val userId: LowercaseUuid = ownUser) : NoteWriteSe
     override suspend fun removeTagLink(noteId: LowercaseUuid, tagId: LowercaseUuid) = answer(Request("removeTagLink", "$noteId:$tagId"), {}) {
         links -= "$noteId:$tagId"
     }
+
+    // The reads of a pull. Their pages are the business of `SupabasePullServer`.
+
+    private fun <R> changed(rows: Collection<JsonObject>, after: Instant?, read: (JsonObject) -> R): List<R> {
+        fun JsonObject.time() = LibraryTime.parse(value("updated_at") ?: value("created_at"))!!
+        return rows.filter { after == null || it.time() > after }.sortedBy { it.time() }.map(read)
+    }
+
+    override suspend fun notes(changedAfter: Instant?) =
+        answer(Request("notes", "$changedAfter"), { emptyList() }) { changed(notes.values, changedAfter, ServerNoteRow::read) }
+
+    override suspend fun noteIds() = answer(Request("noteIds", ""), { emptySet() }) { notes.keys.mapTo(mutableSetOf(), ::uuid) }
+
+    override suspend fun tags(changedAfter: Instant?) =
+        answer(Request("tags", "$changedAfter"), { emptyList() }) { changed(tags.values, changedAfter, ServerTagRow::read) }
+
+    override suspend fun tagIds() = answer(Request("tagIds", ""), { emptySet() }) { tags.keys.mapTo(mutableSetOf(), ::uuid) }
+
+    override suspend fun tagLinks() = answer(Request("tagLinks", ""), { emptyList() }) {
+        links.map { ServerNoteTagRow(it.substringBefore(':'), it.substringAfter(':')) }
+    }
 }
 
 const val BASE = "<p>base</p>"
 const val HERE = "<p>words from here</p>"
 const val THERE = "<p>words from there</p>"
 
-/** This phone, a server, and another device that writes straight to it. */
-class TwoDevices {
-    val driver = jvmDriver()
-    val store = database(driver)
+/** This phone, a server, and another device that writes straight to it. [phone] is for a store that is not the JVM's. */
+class TwoDevices(phone: LocalNoteDatabase? = null) {
+    val driver by lazy(::jvmDriver)
+    val store = phone ?: database(driver)
     val server = FakeNoteServer()
     private var clock = SAVED_AT
 
@@ -194,6 +220,11 @@ class TwoDevices {
 
     suspend fun sync(with: NoteWriteServer = server): DrainResult =
         coroutineScope { drainOf(store, ServerSyncTransport(store, with, ::now), now = ::now).drain() }
+
+    suspend fun pull(from: PullServer = server): PullResult = SyncPuller(store, from, ::now).pull()
+
+    suspend fun fullSync(isOnline: () -> Boolean = { true }): FullSyncResult =
+        coroutineScope { drainOf(store, ServerSyncTransport(store, server, ::now), isOnline = isOnline, now = ::now, pullServer = server).fullSync() }
 
     fun create(html: String = BASE, id: LowercaseUuid = noteOne) = store.apply(fakeWrite("t", html, id, isNew = true, at = now()))
 
@@ -218,6 +249,27 @@ class TwoDevices {
     fun otherDeviceWrites(html: String = THERE, id: LowercaseUuid = noteOne) = server.update(id, sealed(html, id))
 
     fun otherDeviceSets(column: String, value: JsonPrimitive, id: LowercaseUuid = noteOne) = server.update(id, JsonObject(mapOf(column to value)))
+
+    /** A note another device made. [columns] go over the usual ones. */
+    fun otherDeviceMakes(html: String = THERE, id: LowercaseUuid = noteTwo, vararg columns: Pair<String, String?>): JsonObject {
+        val time = JsonPrimitive(server.now())
+        val row = mapOf(
+            "id" to JsonPrimitive(id.value), "user_id" to JsonPrimitive(server.userId.value), "title" to JsonPrimitive(""),
+            "content" to JsonPrimitive(""), "pinned" to JsonPrimitive(false), "deleted_at" to JsonNull,
+            "created_at" to time, "display_updated_at" to time, "updated_at" to time,
+        ) + sealed(html, id) + columns.associate { (name, value) -> name to JsonPrimitive(value) }
+        return JsonObject(row).also { server.notes[id.value] = it }
+    }
+
+    /** A tag another device made, or changed. */
+    fun otherDeviceSetsTag(id: LowercaseUuid, name: String, color: String? = "gold") {
+        val time = JsonPrimitive(server.now())
+        server.tags[id.value] = JsonObject(
+            mapOf("id" to JsonPrimitive(id.value), "name" to JsonPrimitive(name), "color" to JsonPrimitive(color), "created_at" to time, "updated_at" to time),
+        )
+    }
+
+    fun otherDeviceLinks(note: LowercaseUuid, tag: LowercaseUuid) = check(server.links.add("$note:$tag"))
 
     fun otherDeviceTrashes() = otherDeviceSets("deleted_at", JsonPrimitive(server.now()))
 

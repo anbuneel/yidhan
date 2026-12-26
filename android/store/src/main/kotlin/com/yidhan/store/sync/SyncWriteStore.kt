@@ -3,7 +3,6 @@ package com.yidhan.store.sync
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.library.LibraryTime
 import com.yidhan.core.library.ServerTagRow
-import com.yidhan.core.library.TagRules
 import com.yidhan.store.LocalNoteDatabase
 import com.yidhan.store.QueueEntityType
 import com.yidhan.store.QueueEntry
@@ -19,7 +18,7 @@ import kotlinx.serialization.json.put
 // Each function starts with checkWritable and is one transaction, so a crash leaves all of it or
 // none. The entry being sent is still in the queue when these run.
 
-private fun <R> LocalNoteDatabase.write(body: () -> R): R {
+internal fun <R> LocalNoteDatabase.write(body: () -> R): R {
     checkWritable(userId)
     return tables.transactionWithResult { body() }
 }
@@ -62,7 +61,7 @@ internal fun LocalNoteDatabase.markUpdated(noteId: LowercaseUuid, entry: QueueEn
  * Whether this device holds words of the note that the server has not confirmed. A waiting pin,
  * trash or restore carries none.
  */
-private fun StoredNoteRow.hasUnsentWords(waiting: List<QueueOperation>) = isInConflict ||
+internal fun StoredNoteRow.hasUnsentWords(waiting: List<QueueOperation>) = isInConflict ||
     QueueOperation.CREATE in waiting || QueueOperation.UPDATE in waiting ||
     (syncStatus == SyncStatus.PENDING && !hasNoOwnWords)
 
@@ -128,7 +127,7 @@ private fun LocalNoteDatabase.putConflict(noteId: LowercaseUuid, server: ServerV
 internal fun LocalNoteDatabase.enqueueLink(operation: QueueOperation, noteId: LowercaseUuid, tagId: LowercaseUuid, now: Long) =
     enqueue(operation, QueuedEntity.NoteTag(noteId, tagId), buildJsonObject { put("noteId", noteId.value); put("tagId", tagId.value) }, now)
 
-private fun id(stored: String) = checkNotNull(LowercaseUuid.parse(stored))
+internal fun storedId(stored: String) = checkNotNull(LowercaseUuid.parse(stored))
 
 /**
  * Queues the note's tag links again before the server's lost row is rebuilt (`requeueNoteTagLinks`):
@@ -137,13 +136,21 @@ private fun id(stored: String) = checkNotNull(LowercaseUuid.parse(stored))
  */
 internal fun LocalNoteDatabase.requeueLinks(noteId: LowercaseUuid, now: Long): Unit = write {
     tables.tagsQueries.setLinksPending(noteId.value)
-    for (link in tagLinks(noteId)) enqueueLink(QueueOperation.ADD_TAG, noteId, id(link.tagId), now)
+    for (link in tagLinks(noteId)) enqueueLink(QueueOperation.ADD_TAG, noteId, storedId(link.tagId), now)
 }
 
 /** The rebuilt row is there, so a create that still waits, or is blocked, has nothing left to do (`settleRebuiltNote`). */
 internal fun LocalNoteDatabase.markRebuilt(noteId: LowercaseUuid, server: ServerVersion): Unit = write {
     tables.syncQueueQueries.deleteReplaced(QueueEntityType.NOTE, noteId.value, setOf(QueueOperation.CREATE))
     markNoteSynced(noteId, server)
+}
+
+/** The note, its tag links, its conflict and all that is queued for them. */
+internal fun LocalNoteDatabase.removeNoteHere(noteId: LowercaseUuid): Unit = write {
+    tables.notesQueries.delete(noteId.value)
+    tables.syncQueries.removeConflict(noteId.value)
+    tables.tagsQueries.removeLinksOfNote(noteId.value)
+    tables.syncQueueQueries.removeForNote(noteId.value)
 }
 
 // Tags
@@ -178,12 +185,12 @@ internal fun LocalNoteDatabase.adoptTag(ownId: LowercaseUuid, server: ServerTagR
         id = serverId.value,
         userId = userId.value,
         name = server.name,
-        color = server.color?.takeIf { it in TagRules.COLORS } ?: TagRules.DEFAULT_COLOR,
+        color = server.knownColor,
         createdAt = LibraryTime.parse(server.createdAt)?.toEpochMilli() ?: now,
         serverTime = server.serverTime,
         now = now,
     )
-    val notes = tables.tagsQueries.linksOfTag(ownId.value).executeAsList().map { id(it.noteId) }
+    val notes = tables.tagsQueries.linksOfTag(ownId.value).executeAsList().map { storedId(it.noteId) }
     removeTagHere(ownId)
     for (noteId in notes) {
         tables.tagsQueries.addLink(noteId.value, serverId.value)
