@@ -1,5 +1,6 @@
 package com.yidhan.core.settings
 
+import com.yidhan.core.biometric.BiometricKind
 import com.yidhan.core.crypto.LowercaseUuid
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -101,8 +102,10 @@ object SettingsCopy {
     const val DEVICE_HINT = "These settings apply on this device."
     const val ON_THIS_DEVICE = "On this device"
     const val AUTO_LOCK = "Lock after idle"
-    const val AUTO_LOCK_HINT =
-        "Locks your notes when Yidhan has been in the background this long. You’ll need your passphrase to open them again."
+
+    /** [unlocksWith] is what opens the notes besides the passphrase, when that is on. */
+    fun autoLockHint(unlocksWith: BiometricKind?) = "Locks your notes when Yidhan has been in the background this long. You’ll need " +
+        (unlocksWith?.let { "${it.words}, or your passphrase," } ?: "your passphrase") + " to open them again."
     const val YOUR_NOTES = "Your notes"
     const val ABOUT = "About"
     const val VERSION = "Version"

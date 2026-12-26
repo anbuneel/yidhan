@@ -133,7 +133,7 @@ internal fun SettingsScreen(
                 SettingsHint(SettingsCopy.DEVICE_HINT)
             }
             SettingsSection(SettingsCopy.ON_THIS_DEVICE) {
-                ChoiceRow(SettingsCopy.AUTO_LOCK, AutoLockChoice.entries, autoLock, onAutoLock, SettingsCopy.AUTO_LOCK_HINT)
+                ChoiceRow(SettingsCopy.AUTO_LOCK, AutoLockChoice.entries, autoLock, onAutoLock, SettingsCopy.autoLockHint(biometrics?.takeIf { it.isOn }?.kind))
                 if (biometrics != null) {
                     val label = if (biometrics.isOn) BiometricCopy.turnOff(biometrics.kind) else BiometricCopy.turnOn(biometrics.kind)
                     SettingsAction(label, { onBiometrics(!biometrics.isOn) }, isEnabled = !biometrics.isWorking)

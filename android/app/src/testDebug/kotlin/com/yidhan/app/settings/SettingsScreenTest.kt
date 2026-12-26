@@ -27,6 +27,7 @@ import com.yidhan.core.library.noteId
 import com.yidhan.core.session.BiometricSetting
 import com.yidhan.core.session.DeletionCopy
 import com.yidhan.core.settings.AutoLockChoice
+import com.yidhan.core.settings.SettingsCopy
 import com.yidhan.core.settings.TextSizeChoice
 import com.yidhan.core.settings.ThemeChoice
 import java.time.Instant
@@ -88,7 +89,10 @@ class SettingsScreenTest {
         assertEquals(emptyList(), calls)
         biometrics = BiometricSetting(finger, isOn = false)
         compose.onNodeWithText(BiometricCopy.turnOn(finger)).performClick()
+        compose.onNodeWithText(SettingsCopy.autoLockHint(null)).assertExists()
         biometrics = BiometricSetting(finger, isOn = true)
+        // The passphrase is not the only way any more, and the hint says so.
+        compose.onNodeWithText("You’ll need your fingerprint, or your passphrase, to open them again.", substring = true).assertExists()
         compose.onNodeWithText(BiometricCopy.turnOff(finger)).performClick()
         compose.onNodeWithText(DeletionCopy.LET_GO_LINK).performScrollTo().performClick()
         assertEquals(listOf("fingerprint true", "fingerprint false", "let go"), calls)

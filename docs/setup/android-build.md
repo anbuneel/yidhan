@@ -115,7 +115,8 @@ adb logcat -s EditorSelfCheck
 
 Each check logs `EDITOR-SELF-CHECK PASS` or `FAIL`. The last line is
 `EDITOR-SELF-CHECK DONE passed=N failed=M`. The gallery's **Editor self-check** entry runs
-the same. `EditorSelfCheckTest` runs it in CI, on Robolectric. It types through Android's
+the same. CI runs it on Robolectric (`EditorSelfCheckTest`) and on its emulators
+(`EditorSelfCheckDeviceTest`). It types through Android's
 input connection, not with a real keyboard, so try the **Editor** entry by hand too.
 
 ## Exports
