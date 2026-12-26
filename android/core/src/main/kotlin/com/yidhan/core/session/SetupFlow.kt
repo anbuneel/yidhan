@@ -184,6 +184,11 @@ class SetupFlow internal constructor(
             if (error is CancellationException) throw error
             if (generation == started) saveFailed(error)
             return@run
+        } finally {
+            // Also when a lock put this setup away meanwhile. Nobody waits for it.
+            if (current.isStored) {
+                val _ = run { gateway.markMetadataMoved(user.id) }
+            }
         }
         // Locked or signed out while it ran. The account is set up; the keys go nowhere.
         if (generation != started) return@run saved.wipe()
@@ -198,7 +203,7 @@ class SetupFlow internal constructor(
         val auth = (error as? AuthGatewayException)?.reason
         when {
             // Another device finished first. Nothing was written over it.
-            procedure == VaultProcedureException.Reason.ALREADY_SET_UP -> onSetUpElsewhere()
+            procedure == VaultProcedureException.Reason.ALREADY_SET_UP || auth == AuthGatewayException.Reason.KEY_NOT_IN_TABLE -> onSetUpElsewhere()
             auth == AuthGatewayException.Reason.SESSION_REJECTED -> onSessionRefused()
             state.value.writeSent -> showError(SetupCopy.NOT_SAVED_YET)
             procedure == VaultProcedureException.Reason.CHANGED_ELSEWHERE -> showError(SetupCopy.CHANGED_WHILE_SAVING)

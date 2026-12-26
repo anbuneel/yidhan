@@ -56,7 +56,7 @@ class NothingOnDiskTest {
         val secrets = secretSpellings(account) + PASSWORD + EMAIL + "fake note" + "access-1" + "refresh-1"
         for ((file, text) in open) for (secret in secrets) assertTrue(secret !in text, "${file.name} holds a secret")
         // The tokens, their end and the user's id. Not the email, the salt or the vault.
-        val stored = Json.parseToJsonElement(checkNotNull(PreferencesSessionStorage(context).load())).jsonObject
+        val stored = Json.parseToJsonElement((PreferencesSessionStorage(context).load() as Unsealed.Text).value).jsonObject
         assertEquals(setOf("access_token", "refresh_token", "expires_at", "user_id"), stored.keys)
 
         session.signOut().join()

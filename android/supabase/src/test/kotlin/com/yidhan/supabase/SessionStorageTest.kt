@@ -3,6 +3,7 @@ package com.yidhan.supabase
 import android.content.Context
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.session.AccountData
+import com.yidhan.core.session.AuthGatewayException
 import com.yidhan.core.session.SessionState.Screen
 import com.yidhan.core.session.UnsentWork
 import com.yidhan.core.vault.webAccount
@@ -15,6 +16,7 @@ import kotlin.concurrent.thread
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
@@ -48,6 +50,8 @@ class SessionStorageTest {
         checkNotNull(memory.text)
     }
 
+    private val SessionStorage.text get() = (load() as? Unsealed.Text)?.value
+
     private fun storePlain() = check(preferences.edit().putString("session", plain).commit())
 
     private val onDisk get() = File(context.dataDir, "shared_prefs/auth.xml").takeIf(File::exists)?.readText().orEmpty()
@@ -70,16 +74,16 @@ class SessionStorageTest {
         assertEquals(Screen.LOCKED to account.userId, session.state.value.screen to session.state.value.user?.id)
         assertNothingReadable()
         // And at the launch after it.
-        assertEquals(plain, storage.load())
+        assertEquals(plain, storage.text)
     }
 
     @Test
     fun `an update on a phone whose Keystore fails keeps the reader in for now, and the plain copy goes too`() {
         storePlain()
         FakeKeystore.before = { throw ProviderException("fake") }
-        assertEquals(plain, storage.load())
+        assertEquals(plain, storage.text)
         assertNothingReadable()
-        assertNull(storage.load())
+        assertNull(storage.text)
     }
 
     @Test
@@ -87,7 +91,7 @@ class SessionStorageTest {
         storage.save("fake")
         var failures = 2
         FakeKeystore.before = { if (failures-- > 0) throw ProviderException("fake") }
-        assertEquals("fake", storage.load())
+        assertEquals("fake", storage.text)
     }
 
     @Test
@@ -95,19 +99,19 @@ class SessionStorageTest {
         storePlain()
         var failures = 3
         FakeKeystore.before = { if (failures-- > 0) throw ProviderException("fake") }
-        assertEquals(plain, storage.load())
+        assertEquals(plain, storage.text)
         assertNothingReadable()
         // The next launch.
-        assertEquals(plain, storage.load())
+        assertEquals(plain, storage.text)
     }
 
     @Test
     fun `a Keystore that fails for longer does not lose what is stored`() {
         storage.save("fake")
         FakeKeystore.before = { throw IllegalStateException("fake") }
-        assertNull(storage.load())
+        assertEquals(Unsealed.NotNow, storage.load())
         FakeKeystore.before = {}
-        assertEquals("fake", storage.load())
+        assertEquals("fake", storage.text)
     }
 
     @Test
@@ -126,8 +130,8 @@ class SessionStorageTest {
             }
             assertEquals(plain, preferences.getString("session", null))
         }
-        assertEquals(plain, storage.load())
-        assertEquals(plain, storage.load())
+        assertEquals(plain, storage.text)
+        assertEquals(plain, storage.text)
     }
 
     @Test
@@ -135,9 +139,46 @@ class SessionStorageTest {
         storePlain()
         // The process ended between the two.
         assertNotNull(KeystoreSeal().seal("never stored"))
-        assertEquals(plain, storage.load())
+        assertEquals(plain, storage.text)
         assertNothingReadable()
         assertEquals(1, FakeKeystore.keys.size)
+    }
+
+    // "Nothing stored" is not "stored, and it cannot be opened now"
+
+    @Test
+    fun `only what will never open is nothing`() {
+        assertEquals(Unsealed.Nothing, storage.load())
+        storage.save("fake")
+        val sealed = checkNotNull(preferences.getString("sealed_session", null))
+        for (failing in listOf("load", "get")) {
+            FakeKeystore.before = { if (it == failing) throw ProviderException("fake") }
+            assertEquals(Unsealed.NotNow, storage.load(), failing)
+        }
+        FakeKeystore.before = {}
+        for (damaged in listOf("", "AAAA", "{not base64}", sealed.dropLast(8))) {
+            preferences.edit().putString("sealed_session", damaged).commit()
+            assertEquals(Unsealed.Nothing, storage.load(), damaged)
+        }
+        preferences.edit().putString("sealed_session", sealed).commit()
+        assertEquals("fake", storage.text)
+        FakeKeystore.keys.clear()
+        assertEquals(Unsealed.Nothing, storage.load())
+    }
+
+    @Test
+    fun `a process whose first try fails is signed in at the next one, and is never told that the session is over`() = runBlocking<Unit> {
+        server.gateway(storage).signIn(account.name, PASSWORD)
+        val gateway = server.gateway(storage)
+        val sent = server.lines.size
+        FakeKeystore.before = { throw ProviderException("fake") }
+        for (ask in listOf<suspend () -> Any?>({ gateway.restoreSession() }, { gateway.metadataReader.readAccount() })) {
+            assertEquals(AuthGatewayException.Reason.SIGN_IN_NOT_READABLE, assertFailsWith<AuthGatewayException> { ask() }.reason)
+        }
+        assertEquals(sent, server.lines.size)
+        FakeKeystore.before = {}
+        assertEquals(account.userId, gateway.restoreSession()?.id)
+        assertEquals(account.userId, gateway.metadataReader.readAccount().userId)
     }
 
     // A lost or broken key
@@ -205,7 +246,7 @@ class SessionStorageTest {
         val broken = FakeKeystore.keys.values.single()
         FakeKeystore.before = { if (it == "get" && broken in FakeKeystore.keys.values) throw InvalidKeyException("fake") }
         storage.save("second")
-        assertEquals("second", storage.load())
+        assertEquals("second", storage.text)
         assertNotEquals(broken, FakeKeystore.keys.values.single())
     }
 
@@ -214,7 +255,7 @@ class SessionStorageTest {
         storePlain()
         storage.load()
         storage.delete()
-        assertNull(storage.load())
+        assertNull(storage.text)
         assertFalse(preferences.contains("sealed_session"))
         assertTrue(FakeKeystore.keys.isEmpty())
         storePlain()
@@ -232,7 +273,7 @@ class SessionStorageTest {
         server.nowSeconds += 7200
         List(8) { async(Dispatchers.Default) { gateway.metadataReader.readAccount() } }.awaitAll()
         assertEquals(1, server.requests.count { it.line == REFRESH })
-        val stored = assertNotNull(AuthSession.fromStored(assertNotNull(storage.load())))
+        val stored = assertNotNull(AuthSession.fromStored(assertNotNull(storage.text)))
         assertNotEquals("refresh-1", stored.refreshToken)
         assertNothingReadable()
     }
@@ -245,12 +286,12 @@ class SessionStorageTest {
             thread {
                 repeat(20) {
                     storage.save("$number")
-                    seen += storage.load() ?: "nothing"
+                    seen += storage.text ?: "nothing"
                 }
             }
         }.forEach(Thread::join)
         assertFalse("nothing" in seen)
-        assertNotNull(storage.load())
+        assertNotNull(storage.text)
         assertEquals(1, FakeKeystore.keys.size)
     }
 

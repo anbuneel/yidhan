@@ -1,6 +1,7 @@
 package com.yidhan.supabase
 
 import android.content.Context
+import com.yidhan.core.biometric.FakeBiometricStore
 import com.yidhan.core.library.noteId
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.AuthGatewayException
@@ -10,8 +11,11 @@ import com.yidhan.core.session.UnlockNotice
 import com.yidhan.core.store.TestAccountSetting
 import com.yidhan.core.sync.SchemaVersionRead
 import com.yidhan.core.sync.SyncFailureException
+import com.yidhan.core.vault.RecoveryVector
 import com.yidhan.core.vault.webAccount
 import com.yidhan.supabase.RecordingServer.Companion.GET_USER
+import com.yidhan.supabase.RecordingServer.Companion.VAULTS
+import com.yidhan.supabase.RecordingServer.Companion.readVault
 import com.yidhan.supabase.RecordingServer.Companion.LOGOUT
 import com.yidhan.supabase.RecordingServer.Companion.REFRESH
 import com.yidhan.supabase.RecordingServer.Companion.SIGN_IN
@@ -26,12 +30,16 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -71,7 +79,7 @@ class KeyRecordStorageTest {
     private suspend fun settled() = currentCoroutineContext().job.children.toList().joinAll()
 
     /** Signed in and unlocked once, then the app is started again without a connection. */
-    private fun offline(body: suspend (AppSession) -> Unit) = runBlocking {
+    private fun offline(body: suspend CoroutineScope.(AppSession) -> Unit) = runBlocking {
         val first = appSession(gateway, keyRecords = storage)
         first.start().join()
         first.signIn(account.name, PASSWORD).join()
@@ -112,7 +120,7 @@ class KeyRecordStorageTest {
                 // The server in memory does not know every table a backup reads. The order is what counts.
                 val _ = runCatching { ask() }
                 val lines = server.lines.drop(before)
-                assertEquals(GET_USER, lines.first(), name)
+                assertEquals(readVault(account), lines.first(), name)
                 assertTrue(lines.size > 1, name)
                 // Once is enough.
                 val again = server.lines.size
@@ -123,10 +131,41 @@ class KeyRecordStorageTest {
         }
     }
 
+    /** Both requests of the read go around the gate, or the first contact would wait for itself. */
+    @Test
+    fun `a first contact that finds no row asks the auth server too, and sends nothing after it`() = offline { session ->
+        server.account(account.name).vault = null
+        val records = storage.load()
+        val before = server.lines.size
+        val failure = withTimeout(20.seconds) { runCatching { gateway.pullServer(account.userId, setting)!!.noteIds() }.exceptionOrNull() }
+        assertTrue(failure is SyncFailureException && failure.failure.noAnswer, "$failure")
+        assertEquals(listOf(readVault(account), GET_USER), server.lines.drop(before))
+        settled()
+        // The account has a key, and not in the table. The notes stay open, and the copy as it was.
+        assertEquals(Screen.UNLOCKED, session.state.value.screen)
+        assertEquals(records, storage.load())
+    }
+
+    @Test
+    fun `the copy holds no revision and no recovery wrap`() = runBlocking<Unit> {
+        val holder = RecoveryVector.account
+        val server = RecordingServer(holder)
+        val session = appSession(server.gateway(MemoryStorage()), keyRecords = storage)
+        session.start().join()
+        session.signIn(holder.name, PASSWORD).join()
+        settled()
+        val copy = Json.parseToJsonElement(assertNotNull(storage.load())).jsonObject
+        assertEquals(setOf("version", "userId", "records"), copy.keys)
+        val records = copy.getValue("records").jsonObject
+        assertEquals(setOf("encryption_salt", "encryption_key_check", "encryption_key_check_iv", "encryption_key_check_version", "vault"), records.keys)
+        assertFalse("recoveryWrap" in records.getValue("vault").jsonObject)
+        assertFalse("revision" in copy.toString())
+    }
+
     @Test
     fun `while the server does not answer about the account, nothing else is asked`() = offline { session ->
         val before = server.lines.size
-        server.script(GET_USER, Scripted.NoConnection, Scripted.Reply(500), Scripted.NoConnection)
+        server.script(VAULTS, Scripted.NoConnection, Scripted.Reply(500), Scripted.NoConnection)
         val pull = assertNotNull(gateway.pullServer(account.userId, setting))
         repeat(2) {
             val failure = runCatching { pull.noteIds() }.exceptionOrNull()
@@ -134,7 +173,7 @@ class KeyRecordStorageTest {
         }
         // No answer about the database's level either, which leaves writes as they were.
         assertEquals(SchemaVersionRead.Nothing, gateway.schemaVersionReader.read())
-        assertEquals(List(3) { GET_USER }, server.lines.drop(before))
+        assertEquals(List(3) { readVault(account) }, server.lines.drop(before))
         assertEquals(Screen.UNLOCKED, session.state.value.screen)
     }
 
@@ -154,7 +193,8 @@ class KeyRecordStorageTest {
     @Test
     fun `a vault that changed on another device locks the app at the first pull`() = offline { session ->
         val stored = server.account(account.name)
-        stored.metadata = JsonObject(stored.metadata + ("vault" to JsonObject(stored.metadata.getValue("vault").jsonObject + ("wrappedKey" to JsonNull))))
+        val row = checkNotNull(stored.vault)
+        stored.vault = JsonObject(row + ("vault" to JsonObject(row.getValue("vault").jsonObject + ("wrappedKey" to JsonNull))))
         val _ = runCatching { gateway.pullServer(account.userId, setting)!!.noteIds() }
         assertEquals(Screen.LOCKED, session.state.value.screen)
         assertEquals(UnlockNotice.Message(UnlockCopy.CHANGED_ELSEWHERE), session.state.value.unlockNotice)
@@ -170,10 +210,30 @@ class KeyRecordStorageTest {
         session.start().join()
         session.signIn(account.name, PASSWORD).join()
         session.unlockNow()
+        settled()
         gateway.schemaVersionReader.read()
         session.signOut().join()
-        assertEquals(listOf(SIGN_IN, GET_USER, GET_USER, "GET /rest/v1/schema_version?select=version", LOGOUT), server.lines)
+        assertEquals(listOf(SIGN_IN, readVault(account), readVault(account), GET_USER, "GET /rest/v1/schema_version?select=version", LOGOUT), server.lines)
         assertFalse(REFRESH in server.lines)
+    }
+
+    @Test
+    fun `a Keystore that fails at one launch deletes nothing, and the next launch opens without a connection`() = offline {
+        FakeKeystore.before = { throw ProviderException("fake") }
+        val biometrics = FakeBiometricStore().apply { stored = "the fingerprint key" }
+        val failed = appSession(server.gateway(PreferencesSessionStorage(context)), keyRecords = storage, biometrics = biometrics)
+        failed.start().join()
+        settled()
+        assertEquals(Screen.SIGN_IN, failed.state.value.screen)
+        assertEquals("the fingerprint key", biometrics.stored)
+        assertTrue(preferences.contains("sealed_records"))
+
+        FakeKeystore.before = {}
+        server.before = { throw IOException("fake") }
+        val next = appSession(server.gateway(PreferencesSessionStorage(context)), keyRecords = storage)
+        next.start().join()
+        next.unlockNow()
+        assertEquals(Screen.UNLOCKED, next.state.value.screen)
     }
 
     // The text on the phone
@@ -191,7 +251,7 @@ class KeyRecordStorageTest {
         assertEquals("fake records", storage.load())
         gateway.signIn(account.name, PASSWORD)
         storage.delete()
-        assertNotNull(PreferencesSessionStorage(context).load())
+        assertTrue(PreferencesSessionStorage(context).load() is Unsealed.Text)
     }
 
     @Test
@@ -229,7 +289,7 @@ class KeyRecordStorageTest {
             offline { session ->
                 session.lock()
                 breakIt()
-                server.script(GET_USER, Scripted.NoConnection)
+                server.script(VAULTS, Scripted.NoConnection)
                 session.unlockNow()
                 assertEquals(Screen.LOCKED, session.state.value.screen, name)
                 assertEquals(UnlockNotice.Message(UnlockCopy.NETWORK), session.state.value.unlockNotice, name)

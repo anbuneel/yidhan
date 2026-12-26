@@ -6,8 +6,8 @@ Last verified: 2026-12-26
 The design for roadmap item 136. Approved by the owner on 2026-12-21; the answers are under
 **Decisions**. Pull request 1 (the database) added `add_account_vaults.sql`. Pull request 2
 (the web) moves the web. Since this was written, the Kotlin app replaced the Android wrapper
-around the web build (`DECISIONS.md`, 2026-12-25). It reads `user_metadata`, as the iPhone
-app does, and moves in a pull request of its own.
+around the web build (`DECISIONS.md`, 2026-12-25). It moved in #469; the iPhone
+still reads `user_metadata` until its own part.
 
 It replaces two parts of `2026-09-07-key-migration-and-rotation-design.md`: where the
 vault lives (§1.1) and how a write is made conditional (§4.1). The keys, wraps and key
@@ -198,7 +198,8 @@ account on an old client. Migration B catches it if that happens.
 
 ### The phones between the web's move and their own
 
-Both phone apps are old clients until their part ships. Read in their code on 2026-12-26,
+A phone build that still reads `user_metadata` is an old client: every iPhone build so far, and
+every Android build from before #469. Read in the code of both on 2026-12-26,
 not run. A new key is never made in any of these, and no note becomes unreadable:
 
 | On the web, after the deploy | On the phone |

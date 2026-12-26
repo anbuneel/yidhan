@@ -40,7 +40,7 @@ object SchemaGuard {
      * Raise it in the same PR as a migration Android depends on. `verify_migration_state.sql`
      * must read `applied` before that build ships.
      */
-    const val REQUIRED_VERSION = 1
+    const val REQUIRED_VERSION = 2
 
     /** The table or column is not there, as opposed to a query that failed. */
     private val MISSING_CODES = setOf("42P01", "42703", "PGRST205")

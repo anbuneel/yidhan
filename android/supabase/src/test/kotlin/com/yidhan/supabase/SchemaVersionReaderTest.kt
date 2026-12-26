@@ -54,7 +54,7 @@ class SchemaVersionReaderTest {
     @Test
     fun `a missing table is a database that is behind, and any other refusal is not`() {
         val missing = read(answer = Scripted.Reply(404, "PGRST205", "Could not find the table 'public.schema_version' in the schema cache"))
-        assertEquals(SchemaCompatibility.DatabaseBehind(0, 1), SchemaGuard.classify(missing))
+        assertEquals(SchemaCompatibility.DatabaseBehind(0, SchemaGuard.REQUIRED_VERSION), SchemaGuard.classify(missing))
         val denied = read(answer = Scripted.Reply(403, "42501", "permission denied for table schema_version"))
         assertEquals(Refused("42501", "permission denied for table schema_version"), denied)
         assertEquals(SchemaCompatibility.Unknown, SchemaGuard.classify(denied))

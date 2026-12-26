@@ -21,7 +21,6 @@ import com.yidhan.core.vault.PassphraseUnlockException
 import com.yidhan.core.vault.PendingRecovery
 import com.yidhan.core.vault.RecoveryKey
 import com.yidhan.core.vault.RecoveryUnlock
-import com.yidhan.core.vault.VaultMetadata
 import com.yidhan.core.vault.VaultMigration
 import com.yidhan.core.vault.VaultProcedureException
 import com.yidhan.core.vault.isTruthy
@@ -105,11 +104,8 @@ data class SessionState(
         STARTING,
         SIGN_IN,
 
-        /** A new account, with no `encryption_salt` and no vault. [AppSession.setup] has the step. */
+        /** The server has answered that the account has no key anywhere. [AppSession.setup] has the step. */
         SET_UP,
-
-        /** A vault and no `encryption_salt`: setup never writes over a vault, so not here. */
-        NEEDS_WEB_SETUP,
         LOCKED,
 
         /**
@@ -130,9 +126,10 @@ fun interface Unlocker {
  * The app's sign-in and vault state (`AppSession.swift`): sign in, unlock with a passphrase or
  * a recovery key, lock, auto-lock, sign out.
  *
- * It writes to the account in three places: the follow-ups of a passphrase unlock (the key-check
- * upgrade and the migration), the new passphrase after a recovery-key unlock, and the setup of a
- * new account ([setup]). [deletion] asks for the account's deletion or cancels it. An account
+ * It writes the account's key records in three places: the follow-ups of a passphrase unlock (the
+ * key-check upgrade and the migration), the new passphrase after a recovery-key unlock, and the setup
+ * of a new account ([setup]). After a setup and a passphrase unlock it also leaves a marker for older
+ * apps, which holds no key ([AuthGateway.markMetadataMoved]). [deletion] asks for the account's deletion or cancels it. An account
  * with a vault and a current key check is never written to by a passphrase unlock.
  *
  * Without a connection it unlocks from a copy of the account's key records on this phone
@@ -273,16 +270,18 @@ class AppSession(
     fun start(): Job = launch ?: run {
         if (gateway == null) return@run
         val started = nextEpoch()
+        var isLost = true
         val restored = try {
             gateway.restoreSession()
         } catch (error: Exception) {
             rethrowCancellation(error)
-            // The gateway has already cleared a refused session. Any other failure lands on
-            // sign-in too; a new sign-in replaces whatever is stored.
+            // The gateway has already cleared a refused session. Any other failure lands on sign-in
+            // too, and the sign-in may still be there at the next launch, with what it opens.
+            isLost = error.isSessionRejected
             null
         }
         if (epoch != started) return@run
-        if (restored == null) showSignIn() else enterLocked(gateway, restored)
+        if (restored == null) showSignIn(isLost) else enterLocked(gateway, restored)
     }.also { launch = it }
 
     // Sign-in and sign-out
@@ -358,6 +357,10 @@ class AppSession(
             if (epoch == started) showSignInError(SignInErrorText.of(error))
             return
         }
+        if (epoch != started) return
+        // A sign-in that could not be read at launch left what goes with it. It may be someone else's.
+        if (biometrics?.hasItem(user.id) == false) biometrics.delete()
+        copy.keepOnly(user.id)
         if (epoch == started) enterLocked(gateway, user)
     }
 
@@ -463,6 +466,7 @@ class AppSession(
                 // Both need the server's own records.
                 if (reader.copy != null) return outcome.followUp.wipe()
                 askAboutBiometrics(user)
+                run { gateway.markMetadataMoved(user.id) }
                 runFollowUps(gateway, outcome.followUp, user.id)
             }
             PassphraseUnlock.WrongPassphrase -> recordFailedAttempt(user.id, isOffline = reader.copy != null)
@@ -964,8 +968,7 @@ class AppSession(
         }
         if (epoch != started) return
         if (!account.metadata["encryption_salt"].isTruthy) {
-            val isNew = VaultMetadata.read(account.metadata["vault"]) is VaultMetadata.Read.Absent
-            mutableState.value = SessionState(if (isNew) SessionState.Screen.SET_UP else SessionState.Screen.NEEDS_WEB_SETUP, user)
+            mutableState.value = SessionState(SessionState.Screen.SET_UP, user)
             return
         }
         noteRecoveryKey(account)
@@ -993,6 +996,7 @@ class AppSession(
                 PassphraseUnlockException.Reason.UNSUPPORTED_KEY_CHECK_FORMAT -> UnlockCopy.UNSUPPORTED_KEY_CHECK_FORMAT
             }
             error is AuthGatewayException && error.reason == AuthGatewayException.Reason.NETWORK -> UnlockCopy.NETWORK
+            error is AuthGatewayException && error.reason == AuthGatewayException.Reason.KEY_NOT_IN_TABLE -> UnlockCopy.KEY_NOT_IN_TABLE
             else -> UnlockCopy.GENERIC
         }
         showNotice(UnlockNotice.Message(text))
@@ -1000,11 +1004,16 @@ class AppSession(
 
     private fun showNotice(notice: UnlockNotice) = mutableState.update { it.copy(unlockNotice = notice, isWorking = false) }
 
-    /** Back to sign-in with nothing of the last user left on screen or in memory. */
-    private fun showSignIn() {
+    /**
+     * Back to sign-in with nothing of the last user left on screen or in memory. [isLost]: the sign-in is
+     * gone, and what opened the notes without a connection goes with it.
+     */
+    private fun showSignIn(isLost: Boolean = true) {
         nextEpoch()
-        biometrics?.delete()
-        copy.forget()
+        if (isLost) {
+            biometrics?.delete()
+            copy.forget()
+        }
         backgroundedAt = null
         mutableState.value = SessionState(SessionState.Screen.SIGN_IN)
         deletion.accountChanged(isSignedIn = false)

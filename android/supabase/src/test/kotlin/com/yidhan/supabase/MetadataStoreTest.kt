@@ -4,6 +4,7 @@ import com.yidhan.core.session.AuthGatewayException
 import com.yidhan.core.vault.AccountMetadataStore
 import com.yidhan.core.vault.AccountSetup
 import com.yidhan.core.vault.AccountVector
+import com.yidhan.core.vault.MovedMarker
 import com.yidhan.core.vault.PassphraseUnlock
 import com.yidhan.core.vault.RecoveryKit
 import com.yidhan.core.vault.RecoveryUnlock
@@ -16,12 +17,16 @@ import com.yidhan.core.vault.webAccount
 import com.yidhan.supabase.RecordingServer.Companion.GET_USER
 import com.yidhan.supabase.RecordingServer.Companion.PUT_USER
 import com.yidhan.supabase.RecordingServer.Companion.SIGN_IN
+import com.yidhan.supabase.RecordingServer.Companion.VAULTS
+import com.yidhan.supabase.RecordingServer.Companion.WRITE_VAULT
+import com.yidhan.supabase.RecordingServer.Companion.readVault
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -45,7 +50,7 @@ class MetadataStoreTest {
             Setup(server, gateway, store).body()
         }
 
-    private val Setup.puts get() = server.lines.count { it == PUT_USER }
+    private val Setup.puts get() = server.requests.count { it.isVaultWrite }
 
     private suspend fun Setup.assertRefuses(reason: MetadataStoreRefusal.Reason, patch: JsonObject) {
         assertEquals(reason, assertFailsWith<MetadataStoreRefusal> { store.writeMetadata(patch) }.reason)
@@ -79,23 +84,135 @@ class MetadataStoreTest {
         store.readAccount()
         store.writeMetadata(iv)
         assertEquals(MetadataStoreRefusal.Reason.NO_READ_BEFORE_WRITE, assertFailsWith<MetadataStoreRefusal> { store.writeMetadata(iv) }.reason)
-        // The body is the patch and nothing else. Read, read again, write, read back.
-        assertEquals(listOf(SIGN_IN, GET_USER, GET_USER, PUT_USER, GET_USER), server.lines)
-        assertEquals("""{"data":$iv}""", server.requests.single { it.line == PUT_USER }.body)
-        assertEquals(JsonObject(webAccount("migrated").metadata + iv), server.account("migrated").metadata)
+        // The answer to the write is the row, so nothing is read again. The body is the whole row with the
+        // patch over it, and the next revision. The address names the revision that was read.
+        val account = webAccount("migrated")
+        val write = "PATCH /rest/v1/account_vaults?user_id=eq.${account.userId}&revision=eq.1&select=user_id,data,revision"
+        assertEquals(listOf(SIGN_IN, readVault(account), write), server.lines)
+        assertEquals("""{"data":${JsonObject(account.metadata + iv)},"revision":2}""", server.requests.last().body)
+        assertEquals(JsonObject(account.metadata + iv), server.account("migrated").vault)
     }
 
     @Test
-    fun `a field another device changed stops the write, and one the patch leaves alone does not`() = storeTest(webAccount("migrated")) {
+    fun `any write by another device since the read stops this one, and stays`() = storeTest(webAccount("migrated")) {
         val account = server.account("migrated")
+        for ((number, change) in listOf(patch("encryption_key_check_iv", "BBBBBBBBBBBBBBBB"), patch("some_future_field", "x")).withIndex()) {
+            store.readAccount()
+            val theirs = JsonObject(checkNotNull(account.vault) + change)
+            account.vault = theirs
+            assertStops(Reason.CHANGED_ELSEWHERE, iv, writes = number + 1)
+            assertEquals(theirs, account.vault)
+        }
+        // From a new read it goes, and keeps what this build does not know.
         store.readAccount()
-        account.metadata = JsonObject(account.metadata + patch("encryption_key_check_iv", "BBBBBBBBBBBBBBBB"))
-        assertStops(Reason.CHANGED_ELSEWHERE, iv)
-        store.readAccount()
-        account.metadata = JsonObject(account.metadata + patch("display_name", "someone"))
         store.writeMetadata(iv)
-        assertEquals(1, puts)
-        assertEquals(JsonPrimitive("someone"), account.metadata["display_name"])
+        assertEquals(JsonPrimitive("x"), account.vault?.get("some_future_field"))
+    }
+
+    @Test
+    fun `two devices that read the same row cannot both write it`() = storeTest(webAccount("migrated")) {
+        val elsewhere = server.gateway().run {
+            signIn("migrated", PASSWORD)
+            metadataStore(webAccount("migrated").userId) { true }
+        }
+        store.readAccount()
+        elsewhere.readAccount()
+        elsewhere.writeMetadata(patch("encryption_key_check_iv", "BBBBBBBBBBBBBBBB"))
+        assertStops(Reason.CHANGED_ELSEWHERE, iv, writes = 2)
+        assertEquals(JsonPrimitive("BBBBBBBBBBBBBBBB"), server.account("migrated").vault?.get("encryption_key_check_iv"))
+        assertEquals(2, server.account("migrated").revision)
+    }
+
+    // Who has a key, and where
+
+    /** What the reader makes of an account: "set up", "not set up", or why it threw. */
+    private suspend fun SupabaseAuthGateway.answer(): String = try {
+        if (metadataReader.readAccount().metadata.isEmpty()) "not set up" else "set up"
+    } catch (error: AuthGatewayException) {
+        error.reason.name
+    } catch (error: VaultProcedureException) {
+        error.reason.name
+    }
+
+    @Test
+    fun `no failed read says that an account is not set up`() {
+        val new = webAccount("no-salt")
+        storeTest(new) {
+            assertEquals("not set up", gateway.answer())
+            assertEquals(listOf(SIGN_IN, readVault(new), GET_USER), server.lines)
+            val replies = mapOf(Scripted.NoConnection to "NETWORK", Scripted.Reply(500) to "SERVER", Scripted.Reply(403, "42501") to "SERVER", Scripted.Reply(404, "PGRST205") to "SERVER")
+            for (part in listOf(VAULTS, GET_USER)) for ((reply, expected) in replies) {
+                // The auth server's 403 is about the token, and the next one passes.
+                if (part == GET_USER && reply is Scripted.Reply && reply.status == 403) continue
+                server.script(part, reply)
+                assertEquals(expected, gateway.answer(), "$part $expected")
+            }
+            // An answer that is no user.
+            server.script(GET_USER, Scripted.PretendOnly)
+            assertEquals("SERVER", gateway.answer())
+            // Each kind of old key, and the marker of a setup whose row this read did not see.
+            for (field in listOf(MovedMarker.fields, patch("encryption_salt", "AAAAAAAAAAAAAAAAAAAAAA=="), vaultPatch(goodVault))) {
+                server.account(new.name).metadata = field
+                assertEquals("KEY_NOT_IN_TABLE", gateway.answer(), "$field")
+            }
+            server.account(new.name).metadata = patch("full_name", "Fake Name")
+            assertEquals("not set up", gateway.answer())
+        }
+    }
+
+    @Test
+    fun `a row that does not read is an error, and never a new account`() = storeTest(webAccount("migrated")) {
+        val account = server.account("migrated")
+        val good = checkNotNull(account.vault)
+        for (bad in listOf(JsonObject(emptyMap()), JsonObject(good - "encryption_salt"), JsonObject(good + patch("encryption_salt", "")), JsonObject(good + MovedMarker.fields))) {
+            account.vault = bad
+            assertEquals("SERVER", gateway.answer(), "$bad")
+        }
+        assertFalse(GET_USER in server.lines)
+    }
+
+    @Test
+    fun `an account with a row is read from the row alone, whatever user_metadata says`() = storeTest(webAccount("migrated")) {
+        for (metadata in listOf(MovedMarker.fields, JsonObject(emptyMap()), webAccount("rewrapped").metadata)) {
+            server.account("migrated").metadata = metadata
+            assertEquals(webAccount("migrated").account, store.readAccount())
+        }
+        assertFalse(GET_USER in server.lines)
+    }
+
+    @Test
+    fun `a new name or a sign-in with a provider moves neither the row nor its revision`() = storeTest(webAccount("migrated")) {
+        store.readAccount()
+        val account = server.account("migrated")
+        account.metadata = JsonObject(account.metadata + patch("full_name", "Another Name"))
+        gateway.signIn("migrated", PASSWORD)
+        store.writeMetadata(iv)
+        assertEquals(2, account.revision)
+    }
+
+    // The marker
+
+    @Test
+    fun `the marker goes only where no key is, for the account that was asked about, and never fails aloud`() = storeTest(webAccount("no-salt")) {
+        val account = server.account("no-salt")
+        val userId = webAccount("no-salt").userId
+        val written = { server.requests.count { it.line == PUT_USER } }
+        for (stored in listOf(MovedMarker.fields, patch("encryption_salt", "AAAA"), vaultPatch(goodVault))) {
+            account.metadata = stored
+            gateway.markMetadataMoved(userId)
+            assertEquals(stored, account.metadata)
+        }
+        account.metadata = patch("full_name", "Fake Name")
+        gateway.markMetadataMoved(webAccount("migrated-other-user").userId)
+        server.script(GET_USER, Scripted.NoConnection, Scripted.Reply(500), Scripted.PretendOnly)
+        repeat(3) { gateway.markMetadataMoved(userId) }
+        assertEquals(0, written())
+        server.script(PUT_USER, Scripted.NoConnection, Scripted.Reply(500))
+        repeat(2) { gateway.markMetadataMoved(userId) }
+        assertEquals(patch("full_name", "Fake Name"), account.metadata)
+        gateway.markMetadataMoved(userId)
+        assertEquals(JsonObject(patch("full_name", "Fake Name") + MovedMarker.fields), account.metadata)
+        assertEquals(emptyList(), server.violations)
     }
 
     @Test
@@ -121,7 +238,7 @@ class MetadataStoreTest {
     fun `an unknown vault field is never dropped and an incomplete vault never written`() = storeTest(webAccount("migrated")) {
         val account = server.account("migrated")
         val stored = JsonObject(goodVault + patch("futureField", "keep me"))
-        account.metadata = JsonObject(account.metadata + vaultPatch(stored))
+        account.vault = JsonObject(checkNotNull(account.vault) + vaultPatch(stored))
         store.readAccount()
         assertRefuses(MetadataStoreRefusal.Reason.UNKNOWN_FIELD_DROPPED, vaultPatch(goodVault))
         store.readAccount()
@@ -188,7 +305,7 @@ class MetadataStoreTest {
     @Test
     fun `a first recovery key, a new one and a new passphrase all pass the store's rules`() = storeTest(webAccount("migrated")) {
         val account = webAccount("migrated")
-        val stored = { server.account("migrated").metadata.getValue("vault").jsonObject }
+        val stored = { checkNotNull(server.account("migrated").vault).getValue("vault").jsonObject }
         RecoveryKit.prepare(account.master(), account.userId, store).commit(store)
         val second = RecoveryKit.prepare(account.master(), account.userId, store, replaceExisting = true)
         second.commit(store)
@@ -213,22 +330,42 @@ class MetadataStoreTest {
     @Test
     fun `a write that is not confirmed is never called done or undone`() = storeTest(webAccount("migrated")) {
         store.readAccount()
-        server.script(PUT_USER, Scripted.PretendOnly)
+        server.script(WRITE_VAULT, Scripted.LoseTheAnswer)
         assertStops(Reason.NOT_PERSISTED, iv, writes = 1)
-        store.readAccount()
-        server.script(PUT_USER, Scripted.LoseTheAnswer)
-        assertStops(Reason.NOT_PERSISTED, iv, writes = 2)
         assertEquals(iv["encryption_key_check_iv"], store.readAccount().metadata["encryption_key_check_iv"])
-        // The write lands and the read-back fails.
-        server.before = { if (it.line == PUT_USER) server.script(GET_USER, Scripted.NoConnection) }
-        assertStops(Reason.NOT_PERSISTED, iv, writes = 3)
+        // No row back, and what is there now cannot be read.
+        server.script(WRITE_VAULT, Scripted.PretendOnly)
+        server.before = { if (it.isVaultWrite) server.script(VAULTS, Scripted.NoConnection) }
+        assertStops(Reason.NOT_PERSISTED, iv, writes = 2)
         server.before = {}
         // The server refuses it: that is an answer.
         store.readAccount()
-        server.script(PUT_USER, Scripted.Reply(422, "validation_failed", "server detail"))
+        server.script(WRITE_VAULT, Scripted.Reply(400, "23514", "server detail"))
         val refused = assertFailsWith<AuthGatewayException> { store.writeMetadata(iv) }
         assertEquals(AuthGatewayException.Reason.SERVER, refused.reason)
         assertEquals("", refused.serverMessage)
+    }
+
+    /** OkHttp can send a request again by itself, when a connection drops before the answer. */
+    @Test
+    fun `a write that was sent twice on the way is this device's own, and is not sent again`() {
+        storeTest(webAccount("migrated")) {
+            store.readAccount()
+            // The first copy lands, and the answer to the second says that no row matched.
+            server.script(WRITE_VAULT, Scripted.PretendOnly)
+            val account = server.account("migrated")
+            server.before = { if (it.isVaultWrite) account.vault = JsonObject(checkNotNull(account.vault) + iv) }
+            store.writeMetadata(iv)
+            assertEquals(1, puts)
+        }
+        storeTest(webAccount("no-salt"), setup = true) {
+            val account = server.account("no-salt")
+            val fields = setupFields
+            store.readAccount()
+            server.before = { if (it.isVaultWrite) account.vault = fields }
+            store.writeMetadata(fields)
+            assertEquals(1, puts)
+        }
     }
 
     @Test
@@ -245,15 +382,49 @@ class MetadataStoreTest {
 
     @Test
     fun `setup writes only into an account that was never set up`() {
-        val fields = JsonObject(patch("encryption_salt", "AAAAAAAAAAAAAAAAAAAAAA==") + mapOf("encryption_version" to JsonPrimitive(1)))
+        val fields = setupFields
         storeTest(webAccount("no-salt"), setup = true) {
             store.readAccount()
             store.writeMetadata(fields)
-            assertEquals(1, puts)
+            val insert = server.requests.single { it.isVaultWrite }
+            // A client may not send the user's id or a revision.
+            assertEquals("POST /rest/v1/account_vaults?select=user_id,data,revision" to """{"data":$fields}""", insert.line to insert.body)
+            assertEquals(fields to 1L, server.account("no-salt").let { it.vault to it.revision })
         }
-        for (name in listOf("no-salt-with-vault", "unmigrated", "migrated")) storeTest(webAccount(name), setup = true) {
+        for (name in listOf("unmigrated", "migrated")) storeTest(webAccount(name), setup = true) {
             store.readAccount()
             assertStops(Reason.ALREADY_SET_UP, fields)
+        }
+        storeTest(webAccount("no-salt-with-vault"), setup = true) {
+            assertEquals(AuthGatewayException.Reason.KEY_NOT_IN_TABLE, assertFailsWith<AuthGatewayException> { store.readAccount() }.reason)
+            assertRefuses(MetadataStoreRefusal.Reason.NO_READ_BEFORE_WRITE, fields)
+        }
+        // And no other procedure makes the row.
+        storeTest(webAccount("no-salt")) {
+            store.readAccount()
+            assertStops(Reason.NOT_READY, iv)
+        }
+    }
+
+    private val setupFields
+        get() = JsonObject(patch("encryption_salt", "AAAAAAAAAAAAAAAAAAAAAA==") + mapOf("encryption_version" to JsonPrimitive(1)))
+
+    @Test
+    fun `a setup that another device was first to do, or an old app has done, writes nothing over it`() {
+        val theirs = webAccount("migrated").metadata
+        storeTest(webAccount("no-salt"), setup = true) {
+            store.readAccount()
+            server.account("no-salt").vault = theirs
+            assertStops(Reason.ALREADY_SET_UP, setupFields, writes = 1)
+            assertEquals(theirs, server.account("no-salt").vault)
+        }
+        storeTest(webAccount("no-salt"), setup = true) {
+            store.readAccount()
+            // The database refuses the insert: 23514.
+            server.account("no-salt").metadata = theirs
+            val refused = assertFailsWith<AuthGatewayException> { store.writeMetadata(setupFields) }
+            assertEquals(AuthGatewayException.Reason.KEY_NOT_IN_TABLE, refused.reason)
+            assertNull(server.account("no-salt").vault)
         }
     }
 

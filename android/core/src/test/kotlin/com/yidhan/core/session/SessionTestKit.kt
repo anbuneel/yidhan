@@ -10,6 +10,7 @@ import com.yidhan.core.vault.AccountMetadataReader
 import com.yidhan.core.vault.AccountMetadataStore
 import com.yidhan.core.vault.AccountVector
 import com.yidhan.core.vault.FakeKeyRecordStorage
+import com.yidhan.core.vault.MovedMarker
 import com.yidhan.core.vault.PassphraseUnlock
 import com.yidhan.core.vault.VaultProcedureException
 import com.yidhan.core.vault.passphraseUnlock
@@ -77,6 +78,9 @@ class FakeAuthGateway(vararg accounts: AccountVector) : AuthGateway {
     /** Runs before each write is sent, before the session is asked whether it may. */
     var beforeWrite: suspend () -> Unit = {}
 
+    /** Runs once a write may go, before the server has it. */
+    var afterMayWrite: suspend () -> Unit = {}
+
     /** Every patch sent, landed or not. */
     val writes get() = stores.values.flatMap { it.writes }
 
@@ -91,11 +95,24 @@ class FakeAuthGateway(vararg accounts: AccountVector) : AuthGateway {
             calls += "read"
             val read = ++reads
             beforeRead(read)
-            return store(checkNotNull(signedIn)).readAccount().also { afterRead(read) }
+            val account = store(checkNotNull(signedIn)).readAccount().also { afterRead(read) }
+            // A key with no salt is in no row of the table: the real reader finds it in `user_metadata`.
+            if ("encryption_salt" !in account.metadata && MovedMarker.saysSetUp(account.metadata)) {
+                throw AuthGatewayException(AuthGatewayException.Reason.KEY_NOT_IN_TABLE)
+            }
+            return account
         }
     }
 
     override fun accountSetupStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean) = metadataStore(userId, mayWrite)
+
+    /** The accounts whose `user_metadata` was asked to hold the marker, in order. */
+    val marked = mutableListOf<LowercaseUuid>()
+
+    override suspend fun markMetadataMoved(userId: LowercaseUuid) {
+        beforeRequests()
+        marked += userId
+    }
 
     override val deletion = FakeDeletion()
 
@@ -106,6 +123,7 @@ class FakeAuthGateway(vararg accounts: AccountVector) : AuthGateway {
             calls += "write"
             beforeWrite()
             if (!mayWrite()) throw VaultProcedureException(VaultProcedureException.Reason.DISCARDED)
+            afterMayWrite()
             store(checkNotNull(signedIn)).writeMetadata(patch)
         }
     }

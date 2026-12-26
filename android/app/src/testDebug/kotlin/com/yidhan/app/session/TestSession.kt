@@ -49,6 +49,7 @@ class AccountGateway(
     override val metadataReader = store
     override fun metadataStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean): AccountMetadataStore = store
     override fun accountSetupStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean): AccountMetadataStore = store
+    override suspend fun markMetadataMoved(userId: LowercaseUuid) = Unit
     override suspend fun restoreSession() = user.takeIf { isRemembered }
     override suspend fun signIn(email: String, password: String) = user
     override fun authorizeUrl(request: OAuthRequest) = "https://auth.example.test/${request.provider.id}"

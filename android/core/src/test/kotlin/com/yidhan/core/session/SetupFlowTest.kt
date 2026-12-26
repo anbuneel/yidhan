@@ -149,6 +149,10 @@ class SetupFlowTest {
             assertTrue(made.built.master.isWiped, label)
             assertNothingHeld(label)
             assertEquals(writes, gateway.writes.size, label)
+            // Only once the server is known to hold the setup. The database refuses a setup after the marker.
+            settled()
+            val isKnown = writes == 1 && name != "sign-out"
+            assertEquals(if (isKnown) listOf(account.userId) else emptyList(), gateway.marked, label)
             // The server may hold it once a write went out, so the reader unlocks.
             val landing = if (name == "sign-out") Screen.SIGN_IN else if (writes == 0) Screen.SET_UP else Screen.LOCKED
             assertEquals(landing, screen, label)

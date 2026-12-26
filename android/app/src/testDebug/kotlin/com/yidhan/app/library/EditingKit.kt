@@ -28,6 +28,7 @@ import com.yidhan.core.sync.LiveServer
 import com.yidhan.core.sync.NoteWriteServer
 import com.yidhan.core.sync.PullServer
 import com.yidhan.core.sync.SchemaGate
+import com.yidhan.core.sync.SchemaGuard
 import com.yidhan.core.sync.SchemaVersionRead
 import com.yidhan.core.sync.SessionEndedException
 import com.yidhan.core.sync.SyncFailure
@@ -250,7 +251,7 @@ class EditingApp(
     var isOnline = true
     val context: Context = ApplicationProvider.getApplicationContext()
     val scope = CoroutineScope(Dispatchers.Main.immediate)
-    var schema: SchemaVersionRead = SchemaVersionRead.Version(1)
+    var schema: SchemaVersionRead = SchemaVersionRead.Version(SchemaGuard.REQUIRED_VERSION)
     var schemaReads = 0
 
     /** Reads of the server's notes the old way, for an account that may not edit. */

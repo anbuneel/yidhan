@@ -7,10 +7,23 @@ import com.yidhan.core.session.OAuthProvider
 import com.yidhan.core.session.OAuthRequest
 import com.yidhan.core.session.OAuthRequestStore
 
+/** What opening something stored gives. */
+sealed interface Unsealed {
+    data class Text(val value: String) : Unsealed {
+        /** Never prints what is stored. */
+        override fun toString() = "Text"
+    }
+
+    /** Nothing is stored, or it is damaged or its key is gone. It will never open. */
+    data object Nothing : Unsealed
+
+    /** It is there, and the Keystore fails. A later try may open it, so nothing that goes with it may be deleted. */
+    data object NotNow : Unsealed
+}
+
 /** Where the sign-in is kept between launches. The vault keys never come here, wrapped or not. */
 interface SessionStorage {
-    /** Null too when what is stored can no longer be read. */
-    fun load(): String?
+    fun load(): Unsealed
     fun save(text: String)
     fun delete()
 }
@@ -24,9 +37,9 @@ interface SessionSeal {
     @WorkerThread
     fun seal(text: String): String?
 
-    /** Null when the key is gone, or [sealed] is damaged or another key's. */
+    /** [Unsealed.Nothing] when the key is gone, or [sealed] is damaged or another key's. */
     @WorkerThread
-    fun open(sealed: String): String?
+    fun open(sealed: String): Unsealed
 
     /** Destroys the key, and with it all that it sealed. */
     @WorkerThread
@@ -47,12 +60,12 @@ class PreferencesSessionStorage(context: Context, private val seal: SessionSeal 
     private val preferences = context.applicationContext.getSharedPreferences("auth", Context.MODE_PRIVATE)
 
     @WorkerThread
-    override fun load(): String? = synchronized(lock) {
+    override fun load(): Unsealed = synchronized(lock) {
         val plain = preferences.getString(PLAIN, null)
-        if (plain == null) return preferences.getString(SEALED, null)?.let(seal::open)
+        if (plain == null) return preferences.getString(SEALED, null)?.let(seal::open) ?: Unsealed.Nothing
         // From a version that did not seal it.
         save(plain)
-        plain
+        Unsealed.Text(plain)
     }
 
     @WorkerThread

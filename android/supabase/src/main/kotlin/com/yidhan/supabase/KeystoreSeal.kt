@@ -51,22 +51,27 @@ class KeystoreSeal(private val keyName: String = "yidhan-session") : SessionSeal
         generateKey()
     }
 
-    override fun open(sealed: String): String? {
+    override fun open(sealed: String): Unsealed {
+        val bytes = try {
+            Base64.getDecoder().decode(sealed)
+        } catch (_: IllegalArgumentException) {
+            return Unsealed.Nothing
+        }
+        if (bytes.size < IV_BYTES + TAG_BITS / 8) return Unsealed.Nothing
         repeat(TRIES) { tried ->
             if (tried > 0) Thread.sleep(PAUSE_MILLIS)
             try {
-                val key = key() ?: return null
-                val bytes = Base64.getDecoder().decode(sealed)
+                val key = key() ?: return Unsealed.Nothing
                 val cipher = Cipher.getInstance(TRANSFORMATION)
                 cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
-                return String(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES))
+                return Unsealed.Text(String(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES)))
             } catch (_: AEADBadTagException) {
                 // Damaged, or another key's. That does not pass.
-                return null
+                return Unsealed.Nothing
             } catch (_: Exception) {
             }
         }
-        return null
+        return Unsealed.NotNow
     }
 
     override fun forget() {
